@@ -182,13 +182,13 @@ async def test_expired_restore_authorizations_are_cleaned_in_bounded_batches():
             for _ in range(3):
                 request, _ = await service.create_restore_request(7201, 9201, backup.backup_id)
                 requests.append(request.request_id)
+            # A recently consumed record remains available for the retention window.
+            retained, _ = await service.create_restore_request(7201, 9201, backup.backup_id)
             await session.execute(
                 update(GuildBackupRestoreRequest)
                 .where(GuildBackupRestoreRequest.request_id.in_(requests))
                 .values(expires_at=now - timedelta(days=31))
             )
-            # A recently consumed record remains available for the retention window.
-            retained, _ = await service.create_restore_request(7201, 9201, backup.backup_id)
             await session.execute(
                 update(GuildBackupRestoreRequest)
                 .where(GuildBackupRestoreRequest.request_id == retained.request_id)
