@@ -229,3 +229,13 @@ The blacklist is guild-specific. Removing an entry only disables future automati
 ## Command interface parity
 
 Calypsa exposes the implemented feature families through both prefix and slash commands. Prefix commands use the configured `COMMAND_PREFIX` (for example `;`). Slash command groups include `/quarantine`, `/security`, `/roles`, `/community`, `/giveaway`, `/ticket`, and `/blacklist`, alongside moderation, channel management, RBAC, audit logging, and AutoMod. Community standalone commands include `/suggest`, `/report`, `/poll`, `/poll-results`, and `/afk`. All slash commands are synchronized by the bot during startup.
+
+## Phase 12 — Backup & Recovery (Part 1)
+
+Migration `0015_guild_backups` adds immutable, guild-isolated configuration snapshots.
+- `!backup create` / `/backup create` — capture supported configuration tables.
+- `!backup list` / `/backup list` — list the latest 10 backups for this server.
+- `!backup verify <backup_id>` / `/backup verify` — validate schema version, guild binding, table manifest and SHA-256 checksum.
+- Requires Calypsa permission `backup.manage` (Admin wildcard permission by default).
+- Snapshots exclude message bodies, ticket transcripts, reports, moderation history, private case notes and credentials/secrets.
+- Restore is intentionally unavailable until dry-run previews, explicit confirmation and conflict-safe safeguards are implemented.
