@@ -170,3 +170,16 @@ release members already quarantined. The bot needs Manage Roles permission,
 and the quarantine role should deny access to the server's normal channels while
 allowing access to a staff-controlled review channel. This is account-age
 screening, not proof that an account is malicious.
+
+
+## Discord role lifecycle (Phase 9)
+
+All role lifecycle commands use the configured prefix and require the Calypsa `roles.manage` permission. Calypsa also needs Discord's **Manage Roles** permission, and every managed role must be below the bot's highest role.
+
+- `!roles autorole @Member` — configure the role granted to new human members.
+- `!roles autorole` — disable autorole.
+- `!roles reaction add <message_id> <emoji> @Role` — map a reaction on a message in the current channel to a role.
+- `!roles reaction remove <message_id> <emoji>` — remove a reaction-role mapping.
+- `!roles temp @Member @Role <minutes>` — grant a role for 1 minute to 30 days.
+
+Replace `!` with the value of `COMMAND_PREFIX` if configured differently. Temporary role expiries are stored in PostgreSQL and processed by the bot's background worker after restarts. Reaction-role mappings are persistent and use Discord raw reaction events. These features require database migration `0009_role_lifecycle`.
