@@ -1610,7 +1610,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.group(name="backup", invoke_without_command=True)
     async def backup_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: {ctx.clean_prefix}backup create | list | verify <backup_id>")
+        await ctx.send(f"Usage: {ctx.clean_prefix}backup create | list | verify <backup_id> | preview <backup_id> | restore-request <backup_id> | restore-confirm <request_id> <token>")
 
     @backup_prefix.command(name="create")
     async def backup_create_prefix(self, ctx: commands.Context) -> None:
