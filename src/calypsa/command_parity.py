@@ -1002,7 +1002,7 @@ async def schedule_requests(interaction: discord.Interaction):
         await interaction.response.send_message("There are no schedule requests awaiting approval.", ephemeral=True)
         return
     lines = [f"**#{job.id}** · requested by <@{job.created_by}> · {discord.utils.format_dt(job.run_at, style='R')} · Channel ID {job.payload.get('channel_id', 'N/A')}" for job in jobs]
-    await interaction.response.send_message("**Pending schedule requests**\\n" + "\\n".join(lines), ephemeral=True)
+    await interaction.response.send_message("**Pending schedule requests**" + "\n" + "\n".join(lines), ephemeral=True)
 
 
 async def _review_schedule_slash(interaction: discord.Interaction, job_id: int, *, approve: bool, note: str = ""):
