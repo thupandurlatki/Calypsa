@@ -244,3 +244,7 @@ Migration `0015_guild_backups` adds immutable, guild-isolated configuration snap
 - `;backup preview <backup_id>` / `/backup preview <backup_id>` performs a read-only comparison against current server configuration.
 - The preview reports rows that could be added, unchanged rows, and conflicts. It does not modify or delete anything; conflicting existing records are never overwritten.
 - Actual restore confirmation and execution are intentionally not exposed until the guarded restore workflow is complete.
+
+
+### Backup restore authorization groundwork (Phase 12 Part 3)
+Migration `0016_backup_restore_requests` adds short-lived, actor- and guild-bound restore authorization records. The service issues a cryptographically random token, stores only its SHA-256 hash, binds it to the selected backup checksum and exact read-only preview, and atomically consumes it once. Authorization expires after 5 minutes by default (60–900 seconds supported), cannot be replayed, and is invalidated if the backup or preview changes. This is security groundwork only: no restore command is exposed and no configuration is written by this phase. Actual additive restore remains disabled pending transactional restore implementation and integration tests.
