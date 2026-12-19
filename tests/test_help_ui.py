@@ -29,7 +29,10 @@ def test_prefix_help_discovers_root_and_nested_commands():
     async def ping(ctx):
         pass
 
-    group = commands.Group(name="automod", invoke_without_command=True)
+    async def automod(ctx):
+        pass
+
+    group = commands.Group(automod, name="automod", invoke_without_command=True)
 
     async def actions(ctx):
         pass
