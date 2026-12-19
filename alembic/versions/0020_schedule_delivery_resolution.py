@@ -4,7 +4,7 @@ from __future__ import annotations
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0020_schedule_delivery_resolution"
+revision = "0020_delivery_resolution"
 down_revision = "0019_schedule_delivery_state"
 branch_labels = None
 depends_on = None
