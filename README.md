@@ -306,6 +306,28 @@ never imported or executed as code.
 Scheduled delivery is **at-least-once**: a process crash after sending a Discord
 message but before persisting job completion can cause a retry and duplicate
 delivery. Future handlers should use idempotency safeguards where possible.
-The worker currently exposes no user-facing scheduling command; those commands
-will be added only after authorization, validation, and cancellation workflows
-are implemented.
+Prefix and slash interfaces now expose `schedule create`, `schedule list` and
+`schedule cancel`. Creating a job requires `automation.schedule`; the guild
+owner and Admin role have this permission by default. Users can list and cancel
+their own pending jobs, while `automation.manage` can inspect and cancel any
+pending job in that guild. Times must be explicit ISO-8601 timestamps with a
+timezone offset, at least 30 seconds and no more than 365 days in the future.
+Messages are limited to 2,000 characters and all mentions are disabled at send
+time. Approval workflows for delegated/non-admin scheduling remain future work.
+
+
+## Phase 13 — Automation (Part 3)
+
+The bot now exposes matching prefix and slash scheduling commands:
+- `schedule create` queues a message for a server text channel using an explicit timezone-aware ISO-8601 timestamp.
+- `schedule list` shows the caller's jobs; members with `automation.manage` can inspect all jobs in their guild.
+- `schedule cancel` cancels pending jobs owned by the caller; `automation.manage` permits cancellation of another creator's pending job in the same guild.
+- `automation.schedule` gates scheduling access. The guild owner and built-in Admin role are allowed by default; no broader member role receives this permission automatically.
+- Schedule times are bounded to 30 seconds–365 days ahead. Message length is bounded to 2,000 characters and mentions are disabled when sent.
+- Slash responses are ephemeral; prefix commands do not expose secrets or authorization tokens.
+
+Examples:
+- Prefix: `!schedule create #announcements 2026-12-21T18:30:00+07:00 Server maintenance starts soon.`
+- Slash: `/schedule create`
+
+A separate approval workflow for delegated scheduling is not implemented yet.
