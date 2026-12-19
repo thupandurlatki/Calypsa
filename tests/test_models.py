@@ -18,3 +18,15 @@ def test_audit_tables_are_registered() -> None:
     assert "guild_audit_settings" in Base.metadata.tables
     assert AuditLogEntry.__tablename__ == "audit_log_entries"
     assert GuildAuditSettings.__tablename__ == "guild_audit_settings"
+
+
+
+def test_automod_tables_are_registered() -> None:
+    from calypsa.models import AutoModIncident, AutoModRule, GuildAutoModSettings
+
+    assert "guild_automod_settings" in Base.metadata.tables
+    assert "automod_rules" in Base.metadata.tables
+    assert "automod_incidents" in Base.metadata.tables
+    assert GuildAutoModSettings.__tablename__ == "guild_automod_settings"
+    assert AutoModRule.__tablename__ == "automod_rules"
+    assert AutoModIncident.__tablename__ == "automod_incidents"
