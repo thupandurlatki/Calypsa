@@ -160,12 +160,15 @@ class BackupService:
                     seen_by_key[key].add(values)
         return item, True, "Backup integrity verified."
 
-    async def preview(self, guild_id: int, backup_id: str) -> tuple[GuildBackup, dict[str, dict[str, int]]]:
-        """Compare a verified snapshot with current config without changing data."""
+    async def _preview_state(
+        self, guild_id: int, backup_id: str,
+    ) -> tuple[GuildBackup, dict[str, dict[str, int]], str]:
+        """Return a read-only preview and a digest of the exact compared state."""
         item, valid, message = await self.verify(guild_id, backup_id)
         if not valid:
             raise BackupError(message)
         summary: dict[str, dict[str, int]] = {}
+        current_state: dict[str, list[dict[str, Any]]] = {}
         for model in CONFIG_MODELS:
             if model is RolePermission:
                 result = await self.session.execute(
@@ -184,12 +187,27 @@ class BackupService:
                 {column.name: _json_value(getattr(row, column.name)) for column in model.__table__.columns}
                 for row in current_rows
             ]
+            # Sort complete rows, not just aggregate counts. Any value change,
+            # insertion, or deletion now invalidates a pending authorization.
+            current_records.sort(key=canonical_json)
+            current_state[model.__tablename__] = current_records
             counts = {"would_add": 0, "unchanged": 0, "conflict": 0}
             for saved in item.payload["tables"][model.__tablename__]:
                 if set(saved) != columns:
                     raise BackupError(f"Backup row in {model.__tablename__} has an invalid column manifest.")
                 counts[classify_backup_row(saved, current_records, unique_keys)] += 1
             summary[model.__tablename__] = counts
+        fingerprint = payload_checksum({
+            "backup_id": item.backup_id,
+            "backup_checksum": item.checksum,
+            "guild_id": str(guild_id),
+            "current_state": current_state,
+        })
+        return item, summary, fingerprint
+
+    async def preview(self, guild_id: int, backup_id: str) -> tuple[GuildBackup, dict[str, dict[str, int]]]:
+        """Compare a verified snapshot with current config without changing data."""
+        item, summary, _ = await self._preview_state(guild_id, backup_id)
         return item, summary
 
     async def create_restore_request(
@@ -198,8 +216,7 @@ class BackupService:
         """Issue a short-lived one-time token bound to this actor and exact preview."""
         if not 60 <= ttl_seconds <= 900:
             raise BackupError("Restore confirmation lifetime must be between 60 and 900 seconds.")
-        item, summary = await self.preview(guild_id, backup_id)
-        fingerprint = payload_checksum({"backup_id": item.backup_id, "checksum": item.checksum, "preview": summary})
+        item, summary, fingerprint = await self._preview_state(guild_id, backup_id)
         token = secrets.token_urlsafe(32)
         request = GuildBackupRestoreRequest(
             request_id=str(uuid.uuid4()), guild_id=guild_id, backup_id=item.backup_id,
@@ -246,8 +263,7 @@ class BackupService:
         item, valid, message = await self.verify(guild_id, request.backup_id)
         if not valid or item.checksum != request.backup_checksum:
             raise BackupError("Backup changed or failed integrity verification after authorization.")
-        _, summary = await self.preview(guild_id, request.backup_id)
-        fingerprint = payload_checksum({"backup_id": item.backup_id, "checksum": item.checksum, "preview": summary})
+        _, _, fingerprint = await self._preview_state(guild_id, request.backup_id)
         if fingerprint != request.preview_fingerprint:
             raise BackupError("Server configuration changed after authorization; create a new preview and confirmation.")
         self.session.add(AuditLogEntry(
