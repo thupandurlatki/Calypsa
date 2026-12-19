@@ -310,12 +310,21 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "moderation.case.note"):
                 await ctx.reply("Missing Calypsa permission: moderation.case.note.", mention_author=False)
                 return
+        try:
+            await ctx.message.delete()
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.reply(
+                "For privacy, use the /case-note slash command here; Calypsa cannot delete this prefix command message.",
+                mention_author=False,
+            )
+            return
+        async with database.session() as session:
             try:
                 item = await ModerationService(session).add_case_note(guild.id, case_number, actor.id, note)
             except ValueError as exc:
-                await ctx.reply(str(exc), mention_author=False)
+                await ctx.send(str(exc))
                 return
-        await ctx.reply(f"Added staff note **#{item.id}** to moderation case **#{case_number}**.", mention_author=False)
+        await ctx.send(f"Added staff note **#{item.id}** to moderation case **#{case_number}**.")
 
     @commands.command(name="case-notes")
     async def case_notes_prefix(self, ctx: commands.Context, case_number: int) -> None:
@@ -333,11 +342,19 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(f"No staff notes are attached to case **#{case_number}**.", mention_author=False)
             return
         lines = [
-            f"**Note #{item.id}** · <@{item.author_user_id}> · {discord.utils.format_dt(item.created_at, style='R')}\n"
+            f"Note #{item.id} · {discord.utils.format_dt(item.created_at, style='F')} · Author ID {item.author_user_id}\n"
             f"{discord.utils.escape_mentions(item.note)}"
             for item in notes[-15:]
         ]
-        await ctx.reply(f"**Staff notes for case #{case_number}**\n" + "\n".join(lines), mention_author=False)
+        try:
+            await actor.send(f"Staff notes for case #{case_number}\\n" + "\\n\\n".join(lines))
+        except discord.Forbidden:
+            await ctx.reply(
+                "I could not send you the private case notes. Enable server-member DMs and try again, or use the /case-notes slash command for an ephemeral response.",
+                mention_author=False,
+            )
+            return
+        await ctx.reply("I sent the case notes to you in a private message.", mention_author=False)
 
     @commands.group(name="warnings", invoke_without_command=True)
     async def warnings_prefix(self, ctx: commands.Context) -> None:
