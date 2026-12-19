@@ -137,7 +137,7 @@ Migration `0013_warning_escalation_notes` adds:
 
 Warning escalation is disabled by default and does not bypass actor permissions, Discord permissions, role hierarchy, or existing moderation exemptions. The policy does not retroactively punish members for existing warnings; a new completed warning must reach the threshold. Apply migration `0013_warning_escalation_notes` before enabling the feature in production.
 
-Configurable per-rule AutoMod punishment actions remain the next Phase 11 increment; current AutoMod behavior remains message deletion with incident recording.
+Configurable per-rule AutoMod punishment actions are implemented in Part 3. Remaining Phase 11 work includes additional member-control workflows and further integration verification.
 
 
 ## Phase 11 — Advanced moderation (Part 3)
