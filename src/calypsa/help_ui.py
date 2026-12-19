@@ -10,7 +10,7 @@ HELP_VIEW_TIMEOUT_SECONDS = 15 * 60  # Keep pagination controls active for 15 mi
 
 
 CATEGORY_LABELS = {
-    "ping": "General", "help": "General", "backup": "Backup & Recovery",
+    "ping": "General", "help": "General", "backup": "Backup & Recovery", "schedule": "Automation",
     "warn": "Moderation", "timeout": "Moderation", "kick": "Moderation",
     "ban": "Moderation", "softban": "Moderation", "massban": "Moderation",
     "warnings": "Moderation", "case-note": "Moderation", "case-notes": "Moderation",
