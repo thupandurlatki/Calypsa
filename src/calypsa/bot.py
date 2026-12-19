@@ -13,6 +13,8 @@ from calypsa.channel_management import ChannelManagementError, ChannelManagement
 from calypsa.database import Database
 from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import AutoModRule
+from calypsa.prefix_commands import PrefixCommands
+from calypsa.security import QuarantineService
 from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
@@ -46,6 +48,7 @@ class CalypsaBot(commands.Bot):
         else:
             log.warning("DATABASE_URL is not configured; persistence is disabled.")
         register_core_commands(self)
+        await self.add_cog(PrefixCommands(self))
         if self.settings.dev_guild_id:
             guild = discord.Object(id=self.settings.dev_guild_id)
             self.tree.copy_global_to(guild=guild)
@@ -142,6 +145,16 @@ class CalypsaBot(commands.Bot):
     async def on_member_join(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_join", target_id=member.id,
                                 details={"account_created_at": member.created_at.isoformat()})
+        if self.database is not None:
+            try:
+                async with self.database.session() as session:
+                    quarantined = await QuarantineService(session).quarantine_if_new(member)
+                if quarantined:
+                    log.info("New member %s was quarantined by account-age policy in guild %s.",
+                             member.id, member.guild.id)
+            except Exception:
+                log.exception("Account-age screening failed for member %s in guild %s.",
+                              member.id, member.guild.id)
 
     async def on_member_remove(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_leave", target_id=member.id,
