@@ -1,6 +1,6 @@
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
-from calypsa.models import GuildQuarantineSettings, QuarantineRecord
+from calypsa.models import (\n    GuildQuarantineSettings, QuarantineRecord, GuildSecuritySettings,\n    SecurityAllowlist, SecurityIncident,\n)\nfrom calypsa.security_monitor import SecurityEventTracker
 
 
 def test_prefix_commands_are_registered_on_cog() -> None:
@@ -40,3 +40,36 @@ def test_prefix_commands_cover_all_slash_command_groups() -> None:
         "status", "enable", "disable", "configure", "keyword-add",
         "keyword-remove", "domain-add", "domain-remove", "rules", "incidents",
     }
+
+
+
+def test_security_models_are_registered_in_shared_metadata() -> None:
+    assert "guild_security_settings" in GuildSecuritySettings.metadata.tables
+    assert "security_allowlist" in SecurityAllowlist.metadata.tables
+    assert "security_incidents" in SecurityIncident.metadata.tables
+
+
+def test_security_prefix_commands_are_registered() -> None:
+    commands = {command.name: command for command in PrefixCommands.__cog_commands__}
+    assert "security" in commands
+    security = {command.name: command for command in commands["security"].commands}
+    assert {"status", "raid", "nuke", "alert", "honeypot", "allow", "incidents"} <= security.keys()
+    allow = {command.name for command in security["allow"].commands}
+    assert {"add", "remove"} <= allow
+
+
+def test_security_event_tracker_detects_sliding_window_bursts() -> None:
+    tracker = SecurityEventTracker()
+    key = ("raid", 123)
+    assert not tracker.hit(key, threshold=3, window=10, now=0)
+    assert not tracker.hit(key, threshold=3, window=10, now=2)
+    assert tracker.hit(key, threshold=3, window=10, now=4)
+    assert not tracker.hit(key, threshold=3, window=10, now=20)
+
+
+def test_security_event_tracker_applies_alert_cooldown() -> None:
+    tracker = SecurityEventTracker()
+    key = ("nuke", 1, 2, "channel_delete")
+    assert tracker.alert_ready(key, cooldown=60, now=100)
+    assert not tracker.alert_ready(key, cooldown=60, now=120)
+    assert tracker.alert_ready(key, cooldown=60, now=161)
