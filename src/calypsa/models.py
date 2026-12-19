@@ -440,3 +440,15 @@ class ModerationCaseNote(Base):
     author_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     note: Mapped[str] = mapped_column(String(1000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+class AutoModActionPolicy(Base):
+    """Per-guild punishment action for a detected AutoMod violation type."""
+    __tablename__ = "automod_action_policies"
+    __table_args__ = (UniqueConstraint("guild_id", "rule_type", name="uq_automod_action_policy_guild_rule"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    rule_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    action: Mapped[str] = mapped_column(String(20), nullable=False, default="delete")
+    timeout_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
