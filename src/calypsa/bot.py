@@ -70,6 +70,149 @@ class CalypsaBot(commands.Bot):
             await super().close()
 
 
+
+class MassbanConfirmView(discord.ui.View):
+    """Short-lived, moderator-bound confirmation for small bulk-ban batches."""
+
+    def __init__(
+        self,
+        bot: CalypsaBot,
+        guild: discord.Guild,
+        actor: discord.Member,
+        targets: list[discord.Member],
+        reason: str,
+    ) -> None:
+        super().__init__(timeout=60)
+        self.bot = bot
+        self.guild = guild
+        self.actor = actor
+        self.targets = targets
+        self.reason = reason
+
+    @discord.ui.button(label="Confirm massban", style=discord.ButtonStyle.danger)
+    async def confirm(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if interaction.user.id != self.actor.id:
+            await interaction.response.send_message(
+                "Only the moderator who requested this batch can confirm it.", ephemeral=True
+            )
+            return
+        if self.bot.database is None:
+            await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+            self.stop()
+            return
+        await interaction.response.defer(ephemeral=True)
+        button.disabled = True
+        for child in self.children:
+            child.disabled = True
+        results: list[str] = []
+        for target in self.targets:
+            try:
+                async with self.bot.database.session() as session:
+                    case = await ModerationService(session).execute(
+                        self.guild, self.actor, target, "ban", self.reason
+                    )
+                results.append(f"OK · {target} · Case #{case.case_number}")
+            except ModerationError as exc:
+                results.append(f"Skipped · {target} · {exc}")
+            except Exception:
+                log.exception("Massban failed for target ID %s.", target.id)
+                results.append(f"Error · {target} · unexpected internal error")
+        self.stop()
+        await interaction.followup.send(
+            "**Massban results**\\n" + "\\n".join(results), ephemeral=True
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if interaction.user.id != self.actor.id:
+            await interaction.response.send_message(
+                "Only the moderator who requested this batch can cancel it.", ephemeral=True
+            )
+            return
+        for child in self.children:
+            child.disabled = True
+        self.stop()
+        await interaction.response.edit_message(
+            content="Massban cancelled.", view=self
+        )
+
+
+@app_commands.command(name="massban", description="Ban up to five members after explicit confirmation.")
+@app_commands.guild_only()
+@app_commands.describe(
+    member_ids="Comma-separated server member IDs (maximum 5)",
+    reason="Reason applied to each ban",
+)
+async def massban_command(
+    interaction: discord.Interaction, member_ids: str, reason: str
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    raw_ids = [item.strip() for item in member_ids.split(",") if item.strip()]
+    if not raw_ids or len(raw_ids) > 5 or any(not item.isdecimal() for item in raw_ids):
+        await interaction.response.send_message(
+            "Provide between 1 and 5 comma-separated numeric member IDs.", ephemeral=True
+        )
+        return
+    ids = [int(item) for item in raw_ids]
+    if len(set(ids)) != len(ids):
+        await interaction.response.send_message("Duplicate member IDs are not allowed.", ephemeral=True)
+        return
+    clean_reason = reason.strip()
+    if not clean_reason or len(clean_reason) > 1000:
+        await interaction.response.send_message("Reason must contain 1–1000 characters.", ephemeral=True)
+        return
+    try:
+        async with client.database.session() as session:
+            subject = Subject(
+                guild_id=interaction.guild.id,
+                user_id=interaction.user.id,
+                is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
+            )
+            decision = await RBACService(session).check(subject, "moderation.massban")
+            if not decision.allowed:
+                await interaction.response.send_message(
+                    "Missing Calypsa permission: moderation.massban.", ephemeral=True
+                )
+                return
+        targets: list[discord.Member] = []
+        for user_id in ids:
+            target = interaction.guild.get_member(user_id)
+            if target is None:
+                try:
+                    target = await interaction.guild.fetch_member(user_id)
+                except discord.NotFound:
+                    await interaction.response.send_message(
+                        f"Member ID {user_id} is not in this server.", ephemeral=True
+                    )
+                    return
+            targets.append(target)
+    except Exception:
+        log.exception("Could not prepare massban confirmation.")
+        if not interaction.response.is_done():
+            await interaction.response.send_message(
+                "Could not prepare the massban request.", ephemeral=True
+            )
+        return
+    preview = "\\n".join(f"• {target} (ID: {target.id})" for target in targets)
+    view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason)
+    await interaction.response.send_message(
+        f"**Confirm massban of {len(targets)} member(s)?**\\n{preview}\\n"
+        f"Reason: {clean_reason}\\nThis confirmation expires in 60 seconds.",
+        view=view,
+        ephemeral=True,
+    )
+
+
 async def _moderation_command(
     interaction: discord.Interaction,
     target: discord.Member,
@@ -280,5 +423,5 @@ async def ping(interaction: discord.Interaction) -> None:
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command):
+    for command in (ping, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
         bot.tree.add_command(command)
