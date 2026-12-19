@@ -10,7 +10,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import ScheduledJob
@@ -104,6 +104,21 @@ class SchedulerService:
         if not 10 <= lease_seconds <= 900:
             raise SchedulerError("Lease duration must be between 10 and 900 seconds.")
         current = _utc(now or datetime.now(UTC))
+        await self.session.execute(
+            update(ScheduledJob)
+            .where(
+                ScheduledJob.status == "running",
+                ScheduledJob.lease_expires_at <= current,
+                ScheduledJob.attempts >= ScheduledJob.max_attempts,
+            )
+            .values(
+                status="failed",
+                lease_token=None,
+                lease_expires_at=None,
+                last_error="Worker lease expired after maximum attempts.",
+            )
+            .execution_options(synchronize_session=False)
+        )
         statement = (
             select(ScheduledJob)
             .where(
