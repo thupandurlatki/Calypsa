@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import delete, select
+from datetime import UTC, datetime, timedelta
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.backups import BackupError, BackupService
@@ -105,6 +106,61 @@ async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
             with pytest.raises(BackupError, match="invalid, expired, already used"):
                 await BackupService(replay_session).restore_additive(
                     7001, 9001, request_id, token
+                )
+    finally:
+        await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_restore_authorization_is_bound_to_actor_guild_and_token_and_expires():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
+    try:
+        async with sessions.begin() as session:
+            backup = await BackupService(session).create(7101, 9101)
+            backup_id = backup.backup_id
+            request, token = await BackupService(session).create_restore_request(
+                7101, 9101, backup_id
+            )
+            request_id = request.request_id
+
+        invalid_attempts = (
+            (7101, 9102, request_id, token),
+            (7102, 9101, request_id, token),
+            (7101, 9101, request_id, "incorrect-token"),
+        )
+        for guild_id, actor_id, candidate_id, candidate_token in invalid_attempts:
+            async with sessions.begin() as session:
+                with pytest.raises(BackupError, match="invalid, expired, already used"):
+                    await BackupService(session).consume_restore_request(
+                        guild_id, actor_id, candidate_id, candidate_token
+                    )
+
+        async with sessions.begin() as session:
+            consumed = await BackupService(session).consume_restore_request(
+                7101, 9101, request_id, token
+            )
+            assert consumed.request_id == request_id
+
+        async with sessions.begin() as session:
+            expired_request, expired_token = await BackupService(session).create_restore_request(
+                7101, 9101, backup_id
+            )
+            expired_id = expired_request.request_id
+            await session.execute(
+                update(GuildBackupRestoreRequest)
+                .where(GuildBackupRestoreRequest.request_id == expired_id)
+                .values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
+            )
+
+        async with sessions.begin() as session:
+            with pytest.raises(BackupError, match="invalid, expired, already used"):
+                await BackupService(session).consume_restore_request(
+                    7101, 9101, expired_id, expired_token
                 )
     finally:
         await engine.dispose()
