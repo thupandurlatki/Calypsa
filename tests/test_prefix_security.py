@@ -3,7 +3,8 @@ from calypsa.security import QuarantineService
 from calypsa.models import (
     GuildQuarantineSettings, QuarantineRecord, GuildSecuritySettings,
     SecurityAllowlist, SecurityIncident,
-)\nfrom calypsa.security_monitor import SecurityEventTracker
+)
+from calypsa.security_monitor import SecurityEventTracker
 
 
 def test_prefix_commands_are_registered_on_cog() -> None:
