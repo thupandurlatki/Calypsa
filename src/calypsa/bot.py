@@ -1879,6 +1879,76 @@ async def automod_rules_command(interaction: discord.Interaction) -> None:
     await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 
+@automod_group.command(name="action-set", description="Set the punishment action for an AutoMod violation type.")
+@app_commands.guild_only()
+@app_commands.describe(
+    rule_type="Violation type: anti_spam, invite_link, anti_link, keyword, blocked_domain, mention_spam, emoji_spam, attachment_limit",
+    action="Delete the message only, or delete and timeout the member",
+    timeout_minutes="Required for timeout (1–40,320 minutes)",
+)
+@app_commands.choices(action=[
+    app_commands.Choice(name="Delete only", value="delete"),
+    app_commands.Choice(name="Delete and timeout", value="timeout"),
+])
+async def automod_action_set_command(
+    interaction: discord.Interaction,
+    rule_type: str,
+    action: app_commands.Choice[str],
+    timeout_minutes: app_commands.Range[int, 1, 40320] | None = None,
+) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    try:
+        async with client.database.session() as session:
+            policy = await AutoModService(session).configure_action_policy(
+                interaction.guild.id, actor.id, rule_type.casefold(), action.value, timeout_minutes,
+            )
+    except ValueError as exc:
+        await interaction.followup.send(str(exc), ephemeral=True)
+        return
+    summary = (
+        f"timeout ({policy.timeout_seconds // 60} minute(s))"
+        if policy.timeout_seconds else "delete only"
+    )
+    await interaction.followup.send(
+        f"AutoMod action for **{policy.rule_type}** set to **{summary}**.",
+        ephemeral=True,
+    )
+
+
+@automod_group.command(name="actions", description="List configured AutoMod punishment actions.")
+@app_commands.guild_only()
+async def automod_actions_command(interaction: discord.Interaction) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    async with client.database.session() as session:
+        policies = await AutoModService(session).list_action_policies(interaction.guild.id)
+    if not policies:
+        await interaction.followup.send(
+            "No custom AutoMod punishment actions are configured. All violations use message deletion only.",
+            ephemeral=True,
+        )
+        return
+    lines = [
+        f"**{item.rule_type}** → {item.action}"
+        + (f" ({item.timeout_seconds // 60} minute(s))" if item.timeout_seconds else "")
+        for item in policies
+    ]
+    await interaction.followup.send("**AutoMod punishment actions**\\n" + "\\n".join(lines), ephemeral=True)
+
+
 @automod_group.command(name="incidents", description="View recent AutoMod enforcement records.")
 @app_commands.guild_only()
 @app_commands.describe(limit="Number of recent incidents (1–25)")
