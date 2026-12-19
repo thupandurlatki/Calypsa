@@ -1,0 +1,43 @@
+from calypsa.command_parity import (
+    blacklist_group,
+    community_group,
+    giveaway_group,
+    quarantine_group,
+    roles_group,
+    security_group,
+    suggest_command,
+    report_command,
+    poll_command,
+    poll_results_command,
+    afk_command,
+    ticket_group,
+)
+
+
+def _names(group):
+    return {command.name for command in group.commands}
+
+
+def test_slash_parity_registers_all_prefix_only_feature_groups():
+    assert _names(quarantine_group) == {"setup", "release", "disable"}
+    assert _names(security_group) == {"status", "raid", "nuke", "alert", "honeypot", "incidents", "allow"}
+    assert _names(roles_group) == {"autorole", "reaction", "temp"}
+    assert _names(community_group) == {"config", "review"}
+    assert _names(giveaway_group) == {"start", "reroll"}
+    assert _names(ticket_group) == {"setup", "open", "close"}
+    assert _names(blacklist_group) == {"add", "remove", "list"}
+
+
+def test_slash_parity_registers_community_standalone_commands():
+    assert {command.name for command in (
+        suggest_command, report_command, poll_command, poll_results_command, afk_command
+    )} == {"suggest", "report", "poll", "poll-results", "afk"}
+
+
+def test_nested_slash_groups_have_expected_subcommands():
+    security_allow = next(command for command in security_group.commands if command.name == "allow")
+    roles_reaction = next(command for command in roles_group.commands if command.name == "reaction")
+    community_config = next(command for command in community_group.commands if command.name == "config")
+    assert _names(security_allow) == {"add", "remove"}
+    assert _names(roles_reaction) == {"add", "remove"}
+    assert _names(community_config) == {"suggestions", "reports"}
