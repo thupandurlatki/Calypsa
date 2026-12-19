@@ -37,7 +37,7 @@ async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    database = _TestDatabase(sessions)
+    database = __TestDatabase(sessions)
 
     guild = SimpleNamespace(id=900, get_channel=lambda channel_id: channel if channel_id == 901 else None)
     channel = FakeChannel(guild)
@@ -90,7 +90,7 @@ async def test_worker_message_handler_rejects_cross_guild_and_mention_payloads()
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    database = TestDatabase(sessions)
+    database = _TestDatabase(sessions)
     other_guild = SimpleNamespace(id=999)
     channel = FakeChannel(other_guild)
     guild = SimpleNamespace(id=900, get_channel=lambda channel_id: channel)
@@ -101,8 +101,10 @@ async def test_worker_message_handler_rejects_cross_guild_and_mention_payloads()
         with pytest.raises(SchedulerError, match="does not belong"):
             await worker._send_message(900, {"channel_id": 901, "content": "@everyone"})
         channel.guild = guild
-        with pytest.raises(Exception, match="1–2000"):
+        await worker._send_message(900, {"channel_id": 901, "content": "@everyone"})
+        assert channel.sent[0][1].to_dict()["parse"] == []
+        with pytest.raises(SchedulerError, match="1–2000"):
             await worker._send_message(900, {"channel_id": 901, "content": " "})
-        assert channel.sent == []
+        assert len(channel.sent) == 1
     finally:
         await engine.dispose()
