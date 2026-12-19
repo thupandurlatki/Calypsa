@@ -1693,6 +1693,8 @@ class PrefixCommands(commands.Cog):
         lines = [
             f"**#{job.id}** · {job.job_type} · **{job.status}** · "
             f"{discord.utils.format_dt(job.run_at, style='R')} · Channel ID {job.payload.get('channel_id', 'N/A')}"
+            + (" · DELIVERY OUTCOME UNKNOWN — inspect the channel before manually retrying." if job.status == "delivery_unknown" else "")
+            + (f" · Delivered message ID {job.delivered_message_id}" if job.delivered_message_id else "")
             for job in jobs
         ]
         await ctx.reply("**Scheduled jobs**\n" + "\n".join(lines), mention_author=False)
