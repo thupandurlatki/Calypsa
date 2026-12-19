@@ -20,8 +20,10 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   confirmation-gated lockdown (up to 25 text channels)
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
-- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history\n- Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
-- Phase 8 security monitoring: join-burst detection, audit-log-based channel/role deletion and permission-change detection, honeypot channel, trusted-member allowlist and persistent security incidents\n- Prefix command interface with help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine and security commands
+- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
+- Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
+- Phase 8 security monitoring: join-burst detection, audit-log-based channel/role deletion and permission-change detection, honeypot channel, trusted-member allowlist and persistent security incidents
+- Prefix command interface with help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine and security commands
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
