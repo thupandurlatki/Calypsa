@@ -331,3 +331,16 @@ Examples:
 - Slash: `/schedule create`
 
 A separate approval workflow for delegated scheduling is not implemented yet.
+
+## Phase 13 — Automation (Part 4): delegated approval
+
+Migration `0018_schedule_approvals` adds reviewer metadata to scheduled jobs. Members granted `automation.schedule.request` can submit announcements for review without receiving direct scheduling privileges. These requests remain in `pending_approval` and are never eligible for worker claims until an authorized reviewer approves them.
+
+- Prefix: `;schedule requests`, `;schedule approve <job_id> [note]`, `;schedule reject <job_id> [note]`.
+- Slash: `/schedule requests`, `/schedule approve`, `/schedule reject`.
+- Review requires `automation.schedule.approve`. The requester cannot approve their own request, even if they also hold the review permission.
+- Approval transitions the request to `queued`; rejection is terminal. Review actions are guild-scoped, row-locked, single-use state transitions and are recorded in the persistent audit log.
+- Members with `automation.schedule` continue to create immediately queued jobs. If a member has both direct scheduling and request permission, direct scheduling takes precedence.
+- Optional review notes are limited to 500 characters. Pending requests are visible only to authorized reviewers.
+
+Grant the two delegated permissions explicitly through Calypsa RBAC; neither is assigned to ordinary roles by default. The built-in Admin wildcard can review requests, but cannot approve a request that they personally created.
