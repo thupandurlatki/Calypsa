@@ -1,5 +1,10 @@
 from calypsa.bot import (
     ban_command,
+    lock_command,
+    lockdown_command,
+    purge_command,
+    slowmode_command,
+    unlock_command,
     case_command,
     kick_command,
     massban_command,
@@ -48,3 +53,12 @@ def test_role_management_subcommands_are_registered() -> None:
     assert {
         command.name for command in role_group.commands
     } == {"list", "create", "delete", "assign", "revoke", "permission"}
+
+
+
+def test_channel_management_commands_are_defined() -> None:
+    assert {
+        command.name for command in (
+            purge_command, lock_command, unlock_command, slowmode_command, lockdown_command
+        )
+    } == {"purge", "lock", "unlock", "slowmode", "lockdown"}
