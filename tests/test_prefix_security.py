@@ -143,6 +143,7 @@ def test_community_workflow_service_exposes_giveaway_and_ticket_operations():
     from calypsa.community_workflows import CommunityWorkflowService
     assert callable(CommunityWorkflowService.create_giveaway)
     assert callable(CommunityWorkflowService.join_giveaway)
+    assert callable(CommunityWorkflowService.leave_giveaway)
     assert callable(CommunityWorkflowService.draw)
     assert callable(CommunityWorkflowService.configure_tickets)
     assert callable(CommunityWorkflowService.create_ticket)
