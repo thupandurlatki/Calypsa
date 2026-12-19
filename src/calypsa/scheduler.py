@@ -10,7 +10,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, ScheduledJob
@@ -440,6 +440,33 @@ class SchedulerService:
         ))
         await self.session.flush()
         return True
+
+    async def cleanup_terminal_jobs(
+        self, *, batch_size: int = 100, retention_days: int = 90,
+        now: datetime | None = None,
+    ) -> int:
+        """Delete a bounded batch of old terminal jobs, preserving audit history.
+
+        Delivery-unknown jobs are deliberately excluded because they require
+        explicit operator review. Pending approvals and running/queued jobs are
+        never eligible for retention cleanup.
+        """
+        if not 1 <= batch_size <= 500:
+            raise SchedulerError("Cleanup batch size must be between 1 and 500.")
+        if not 7 <= retention_days <= 3650:
+            raise SchedulerError("Job retention must be between 7 and 3650 days.")
+        cutoff = _utc(now or datetime.now(UTC)) - timedelta(days=retention_days)
+        eligible_statuses = ("succeeded", "failed", "cancelled", "rejected")
+        eligible_ids = select(ScheduledJob.id).where(
+            ScheduledJob.status.in_(eligible_statuses),
+            ScheduledJob.updated_at <= cutoff,
+        ).order_by(ScheduledJob.updated_at.asc(), ScheduledJob.id.asc()).limit(batch_size)
+        result = await self.session.execute(
+            delete(ScheduledJob)
+            .where(ScheduledJob.id.in_(eligible_ids))
+            .execution_options(synchronize_session=False)
+        )
+        return max(0, int(result.rowcount or 0))
 
     async def cancel(
         self, *, guild_id: int, job_id: int, actor_id: int, allow_manage: bool = False
