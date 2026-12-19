@@ -45,3 +45,13 @@ def test_prefix_help_discovers_root_and_nested_commands():
     rendered = "\\n".join(field.value for page in pages for field in page.fields)
     assert "`;ping`" in rendered
     assert "`;automod actions`" in rendered
+
+
+def test_scheduler_health_is_mapped_to_automation_help_category():
+    from calypsa.help_ui import CATEGORY_LABELS
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.command_parity import schedule_group
+
+    assert CATEGORY_LABELS["schedule"] == "Automation"
+    assert "health" in {command.name for command in PrefixCommands.schedule_prefix.commands}
+    assert "health" in {command.name for command in schedule_group.commands}
