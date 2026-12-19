@@ -1615,8 +1615,10 @@ class PrefixCommands(commands.Cog):
         await ctx.send(
             f"Usage: {ctx.clean_prefix}schedule create <channel> <ISO-8601 time> <message> | "
             f"{ctx.clean_prefix}schedule list | {ctx.clean_prefix}schedule cancel <job_id> | "
-            f"{ctx.clean_prefix}schedule inspect <job_id> | health | resolve <job_id> sent|retry <confirmation> [note] | "
-            f"{ctx.clean_prefix}schedule requests | approve <job_id> [note] | reject <job_id> [note]"
+            f"{ctx.clean_prefix}schedule inspect <job_id> | {ctx.clean_prefix}schedule health | "
+            f"{ctx.clean_prefix}schedule resolve <job_id> sent|retry <confirmation> [note] | "
+            f"{ctx.clean_prefix}schedule requests | {ctx.clean_prefix}schedule approve <job_id> [note] | "
+            f"{ctx.clean_prefix}schedule reject <job_id> [note]"
         )
 
     @schedule_prefix.command(name="create")
