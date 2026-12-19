@@ -21,6 +21,7 @@ from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_sec
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.community import CommunityService
+from calypsa.community_workflows import CommunityWorkflowService
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ class CalypsaBot(commands.Bot):
         self._automod_enabled_cache: dict[int, tuple[float, bool]] = {}
         self._automod_cache_ttl = 5.0
         self._role_expiry_task: asyncio.Task | None = None
+        self._community_worker_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -75,6 +77,8 @@ class CalypsaBot(commands.Bot):
         log.info("Connected to %d guild(s).", len(self.guilds))
         if self._role_expiry_task is None or self._role_expiry_task.done():
             self._role_expiry_task = asyncio.create_task(self._temporary_role_expiry_loop())
+        if self._community_worker_task is None or self._community_worker_task.done():
+            self._community_worker_task = asyncio.create_task(self._community_giveaway_loop())
         if self.database is not None:
             for guild in self.guilds:
                 try:
@@ -384,6 +388,60 @@ class CalypsaBot(commands.Bot):
                     log.exception("Temporary role expiry worker failed.")
             await asyncio.sleep(30)
 
+
+    async def _community_giveaway_loop(self) -> None:
+        """Finish expired giveaways and recover due draws after bot restarts."""
+        await self.wait_until_ready()
+        while not self.is_closed():
+            if self.database is not None:
+                try:
+                    async with self.database.session() as session:
+                        due = await CommunityWorkflowService(session).due_giveaways()
+                    for giveaway in due:
+                        guild = self.get_guild(giveaway.guild_id)
+                        channel = guild.get_channel(giveaway.channel_id) if guild else None
+                        if not isinstance(channel, discord.TextChannel):
+                            continue
+                        try:
+                            message = await channel.fetch_message(giveaway.message_id)
+                            reaction = discord.utils.get(message.reactions, emoji="🎉")
+                            if reaction is not None:
+                                async for entrant in reaction.users(limit=None):
+                                    if not entrant.bot:
+                                        async with self.database.session() as session:
+                                            await CommunityWorkflowService(session).join_giveaway(
+                                                giveaway.guild_id, giveaway.message_id, entrant.id
+                                            )
+                            async with self.database.session() as session:
+                                service = CommunityWorkflowService(session)
+                                current = await service.giveaway(giveaway.guild_id, giveaway.id)
+                                if current is None or current.ended_at is not None:
+                                    continue
+                                winners = await service.draw(current)
+                            embed = message.embeds[0] if message.embeds else discord.Embed(title="🎉 Giveaway")
+                            if winners:
+                                winner_text = ", ".join(f"<@{uid}>" for uid in winners)
+                                embed.description = (embed.description or "") + f"\n\n**Winner(s):** {winner_text}"
+                            else:
+                                embed.description = (embed.description or "") + "\n\n**No valid entries.**"
+                            embed.set_footer(text=f"Giveaway #{giveaway.id} · Ended")
+                            await message.edit(embed=embed)
+                            if winners:
+                                await channel.send(
+                                    f"🎉 Congratulations {', '.join(f'<@{uid}>' for uid in winners)}! "
+                                    f"You won **{discord.utils.escape_markdown(giveaway.prize)}**.",
+                                    allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
+                                )
+                            else:
+                                await channel.send(f"Giveaway **#{giveaway.id}** ended with no eligible entrants.")
+                        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                            log.exception("Could not finish giveaway %s in guild %s.", giveaway.id, giveaway.guild_id)
+                        except Exception:
+                            log.exception("Giveaway draw failed for giveaway %s.", giveaway.id)
+                except Exception:
+                    log.exception("Community giveaway worker failed.")
+            await asyncio.sleep(15)
+
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
         await self._handle_reaction_role(payload, add=True)
 
@@ -400,6 +458,13 @@ class CalypsaBot(commands.Bot):
         if member is None or member.bot or member.id == guild.owner_id:
             return
         try:
+            if add and str(payload.emoji) == "🎉":
+                async with self.database.session() as session:
+                    joined = await CommunityWorkflowService(session).join_giveaway(
+                        guild.id, payload.message_id, member.id
+                    )
+                if joined:
+                    return
             async with self.database.session() as session:
                 mapping = await RoleLifecycleService(session).find_reaction_role(
                     guild.id, payload.message_id, str(payload.emoji)
