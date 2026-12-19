@@ -164,3 +164,53 @@ async def test_restore_authorization_is_bound_to_actor_guild_and_token_and_expir
                 )
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_expired_restore_authorizations_are_cleaned_in_bounded_batches():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
+    try:
+        now = datetime.now(UTC)
+        async with sessions.begin() as session:
+            backup = await BackupService(session).create(7201, 9201)
+            service = BackupService(session)
+            requests = []
+            for _ in range(3):
+                request, _ = await service.create_restore_request(7201, 9201, backup.backup_id)
+                requests.append(request.request_id)
+            await session.execute(
+                update(GuildBackupRestoreRequest)
+                .where(GuildBackupRestoreRequest.request_id.in_(requests))
+                .values(expires_at=now - timedelta(days=31))
+            )
+            # A recently consumed record remains available for the retention window.
+            retained, _ = await service.create_restore_request(7201, 9201, backup.backup_id)
+            await session.execute(
+                update(GuildBackupRestoreRequest)
+                .where(GuildBackupRestoreRequest.request_id == retained.request_id)
+                .values(expires_at=now - timedelta(days=1), consumed_at=now - timedelta(days=1))
+            )
+
+        async with sessions.begin() as session:
+            service = BackupService(session)
+            assert await service.cleanup_expired_restore_requests(now=now, batch_size=2) == 2
+        async with sessions.begin() as session:
+            service = BackupService(session)
+            assert await service.cleanup_expired_restore_requests(now=now, batch_size=2) == 1
+            assert await service.cleanup_expired_restore_requests(now=now, batch_size=2) == 0
+            remaining = list((await session.scalars(select(GuildBackupRestoreRequest))).all())
+            assert len(remaining) == 1
+            assert remaining[0].request_id == retained.request_id
+            audit_count = await session.scalar(
+                select(AuditLogEntry.id).where(
+                    AuditLogEntry.guild_id == 7201,
+                    AuditLogEntry.event_type == "backup_restore_authorization_created",
+                )
+            )
+            assert audit_count is not None
+    finally:
+        await engine.dispose()
