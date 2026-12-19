@@ -94,10 +94,40 @@ class RBACService:
         elif not enabled and existing is not None:
             await self.session.delete(existing)
 
-    async def assign_role(self, guild_id: int, user_id: int, role_id: int, granted_by: int | None = None, expires_at: datetime | None = None) -> None:
+    async def _ensure_actor_can_manage_role(self, actor: Subject, role: GuildRole) -> None:
+        if actor.guild_id != role.guild_id:
+            raise PermissionError("Actor and target role must belong to the same guild.")
+        if actor.is_guild_owner:
+            return
+        decision = await self.check(actor, "rbac.manage")
+        if not decision.allowed:
+            raise PermissionError("Missing rbac.manage permission.")
+        actor_assignments = (await self.session.scalars(
+            select(MemberRoleAssignment).where(
+                MemberRoleAssignment.guild_id == actor.guild_id,
+                MemberRoleAssignment.user_id == actor.user_id,
+                (MemberRoleAssignment.expires_at.is_(None)) | (MemberRoleAssignment.expires_at > datetime.now(UTC)),
+            )
+        )).all()
+        actor_role_ids = {item.role_id for item in actor_assignments} | set(actor.role_ids)
+        if not actor_role_ids:
+            raise PermissionError("No managed role hierarchy is assigned to the actor.")
+        actor_priority = await self.session.scalar(
+            select(GuildRole.priority).where(
+                GuildRole.guild_id == actor.guild_id, GuildRole.id.in_(actor_role_ids)
+            ).order_by(GuildRole.priority.desc()).limit(1)
+        )
+        if actor_priority is None or actor_priority <= role.priority:
+            raise PermissionError("Cannot manage a role with equal or higher priority.")
+
+    async def assign_role(
+        self, guild_id: int, user_id: int, role_id: int, actor: Subject,
+        expires_at: datetime | None = None,
+    ) -> None:
         role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
         if role is None:
             raise ValueError("Managed role does not belong to this guild.")
+        await self._ensure_actor_can_manage_role(actor, role)
         existing = await self.session.scalar(
             select(MemberRoleAssignment).where(MemberRoleAssignment.guild_id == guild_id, MemberRoleAssignment.user_id == user_id, MemberRoleAssignment.role_id == role_id)
         )
@@ -107,7 +137,11 @@ class RBACService:
             existing.expires_at = expires_at
             existing.granted_by = granted_by
 
-    async def revoke_role(self, guild_id: int, user_id: int, role_id: int) -> None:
+    async def revoke_role(self, guild_id: int, user_id: int, role_id: int, actor: Subject) -> None:
+        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
+        if role is None:
+            raise ValueError("Managed role does not belong to this guild.")
+        await self._ensure_actor_can_manage_role(actor, role)
         await self.session.execute(delete(MemberRoleAssignment).where(
             MemberRoleAssignment.guild_id == guild_id,
             MemberRoleAssignment.user_id == user_id,
