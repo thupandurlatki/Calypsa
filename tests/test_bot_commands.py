@@ -1,0 +1,42 @@
+from calypsa.bot import (
+    ban_command,
+    case_command,
+    kick_command,
+    massban_command,
+    modstats_command,
+    mute_command,
+    ping,
+    softban_command,
+    timeout_command,
+    warn_command,
+)
+
+
+def test_expected_application_commands_are_defined() -> None:
+    commands = {
+        command.name
+        for command in (
+            ping,
+            warn_command,
+            timeout_command,
+            mute_command,
+            kick_command,
+            ban_command,
+            softban_command,
+            massban_command,
+            case_command,
+            modstats_command,
+        )
+    }
+    assert commands == {
+        "ping",
+        "warn",
+        "timeout",
+        "mute",
+        "kick",
+        "ban",
+        "softban",
+        "massban",
+        "case",
+        "modstats",
+    }
