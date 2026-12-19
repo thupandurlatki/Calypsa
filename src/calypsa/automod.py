@@ -277,7 +277,7 @@ class AutoModService:
             ).with_for_update()
         )
         if counter is None:
-            return "deleted_timeout_skipped", None
+            return "timeout_skipped", None
         counter.last_case_number += 1
         case_number = counter.last_case_number
         timeout = timedelta(seconds=timeout_seconds)
@@ -401,8 +401,8 @@ class AutoModService:
             reason=violation.reason,
             details={
                 "rule_id": violation.rule_id,
-                "message_delete_action": delete_action,\n                "message_length": len(message.content or ""),
-                "attachment_count": len(message.attachments),\n                "case_number": case_number,
+                "message_delete_action": delete_action,
+                "attachment_count": len(message.attachments),
             },
         ))
         self.session.add(AuditLogEntry(
