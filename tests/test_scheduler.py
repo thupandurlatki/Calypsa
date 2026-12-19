@@ -305,3 +305,25 @@ async def test_schedule_rejection_is_terminal_and_never_claimed(sessions):
         stored = await session.get(ScheduledJob, job.id)
         assert stored.status == "rejected"
         assert stored.reviewed_by == 99
+
+
+@pytest.mark.asyncio
+async def test_requester_can_cancel_pending_approval_but_not_other_request(sessions):
+    async with sessions() as session:
+        service = SchedulerService(session)
+        own = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={},
+            run_at=datetime.now(UTC) + timedelta(hours=1), created_by=42,
+            requires_approval=True,
+        )
+        other = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={},
+            run_at=datetime.now(UTC) + timedelta(hours=1), created_by=43,
+            requires_approval=True,
+        )
+        await session.commit()
+        async with session.begin():
+            assert not await service.cancel(guild_id=100, job_id=other.id, actor_id=42)
+            assert await service.cancel(guild_id=100, job_id=own.id, actor_id=42)
+        assert (await session.get(ScheduledJob, own.id)).status == "cancelled"
+        assert (await session.get(ScheduledJob, other.id)).status == "pending_approval"
