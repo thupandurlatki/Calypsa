@@ -20,3 +20,23 @@ def test_quarantine_service_exposes_join_screening_and_release() -> None:
     assert callable(QuarantineService.quarantine_if_new)
     assert callable(QuarantineService.release)
     assert callable(QuarantineService.configure)
+
+
+
+def test_prefix_commands_cover_all_slash_command_groups() -> None:
+    commands = {command.name: command for command in PrefixCommands.__cog_commands__}
+    expected = {
+        "help", "softban", "case", "modstats", "massban", "slowmode",
+        "lockdown", "panic", "role", "audit",
+    }
+    assert expected <= commands.keys()
+    assert {item.name for item in commands["role"].commands} >= {
+        "list", "create", "delete", "assign", "revoke", "permission",
+    }
+    assert {item.name for item in commands["audit"].commands} >= {
+        "status", "channel", "disable", "recent",
+    }
+    assert {item.name for item in commands["automod"].commands} >= {
+        "status", "enable", "disable", "configure", "keyword-add",
+        "keyword-remove", "domain-add", "domain-remove", "rules", "incidents",
+    }
