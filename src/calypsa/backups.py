@@ -19,7 +19,7 @@ from calypsa.models import (
     RolePermission, SecurityAllowlist,
 )
 
-BACKUP_SCHEMA_VERSION = 1
+BACKUP_SCHEMA_VERSION = 1\nMAX_BACKUP_PAYLOAD_BYTES = 1_000_000\nMAX_BACKUPS_PER_GUILD = 25
 # Explicit allowlist: configuration only. Never include messages, transcripts,
 # moderation history, reports, tickets, user content, credentials, or secrets.
 CONFIG_MODELS = (
@@ -131,6 +131,12 @@ class BackupService:
                     values[column.name] = _json_value(value)
                 rows.append(values)
             payload["tables"][model.__tablename__] = rows
+        payload_size = len(canonical_json(payload).encode("utf-8"))
+        if payload_size > MAX_BACKUP_PAYLOAD_BYTES:
+            raise BackupError(
+                f"Backup payload is too large ({payload_size} bytes; "
+                f"maximum is {MAX_BACKUP_PAYLOAD_BYTES} bytes)."
+            )
         checksum = payload_checksum(payload)
         item = GuildBackup(
             guild_id=guild_id, backup_id=str(uuid.uuid4()),
@@ -139,6 +145,23 @@ class BackupService:
         )
         self.session.add(item)
         await self.session.flush()
+
+        # Keep the newest N backups for this guild. Deletion is scoped to this
+        # guild and occurs in the same transaction as the new backup insert.
+        stale_ids = await self.session.scalars(
+            select(GuildBackup.id)
+            .where(GuildBackup.guild_id == guild_id)
+            .order_by(GuildBackup.created_at.desc(), GuildBackup.id.desc())
+            .offset(MAX_BACKUPS_PER_GUILD)
+        )
+        ids_to_prune = list(stale_ids.all())
+        if ids_to_prune:
+            await self.session.execute(
+                delete(GuildBackup).where(
+                    GuildBackup.guild_id == guild_id,
+                    GuildBackup.id.in_(ids_to_prune),
+                )
+            )
         return item
 
     async def list(self, guild_id: int, limit: int = 10) -> list[GuildBackup]:
