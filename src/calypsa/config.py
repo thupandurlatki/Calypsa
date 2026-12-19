@@ -37,6 +37,9 @@ class Settings:
         token = os.getenv("DISCORD_TOKEN", "").strip()
         if not token:
             raise RuntimeError("DISCORD_TOKEN is missing. Set it in your deployment environment; never commit bot tokens.")
+        command_prefix = os.getenv("COMMAND_PREFIX", "!").strip()
+        if not command_prefix or len(command_prefix) > 5 or any(char.isspace() for char in command_prefix):
+            raise RuntimeError("COMMAND_PREFIX must contain 1–5 non-whitespace characters.")
         raw_guild_id = os.getenv("DEV_GUILD_ID", "").strip()
         try:
             guild_id = int(raw_guild_id) if raw_guild_id else None
@@ -55,7 +58,7 @@ class Settings:
         return cls(
             discord_token=token,
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
-            command_prefix=os.getenv("COMMAND_PREFIX", "!"),
+            command_prefix=command_prefix,
             dev_guild_id=guild_id,
             database_url=_database_url(os.getenv("DATABASE_URL", "")),
             db_pool_size=pool_size,
