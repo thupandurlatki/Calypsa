@@ -21,11 +21,12 @@
 8. **Security:** anti-spam, anti-phishing, anti-raid, anti-nuke and honeypot controls.
 9. **Role lifecycle:** autorole, reaction roles and temporary roles.
 10. **Community utilities:** giveaway, tickets, polls, suggestions, AFK and reports.
-11. **Backup/recovery:** server configuration snapshots, validation and restore safeguards.
-12. **Automation:** durable scheduler, approval workflows and smart moderation assistance.
-13. **Dashboard:** FastAPI API and React/TypeScript web application.
-14. **Operations:** health checks, metrics, alerting, safe mode and disaster recovery.
-15. **Release:** integration tests, security review, deployment runbooks and production rollout.
+11. **Advanced moderation:** warning escalation, private case notes, configurable AutoMod actions and member controls.
+12. **Backup/recovery:** server configuration snapshots, validation and restore safeguards.
+13. **Automation:** durable scheduler, approval workflows and smart moderation assistance.
+14. **Dashboard:** FastAPI API and React/TypeScript web application.
+15. **Operations:** health checks, metrics, alerting, safe mode and disaster recovery.
+16. **Release:** integration tests, security review, deployment runbooks and production rollout.
 
 ## Current milestone
 
