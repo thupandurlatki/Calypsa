@@ -184,3 +184,34 @@ class AutoModIncident(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
     )
+
+
+class GuildQuarantineSettings(Base):
+    """Per-guild account-age quarantine policy."""
+    __tablename__ = "guild_quarantine_settings"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    quarantine_role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    min_account_age_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class QuarantineRecord(Base):
+    """Current and historical account-age quarantine state for a member."""
+    __tablename__ = "quarantine_records"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "user_id", name="uq_quarantine_record_guild_user"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    released_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
