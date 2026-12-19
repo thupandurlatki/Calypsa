@@ -53,4 +53,4 @@ def test_advanced_moderation_standalone_slash_commands_are_registered():
 
 def test_backup_slash_group_exposes_safe_snapshot_operations():
     from calypsa.command_parity import backup_group
-    assert _names(backup_group) == {"create", "list", "verify", "preview"}
+    assert _names(backup_group) == {"create", "list", "verify", "preview", "restore-request", "restore-confirm"}
