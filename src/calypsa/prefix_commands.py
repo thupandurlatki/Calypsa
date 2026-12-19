@@ -277,6 +277,105 @@ class PrefixCommands(commands.Cog):
         lines = [f"**#{item.case_number}** · {item.action} · {item.status} · <@{item.target_user_id}>" for item in cases]
         await ctx.reply("\n".join(lines), mention_author=False)
 
+    @commands.command(name="case-note")
+    async def case_note_prefix(self, ctx: commands.Context, case_number: int, *, note: str) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.case.note"):
+                await ctx.reply("Missing Calypsa permission: moderation.case.note.", mention_author=False)
+                return
+            try:
+                item = await ModerationService(session).add_case_note(guild.id, case_number, actor.id, note)
+            except ValueError as exc:
+                await ctx.reply(str(exc), mention_author=False)
+                return
+        await ctx.reply(f"Added staff note **#{item.id}** to moderation case **#{case_number}**.", mention_author=False)
+
+    @commands.command(name="case-notes")
+    async def case_notes_prefix(self, ctx: commands.Context, case_number: int) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.case.view"):
+                await ctx.reply("Missing Calypsa permission: moderation.case.view.", mention_author=False)
+                return
+            try:
+                notes = await ModerationService(session).get_case_notes(guild.id, case_number)
+            except ValueError as exc:
+                await ctx.reply(str(exc), mention_author=False)
+                return
+        if not notes:
+            await ctx.reply(f"No staff notes are attached to case **#{case_number}**.", mention_author=False)
+            return
+        lines = [
+            f"**Note #{item.id}** · <@{item.author_user_id}> · {discord.utils.format_dt(item.created_at, style='R')}\\n"
+            f"{discord.utils.escape_mentions(item.note)}"
+            for item in notes[-15:]
+        ]
+        await ctx.reply(f"**Staff notes for case #{case_number}**\\n" + "\\n".join(lines), mention_author=False)
+
+    @commands.group(name="warnings", invoke_without_command=True)
+    async def warnings_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}warnings status | configure <threshold> <timeout_minutes> [window_days] | disable")
+
+    @warnings_prefix.command(name="status")
+    async def warnings_status_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.warning_policy.manage"):
+                await ctx.reply("Missing Calypsa permission: moderation.warning_policy.manage.", mention_author=False)
+                return
+            policy = await ModerationService(session).get_warning_policy(guild.id)
+        if policy is None:
+            await ctx.reply("Warning escalation is not configured and is disabled.", mention_author=False)
+            return
+        await ctx.reply(
+            f"Warning escalation: **{'Enabled' if policy.enabled else 'Disabled'}** · "
+            f"threshold **{policy.threshold}** · window **{policy.window_seconds // 86400} day(s)** · "
+            f"timeout **{policy.timeout_seconds // 60} minute(s)**.",
+            mention_author=False,
+        )
+
+    @warnings_prefix.command(name="configure")
+    async def warnings_configure_prefix(
+        self, ctx: commands.Context, threshold: int, timeout_minutes: int, window_days: int = 30,
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.warning_policy.manage"):
+                await ctx.reply("Missing Calypsa permission: moderation.warning_policy.manage.", mention_author=False)
+                return
+            try:
+                policy = await ModerationService(session).configure_warning_policy(
+                    guild.id, actor.id, enabled=True, threshold=threshold,
+                    timeout_minutes=timeout_minutes, window_days=window_days,
+                )
+            except ValueError as exc:
+                await ctx.reply(str(exc), mention_author=False)
+                return
+        await ctx.reply(
+            f"Warning escalation enabled: **{policy.threshold} warnings** within "
+            f"**{policy.window_seconds // 86400} day(s)** triggers a **{policy.timeout_seconds // 60}-minute timeout**.",
+            mention_author=False,
+        )
+
+    @warnings_prefix.command(name="disable")
+    async def warnings_disable_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.warning_policy.manage"):
+                await ctx.reply("Missing Calypsa permission: moderation.warning_policy.manage.", mention_author=False)
+                return
+            current = await ModerationService(session).get_warning_policy(guild.id)
+            if current is None:
+                await ctx.reply("Warning escalation is already disabled.", mention_author=False)
+                return
+            policy = await ModerationService(session).configure_warning_policy(
+                guild.id, actor.id, enabled=False, threshold=current.threshold,
+                timeout_minutes=max(1, current.timeout_seconds // 60),
+                window_days=max(1, current.window_seconds // 86400),
+            )
+        await ctx.reply("Warning escalation disabled. Existing warning cases were retained.", mention_author=False)
+
     @commands.command(name="modstats")
     async def modstats_prefix(self, ctx: commands.Context, moderator: discord.Member | None = None) -> None:
         database, guild, actor = self._database(ctx)
