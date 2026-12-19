@@ -489,3 +489,54 @@ async def test_terminal_job_cleanup_validates_bounds(sessions):
             await service.cleanup_terminal_jobs(batch_size=501)
         with pytest.raises(SchedulerError, match="retention"):
             await service.cleanup_terminal_jobs(retention_days=6)
+
+
+@pytest.mark.asyncio
+async def test_health_summary_is_guild_scoped_and_reports_operational_states(sessions):
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        due = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={},
+            run_at=now - timedelta(minutes=2),
+        )
+        due.status = "queued"
+        running = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={},
+            run_at=now - timedelta(minutes=1),
+        )
+        running.status = "running"
+        running.lease_expires_at = now - timedelta(seconds=10)
+        unknown = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={},
+            run_at=now - timedelta(minutes=5),
+        )
+        unknown.status = "delivery_unknown"
+        approval = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={},
+            run_at=now + timedelta(hours=1), requires_approval=True,
+        )
+        other_guild = await service.enqueue(
+            guild_id=200, job_type="reminder", payload={},
+            run_at=now - timedelta(days=1),
+        )
+        await session.commit()
+
+        summary = await service.get_health_summary(guild_id=100, now=now)
+        assert summary["total"] == 4
+        assert summary["due_queued"] == 1
+        assert summary["expired_running"] == 1
+        assert summary["delivery_unknown"] == 1
+        assert summary["status_counts"]["pending_approval"] == 1
+        assert summary["status_counts"].get("queued") == 1
+        assert other_guild.guild_id == 200
+
+
+@pytest.mark.asyncio
+async def test_health_summary_empty_guild_is_zeroed(sessions):
+    async with sessions() as session:
+        summary = await SchedulerService(session).get_health_summary(guild_id=999)
+        assert summary["total"] == 0
+        assert summary["due_queued"] == 0
+        assert summary["expired_running"] == 0
+        assert summary["delivery_unknown"] == 0
