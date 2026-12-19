@@ -1,11 +1,14 @@
 """Discord client and application lifecycle."""
 from __future__ import annotations
 import logging
+from datetime import timedelta
 import discord
 from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
 from calypsa.database import Database
+from calypsa.moderation import ModerationError, ModerationService
+from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
 
@@ -66,10 +69,149 @@ class CalypsaBot(commands.Bot):
         finally:
             await super().close()
 
+
+async def _moderation_command(
+    interaction: discord.Interaction,
+    target: discord.Member,
+    action: str,
+    reason: str,
+    duration: timedelta | None = None,
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message(
+            "Database is unavailable; moderation actions are disabled.", ephemeral=True
+        )
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            case = await ModerationService(session).execute(
+                interaction.guild, interaction.user, target, action, reason, duration=duration
+            )
+    except ModerationError as exc:
+        await interaction.followup.send(f"Moderation blocked: {exc}", ephemeral=True)
+        return
+    except Exception:
+        log.exception("Moderation command failed unexpectedly.")
+        await interaction.followup.send(
+            "An internal error occurred. Check the bot logs and moderation case state.",
+            ephemeral=True,
+        )
+        return
+    await interaction.followup.send(
+        f"Case **#{case.case_number}** recorded: **{action}** for {target.mention}. "
+        f"Status: **{case.status}**. Reason: {reason}",
+        ephemeral=True,
+    )
+
+
+@app_commands.command(name="warn", description="Record a warning for a server member.")
+@app_commands.guild_only()
+@app_commands.describe(member="Member to warn", reason="Reason for the warning")
+async def warn_command(
+    interaction: discord.Interaction, member: discord.Member, reason: str
+) -> None:
+    await _moderation_command(interaction, member, "warn", reason)
+
+
+@app_commands.command(name="timeout", description="Temporarily prevent a member from chatting.")
+@app_commands.guild_only()
+@app_commands.describe(
+    member="Member to timeout", duration_minutes="Duration from 1 to 40320 minutes",
+    reason="Reason for the timeout",
+)
+async def timeout_command(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    duration_minutes: app_commands.Range[int, 1, 40320],
+    reason: str,
+) -> None:
+    await _moderation_command(
+        interaction, member, "timeout", reason, timedelta(minutes=duration_minutes)
+    )
+
+
+@app_commands.command(name="kick", description="Remove a member from this server.")
+@app_commands.guild_only()
+@app_commands.describe(member="Member to kick", reason="Reason for the kick")
+async def kick_command(
+    interaction: discord.Interaction, member: discord.Member, reason: str
+) -> None:
+    await _moderation_command(interaction, member, "kick", reason)
+
+
+@app_commands.command(name="ban", description="Ban a member from this server.")
+@app_commands.guild_only()
+@app_commands.describe(member="Member to ban", reason="Reason for the ban")
+async def ban_command(
+    interaction: discord.Interaction, member: discord.Member, reason: str
+) -> None:
+    await _moderation_command(interaction, member, "ban", reason)
+
+
+@app_commands.command(name="softban", description="Ban and immediately unban a member.")
+@app_commands.guild_only()
+@app_commands.describe(member="Member to softban", reason="Reason for the softban")
+async def softban_command(
+    interaction: discord.Interaction, member: discord.Member, reason: str
+) -> None:
+    await _moderation_command(interaction, member, "softban", reason)
+
+
+@app_commands.command(name="case", description="View recent moderation cases.")
+@app_commands.guild_only()
+@app_commands.describe(member="Optionally filter cases by member")
+async def case_command(
+    interaction: discord.Interaction, member: discord.Member | None = None
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            subject = Subject(
+                guild_id=interaction.guild.id,
+                user_id=interaction.user.id,
+                is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
+            )
+            decision = await RBACService(session).check(subject, "moderation.case.view")
+            if not decision.allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.case.view.", ephemeral=True
+                )
+                return
+            cases = await ModerationService(session).get_cases(
+                interaction.guild.id, target_user_id=member.id if member else None, limit=15
+            )
+    except Exception:
+        log.exception("Case history command failed.")
+        await interaction.followup.send("Could not load case history.", ephemeral=True)
+        return
+    if not cases:
+        await interaction.followup.send("No moderation cases found.", ephemeral=True)
+        return
+    lines = [
+        f"**#{item.case_number}** · {item.action} · <@{item.target_user_id}> · "
+        f"{item.status} · {item.reason[:120]}"
+        for item in cases
+    ]
+    await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+
 @app_commands.command(name="ping", description="Check whether Calypsa is responsive.")
 async def ping(interaction: discord.Interaction) -> None:
     latency_ms = round(interaction.client.latency * 1000)
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    bot.tree.add_command(ping)
+    for command in (ping, warn_command, timeout_command, kick_command, ban_command, softban_command, case_command):
+        bot.tree.add_command(command)
