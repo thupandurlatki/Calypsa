@@ -212,3 +212,15 @@ Migration `0011_giveaways_tickets` is required.
 - `!ticket close` — close a ticket as its opener or configured staff; stores up to 200 messages in a bounded transcript and deletes the channel after 10 seconds.
 
 The bot needs Manage Channels and permission to read ticket history. Giveaways are processed by a background worker and are recovered after restarts; the bot needs reaction/member access to identify entrants. Ticket channels are private to the opener, configured staff role and bot. Restrict the transcript destination to staff. Replace `!` with `COMMAND_PREFIX` when customized.
+
+
+## Advanced moderation — Phase 11
+
+Migration `0012_moderation_blacklist` adds a persistent per-guild account blacklist.
+- `!blacklist add <user> <reason>` — add or update a blacklist entry; if the user is currently in the server, Calypsa attempts to ban them immediately.
+- `!blacklist remove <user_id>` — remove an entry. Removing the entry does not automatically unban the account.
+- `!blacklist list` — show the latest 20 entries.
+- Listed accounts are automatically banned when they rejoin, provided the bot has the Discord Ban Members permission.
+- All blacklist management requires the Calypsa permission `moderation.blacklist.manage` (Admin role by default). Entries and changes are audited.
+
+The blacklist is guild-specific. Removing an entry only disables future automatic enforcement; staff must unban the account separately if desired. Ensure the bot has Ban Members permission.
