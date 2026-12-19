@@ -135,3 +135,27 @@ async def test_enqueue_rejects_invalid_payload_and_limits(sessions):
                 guild_id=100, job_type="reminder", payload={"text": "x" * (65 * 1024)},
                 run_at=datetime.now(UTC),
             )
+
+
+
+@pytest.mark.asyncio
+async def test_failure_diagnostics_redact_common_credentials(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={}, run_at=now,
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = (await service.claim_due(now=now))[0]
+            await service.fail(
+                job_id=job.id,
+                lease_token=claimed.lease_token,
+                error="request failed: token=super-secret github_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+                now=now,
+            )
+        stored = await session.get(ScheduledJob, job.id)
+        assert "super-secret" not in stored.last_error
+        assert "github_pat_" not in stored.last_error
+        assert "[REDACTED]" in stored.last_error
