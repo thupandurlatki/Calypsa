@@ -59,3 +59,22 @@ is permission-gated through logs.view; notification configuration requires logs.
 Message body text is deliberately not stored. Database migration 0005 is required.
 Moderation/role/channel staff-action correlation, retention controls, audit export,
 and live Discord integration verification remain future work.
+
+
+## Phase 8 progress — Security monitoring
+
+Initial security monitoring is implemented in migration `0008_security`:
+- Per-guild anti-raid settings and sliding-window join-burst detection.
+- Anti-nuke correlation for channel deletion, role deletion and role permission changes using Discord audit logs.
+- Configurable honeypot channel; non-allowlisted messages are deleted and logged.
+- Per-guild trusted-member allowlist, alert destination and persistent incident history.
+- Permission-gated prefix commands under `security`.
+
+Safety boundaries: anti-raid and anti-nuke currently alert only. They do not automatically
+lock the server, ban administrators, or mass-quarantine members. This avoids irreversible
+or false-positive actions while audit attribution and recovery workflows mature.
+The in-memory event windows are per process and are not distributed across multiple bot
+replicas. A shared event store, anti-phishing intelligence feeds, configurable escalation,
+and recovery-oriented anti-nuke actions remain future work. Honeypot enforcement requires
+Manage Messages; anti-nuke attribution requires View Audit Log. All security controls are
+disabled by default and require `security.manage`.
