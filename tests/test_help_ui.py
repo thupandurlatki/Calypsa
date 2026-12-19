@@ -1,6 +1,7 @@
 import discord
+from discord.ext import commands
 
-from calypsa.help_ui import HelpPaginator, build_help_pages
+from calypsa.help_ui import HelpPaginator, build_help_pages, prefix_help_pages
 
 
 def test_help_pages_include_every_command_and_split_long_lists():
@@ -19,3 +20,25 @@ def test_help_paginator_has_previous_and_next_controls():
     assert view.previous.disabled is True
     assert view.next.disabled is True
     assert view.owner_id == 123
+
+
+
+def test_prefix_help_discovers_root_and_nested_commands():
+    bot = commands.Bot(command_prefix=";", intents=discord.Intents.none(), help_command=None)
+
+    async def ping(ctx):
+        pass
+
+    group = commands.Group(name="automod", invoke_without_command=True)
+
+    async def actions(ctx):
+        pass
+
+    group.add_command(commands.Command(actions, name="actions"))
+    bot.add_command(commands.Command(ping, name="ping"))
+    bot.add_command(group)
+
+    pages = prefix_help_pages(bot, ";")
+    rendered = "\\n".join(field.value for page in pages for field in page.fields)
+    assert "`;ping`" in rendered
+    assert "`;automod actions`" in rendered
