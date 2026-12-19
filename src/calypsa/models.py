@@ -265,3 +265,39 @@ class SecurityIncident(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
     )
+
+
+class GuildAutoRole(Base):
+    """Optional Discord role granted automatically to new human members."""
+    __tablename__ = "guild_auto_roles"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class ReactionRole(Base):
+    """Persistent reaction-to-role mapping."""
+    __tablename__ = "reaction_roles"
+    __table_args__ = (UniqueConstraint("guild_id", "message_id", "emoji", name="uq_reaction_role_mapping"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    message_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    emoji: Mapped[str] = mapped_column(String(100), nullable=False)
+    role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class TemporaryDiscordRole(Base):
+    """Durable expiry record for a temporary Discord role assignment."""
+    __tablename__ = "temporary_discord_roles"
+    __table_args__ = (UniqueConstraint("guild_id", "user_id", "role_id", name="uq_temporary_discord_role"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    granted_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
