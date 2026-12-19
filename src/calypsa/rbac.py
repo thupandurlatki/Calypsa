@@ -132,10 +132,10 @@ class RBACService:
             select(MemberRoleAssignment).where(MemberRoleAssignment.guild_id == guild_id, MemberRoleAssignment.user_id == user_id, MemberRoleAssignment.role_id == role_id)
         )
         if existing is None:
-            self.session.add(MemberRoleAssignment(guild_id=guild_id, user_id=user_id, role_id=role_id, granted_by=granted_by, expires_at=expires_at))
+            self.session.add(MemberRoleAssignment(guild_id=guild_id, user_id=user_id, role_id=role_id, granted_by=actor.user_id, expires_at=expires_at))
         else:
             existing.expires_at = expires_at
-            existing.granted_by = granted_by
+            existing.granted_by = actor.user_id
 
     async def revoke_role(self, guild_id: int, user_id: int, role_id: int, actor: Subject) -> None:
         role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
