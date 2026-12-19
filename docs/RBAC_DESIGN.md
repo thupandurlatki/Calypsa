@@ -28,11 +28,20 @@ An explicit deny always wins over an explicit allow or role grant. Guild owner b
 
 ## Assignments and hierarchy
 
-Managed role priority is stored for administrative hierarchy workflows. This first iteration persists priority but does not yet enforce who may grant/revoke roles. Before exposing role-management commands, add actor-vs-target priority checks and Discord role hierarchy checks.
+Managed role priority is enforced for role creation, deletion, permission changes, assignment and revocation. Non-owner actors must hold `rbac.manage` and a strictly higher managed-role priority than the role they administer. New roles must be below the actor's highest managed role. Built-in system roles cannot be deleted. Built-in roles are initialized idempotently for connected guilds. These are Calypsa-managed roles, not Discord server roles; they do not grant Discord API permissions.
 
 ## Exemptions
 
 Exemptions are separate from authorization. They identify users or roles immune to a named scope (for example `moderation`, `automod`, or `*`). An exemption must never grant permission to perform an action.
+
+## Role management commands
+
+The `/role` command group provides `list`, `create`, `delete`, `assign`,
+`revoke`, and `permission` subcommands. Mutations require the service-level
+RBAC and hierarchy checks and explicitly commit their database transaction.
+Assignments may optionally expire after a bounded number of hours. The guild
+owner bypasses Calypsa RBAC; non-owners cannot manage equal- or higher-priority
+roles or assign a role to themselves through the command.
 
 ## Migration
 
