@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–7 foundations implemented; Phase 8 security monitoring foundations added.**
+**Phases 1–10 foundations implemented; Phase 11 advanced moderation is in progress.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -23,12 +23,12 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
 - Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
 - Phase 8 security monitoring: join-burst detection, audit-log-based channel/role deletion and permission-change detection, honeypot channel, trusted-member allowlist and persistent security incidents
-- Prefix command interface with help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine and security commands
+- Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management\n- Phase 11 Part 2: persistent warning escalation policies and private moderation case notes, with prefix and slash command interfaces
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
 - General: `help`, `ping`
-- Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `case`, `modstats`
+- Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
 - Channels: `purge`, `lock`, `unlock`, `slowmode`, `lockdown`, `panic`
 - RBAC: `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
@@ -36,7 +36,7 @@ The prefix interface mirrors the slash-command feature groups:
 - Quarantine: `quarantine setup/release/disable`
 - Security: `security status/raid/nuke/alert/honeypot/allow/incidents`
 
-Use `!help <command>` for syntax. Prefix massban and lockdown require the explicit
+Use `!help <command>` for syntax. Warning escalation is disabled by default; configure it with `!warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `!case-note <case_number> <note>` and view them with `!case-notes <case_number>`. Prefix massban and lockdown require the explicit
 `CONFIRM` argument and retain the same permission and target/channel safety checks.
 When AutoMod is disabled, its per-guild state is briefly cached to avoid opening a
 PostgreSQL session for every ordinary message; changes made through bot commands
