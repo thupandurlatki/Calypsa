@@ -33,12 +33,21 @@ class MessageRateTracker:
 
     def __init__(self) -> None:
         self._events: dict[tuple[int, int], deque[float]] = defaultdict(deque)
+        self._checks = 0
 
     def hit(self, guild_id: int, user_id: int, *, threshold: int, window: int,
             now: float | None = None) -> bool:
         current = time.monotonic() if now is None else now
-        events = self._events[(guild_id, user_id)]
         cutoff = current - window
+        self._checks += 1
+        if self._checks % 256 == 0 or len(self._events) > 50000:
+            stale = [
+                key for key, values in self._events.items()
+                if not values or values[-1] < cutoff
+            ]
+            for key in stale:
+                self._events.pop(key, None)
+        events = self._events[(guild_id, user_id)]
         while events and events[0] < cutoff:
             events.popleft()
         events.append(current)
@@ -99,8 +108,8 @@ def normalize_rule_value(rule_type: str, value: str) -> str:
             raise ValueError("Domain name is invalid.") from exc
         if not candidate or len(candidate) > 253 or "." not in candidate:
             raise ValueError("Enter a valid domain name, such as example.com.")
-        if any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
-               for label in candidate.split(".")):
+        label_pattern = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+        if any(not label_pattern.fullmatch(label) for label in candidate.split(".")):
             raise ValueError("Domain name is invalid.")
         return candidate
     raise ValueError("Rule type must be keyword or domain.")
@@ -188,7 +197,9 @@ class AutoModService:
         )
         return list(result.all())
 
-    async def inspect_message(self, message: discord.Message) -> AutoModViolation | None:
+    async def inspect_message(
+        self, message: discord.Message, *, count_for_spam: bool = True
+    ) -> AutoModViolation | None:
         guild = message.guild
         if guild is None or message.author.bot or message.webhook_id is not None:
             return None
@@ -209,7 +220,7 @@ class AutoModService:
 
         content = message.content or ""
         hosts = extract_hosts(content)
-        if _RATE_TRACKER.hit(
+        if count_for_spam and _RATE_TRACKER.hit(
             guild.id, message.author.id,
             threshold=settings.spam_threshold, window=settings.spam_window_seconds,
         ):
@@ -239,8 +250,10 @@ class AutoModService:
             return AutoModViolation("attachment_limit", "Message exceeded the attachment limit.")
         return None
 
-    async def enforce_message(self, message: discord.Message) -> AutoModViolation | None:
-        violation = await self.inspect_message(message)
+    async def enforce_message(
+        self, message: discord.Message, *, count_for_spam: bool = True
+    ) -> AutoModViolation | None:
+        violation = await self.inspect_message(message, count_for_spam=count_for_spam)
         if violation is None or message.guild is None:
             return violation
         action = "deleted"
