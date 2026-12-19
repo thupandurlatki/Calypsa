@@ -1750,6 +1750,9 @@ class PrefixCommands(commands.Cog):
             f"Created by: {job.created_by or 'Unknown'}",
             f"Delivery started: {job.delivery_started_at or 'N/A'}",
             f"Delivered message ID: {job.delivered_message_id or 'Unknown'}",
+            f"Last resolved by: {job.delivery_resolved_by or 'N/A'}",
+            f"Resolution: {job.delivery_resolution or 'N/A'}",
+            f"Resolved at: {job.delivery_resolved_at or 'N/A'}",
             f"Last diagnostic: {job.last_error or 'None'}",
         ]
         if job.status == "delivery_unknown":
