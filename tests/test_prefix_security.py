@@ -119,3 +119,31 @@ def test_community_service_exposes_core_operations():
     assert callable(CommunityService.create_report)
     assert callable(CommunityService.set_afk)
     assert callable(CommunityService.clear_afk)
+
+
+def test_giveaway_and_ticket_prefix_commands_are_registered():
+    names = {command.name: command for command in PrefixCommands.__cog_commands__}
+    assert {"giveaway", "ticket"} <= names.keys()
+    giveaway = {command.name for command in names["giveaway"].commands}
+    ticket = {command.name for command in names["ticket"].commands}
+    assert {"start", "reroll"} <= giveaway
+    assert {"setup", "open", "close"} <= ticket
+
+
+def test_giveaway_and_ticket_models_are_registered():
+    from calypsa.models import CommunityGiveaway, CommunityTicket, GuildTicketSettings
+    tables = set(CommunityGiveaway.metadata.tables)
+    assert {"community_giveaways", "community_tickets", "guild_ticket_settings"} <= tables
+    assert CommunityGiveaway.__tablename__ == "community_giveaways"
+    assert CommunityTicket.__tablename__ == "community_tickets"
+    assert GuildTicketSettings.__tablename__ == "guild_ticket_settings"
+
+
+def test_community_workflow_service_exposes_giveaway_and_ticket_operations():
+    from calypsa.community_workflows import CommunityWorkflowService
+    assert callable(CommunityWorkflowService.create_giveaway)
+    assert callable(CommunityWorkflowService.join_giveaway)
+    assert callable(CommunityWorkflowService.draw)
+    assert callable(CommunityWorkflowService.configure_tickets)
+    assert callable(CommunityWorkflowService.create_ticket)
+    assert callable(CommunityWorkflowService.close_ticket)
