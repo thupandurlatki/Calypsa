@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
 from calypsa.moderation import ModerationError, ModerationService
 from calypsa.rbac import RBACService, Subject
@@ -220,6 +221,272 @@ async def massban_command(
         ephemeral=True,
     )
 
+
+
+
+
+class ChannelLockdownConfirmView(discord.ui.View):
+    """Moderator-bound confirmation for a bounded channel lockdown."""
+
+    def __init__(
+        self, bot: CalypsaBot, guild: discord.Guild, actor: discord.Member,
+        channels: list[discord.TextChannel],
+    ) -> None:
+        super().__init__(timeout=60)
+        self.bot = bot
+        self.guild = guild
+        self.actor = actor
+        self.channels = channels
+
+    @discord.ui.button(label="Confirm lockdown", style=discord.ButtonStyle.danger)
+    async def confirm(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if interaction.user.id != self.actor.id:
+            await interaction.response.send_message(
+                "Only the moderator who requested this lockdown can confirm it.",
+                ephemeral=True,
+            )
+            return
+        if self.bot.database is None:
+            await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+            self.stop()
+            return
+        await interaction.response.defer(ephemeral=True)
+        for child in self.children:
+            child.disabled = True
+        results: list[str] = []
+        for channel in self.channels:
+            try:
+                async with self.bot.database.session() as session:
+                    await ChannelManagementService(session).lock(channel, self.actor)
+                results.append(f"Locked · {channel.mention}")
+            except ChannelManagementError as exc:
+                results.append(f"Skipped · {channel.mention} · {exc}")
+            except Exception:
+                log.exception("Lockdown failed for channel ID %s.", channel.id)
+                results.append(f"Error · {channel.mention} · unexpected internal error")
+        self.stop()
+        await interaction.followup.send(
+            "**Lockdown results**\\n" + "\\n".join(results), ephemeral=True
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if interaction.user.id != self.actor.id:
+            await interaction.response.send_message(
+                "Only the moderator who requested this lockdown can cancel it.",
+                ephemeral=True,
+            )
+            return
+        for child in self.children:
+            child.disabled = True
+        self.stop()
+        await interaction.response.edit_message(content="Lockdown cancelled.", view=self)
+
+
+@app_commands.command(name="purge", description="Delete up to 100 recent messages from a channel.")
+@app_commands.guild_only()
+@app_commands.describe(amount="Number of messages to inspect and delete", channel="Channel to clean")
+async def purge_command(
+    interaction: discord.Interaction,
+    amount: app_commands.Range[int, 1, 100],
+    channel: discord.TextChannel | None = None,
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    target_channel = channel or interaction.channel
+    if not isinstance(target_channel, discord.TextChannel):
+        await interaction.response.send_message("Choose a text channel.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            deleted = await ChannelManagementService(session).purge(
+                target_channel, interaction.user, amount
+            )
+        await interaction.followup.send(
+            f"Deleted **{deleted}** message(s) in {target_channel.mention}.",
+            ephemeral=True,
+        )
+    except ChannelManagementError as exc:
+        await interaction.followup.send(f"Purge blocked: {exc}", ephemeral=True)
+    except Exception:
+        log.exception("Purge command failed.")
+        await interaction.followup.send("Could not purge messages.", ephemeral=True)
+
+
+@app_commands.command(name="lock", description="Lock a text channel and save its original permissions.")
+@app_commands.guild_only()
+async def lock_command(
+    interaction: discord.Interaction, channel: discord.TextChannel | None = None
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    target = channel or interaction.channel
+    if not isinstance(target, discord.TextChannel):
+        await interaction.response.send_message("Choose a text channel.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            await ChannelManagementService(session).lock(target, interaction.user)
+        await interaction.followup.send(
+            f"Locked {target.mention}. Original @everyone permissions were saved for /unlock.",
+            ephemeral=True,
+        )
+    except ChannelManagementError as exc:
+        await interaction.followup.send(f"Lock blocked: {exc}", ephemeral=True)
+    except Exception:
+        log.exception("Channel lock command failed.")
+        await interaction.followup.send("Could not lock the channel.", ephemeral=True)
+
+
+@app_commands.command(name="unlock", description="Restore the saved permissions of a Calypsa-locked channel.")
+@app_commands.guild_only()
+async def unlock_command(
+    interaction: discord.Interaction, channel: discord.TextChannel | None = None
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    target = channel or interaction.channel
+    if not isinstance(target, discord.TextChannel):
+        await interaction.response.send_message("Choose a text channel.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            await ChannelManagementService(session).unlock(target, interaction.user)
+        await interaction.followup.send(
+            f"Restored the saved @everyone permissions for {target.mention}.",
+            ephemeral=True,
+        )
+    except ChannelManagementError as exc:
+        await interaction.followup.send(f"Unlock blocked: {exc}", ephemeral=True)
+    except Exception:
+        log.exception("Channel unlock command failed.")
+        await interaction.followup.send("Could not unlock the channel.", ephemeral=True)
+
+
+@app_commands.command(name="slowmode", description="Set a channel's slowmode in seconds.")
+@app_commands.guild_only()
+@app_commands.describe(seconds="0 disables slowmode; maximum 21600 seconds", channel="Target text channel")
+async def slowmode_command(
+    interaction: discord.Interaction,
+    seconds: app_commands.Range[int, 0, 21600],
+    channel: discord.TextChannel | None = None,
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    target = channel or interaction.channel
+    if not isinstance(target, discord.TextChannel):
+        await interaction.response.send_message("Choose a text channel.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            await ChannelManagementService(session).slowmode(target, interaction.user, seconds)
+        value = "disabled" if seconds == 0 else f"set to {seconds} second(s)"
+        await interaction.followup.send(
+            f"Slowmode {value} in {target.mention}.", ephemeral=True
+        )
+    except ChannelManagementError as exc:
+        await interaction.followup.send(f"Slowmode blocked: {exc}", ephemeral=True)
+    except Exception:
+        log.exception("Slowmode command failed.")
+        await interaction.followup.send("Could not update slowmode.", ephemeral=True)
+
+
+@app_commands.command(name="lockdown", description="Prepare a confirmed lockdown of up to 25 text channels.")
+@app_commands.guild_only()
+@app_commands.describe(category="Limit lockdown to a category; omit to target all text channels")
+async def lockdown_command(
+    interaction: discord.Interaction, category: discord.CategoryChannel | None = None
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    actor = interaction.user
+    if not actor.guild_permissions.manage_channels:
+        await interaction.response.send_message(
+            "You need Discord manage_channels permission.", ephemeral=True
+        )
+        return
+    bot_member = interaction.guild.me
+    if bot_member is None or not bot_member.guild_permissions.manage_channels:
+        await interaction.response.send_message(
+            "Bot is missing Discord manage_channels permission.", ephemeral=True
+        )
+        return
+    try:
+        async with client.database.session() as session:
+            subject = Subject(
+                guild_id=interaction.guild.id,
+                user_id=actor.id,
+                is_guild_owner=(actor.id == interaction.guild.owner_id),
+            )
+            rbac = RBACService(session)
+            for permission in ("channels.lockdown", "channels.lock"):
+                decision = await rbac.check(subject, permission)
+                if not decision.allowed:
+                    await interaction.response.send_message(
+                        f"Missing Calypsa permission: {permission}.", ephemeral=True
+                    )
+                    return
+    except Exception:
+        log.exception("Could not authorize lockdown request.")
+        await interaction.response.send_message("Could not authorize lockdown.", ephemeral=True)
+        return
+    channels = (
+        list(category.text_channels)
+        if category is not None
+        else list(interaction.guild.text_channels)
+    )
+    channels = [item for item in channels if item.id != interaction.channel_id]
+    if not channels:
+        await interaction.response.send_message("No eligible text channels found.", ephemeral=True)
+        return
+    if len(channels) > 25:
+        await interaction.response.send_message(
+            f"This request targets {len(channels)} channels. Narrow it to a category with 25 or fewer text channels.",
+            ephemeral=True,
+        )
+        return
+    preview = "\\n".join(channel.mention for channel in channels)
+    view = ChannelLockdownConfirmView(client, interaction.guild, actor, channels)
+    await interaction.response.send_message(
+        f"**Confirm lockdown of {len(channels)} channel(s)?**\\n{preview}\\n"
+        "The original @everyone permission overwrites will be saved for later restoration. "
+        "This confirmation expires in 60 seconds.",
+        view=view,
+        ephemeral=True,
+    )
 
 
 role_group = app_commands.Group(name="role", description="Manage Calypsa's internal permission roles.")
@@ -628,3 +895,5 @@ def register_core_commands(bot: CalypsaBot) -> None:
     for command in (ping, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
+    for command in (purge_command, lock_command, unlock_command, slowmode_command, lockdown_command):
+        bot.tree.add_command(command)
