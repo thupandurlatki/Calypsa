@@ -19,7 +19,9 @@ from calypsa.models import (
     RolePermission, SecurityAllowlist,
 )
 
-BACKUP_SCHEMA_VERSION = 1\nMAX_BACKUP_PAYLOAD_BYTES = 1_000_000\nMAX_BACKUPS_PER_GUILD = 25
+BACKUP_SCHEMA_VERSION = 1
+MAX_BACKUP_PAYLOAD_BYTES = 1_000_000
+MAX_BACKUPS_PER_GUILD = 25
 # Explicit allowlist: configuration only. Never include messages, transcripts,
 # moderation history, reports, tickets, user content, credentials, or secrets.
 CONFIG_MODELS = (
