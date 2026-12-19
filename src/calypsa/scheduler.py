@@ -371,6 +371,72 @@ class SchedulerService:
         )
         return list(result.all())
 
+    async def get_job(self, *, guild_id: int, job_id: int) -> ScheduledJob | None:
+        """Fetch one job without allowing cross-guild enumeration."""
+        return await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.id == job_id,
+            )
+        )
+
+    async def resolve_delivery_unknown(
+        self, *, guild_id: int, job_id: int, actor_id: int,
+        action: str, confirmation: str, note: str = "",
+        now: datetime | None = None,
+    ) -> bool:
+        """Resolve an ambiguous message outcome after an explicit human inspection."""
+        if action not in {"sent", "retry"}:
+            raise SchedulerError("Choose either 'sent' or 'retry'.")
+        expected = "I_VERIFIED_DELIVERY" if action == "sent" else "I_ACCEPT_DUPLICATE_RISK"
+        if confirmation != expected:
+            raise SchedulerError(f"Explicit confirmation required: {expected}.")
+        clean_note = (note or "").strip() or None
+        if clean_note and len(clean_note) > 500:
+            raise SchedulerError("Resolution notes must be 500 characters or fewer.")
+        current = _utc(now or datetime.now(UTC))
+        job = await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.id == job_id,
+                ScheduledJob.status == "delivery_unknown",
+                ScheduledJob.job_type == "send_message",
+            ).with_for_update()
+        )
+        if job is None:
+            return False
+        if action == "sent":
+            job.status = "succeeded"
+            job.last_error = None
+        else:
+            job.status = "queued"
+            job.attempts = 0
+            job.run_at = current
+            job.last_error = "Manually re-queued after an operator accepted duplicate-delivery risk."
+        job.lease_token = None
+        job.lease_expires_at = None
+        job.delivery_started_at = None
+        job.delivered_message_id = None
+        job.delivered_at = None
+        job.delivery_resolved_by = actor_id
+        job.delivery_resolved_at = current
+        job.delivery_resolution = action
+        job.delivery_resolution_note = clean_note
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="scheduled_job_delivery_resolved",
+            actor_id=actor_id,
+            channel_id=job.payload.get("channel_id") if isinstance(job.payload.get("channel_id"), int) else None,
+            details={
+                "job_id": job.id,
+                "resolution": action,
+                "duplicate_risk_accepted": action == "retry",
+                "note": clean_note,
+            },
+        ))
+        await self.session.flush()
+        return True
+
     async def cancel(
         self, *, guild_id: int, job_id: int, actor_id: int, allow_manage: bool = False
     ) -> bool:
