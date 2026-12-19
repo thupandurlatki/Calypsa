@@ -248,7 +248,7 @@ async def role_list_command(interaction: discord.Interaction) -> None:
             "This command requires a server and an available database.", ephemeral=True
         )
         return
-    client, _actor, subject = context
+    client, _, _ = context
     await interaction.response.defer(ephemeral=True)
     try:
         async with client.database.session() as session:
