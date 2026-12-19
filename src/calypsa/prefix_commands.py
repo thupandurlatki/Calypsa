@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import discord
 from sqlalchemy import select
@@ -17,6 +17,7 @@ from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+from calypsa.community import CommunityService
 
 log = logging.getLogger(__name__)
 
@@ -993,3 +994,242 @@ class PrefixCommands(commands.Cog):
             f"{discord.utils.format_dt(record.expires_at, style='R')}.",
             mention_author=False,
         )
+
+
+    # Community utilities: polls, suggestions, reports and persistent AFK status.
+    @commands.group(name="community", invoke_without_command=True)
+    async def community_prefix(self, ctx: commands.Context) -> None:
+        await ctx.reply(
+            f"Usage: {ctx.clean_prefix}community config suggestions #channel | "
+            f"{ctx.clean_prefix}community config reports #channel | "
+            f"{ctx.clean_prefix}community review <suggestion_id> <approved|rejected|considering>.",
+            mention_author=False,
+        )
+
+    async def _community_allowed(self, ctx, permission: str):
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            allowed = await self._allowed(session, guild, actor, permission)
+        if not allowed:
+            await ctx.reply(f"You need the Calypsa permission {permission}.", mention_author=False)
+            return None
+        return database, guild, actor
+
+    @community_prefix.group(name="config", invoke_without_command=True)
+    async def community_config_prefix(self, ctx: commands.Context) -> None:
+        await ctx.reply(
+            f"Use {ctx.clean_prefix}community config suggestions #channel "
+            f"or {ctx.clean_prefix}community config reports #channel.",
+            mention_author=False,
+        )
+
+    @community_config_prefix.command(name="suggestions")
+    async def community_config_suggestions_prefix(
+        self, ctx: commands.Context, channel: discord.TextChannel,
+    ) -> None:
+        auth = await self._community_allowed(ctx, "community.manage")
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if channel.guild.id != guild.id:
+            await ctx.reply("Choose a text channel from this server.", mention_author=False)
+            return
+        async with database.session() as session:
+            await CommunityService(session).configure_channel(
+                guild.id, actor.id, suggestions=channel.id
+            )
+        await ctx.reply(f"Suggestion destination set to {channel.mention}.", mention_author=False)
+
+    @community_config_prefix.command(name="reports")
+    async def community_config_reports_prefix(
+        self, ctx: commands.Context, channel: discord.TextChannel,
+    ) -> None:
+        auth = await self._community_allowed(ctx, "community.manage")
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if channel.guild.id != guild.id:
+            await ctx.reply("Choose a text channel from this server.", mention_author=False)
+            return
+        async with database.session() as session:
+            await CommunityService(session).configure_channel(guild.id, actor.id, reports=channel.id)
+        await ctx.reply(f"Report destination set to {channel.mention}.", mention_author=False)
+
+    @commands.command(name="suggest", aliases=["suggestion"])
+    async def suggest_prefix(self, ctx: commands.Context, *, content: str) -> None:
+        auth = await self._community_allowed(ctx, "community.suggest")
+        if auth is None:
+            return
+        database, guild, actor = auth
+        async with database.session() as session:
+            settings = await CommunityService(session).settings(guild.id)
+        channel = guild.get_channel(settings.suggestion_channel_id) if settings and settings.suggestion_channel_id else None
+        if not isinstance(channel, discord.TextChannel):
+            await ctx.reply("Suggestions are not configured for this server yet.", mention_author=False)
+            return
+        embed = discord.Embed(
+            title="New Community Suggestion", description=discord.utils.escape_mentions(content[:1500]),
+            color=discord.Color.blurple(),
+        )
+        embed.add_field(name="Submitted by", value=f"{actor.mention} ({actor.id})", inline=False)
+        embed.set_footer(text="Pending review")
+        try:
+            posted = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+            async with database.session() as session:
+                item = await CommunityService(session).create_suggestion(
+                    guild.id, actor.id, channel.id, posted.id, content
+                )
+            embed.set_footer(text=f"Suggestion #{item.id} · Pending review")
+            await posted.edit(embed=embed)
+        except Exception:
+            log.exception("Could not publish community suggestion in guild %s.", guild.id)
+            await ctx.reply("The suggestion could not be submitted. Please try again later.", mention_author=False)
+            return
+        await ctx.reply(f"Suggestion **#{item.id}** submitted for staff review.", mention_author=False)
+
+    @community_prefix.command(name="review")
+    async def community_review_prefix(
+        self, ctx: commands.Context, suggestion_id: int, status: str,
+    ) -> None:
+        auth = await self._community_allowed(ctx, "community.manage")
+        if auth is None:
+            return
+        database, guild, actor = auth
+        status = status.lower()
+        try:
+            async with database.session() as session:
+                item = await CommunityService(session).review_suggestion(
+                    guild.id, suggestion_id, actor.id, status
+                )
+        except ValueError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        if item is None:
+            await ctx.reply("Suggestion not found.", mention_author=False)
+            return
+        channel = guild.get_channel(item.channel_id)
+        if isinstance(channel, discord.TextChannel):
+            try:
+                message = await channel.fetch_message(item.message_id)
+                embed = message.embeds[0] if message.embeds else discord.Embed(
+                    title=f"Suggestion #{item.id}", description=item.content
+                )
+                embed.color = {
+                    "approved": discord.Color.green(),
+                    "rejected": discord.Color.red(),
+                    "considering": discord.Color.gold(),
+                }[status]
+                embed.set_footer(text=f"Status: {status.title()} · Reviewed by {actor}")
+                await message.edit(embed=embed)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                log.warning("Could not update suggestion message %s.", item.message_id)
+        await ctx.reply(f"Suggestion **#{item.id}** marked **{status}**.", mention_author=False)
+
+    @commands.command(name="report")
+    async def report_prefix(
+        self, ctx: commands.Context, target: discord.Member, *, reason: str,
+    ) -> None:
+        auth = await self._community_allowed(ctx, "community.report")
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if target.bot or target.id == actor.id:
+            await ctx.reply("You cannot report yourself or a bot account.", mention_author=False)
+            return
+        async with database.session() as session:
+            settings = await CommunityService(session).settings(guild.id)
+        channel = guild.get_channel(settings.report_channel_id) if settings and settings.report_channel_id else None
+        if not isinstance(channel, discord.TextChannel):
+            await ctx.reply("Member reports are not configured for this server yet.", mention_author=False)
+            return
+        embed = discord.Embed(title="Member Report", description=discord.utils.escape_mentions(reason[:1000]),
+                              color=discord.Color.orange())
+        embed.add_field(name="Reporter", value=f"{actor.mention} ({actor.id})", inline=True)
+        embed.add_field(name="Reported member", value=f"{target.mention} ({target.id})", inline=True)
+        embed.add_field(name="Source channel", value=ctx.channel.mention, inline=False)
+        try:
+            posted = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+            async with database.session() as session:
+                item = await CommunityService(session).create_report(
+                    guild.id, actor.id, target.id, channel.id, posted.id, reason
+                )
+            embed.set_footer(text=f"Report #{item.id} · Open")
+            await posted.edit(embed=embed)
+        except Exception:
+            log.exception("Could not submit member report in guild %s.", guild.id)
+            await ctx.reply("The report could not be submitted. Please try again later.", mention_author=False)
+            return
+        await ctx.reply(f"Your report **#{item.id}** was sent to the staff team.", mention_author=False)
+
+    @commands.command(name="poll")
+    async def poll_prefix(self, ctx: commands.Context, duration_minutes: int, *, specification: str) -> None:
+        auth = await self._community_allowed(ctx, "community.poll")
+        if auth is None:
+            return
+        database, guild, actor = auth
+        parts = [part.strip() for part in specification.split("|")]
+        if len(parts) < 3 or len(parts) > 11:
+            await ctx.reply(
+                f"Use {ctx.clean_prefix}poll <duration_minutes> <question> | <option 1> | <option 2> "
+                f"(2–10 options; duration 1–10,080 minutes).",
+                mention_author=False,
+            )
+            return
+        question, options = parts[0], parts[1:]
+        if not 1 <= duration_minutes <= 10080:
+            await ctx.reply("Poll duration must be between 1 minute and 10,080 minutes (7 days).", mention_author=False)
+            return
+        if any(not option or len(option) > 80 for option in options) or len(question) > 250:
+            await ctx.reply("The question must be at most 250 characters and each option 1–80 characters.", mention_author=False)
+            return
+        labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+        embed = discord.Embed(title=question, color=discord.Color.blurple())
+        embed.description = "\n".join(f"{labels[i]} {discord.utils.escape_markdown(option)}" for i, option in enumerate(options))
+        ends_at = datetime.now(UTC) + timedelta(minutes=duration_minutes)
+        embed.set_footer(text=f"Poll by {actor} · Ends")
+        embed.timestamp = ends_at
+        try:
+            message = await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+            for emoji in labels[:len(options)]:
+                await message.add_reaction(emoji)
+            async with database.session() as session:
+                item = await CommunityService(session).create_poll(
+                    guild.id, ctx.channel.id, message.id, actor.id, question, options,
+                    timedelta(minutes=duration_minutes),
+                )
+        except Exception:
+            log.exception("Could not create poll in guild %s.", guild.id)
+            await ctx.reply("The poll could not be created. Please try again later.", mention_author=False)
+            return
+        await ctx.reply(f"Poll **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.", mention_author=False)
+
+    @commands.command(name="poll-results")
+    async def poll_results_prefix(self, ctx: commands.Context, poll_id: int) -> None:
+        database, guild, _ = self._database(ctx)
+        async with database.session() as session:
+            item = await CommunityService(session).poll(guild.id, poll_id)
+        if item is None:
+            await ctx.reply("Poll not found.", mention_author=False)
+            return
+        channel = guild.get_channel(item.channel_id)
+        if not isinstance(channel, discord.TextChannel):
+            await ctx.reply("The poll channel is unavailable.", mention_author=False)
+            return
+        try:
+            message = await channel.fetch_message(item.message_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            await ctx.reply("The poll message is unavailable.", mention_author=False)
+            return
+        labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+        counts = {str(reaction.emoji): max(0, reaction.count - 1) for reaction in message.reactions}
+        lines = [f"{labels[i]} **{option}** — {counts.get(labels[i], 0)} vote(s)"
+                 for i, option in enumerate(item.options)]
+        state = "Ended" if item.ends_at <= datetime.now(UTC) else "Open"
+        await ctx.reply(f"**Poll #{item.id} · {state}**\n" + "\n".join(lines), mention_author=False)
+
+    @commands.command(name="afk")
+    async def afk_prefix(self, ctx: commands.Context, *, reason: str = "AFK") -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            item = await CommunityService(session).set_afk(guild.id, actor.id, reason)
+        await ctx.reply(f"You are now AFK: **{discord.utils.escape_markdown(item.reason)}**", mention_author=False)
