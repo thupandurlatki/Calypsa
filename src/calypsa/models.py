@@ -1,16 +1,67 @@
-"""Shared SQLAlchemy metadata and initial persistence models."""
+"""Shared SQLAlchemy metadata and persistence models."""
 from __future__ import annotations
 from datetime import datetime
-from sqlalchemy import BigInteger, Boolean, DateTime, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase):
     """Base for all persistent Calypsa models."""
 
 class GuildSettings(Base):
-    """Per-guild settings; feature-specific settings will be added in later phases."""
     __tablename__ = "guild_settings"
     guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+class GuildRole(Base):
+    __tablename__ = "guild_roles"
+    __table_args__ = (UniqueConstraint("guild_id", "name", name="uq_guild_roles_guild_name"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+class RolePermission(Base):
+    __tablename__ = "role_permissions"
+    __table_args__ = (UniqueConstraint("role_id", "permission", name="uq_role_permissions_role_permission"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    role_id: Mapped[int] = mapped_column(ForeignKey("guild_roles.id", ondelete="CASCADE"), nullable=False, index=True)
+    permission: Mapped[str] = mapped_column(String(100), nullable=False)
+
+class MemberRoleAssignment(Base):
+    __tablename__ = "member_role_assignments"
+    __table_args__ = (UniqueConstraint("guild_id", "user_id", "role_id", name="uq_member_role_assignment"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    role_id: Mapped[int] = mapped_column(ForeignKey("guild_roles.id", ondelete="CASCADE"), nullable=False)
+    granted_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+class PermissionOverride(Base):
+    __tablename__ = "permission_overrides"
+    __table_args__ = (UniqueConstraint("guild_id", "subject_type", "subject_id", "permission", name="uq_permission_override_subject"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    subject_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    subject_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    permission: Mapped[str] = mapped_column(String(100), nullable=False)
+    allowed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+class PermissionExemption(Base):
+    __tablename__ = "permission_exemptions"
+    __table_args__ = (UniqueConstraint("guild_id", "subject_type", "subject_id", "scope", name="uq_permission_exemption_subject"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    subject_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    subject_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    scope: Mapped[str] = mapped_column(String(100), nullable=False, default="moderation")
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
