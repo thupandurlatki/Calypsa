@@ -11,6 +11,7 @@ from sqlalchemy import select
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.moderation_blacklist import ModerationBlacklistService
+from calypsa.moderation import ModerationService
 from calypsa.models import CommunityTicket
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
@@ -631,9 +632,121 @@ async def blacklist_list(interaction: discord.Interaction):
     await interaction.response.send_message("\n".join(f"**{x.user_id}** — {discord.utils.escape_markdown(x.reason[:120])}" for x in entries), ephemeral=True)
 
 
+
+# Advanced moderation: warning escalation and private case notes
+warnings_group = app_commands.Group(name="warnings", description="Configure automatic escalation for repeated warnings.")
+
+
+@warnings_group.command(name="status", description="Show the server warning escalation policy.")
+async def warnings_status(interaction: discord.Interaction):
+    ctx = await _context(interaction, "moderation.warning_policy.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        policy = await ModerationService(session).get_warning_policy(guild.id)
+    if policy is None:
+        await interaction.response.send_message("Warning escalation is not configured and is disabled.", ephemeral=True)
+        return
+    await interaction.response.send_message(
+        f"Warning escalation: **{'Enabled' if policy.enabled else 'Disabled'}** · "
+        f"threshold **{policy.threshold}** · window **{policy.window_seconds // 86400} day(s)** · "
+        f"timeout **{policy.timeout_seconds // 60} minute(s)**.",
+        ephemeral=True,
+    )
+
+
+@warnings_group.command(name="configure", description="Enable warning escalation for repeated warnings.")
+@app_commands.describe(
+    threshold="Completed warnings required (2–10)",
+    timeout_minutes="Automatic timeout duration in minutes (1–40,320)",
+    window_days="Rolling warning window in days (1–90)",
+)
+async def warnings_configure(
+    interaction: discord.Interaction,
+    threshold: app_commands.Range[int, 2, 10],
+    timeout_minutes: app_commands.Range[int, 1, 40320],
+    window_days: app_commands.Range[int, 1, 90] = 30,
+):
+    ctx = await _context(interaction, "moderation.warning_policy.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        policy = await ModerationService(session).configure_warning_policy(
+            guild.id, actor.id, enabled=True, threshold=threshold,
+            timeout_minutes=timeout_minutes, window_days=window_days,
+        )
+    await interaction.response.send_message(
+        f"Warning escalation enabled: **{policy.threshold} warnings** within "
+        f"**{policy.window_seconds // 86400} day(s)** triggers a "
+        f"**{policy.timeout_seconds // 60}-minute timeout**.",
+        ephemeral=True,
+    )
+
+
+@warnings_group.command(name="disable", description="Disable automatic warning escalation.")
+async def warnings_disable(interaction: discord.Interaction):
+    ctx = await _context(interaction, "moderation.warning_policy.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        service = ModerationService(session)
+        current = await service.get_warning_policy(guild.id)
+        if current is None:
+            await interaction.response.send_message("Warning escalation is already disabled.", ephemeral=True)
+            return
+        await service.configure_warning_policy(
+            guild.id, actor.id, enabled=False, threshold=current.threshold,
+            timeout_minutes=max(1, current.timeout_seconds // 60),
+            window_days=max(1, current.window_seconds // 86400),
+        )
+    await interaction.response.send_message("Warning escalation disabled. Existing warning cases were retained.", ephemeral=True)
+
+
+@app_commands.command(name="case-note", description="Add a private staff note to a moderation case.")
+@app_commands.guild_only()
+@app_commands.describe(case_number="Moderation case number", note="Private staff note (1–1,000 characters)")
+async def case_note_command(interaction: discord.Interaction, case_number: int, note: str):
+    ctx = await _context(interaction, "moderation.case.note")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            item = await ModerationService(session).add_case_note(guild.id, case_number, actor.id, note)
+    except ValueError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True)
+        return
+    await interaction.response.send_message(
+        f"Added staff note **#{item.id}** to moderation case **#{case_number}**.",
+        ephemeral=True,
+    )
+
+
+@app_commands.command(name="case-notes", description="View private staff notes attached to a moderation case.")
+@app_commands.guild_only()
+@app_commands.describe(case_number="Moderation case number")
+async def case_notes_command(interaction: discord.Interaction, case_number: int):
+    ctx = await _context(interaction, "moderation.case.view")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    try:
+        async with db.session() as session:
+            notes = await ModerationService(session).get_case_notes(guild.id, case_number)
+    except ValueError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True)
+        return
+    if not notes:
+        await interaction.response.send_message(f"No staff notes are attached to case **#{case_number}**.", ephemeral=True)
+        return
+    lines = [
+        f"**Note #{item.id}** · <@{item.author_user_id}> · {discord.utils.format_dt(item.created_at, style='R')}\\n"
+        f"{discord.utils.escape_mentions(item.note)}"
+        for item in notes[-15:]
+    ]
+    await interaction.response.send_message(f"**Staff notes for case #{case_number}**\\n" + "\\n".join(lines), ephemeral=True)
+
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
-    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group):
+    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group):
         tree.add_command(group)
-    for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command):
+    for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
         tree.add_command(command)
