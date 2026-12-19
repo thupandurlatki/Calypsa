@@ -16,6 +16,7 @@ from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
+from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
@@ -118,10 +119,127 @@ class CalypsaBot(commands.Bot):
             )
             return False
 
+
+    async def _security_raid_join(self, member: discord.Member) -> None:
+        if self.database is None or member.bot or member.id == member.guild.owner_id:
+            return
+        try:
+            async with self.database.session() as session:
+                service = SecurityService(session)
+                settings = await service.get_settings(member.guild.id)
+                if settings is None or not settings.raid_enabled:
+                    return
+                if await service.is_allowlisted(member.guild.id, member.id):
+                    return
+                key = ("raid", member.guild.id)
+                triggered = SECURITY_TRACKER.hit(
+                    key, threshold=settings.raid_join_threshold,
+                    window=settings.raid_window_seconds,
+                )
+                if not triggered or not SECURITY_TRACKER.alert_ready(key):
+                    return
+                incident, channel_id = await service.record_incident(
+                    member.guild.id, "raid_join_burst", target_id=member.id,
+                    details={
+                        "threshold": settings.raid_join_threshold,
+                        "window_seconds": settings.raid_window_seconds,
+                        "detected_member_id": member.id,
+                        "note": "Join burst detected; review new members and enable quarantine if needed.",
+                    },
+                )
+            await send_security_alert(member.guild, channel_id, incident)
+        except Exception:
+            log.exception("Anti-raid processing failed for guild %s.", member.guild.id)
+
+    async def _security_honeypot_message(self, message: discord.Message) -> bool:
+        if message.guild is None or self.database is None or message.author.bot:
+            return False
+        try:
+            async with self.database.session() as session:
+                service = SecurityService(session)
+                settings = await service.get_settings(message.guild.id)
+                if settings is None or settings.honeypot_channel_id != message.channel.id:
+                    return False
+                if message.author.id == message.guild.owner_id or await service.is_allowlisted(
+                    message.guild.id, message.author.id
+                ):
+                    return False
+                try:
+                    await message.delete(reason="Calypsa honeypot: non-allowlisted message")
+                    action = "message_deleted"
+                except discord.NotFound:
+                    action = "message_already_deleted"
+                except discord.Forbidden:
+                    action = "delete_failed_missing_permission"
+                incident, channel_id = await service.record_incident(
+                    message.guild.id, "honeypot_triggered", actor_id=message.author.id,
+                    channel_id=message.channel.id,
+                    details={"action": action, "message_id": message.id},
+                )
+            await send_security_alert(message.guild, channel_id, incident)
+            return True
+        except Exception:
+            log.exception("Honeypot processing failed for message %s.", message.id)
+            return False
+
+    async def _security_nuke_action(
+        self, guild: discord.Guild, action: str, target_id: int
+    ) -> None:
+        if self.database is None or not guild.me or not guild.me.guild_permissions.view_audit_log:
+            return
+        try:
+            audit_action = {
+                "channel_delete": discord.AuditLogAction.channel_delete,
+                "role_delete": discord.AuditLogAction.role_delete,
+                "role_update": discord.AuditLogAction.role_update,
+            }.get(action)
+            if audit_action is None:
+                return
+            actor_id = None
+            async for entry in guild.audit_logs(limit=6, action=audit_action):
+                if getattr(entry.target, "id", None) == target_id:
+                    age = (discord.utils.utcnow() - entry.created_at).total_seconds()
+                    if 0 <= age <= 15:
+                        actor_id = entry.user.id if entry.user else None
+                        break
+            if actor_id is None or actor_id == guild.owner_id or actor_id == self.user.id:
+                return
+            async with self.database.session() as session:
+                service = SecurityService(session)
+                settings = await service.get_settings(guild.id)
+                if settings is None or not settings.anti_nuke_enabled:
+                    return
+                if await service.is_allowlisted(guild.id, actor_id):
+                    return
+                key = ("nuke", guild.id, actor_id, action)
+                triggered = SECURITY_TRACKER.hit(
+                    key, threshold=settings.nuke_action_threshold,
+                    window=settings.nuke_window_seconds,
+                )
+                if not triggered or not SECURITY_TRACKER.alert_ready(key):
+                    return
+                incident, channel_id = await service.record_incident(
+                    guild.id, "anti_nuke_threshold", actor_id=actor_id,
+                    target_id=target_id,
+                    details={
+                        "action": action,
+                        "threshold": settings.nuke_action_threshold,
+                        "window_seconds": settings.nuke_window_seconds,
+                        "response": "Alert only; no automatic punishment was applied.",
+                    },
+                )
+            await send_security_alert(guild, channel_id, incident)
+        except (discord.Forbidden, discord.HTTPException):
+            log.warning("Could not inspect audit log for security action %s in guild %s.", action, guild.id)
+        except Exception:
+            log.exception("Anti-nuke processing failed for guild %s.", guild.id)
+
     async def on_message(self, message: discord.Message) -> None:
         blocked = False
         if message.guild is not None and not message.author.bot:
-            blocked = await self._automod_message(message)
+            blocked = await self._security_honeypot_message(message)
+            if not blocked:
+                blocked = await self._automod_message(message)
         if not blocked:
             await self.process_commands(message)
 
@@ -174,6 +292,8 @@ class CalypsaBot(commands.Bot):
                 log.exception("Account-age screening failed for member %s in guild %s.",
                               member.id, member.guild.id)
 
+        await self._security_raid_join(member)
+
     async def on_member_remove(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_leave", target_id=member.id,
                                 details={"username": str(member)})
@@ -217,6 +337,7 @@ class CalypsaBot(commands.Bot):
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
         await self._audit_event(channel.guild, "channel_delete", target_id=channel.id,
                                 details={"name": channel.name, "type": str(channel.type)})
+        await self._security_nuke_action(channel.guild, "channel_delete", channel.id)
 
     async def on_guild_channel_update(
         self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel
@@ -244,6 +365,7 @@ class CalypsaBot(commands.Bot):
     async def on_guild_role_delete(self, role: discord.Role) -> None:
         await self._audit_event(role.guild, "role_delete", target_id=role.id,
                                 details={"name": role.name})
+        await self._security_nuke_action(role.guild, "role_delete", role.id)
 
     async def on_guild_role_update(self, before: discord.Role, after: discord.Role) -> None:
         details: dict[str, object] = {}
@@ -258,6 +380,8 @@ class CalypsaBot(commands.Bot):
             details["position_after"] = after.position
         if details:
             await self._audit_event(after.guild, "role_update", target_id=after.id, details=details)
+        if before.permissions.value != after.permissions.value:
+            await self._security_nuke_action(after.guild, "role_update", after.id)
 
     async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:
         details: dict[str, object] = {}
