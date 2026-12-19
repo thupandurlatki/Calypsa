@@ -1,0 +1,217 @@
+"""Anti-raid, anti-nuke and honeypot detection primitives."""
+from __future__ import annotations
+
+import time
+from collections import defaultdict, deque
+from datetime import UTC, datetime
+
+import discord
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from calypsa.models import GuildSecuritySettings, SecurityAllowlist, SecurityIncident
+
+
+class SecurityError(Exception):
+    """Raised when a security configuration or operation is invalid."""
+
+
+class SecurityEventTracker:
+    """Process-local sliding windows and alert cooldowns; stores IDs/timestamps only."""
+
+    def __init__(self) -> None:
+        self._events: dict[tuple[object, ...], deque[float]] = defaultdict(deque)
+        self._last_alert: dict[tuple[object, ...], float] = {}
+        self._checks = 0
+
+    def hit(
+        self, key: tuple[object, ...], *, threshold: int, window: int,
+        now: float | None = None,
+    ) -> bool:
+        current = time.monotonic() if now is None else now
+        events = self._events[key]
+        cutoff = current - window
+        while events and events[0] < cutoff:
+            events.popleft()
+        events.append(current)
+        self._checks += 1
+        if self._checks % 256 == 0:
+            stale = [item for item, values in self._events.items()
+                     if not values or values[-1] < current - 120]
+            for item in stale:
+                self._events.pop(item, None)
+        return len(events) >= threshold
+
+    def alert_ready(
+        self, key: tuple[object, ...], *, cooldown: int = 60,
+        now: float | None = None,
+    ) -> bool:
+        current = time.monotonic() if now is None else now
+        previous = self._last_alert.get(key)
+        if previous is not None and current - previous < cooldown:
+            return False
+        self._last_alert[key] = current
+        return True
+
+    def clear(self) -> None:
+        self._events.clear()
+        self._last_alert.clear()
+
+
+SECURITY_TRACKER = SecurityEventTracker()
+
+
+class SecurityService:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get_settings(self, guild_id: int) -> GuildSecuritySettings | None:
+        return await self.session.get(GuildSecuritySettings, guild_id)
+
+    async def _settings(self, guild_id: int, actor_id: int) -> GuildSecuritySettings:
+        settings = await self.get_settings(guild_id)
+        if settings is None:
+            settings = GuildSecuritySettings(guild_id=guild_id, updated_by=actor_id)
+            self.session.add(settings)
+            await self.session.flush()
+        settings.updated_by = actor_id
+        return settings
+
+    async def configure_raid(
+        self, guild_id: int, actor_id: int, *, enabled: bool | None = None,
+        threshold: int | None = None, window: int | None = None,
+    ) -> GuildSecuritySettings:
+        if threshold is not None and not 2 <= threshold <= 100:
+            raise SecurityError("Raid threshold must be between 2 and 100 joins.")
+        if window is not None and not 3 <= window <= 120:
+            raise SecurityError("Raid window must be between 3 and 120 seconds.")
+        settings = await self._settings(guild_id, actor_id)
+        if enabled is not None:
+            settings.raid_enabled = enabled
+        if threshold is not None:
+            settings.raid_join_threshold = threshold
+        if window is not None:
+            settings.raid_window_seconds = window
+        await self.session.commit()
+        return settings
+
+    async def configure_anti_nuke(
+        self, guild_id: int, actor_id: int, *, enabled: bool | None = None,
+        threshold: int | None = None, window: int | None = None,
+    ) -> GuildSecuritySettings:
+        if threshold is not None and not 2 <= threshold <= 20:
+            raise SecurityError("Anti-nuke threshold must be between 2 and 20 actions.")
+        if window is not None and not 3 <= window <= 120:
+            raise SecurityError("Anti-nuke window must be between 3 and 120 seconds.")
+        settings = await self._settings(guild_id, actor_id)
+        if enabled is not None:
+            settings.anti_nuke_enabled = enabled
+        if threshold is not None:
+            settings.nuke_action_threshold = threshold
+        if window is not None:
+            settings.nuke_window_seconds = window
+        await self.session.commit()
+        return settings
+
+    async def set_alert_channel(
+        self, guild_id: int, actor_id: int, channel_id: int | None
+    ) -> GuildSecuritySettings:
+        settings = await self._settings(guild_id, actor_id)
+        settings.alert_channel_id = channel_id
+        await self.session.commit()
+        return settings
+
+    async def set_honeypot_channel(
+        self, guild_id: int, actor_id: int, channel_id: int | None
+    ) -> GuildSecuritySettings:
+        settings = await self._settings(guild_id, actor_id)
+        settings.honeypot_channel_id = channel_id
+        await self.session.commit()
+        return settings
+
+    async def is_allowlisted(self, guild_id: int, user_id: int) -> bool:
+        result = await self.session.scalar(select(SecurityAllowlist.id).where(
+            SecurityAllowlist.guild_id == guild_id,
+            SecurityAllowlist.user_id == user_id,
+        ).limit(1))
+        return result is not None
+
+    async def add_allowlist(
+        self, guild_id: int, user_id: int, actor_id: int, reason: str | None = None
+    ) -> SecurityAllowlist:
+        if reason is not None and len(reason) > 500:
+            raise SecurityError("Allowlist reason cannot exceed 500 characters.")
+        existing = await self.session.scalar(select(SecurityAllowlist).where(
+            SecurityAllowlist.guild_id == guild_id,
+            SecurityAllowlist.user_id == user_id,
+        ))
+        if existing is not None:
+            raise SecurityError("That member is already on the security allowlist.")
+        item = SecurityAllowlist(
+            guild_id=guild_id, user_id=user_id, created_by=actor_id, reason=reason,
+        )
+        self.session.add(item)
+        await self.session.commit()
+        return item
+
+    async def remove_allowlist(self, guild_id: int, user_id: int) -> bool:
+        result = await self.session.execute(delete(SecurityAllowlist).where(
+            SecurityAllowlist.guild_id == guild_id,
+            SecurityAllowlist.user_id == user_id,
+        ))
+        await self.session.commit()
+        return bool(result.rowcount)
+
+    async def record_incident(
+        self, guild_id: int, event_type: str, *, actor_id: int | None = None,
+        target_id: int | None = None, channel_id: int | None = None,
+        details: dict[str, object] | None = None,
+    ) -> tuple[SecurityIncident, int | None]:
+        if not event_type or len(event_type) > 40:
+            raise SecurityError("Security event type must contain 1–40 characters.")
+        settings = await self.get_settings(guild_id)
+        incident = SecurityIncident(
+            guild_id=guild_id, event_type=event_type, actor_id=actor_id,
+            target_id=target_id, channel_id=channel_id, details=details or {},
+        )
+        self.session.add(incident)
+        await self.session.commit()
+        return incident, settings.alert_channel_id if settings else None
+
+    async def recent_incidents(self, guild_id: int, limit: int = 10) -> list[SecurityIncident]:
+        if not 1 <= limit <= 25:
+            raise SecurityError("Incident limit must be between 1 and 25.")
+        result = await self.session.scalars(
+            select(SecurityIncident).where(SecurityIncident.guild_id == guild_id)
+            .order_by(SecurityIncident.created_at.desc(), SecurityIncident.id.desc())
+            .limit(limit)
+        )
+        return list(result.all())
+
+
+async def send_security_alert(
+    guild: discord.Guild, channel_id: int | None, incident: SecurityIncident
+) -> None:
+    if channel_id is None:
+        return
+    channel = guild.get_channel(channel_id)
+    if not isinstance(channel, discord.TextChannel):
+        return
+    embed = discord.Embed(
+        title="Security Alert",
+        description=f"**Event:** {incident.event_type.replace('_', ' ').title()}",
+        color=discord.Color.red(),
+        timestamp=incident.created_at or datetime.now(UTC),
+    )
+    if incident.actor_id is not None:
+        embed.add_field(name="Actor", value=f"<@{incident.actor_id}> ({incident.actor_id})", inline=False)
+    if incident.target_id is not None:
+        embed.add_field(name="Target", value=f"<@{incident.target_id}> ({incident.target_id})", inline=False)
+    if incident.channel_id is not None:
+        embed.add_field(name="Channel", value=f"<#{incident.channel_id}>", inline=False)
+    for key, value in incident.details.items():
+        embed.add_field(name=key.replace("_", " ").title(), value=str(value)[:1024], inline=True)
+    try:
+        await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+    except (discord.Forbidden, discord.NotFound, discord.HTTPException):
+        return
