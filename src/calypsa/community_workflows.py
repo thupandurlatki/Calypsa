@@ -52,10 +52,11 @@ class CommunityWorkflowService:
 
     async def draw(self, item: CommunityGiveaway, *, reroll: bool = False) -> list[int]:
         pool = list(dict.fromkeys(int(x) for x in (item.entrants or [])))
+        previous_winners = list(item.winners or [])
         if reroll:
-            pool = [x for x in pool if x not in set(item.winners or [])]
+            pool = [x for x in pool if x not in set(previous_winners)]
         selected = random.SystemRandom().sample(pool, min(item.winner_count, len(pool))) if pool else []
-        item.winners = selected
+        item.winners = previous_winners + selected if reroll else selected
         if not reroll:
             item.ended_at = datetime.now(UTC)
         await self.session.commit()
