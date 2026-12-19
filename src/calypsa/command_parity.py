@@ -780,28 +780,36 @@ async def schedule_create(
         scheduled_at = parse_schedule_time(run_at)
         async with db.session() as session:
             subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
-            if not (await RBACService(session).check(subject, "automation.schedule")).allowed:
+            permissions = RBACService(session)
+            direct = (await permissions.check(subject, "automation.schedule")).allowed
+            request = (await permissions.check(subject, "automation.schedule.request")).allowed
+            if not direct and not request:
                 await interaction.response.send_message(
-                    "Missing Calypsa permission: automation.schedule.", ephemeral=True
+                    "Missing Calypsa permission: automation.schedule.request.", ephemeral=True
                 )
                 return
+            requires_approval = not direct
             job = await SchedulerService(session).enqueue(
                 guild_id=guild.id,
                 job_type="send_message",
                 payload={"channel_id": channel.id, "content": message},
                 run_at=scheduled_at,
                 created_by=actor.id,
+                requires_approval=requires_approval,
             )
             await session.commit()
     except SchedulerError as exc:
         await interaction.response.send_message(f"Could not schedule message: {exc}", ephemeral=True)
         return
-    await interaction.response.send_message(
-        f"Scheduled message **#{job.id}** for {channel.mention} at "
-        f"{discord.utils.format_dt(scheduled_at, style='F')} "
-        f"({discord.utils.format_dt(scheduled_at, style='R')}).",
-        ephemeral=True,
-    )
+    if job.status == "pending_approval":
+        response = f"Schedule request **#{job.id}** was submitted for staff approval. It will not be sent until approved."
+    else:
+        response = (
+            f"Scheduled message **#{job.id}** for {channel.mention} at "
+            f"{discord.utils.format_dt(scheduled_at, style='F')} "
+            f"({discord.utils.format_dt(scheduled_at, style='R')})."
+        )
+    await interaction.response.send_message(response, ephemeral=True)
 
 
 @schedule_group.command(name="list", description="List your scheduled jobs or all jobs if you can manage automation.")
@@ -870,6 +878,55 @@ async def schedule_cancel(
             "The job was not found, is no longer pending, or you do not own it.",
             ephemeral=True,
         )
+
+
+@schedule_group.command(name="requests", description="List schedule requests awaiting staff approval.")
+async def schedule_requests(interaction: discord.Interaction):
+    ctx = await _context(interaction, "automation.schedule.approve")
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        jobs = await SchedulerService(session).list_pending_approvals(guild_id=guild.id)
+    if not jobs:
+        await interaction.response.send_message("There are no schedule requests awaiting approval.", ephemeral=True)
+        return
+    lines = [f"**#{job.id}** · requested by <@{job.created_by}> · {discord.utils.format_dt(job.run_at, style='R')} · Channel ID {job.payload.get('channel_id', 'N/A')}" for job in jobs]
+    await interaction.response.send_message("**Pending schedule requests**\\n" + "\\n".join(lines), ephemeral=True)
+
+
+async def _review_schedule_slash(interaction: discord.Interaction, job_id: int, *, approve: bool, note: str = ""):
+    ctx = await _context(interaction, "automation.schedule.approve")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            changed = await SchedulerService(session).review_request(
+                guild_id=guild.id, job_id=job_id, actor_id=actor.id,
+                approve=approve, note=note,
+            )
+            await session.commit()
+    except SchedulerError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True)
+        return
+    if changed:
+        action = "approved and queued" if approve else "rejected"
+        await interaction.response.send_message(f"Schedule request **#{job_id}** was {action}.", ephemeral=True)
+    else:
+        await interaction.response.send_message("The request was not found, is no longer pending, or cannot be approved by its requester.", ephemeral=True)
+
+
+@schedule_group.command(name="approve", description="Approve a pending scheduled message request.")
+@app_commands.describe(job_id="Pending schedule request ID", note="Optional review note")
+async def schedule_approve(interaction: discord.Interaction, job_id: app_commands.Range[int, 1, 2147483647], note: str = ""):
+    await _review_schedule_slash(interaction, job_id, approve=True, note=note)
+
+
+@schedule_group.command(name="reject", description="Reject a pending scheduled message request.")
+@app_commands.describe(job_id="Pending schedule request ID", note="Optional review note")
+async def schedule_reject(interaction: discord.Interaction, job_id: app_commands.Range[int, 1, 2147483647], note: str = ""):
+    await _review_schedule_slash(interaction, job_id, approve=False, note=note)
 
 
 # Backup & recovery — restore is withheld until guarded dry-run and confirmation are implemented.
