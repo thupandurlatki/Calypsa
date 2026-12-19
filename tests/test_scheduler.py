@@ -362,6 +362,7 @@ async def test_delivery_unknown_can_be_marked_sent_once_and_is_audited(sessions)
         stored = await session.get(ScheduledJob, job.id)
         assert stored.status == "succeeded"
         assert stored.delivery_resolution == "sent"
+        assert stored.delivered_at is not None
         assert stored.delivery_resolved_by == 99
         assert stored.delivery_resolution_note == "Confirmed in destination channel."
         assert stored.delivery_started_at is None
