@@ -309,7 +309,7 @@ class PrefixCommands(commands.Cog):
         database, guild, actor = self._database(ctx)
         ids_raw = [value.strip() for value in member_ids.split(",") if value.strip()]
         if confirmation.upper() != "CONFIRM":
-            await ctx.reply("Lệnh này cần xác nhận rõ ràng. Use: `massban ID,ID CONFIRM reason`.", mention_author=False)
+            await ctx.reply("Explicit confirmation is required. Use: `massban ID,ID CONFIRM reason`.", mention_author=False)
             return
         if not ids_raw or len(ids_raw) > 5 or any(not value.isdecimal() for value in ids_raw):
             await ctx.reply("Provide 1–5 numeric member IDs separated by commas.", mention_author=False)
