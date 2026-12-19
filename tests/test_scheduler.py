@@ -7,7 +7,7 @@ import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from calypsa.models import Base, ScheduledJob
+from calypsa.models import AuditLogEntry, Base, ScheduledJob
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 
 
@@ -327,3 +327,97 @@ async def test_requester_can_cancel_pending_approval_but_not_other_request(sessi
             assert await service.cancel(guild_id=100, job_id=own.id, actor_id=42)
         assert (await session.get(ScheduledJob, own.id)).status == "cancelled"
         assert (await session.get(ScheduledJob, other.id)).status == "pending_approval"
+
+
+
+@pytest.mark.asyncio
+async def test_delivery_unknown_can_be_marked_sent_once_and_is_audited(sessions):
+    async with sessions() as session:
+        job = await SchedulerService(session).enqueue(
+            guild_id=100, job_type="send_message",
+            payload={"channel_id": 555, "content": "Announcement"},
+            run_at=datetime.now(UTC), created_by=42,
+        )
+        job.status = "delivery_unknown"
+        job.delivery_started_at = datetime.now(UTC)
+        await session.commit()
+
+        service = SchedulerService(session)
+        with pytest.raises(SchedulerError, match="I_VERIFIED_DELIVERY"):
+            await service.resolve_delivery_unknown(
+                guild_id=100, job_id=job.id, actor_id=99,
+                action="sent", confirmation="yes",
+            )
+        assert await service.resolve_delivery_unknown(
+            guild_id=100, job_id=job.id, actor_id=99,
+            action="sent", confirmation="I_VERIFIED_DELIVERY",
+            note="Confirmed in destination channel.",
+        )
+        assert not await service.resolve_delivery_unknown(
+            guild_id=100, job_id=job.id, actor_id=99,
+            action="sent", confirmation="I_VERIFIED_DELIVERY",
+        )
+        await session.commit()
+
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "succeeded"
+        assert stored.delivery_resolution == "sent"
+        assert stored.delivery_resolved_by == 99
+        assert stored.delivery_resolution_note == "Confirmed in destination channel."
+        assert stored.delivery_started_at is None
+        events = list((await session.scalars(select(AuditLogEntry).where(
+            AuditLogEntry.event_type == "scheduled_job_delivery_resolved",
+            AuditLogEntry.guild_id == 100,
+        ))).all())
+        assert len(events) == 1
+        assert events[0].actor_id == 99
+        assert events[0].details["duplicate_risk_accepted"] is False
+
+
+@pytest.mark.asyncio
+async def test_delivery_unknown_manual_retry_requires_explicit_duplicate_risk(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        job = await SchedulerService(session).enqueue(
+            guild_id=100, job_type="send_message",
+            payload={"channel_id": 555, "content": "Announcement"},
+            run_at=now - timedelta(minutes=1), created_by=42,
+            max_attempts=1,
+        )
+        job.status = "delivery_unknown"
+        job.attempts = 1
+        job.delivery_started_at = now - timedelta(seconds=20)
+        await session.commit()
+
+        service = SchedulerService(session)
+        assert not await service.resolve_delivery_unknown(
+            guild_id=200, job_id=job.id, actor_id=99,
+            action="retry", confirmation="I_ACCEPT_DUPLICATE_RISK",
+        )
+        with pytest.raises(SchedulerError, match="I_ACCEPT_DUPLICATE_RISK"):
+            await service.resolve_delivery_unknown(
+                guild_id=100, job_id=job.id, actor_id=99,
+                action="retry", confirmation="I_VERIFIED_DELIVERY",
+            )
+        assert await service.resolve_delivery_unknown(
+            guild_id=100, job_id=job.id, actor_id=99,
+            action="retry", confirmation="I_ACCEPT_DUPLICATE_RISK",
+            note="Destination inspected; no matching announcement found.",
+            now=now,
+        )
+        await session.commit()
+
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "queued"
+        assert stored.attempts == 0
+        assert stored.run_at == now
+        assert stored.delivery_started_at is None
+        assert stored.delivery_resolution == "retry"
+        assert stored.delivery_resolved_by == 99
+        assert stored.delivery_resolution_note.startswith("Destination inspected")
+        events = list((await session.scalars(select(AuditLogEntry).where(
+            AuditLogEntry.event_type == "scheduled_job_delivery_resolved",
+            AuditLogEntry.guild_id == 100,
+        ))).all())
+        assert len(events) == 1
+        assert events[0].details["duplicate_risk_accepted"] is True
