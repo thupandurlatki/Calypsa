@@ -53,6 +53,12 @@ def evaluate_permission(
         return PermissionDecision(True, "role_permission", match)
     return PermissionDecision(False, "missing_permission")
 
+def validate_role_priority(actor_priority: int, target_priority: int) -> None:
+    """Reject management of an equal- or higher-priority managed role."""
+    if actor_priority <= target_priority:
+        raise PermissionError("Cannot manage a role with equal or higher priority.")
+
+
 class RBACService:
     def __init__(self, session: AsyncSession):
         self.session = session
@@ -108,8 +114,8 @@ class RBACService:
         if actor.guild_id != guild_id:
             raise PermissionError("Actor and new role must belong to the same guild.")
         actor_priority = await self._actor_priority(actor)
-        if not actor.is_guild_owner and priority >= actor_priority:
-            raise PermissionError("A new role must have lower priority than your highest role.")
+        if not actor.is_guild_owner:
+            validate_role_priority(actor_priority, priority)
         role = GuildRole(guild_id=guild_id, name=clean_name, priority=priority)
         self.session.add(role)
         await self.session.flush()
@@ -179,8 +185,9 @@ class RBACService:
                 GuildRole.guild_id == actor.guild_id, GuildRole.id.in_(actor_role_ids)
             ).order_by(GuildRole.priority.desc()).limit(1)
         )
-        if actor_priority is None or actor_priority <= role.priority:
-            raise PermissionError("Cannot manage a role with equal or higher priority.")
+        if actor_priority is None:
+            raise PermissionError("Actor has no valid managed role in this guild.")
+        validate_role_priority(int(actor_priority), role.priority)
 
     async def assign_role(
         self, guild_id: int, user_id: int, role_id: int, actor: Subject,
