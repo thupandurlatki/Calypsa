@@ -1,4 +1,4 @@
-from calypsa.backups import canonical_json, payload_checksum
+from calypsa.backups import canonical_json, payload_checksum, preview_state_fingerprint
 
 def test_backup_checksum_is_stable_for_key_order():
     left = {"schema_version": 1, "tables": {"a": [{"x": 1, "y": 2}]}}
@@ -35,3 +35,27 @@ def test_preview_marks_nonmatching_record_as_additive():
     saved = {"id": 1, "guild_id": 10, "name": "Admin"}
     current = {"id": 2, "guild_id": 10, "name": "Moderator"}
     assert classify_backup_row(saved, [current], (("id",), ("guild_id", "name"))) == "would_add"
+
+
+def test_restore_preview_fingerprint_detects_value_changes_with_same_row_count():
+    original = {"guild_settings": [{"guild_id": 10, "prefix": ";"}]}
+    changed = {"guild_settings": [{"guild_id": 10, "prefix": "!"}]}
+    first = preview_state_fingerprint("backup-1", "a" * 64, 10, original)
+    second = preview_state_fingerprint("backup-1", "a" * 64, 10, changed)
+    assert first != second
+
+
+def test_restore_preview_fingerprint_is_stable_for_row_order():
+    first = {"roles": [{"id": 2, "name": "B"}, {"id": 1, "name": "A"}]}
+    reordered = {"roles": [{"id": 1, "name": "A"}, {"id": 2, "name": "B"}]}
+    assert preview_state_fingerprint("backup-1", "b" * 64, 10, first) == preview_state_fingerprint(
+        "backup-1", "b" * 64, 10, reordered
+    )
+
+
+def test_restore_preview_fingerprint_is_bound_to_guild_and_backup():
+    state = {"roles": [{"id": 1, "name": "A"}]}
+    baseline = preview_state_fingerprint("backup-1", "c" * 64, 10, state)
+    assert baseline != preview_state_fingerprint("backup-1", "c" * 64, 11, state)
+    assert baseline != preview_state_fingerprint("backup-2", "c" * 64, 10, state)
+    assert baseline != preview_state_fingerprint("backup-1", "d" * 64, 10, state)
