@@ -13,7 +13,7 @@ import discord
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AutoModIncident, AutoModRule, GuildAutoModSettings
+from calypsa.models import AuditLogEntry, AutoModIncident, AutoModRule, GuildAutoModSettings, MemberRoleAssignment
 from calypsa.rbac import RBACService, Subject
 
 _URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\[\]{}]+")
@@ -43,7 +43,7 @@ class MessageRateTracker:
         if self._checks % 256 == 0 or len(self._events) > 50000:
             stale = [
                 key for key, values in self._events.items()
-                if not values or values[-1] < cutoff
+                if not values or values[-1] < current - 60
             ]
             for key in stale:
                 self._events.pop(key, None)
@@ -215,7 +215,15 @@ class AutoModService:
         rbac = RBACService(self.session)
         if (await rbac.check(subject, "automod.bypass")).allowed:
             return None
-        if await rbac.is_exempt(guild.id, message.author.id, set(), "automod"):
+        assignments = (await self.session.scalars(select(MemberRoleAssignment.role_id).where(
+            MemberRoleAssignment.guild_id == guild.id,
+            MemberRoleAssignment.user_id == message.author.id,
+            (MemberRoleAssignment.expires_at.is_(None))
+            | (MemberRoleAssignment.expires_at > datetime.now(UTC)),
+        ))).all()
+        if await rbac.is_exempt(
+            guild.id, message.author.id, set(assignments), "automod"
+        ):
             return None
 
         content = message.content or ""
@@ -277,6 +285,18 @@ class AutoModService:
                 "rule_id": violation.rule_id,
                 "message_length": len(message.content or ""),
                 "attachment_count": len(message.attachments),
+            },
+        ))
+        self.session.add(AuditLogEntry(
+            guild_id=message.guild.id,
+            event_type="automod_violation",
+            actor_id=None,
+            target_id=message.author.id,
+            channel_id=message.channel.id,
+            details={
+                "rule_type": violation.rule_type,
+                "rule_id": violation.rule_id,
+                "action": action,
             },
         ))
         await self.session.commit()
