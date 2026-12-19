@@ -59,3 +59,19 @@ def test_restore_preview_fingerprint_is_bound_to_guild_and_backup():
     assert baseline != preview_state_fingerprint("backup-1", "c" * 64, 11, state)
     assert baseline != preview_state_fingerprint("backup-2", "c" * 64, 10, state)
     assert baseline != preview_state_fingerprint("backup-1", "d" * 64, 10, state)
+
+
+def test_preview_treats_regenerated_surrogate_id_as_unchanged():
+    saved = {"id": 100, "guild_id": 10, "name": "Admin", "priority": 5}
+    current = {"id": 900, "guild_id": 10, "name": "Admin", "priority": 5}
+    assert classify_backup_row(
+        saved, [current], (("id",), ("guild_id", "name")), frozenset({"id"})
+    ) == "unchanged"
+
+
+def test_preview_still_detects_changed_values_with_regenerated_id():
+    saved = {"id": 100, "guild_id": 10, "name": "Admin", "priority": 5}
+    current = {"id": 900, "guild_id": 10, "name": "Admin", "priority": 6}
+    assert classify_backup_row(
+        saved, [current], (("id",), ("guild_id", "name")), frozenset({"id"})
+    ) == "conflict"
