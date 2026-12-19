@@ -215,3 +215,53 @@ class QuarantineRecord(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+
+class GuildSecuritySettings(Base):
+    """Guild-scoped anti-raid, anti-nuke and honeypot configuration."""
+    __tablename__ = "guild_security_settings"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    raid_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    raid_join_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    raid_window_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    anti_nuke_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    nuke_action_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    nuke_window_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    honeypot_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    alert_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class SecurityAllowlist(Base):
+    """Explicitly trusted members excluded from security detections."""
+    __tablename__ = "security_allowlist"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "user_id", name="uq_security_allowlist_guild_user"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class SecurityIncident(Base):
+    """Metadata-only security incident record."""
+    __tablename__ = "security_incidents"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    actor_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    target_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    details: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
