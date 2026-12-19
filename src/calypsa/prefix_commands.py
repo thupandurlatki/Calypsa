@@ -19,6 +19,7 @@ from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
 
 log = logging.getLogger(__name__)
@@ -1380,3 +1381,57 @@ class PrefixCommands(commands.Cog):
                 await destination.send(f"**Ticket transcript · #{item.id}**\n```text\n{safe_excerpt}\n```")
         await ctx.reply("Ticket closed. This channel will be removed in 10 seconds.", mention_author=False)
         await ctx.channel.delete(delay=10)
+
+
+    @commands.group(name="blacklist", invoke_without_command=True)
+    async def blacklist_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send("Usage: " + ctx.clean_prefix + "blacklist add <user> <reason> | blacklist remove <user_id> | blacklist list")
+
+    @blacklist_prefix.command(name="add")
+    async def blacklist_add_prefix(self, ctx: commands.Context, target: discord.User, *, reason: str) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.blacklist.manage"):
+                await ctx.reply("Missing Calypsa permission: moderation.blacklist.manage.", mention_author=False)
+                return
+            await ModerationBlacklistService(session).add(guild.id, target.id, reason, actor.id)
+        member = guild.get_member(target.id)
+        if member is not None:
+            me = guild.me
+            if member.id == guild.owner_id or (actor.id != guild.owner_id and actor.top_role <= member.top_role):
+                await ctx.reply("Blacklist entry saved, but the current member cannot be banned due to role hierarchy.", mention_author=False)
+                return
+            if me is None or not me.guild_permissions.ban_members or me.top_role <= member.top_role:
+                await ctx.reply("Blacklist entry saved, but the bot cannot ban this member. It will retry only if they rejoin.", mention_author=False)
+                return
+            try:
+                await guild.ban(member, reason=f"Calypsa blacklist: {reason[:400]}")
+            except discord.HTTPException:
+                log.exception("Immediate blacklist ban failed for user %s in guild %s.", target.id, guild.id)
+                await ctx.reply("Blacklist entry saved, but Discord rejected the immediate ban.", mention_author=False)
+                return
+        await ctx.reply(f"Added {target} ({target.id}) to the server blacklist.", mention_author=False)
+
+    @blacklist_prefix.command(name="remove")
+    async def blacklist_remove_prefix(self, ctx: commands.Context, user_id: int) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.blacklist.manage"):
+                await ctx.reply("Missing Calypsa permission: moderation.blacklist.manage.", mention_author=False)
+                return
+            removed = await ModerationBlacklistService(session).remove(guild.id, user_id, actor.id)
+        await ctx.reply("Blacklist entry removed." if removed else "Blacklist entry not found.", mention_author=False)
+
+    @blacklist_prefix.command(name="list")
+    async def blacklist_list_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.blacklist.manage"):
+                await ctx.reply("Missing Calypsa permission: moderation.blacklist.manage.", mention_author=False)
+                return
+            entries = await ModerationBlacklistService(session).list(guild.id, 20)
+        if not entries:
+            await ctx.reply("The server blacklist is empty.", mention_author=False)
+            return
+        lines = [f"**{entry.user_id}** — {discord.utils.escape_markdown(entry.reason[:120])}" for entry in entries]
+        await ctx.reply("\n".join(lines), mention_author=False)
