@@ -1729,6 +1729,57 @@ class PrefixCommands(commands.Cog):
                 mention_author=False,
             )
 
+    @schedule_prefix.command(name="inspect")
+    async def schedule_inspect_prefix(self, ctx: commands.Context, job_id: int) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "automation.manage"):
+                await ctx.reply("Missing Calypsa permission: automation.manage.", mention_author=False)
+                return
+            job = await SchedulerService(session).get_job(guild_id=guild.id, job_id=job_id)
+        if job is None:
+            await ctx.reply("That scheduled job was not found in this server.", mention_author=False)
+            return
+        channel_id = job.payload.get("channel_id", "N/A")
+        lines = [
+            f"**Scheduled job #{job.id}**",
+            f"Status: {job.status}",
+            f"Type: {job.job_type}",
+            f"Destination channel ID: {channel_id}",
+            f"Created by: {job.created_by or 'Unknown'}",
+            f"Delivery started: {job.delivery_started_at or 'N/A'}",
+            f"Delivered message ID: {job.delivered_message_id or 'Unknown'}",
+            f"Last diagnostic: {job.last_error or 'None'}",
+        ]
+        if job.status == "delivery_unknown":
+            lines.append("Inspect the destination channel before resolving this job.")
+        await ctx.reply("\\n".join(lines), mention_author=False)
+
+    @schedule_prefix.command(name="resolve")
+    async def schedule_resolve_prefix(
+        self, ctx: commands.Context, job_id: int, action: str,
+        confirmation: str, *, note: str = "",
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        try:
+            async with database.session() as session:
+                if not await self._allowed(session, guild, actor, "automation.manage"):
+                    await ctx.reply("Missing Calypsa permission: automation.manage.", mention_author=False)
+                    return
+                changed = await SchedulerService(session).resolve_delivery_unknown(
+                    guild_id=guild.id, job_id=job_id, actor_id=actor.id,
+                    action=action.lower(), confirmation=confirmation, note=note,
+                )
+                await session.commit()
+        except SchedulerError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        if changed:
+            result = "marked as delivered" if action.lower() == "sent" else "queued for a manual retry"
+            await ctx.reply(f"Scheduled job #{job_id} was {result}.", mention_author=False)
+        else:
+            await ctx.reply("The job is not an unresolved delivery in this server, or it was already resolved.", mention_author=False)
+
     @schedule_prefix.command(name="requests")
     async def schedule_requests_prefix(self, ctx: commands.Context) -> None:
         database, guild, actor = self._database(ctx)
