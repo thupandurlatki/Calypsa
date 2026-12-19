@@ -138,3 +138,16 @@ Migration `0013_warning_escalation_notes` adds:
 Warning escalation is disabled by default and does not bypass actor permissions, Discord permissions, role hierarchy, or existing moderation exemptions. The policy does not retroactively punish members for existing warnings; a new completed warning must reach the threshold. Apply migration `0013_warning_escalation_notes` before enabling the feature in production.
 
 Configurable per-rule AutoMod punishment actions remain the next Phase 11 increment; current AutoMod behavior remains message deletion with incident recording.
+
+
+## Phase 11 — Advanced moderation (Part 3)
+
+Migration `0014_automod_action_policies` adds per-guild, per-violation AutoMod actions.
+- Supported violation types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, and `attachment_limit`.
+- Actions are `delete` (default) or `timeout`. Timeout policies require a duration between 1 and 40,320 minutes.
+- Prefix commands: `automod actions` and `automod action-set <rule_type> <delete|timeout> [timeout_minutes]`.
+- Slash equivalents: `/automod actions` and `/automod action-set`.
+- Automated timeouts create durable moderation cases and audit records. Enforcement checks the bot's Moderate Members permission and role hierarchy. When these checks fail, the incident is recorded as skipped rather than attempting an unauthorized action.
+- Existing guilds retain delete-only behavior unless an administrator explicitly configures a policy. AutoMod bypass and exemption rules continue to apply before enforcement.
+
+Apply migration `0014_automod_action_policies` before configuring these actions.
