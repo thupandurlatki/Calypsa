@@ -31,6 +31,7 @@ class CalypsaBot(commands.Bot):
 
     async def setup_hook(self) -> None:
         """Initialize extensions and synchronize application commands."""
+        register_core_commands(self)
         if self.settings.dev_guild_id:
             guild = discord.Object(id=self.settings.dev_guild_id)
             self.tree.copy_global_to(guild=guild)
