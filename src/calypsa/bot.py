@@ -17,6 +17,7 @@ from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
+from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
@@ -323,6 +324,27 @@ class CalypsaBot(commands.Bot):
     async def on_member_join(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_join", target_id=member.id,
                                 details={"account_created_at": member.created_at.isoformat()})
+        if self.database is not None:
+            try:
+                async with self.database.session() as session:
+                    blacklisted = await ModerationBlacklistService(session).get(member.guild.id, member.id)
+                if blacklisted is not None:
+                    me = member.guild.me
+                    if member.id != member.guild.owner_id and me is not None and me.guild_permissions.ban_members:
+                        await member.guild.ban(member, reason=f"Calypsa blacklist: {blacklisted.reason[:400]}")
+                        await self._audit_event(member.guild, "moderation_blacklist_enforced",
+                            actor_id=self.user.id if self.user else None, target_id=member.id,
+                            details={"blacklist_entry_id": blacklisted.id})
+                        log.info("Blacklisted member %s was banned on join in guild %s.", member.id, member.guild.id)
+                    else:
+                        log.error("Could not enforce blacklist entry for member %s in guild %s: bot lacks Ban Members or target is owner.",
+                                  member.id, member.guild.id)
+                    return
+            except discord.HTTPException:
+                log.exception("Discord rejected blacklist enforcement for member %s.", member.id)
+                return
+            except Exception:
+                log.exception("Blacklist lookup failed for member %s in guild %s.", member.id, member.guild.id)
         if self.database is not None:
             try:
                 async with self.database.session() as session:
