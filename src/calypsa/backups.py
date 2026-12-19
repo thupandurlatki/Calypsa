@@ -222,6 +222,112 @@ class BackupService:
         item, summary, _ = await self._preview_state(guild_id, backup_id)
         return item, summary
 
+    async def restore_additive(
+        self, guild_id: int, actor_id: int, request_id: str, token: str,
+    ) -> dict[str, int]:
+        """Apply a pre-authorized additive restore inside the caller's transaction.
+
+        The caller MUST wrap this method in one database transaction and commit only
+        after it returns. Any exception must roll back the transaction, including
+        the one-time authorization consumption and audit records.
+        """
+        request = await self.consume_restore_request(guild_id, actor_id, request_id, token)
+        item, valid, message = await self.verify(guild_id, request.backup_id)
+        if not valid or item.checksum != request.backup_checksum:
+            raise BackupError("Backup changed or failed integrity verification.")
+        _, preview, fingerprint = await self._preview_state(guild_id, request.backup_id)
+        if fingerprint != request.preview_fingerprint:
+            raise BackupError("Server configuration changed after authorization.")
+        conflicts = {
+            table: counts["conflict"] for table, counts in preview.items()
+            if counts["conflict"]
+        }
+        if conflicts:
+            raise BackupError("Restore stopped: configuration conflicts detected: " +
+                              ", ".join(f"{table}={count}" for table, count in sorted(conflicts.items())))
+
+        role_id_map: dict[int, int] = {}
+        added = 0
+        unchanged = 0
+        # GuildRole must exist before its RolePermission children can be restored.
+        ordered_models = (GuildSettings, GuildRole) + tuple(
+            model for model in CONFIG_MODELS if model not in (GuildSettings, GuildRole, RolePermission)
+        ) + (RolePermission,)
+        for model in ordered_models:
+            saved_rows = item.payload["tables"][model.__tablename__]
+            if model is RolePermission:
+                existing_result = await self.session.execute(
+                    select(RolePermission).join(GuildRole, RolePermission.role_id == GuildRole.id)
+                    .where(GuildRole.guild_id == guild_id)
+                )
+            else:
+                existing_result = await self.session.execute(select(model).where(model.guild_id == guild_id))
+            current_rows = list(existing_result.scalars())
+            current_records = [
+                {column.name: _json_value(getattr(row, column.name)) for column in model.__table__.columns}
+                for row in current_rows
+            ]
+            pk_names = {column.name for column in model.__table__.primary_key.columns}
+            natural_keys = tuple(key for key in _unique_key_sets(model) if not set(key).issubset(pk_names))
+            match_keys = natural_keys or _unique_key_sets(model)
+            columns = [column.name for column in model.__table__.columns]
+            for original in saved_rows:
+                row_data = dict(original)
+                if model is RolePermission:
+                    old_role_id = int(row_data["role_id"])
+                    if old_role_id not in role_id_map:
+                        raise BackupError("Backup contains a permission referencing a missing role.")
+                    row_data["role_id"] = role_id_map[old_role_id]
+                if model is GuildRole:
+                    matches = [
+                        row for row in current_rows
+                        if row.guild_id == guild_id and row.name == row_data["name"]
+                    ]
+                    if len(matches) > 1:
+                        raise BackupError("Multiple existing roles match a backed-up role name.")
+                    if matches:
+                        existing = matches[0]
+                        comparable = {name: _json_value(getattr(existing, name)) for name in columns if name != "id"}
+                        expected = {name: row_data[name] for name in columns if name != "id"}
+                        if comparable != expected:
+                            raise BackupError("A role with the same name exists but has different settings.")
+                        role_id_map[int(row_data["id"])] = int(existing.id)
+                        unchanged += 1
+                        continue
+                else:
+                    classification = classify_backup_row(row_data, current_records, match_keys)
+                    if classification == "conflict":
+                        raise BackupError(f"Restore conflict detected in {model.__tablename__}.")
+                    if classification == "unchanged":
+                        if model is RolePermission:
+                            unchanged += 1
+                            continue
+                        unchanged += 1
+                        continue
+                insert_data = dict(row_data)
+                # Never carry auto-generated database identifiers into a different database.
+                for column in model.__table__.primary_key.columns:
+                    if column.autoincrement is True or column.autoincrement == "auto":
+                        insert_data.pop(column.name, None)
+                obj = model(**insert_data)
+                self.session.add(obj)
+                await self.session.flush()
+                added += 1
+                if model is GuildRole:
+                    role_id_map[int(row_data["id"])] = int(obj.id)
+                current_rows.append(obj)
+                current_records.append({
+                    column.name: _json_value(getattr(obj, column.name)) for column in model.__table__.columns
+                })
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="backup_restore_completed",
+            actor_id=actor_id, target_id=None,
+            details={"request_id": request.request_id, "backup_id": item.backup_id,
+                     "added": added, "unchanged": unchanged, "mode": "additive_only"},
+        ))
+        await self.session.flush()
+        return {"added": added, "unchanged": unchanged, "conflicts": 0}
+
     async def create_restore_request(
         self, guild_id: int, actor_id: int, backup_id: str, ttl_seconds: int = 300,
     ) -> tuple[GuildBackupRestoreRequest, str]:
