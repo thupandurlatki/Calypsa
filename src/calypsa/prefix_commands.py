@@ -238,7 +238,7 @@ class PrefixCommands(commands.Cog):
         ]
         embed = discord.Embed(
             title="Calypsa · Prefix Help",
-            description=f"Current prefix: `{prefix}`\nUse `{prefix}help <command>` để xem detailed usage.",
+            description=f"Current prefix: `{prefix}`\nUse `{prefix}help <command>` for detailed usage.",
             color=discord.Color.blurple(),
         )
         for title, names in sections:
