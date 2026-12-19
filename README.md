@@ -1,54 +1,53 @@
 # Calypsa
 
-A modular, multi-guild Discord management bot. This repository is being built in
-small, reviewable phases, beginning with a secure application foundation.
+A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phase 1 — Foundation (initial implementation)**
+**Phase 2 — Persistence foundation**
 
-- Environment-based configuration and token validation
-- Discord client lifecycle and structured console logging
-- Minimal slash-command health check
-- Python packaging and lint/test configuration
-- Railway worker start command
-
-Feature modules, persistence, dashboard, and production safeguards are not yet
-implemented. They will be added in later phases.
+- Async SQLAlchemy 2.x engine and session factory
+- PostgreSQL/asyncpg connection configuration
+- Alembic migration environment and initial guild-settings schema
+- Environment validation and graceful database shutdown
+- Database remains optional during local bot startup; configure it before enabling persistent modules
 
 ## Requirements
 
 - Python 3.11+
+- PostgreSQL 14+ (recommended for deployment)
 - A Discord application and bot token
-- The bot invited to a test server with the permissions it needs
 
 ## Local setup
 
-1. Create a virtual environment and install dependencies:
+1. Create and activate a virtual environment.
+2. Install dependencies: python -m pip install -r requirements.txt
+3. Copy .env.example to .env and configure DISCORD_TOKEN.
+4. Configure DATABASE_URL with a PostgreSQL connection URL.
+5. Apply schema migrations: alembic upgrade head
+6. Start the bot: python src/main.py
 
-   `python -m venv .venv`
-   `python -m pip install -r requirements.txt`
+Example local URL: postgresql://calypsa:password@localhost:5432/calypsa
 
-2. Copy `.env.example` to `.env` and set `DISCORD_TOKEN`.
-3. Enable the privileged Gateway Intents required by the enabled features in
-   Discord Developer Portal. Member and Message Content intents are currently
-   enabled in code.
-4. Start the bot:
+The application converts standard PostgreSQL URLs to the asyncpg SQLAlchemy dialect.
 
-   `python src/main.py`
+## Environment variables
 
-Never commit `.env`, bot tokens, database credentials, or other secrets.
+See .env.example. Never commit .env, Discord tokens, database credentials, or other secrets.
+
+## Database workflow
+
+- Create a migration: alembic revision --autogenerate -m "describe change"
+- Review generated migration scripts before applying them.
+- Apply migrations: alembic upgrade head
+- Roll back one revision: alembic downgrade -1
+
+Migrations are separate from bot startup. Production deployments should run migrations as a controlled release step, not automatically from every bot replica.
 
 ## Railway
 
-Deploy the repository as a worker service. Set `DISCORD_TOKEN` in Railway
-Variables. The included Procfile starts `python src/main.py`.
+Deploy the bot as a worker service. Set DISCORD_TOKEN and DATABASE_URL in Railway Variables. Provision PostgreSQL and use its private connection URL where available.
 
-## Architecture direction
+## Architecture
 
-The application package lives in `src/calypsa`. Feature areas will be isolated
-into extensions/modules and will depend on shared core services rather than
-cross-importing each other. Durable jobs and moderation records will use a
-database in a later phase; they must not depend on process memory.
-
-See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md).
+Application code lives in src/calypsa. Database models inherit from the shared declarative Base; database access uses the async session factory. Feature modules must not create their own engines or run schema creation at runtime.
