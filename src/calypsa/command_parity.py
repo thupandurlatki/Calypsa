@@ -792,6 +792,35 @@ async def backup_verify(interaction: discord.Interaction, backup_id: str):
     await interaction.followup.send(f"Backup `{item.backup_id}`: **{'VALID' if valid else 'INVALID'}** — {message}", ephemeral=True)
 
 
+
+@backup_group.command(name="preview", description="Preview backup changes without modifying server configuration.")
+@app_commands.describe(backup_id="Backup ID returned by /backup create")
+async def backup_preview(interaction: discord.Interaction, backup_id: str):
+    from calypsa.backups import BackupError, BackupService
+    ctx = await _context(interaction, "backup.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    await interaction.response.defer(ephemeral=True)
+    async with db.session() as session:
+        try:
+            item, summary = await BackupService(session).preview(guild.id, backup_id)
+        except BackupError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+            return
+    lines = [
+        f"`{table}`: {counts['would_add']} new · {counts['unchanged']} unchanged · {counts['conflict']} conflicts"
+        for table, counts in summary.items() if any(counts.values())
+    ]
+    body = "\n".join(lines) or "No configuration rows are present in this snapshot."
+    if len(body) > 1700:
+        body = body[:1650] + "\n…Additional tables omitted from this preview."
+    await interaction.followup.send(
+        f"**Read-only restore preview** for `{item.backup_id}`\n"
+        "No data was changed. Existing records with different values are conflicts and will not be overwritten.\n" + body,
+        ephemeral=True,
+    )
+
+
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
     for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, backup_group):
