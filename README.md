@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–3 complete; Phase 4 moderation foundation in progress.**
+**Phases 1–3 complete; Phase 4 moderation and Phase 5 channel management foundations in progress.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -16,12 +16,16 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
+- Channel management: purge, permission-preserving lock/unlock, slowmode and
+  confirmation-gated lockdown (up to 25 text channels)
 
-Guild-only slash commands are available for `/warn`, `/timeout`, `/mute`,
+Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
+`/slowmode`, `/lockdown`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/case`, and `/modstats`.
 Mute uses Discord's native timeout feature. Massban is capped at five members
 and requires an ephemeral, moderator-bound confirmation. A dedicated mute-role
-workflow, multi-staff massban approval, and production integration tests remain outstanding.
+workflow, multi-staff massban approval, channel-management integration tests,
+and production migration verification remain outstanding.
 
 ## Requirements
 
