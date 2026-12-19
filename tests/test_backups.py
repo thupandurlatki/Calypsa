@@ -1,4 +1,4 @@
-from calypsa.backups import canonical_json, payload_checksum, preview_state_fingerprint
+import pytest\n\nfrom calypsa.backups import canonical_json, payload_checksum, preview_state_fingerprint
 
 def test_backup_checksum_is_stable_for_key_order():
     left = {"schema_version": 1, "tables": {"a": [{"x": 1, "y": 2}]}}
@@ -75,3 +75,56 @@ def test_preview_still_detects_changed_values_with_regenerated_id():
     assert classify_backup_row(
         saved, [current], (("id",), ("guild_id", "name")), frozenset({"id"})
     ) == "conflict"
+
+
+@pytest.mark.asyncio
+async def test_backup_creation_rejects_oversized_payload(monkeypatch):
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa import backups
+    from calypsa.models import Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    try:
+        monkeypatch.setattr(backups, "MAX_BACKUP_PAYLOAD_BYTES", 1)
+        async with sessions.begin() as session:
+            with pytest.raises(backups.BackupError, match="payload is too large"):
+                await backups.BackupService(session).create(8301, 9301)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_backup_retention_keeps_only_newest_per_guild():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.backups import BackupService, MAX_BACKUPS_PER_GUILD
+    from calypsa.models import Base, GuildBackup
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    try:
+        async with sessions.begin() as session:
+            service = BackupService(session)
+            created_ids = []
+            for _ in range(MAX_BACKUPS_PER_GUILD + 3):
+                created_ids.append((await service.create(8302, 9302)).backup_id)
+            retained = list((await session.scalars(
+                select(GuildBackup).where(GuildBackup.guild_id == 8302)
+                .order_by(GuildBackup.id.asc())
+            )).all())
+            assert len(retained) == MAX_BACKUPS_PER_GUILD
+            assert [item.backup_id for item in retained] == created_ids[-MAX_BACKUPS_PER_GUILD:]
+            # Retention is strictly guild-scoped.
+            other = await service.create(8303, 9303)
+            assert await session.scalar(
+                select(GuildBackup.id).where(
+                    GuildBackup.guild_id == 8303, GuildBackup.backup_id == other.backup_id
+                )
+            ) is not None
+    finally:
+        await engine.dispose()
