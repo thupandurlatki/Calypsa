@@ -22,6 +22,24 @@ def upgrade() -> None:
         sa.UniqueConstraint("guild_id", "channel_id", name="uq_channel_lock_state_guild_channel"),
     )
     op.create_index("ix_channel_lock_states_guild_id", "channel_lock_states", ["guild_id"])
+    op.execute(sa.text(
+        """
+        INSERT INTO role_permissions (role_id, permission)
+        SELECT roles.id, permissions.permission
+        FROM guild_roles AS roles
+        CROSS JOIN (
+            SELECT 'channels.lock' AS permission
+            UNION ALL
+            SELECT 'channels.unlock' AS permission
+        ) AS permissions
+        WHERE roles.name = 'Moderator'
+          AND NOT EXISTS (
+              SELECT 1 FROM role_permissions AS existing
+              WHERE existing.role_id = roles.id
+                AND existing.permission = permissions.permission
+          )
+        """
+    ))
 
 
 def downgrade() -> None:
