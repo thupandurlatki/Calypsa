@@ -1,6 +1,8 @@
 """Database integration coverage for additive backup restore transactions."""
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, select, update
@@ -212,5 +214,65 @@ async def test_expired_restore_authorizations_are_cleaned_in_bounded_batches():
                 )
             )
             assert audit_count is not None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_restore_authorization_consumption_allows_exactly_one_winner(tmp_path):
+    database_path = tmp_path / "restore-race.sqlite"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
+    sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
+    try:
+        async with sessions.begin() as session:
+            backup = await BackupService(session).create(7401, 9401)
+            request, token = await BackupService(session).create_restore_request(
+                7401, 9401, backup.backup_id
+            )
+            request_id = request.request_id
+
+        start = asyncio.Event()
+
+        async def attempt_consume():
+            async with sessions.begin() as session:
+                await start.wait()
+                try:
+                    await BackupService(session).consume_restore_request(
+                        7401, 9401, request_id, token
+                    )
+                    return "consumed"
+                except BackupError:
+                    return "rejected"
+
+        first = asyncio.create_task(attempt_consume())
+        second = asyncio.create_task(attempt_consume())
+        start.set()
+        outcomes = await asyncio.gather(first, second)
+        assert sorted(outcomes) == ["consumed", "rejected"]
+
+        async with sessions() as session:
+            request_row = await session.scalar(
+                select(GuildBackupRestoreRequest).where(
+                    GuildBackupRestoreRequest.request_id == request_id
+                )
+            )
+            assert request_row is not None and request_row.consumed_at is not None
+            consumed_audits = await session.scalar(
+                select(AuditLogEntry.id).where(
+                    AuditLogEntry.guild_id == 7401,
+                    AuditLogEntry.event_type == "backup_restore_authorization_consumed",
+                )
+            )
+            assert consumed_audits is not None
+            audit_rows = list((await session.scalars(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 7401,
+                    AuditLogEntry.event_type == "backup_restore_authorization_consumed",
+                )
+            )).all())
+            assert len(audit_rows) == 1
     finally:
         await engine.dispose()
