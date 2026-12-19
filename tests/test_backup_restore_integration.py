@@ -33,6 +33,8 @@ async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
                 await session.flush()
                 backup = await BackupService(session).create(7001, 9001)
                 backup_id = backup.backup_id
+                session.add(GuildRole(guild_id=7001, name="Existing", priority=1, is_system=False))
+                await session.flush()
 
             async with session.begin():
                 await session.execute(
@@ -87,10 +89,9 @@ async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
                 )
             )
             assert restored_role is not None
-            assert restored_role.id != original_role_id or original_role_id == 1
+            assert restored_role.id != original_role_id
             assert restored_permission is not None
             assert restored_permission.role_id == restored_role.id
-            assert persisted_request.consumed_at is None  # previously loaded identity is stale
             await session.refresh(persisted_request)
             assert persisted_request.consumed_at is not None
             assert await session.scalar(
