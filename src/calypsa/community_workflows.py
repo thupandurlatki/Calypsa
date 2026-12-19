@@ -50,6 +50,18 @@ class CommunityWorkflowService:
         await self.session.commit()
         return True
 
+    async def leave_giveaway(self, guild_id: int, message_id: int, user_id: int) -> bool:
+        item = await self.session.scalar(select(CommunityGiveaway).where(
+            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.message_id == message_id))
+        if item is None or item.ended_at is not None or item.ends_at <= datetime.now(UTC):
+            return False
+        entrants = list(item.entrants or [])
+        if user_id not in entrants:
+            return False
+        item.entrants = [entrant for entrant in entrants if entrant != user_id]
+        await self.session.commit()
+        return True
+
     async def draw(self, item: CommunityGiveaway, *, reroll: bool = False) -> list[int]:
         pool = list(dict.fromkeys(int(x) for x in (item.entrants or [])))
         previous_winners = list(item.winners or [])
