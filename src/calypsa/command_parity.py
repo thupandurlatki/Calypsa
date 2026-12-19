@@ -898,12 +898,16 @@ async def schedule_requests(interaction: discord.Interaction):
 
 
 async def _review_schedule_slash(interaction: discord.Interaction, job_id: int, *, approve: bool, note: str = ""):
-    ctx = await _context(interaction, "automation.schedule.approve")
+    ctx = await _context(interaction)
     if ctx is None:
         return
     _, db, guild, actor = ctx
     try:
         async with db.session() as session:
+            subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+            if not (await RBACService(session).check(subject, "automation.schedule.approve")).allowed:
+                await interaction.response.send_message("Missing Calypsa permission: automation.schedule.approve.", ephemeral=True)
+                return
             changed = await SchedulerService(session).review_request(
                 guild_id=guild.id, job_id=job_id, actor_id=actor.id,
                 approve=approve, note=note,
