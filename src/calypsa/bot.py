@@ -454,14 +454,16 @@ class CalypsaBot(commands.Bot):
         guild = self.get_guild(payload.guild_id)
         if guild is None:
             return
-        if add and str(payload.emoji) == "🎉":
+        if str(payload.emoji) == "🎉":
             try:
                 async with self.database.session() as session:
-                    await CommunityWorkflowService(session).join_giveaway(
-                        guild.id, payload.message_id, payload.user_id
-                    )
+                    service = CommunityWorkflowService(session)
+                    if add:
+                        await service.join_giveaway(guild.id, payload.message_id, payload.user_id)
+                    else:
+                        await service.leave_giveaway(guild.id, payload.message_id, payload.user_id)
             except Exception:
-                log.exception("Giveaway entry processing failed for message %s.", payload.message_id)
+                log.exception("Giveaway reaction processing failed for message %s.", payload.message_id)
         member = guild.get_member(payload.user_id)
         if member is None or member.bot or member.id == guild.owner_id:
             return
