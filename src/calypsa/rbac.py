@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from calypsa.models import GuildRole, MemberRoleAssignment, PermissionExemption, PermissionOverride, RolePermission
+from calypsa.models import AuditLogEntry, GuildRole, MemberRoleAssignment, PermissionExemption, PermissionOverride, RolePermission
 
 BUILTIN_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "Admin": frozenset({"*", "rbac.manage", "moderation.*", "channels.*", "automod.*", "security.*", "logs.*"}),
@@ -119,6 +119,10 @@ class RBACService:
         role = GuildRole(guild_id=guild_id, name=clean_name, priority=priority)
         self.session.add(role)
         await self.session.flush()
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="rbac_role_create", actor_id=actor.user_id,
+            target_id=role.id, details={"name": role.name, "priority": role.priority},
+        ))
         return role
 
     async def list_roles(self, guild_id: int) -> list[GuildRole]:
@@ -137,6 +141,10 @@ class RBACService:
         if role.is_system:
             raise PermissionError("Built-in system roles cannot be deleted.")
         await self._ensure_actor_can_manage_role(actor, role)
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="rbac_role_delete", actor_id=actor.user_id,
+            target_id=role.id, details={"name": role.name},
+        ))
         await self.session.delete(role)
         await self.session.flush()
 
@@ -160,6 +168,11 @@ class RBACService:
             self.session.add(RolePermission(role_id=role_id, permission=permission))
         elif not enabled and existing is not None:
             await self.session.delete(existing)
+        self.session.add(AuditLogEntry(
+            guild_id=actor.guild_id, event_type="rbac_permission_change",
+            actor_id=actor.user_id, target_id=role_id,
+            details={"permission": permission, "enabled": enabled},
+        ))
         await self.session.flush()
 
     async def _ensure_actor_can_manage_role(self, actor: Subject, role: GuildRole) -> None:
@@ -205,6 +218,11 @@ class RBACService:
         else:
             existing.expires_at = expires_at
             existing.granted_by = actor.user_id
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="rbac_role_assign", actor_id=actor.user_id,
+            target_id=user_id, details={"role_id": role_id,
+                "expires_at": expires_at.isoformat() if expires_at else None},
+        ))
 
     async def revoke_role(self, guild_id: int, user_id: int, role_id: int, actor: Subject) -> None:
         role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
@@ -215,6 +233,10 @@ class RBACService:
             MemberRoleAssignment.guild_id == guild_id,
             MemberRoleAssignment.user_id == user_id,
             MemberRoleAssignment.role_id == role_id,
+        ))
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="rbac_role_revoke", actor_id=actor.user_id,
+            target_id=user_id, details={"role_id": role_id},
         ))
 
     async def check(self, subject: Subject, permission: str) -> PermissionDecision:
