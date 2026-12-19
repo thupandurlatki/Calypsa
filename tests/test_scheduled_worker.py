@@ -5,11 +5,10 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import Base, ScheduledJob
-from calypsa.scheduler import SchedulerService
+from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
 
 
@@ -99,7 +98,7 @@ async def test_worker_message_handler_rejects_cross_guild_and_mention_payloads()
     worker = ScheduledJobWorker(bot, database)
 
     try:
-        with pytest.raises(Exception, match="does not belong"):
+        with pytest.raises(SchedulerError, match="does not belong"):
             await worker._send_message(900, {"channel_id": 901, "content": "@everyone"})
         channel.guild = guild
         with pytest.raises(Exception, match="1–2000"):
