@@ -162,3 +162,14 @@ Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots
 - [x] Preview is guild-scoped and performs no writes; conflicting existing records are never overwritten.
 - [ ] One-time, expiring, actor-bound restore confirmation and audited additive restore.
 - [ ] Anti-nuke recovery workflow and supported Discord structure recovery.
+
+
+### Phase 12 — Backup & Recovery (Part 3)
+- [x] Add persistent restore authorization records bound to guild, actor, backup checksum and preview fingerprint.
+- [x] Generate cryptographically random one-time tokens; persist only token hashes.
+- [x] Enforce short expiry (60–900 seconds; 5-minute default) and atomic one-time consumption to prevent replay.
+- [x] Audit authorization creation and consumption.
+- [ ] Implement transactional additive-only restore with dependency-safe ID remapping, full rollback on failure and integration tests.
+- [ ] Expose request/confirm commands only after the restore transaction and Discord permission/hierarchy safeguards are complete.
+
+No restore command is exposed in this part; authorization cannot mutate configuration on its own.
