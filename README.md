@@ -20,7 +20,23 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   confirmation-gated lockdown (up to 25 text channels)
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
-- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history\n- Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events\n- Prefix command interface for ping, warn, timeout/mute, kick, ban, purge, lock/unlock, AutoMod status/toggles and quarantine setup/release
+- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history\n- Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events\n- Prefix command interface with help, moderation, massban, channel management, RBAC role management, audit, full AutoMod rule management and quarantine commands
+
+Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
+The prefix interface mirrors the slash-command feature groups:
+- General: `help`, `ping`
+- Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `case`, `modstats`
+- Channels: `purge`, `lock`, `unlock`, `slowmode`, `lockdown`, `panic`
+- RBAC: `role list/create/delete/assign/revoke/permission`
+- Audit: `audit status/channel/disable/recent`
+- AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents`
+- Quarantine: `quarantine setup/release/disable`
+
+Use `!help <command>` for syntax. Prefix massban and lockdown require the explicit
+`CONFIRM` argument and retain the same permission and target/channel safety checks.
+When AutoMod is disabled, its per-guild state is briefly cached to avoid opening a
+PostgreSQL session for every ordinary message; changes made through bot commands
+invalidate that cache immediately.
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/panic`, `/warn`, `/timeout`, `/mute`,
