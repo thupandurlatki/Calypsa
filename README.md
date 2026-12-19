@@ -183,3 +183,19 @@ All role lifecycle commands use the configured prefix and require the Calypsa `r
 - `!roles temp @Member @Role <minutes>` — grant a role for 1 minute to 30 days.
 
 Replace `!` with the value of `COMMAND_PREFIX` if configured differently. Temporary role expiries are stored in PostgreSQL and processed by the bot's background worker after restarts. Reaction-role mappings are persistent and use Discord raw reaction events. These features require database migration `0009_role_lifecycle`.
+
+
+## Community utilities (Phase 10)
+
+Community utilities require database migration `0010_community`. Trusted members receive the `community.suggest`, `community.report`, and `community.poll` permissions by default. Staff configuration and suggestion review require `community.manage` (included in the Admin wildcard permission).
+
+- `!community config suggestions #channel` — set the suggestion destination.
+- `!community config reports #channel` — set the private staff report destination.
+- `!suggest <idea>` — submit a suggestion for staff review.
+- `!community review <id> <approved|rejected|considering>` — review a suggestion.
+- `!report @member <reason>` — privately route a member report to the configured staff channel.
+- `!poll <duration_minutes> <question> | <option 1> | <option 2>` — create a reaction poll (2–10 options, up to 7 days).
+- `!poll-results <poll_id>` — view current poll totals.
+- `!afk [reason]` — set a persistent AFK status; it clears when you next speak.
+
+Replace `!` with the configured `COMMAND_PREFIX`. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaway workflows and ticket panels are planned follow-up work.
