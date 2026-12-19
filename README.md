@@ -4,50 +4,73 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phase 2 — Persistence foundation**
+**Phases 1–3 complete; Phase 4 moderation foundation in progress.**
 
-- Async SQLAlchemy 2.x engine and session factory
-- PostgreSQL/asyncpg connection configuration
-- Alembic migration environment and initial guild-settings schema
-- Environment validation and graceful database shutdown
-- Database remains optional during local bot startup; configure it before enabling persistent modules
+- Python package layout, environment validation, Discord client and graceful shutdown
+- Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
+- Alembic migrations for guild settings, RBAC and moderation case history
+- Guild-scoped RBAC with role hierarchy, overrides and exemptions
+- Moderation service: warn, timeout, kick, ban and softban
+- Durable per-guild case numbers and pending/completed/failed/partial case states
+- Moderation checks include Calypsa permission, actor and bot Discord permissions,
+  Discord role hierarchy and target exemptions
+
+Slash commands, mute-role workflows, massban approval/confirmation, staff statistics,
+and production integration tests are not implemented yet.
 
 ## Requirements
 
 - Python 3.11+
-- PostgreSQL 14+ (recommended for deployment)
+- PostgreSQL 14+ (required for durable moderation case allocation)
 - A Discord application and bot token
 
 ## Local setup
 
 1. Create and activate a virtual environment.
-2. Install dependencies: python -m pip install -r requirements.txt
-3. Copy .env.example to .env and configure DISCORD_TOKEN.
-4. Configure DATABASE_URL with a PostgreSQL connection URL.
-5. Apply schema migrations: alembic upgrade head
-6. Start the bot: python src/main.py
+2. Install dependencies: `python -m pip install -r requirements.txt`
+3. Copy `.env.example` to `.env` and configure `DISCORD_TOKEN`.
+4. Configure `DATABASE_URL` with a PostgreSQL connection URL.
+5. Apply schema migrations: `alembic upgrade head`
+6. Start the bot: `python src/main.py`
 
-Example local URL: postgresql://calypsa:password@localhost:5432/calypsa
+Example local URL: `postgresql://calypsa:password@localhost:5432/calypsa`
 
 The application converts standard PostgreSQL URLs to the asyncpg SQLAlchemy dialect.
 
 ## Environment variables
 
-See .env.example. Never commit .env, Discord tokens, database credentials, or other secrets.
+See `.env.example`. Never commit `.env`, Discord tokens, database credentials, or other secrets.
 
 ## Database workflow
 
-- Create a migration: alembic revision --autogenerate -m "describe change"
+- Create a migration: `alembic revision --autogenerate -m "describe change"`
 - Review generated migration scripts before applying them.
-- Apply migrations: alembic upgrade head
-- Roll back one revision: alembic downgrade -1
+- Apply migrations: `alembic upgrade head`
+- Roll back one revision: `alembic downgrade -1`
 
-Migrations are separate from bot startup. Production deployments should run migrations as a controlled release step, not automatically from every bot replica.
+Migrations are separate from bot startup. Production deployments should run migrations as
+a controlled release step, not automatically from every bot replica.
+
+## Moderation service notes
+
+Import `ModerationService` from `calypsa.moderation` and call it with an active
+SQLAlchemy async session plus Discord guild/member objects. The service commits a
+pending case before invoking Discord, then persists the final outcome. This means
+a case left in `pending` after an unexpected process stop must be reviewed manually.
+Case numbering uses PostgreSQL upsert and row locking.
+
+Warn is currently an internal case record. Timeout is limited to Discord's 28-day
+maximum. Softban is a ban followed by an unban; a failed unban is recorded as
+`partial` and requires staff review. Do not expose massban or destructive bulk
+actions until a confirmation/approval workflow is implemented.
 
 ## Railway
 
-Deploy the bot as a worker service. Set DISCORD_TOKEN and DATABASE_URL in Railway Variables. Provision PostgreSQL and use its private connection URL where available.
+Deploy the bot as a worker service. Set `DISCORD_TOKEN` and `DATABASE_URL`
+in Railway Variables. Provision PostgreSQL and use its private connection URL where available.
 
 ## Architecture
 
-Application code lives in src/calypsa. Database models inherit from the shared declarative Base; database access uses the async session factory. Feature modules must not create their own engines or run schema creation at runtime.
+Application code lives in `src/calypsa`. Database models inherit from the shared
+declarative `Base`; database access uses the async session factory. Feature modules
+must not create their own engines or run schema creation at runtime.
