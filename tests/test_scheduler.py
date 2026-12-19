@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import Base, ScheduledJob
-from calypsa.scheduler import SchedulerError, SchedulerService
+from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 
 
 @pytest_asyncio.fixture
@@ -182,3 +182,64 @@ async def test_expired_lease_at_attempt_limit_becomes_terminal_failure(sessions)
         assert stored.lease_token is None
         assert stored.lease_expires_at is None
         assert "maximum attempts" in stored.last_error
+
+
+
+def test_parse_schedule_time_requires_timezone_and_safe_future_window():
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    parsed = parse_schedule_time("2026-12-20T20:30:00+07:00", now=now)
+    assert parsed == datetime(2026, 12, 20, 13, 30, tzinfo=UTC)
+
+    with pytest.raises(SchedulerError, match="timezone"):
+        parse_schedule_time("2026-12-20T20:30:00", now=now)
+    with pytest.raises(SchedulerError, match="30 seconds"):
+        parse_schedule_time("2026-12-20T12:00:10+00:00", now=now)
+    with pytest.raises(SchedulerError, match="365 days"):
+        parse_schedule_time("2027-12-21T12:00:00+00:00", now=now)
+    with pytest.raises(SchedulerError, match="ISO-8601"):
+        parse_schedule_time("tomorrow evening", now=now)
+
+
+@pytest.mark.asyncio
+async def test_job_listing_is_guild_scoped_and_creator_filter_is_enforced(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        first = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={}, run_at=now,
+            created_by=10,
+        )
+        await service.enqueue(
+            guild_id=100, job_type="send_message", payload={}, run_at=now,
+            created_by=20,
+        )
+        await service.enqueue(
+            guild_id=200, job_type="send_message", payload={}, run_at=now,
+            created_by=10,
+        )
+        await session.commit()
+        own = await service.list_jobs(guild_id=100, created_by=10)
+        all_guild = await service.list_jobs(guild_id=100)
+        assert [job.id for job in own] == [first.id]
+        assert len(all_guild) == 2
+
+
+@pytest.mark.asyncio
+async def test_manager_can_cancel_another_creator_job_only_in_same_guild(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={}, run_at=now,
+            created_by=10,
+        )
+        await session.commit()
+        async with session.begin():
+            assert not await service.cancel(
+                guild_id=200, job_id=job.id, actor_id=99, allow_manage=True,
+            )
+            assert await service.cancel(
+                guild_id=100, job_id=job.id, actor_id=99, allow_manage=True,
+            )
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "cancelled"
