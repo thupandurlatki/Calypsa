@@ -233,7 +233,8 @@ class PrefixCommands(commands.Cog):
             ("RBAC roles", ["role"]),
             ("Audit logs", ["audit"]),
             ("AutoMod", ["automod"]),
-            ("Quarantine", ["quarantine"]),\n            ("Security", ["security"]),
+            ("Quarantine", ["quarantine"]),
+            ("Security", ["security"]),
         ]
         embed = discord.Embed(
             title="Calypsa · Prefix Help",
