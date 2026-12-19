@@ -239,3 +239,8 @@ Migration `0015_guild_backups` adds immutable, guild-isolated configuration snap
 - Requires Calypsa permission `backup.manage` (Admin wildcard permission by default).
 - Snapshots exclude message bodies, ticket transcripts, reports, moderation history, private case notes and credentials/secrets.
 - Restore is intentionally unavailable until dry-run previews, explicit confirmation and conflict-safe safeguards are implemented.
+
+### Backup restore preview
+- `;backup preview <backup_id>` / `/backup preview <backup_id>` performs a read-only comparison against current server configuration.
+- The preview reports rows that could be added, unchanged rows, and conflicts. It does not modify or delete anything; conflicting existing records are never overwritten.
+- Actual restore confirmation and execution are intentionally not exposed until the guarded restore workflow is complete.
