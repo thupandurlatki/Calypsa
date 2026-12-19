@@ -1730,6 +1730,31 @@ class PrefixCommands(commands.Cog):
                 mention_author=False,
             )
 
+    @schedule_prefix.command(name="health")
+    async def schedule_health_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "automation.manage"):
+                await ctx.reply("Missing Calypsa permission: automation.manage.", mention_author=False)
+                return
+            summary = await SchedulerService(session).get_health_summary(guild_id=guild.id)
+        counts = summary["status_counts"]
+        lines = [
+            f"Total jobs: {summary['total']}",
+            f"Queued: {counts.get('queued', 0)}",
+            f"Due and waiting: {summary['due_queued']}",
+            f"Running: {counts.get('running', 0)}",
+            f"Expired worker leases: {summary['expired_running']}",
+            f"Pending approval: {counts.get('pending_approval', 0)}",
+            f"Delivery outcome unknown: {summary['delivery_unknown']}",
+            f"Failed: {counts.get('failed', 0)}",
+        ]
+        if summary["due_queued"] or summary["expired_running"] or summary["delivery_unknown"]:
+            lines.append("Attention required: review overdue jobs, worker leases, or unknown deliveries.")
+        else:
+            lines.append("No immediate scheduler warning was detected.")
+        await ctx.reply("**Automation health**\n" + "\n".join(lines), mention_author=False)
+
     @schedule_prefix.command(name="inspect")
     async def schedule_inspect_prefix(self, ctx: commands.Context, job_id: int) -> None:
         database, guild, actor = self._database(ctx)
