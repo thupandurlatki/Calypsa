@@ -15,8 +15,10 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
 
-Slash commands, mute-role workflows, massban approval/confirmation, staff statistics,
-and production integration tests are not implemented yet.
+Guild-only slash commands are available for `/warn`, `/timeout`, `/kick`,
+`/ban`, `/softban`, and `/case`. Mute-role workflows, massban
+approval/confirmation, staff statistics, and production integration tests
+are not implemented yet.
 
 ## Requirements
 
