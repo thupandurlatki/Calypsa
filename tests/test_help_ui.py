@@ -4,7 +4,7 @@ from calypsa.help_ui import HelpPaginator, build_help_pages
 
 
 def test_help_pages_include_every_command_and_split_long_lists():
-    commands = [f"` ;command-{index} <argument>` — Example command" for index in range(70)]
+    commands = [f"` ;command-{index} <argument>` — Example command" for index in range(180)]
     pages = build_help_pages("Calypsa Help", "All commands", {"Utilities": commands})
     assert len(pages) > 1
     rendered = "\n".join(field.value for page in pages for field in page.fields)
