@@ -32,9 +32,10 @@
 Phases 1–3 are implemented on the `feat/core-foundation` branch: project
 foundation, async SQLAlchemy persistence and Alembic migrations, and the
 guild-scoped RBAC service. Phase 4 has its initial moderation service and
-durable case records in place. Slash commands, mute-role workflows, massban
-approval safeguards, staff statistics, integration tests, and live database
-migration verification remain outstanding.
+durable case records in place. Guild-only slash commands for warn, timeout,
+kick, ban, softban and case history are implemented. Mute-role workflows,
+massban approval safeguards, staff statistics, integration tests, and live
+database migration verification remain outstanding.
 
 The moderation service currently supports warn, timeout, kick, ban and softban.
 It checks Calypsa RBAC, Discord actor/bot permissions, Discord role hierarchy,
