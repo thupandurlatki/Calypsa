@@ -26,14 +26,13 @@ def _safe_error(value: str) -> str:
     safe = str(value)
     safe = re.sub(r"github_pat_[A-Za-z0-9_]+", "[REDACTED]", safe)
     safe = re.sub(r"gh[pousr]_[A-Za-z0-9]{20,}", "[REDACTED]", safe)
-    safe = re.sub(r"[A-Za-z0-9_-]{24,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{20,}", "[REDACTED]", safe)
+    safe = re.sub(r"[A-Za-z0-9_-]{24,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{20,}", "[REDACTED]", safe)
     safe = re.sub(
-        r"(?i)(token|authorization|password|secret|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+",
-        r"\\1=[REDACTED]",
+        r"(?i)(token|authorization|password|secret|api[_-]?key)\s*[:=]\s*[^\s,;]+",
+        r"\1=[REDACTED]",
         safe,
     )
     return safe[:1000]
-
 
 class SchedulerError(ValueError):
     """Raised when a scheduled job operation is invalid or unauthorized."""
