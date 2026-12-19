@@ -327,7 +327,7 @@ The bot now exposes matching prefix and slash scheduling commands:
 - Slash responses are ephemeral; prefix commands do not expose secrets or authorization tokens.
 
 Examples:
-- Prefix: `!schedule create #announcements 2026-12-21T18:30:00+07:00 Server maintenance starts soon.`
+- Prefix: `;schedule create #announcements 2026-12-21T18:30:00+07:00 Server maintenance starts soon.`
 - Slash: `/schedule create`
 
 A separate approval workflow for delegated scheduling is not implemented yet.
