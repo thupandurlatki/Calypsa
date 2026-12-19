@@ -1,0 +1,160 @@
+"""Centralized Calypsa RBAC policy evaluation and persistence service."""
+from __future__ import annotations
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from calypsa.models import GuildRole, MemberRoleAssignment, PermissionExemption, PermissionOverride, RolePermission
+
+BUILTIN_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
+    "Admin": frozenset({"*", "rbac.manage", "moderation.*", "channels.*", "automod.*", "security.*", "logs.*"}),
+    "Moderator": frozenset({"moderation.warn", "moderation.timeout", "moderation.kick", "moderation.ban", "moderation.case.view", "channels.purge", "channels.slowmode", "logs.view"}),
+    "Trusted": frozenset({"community.report", "community.suggest"}),
+}
+
+@dataclass(frozen=True, slots=True)
+class Subject:
+    guild_id: int
+    user_id: int
+    role_ids: frozenset[int] = frozenset()
+    is_guild_owner: bool = False
+
+@dataclass(frozen=True, slots=True)
+class PermissionDecision:
+    allowed: bool
+    reason: str
+    matched_by: str | None = None
+
+def permission_matches(granted: str, requested: str) -> bool:
+    if granted == "*" or granted == requested:
+        return True
+    if granted.endswith(".*"):
+        prefix = granted[:-1]
+        return requested.startswith(prefix) and requested != granted[:-1]
+    return False
+
+def evaluate_permission(
+    requested: str,
+    grants: set[str],
+    *,
+    owner: bool = False,
+    denied: bool = False,
+    explicitly_allowed: bool = False,
+) -> PermissionDecision:
+    """Pure policy: owner bypass, explicit deny, explicit allow, then role grants."""
+    if owner:
+        return PermissionDecision(True, "guild_owner")
+    if denied:
+        return PermissionDecision(False, "explicit_deny", "override")
+    if explicitly_allowed:
+        return PermissionDecision(True, "explicit_allow", "override")
+    match = next((grant for grant in sorted(grants) if permission_matches(grant, requested)), None)
+    if match:
+        return PermissionDecision(True, "role_permission", match)
+    return PermissionDecision(False, "missing_permission")
+
+class RBACService:
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    async def ensure_builtin_roles(self, guild_id: int) -> None:
+        """Create missing baseline roles without overwriting administrator edits."""
+        for name, permissions in BUILTIN_ROLE_PERMISSIONS.items():
+            role = await self.session.scalar(
+                select(GuildRole).where(GuildRole.guild_id == guild_id, GuildRole.name == name)
+            )
+            if role is None:
+                role = GuildRole(guild_id=guild_id, name=name, priority={"Trusted": 10, "Moderator": 50, "Admin": 100}[name], is_system=True)
+                self.session.add(role)
+                await self.session.flush()
+                for permission in permissions:
+                    self.session.add(RolePermission(role_id=role.id, permission=permission))
+        await self.session.flush()
+
+    async def create_role(self, guild_id: int, name: str, priority: int) -> GuildRole:
+        clean_name = name.strip()
+        if not clean_name or len(clean_name) > 50:
+            raise ValueError("Role name must contain 1–50 characters.")
+        if priority < 0 or priority > 1000:
+            raise ValueError("Role priority must be between 0 and 1000.")
+        role = GuildRole(guild_id=guild_id, name=clean_name, priority=priority)
+        self.session.add(role)
+        await self.session.flush()
+        return role
+
+    async def set_role_permission(self, role_id: int, permission: str, enabled: bool = True) -> None:
+        permission = permission.strip().lower()
+        if not permission or len(permission) > 100:
+            raise ValueError("Permission key must contain 1–100 characters.")
+        existing = await self.session.scalar(
+            select(RolePermission).where(RolePermission.role_id == role_id, RolePermission.permission == permission)
+        )
+        if enabled and existing is None:
+            self.session.add(RolePermission(role_id=role_id, permission=permission))
+        elif not enabled and existing is not None:
+            await self.session.delete(existing)
+
+    async def assign_role(self, guild_id: int, user_id: int, role_id: int, granted_by: int | None = None, expires_at: datetime | None = None) -> None:
+        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
+        if role is None:
+            raise ValueError("Managed role does not belong to this guild.")
+        existing = await self.session.scalar(
+            select(MemberRoleAssignment).where(MemberRoleAssignment.guild_id == guild_id, MemberRoleAssignment.user_id == user_id, MemberRoleAssignment.role_id == role_id)
+        )
+        if existing is None:
+            self.session.add(MemberRoleAssignment(guild_id=guild_id, user_id=user_id, role_id=role_id, granted_by=granted_by, expires_at=expires_at))
+        else:
+            existing.expires_at = expires_at
+            existing.granted_by = granted_by
+
+    async def revoke_role(self, guild_id: int, user_id: int, role_id: int) -> None:
+        await self.session.execute(delete(MemberRoleAssignment).where(
+            MemberRoleAssignment.guild_id == guild_id,
+            MemberRoleAssignment.user_id == user_id,
+            MemberRoleAssignment.role_id == role_id,
+        ))
+
+    async def check(self, subject: Subject, permission: str) -> PermissionDecision:
+        if subject.is_guild_owner:
+            return evaluate_permission(permission, set(), owner=True)
+        now = datetime.now(UTC)
+        assignments = (await self.session.scalars(
+            select(MemberRoleAssignment).where(
+                MemberRoleAssignment.guild_id == subject.guild_id,
+                MemberRoleAssignment.user_id == subject.user_id,
+                (MemberRoleAssignment.expires_at.is_(None)) | (MemberRoleAssignment.expires_at > now),
+            )
+        )).all()
+        role_ids = set(subject.role_ids) | {a.role_id for a in assignments}
+        grants: set[str] = set()
+        if role_ids:
+            grants.update((await self.session.scalars(
+                select(RolePermission.permission).join(GuildRole, GuildRole.id == RolePermission.role_id)
+                .where(GuildRole.guild_id == subject.guild_id, RolePermission.role_id.in_(role_ids))
+            )).all())
+        overrides = (await self.session.scalars(select(PermissionOverride).where(
+            PermissionOverride.guild_id == subject.guild_id,
+            PermissionOverride.permission == permission,
+            ((PermissionOverride.subject_type == "user") & (PermissionOverride.subject_id == subject.user_id))
+            | ((PermissionOverride.subject_type == "role") & (PermissionOverride.subject_id.in_(role_ids or {-1}))),
+        ))).all()
+        denied = any(not item.allowed for item in overrides)
+        allowed = any(item.allowed for item in overrides)
+        return evaluate_permission(permission, grants, denied=denied, explicitly_allowed=allowed)
+
+    async def is_exempt(self, guild_id: int, user_id: int, role_ids: set[int], scope: str = "moderation") -> bool:
+        query = select(PermissionExemption.id).where(
+            PermissionExemption.guild_id == guild_id,
+            PermissionExemption.scope.in_([scope, "*"]),
+            ((PermissionExemption.subject_type == "user") & (PermissionExemption.subject_id == user_id))
+            | ((PermissionExemption.subject_type == "role") & (PermissionExemption.subject_id.in_(role_ids or {-1}))),
+        ).limit(1)
+        return await self.session.scalar(query) is not None
+
+    async def add_exemption(self, guild_id: int, subject_type: str, subject_id: int, scope: str, created_by: int | None = None, reason: str | None = None) -> None:
+        if subject_type not in {"user", "role"}:
+            raise ValueError("Exemption subject_type must be 'user' or 'role'.")
+        if not scope or len(scope) > 100:
+            raise ValueError("Exemption scope must contain 1–100 characters.")
+        self.session.add(PermissionExemption(guild_id=guild_id, subject_type=subject_type, subject_id=subject_id, scope=scope, created_by=created_by, reason=reason))
+        await self.session.flush()
