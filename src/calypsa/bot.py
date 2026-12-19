@@ -1,5 +1,6 @@
 """Discord client and application lifecycle."""
 from __future__ import annotations
+import asyncio
 import logging
 import time
 from datetime import UTC, datetime, timedelta
@@ -18,6 +19,7 @@ from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.rbac import RBACService, Subject
+from calypsa.role_lifecycle import RoleLifecycleService
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +40,7 @@ class CalypsaBot(commands.Bot):
         # Disabled AutoMod guilds are skipped without opening a DB session on every message.
         self._automod_enabled_cache: dict[int, tuple[float, bool]] = {}
         self._automod_cache_ttl = 5.0
+        self._role_expiry_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -69,6 +72,8 @@ class CalypsaBot(commands.Bot):
             return
         log.info("Logged in as %s (ID: %s).", self.user, self.user.id)
         log.info("Connected to %d guild(s).", len(self.guilds))
+        if self._role_expiry_task is None or self._role_expiry_task.done():
+            self._role_expiry_task = asyncio.create_task(self._temporary_role_expiry_loop())
         if self.database is not None:
             for guild in self.guilds:
                 try:
@@ -293,6 +298,93 @@ class CalypsaBot(commands.Bot):
                               member.id, member.guild.id)
 
         await self._security_raid_join(member)
+        await self._apply_autorole(member)
+
+
+    async def _apply_autorole(self, member: discord.Member) -> None:
+        if self.database is None or member.bot or member.id == member.guild.owner_id:
+            return
+        try:
+            async with self.database.session() as session:
+                settings = await RoleLifecycleService(session).get_autorole(member.guild.id)
+            if settings is None:
+                return
+            role = member.guild.get_role(settings.role_id)
+            me = member.guild.me
+            if role is None or role.is_default() or role.managed or me is None:
+                return
+            if not me.guild_permissions.manage_roles or role >= me.top_role:
+                log.warning("Configured autorole %s cannot be applied in guild %s.", settings.role_id, member.guild.id)
+                return
+            await member.add_roles(role, reason="Calypsa automatic role assignment")
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Could not apply autorole for member %s.", member.id)
+        except Exception:
+            log.exception("Autorole processing failed for member %s.", member.id)
+
+    async def _temporary_role_expiry_loop(self) -> None:
+        await self.wait_until_ready()
+        while not self.is_closed():
+            if self.database is not None:
+                try:
+                    async with self.database.session() as session:
+                        due = await RoleLifecycleService(session).due_temporary_roles()
+                    for record in due:
+                        guild = self.get_guild(record.guild_id)
+                        member = guild.get_member(record.user_id) if guild else None
+                        role = guild.get_role(record.role_id) if guild else None
+                        if member is not None and role is not None:
+                            me = guild.me
+                            if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
+                                continue
+                            try:
+                                if role in member.roles:
+                                    await member.remove_roles(role, reason="Calypsa temporary role expired")
+                            except (discord.Forbidden, discord.HTTPException):
+                                log.exception("Could not expire role %s for member %s.", record.role_id, record.user_id)
+                                continue
+                        async with self.database.session() as session:
+                            await RoleLifecycleService(session).delete_temporary_role_record(record.id)
+                except Exception:
+                    log.exception("Temporary role expiry worker failed.")
+            await asyncio.sleep(30)
+
+    async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
+        await self._handle_reaction_role(payload, add=True)
+
+    async def on_raw_reaction_remove(self, payload: discord.RawReactionActionEvent) -> None:
+        await self._handle_reaction_role(payload, add=False)
+
+    async def _handle_reaction_role(self, payload: discord.RawReactionActionEvent, *, add: bool) -> None:
+        if self.database is None or payload.guild_id is None or (self.user and payload.user_id == self.user.id):
+            return
+        guild = self.get_guild(payload.guild_id)
+        if guild is None:
+            return
+        member = guild.get_member(payload.user_id)
+        if member is None or member.bot or member.id == guild.owner_id:
+            return
+        try:
+            async with self.database.session() as session:
+                mapping = await RoleLifecycleService(session).find_reaction_role(
+                    guild.id, payload.message_id, str(payload.emoji)
+                )
+            if mapping is None:
+                return
+            role = guild.get_role(mapping.role_id)
+            me = guild.me
+            if role is None or role.is_default() or role.managed or me is None:
+                return
+            if not me.guild_permissions.manage_roles or role >= me.top_role:
+                return
+            if add:
+                await member.add_roles(role, reason="Calypsa reaction role")
+            else:
+                await member.remove_roles(role, reason="Calypsa reaction role removed")
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Reaction role operation failed for member %s.", payload.user_id)
+        except Exception:
+            log.exception("Reaction role handler failed for message %s.", payload.message_id)
 
     async def on_member_remove(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_leave", target_id=member.id,
