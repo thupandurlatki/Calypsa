@@ -386,3 +386,5 @@ optional operator note.
 - Slash equivalents: `/schedule inspect` and `/schedule resolve`.
 - Prefix and slash bot responses remain English-only. Inspect/resolve slash
   responses are ephemeral.
+
+The delivery recovery workflow is covered by scheduler unit tests for confirmation, guild isolation, one-time resolution, audit metadata, and duplicate-risk acknowledgement.
