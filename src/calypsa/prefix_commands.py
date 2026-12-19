@@ -1630,6 +1630,9 @@ class PrefixCommands(commands.Cog):
         if channel.guild.id != guild.id:
             await ctx.reply("Choose a text channel from this server.", mention_author=False)
             return
+        if not message.strip() or len(message) > 2000:
+            await ctx.reply("Message content must contain 1–2,000 characters.", mention_author=False)
+            return
         try:
             scheduled_at = parse_schedule_time(run_at)
             async with database.session() as session:
