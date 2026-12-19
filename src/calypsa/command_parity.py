@@ -832,6 +832,9 @@ async def backup_restore_request(interaction: discord.Interaction, backup_id: st
     await interaction.response.defer(ephemeral=True)
     try:
         async with db.sessions.begin() as session:
+            subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+            if not (await RBACService(session).check(subject, "backup.manage")).allowed:
+                raise BackupError("Missing Calypsa permission: backup.manage.")
             request, token = await BackupService(session).create_restore_request(
                 guild.id, actor.id, backup_id
             )
@@ -859,6 +862,9 @@ async def backup_restore_confirm(interaction: discord.Interaction, request_id: s
     await interaction.response.defer(ephemeral=True)
     try:
         async with db.sessions.begin() as session:
+            subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+            if not (await RBACService(session).check(subject, "backup.manage")).allowed:
+                raise BackupError("Missing Calypsa permission: backup.manage.")
             result = await BackupService(session).restore_additive(
                 guild.id, actor.id, request_id, token
             )
