@@ -130,6 +130,46 @@ class PrefixCommands(commands.Cog):
     async def automod_prefix(self, ctx: commands.Context) -> None:
         await ctx.send("Usage: automod status | enable | disable")
 
+    @automod_prefix.command(name="action-set")
+    async def automod_action_set_prefix(
+        self, ctx: commands.Context, rule_type: str, action: str, timeout_minutes: int | None = None,
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "automod.manage"):
+                await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
+                return
+            try:
+                policy = await AutoModService(session).configure_action_policy(
+                    guild.id, actor.id, rule_type.casefold(), action.casefold(), timeout_minutes,
+                )
+            except ValueError as exc:
+                await ctx.reply(str(exc), mention_author=False)
+                return
+        if policy.action == "timeout":
+            summary = f"timeout ({policy.timeout_seconds // 60} minute(s))"
+        else:
+            summary = "delete only"
+        await ctx.reply(f"AutoMod action for **{policy.rule_type}** set to **{summary}**.", mention_author=False)
+
+    @automod_prefix.command(name="actions")
+    async def automod_actions_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "automod.manage"):
+                await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
+                return
+            policies = await AutoModService(session).list_action_policies(guild.id)
+        if not policies:
+            await ctx.reply("No custom AutoMod punishment actions are configured. All violations use message deletion only.", mention_author=False)
+            return
+        lines = [
+            f"**{item.rule_type}** → {item.action}"
+            + (f" ({item.timeout_seconds // 60} minute(s))" if item.timeout_seconds else "")
+            for item in policies
+        ]
+        await ctx.reply("**AutoMod punishment actions**\\n" + "\\n".join(lines), mention_author=False)
+
     @automod_prefix.command(name="status")
     async def automod_status_prefix(self, ctx: commands.Context) -> None:
         database, guild, actor = self._database(ctx)
