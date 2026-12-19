@@ -420,7 +420,8 @@ class SchedulerService:
         job.lease_expires_at = None
         job.delivery_started_at = None
         job.delivered_message_id = None
-        job.delivered_at = None
+        if action == "retry":
+            job.delivered_at = None
         job.delivery_resolved_by = actor_id
         job.delivery_resolved_at = current
         job.delivery_resolution = action
