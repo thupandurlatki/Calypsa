@@ -88,24 +88,28 @@ class CalypsaBot(commands.Bot):
 
     async def _automod_message(
         self, message: discord.Message, *, edited: bool = False
-    ) -> None:
+    ) -> bool:
         if message.guild is None or self.database is None:
-            return
+            return False
         try:
             async with self.database.session() as session:
-                await AutoModService(session).enforce_message(
+                violation = await AutoModService(session).enforce_message(
                     message, count_for_spam=not edited
                 )
+                return violation is not None
         except Exception:
             log.exception(
                 "AutoMod processing failed for message %s in guild %s.",
                 message.id, message.guild.id,
             )
+            return False
 
     async def on_message(self, message: discord.Message) -> None:
+        blocked = False
         if message.guild is not None and not message.author.bot:
-            await self._automod_message(message)
-        await self.process_commands(message)
+            blocked = await self._automod_message(message)
+        if not blocked:
+            await self.process_commands(message)
 
     async def on_message_delete(self, message: discord.Message) -> None:
         if message.guild is None or (message.author and message.author.bot):
