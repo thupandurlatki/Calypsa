@@ -3,15 +3,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import (
-    AutoModActionPolicy, AutoModRule, GuildAuditSettings, GuildAutoModSettings,
+    AuditLogEntry, GuildBackupRestoreRequest, AutoModActionPolicy, AutoModRule, GuildAuditSettings, GuildAutoModSettings,
     GuildAutoRole, GuildBackup, GuildCommunitySettings, GuildQuarantineSettings,
     GuildRole, GuildSecuritySettings, GuildSettings, GuildTicketSettings,
     GuildWarningPolicy, PermissionExemption, PermissionOverride, ReactionRole,
@@ -190,3 +191,69 @@ class BackupService:
                 counts[classify_backup_row(saved, current_records, unique_keys)] += 1
             summary[model.__tablename__] = counts
         return item, summary
+
+    async def create_restore_request(
+        self, guild_id: int, actor_id: int, backup_id: str, ttl_seconds: int = 300,
+    ) -> tuple[GuildBackupRestoreRequest, str]:
+        """Issue a short-lived one-time token bound to this actor and exact preview."""
+        if not 60 <= ttl_seconds <= 900:
+            raise BackupError("Restore confirmation lifetime must be between 60 and 900 seconds.")
+        item, summary = await self.preview(guild_id, backup_id)
+        fingerprint = payload_checksum({"backup_id": item.backup_id, "checksum": item.checksum, "preview": summary})
+        token = secrets.token_urlsafe(32)
+        request = GuildBackupRestoreRequest(
+            request_id=str(uuid.uuid4()), guild_id=guild_id, backup_id=item.backup_id,
+            actor_id=actor_id, token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+            backup_checksum=item.checksum, preview_fingerprint=fingerprint,
+            expires_at=datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds),
+        )
+        self.session.add(request)
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="backup_restore_authorization_created",
+            actor_id=actor_id, target_id=None,
+            details={"request_id": request.request_id, "backup_id": item.backup_id,
+                     "expires_at": request.expires_at.isoformat()},
+        ))
+        await self.session.flush()
+        return request, token
+
+    async def consume_restore_request(
+        self, guild_id: int, actor_id: int, request_id: str, token: str,
+    ) -> GuildBackupRestoreRequest:
+        """Atomically consume a matching, unexpired authorization; never permits replay."""
+        now = datetime.now(timezone.utc)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        result = await self.session.execute(
+            update(GuildBackupRestoreRequest)
+            .where(
+                GuildBackupRestoreRequest.guild_id == guild_id,
+                GuildBackupRestoreRequest.actor_id == actor_id,
+                GuildBackupRestoreRequest.request_id == request_id,
+                GuildBackupRestoreRequest.token_hash == token_hash,
+                GuildBackupRestoreRequest.expires_at > now,
+                GuildBackupRestoreRequest.consumed_at.is_(None),
+            )
+            .values(consumed_at=now)
+        )
+        if result.rowcount != 1:
+            raise BackupError("Restore authorization is invalid, expired, already used, or belongs to another actor/server.")
+        request = await self.session.scalar(select(GuildBackupRestoreRequest).where(
+            GuildBackupRestoreRequest.guild_id == guild_id,
+            GuildBackupRestoreRequest.request_id == request_id,
+        ))
+        if request is None:
+            raise BackupError("Restore authorization could not be loaded.")
+        item, valid, message = await self.verify(guild_id, request.backup_id)
+        if not valid or item.checksum != request.backup_checksum:
+            raise BackupError("Backup changed or failed integrity verification after authorization.")
+        _, summary = await self.preview(guild_id, request.backup_id)
+        fingerprint = payload_checksum({"backup_id": item.backup_id, "checksum": item.checksum, "preview": summary})
+        if fingerprint != request.preview_fingerprint:
+            raise BackupError("Server configuration changed after authorization; create a new preview and confirmation.")
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="backup_restore_authorization_consumed",
+            actor_id=actor_id, target_id=None,
+            details={"request_id": request.request_id, "backup_id": request.backup_id},
+        ))
+        await self.session.flush()
+        return request
