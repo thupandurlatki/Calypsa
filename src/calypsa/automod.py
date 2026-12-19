@@ -6,7 +6,7 @@ import time
 import unicodedata
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 import discord
@@ -263,7 +263,7 @@ class AutoModService:
             or not bot_member.guild_permissions.moderate_members
             or bot_member.top_role <= target.top_role
         ):
-            return "deleted_timeout_skipped", None
+            return "timeout_skipped", None
 
         statement = (
             insert(GuildCaseCounter)
@@ -280,8 +280,6 @@ class AutoModService:
             return "deleted_timeout_skipped", None
         counter.last_case_number += 1
         case_number = counter.last_case_number
-        duration = discord.utils.utcnow() - discord.utils.utcnow()
-        from datetime import timedelta
         timeout = timedelta(seconds=timeout_seconds)
         reason = f"AutoMod {violation.rule_type}: {violation.reason}"[:1000]
         case = ModerationCase(
@@ -296,10 +294,10 @@ class AutoModService:
         try:
             await target.timeout(timeout, reason=f"AutoMod case #{case_number}: {violation.reason}"[:512])
             case.status = "completed"
-            result = "deleted_timeout"
+            result = "timeout_applied"
         except (discord.Forbidden, discord.NotFound, discord.HTTPException):
             case.status = "failed"
-            result = "deleted_timeout_failed"
+            result = "timeout_failed"
         await self.session.commit()
         return result, case_number
 
@@ -385,6 +383,7 @@ class AutoModService:
         except discord.HTTPException:
             action = "delete_failed"
 
+        delete_action = action
         case_number = None
         policy = await self.get_action_policy(message.guild.id, violation.rule_type)
         if policy is not None and policy.action == "timeout" and policy.timeout_seconds:
@@ -402,7 +401,7 @@ class AutoModService:
             reason=violation.reason,
             details={
                 "rule_id": violation.rule_id,
-                "message_length": len(message.content or ""),
+                "message_delete_action": delete_action,\n                "message_length": len(message.content or ""),
                 "attachment_count": len(message.attachments),\n                "case_number": case_number,
             },
         ))
