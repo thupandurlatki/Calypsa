@@ -156,6 +156,9 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
                 return
             await AutoModService(session).set_enabled(guild.id, actor.id, enabled)
+        cache = getattr(self.bot, "_automod_enabled_cache", None)
+        if cache is not None:
+            cache.pop(guild.id, None)
         await ctx.reply(f"AutoMod {'enabled' if enabled else 'disabled'}.", mention_author=False)
 
     @commands.group(name="quarantine", invoke_without_command=True)
