@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from calypsa.backups import BackupService
+from calypsa.backups import BackupError, BackupService
 from calypsa.models import (
     AuditLogEntry,
     Base,
@@ -101,5 +101,10 @@ async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
                     AuditLogEntry.event_type == "backup_restore_completed",
                 )
             ) is not None
+            with pytest.raises(BackupError, match="invalid, expired, already used"):
+                async with session.begin():
+                    await BackupService(session).restore_additive(
+                        7001, 9001, request_id, token
+                    )
     finally:
         await engine.dispose()
