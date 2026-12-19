@@ -44,6 +44,28 @@ def _utc(value: datetime) -> datetime:
     return value.astimezone(UTC)
 
 
+def parse_schedule_time(value: str, *, now: datetime | None = None) -> datetime:
+    """Parse an explicit ISO-8601 timestamp with timezone and enforce safe bounds."""
+    raw = value.strip()
+    if raw.endswith(("Z", "z")):
+        raw = raw[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(raw)
+    except (TypeError, ValueError) as exc:
+        raise SchedulerError(
+            "Use an ISO-8601 timestamp with timezone, for example 2026-12-21T18:30:00+07:00."
+        ) from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise SchedulerError("The scheduled time must include a timezone offset.")
+    scheduled = _utc(parsed)
+    current = _utc(now or datetime.now(UTC))
+    if scheduled < current + timedelta(seconds=30):
+        raise SchedulerError("Scheduled time must be at least 30 seconds in the future.")
+    if scheduled > current + timedelta(days=365):
+        raise SchedulerError("Scheduled time cannot be more than 365 days in the future.")
+    return scheduled
+
+
 class SchedulerService:
     """Creates and leases durable jobs; callers own transaction boundaries."""
 
@@ -193,12 +215,30 @@ class SchedulerService:
         await self.session.flush()
         return True
 
-    async def cancel(self, *, guild_id: int, job_id: int, actor_id: int) -> bool:
+    async def list_jobs(
+        self, *, guild_id: int, created_by: int | None = None, limit: int = 20
+    ) -> list[ScheduledJob]:
+        if not 1 <= limit <= 100:
+            raise SchedulerError("List limit must be between 1 and 100.")
+        statement = select(ScheduledJob).where(ScheduledJob.guild_id == guild_id)
+        if created_by is not None:
+            statement = statement.where(ScheduledJob.created_by == created_by)
+        result = await self.session.scalars(
+            statement.order_by(ScheduledJob.run_at.asc(), ScheduledJob.id.asc()).limit(limit)
+        )
+        return list(result.all())
+
+    async def cancel(
+        self, *, guild_id: int, job_id: int, actor_id: int, allow_manage: bool = False
+    ) -> bool:
+        ownership = ScheduledJob.created_by == actor_id
+        if allow_manage:
+            ownership = or_(ownership, ScheduledJob.guild_id == guild_id)
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
                 ScheduledJob.guild_id == guild_id,
-                ScheduledJob.created_by == actor_id,
+                ownership,
                 ScheduledJob.status == "queued",
             )
         )
