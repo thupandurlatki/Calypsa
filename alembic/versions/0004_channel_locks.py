@@ -43,5 +43,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(sa.text(
+        """
+        DELETE FROM role_permissions
+        WHERE permission IN ('channels.lock', 'channels.unlock')
+          AND role_id IN (SELECT id FROM guild_roles WHERE name = 'Moderator')
+        """
+    ))
     op.drop_index("ix_channel_lock_states_guild_id", table_name="channel_lock_states")
     op.drop_table("channel_lock_states")
