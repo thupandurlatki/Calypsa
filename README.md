@@ -240,6 +240,11 @@ Migration `0015_guild_backups` adds immutable, guild-isolated configuration snap
 - Snapshots exclude message bodies, ticket transcripts, reports, moderation history, private case notes and credentials/secrets.
 - Restore uses a private two-step authorization flow. It is additive only and never overwrites or deletes existing configuration.
 
+### Backup storage limits and retention
+- Each serialized configuration snapshot is limited to 1,000,000 UTF-8 bytes. Oversized snapshots are rejected before insertion.
+- Each server retains its newest 25 backups. Creating a 26th backup prunes only older backups belonging to that same server, in the same database transaction.
+- Expired, unused restore authorizations are cleaned in batches when a new restore authorization is created. Consumed authorization rows are retained for 30 days; audit log entries are not removed by this cleanup.
+
 ### Backup restore preview
 - `;backup preview <backup_id>` / `/backup preview <backup_id>` performs a read-only comparison against current server configuration.
 - The preview reports rows that could be added, unchanged rows, and conflicts. It does not modify or delete anything; conflicting existing records are never overwritten.
