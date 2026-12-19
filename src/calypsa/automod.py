@@ -198,12 +198,14 @@ class AutoModService:
         return list(result.all())
 
     async def inspect_message(
-        self, message: discord.Message, *, count_for_spam: bool = True
+        self, message: discord.Message, *, count_for_spam: bool = True,
+        settings: GuildAutoModSettings | None = None,
     ) -> AutoModViolation | None:
         guild = message.guild
         if guild is None or message.author.bot or message.webhook_id is not None:
             return None
-        settings = await self.get_settings(guild.id)
+        if settings is None:
+            settings = await self.get_settings(guild.id)
         if settings is None or not settings.enabled:
             return None
 
@@ -259,9 +261,12 @@ class AutoModService:
         return None
 
     async def enforce_message(
-        self, message: discord.Message, *, count_for_spam: bool = True
+        self, message: discord.Message, *, count_for_spam: bool = True,
+        settings: GuildAutoModSettings | None = None,
     ) -> AutoModViolation | None:
-        violation = await self.inspect_message(message, count_for_spam=count_for_spam)
+        violation = await self.inspect_message(
+            message, count_for_spam=count_for_spam, settings=settings
+        )
         if violation is None or message.guild is None:
             return violation
         action = "deleted"
