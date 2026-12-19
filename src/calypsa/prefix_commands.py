@@ -1681,3 +1681,55 @@ class PrefixCommands(commands.Cog):
             + body,
             mention_author=False,
         )
+    @backup_prefix.command(name="restore-request")
+    async def backup_restore_request_prefix(self, ctx: commands.Context, backup_id: str) -> None:
+        from calypsa.backups import BackupError, BackupService
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "backup.manage"):
+                await ctx.reply("Missing Calypsa permission: backup.manage.", mention_author=False)
+                return
+        try:
+            async with database.sessions.begin() as session:
+                request, token = await BackupService(session).create_restore_request(guild.id, actor.id, backup_id)
+            await actor.send(
+                "**Calypsa backup restore authorization**\n"
+                f"Server: **{discord.utils.escape_markdown(guild.name)}** ({guild.id})\n"
+                f"Request ID: {request.request_id}\n"
+                f"One-time token: {token}\n"
+                "Expires in 5 minutes. Keep this message private. In the server, run restore-confirm with the request ID and token. "
+                "The restore only adds missing configuration and never overwrites or deletes records."
+            )
+            await ctx.reply("A one-time restore token was sent to you by DM. It was not posted in this server.", mention_author=False)
+        except discord.Forbidden:
+            await ctx.reply("I could not send you a private message. Enable DMs from server members and run restore-request again. The unused authorization will expire automatically.", mention_author=False)
+        except BackupError as exc:
+            await ctx.reply(f"Restore request rejected: {exc}", mention_author=False)
+
+    @backup_prefix.command(name="restore-confirm")
+    async def backup_restore_confirm_prefix(self, ctx: commands.Context, request_id: str, token: str) -> None:
+        # Delete the invocation before processing its credential; refuse if deletion fails.
+        try:
+            await ctx.message.delete()
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.reply("Confirmation was not processed because I could not delete the message containing your token. Grant Manage Messages and try again.", mention_author=False)
+            return
+        from calypsa.backups import BackupError, BackupService
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "backup.manage"):
+                await actor.send("Restore confirmation denied: missing Calypsa permission backup.manage.")
+                return
+        try:
+            async with database.sessions.begin() as session:
+                result = await BackupService(session).restore_additive(guild.id, actor.id, request_id, token)
+            await actor.send(
+                f"**Additive restore completed** for **{discord.utils.escape_markdown(guild.name)}**. "
+                f"Added: {result['added']} · Unchanged: {result['unchanged']} · Conflicts: {result['conflicts']}. "
+                "No existing records were overwritten or deleted."
+            )
+        except BackupError as exc:
+            await actor.send(f"Restore stopped: {exc}")
+        except Exception:
+            log.exception("Unexpected prefix additive backup restore failure in guild %s", guild.id)
+            await actor.send("Restore failed unexpectedly. The database transaction was rolled back; no partial restore was committed.")
