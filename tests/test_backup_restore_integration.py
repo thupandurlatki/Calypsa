@@ -70,6 +70,7 @@ async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
                     AuditLogEntry.event_type == "backup_restore_completed",
                 )
             ) is None
+            await session.commit()
 
             async with session.begin():
                 result = await BackupService(session).restore_additive(
