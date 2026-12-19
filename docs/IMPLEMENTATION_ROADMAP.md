@@ -166,7 +166,7 @@ Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots
 
 ### Phase 12 — Backup & Recovery (Part 3)
 - [x] Add persistent restore authorization records bound to guild, actor, backup checksum and preview fingerprint.
-Restore authorization is additionally bound to a canonical digest of every current configuration row (not just preview totals), so edits, additions, or deletions between preview and confirmation invalidate the request. Actual restore remains disabled until the additive transaction and foreign-key remapping are complete.
+- [x] Bind confirmation to a canonical digest of every current configuration row, invalidating authorization after any edit, insertion or deletion.
 
 - [x] Generate cryptographically random one-time tokens; persist only token hashes.
 - [x] Enforce short expiry (60–900 seconds; 5-minute default) and atomic one-time consumption to prevent replay.
