@@ -9,6 +9,7 @@ from calypsa.bot import (
     softban_command,
     timeout_command,
     warn_command,
+    role_group,
 )
 
 
@@ -40,3 +41,10 @@ def test_expected_application_commands_are_defined() -> None:
         "case",
         "modstats",
     }
+
+
+
+def test_role_management_subcommands_are_registered() -> None:
+    assert {
+        command.name for command in role_group.commands
+    } == {"list", "create", "delete", "assign", "revoke", "permission"}
