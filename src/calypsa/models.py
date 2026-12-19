@@ -132,3 +132,55 @@ class AuditLogEntry(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
     )
+
+
+class GuildAutoModSettings(Base):
+    """Per-guild AutoMod switches and conservative detection thresholds."""
+    __tablename__ = "guild_automod_settings"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    spam_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    spam_window_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    mention_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    emoji_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    max_attachments: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    block_links: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    block_invites: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class AutoModRule(Base):
+    """Guild-specific keyword and blocked-domain rule."""
+    __tablename__ = "automod_rules"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "rule_type", "value", name="uq_automod_rule_guild_type_value"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    rule_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    value: Mapped[str] = mapped_column(String(253), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class AutoModIncident(Base):
+    """Metadata-only record of an AutoMod enforcement decision."""
+    __tablename__ = "automod_incidents"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    message_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    rule_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    reason: Mapped[str] = mapped_column(String(300), nullable=False)
+    details: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
