@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–10 foundations implemented; Phase 11 advanced moderation is in progress.**
+**Phases 1–11 implemented; Phase 12 backup and additive recovery implemented with security tests.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -24,7 +24,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
 - Phase 8 security monitoring: join-burst detection, audit-log-based channel/role deletion and permission-change detection, honeypot channel, trusted-member allowlist and persistent security incidents
 - Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management
-- Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
+- Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces\n- Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
@@ -247,7 +247,7 @@ Migration `0015_guild_backups` adds immutable, guild-isolated configuration snap
 
 
 ### Backup restore authorization groundwork (Phase 12 Part 3)
-Migration `0016_backup_restore_requests` adds short-lived, actor- and guild-bound restore authorization records. The service issues a cryptographically random token, stores only its SHA-256 hash, binds it to the selected backup checksum and exact read-only preview, and atomically consumes it once. Authorization expires after 5 minutes by default (60–900 seconds supported), cannot be replayed, and is invalidated if the backup or preview changes. This is security groundwork only: no restore command is exposed and no configuration is written by this phase. The additive restore service refuses conflicts and uses regenerated-ID mapping for role permissions. Confirmation is executed transactionally so failures roll back token consumption, restored rows and audit entries.
+Migration `0016_backup_restore_requests` adds short-lived, actor- and guild-bound restore authorization records. The service issues a cryptographically random token, stores only its SHA-256 hash, binds it to the selected backup checksum and exact read-only preview, and atomically consumes it once. Authorization expires after 5 minutes by default (60–900 seconds supported), cannot be replayed, and is invalidated if the backup or preview changes. The guarded restore commands are exposed through both prefix and slash interfaces. The additive restore service refuses conflicts and uses regenerated-ID mapping for role permissions. Confirmation is executed transactionally so failures roll back token consumption, restored rows and audit entries.
 
 Restore authorization is additionally bound to a canonical digest of every current configuration row (not just preview totals), so edits, additions, or deletions between preview and confirmation invalidate the request. Confirmation is bound to the actor and server, expires after five minutes, is single-use, and is invalidated by any intervening configuration change.
 
@@ -255,3 +255,20 @@ Restore authorization is additionally bound to a canonical digest of every curre
 ### Additive restore service groundwork
 
 The backup service now contains a transaction-scoped additive restore operation. It refuses any conflicting snapshot rows, never overwrites or deletes existing configuration, restores guild roles before their permission children, and remaps generated role IDs. The caller must run it inside one database transaction and roll back on every exception; the authorization consumption, restored rows and completion audit entry must commit together. The prefix and slash request/confirmation commands now expose this guarded flow. SQLite async integration tests cover role ID remapping and transaction rollback; concurrent confirmation behavior remains an additional verification target.
+
+
+### Backup restore security hardening
+
+Both slash and prefix restore-request/restore-confirm flows re-check `backup.manage`
+inside the same database transaction that creates or consumes the authorization.
+This prevents a permission revocation between the initial command check and the
+database operation from being treated as valid authorization. Prefix confirmation
+requires message deletion before processing the token; if deletion is rejected,
+the restore is not attempted. Users should remove the exposed command message
+manually if the bot lacks Manage Messages permission.
+
+Automated integration coverage verifies transaction rollback, successful retry,
+single-use replay rejection, role ID remapping, and authorization binding to the
+requesting actor, server, and exact token, including expiry. CI remains the source
+of truth for the latest test result; live Railway migration and Discord runtime
+verification are separate deployment checks.
