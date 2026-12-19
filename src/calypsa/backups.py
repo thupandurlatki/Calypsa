@@ -45,6 +45,23 @@ def canonical_json(payload: dict[str, Any]) -> str:
 def payload_checksum(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
 
+
+def preview_state_fingerprint(
+    backup_id: str, backup_checksum: str, guild_id: int,
+    current_state: dict[str, list[dict[str, Any]]],
+) -> str:
+    """Bind authorization to every compared config value, not only preview counts."""
+    normalized = {
+        table: sorted(rows, key=canonical_json)
+        for table, rows in sorted(current_state.items())
+    }
+    return payload_checksum({
+        "backup_id": backup_id,
+        "backup_checksum": backup_checksum,
+        "guild_id": str(guild_id),
+        "current_state": normalized,
+    })
+
 def classify_backup_row(
     saved: dict[str, Any],
     current_records: list[dict[str, Any]],
@@ -197,12 +214,7 @@ class BackupService:
                     raise BackupError(f"Backup row in {model.__tablename__} has an invalid column manifest.")
                 counts[classify_backup_row(saved, current_records, unique_keys)] += 1
             summary[model.__tablename__] = counts
-        fingerprint = payload_checksum({
-            "backup_id": item.backup_id,
-            "backup_checksum": item.checksum,
-            "guild_id": str(guild_id),
-            "current_state": current_state,
-        })
+        fingerprint = preview_state_fingerprint(item.backup_id, item.checksum, guild_id, current_state)
         return item, summary, fingerprint
 
     async def preview(self, guild_id: int, backup_id: str) -> tuple[GuildBackup, dict[str, dict[str, int]]]:
