@@ -6,6 +6,7 @@ executes payloads or imports code based on database values.
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -18,6 +19,20 @@ MAX_PAYLOAD_BYTES = 64 * 1024
 MAX_JOB_TYPE_LENGTH = 50
 MAX_IDEMPOTENCY_KEY_LENGTH = 100
 MAX_RETRY_DELAY_SECONDS = 6 * 60 * 60
+
+
+def _safe_error(value: str) -> str:
+    """Remove common credential formats before persisting worker diagnostics."""
+    safe = str(value)
+    safe = re.sub(r"github_pat_[A-Za-z0-9_]+", "[REDACTED]", safe)
+    safe = re.sub(r"gh[pousr]_[A-Za-z0-9]{20,}", "[REDACTED]", safe)
+    safe = re.sub(r"[A-Za-z0-9_-]{24,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{20,}", "[REDACTED]", safe)
+    safe = re.sub(
+        r"(?i)(token|authorization|password|secret|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+",
+        r"\\1=[REDACTED]",
+        safe,
+    )
+    return safe[:1000]
 
 
 class SchedulerError(ValueError):
@@ -146,7 +161,7 @@ class SchedulerService:
         )
         if job is None:
             return False
-        job.last_error = (error or "Unknown job failure")[:1000]
+        job.last_error = _safe_error(error or "Unknown job failure")
         job.lease_token = None
         job.lease_expires_at = None
         if job.attempts >= job.max_attempts:
