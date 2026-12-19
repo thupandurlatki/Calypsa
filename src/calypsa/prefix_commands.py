@@ -1614,7 +1614,8 @@ class PrefixCommands(commands.Cog):
     async def schedule_prefix(self, ctx: commands.Context) -> None:
         await ctx.send(
             f"Usage: {ctx.clean_prefix}schedule create <channel> <ISO-8601 time> <message> | "
-            f"{ctx.clean_prefix}schedule list | {ctx.clean_prefix}schedule cancel <job_id>"
+            f"{ctx.clean_prefix}schedule list | {ctx.clean_prefix}schedule cancel <job_id> | "
+            f"{ctx.clean_prefix}schedule requests | approve <job_id> [note] | reject <job_id> [note]"
         )
 
     @schedule_prefix.command(name="create")
@@ -1677,7 +1678,8 @@ class PrefixCommands(commands.Cog):
             subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
             can_manage = (await service.check(subject, "automation.manage")).allowed
             can_schedule = (await service.check(subject, "automation.schedule")).allowed
-            if not can_manage and not can_schedule:
+            can_request = (await service.check(subject, "automation.schedule.request")).allowed
+            if not can_manage and not can_schedule and not can_request:
                 await ctx.reply("Missing Calypsa permission: automation.schedule.", mention_author=False)
                 return
             jobs = await SchedulerService(session).list_jobs(
@@ -1706,8 +1708,9 @@ class PrefixCommands(commands.Cog):
             permissions = RBACService(session)
             can_manage = (await permissions.check(subject, "automation.manage")).allowed
             can_schedule = (await permissions.check(subject, "automation.schedule")).allowed
-            if not can_manage and not can_schedule:
-                await ctx.reply("Missing Calypsa permission: automation.schedule.", mention_author=False)
+            can_request = (await permissions.check(subject, "automation.schedule.request")).allowed
+            if not can_manage and not can_schedule and not can_request:
+                await ctx.reply("Missing Calypsa permission: automation.schedule.request.", mention_author=False)
                 return
             cancelled = await SchedulerService(session).cancel(
                 guild_id=guild.id,
