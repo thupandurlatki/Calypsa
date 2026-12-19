@@ -1,0 +1,93 @@
+"""Persistent Discord role lifecycle services."""
+from __future__ import annotations
+from datetime import UTC, datetime, timedelta
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from calypsa.models import GuildAutoRole, ReactionRole, TemporaryDiscordRole
+
+class RoleLifecycleError(ValueError):
+    """Invalid role lifecycle configuration or operation."""
+
+class RoleLifecycleService:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def set_autorole(self, guild_id: int, role_id: int, actor_id: int) -> GuildAutoRole:
+        item = await self.session.get(GuildAutoRole, guild_id)
+        if item is None:
+            item = GuildAutoRole(guild_id=guild_id, role_id=role_id, updated_by=actor_id)
+            self.session.add(item)
+        else:
+            item.role_id, item.updated_by = role_id, actor_id
+        await self.session.commit()
+        return item
+
+    async def clear_autorole(self, guild_id: int) -> bool:
+        item = await self.session.get(GuildAutoRole, guild_id)
+        if item is None:
+            return False
+        await self.session.delete(item)
+        await self.session.commit()
+        return True
+
+    async def get_autorole(self, guild_id: int) -> GuildAutoRole | None:
+        return await self.session.get(GuildAutoRole, guild_id)
+
+    async def add_reaction_role(self, guild_id: int, channel_id: int, message_id: int,
+                                emoji: str, role_id: int, actor_id: int) -> ReactionRole:
+        emoji = emoji.strip()
+        if not emoji or len(emoji) > 100:
+            raise RoleLifecycleError("Emoji must contain 1–100 characters.")
+        item = await self.session.scalar(select(ReactionRole).where(
+            ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
+            ReactionRole.emoji == emoji))
+        if item is None:
+            item = ReactionRole(guild_id=guild_id, channel_id=channel_id, message_id=message_id,
+                                emoji=emoji, role_id=role_id, created_by=actor_id)
+            self.session.add(item)
+        else:
+            item.channel_id, item.role_id, item.created_by = channel_id, role_id, actor_id
+        await self.session.commit()
+        return item
+
+    async def remove_reaction_role(self, guild_id: int, message_id: int, emoji: str) -> bool:
+        item = await self.session.scalar(select(ReactionRole).where(
+            ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
+            ReactionRole.emoji == emoji.strip()))
+        if item is None:
+            return False
+        await self.session.delete(item)
+        await self.session.commit()
+        return True
+
+    async def find_reaction_role(self, guild_id: int, message_id: int, emoji: str) -> ReactionRole | None:
+        return await self.session.scalar(select(ReactionRole).where(
+            ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
+            ReactionRole.emoji == emoji))
+
+    async def grant_temporary_role(self, guild_id: int, user_id: int, role_id: int,
+                                   actor_id: int, duration: timedelta) -> TemporaryDiscordRole:
+        if duration < timedelta(minutes=1) or duration > timedelta(days=30):
+            raise RoleLifecycleError("Temporary role duration must be between 1 minute and 30 days.")
+        item = await self.session.scalar(select(TemporaryDiscordRole).where(
+            TemporaryDiscordRole.guild_id == guild_id, TemporaryDiscordRole.user_id == user_id,
+            TemporaryDiscordRole.role_id == role_id))
+        expiry = datetime.now(UTC) + duration
+        if item is None:
+            item = TemporaryDiscordRole(guild_id=guild_id, user_id=user_id, role_id=role_id,
+                                        granted_by=actor_id, expires_at=expiry)
+            self.session.add(item)
+        else:
+            item.granted_by, item.expires_at = actor_id, expiry
+        await self.session.commit()
+        return item
+
+    async def due_temporary_roles(self, now: datetime | None = None) -> list[TemporaryDiscordRole]:
+        result = await self.session.scalars(select(TemporaryDiscordRole)
+            .where(TemporaryDiscordRole.expires_at <= (now or datetime.now(UTC)))
+            .order_by(TemporaryDiscordRole.expires_at).limit(100))
+        return list(result.all())
+
+    async def delete_temporary_role_record(self, record_id: int) -> None:
+        await self.session.execute(delete(TemporaryDiscordRole).where(TemporaryDiscordRole.id == record_id))
+        await self.session.commit()
