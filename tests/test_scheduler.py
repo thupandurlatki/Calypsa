@@ -516,6 +516,7 @@ async def test_health_summary_is_guild_scoped_and_reports_operational_states(ses
             guild_id=100, job_type="send_message", payload={},
             run_at=now + timedelta(hours=1), requires_approval=True,
         )
+        approval.created_at = now - timedelta(days=2)
         other_guild = await service.enqueue(
             guild_id=200, job_type="reminder", payload={},
             run_at=now - timedelta(days=1),
@@ -529,6 +530,10 @@ async def test_health_summary_is_guild_scoped_and_reports_operational_states(ses
         assert summary["delivery_unknown"] == 1
         assert summary["status_counts"]["pending_approval"] == 1
         assert summary["status_counts"].get("queued") == 1
+        assert summary["oldest_due_queued_at"] == due.run_at
+        assert summary["oldest_due_age_seconds"] == 120
+        assert summary["oldest_pending_approval_at"] == approval.created_at
+        assert summary["oldest_pending_approval_age_seconds"] == 172800
         assert other_guild.guild_id == 200
 
 
@@ -540,3 +545,6 @@ async def test_health_summary_empty_guild_is_zeroed(sessions):
         assert summary["due_queued"] == 0
         assert summary["expired_running"] == 0
         assert summary["delivery_unknown"] == 0
+        assert summary["oldest_due_queued_at"] is None
+        assert summary["oldest_due_age_seconds"] is None
+        assert summary["oldest_pending_approval_age_seconds"] is None
