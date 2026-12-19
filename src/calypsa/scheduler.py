@@ -113,6 +113,14 @@ class SchedulerService:
         )
         self.session.add(job)
         await self.session.flush()
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="scheduled_job_requested" if requires_approval else "scheduled_job_created",
+            actor_id=created_by,
+            channel_id=payload.get("channel_id") if isinstance(payload.get("channel_id"), int) else None,
+            details={"job_id": job.id, "job_type": job_type, "status": job.status},
+        ))
+        await self.session.flush()
         return job
 
     async def claim_due(
@@ -248,6 +256,17 @@ class SchedulerService:
         await self.session.flush()
         return True
 
+    async def list_pending_approvals(self, *, guild_id: int, limit: int = 20) -> list[ScheduledJob]:
+        if not 1 <= limit <= 100:
+            raise SchedulerError("List limit must be between 1 and 100.")
+        result = await self.session.scalars(
+            select(ScheduledJob).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.status == "pending_approval",
+            ).order_by(ScheduledJob.created_at.asc(), ScheduledJob.id.asc()).limit(limit)
+        )
+        return list(result.all())
+
     async def list_jobs(
         self, *, guild_id: int, created_by: int | None = None, limit: int = 20
     ) -> list[ScheduledJob]:
@@ -278,5 +297,9 @@ class SchedulerService:
         if job is None:
             return False
         job.status = "cancelled"
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="scheduled_job_cancelled",
+            actor_id=actor_id, details={"job_id": job.id, "job_type": job.job_type},
+        ))
         await self.session.flush()
         return True
