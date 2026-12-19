@@ -387,6 +387,7 @@ class BackupService:
                 GuildBackupRestoreRequest.consumed_at.is_(None),
             )
             .values(consumed_at=now)
+            .execution_options(synchronize_session=False)
         )
         if result.rowcount != 1:
             raise BackupError("Restore authorization is invalid, expired, already used, or belongs to another actor/server.")
