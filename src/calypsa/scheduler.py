@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import ScheduledJob
+from calypsa.models import AuditLogEntry, ScheduledJob
 
 MAX_PAYLOAD_BYTES = 64 * 1024
 MAX_JOB_TYPE_LENGTH = 50
@@ -82,6 +82,7 @@ class SchedulerService:
         created_by: int | None = None,
         max_attempts: int = 5,
         idempotency_key: str | None = None,
+        requires_approval: bool = False,
     ) -> ScheduledJob:
         if guild_id <= 0:
             raise SchedulerError("A valid guild ID is required.")
@@ -104,7 +105,7 @@ class SchedulerService:
             guild_id=guild_id,
             job_type=job_type,
             payload=payload,
-            status="queued",
+            status="pending_approval" if requires_approval else "queued",
             run_at=_utc(run_at),
             max_attempts=max_attempts,
             idempotency_key=idempotency_key,
@@ -212,6 +213,38 @@ class SchedulerService:
             job.status = "queued"
             delay = min(30 * (2 ** (job.attempts - 1)), MAX_RETRY_DELAY_SECONDS)
             job.run_at = current + timedelta(seconds=delay)
+        await self.session.flush()
+        return True
+
+    async def review_request(
+        self, *, guild_id: int, job_id: int, actor_id: int,
+        approve: bool, note: str | None = None,
+    ) -> bool:
+        """Approve or reject a pending request; requester self-approval is forbidden."""
+        clean_note = (note or "").strip() or None
+        if clean_note is not None and len(clean_note) > 500:
+            raise SchedulerError("Review notes must be 500 characters or fewer.")
+        job = await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.id == job_id,
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.status == "pending_approval",
+            ).with_for_update()
+        )
+        if job is None or job.created_by == actor_id:
+            return False
+        job.status = "queued" if approve else "rejected"
+        job.reviewed_by = actor_id
+        job.reviewed_at = datetime.now(UTC)
+        job.review_note = clean_note
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="scheduled_job_approved" if approve else "scheduled_job_rejected",
+            actor_id=actor_id,
+            target_id=job.created_by,
+            channel_id=job.payload.get("channel_id") if isinstance(job.payload.get("channel_id"), int) else None,
+            details={"job_id": job.id, "job_type": job.job_type},
+        ))
         await self.session.flush()
         return True
 
