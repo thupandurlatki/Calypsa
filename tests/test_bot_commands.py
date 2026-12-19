@@ -1,5 +1,6 @@
 from calypsa.bot import (
     ban_command,
+    audit_group,
     lock_command,
     lockdown_command,
     purge_command,
@@ -63,3 +64,9 @@ def test_channel_management_commands_are_defined() -> None:
             purge_command, lock_command, unlock_command, slowmode_command, lockdown_command, panic_command
         )
     } == {"purge", "lock", "unlock", "slowmode", "lockdown", "panic"}
+
+
+def test_audit_commands_are_registered() -> None:
+    assert {command.name for command in audit_group.commands} == {
+        "status", "channel", "disable", "recent"
+    }
