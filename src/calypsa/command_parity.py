@@ -744,9 +744,57 @@ async def case_notes_command(interaction: discord.Interaction, case_number: int)
     ]
     await interaction.response.send_message(f"**Staff notes for case #{case_number}**\n" + "\n".join(lines), ephemeral=True)
 
+
+# Backup & recovery — restore is withheld until guarded dry-run and confirmation are implemented.
+backup_group = app_commands.Group(name="backup", description="Create and verify server configuration backups.")
+
+@backup_group.command(name="create", description="Create an immutable configuration snapshot for this server.")
+async def backup_create(interaction: discord.Interaction):
+    from calypsa.backups import BackupService
+    ctx = await _context(interaction, "backup.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    await interaction.response.defer(ephemeral=True)
+    async with db.session() as session:
+        item = await BackupService(session).create(guild.id, actor.id)
+        await session.commit()
+    await interaction.followup.send(f"Configuration backup created: `{item.backup_id}` · schema v{item.schema_version} · SHA-256 `{item.checksum[:16]}…`.", ephemeral=True)
+
+@backup_group.command(name="list", description="List the latest configuration backups for this server.")
+async def backup_list(interaction: discord.Interaction):
+    from calypsa.backups import BackupService
+    ctx = await _context(interaction, "backup.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    await interaction.response.defer(ephemeral=True)
+    async with db.session() as session:
+        items = await BackupService(session).list(guild.id, 10)
+    if not items:
+        await interaction.followup.send("No configuration backups exist for this server.", ephemeral=True)
+        return
+    lines = [f"`{item.backup_id}` · {discord.utils.format_dt(item.created_at, style='R')} · schema v{item.schema_version}" for item in items]
+    await interaction.followup.send("**Recent configuration backups**\n" + "\n".join(lines), ephemeral=True)
+
+@backup_group.command(name="verify", description="Verify a backup's schema, guild binding and SHA-256 checksum.")
+@app_commands.describe(backup_id="Backup ID returned by /backup create")
+async def backup_verify(interaction: discord.Interaction, backup_id: str):
+    from calypsa.backups import BackupError, BackupService
+    ctx = await _context(interaction, "backup.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    await interaction.response.defer(ephemeral=True)
+    async with db.session() as session:
+        try:
+            item, valid, message = await BackupService(session).verify(guild.id, backup_id)
+        except BackupError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+            return
+    await interaction.followup.send(f"Backup `{item.backup_id}`: **{'VALID' if valid else 'INVALID'}** — {message}", ephemeral=True)
+
+
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
-    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group):
+    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, backup_group):
         tree.add_command(group)
     for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
         tree.add_command(command)
