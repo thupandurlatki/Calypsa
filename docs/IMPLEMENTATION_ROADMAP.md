@@ -205,3 +205,10 @@ Migration `0017_scheduled_jobs` adds the durable scheduler persistence layer.
 - [ ] Add a delegated scheduling approval workflow for non-admin members.
 
 The worker dispatches only registered handlers. Job payloads are validated data, never executable instructions. Scheduled delivery is at-least-once; handlers should be idempotent where possible.
+
+
+### Phase 13 Part 4 — Delegated scheduling approvals
+
+Implemented: delegated request permission, reviewer permission, pending approval state, prefix/slash request listing and approve/reject commands, reviewer metadata, requester self-approval prevention, guild-scoped row-locked single-use transitions, lifecycle audit events, and migration `0018_schedule_approvals`. Approval changes a request to the worker's existing `queued` state; rejection remains terminal and cannot be claimed.
+
+Validation: service-level tests cover self-approval rejection, cross-guild rejection, duplicate review rejection, successful approval, audit event creation, and terminal rejection. Full CI must pass before this part is considered verified.
