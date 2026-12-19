@@ -65,14 +65,23 @@ def _slash_entries(tree: app_commands.CommandTree) -> dict[str, list[str]]:
 
 def build_help_pages(title: str, description: str, sections: dict[str, list[str]]) -> list[discord.Embed]:
     # Discord embeds have strict per-field limits; keep each page comfortably below them.
-    flattened: list[tuple[str, str]] = []
-    for category, lines in sections.items():
-        if lines:
-            flattened.append((category, "\n".join(lines)))
     pages: list[discord.Embed] = []
     current: list[tuple[str, str]] = []
-    for category, value in flattened:
-        chunks = [value[i:i + 950] for i in range(0, len(value), 950)]
+    for category, lines in sections.items():
+        if not lines:
+            continue
+        chunks: list[str] = []
+        batch: list[str] = []
+        size = 0
+        for line in lines:
+            line_size = len(line) + (1 if batch else 0)
+            if batch and size + line_size > 950:
+                chunks.append("\n".join(batch))
+                batch, size = [], 0
+            batch.append(line)
+            size += len(line) + (1 if len(batch) > 1 else 0)
+        if batch:
+            chunks.append("\n".join(batch))
         for index, chunk in enumerate(chunks):
             label = category if index == 0 else f"{category} (continued)"
             if len(current) >= 5:
