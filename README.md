@@ -375,7 +375,8 @@ optional operator note.
   message ID (if known), and sanitized diagnostic.
 - `schedule resolve <job_id> sent I_VERIFIED_DELIVERY [note]` marks an
   `delivery_unknown` job as succeeded after an operator has checked the
-  destination channel and verified that the message was delivered.
+  destination channel and verified that the message was delivered. The
+  verification timestamp is retained separately from the original send attempt.
 - `schedule resolve <job_id> retry I_ACCEPT_DUPLICATE_RISK [note]` requeues
   the job only after an operator explicitly accepts the possibility of a
   duplicate announcement. Manual retry resets the attempt counter and is
