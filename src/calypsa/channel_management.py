@@ -5,7 +5,7 @@ import discord
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import ChannelLockState
+from calypsa.models import AuditLogEntry, ChannelLockState
 from calypsa.rbac import RBACService, Subject
 
 
@@ -64,6 +64,12 @@ class ChannelManagementService:
         deleted = await channel.purge(
             limit=amount, reason=f"Requested by {actor} ({actor.id})"
         )
+        self.session.add(AuditLogEntry(
+            guild_id=channel.guild.id, event_type="channel_purge",
+            actor_id=actor.id, channel_id=channel.id,
+            details={"deleted_count": len(deleted)},
+        ))
+        await self.session.commit()
         return len(deleted)
 
     async def lock(self, channel: discord.TextChannel, actor: discord.Member) -> None:
@@ -100,6 +106,12 @@ class ChannelManagementService:
             await self.session.delete(state)
             await self.session.commit()
             raise ChannelManagementError("Discord rejected the channel lock; no lock state was retained.") from exc
+        self.session.add(AuditLogEntry(
+            guild_id=channel.guild.id, event_type="channel_lock",
+            actor_id=actor.id, channel_id=channel.id,
+            details={"saved_original_overwrite": True},
+        ))
+        await self.session.commit()
 
     async def unlock(self, channel: discord.TextChannel, actor: discord.Member) -> None:
         await self._authorize(channel, actor, "unlock", "manage_channels")
@@ -124,6 +136,11 @@ class ChannelManagementService:
         except discord.HTTPException as exc:
             raise ChannelManagementError("Discord rejected the unlock; saved state was preserved.") from exc
         await self.session.delete(state)
+        self.session.add(AuditLogEntry(
+            guild_id=channel.guild.id, event_type="channel_unlock",
+            actor_id=actor.id, channel_id=channel.id,
+            details={"restored_original_overwrite": True},
+        ))
         await self.session.commit()
 
     async def slowmode(
@@ -139,4 +156,10 @@ class ChannelManagementService:
             )
         except discord.HTTPException as exc:
             raise ChannelManagementError("Discord rejected the slowmode update.") from exc
+        self.session.add(AuditLogEntry(
+            guild_id=channel.guild.id, event_type="channel_slowmode",
+            actor_id=actor.id, channel_id=channel.id,
+            details={"slowmode_seconds": seconds},
+        ))
+        await self.session.commit()
 
