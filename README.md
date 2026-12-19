@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–12 implemented; Phase 13 durable scheduler foundation is in progress.**
+**Phases 1–12 implemented; Phase 13 Automation Parts 1–9 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -35,7 +35,7 @@ The prefix interface mirrors the slash-command feature groups:
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
 - Quarantine: `quarantine setup/release/disable`
-- Security: `security status/raid/nuke/alert/honeypot/allow/incidents`
+- Security: `security status/raid/nuke/alert/honeypot/allow/incidents`\n- Automation: `schedule create/list/cancel/requests/approve/reject/inspect/resolve/health`\n- Backup & Recovery: `backup create/list/verify/preview/restore-request/restore-confirm`
 
 Use `!help <command>` for syntax. AutoMod punishment actions remain delete-only unless explicitly configured. Use `!automod actions` to inspect policies and `!automod action-set <rule_type> delete` or `!automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `!warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `!case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `!case-notes` (sent by DM). Prefix massban and lockdown require the explicit
 `CONFIRM` argument and retain the same permission and target/channel safety checks.
@@ -412,3 +412,17 @@ and failed jobs. The command flags overdue work that has waited at least five
 minutes and approval requests waiting at least 24 hours. It does not expose
 message payloads, user content, or data from other servers. It is a point-in-time
 database diagnostic, not a guarantee that Discord or the worker is reachable.
+
+
+## Phase 13 — Automation (Part 9): backlog diagnostics
+
+The scheduler health commands are available as `<prefix>schedule health` and
+`/schedule health`. They show guild-scoped counts, the age of the oldest overdue
+job, expired worker leases, the age of the oldest pending approval, unknown
+delivery outcomes, and failed jobs. A warning is raised when overdue work has
+waited at least five minutes or an approval request has waited at least 24 hours,
+or when an expired lease or unknown delivery exists. The command is read-only,
+requires `automation.manage`, and does not expose scheduled message payloads.
+The dynamic prefix and slash help categorize the entire schedule command group
+under Automation. Regression tests assert that both interfaces expose the same
+schedule operations and that the health command remains discoverable.
