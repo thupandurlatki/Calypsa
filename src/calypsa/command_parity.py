@@ -907,7 +907,7 @@ async def schedule_health(interaction: discord.Interaction):
         lines.append("Attention required: review overdue jobs, worker leases, or unknown deliveries.")
     else:
         lines.append("No immediate scheduler warning was detected.")
-    await interaction.response.send_message("**Automation health**\\n" + "\\n".join(lines), ephemeral=True)
+    await interaction.response.send_message("**Automation health**\n" + "\n".join(lines), ephemeral=True)
 
 
 @schedule_group.command(name="inspect", description="Inspect a scheduled job and its delivery state.")
