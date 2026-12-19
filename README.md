@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–5 foundations implemented; Phase 6 audit logging initial implementation added.**
+**Phases 1–6 foundations implemented; Phase 7 AutoMod initial implementation added.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -19,7 +19,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Channel management: purge, permission-preserving lock/unlock, slowmode and
   confirmation-gated lockdown (up to 25 text channels)
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
-- Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
+- Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands\n- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/panic`, `/warn`, `/timeout`, `/mute`,
@@ -85,3 +85,26 @@ in Railway Variables. Provision PostgreSQL and use its private connection URL wh
 Application code lives in `src/calypsa`. Database models inherit from the shared
 declarative `Base`; database access uses the async session factory. Feature modules
 must not create their own engines or run schema creation at runtime.
+
+
+## Phase 7 AutoMod (initial)
+
+AutoMod is disabled by default. A server administrator with the Calypsa
+`automod.manage` permission can enable it with `/automod enable`, inspect
+configuration with `/automod status`, and adjust thresholds with
+`/automod configure`.
+
+The initial rule engine supports message-rate spam detection, Discord invite
+blocking, optional external-link blocking, custom blocked keywords and domains,
+mention limits, emoji limits, and attachment limits. Violations are deleted
+when the bot has Discord permission; metadata-only incidents are retained in
+PostgreSQL and can be inspected with `/automod incidents`. Message bodies are
+never copied into AutoMod incident records. Moderators receive the
+`automod.bypass` permission by default; server owners and Admin wildcard
+permissions also bypass checks.
+
+Spam rate windows are process-local in this first iteration and are intended
+for the current single-replica deployment. A shared distributed rate store,
+new-member quarantine/account-age verification, staff review workflows,
+retention controls, and richer phishing intelligence are planned follow-up
+work within Phase 7/8.
