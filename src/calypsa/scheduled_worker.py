@@ -1,8 +1,9 @@
 """Supervised worker for explicitly registered scheduled job handlers.
 
-Delivery is at-least-once: a process can crash after a Discord API action and
-before recording completion. Handlers should therefore be idempotent where
-possible. Database payloads are never interpreted as code.
+For Discord message sends, the worker persists a delivery-start marker before
+calling the API. If the outcome becomes ambiguous, it stops automatic retries
+and marks the job delivery_unknown rather than risking a duplicate. Other
+registered handlers retain bounded at-least-once retries.
 """
 from __future__ import annotations
 
