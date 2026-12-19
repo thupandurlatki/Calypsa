@@ -1,6 +1,7 @@
 from calypsa.bot import (
     ban_command,
     audit_group,
+    automod_group,
     lock_command,
     lockdown_command,
     purge_command,
@@ -69,4 +70,12 @@ def test_channel_management_commands_are_defined() -> None:
 def test_audit_commands_are_registered() -> None:
     assert {command.name for command in audit_group.commands} == {
         "status", "channel", "disable", "recent"
+    }
+
+
+
+def test_automod_commands_are_registered() -> None:
+    assert {command.name for command in automod_group.commands} == {
+        "status", "enable", "disable", "configure", "keyword-add",
+        "keyword-remove", "domain-add", "domain-remove", "rules", "incidents",
     }
