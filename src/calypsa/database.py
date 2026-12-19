@@ -1,6 +1,7 @@
 """Async SQLAlchemy engine and session lifecycle."""
 from __future__ import annotations
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -19,8 +20,9 @@ class Database:
         async with self.engine.connect() as connection:
             await connection.execute(text("SELECT 1"))
 
+    @asynccontextmanager
     async def session(self) -> AsyncIterator[AsyncSession]:
-        """Yield a managed session; callers own transaction boundaries."""
+        """Provide a session context; callers explicitly manage transactions."""
         async with self.sessions() as session:
             yield session
 
