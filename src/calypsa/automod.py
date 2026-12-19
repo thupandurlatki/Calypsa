@@ -16,9 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AutoModIncident, AutoModRule, GuildAutoModSettings
 from calypsa.rbac import RBACService, Subject
 
-_URL_RE = re.compile(r"(?i)\\b(?:https?://|www\\.)[^\\s<>\\[\\]{}]+")
-_INVITE_RE = re.compile(r"(?i)(?:discord\\.gg/|discord(?:app)?\\.com/invite/)")
-_CUSTOM_EMOJI_RE = re.compile(r"<a?:[A-Za-z0-9_]+:\\d+>")
+_URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\[\]{}]+")
+_INVITE_RE = re.compile(r"(?i)(?:discord\.gg/|discord(?:app)?\.com/invite/)")
+_CUSTOM_EMOJI_RE = re.compile(r"<a?:[A-Za-z0-9_]+:\d+>")
 
 
 @dataclass(frozen=True, slots=True)
