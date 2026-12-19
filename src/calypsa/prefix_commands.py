@@ -1605,3 +1605,51 @@ class PrefixCommands(commands.Cog):
             return
         lines = [f"**{entry.user_id}** — {discord.utils.escape_markdown(entry.reason[:120])}" for entry in entries]
         await ctx.reply("\n".join(lines), mention_author=False)
+
+    # ---- Backup & recovery -------------------------------------------------
+
+    @commands.group(name="backup", invoke_without_command=True)
+    async def backup_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}backup create | list | verify <backup_id>")
+
+    @backup_prefix.command(name="create")
+    async def backup_create_prefix(self, ctx: commands.Context) -> None:
+        from calypsa.backups import BackupService
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "backup.manage"):
+                await ctx.reply("Missing Calypsa permission: backup.manage.", mention_author=False)
+                return
+            item = await BackupService(session).create(guild.id, actor.id)
+            await session.commit()
+        await ctx.reply(f"Configuration backup created: `{item.backup_id}` · schema v{item.schema_version} · checksum `{item.checksum[:12]}…`.", mention_author=False)
+
+    @backup_prefix.command(name="list")
+    async def backup_list_prefix(self, ctx: commands.Context) -> None:
+        from calypsa.backups import BackupService
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "backup.manage"):
+                await ctx.reply("Missing Calypsa permission: backup.manage.", mention_author=False)
+                return
+            items = await BackupService(session).list(guild.id, 10)
+        if not items:
+            await ctx.reply("No configuration backups exist for this server.", mention_author=False)
+            return
+        lines = [f"`{item.backup_id}` · {discord.utils.format_dt(item.created_at, style='R')} · schema v{item.schema_version}" for item in items]
+        await ctx.reply("**Recent configuration backups**\n" + "\n".join(lines), mention_author=False)
+
+    @backup_prefix.command(name="verify")
+    async def backup_verify_prefix(self, ctx: commands.Context, backup_id: str) -> None:
+        from calypsa.backups import BackupError, BackupService
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "backup.manage"):
+                await ctx.reply("Missing Calypsa permission: backup.manage.", mention_author=False)
+                return
+            try:
+                item, valid, message = await BackupService(session).verify(guild.id, backup_id)
+            except BackupError as exc:
+                await ctx.reply(str(exc), mention_author=False)
+                return
+        await ctx.reply(f"Backup `{item.backup_id}`: **{'VALID' if valid else 'INVALID'}** — {message}", mention_author=False)
