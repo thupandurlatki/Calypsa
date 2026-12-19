@@ -7,7 +7,7 @@ from discord import app_commands
 
 
 CATEGORY_LABELS = {
-    "ping": "General", "help": "General",
+    "ping": "General", "help": "General", "backup": "Backup & Recovery",
     "warn": "Moderation", "timeout": "Moderation", "kick": "Moderation",
     "ban": "Moderation", "softban": "Moderation", "massban": "Moderation",
     "warnings": "Moderation", "case-note": "Moderation", "case-notes": "Moderation",
