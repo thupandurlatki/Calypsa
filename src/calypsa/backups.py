@@ -112,3 +112,44 @@ class BackupService:
             if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
                 return item, False, f"Invalid row data in {table}."
         return item, True, "Backup integrity verified."
+
+    async def preview(self, guild_id: int, backup_id: str) -> tuple[GuildBackup, dict[str, dict[str, int]]]:
+        """Compare a verified snapshot with current config without changing data."""
+        item, valid, message = await self.verify(guild_id, backup_id)
+        if not valid:
+            raise BackupError(message)
+        summary: dict[str, dict[str, int]] = {}
+        for model in CONFIG_MODELS:
+            if model is RolePermission:
+                result = await self.session.execute(
+                    select(RolePermission).join(GuildRole, RolePermission.role_id == GuildRole.id)
+                    .where(GuildRole.guild_id == guild_id)
+                )
+            else:
+                result = await self.session.execute(select(model).where(model.guild_id == guild_id))
+            current_rows = list(result.scalars())
+            primary_keys = [column.name for column in model.__table__.primary_key.columns]
+            if not primary_keys:
+                raise BackupError(f"Cannot safely preview {model.__tablename__}: no primary key.")
+            current_by_key = {
+                tuple(getattr(row, key) for key in primary_keys): {
+                    column.name: _json_value(getattr(row, column.name))
+                    for column in model.__table__.columns
+                }
+                for row in current_rows
+            }
+            counts = {"would_add": 0, "unchanged": 0, "conflict": 0}
+            for saved in item.payload["tables"][model.__tablename__]:
+                if any(key not in saved for key in primary_keys):
+                    raise BackupError(f"Backup row in {model.__tablename__} is missing a primary key.")
+                key = tuple(saved[name] for name in primary_keys)
+                existing = current_by_key.get(key)
+                if existing is None:
+                    counts["would_add"] += 1
+                elif existing == saved:
+                    counts["unchanged"] += 1
+                else:
+                    # Existing records are never overwritten by the safe restore policy.
+                    counts["conflict"] += 1
+            summary[model.__tablename__] = counts
+        return item, summary
