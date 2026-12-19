@@ -16,7 +16,7 @@ def _integration_engine(*, concurrent: bool = False):
         return create_async_engine(database_url)
     if concurrent:
         return create_async_engine("sqlite+aiosqlite:///restore-race-fallback.sqlite")
-    return _integration_engine()
+    return create_async_engine("sqlite+aiosqlite:///:memory:")
 
 
 from calypsa.models import (
@@ -30,7 +30,7 @@ from calypsa.models import (
 
 @pytest.mark.asyncio
 async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = _integration_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
