@@ -215,10 +215,10 @@ class PrefixCommands(commands.Cog):
         if query:
             command = self.bot.get_command(query.strip().lower())
             if command is None:
-                await ctx.reply(f"Không tìm thấy lệnh `{query}`. Dùng `{prefix}help` để xem danh sách.", mention_author=False)
+                await ctx.reply(f"Command not found `{query}`. Use `{prefix}help` to view the command list.", mention_author=False)
                 return
             signature = f"{prefix}{command.qualified_name} {command.signature}".rstrip()
-            embed = discord.Embed(title=signature, description=command.help or command.brief or "Không có mô tả.", color=discord.Color.blurple())
+            embed = discord.Embed(title=signature, description=command.help or command.brief or "No description available.", color=discord.Color.blurple())
             if command.aliases:
                 embed.add_field(name="Aliases", value=", ".join(f"`{item}`" for item in command.aliases), inline=False)
             if isinstance(command, commands.Group) and command.commands:
@@ -237,7 +237,7 @@ class PrefixCommands(commands.Cog):
         ]
         embed = discord.Embed(
             title="Calypsa · Prefix Help",
-            description=f"Prefix hiện tại: `{prefix}`\nDùng `{prefix}help <command>` để xem cách dùng chi tiết.",
+            description=f"Current prefix: `{prefix}`\nUse `{prefix}help <command>` để xem detailed usage.",
             color=discord.Color.blurple(),
         )
         for title, names in sections:
@@ -268,7 +268,7 @@ class PrefixCommands(commands.Cog):
         if case_number is not None:
             case = next((item for item in cases if item.case_number == case_number), None)
             if case is None:
-                await ctx.reply(f"Không tìm thấy case #{case_number} trong 25 case gần nhất.", mention_author=False)
+                await ctx.reply(f"Case not found #{case_number} in the 25 most recent cases.", mention_author=False)
                 return
             await ctx.reply(
                 f"**Case #{case.case_number}** · {case.action} · **{case.status}**\n"
@@ -278,7 +278,7 @@ class PrefixCommands(commands.Cog):
             )
             return
         if not cases:
-            await ctx.reply("Chưa có moderation case nào.", mention_author=False)
+            await ctx.reply("No moderation cases have been recorded.", mention_author=False)
             return
         lines = [f"**#{item.case_number}** · {item.action} · {item.status} · <@{item.target_user_id}>" for item in cases]
         await ctx.reply("\n".join(lines), mention_author=False)
@@ -294,10 +294,10 @@ class PrefixCommands(commands.Cog):
                 guild.id, moderator_user_id=moderator.id if moderator else None
             )
         if not stats:
-            await ctx.reply("Không có moderation action đã hoàn thành.", mention_author=False)
+            await ctx.reply("No completed moderation actions are available.", mention_author=False)
             return
         lines = [
-            f"<@{user_id}> · **{action}**: {count} · gần nhất {discord.utils.format_dt(latest, style='R')}"
+            f"<@{user_id}> · **{action}**: {count} · last action {discord.utils.format_dt(latest, style='R')}"
             for user_id, action, count, latest in stats[:20]
         ]
         await ctx.reply("**Moderation statistics**\n" + "\n".join(lines), mention_author=False)
@@ -308,17 +308,17 @@ class PrefixCommands(commands.Cog):
         database, guild, actor = self._database(ctx)
         ids_raw = [value.strip() for value in member_ids.split(",") if value.strip()]
         if confirmation.upper() != "CONFIRM":
-            await ctx.reply("Lệnh này cần xác nhận rõ ràng. Dùng: `massban ID,ID CONFIRM lý do`.", mention_author=False)
+            await ctx.reply("Lệnh này cần xác nhận rõ ràng. Use: `massban ID,ID CONFIRM reason`.", mention_author=False)
             return
         if not ids_raw or len(ids_raw) > 5 or any(not value.isdecimal() for value in ids_raw):
-            await ctx.reply("Cung cấp 1–5 member ID dạng số, phân cách bằng dấu phẩy.", mention_author=False)
+            await ctx.reply("Provide 1–5 numeric member IDs separated by commas.", mention_author=False)
             return
         ids = [int(value) for value in ids_raw]
         if len(set(ids)) != len(ids):
-            await ctx.reply("Không được nhập ID trùng lặp.", mention_author=False)
+            await ctx.reply("Duplicate member IDs are not allowed.", mention_author=False)
             return
         if not reason.strip() or len(reason) > 1000:
-            await ctx.reply("Reason phải có 1–1000 ký tự.", mention_author=False)
+            await ctx.reply("Reason must contain 1–1000 characters.", mention_author=False)
             return
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         async with database.session() as session:
@@ -332,11 +332,11 @@ class PrefixCommands(commands.Cog):
                 try:
                     target = await guild.fetch_member(user_id)
                 except discord.NotFound:
-                    await ctx.reply(f"Member ID {user_id} không có trong server.", mention_author=False)
+                    await ctx.reply(f"Member ID {user_id} is not a member of this server.", mention_author=False)
                     return
             targets.append(target)
         await ctx.reply(
-            f"Đã xác nhận massban {len(targets)} thành viên bởi {actor.mention}. Đang thực hiện…",
+            f"Massban confirmed for {len(targets)} members by {actor.mention}. Processing…",
             mention_author=False,
         )
         results = []
@@ -376,14 +376,14 @@ class PrefixCommands(commands.Cog):
     async def _lockdown(self, ctx: commands.Context, confirmation: str) -> None:
         database, guild, actor = self._database(ctx)
         if confirmation.upper() != "CONFIRM":
-            await ctx.reply("Để xác nhận khóa server, dùng `lockdown CONFIRM` (tối đa 25 kênh).", mention_author=False)
+            await ctx.reply("To confirm server lockdown, use `lockdown CONFIRM` (maximum 25 channels).", mention_author=False)
             return
         channels = [channel for channel in guild.text_channels if channel.id != ctx.channel.id]
         if not channels:
-            await ctx.reply("Không có kênh phù hợp để lockdown.", mention_author=False)
+            await ctx.reply("No eligible channels are available for lockdown.", mention_author=False)
             return
         if len(channels) > 25:
-            await ctx.reply(f"Server có {len(channels)} text channels; giới hạn là 25. Hãy dùng lệnh trong server nhỏ hơn hoặc chọn lockdown theo category bằng slash command.", mention_author=False)
+            await ctx.reply(f"This server has {len(channels)} text channels; the limit is 25. Use the slash command to select a category or a smaller target scope.", mention_author=False)
             return
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         async with database.session() as session:
@@ -391,7 +391,7 @@ class PrefixCommands(commands.Cog):
             if not (await rbac.check(subject, "channels.lockdown")).allowed or not (await rbac.check(subject, "channels.lock")).allowed:
                 await ctx.reply("Missing Calypsa permission: channels.lockdown / channels.lock.", mention_author=False)
                 return
-        await ctx.reply(f"Đã xác nhận lockdown {len(channels)} kênh. Đang xử lý…", mention_author=False)
+        await ctx.reply(f"Lockdown confirmed for {len(channels)} channels. Processing…", mention_author=False)
         results = []
         for channel in channels:
             try:
