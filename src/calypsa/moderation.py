@@ -77,7 +77,7 @@ class ModerationService:
             raise ModerationError("The bot cannot moderate itself.")
         if actor.id != guild.owner_id and actor.top_role <= target.top_role:
             raise ModerationError("Your highest Discord role must be above the target's.")
-        if bot_member.top_role <= target.top_role:
+        if action != "warn" and bot_member.top_role <= target.top_role:
             raise ModerationError("The bot's highest Discord role must be above the target's.")
 
         bot_permissions = bot_member.guild_permissions
@@ -199,3 +199,31 @@ class ModerationService:
             query = query.where(ModerationCase.target_user_id == target_user_id)
         query = query.order_by(ModerationCase.case_number.desc()).limit(limit)
         return list((await self.session.scalars(query)).all())
+
+    async def get_staff_stats(
+        self, guild_id: int, *, moderator_user_id: int | None = None
+    ) -> list[tuple[int, str, int, datetime]]:
+        """Return completed/partial action counts grouped by staff member and action."""
+        from sqlalchemy import func
+
+        query = (
+            select(
+                ModerationCase.moderator_user_id,
+                ModerationCase.action,
+                func.count(ModerationCase.id),
+                func.max(ModerationCase.created_at),
+            )
+            .where(
+                ModerationCase.guild_id == guild_id,
+                ModerationCase.status.in_(["completed", "partial"]),
+            )
+            .group_by(ModerationCase.moderator_user_id, ModerationCase.action)
+            .order_by(func.count(ModerationCase.id).desc())
+        )
+        if moderator_user_id is not None:
+            query = query.where(ModerationCase.moderator_user_id == moderator_user_id)
+        rows = (await self.session.execute(query)).all()
+        return [
+            (int(moderator_id), str(action), int(count), latest)
+            for moderator_id, action, count, latest in rows
+        ]
