@@ -821,6 +821,63 @@ async def backup_preview(interaction: discord.Interaction, backup_id: str):
     )
 
 
+@backup_group.command(name="restore-request", description="Create a private, short-lived authorization for additive restore.")
+@app_commands.describe(backup_id="Backup ID to restore")
+async def backup_restore_request(interaction: discord.Interaction, backup_id: str):
+    from calypsa.backups import BackupError, BackupService
+    ctx = await _context(interaction, "backup.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with db.sessions.begin() as session:
+            request, token = await BackupService(session).create_restore_request(
+                guild.id, actor.id, backup_id
+            )
+        await interaction.followup.send(
+            "**Restore authorization created**\n"
+            f"Request ID: `{request.request_id}`\n"
+            f"Confirmation token: `{token}`\n"
+            "This token is shown only to you, expires in 5 minutes, and can be used once. "
+            "Run `/backup restore-confirm` with both values. The restore is additive only; "
+            "it will not overwrite or delete existing records.",
+            ephemeral=True,
+        )
+    except BackupError as exc:
+        await interaction.followup.send(f"Restore request rejected: {exc}", ephemeral=True)
+
+
+@backup_group.command(name="restore-confirm", description="Confirm and execute an authorized additive restore.")
+@app_commands.describe(request_id="Request ID from restore-request", token="Private one-time confirmation token")
+async def backup_restore_confirm(interaction: discord.Interaction, request_id: str, token: str):
+    from calypsa.backups import BackupError, BackupService
+    ctx = await _context(interaction, "backup.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with db.sessions.begin() as session:
+            result = await BackupService(session).restore_additive(
+                guild.id, actor.id, request_id, token
+            )
+        await interaction.followup.send(
+            f"**Additive restore completed.** Added: {result['added']} · "
+            f"Unchanged: {result['unchanged']} · Conflicts: {result['conflicts']}. "
+            "No existing records were overwritten or deleted.",
+            ephemeral=True,
+        )
+    except BackupError as exc:
+        await interaction.followup.send(f"Restore stopped: {exc}", ephemeral=True)
+    except Exception:
+        log.exception("Unexpected additive backup restore failure in guild %s", guild.id)
+        await interaction.followup.send(
+            "Restore failed unexpectedly. The database transaction was rolled back; no partial restore was committed.",
+            ephemeral=True,
+        )
+
+
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
     for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, backup_group):
