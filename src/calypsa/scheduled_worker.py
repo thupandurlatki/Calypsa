@@ -124,7 +124,7 @@ class ScheduledJobWorker:
                     accepted = await service.fail(
                         job_id=job.id,
                         lease_token=job.lease_token,
-                        error=f"{type(error).__name__}: {error}",
+                        error=type(error).__name__,
                     )
                 if not accepted:
                     log.warning(
@@ -164,8 +164,8 @@ class ScheduledJobWorker:
                     processed = await self.run_once()
                 except asyncio.CancelledError:
                     raise
-                except Exception:
-                    log.exception("Scheduled job worker polling cycle failed.")
+                except Exception as exc:
+                    log.error("Scheduled job worker polling cycle failed (%s).", type(exc).__name__)
                     processed = 0
                 if processed == 0:
                     try:
