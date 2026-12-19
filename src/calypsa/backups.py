@@ -44,6 +44,37 @@ def canonical_json(payload: dict[str, Any]) -> str:
 def payload_checksum(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
 
+def classify_backup_row(
+    saved: dict[str, Any],
+    current_records: list[dict[str, Any]],
+    unique_keys: tuple[tuple[str, ...], ...],
+) -> str:
+    """Classify one row without treating a partial unique-key match as unchanged."""
+    matches = [
+        current for current in current_records
+        if any(all(current.get(name) == saved.get(name) for name in key) for key in unique_keys)
+    ]
+    if not matches:
+        return "would_add"
+    if len(matches) == 1 and matches[0] == saved:
+        return "unchanged"
+    return "conflict"
+
+
+def _unique_key_sets(model: Any) -> tuple[tuple[str, ...], ...]:
+    keys: list[tuple[str, ...]] = [tuple(column.name for column in model.__table__.primary_key.columns)]
+    for constraint in model.__table__.constraints:
+        if getattr(constraint, "unique", False):
+            names = tuple(column.name for column in constraint.columns)
+            if names and names not in keys:
+                keys.append(names)
+    for index in model.__table__.indexes:
+        if getattr(index, "unique", False):
+            names = tuple(column.name for column in index.columns)
+            if names and names not in keys:
+                keys.append(names)
+    return tuple(keys)
+
 class BackupError(ValueError):
     """Raised when a backup cannot be created or validated."""
 
@@ -108,9 +139,24 @@ class BackupService:
         tables = item.payload.get("tables")
         if not isinstance(tables, dict) or set(tables) != {model.__tablename__ for model in CONFIG_MODELS}:
             return item, False, "Backup table manifest is invalid."
+        model_by_table = {model.__tablename__: model for model in CONFIG_MODELS}
         for table, rows in tables.items():
             if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
                 return item, False, f"Invalid row data in {table}."
+            model = model_by_table[table]
+            columns = {column.name for column in model.__table__.columns}
+            if any(set(row) != columns for row in rows):
+                return item, False, f"Invalid column manifest in {table}."
+            unique_keys = _unique_key_sets(model)
+            seen: set[tuple[Any, ...]] = set()
+            for row in rows:
+                for key in unique_keys:
+                    values = tuple(row[name] for name in key)
+                    if any(value is None for value in values):
+                        continue
+                    if values in seen:
+                        return item, False, f"Duplicate unique-key values in {table}."
+                    seen.add(values)
         return item, True, "Backup integrity verified."
 
     async def preview(self, guild_id: int, backup_id: str) -> tuple[GuildBackup, dict[str, dict[str, int]]]:
@@ -132,12 +178,7 @@ class BackupService:
             if not primary_keys:
                 raise BackupError(f"Cannot safely preview {model.__tablename__}: no primary key.")
             columns = {column.name for column in model.__table__.columns}
-            unique_keys: list[tuple[str, ...]] = [tuple(primary_keys)]
-            for constraint in model.__table__.constraints:
-                if getattr(constraint, "unique", False):
-                    names = tuple(column.name for column in constraint.columns)
-                    if names and names not in unique_keys:
-                        unique_keys.append(names)
+            unique_keys = _unique_key_sets(model)
             current_records = [
                 {column.name: _json_value(getattr(row, column.name)) for column in model.__table__.columns}
                 for row in current_rows
@@ -146,17 +187,6 @@ class BackupService:
             for saved in item.payload["tables"][model.__tablename__]:
                 if set(saved) != columns:
                     raise BackupError(f"Backup row in {model.__tablename__} has an invalid column manifest.")
-                key = tuple(saved[name] for name in primary_keys)
-                matches = [
-                    current for current in current_records
-                    if any(all(current.get(name) == saved.get(name) for name in unique_key) for unique_key in unique_keys)
-                ]
-                if not matches:
-                    counts["would_add"] += 1
-                elif any(current == saved for current in matches):
-                    counts["unchanged"] += 1
-                else:
-                    # Existing PK or unique-key collisions are never overwritten.
-                    counts["conflict"] += 1
+                counts[classify_backup_row(saved, current_records, unique_keys)] += 1
             summary[model.__tablename__] = counts
         return item, summary
