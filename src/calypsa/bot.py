@@ -108,7 +108,7 @@ class CalypsaBot(commands.Bot):
         await self._audit_event(
             after.guild, "message_edit", target_id=after.author.id if after.author else None,
             channel_id=after.channel.id,
-            details={"message_id": after.id, "attachments_before": len(before.attachments),
+            details={"message_id": after.id, "content_changed": before.content != after.content, "attachments_before": len(before.attachments),
                      "attachments_after": len(after.attachments), "embeds_before": len(before.embeds),
                      "embeds_after": len(after.embeds)},
         )
@@ -171,6 +171,8 @@ class CalypsaBot(commands.Bot):
         if getattr(before, "category_id", None) != getattr(after, "category_id", None):
             details["category_before"] = getattr(before, "category_id", None)
             details["category_after"] = getattr(after, "category_id", None)
+        if before.overwrites != after.overwrites:
+            details["permission_overwrites_changed"] = True
         if isinstance(before, discord.TextChannel) and isinstance(after, discord.TextChannel):
             if before.slowmode_delay != after.slowmode_delay:
                 details["slowmode_before"] = before.slowmode_delay
