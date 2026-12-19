@@ -974,11 +974,17 @@ class PrefixCommands(commands.Cog):
             if actor.id != guild.owner_id and role >= actor.top_role:
                 await ctx.reply("You cannot assign a role equal to or higher than your highest role.", mention_author=False)
                 return
-            await target.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
             async with database.session() as session:
-                record = await RoleLifecycleService(session).grant_temporary_role(
+                service = RoleLifecycleService(session)
+                record = await service.grant_temporary_role(
                     guild.id, target.id, role.id, actor.id, timedelta(minutes=minutes)
                 )
+            try:
+                await target.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
+            except (discord.Forbidden, discord.HTTPException):
+                async with database.session() as session:
+                    await RoleLifecycleService(session).delete_temporary_role_record(record.id)
+                raise
         except (RoleLifecycleError, discord.Forbidden, discord.HTTPException) as exc:
             await ctx.reply(f"Temporary role assignment failed: {exc}", mention_author=False)
             return
