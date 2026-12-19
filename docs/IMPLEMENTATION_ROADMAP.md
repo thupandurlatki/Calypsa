@@ -106,3 +106,14 @@ Tickets create private channels for the opener and configured staff role; closin
 stores a bounded transcript and optionally posts it to the staff transcript channel.
 All bot-facing text remains English. Live Discord permissions and production
 migration execution still require deployment verification.
+
+
+## Phase 11 — Advanced moderation (Part 1)
+
+Migration `0012_moderation_blacklist` introduces persistent guild-scoped blacklist entries.
+Authorized administrators can add, remove and list entries using prefix commands.
+Adding a currently present member attempts an immediate ban; listed accounts are
+automatically banned on subsequent joins when the bot has Ban Members permission.
+All changes are recorded in the audit log. Removing a blacklist entry does not
+automatically unban the account. Warning escalation policies, richer case notes,
+and configurable automod punishment actions remain future work.
