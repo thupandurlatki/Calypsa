@@ -10,7 +10,10 @@ from calypsa.command_parity import (
     poll_command,
     poll_results_command,
     afk_command,
-    ticket_group,\n    warnings_group,\n    case_note_command,\n    case_notes_command,
+    ticket_group,
+    warnings_group,
+    case_note_command,
+    case_notes_command,
 )
 
 
