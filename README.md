@@ -318,7 +318,7 @@ their own pending jobs, while `automation.manage` can inspect and cancel any
 pending job in that guild. Times must be explicit ISO-8601 timestamps with a
 timezone offset, at least 30 seconds and no more than 365 days in the future.
 Messages are limited to 2,000 characters and all mentions are disabled at send
-time. Approval workflows for delegated/non-admin scheduling remain future work.
+time. Delegated/non-admin scheduling requests can use the approval workflow described in Part 4.
 
 
 ## Phase 13 — Automation (Part 3)
@@ -335,7 +335,7 @@ Examples:
 - Prefix: `;schedule create #announcements 2026-12-21T18:30:00+07:00 Server maintenance starts soon.`
 - Slash: `/schedule create`
 
-A separate approval workflow for delegated scheduling is not implemented yet.
+Delegated approval commands and permissions are described in Phase 13 Part 4.
 
 ## Phase 13 — Automation (Part 4): delegated approval
 
