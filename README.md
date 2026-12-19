@@ -198,4 +198,17 @@ Community utilities require database migration `0010_community`. Trusted members
 - `!poll-results <poll_id>` — view current poll totals.
 - `!afk [reason]` — set a persistent AFK status; it clears when you next speak.
 
-Replace `!` with the configured `COMMAND_PREFIX`. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaway workflows and ticket panels are planned follow-up work.
+Replace `!` with the configured `COMMAND_PREFIX`. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaways and private support tickets are available through the Phase 10 Part 2 commands below.
+
+
+## Giveaways and support tickets (Phase 10 Part 2)
+
+Migration `0011_giveaways_tickets` is required.
+
+- `!giveaway start <minutes> <winners> <prize>` — create a reaction-entry giveaway (1–43,200 minutes; 1–10 winners). Requires `community.manage`.
+- `!giveaway reroll <giveaway_id>` — draw replacement winners from entrants who have not already won. Requires `community.manage`.
+- `!ticket setup <category> <staff_role> [transcript_channel]` — configure private ticket channels and optional transcript destination. Requires `community.manage`.
+- `!ticket open [reason]` — create one private ticket per member.
+- `!ticket close` — close a ticket as its opener or configured staff; stores up to 200 messages in a bounded transcript and deletes the channel after 10 seconds.
+
+The bot needs Manage Channels and permission to read ticket history. Giveaways are processed by a background worker and are recovered after restarts; the bot needs reaction/member access to identify entrants. Ticket channels are private to the opener, configured staff role and bot. Restrict the transcript destination to staff. Replace `!` with `COMMAND_PREFIX` when customized.
