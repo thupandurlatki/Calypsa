@@ -71,28 +71,90 @@ class RBACService:
                     self.session.add(RolePermission(role_id=role.id, permission=permission))
         await self.session.flush()
 
-    async def create_role(self, guild_id: int, name: str, priority: int) -> GuildRole:
+    async def _actor_priority(self, actor: Subject) -> int:
+        if actor.is_guild_owner:
+            return 1001
+        decision = await self.check(actor, "rbac.manage")
+        if not decision.allowed:
+            raise PermissionError("Missing rbac.manage permission.")
+        now = datetime.now(UTC)
+        assignments = (await self.session.scalars(
+            select(MemberRoleAssignment).where(
+                MemberRoleAssignment.guild_id == actor.guild_id,
+                MemberRoleAssignment.user_id == actor.user_id,
+                (MemberRoleAssignment.expires_at.is_(None)) | (MemberRoleAssignment.expires_at > now),
+            )
+        )).all()
+        role_ids = set(actor.role_ids) | {item.role_id for item in assignments}
+        if not role_ids:
+            raise PermissionError("No managed role hierarchy is assigned to the actor.")
+        priority = await self.session.scalar(
+            select(GuildRole.priority).where(
+                GuildRole.guild_id == actor.guild_id, GuildRole.id.in_(role_ids)
+            ).order_by(GuildRole.priority.desc()).limit(1)
+        )
+        if priority is None:
+            raise PermissionError("Actor has no valid managed role in this guild.")
+        return int(priority)
+
+    async def create_role(
+        self, guild_id: int, name: str, priority: int, actor: Subject
+    ) -> GuildRole:
         clean_name = name.strip()
         if not clean_name or len(clean_name) > 50:
             raise ValueError("Role name must contain 1–50 characters.")
         if priority < 0 or priority > 1000:
             raise ValueError("Role priority must be between 0 and 1000.")
+        if actor.guild_id != guild_id:
+            raise PermissionError("Actor and new role must belong to the same guild.")
+        actor_priority = await self._actor_priority(actor)
+        if not actor.is_guild_owner and priority >= actor_priority:
+            raise PermissionError("A new role must have lower priority than your highest role.")
         role = GuildRole(guild_id=guild_id, name=clean_name, priority=priority)
         self.session.add(role)
         await self.session.flush()
         return role
 
-    async def set_role_permission(self, role_id: int, permission: str, enabled: bool = True) -> None:
+    async def list_roles(self, guild_id: int) -> list[GuildRole]:
+        result = await self.session.scalars(
+            select(GuildRole).where(GuildRole.guild_id == guild_id)
+            .order_by(GuildRole.priority.desc(), GuildRole.name.asc())
+        )
+        return list(result.all())
+
+    async def delete_role(self, guild_id: int, role_id: int, actor: Subject) -> None:
+        role = await self.session.scalar(
+            select(GuildRole).where(GuildRole.guild_id == guild_id, GuildRole.id == role_id)
+        )
+        if role is None:
+            raise ValueError("Managed role was not found in this guild.")
+        if role.is_system:
+            raise PermissionError("Built-in system roles cannot be deleted.")
+        await self._ensure_actor_can_manage_role(actor, role)
+        await self.session.delete(role)
+        await self.session.flush()
+
+    async def set_role_permission(
+        self, role_id: int, permission: str, enabled: bool, actor: Subject
+    ) -> None:
         permission = permission.strip().lower()
         if not permission or len(permission) > 100:
             raise ValueError("Permission key must contain 1–100 characters.")
+        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id))
+        if role is None:
+            raise ValueError("Managed role was not found.")
+        await self._ensure_actor_can_manage_role(actor, role)
         existing = await self.session.scalar(
-            select(RolePermission).where(RolePermission.role_id == role_id, RolePermission.permission == permission)
+            select(RolePermission).where(
+                RolePermission.role_id == role_id,
+                RolePermission.permission == permission,
+            )
         )
         if enabled and existing is None:
             self.session.add(RolePermission(role_id=role_id, permission=permission))
         elif not enabled and existing is not None:
             await self.session.delete(existing)
+        await self.session.flush()
 
     async def _ensure_actor_can_manage_role(self, actor: Subject, role: GuildRole) -> None:
         if actor.guild_id != role.guild_id:
