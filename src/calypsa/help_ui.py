@@ -6,6 +6,9 @@ from discord.ext import commands
 from discord import app_commands
 
 
+HELP_VIEW_TIMEOUT_SECONDS = 15 * 60  # Keep pagination controls active for 15 minutes of inactivity.
+
+
 CATEGORY_LABELS = {
     "ping": "General", "help": "General", "backup": "Backup & Recovery",
     "warn": "Moderation", "timeout": "Moderation", "kick": "Moderation",
@@ -125,7 +128,7 @@ def _make_embed(title: str, description: str, fields: list[tuple[str, str]]) -> 
 
 class HelpPaginator(discord.ui.View):
     def __init__(self, pages: list[discord.Embed], owner_id: int):
-        super().__init__(timeout=180)
+        super().__init__(timeout=HELP_VIEW_TIMEOUT_SECONDS)
         self.pages = pages
         self.owner_id = owner_id
         self.index = 0
