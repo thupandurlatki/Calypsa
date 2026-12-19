@@ -16,9 +16,10 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   Discord role hierarchy and target exemptions
 
 Guild-only slash commands are available for `/warn`, `/timeout`, `/mute`,
-`/kick`, `/ban`, `/softban`, `/case`, and `/modstats`. Mute uses
-Discord's native timeout feature. A dedicated mute-role workflow, massban
-approval/confirmation, and production integration tests are not implemented yet.
+`/kick`, `/ban`, `/softban`, `/massban`, `/case`, and `/modstats`.
+Mute uses Discord's native timeout feature. Massban is capped at five members
+and requires an ephemeral, moderator-bound confirmation. A dedicated mute-role
+workflow, multi-staff massban approval, and production integration tests remain outstanding.
 
 ## Requirements
 
@@ -63,8 +64,8 @@ Case numbering uses PostgreSQL upsert and row locking.
 
 Warn is currently an internal case record. Timeout is limited to Discord's 28-day
 maximum. Softban is a ban followed by an unban; a failed unban is recorded as
-`partial` and requires staff review. Do not expose massban or destructive bulk
-actions until a confirmation/approval workflow is implemented.
+`partial` and requires staff review. Massban is limited to five members and requires an ephemeral confirmation
+from the requesting moderator. Multi-staff approval is not implemented.
 
 ## Railway
 
