@@ -21,6 +21,7 @@ from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
+from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 from calypsa.help_ui import HelpPaginator, prefix_help_pages
 
 log = logging.getLogger(__name__)
@@ -1607,6 +1608,106 @@ class PrefixCommands(commands.Cog):
         await ctx.reply("\n".join(lines), mention_author=False)
 
     # ---- Backup & recovery -------------------------------------------------
+
+
+    @commands.group(name="schedule", invoke_without_command=True)
+    async def schedule_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(
+            f"Usage: {ctx.clean_prefix}schedule create <channel> <ISO-8601 time> <message> | "
+            f"{ctx.clean_prefix}schedule list | {ctx.clean_prefix}schedule cancel <job_id>"
+        )
+
+    @schedule_prefix.command(name="create")
+    async def schedule_create_prefix(
+        self,
+        ctx: commands.Context,
+        channel: discord.TextChannel,
+        run_at: str,
+        *,
+        message: str,
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        if channel.guild.id != guild.id:
+            await ctx.reply("Choose a text channel from this server.", mention_author=False)
+            return
+        try:
+            scheduled_at = parse_schedule_time(run_at)
+            async with database.session() as session:
+                if not await self._allowed(session, guild, actor, "automation.schedule"):
+                    await ctx.reply("Missing Calypsa permission: automation.schedule.", mention_author=False)
+                    return
+                job = await SchedulerService(session).enqueue(
+                    guild_id=guild.id,
+                    job_type="send_message",
+                    payload={"channel_id": channel.id, "content": message},
+                    run_at=scheduled_at,
+                    created_by=actor.id,
+                )
+                await session.commit()
+        except SchedulerError as exc:
+            await ctx.reply(f"Could not schedule message: {exc}", mention_author=False)
+            return
+        await ctx.reply(
+            f"Scheduled message #{job.id} for {channel.mention} at "
+            f"{discord.utils.format_dt(scheduled_at, style='F')} "
+            f"({discord.utils.format_dt(scheduled_at, style='R')}).",
+            mention_author=False,
+        )
+
+    @schedule_prefix.command(name="list")
+    async def schedule_list_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            service = RBACService(session)
+            subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+            can_manage = (await service.check(subject, "automation.manage")).allowed
+            can_schedule = (await service.check(subject, "automation.schedule")).allowed
+            if not can_manage and not can_schedule:
+                await ctx.reply("Missing Calypsa permission: automation.schedule.", mention_author=False)
+                return
+            jobs = await SchedulerService(session).list_jobs(
+                guild_id=guild.id,
+                created_by=None if can_manage else actor.id,
+                limit=20,
+            )
+        if not jobs:
+            await ctx.reply("No scheduled jobs were found.", mention_author=False)
+            return
+        lines = [
+            f"**#{job.id}** · {job.job_type} · **{job.status}** · "
+            f"{discord.utils.format_dt(job.run_at, style='R')} · Channel ID {job.payload.get('channel_id', 'N/A')}"
+            for job in jobs
+        ]
+        await ctx.reply("**Scheduled jobs**\n" + "\n".join(lines), mention_author=False)
+
+    @schedule_prefix.command(name="cancel")
+    async def schedule_cancel_prefix(self, ctx: commands.Context, job_id: int) -> None:
+        database, guild, actor = self._database(ctx)
+        if job_id <= 0:
+            await ctx.reply("Job ID must be a positive integer.", mention_author=False)
+            return
+        async with database.session() as session:
+            subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+            permissions = RBACService(session)
+            can_manage = (await permissions.check(subject, "automation.manage")).allowed
+            can_schedule = (await permissions.check(subject, "automation.schedule")).allowed
+            if not can_manage and not can_schedule:
+                await ctx.reply("Missing Calypsa permission: automation.schedule.", mention_author=False)
+                return
+            cancelled = await SchedulerService(session).cancel(
+                guild_id=guild.id,
+                job_id=job_id,
+                actor_id=actor.id,
+                allow_manage=can_manage,
+            )
+            await session.commit()
+        if cancelled:
+            await ctx.reply(f"Scheduled job #{job_id} was cancelled.", mention_author=False)
+        else:
+            await ctx.reply(
+                "The job was not found, is no longer pending, or you do not own it.",
+                mention_author=False,
+            )
 
     @commands.group(name="backup", invoke_without_command=True)
     async def backup_prefix(self, ctx: commands.Context) -> None:
