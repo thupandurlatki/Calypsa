@@ -148,3 +148,19 @@ def test_community_workflow_service_exposes_giveaway_and_ticket_operations():
     assert callable(CommunityWorkflowService.configure_tickets)
     assert callable(CommunityWorkflowService.create_ticket)
     assert callable(CommunityWorkflowService.close_ticket)
+
+
+def test_blacklist_prefix_commands_are_registered():
+    groups = {command.name: command for command in PrefixCommands.__cog_commands__}
+    assert "blacklist" in groups
+    assert {"add", "remove", "list"} <= {command.name for command in groups["blacklist"].commands}
+
+
+def test_blacklist_model_and_service_are_registered():
+    from calypsa.models import ModerationBlacklist
+    from calypsa.moderation_blacklist import ModerationBlacklistService
+    assert ModerationBlacklist.__tablename__ == "moderation_blacklist"
+    assert callable(ModerationBlacklistService.add)
+    assert callable(ModerationBlacklistService.remove)
+    assert callable(ModerationBlacklistService.get)
+    assert callable(ModerationBlacklistService.list)
