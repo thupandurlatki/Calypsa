@@ -20,3 +20,20 @@ def test_missing_permission_is_denied_by_default() -> None:
     result = evaluate_permission("moderation.ban", {"channels.*"})
     assert not result.allowed
     assert result.reason == "missing_permission"
+
+
+import pytest
+
+from calypsa.rbac import validate_role_priority
+
+
+def test_higher_priority_actor_can_manage_lower_role() -> None:
+    validate_role_priority(100, 50)
+
+
+@pytest.mark.parametrize("actor_priority,target_priority", [(50, 50), (10, 50), (100, 100)])
+def test_equal_or_lower_priority_actor_cannot_manage_role(
+    actor_priority: int, target_priority: int
+) -> None:
+    with pytest.raises(PermissionError):
+        validate_role_priority(actor_priority, target_priority)
