@@ -24,6 +24,7 @@ from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
+from calypsa.help_ui import HelpPaginator, slash_help_pages
 
 log = logging.getLogger(__name__)
 
@@ -1481,53 +1482,18 @@ async def ping(interaction: discord.Interaction) -> None:
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
 
-@app_commands.command(name="help", description="Show Calypsa commands and how to use them.")
+@app_commands.command(name="help", description="Show all Calypsa slash commands with interactive pages.")
 async def help_command(interaction: discord.Interaction) -> None:
-    """Display the available slash-command groups and common prefix commands."""
-    embed = discord.Embed(
-        title="Calypsa Help",
-        description=(
-            "Use slash commands from the command picker, or use the configured prefix "
-            f"`{interaction.client.settings.command_prefix}` for text commands."
-        ),
-        color=discord.Color.blurple(),
-    )
-    embed.add_field(
-        name="General", value="`/ping` · `/help`", inline=False
-    )
-    embed.add_field(
-        name="Moderation",
-        value="`/warn` · `/timeout` · `/mute` · `/kick` · `/ban` · `/softban` · `/massban` · `/case` · `/modstats`",
-        inline=False,
-    )
-    embed.add_field(
-        name="Channels",
-        value="`/purge` · `/lock` · `/unlock` · `/slowmode` · `/lockdown` · `/panic`",
-        inline=False,
-    )
-    embed.add_field(
-        name="Management",
-        value="`/role` · `/audit` · `/automod` · `/security`",
-        inline=False,
-    )
-    embed.add_field(
-        name="Prefix commands",
-        value=(
-            f"`{interaction.client.settings.command_prefix}help` · "
-            f"`{interaction.client.settings.command_prefix}ping` · "
-            f"`{interaction.client.settings.command_prefix}warn` · "
-            f"`{interaction.client.settings.command_prefix}slowmode` · "
-            f"`{interaction.client.settings.command_prefix}lock` · "
-            f"`{interaction.client.settings.command_prefix}unlock` · "
-            f"`{interaction.client.settings.command_prefix}automod` · "
-            f"`{interaction.client.settings.command_prefix}security` · "
-            f"`{interaction.client.settings.command_prefix}roles` · "
-            f"`{interaction.client.settings.command_prefix}community`"
-        ),
-        inline=False,
-    )
-    embed.set_footer(text="Some commands require specific Calypsa permissions and Discord permissions.")
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    """Display every registered slash command, including nested subcommands."""
+    tree = interaction.client.tree
+    prefix = interaction.client.settings.command_prefix
+    pages = slash_help_pages(tree, prefix)
+    view = HelpPaginator(pages, interaction.user.id)
+    await interaction.response.send_message(embed=pages[0], view=view, ephemeral=True)
+    try:
+        view.message = await interaction.original_response()
+    except (discord.HTTPException, discord.NotFound):
+        pass
 
 
 
