@@ -407,3 +407,15 @@ class CommunityTicket(Base):
     transcript: Mapped[str | None] = mapped_column(String(50000), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ModerationBlacklist(Base):
+    """Guild-level blacklist enforced when a listed account joins."""
+    __tablename__ = "moderation_blacklist"
+    __table_args__ = (UniqueConstraint("guild_id", "user_id", name="uq_moderation_blacklist_guild_user"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(String(1000), nullable=False)
+    added_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
