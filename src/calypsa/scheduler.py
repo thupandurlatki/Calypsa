@@ -117,6 +117,7 @@ class SchedulerService:
                 lease_expires_at=None,
                 last_error="Worker lease expired after maximum attempts.",
             )
+            .execution_options(synchronize_session="fetch")
         )
         statement = (
             select(ScheduledJob)
