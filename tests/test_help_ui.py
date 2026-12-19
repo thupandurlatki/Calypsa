@@ -47,11 +47,28 @@ def test_prefix_help_discovers_root_and_nested_commands():
     assert "`;automod actions`" in rendered
 
 
-def test_scheduler_health_is_mapped_to_automation_help_category():
-    from calypsa.help_ui import CATEGORY_LABELS
+def test_scheduler_health_is_discoverable_in_prefix_and_slash_help():
+    from types import SimpleNamespace
+
+    import discord
+    from calypsa.help_ui import CATEGORY_LABELS, prefix_help_pages, slash_help_pages
     from calypsa.prefix_commands import PrefixCommands
-    from calypsa.command_parity import schedule_group
+    from calypsa.command_parity import register_parity_commands
 
     assert CATEGORY_LABELS["schedule"] == "Automation"
-    assert "health" in {command.name for command in PrefixCommands.schedule_prefix.commands}
-    assert "health" in {command.name for command in schedule_group.commands}
+
+    prefix_bot = SimpleNamespace(commands=[PrefixCommands.schedule_prefix])
+    prefix_pages = prefix_help_pages(prefix_bot, ";")
+    prefix_rendered = "\\n".join(
+        field.value for page in prefix_pages for field in page.fields
+    )
+    assert "`;schedule health`" in prefix_rendered
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_parity_commands(tree)
+    slash_pages = slash_help_pages(tree, ";")
+    slash_rendered = "\\n".join(
+        field.value for page in slash_pages for field in page.fields
+    )
+    assert "`/schedule health`" in slash_rendered
