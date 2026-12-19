@@ -10,7 +10,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, ScheduledJob
@@ -370,6 +370,51 @@ class SchedulerService:
             statement.order_by(ScheduledJob.run_at.asc(), ScheduledJob.id.asc()).limit(limit)
         )
         return list(result.all())
+
+    async def get_health_summary(self, *, guild_id: int, now: datetime | None = None) -> dict[str, object]:
+        """Return aggregate operational health for one guild, without exposing payloads."""
+        current = _utc(now or datetime.now(UTC))
+        rows = await self.session.execute(
+            select(ScheduledJob.status, func.count(ScheduledJob.id))
+            .where(ScheduledJob.guild_id == guild_id)
+            .group_by(ScheduledJob.status)
+        )
+        counts = {str(status): int(count) for status, count in rows.all()}
+        due_queued = await self.session.scalar(
+            select(func.count(ScheduledJob.id)).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.status == "queued",
+                ScheduledJob.run_at <= current,
+            )
+        )
+        expired_running = await self.session.scalar(
+            select(func.count(ScheduledJob.id)).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.status == "running",
+                ScheduledJob.lease_expires_at <= current,
+            )
+        )
+        oldest_queued = await self.session.scalar(
+            select(func.min(ScheduledJob.run_at)).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.status == "queued",
+            )
+        )
+        oldest_approval = await self.session.scalar(
+            select(func.min(ScheduledJob.created_at)).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.status == "pending_approval",
+            )
+        )
+        return {
+            "status_counts": counts,
+            "total": sum(counts.values()),
+            "due_queued": int(due_queued or 0),
+            "expired_running": int(expired_running or 0),
+            "oldest_queued_at": oldest_queued,
+            "oldest_pending_approval_at": oldest_approval,
+            "delivery_unknown": counts.get("delivery_unknown", 0),
+        }
 
     async def get_job(self, *, guild_id: int, job_id: int) -> ScheduledJob | None:
         """Fetch one job without allowing cross-guild enumeration."""
