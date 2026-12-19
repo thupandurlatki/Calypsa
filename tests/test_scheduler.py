@@ -243,3 +243,65 @@ async def test_manager_can_cancel_another_creator_job_only_in_same_guild(session
             )
         stored = await session.get(ScheduledJob, job.id)
         assert stored.status == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_schedule_approval_requires_different_actor_and_is_single_use(sessions):
+    from calypsa.models import AuditLogEntry
+
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="send_message",
+            payload={"channel_id": 55, "content": "Hello"},
+            run_at=datetime.now(UTC) + timedelta(hours=1),
+            created_by=42, requires_approval=True,
+        )
+        await session.commit()
+        assert job.status == "pending_approval"
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, job_id=job.id, actor_id=42, approve=True,
+            ) is False
+            assert await service.review_request(
+                guild_id=200, job_id=job.id, actor_id=99, approve=True,
+            ) is False
+            assert await service.review_request(
+                guild_id=100, job_id=job.id, actor_id=99, approve=True,
+                note="Reviewed",
+            ) is True
+            assert await service.review_request(
+                guild_id=100, job_id=job.id, actor_id=100, approve=False,
+            ) is False
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "queued"
+        assert stored.reviewed_by == 99
+        assert stored.review_note == "Reviewed"
+        events = list((await session.scalars(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "scheduled_job_approved",
+        ))).all())
+        assert len(events) == 1
+
+
+@pytest.mark.asyncio
+async def test_schedule_rejection_is_terminal_and_never_claimed(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={},
+            run_at=now - timedelta(seconds=1), created_by=42,
+            requires_approval=True,
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, job_id=job.id, actor_id=99, approve=False,
+                note="Not approved",
+            )
+        async with session.begin():
+            assert await service.claim_due(now=now) == []
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "rejected"
+        assert stored.reviewed_by == 99
