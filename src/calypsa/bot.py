@@ -1,6 +1,7 @@
 """Discord client and application lifecycle."""
 from __future__ import annotations
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 import discord
 from sqlalchemy import select
@@ -33,6 +34,9 @@ class CalypsaBot(commands.Bot):
         )
         self.settings = settings
         self.database: Database | None = None
+        # Disabled AutoMod guilds are skipped without opening a DB session on every message.
+        self._automod_enabled_cache: dict[int, tuple[float, bool]] = {}
+        self._automod_cache_ttl = 5.0
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -92,9 +96,19 @@ class CalypsaBot(commands.Bot):
         if message.guild is None or self.database is None:
             return False
         try:
+            now = time.monotonic()
+            cached = self._automod_enabled_cache.get(message.guild.id)
+            if cached is not None and cached[0] > now and not cached[1]:
+                return False
             async with self.database.session() as session:
-                violation = await AutoModService(session).enforce_message(
-                    message, count_for_spam=not edited
+                service = AutoModService(session)
+                settings = await service.get_settings(message.guild.id)
+                enabled = bool(settings and settings.enabled)
+                self._automod_enabled_cache[message.guild.id] = (now + self._automod_cache_ttl, enabled)
+                if not enabled:
+                    return False
+                violation = await service.enforce_message(
+                    message, count_for_spam=not edited, settings=settings
                 )
                 return violation is not None
         except Exception:
@@ -278,8 +292,22 @@ class CalypsaBot(commands.Bot):
         )
 
     async def on_command_error(self, ctx: commands.Context[commands.Bot], error: commands.CommandError) -> None:
-        log.error("Prefix command failed: %s", error, exc_info=error)
-        await ctx.send("An unexpected error occurred while executing that command.")
+        error = getattr(error, "original", error)
+        if isinstance(error, commands.CommandNotFound):
+            # Unknown commands are not internal failures; keep the response quick and useful.
+            await ctx.send(f"Unknown command. Use \`{ctx.clean_prefix}help\` to see available commands.")
+            return
+        if isinstance(error, commands.MissingRequiredArgument):
+            await ctx.send(f"Missing argument: \`{error.param.name}\`. Use \`{ctx.clean_prefix}help {ctx.command.qualified_name if ctx.command else ''}\` for usage.")
+            return
+        if isinstance(error, commands.BadArgument):
+            await ctx.send(f"Invalid argument: {error}. Use \`{ctx.clean_prefix}help {ctx.command.qualified_name if ctx.command else ''}\` for usage.")
+            return
+        if isinstance(error, commands.NoPrivateMessage):
+            await ctx.send("This command can only be used in a server.")
+            return
+        log.exception("Prefix command failed", exc_info=(type(error), error, error.__traceback__))
+        await ctx.send("An internal error occurred. The error has been logged; please try again later.")
 
     async def close(self) -> None:
         log.info("Closing Calypsa services.")
