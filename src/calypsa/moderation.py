@@ -74,18 +74,28 @@ class ModerationService:
             raise ModerationError("The bot cannot moderate itself.")
         if actor.id != guild.owner_id and actor.top_role <= target.top_role:
             raise ModerationError("Your highest Discord role must be above the target's.")
-        if guild.me.top_role <= target.top_role:
+        if bot_member.top_role <= target.top_role:
             raise ModerationError("The bot's highest Discord role must be above the target's.")
 
-        bot_permissions = guild.me.guild_permissions
+        bot_member = guild.me
+        if bot_member is None:
+            raise ModerationError("The bot member is not available in the guild cache.")
+        bot_permissions = bot_member.guild_permissions
         required_discord_permission = {
             "timeout": "moderate_members",
             "kick": "kick_members",
             "ban": "ban_members",
             "softban": "ban_members",
         }.get(action)
-        if required_discord_permission and not getattr(bot_permissions, required_discord_permission):
-            raise ModerationError(f"The bot is missing the {required_discord_permission} permission.")
+        if required_discord_permission:
+            if not getattr(bot_permissions, required_discord_permission):
+                raise ModerationError(f"The bot is missing the {required_discord_permission} permission.")
+            if actor.id != guild.owner_id and not getattr(
+                actor.guild_permissions, required_discord_permission
+            ):
+                raise ModerationError(
+                    f"You are missing the Discord {required_discord_permission} permission."
+                )
 
         subject = Subject(
             guild_id=guild.id,
