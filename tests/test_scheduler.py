@@ -530,9 +530,11 @@ async def test_health_summary_is_guild_scoped_and_reports_operational_states(ses
         assert summary["delivery_unknown"] == 1
         assert summary["status_counts"]["pending_approval"] == 1
         assert summary["status_counts"].get("queued") == 1
-        assert summary["oldest_due_queued_at"] == due.run_at
+        assert summary["oldest_due_queued_at"] is not None
+        assert summary["oldest_due_queued_at"].replace(tzinfo=UTC) == due.run_at
         assert summary["oldest_due_age_seconds"] == 120
-        assert summary["oldest_pending_approval_at"] == approval.created_at
+        assert summary["oldest_pending_approval_at"] is not None
+        assert summary["oldest_pending_approval_at"].replace(tzinfo=UTC) == approval.created_at
         assert summary["oldest_pending_approval_age_seconds"] == 172800
         assert other_guild.guild_id == 200
 
