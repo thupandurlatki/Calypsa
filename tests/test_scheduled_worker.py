@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from calypsa.models import Base, ScheduledJob
+from calypsa.models import AuditLogEntry, Base, ScheduledJob
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
 
@@ -26,9 +26,16 @@ class FakeChannel:
     def __init__(self, guild):
         self.guild = guild
         self.sent = []
+        self.next_message_id = 7001
+        self.error = None
 
     async def send(self, content, *, allowed_mentions):
+        if self.error is not None:
+            raise self.error
         self.sent.append((content, allowed_mentions))
+        message = SimpleNamespace(id=self.next_message_id)
+        self.next_message_id += 1
+        return message
 
 
 @pytest.mark.asyncio
@@ -73,6 +80,8 @@ async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
             stored_message = await session.get(ScheduledJob, message_job.id)
             stored_unknown = await session.get(ScheduledJob, unknown_job.id)
             assert stored_message.status == "succeeded"
+            assert stored_message.delivered_message_id == 7001
+            assert stored_message.delivered_at is not None
             assert stored_unknown.status == "queued"
             assert stored_unknown.attempts == 1
             assert stored_unknown.last_error == "SchedulerError"
@@ -99,12 +108,78 @@ async def test_worker_message_handler_rejects_cross_guild_and_mention_payloads()
 
     try:
         with pytest.raises(SchedulerError, match="does not belong"):
-            await worker._send_message(900, {"channel_id": 901, "content": "@everyone"})
+            await worker._send_message(900, {"channel_id": 901, "content": "@everyone"}, 1)
         channel.guild = guild
         await worker._send_message(900, {"channel_id": 901, "content": "@everyone"})
         assert channel.sent[0][1].to_dict()["parse"] == []
         with pytest.raises(SchedulerError, match="1–2000"):
             await worker._send_message(900, {"channel_id": 901, "content": " "})
         assert len(channel.sent) == 1
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_expired_started_message_delivery_becomes_unknown_not_retried():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    try:
+        async with sessions() as session:
+            service = SchedulerService(session)
+            job = await service.enqueue(
+                guild_id=900, job_type="send_message",
+                payload={"channel_id": 901, "content": "Potentially delivered"},
+                run_at=now - timedelta(seconds=1),
+            )
+            await session.commit()
+            async with session.begin():
+                claimed = (await service.claim_due(now=now, lease_seconds=30))[0]
+                assert await service.mark_delivery_started(
+                    job_id=job.id, lease_token=claimed.lease_token, now=now,
+                )
+            async with session.begin():
+                assert await service.claim_due(now=now + timedelta(seconds=31)) == []
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.lease_token is None
+            assert "outcome is unknown" in stored.last_error
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+            ))).all())
+            assert len(events) == 1
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_discord_send_error_is_not_automatically_retried():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    guild = SimpleNamespace(id=900, get_channel=lambda channel_id: channel)
+    channel = FakeChannel(guild)
+    channel.error = TimeoutError("request timed out after send attempt")
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild)
+    worker = ScheduledJobWorker(bot, database)
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="send_message",
+                payload={"channel_id": 901, "content": "Do not duplicate"},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+            )
+            await session.commit()
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
     finally:
         await engine.dispose()
