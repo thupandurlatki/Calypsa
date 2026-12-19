@@ -10,7 +10,7 @@ from calypsa.command_parity import (
     poll_command,
     poll_results_command,
     afk_command,
-    ticket_group,
+    ticket_group,\n    warnings_group,\n    case_note_command,\n    case_notes_command,
 )
 
 
@@ -25,7 +25,7 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
     assert _names(ticket_group) == {"setup", "open", "close"}
-    assert _names(blacklist_group) == {"add", "remove", "list"}
+    assert _names(blacklist_group) == {"add", "remove", "list"}\n    assert _names(warnings_group) == {"status", "configure", "disable"}
 
 
 def test_slash_parity_registers_community_standalone_commands():
@@ -41,3 +41,8 @@ def test_nested_slash_groups_have_expected_subcommands():
     assert _names(security_allow) == {"add", "remove"}
     assert _names(roles_reaction) == {"add", "remove"}
     assert _names(community_config) == {"suggestions", "reports"}
+
+
+
+def test_advanced_moderation_standalone_slash_commands_are_registered():
+    assert {case_note_command.name, case_notes_command.name} == {"case-note", "case-notes"}
