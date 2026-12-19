@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–3 complete; Phase 4 moderation and Phase 5 channel management foundations in progress.**
+**Phases 1–5 foundations implemented; Phase 6 audit logging initial implementation added.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -18,16 +18,18 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   Discord role hierarchy and target exemptions
 - Channel management: purge, permission-preserving lock/unlock, slowmode and
   confirmation-gated lockdown (up to 25 text channels)
+- Persistent audit metadata for message, member, voice, channel, role, guild and invite events
+- Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/panic`, `/warn`, `/timeout`, `/mute`,
-`/kick`, `/ban`, `/softban`, `/massban`, `/case`, and `/modstats`.
+`/kick`, `/ban`, `/softban`, `/massban`, `/case`, `/modstats`, and `/audit` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members
 and requires an ephemeral, moderator-bound confirmation. A dedicated mute-role
 workflow, multi-staff massban approval, channel-management integration tests,
 and production migration verification remain outstanding.
 
-## Requirements
+Audit records intentionally exclude message body text. Events are retained in PostgreSQL; an optional text channel mirrors new events. Configure it with `/audit channel`, inspect it with `/audit recent`, and disable only Discord notifications with `/audit disable`. Existing deployments must apply `alembic upgrade head` before using audit logging. The bot needs the relevant gateway intents and permission to send messages in the configured log channel.\n\n## Requirements
 
 - Python 3.11+
 - PostgreSQL 14+ (required for durable moderation case allocation)
