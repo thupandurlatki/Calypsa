@@ -33,9 +33,11 @@ Phases 1–3 are implemented on the `feat/core-foundation` branch: project
 foundation, async SQLAlchemy persistence and Alembic migrations, and the
 guild-scoped RBAC service. Phase 4 has its initial moderation service and
 durable case records in place. Guild-only slash commands for warn, timeout, mute, kick, ban, softban,
-case history and staff statistics are implemented. Mute uses Discord's native
-timeout; a separate mute-role workflow, massban approval safeguards,
-integration tests, and live database migration verification remain outstanding.
+case history, staff statistics and a bounded massban command are implemented.
+Mute uses Discord's native timeout; massban is limited to five members and
+requires confirmation by the requesting moderator. A separate mute-role
+workflow, multi-staff massban approval, integration tests, and live database
+migration verification remain outstanding.
 
 The moderation service currently supports warn, timeout/mute, kick, ban and softban,
 plus staff statistics grouped by moderator and action. Staff statistics include
