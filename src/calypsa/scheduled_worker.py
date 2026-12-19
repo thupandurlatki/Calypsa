@@ -81,8 +81,9 @@ class ScheduledJobWorker:
         guild = self.bot.get_guild(guild_id)
         if guild is None:
             raise SchedulerError("Target server is unavailable.")
-        channel = guild.get_channel(channel_id)
-        if channel is None or not hasattr(channel, "send"):
+        channel_lookup = getattr(guild, "get_channel_or_thread", guild.get_channel)
+        channel = channel_lookup(channel_id)
+        if channel is None or not callable(getattr(channel, "send", None)):
             raise SchedulerError("Target channel is unavailable or cannot receive messages.")
         channel_guild = getattr(channel, "guild", None)
         if channel_guild is None or channel_guild.id != guild_id:
