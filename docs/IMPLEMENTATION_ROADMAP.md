@@ -117,3 +117,8 @@ automatically banned on subsequent joins when the bot has Ban Members permission
 All changes are recorded in the audit log. Removing a blacklist entry does not
 automatically unban the account. Warning escalation policies, richer case notes,
 and configurable automod punishment actions remain future work.
+
+
+### Command interface parity
+
+Added slash-command counterparts for prefix-only account-age quarantine, security monitoring and allowlist, Discord role lifecycle, community configuration/review, suggestions, reports, polls, AFK, giveaways, tickets, and server blacklist. Existing moderation, channel, RBAC, audit, and AutoMod commands retain their prefix and slash interfaces. Added registration tests for the new slash groups and nested subcommands.
