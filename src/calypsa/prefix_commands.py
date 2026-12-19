@@ -197,18 +197,3 @@ class PrefixCommands(commands.Cog):
         except QuarantineError as exc:
             await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
-    @commands.Cog.listener()
-    async def on_command_error(self, ctx: commands.Context, error: commands.CommandError) -> None:
-        if isinstance(error, (commands.CommandNotFound, commands.DisabledCommand)):
-            return
-        if isinstance(error, commands.MissingRequiredArgument):
-            await ctx.reply(f"Missing argument: {error.param.name}. Check command usage.", mention_author=False)
-        elif isinstance(error, commands.BadArgument):
-            await ctx.reply("Invalid member, role, or number. Check command usage.", mention_author=False)
-        elif isinstance(error, commands.NoPrivateMessage):
-            await ctx.reply("This command can only be used in a server.", mention_author=False)
-        elif isinstance(error, commands.CommandError) and str(error) == "Database is unavailable.":
-            await ctx.reply(str(error), mention_author=False)
-        else:
-            log.exception("Prefix command error", exc_info=error)
-            await ctx.reply("An unexpected error occurred. Check the bot logs.", mention_author=False)
