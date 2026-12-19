@@ -23,6 +23,7 @@ from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.command_parity import register_parity_commands
 
 log = logging.getLogger(__name__)
 
@@ -1945,5 +1946,6 @@ def register_core_commands(bot: CalypsaBot) -> None:
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
     bot.tree.add_command(automod_group)
+    register_parity_commands(bot.tree)
     for command in (purge_command, lock_command, unlock_command, slowmode_command, lockdown_command, panic_command):
         bot.tree.add_command(command)
