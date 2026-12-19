@@ -1,0 +1,174 @@
+"""Durable database-backed scheduler primitives.
+
+Workers must dispatch only explicitly registered job types. This module never
+executes payloads or imports code based on database values.
+"""
+from __future__ import annotations
+
+import json
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from calypsa.models import ScheduledJob
+
+MAX_PAYLOAD_BYTES = 64 * 1024
+MAX_JOB_TYPE_LENGTH = 50
+MAX_IDEMPOTENCY_KEY_LENGTH = 100
+MAX_RETRY_DELAY_SECONDS = 6 * 60 * 60
+
+
+class SchedulerError(ValueError):
+    """Raised when a scheduled job operation is invalid or unauthorized."""
+
+
+def _utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+class SchedulerService:
+    """Creates and leases durable jobs; callers own transaction boundaries."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def enqueue(
+        self,
+        *,
+        guild_id: int,
+        job_type: str,
+        payload: dict[str, object],
+        run_at: datetime,
+        created_by: int | None = None,
+        max_attempts: int = 5,
+        idempotency_key: str | None = None,
+    ) -> ScheduledJob:
+        if guild_id <= 0:
+            raise SchedulerError("A valid guild ID is required.")
+        if not job_type or len(job_type) > MAX_JOB_TYPE_LENGTH or not job_type.replace("_", "").isalnum():
+            raise SchedulerError("Invalid job type.")
+        if not isinstance(payload, dict):
+            raise SchedulerError("Job payload must be an object.")
+        try:
+            payload_size = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise SchedulerError("Job payload must contain JSON-compatible values.") from exc
+        if payload_size > MAX_PAYLOAD_BYTES:
+            raise SchedulerError("Job payload exceeds the 64 KiB limit.")
+        if not 1 <= max_attempts <= 20:
+            raise SchedulerError("Maximum attempts must be between 1 and 20.")
+        if idempotency_key is not None and not 1 <= len(idempotency_key) <= MAX_IDEMPOTENCY_KEY_LENGTH:
+            raise SchedulerError("Idempotency key must contain 1–100 characters.")
+
+        job = ScheduledJob(
+            guild_id=guild_id,
+            job_type=job_type,
+            payload=payload,
+            status="queued",
+            run_at=_utc(run_at),
+            max_attempts=max_attempts,
+            idempotency_key=idempotency_key,
+            created_by=created_by,
+        )
+        self.session.add(job)
+        await self.session.flush()
+        return job
+
+    async def claim_due(
+        self,
+        *,
+        limit: int = 10,
+        lease_seconds: int = 60,
+        now: datetime | None = None,
+    ) -> list[ScheduledJob]:
+        if not 1 <= limit <= 100:
+            raise SchedulerError("Claim limit must be between 1 and 100.")
+        if not 10 <= lease_seconds <= 900:
+            raise SchedulerError("Lease duration must be between 10 and 900 seconds.")
+        current = _utc(now or datetime.now(UTC))
+        statement = (
+            select(ScheduledJob)
+            .where(
+                ScheduledJob.attempts < ScheduledJob.max_attempts,
+                or_(
+                    (ScheduledJob.status == "queued") & (ScheduledJob.run_at <= current),
+                    (ScheduledJob.status == "running") & (ScheduledJob.lease_expires_at <= current),
+                ),
+            )
+            .order_by(ScheduledJob.run_at.asc(), ScheduledJob.id.asc())
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        jobs = list((await self.session.scalars(statement)).all())
+        for job in jobs:
+            job.status = "running"
+            job.attempts += 1
+            job.lease_token = secrets.token_hex(32)
+            job.lease_expires_at = current + timedelta(seconds=lease_seconds)
+        await self.session.flush()
+        return jobs
+
+    async def complete(self, *, job_id: int, lease_token: str) -> bool:
+        job = await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.id == job_id,
+                ScheduledJob.status == "running",
+                ScheduledJob.lease_token == lease_token,
+            )
+        )
+        if job is None:
+            return False
+        job.status = "succeeded"
+        job.lease_token = None
+        job.lease_expires_at = None
+        job.last_error = None
+        await self.session.flush()
+        return True
+
+    async def fail(
+        self,
+        *,
+        job_id: int,
+        lease_token: str,
+        error: str,
+        now: datetime | None = None,
+    ) -> bool:
+        job = await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.id == job_id,
+                ScheduledJob.status == "running",
+                ScheduledJob.lease_token == lease_token,
+            )
+        )
+        if job is None:
+            return False
+        job.last_error = (error or "Unknown job failure")[:1000]
+        job.lease_token = None
+        job.lease_expires_at = None
+        if job.attempts >= job.max_attempts:
+            job.status = "failed"
+        else:
+            job.status = "queued"
+            delay = min(30 * (2 ** (job.attempts - 1)), MAX_RETRY_DELAY_SECONDS)
+            job.run_at = _utc(now or datetime.now(UTC)) + timedelta(seconds=delay)
+        await self.session.flush()
+        return True
+
+    async def cancel(self, *, guild_id: int, job_id: int, actor_id: int) -> bool:
+        job = await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.id == job_id,
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.created_by == actor_id,
+                ScheduledJob.status == "queued",
+            )
+        )
+        if job is None:
+            return False
+        job.status = "cancelled"
+        await self.session.flush()
+        return True
