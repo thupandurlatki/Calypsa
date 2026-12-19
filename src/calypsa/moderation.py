@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import GuildCaseCounter, MemberRoleAssignment, ModerationCase
+from calypsa.models import AuditLogEntry, GuildCaseCounter, MemberRoleAssignment, ModerationCase
 from calypsa.rbac import RBACService, Subject
 
 
@@ -178,6 +178,11 @@ class ModerationService:
                     await guild.unban(target, reason=f"Complete softban for case #{case_number}")
                 except discord.HTTPException:
                     case.status = "partial"
+                    self.session.add(AuditLogEntry(
+                        guild_id=guild.id, event_type="moderation_action",
+                        actor_id=actor.id, target_id=target.id,
+                        details={"case_number": case_number, "action": action, "status": case.status},
+                    ))
                     await self.session.commit()
                     raise ModerationError(
                         f"Softban case #{case_number} partially completed: member was banned "
@@ -188,9 +193,19 @@ class ModerationService:
             raise
         except (discord.Forbidden, discord.NotFound, discord.HTTPException) as exc:
             case.status = "failed"
+            self.session.add(AuditLogEntry(
+                guild_id=guild.id, event_type="moderation_action",
+                actor_id=actor.id, target_id=target.id,
+                details={"case_number": case_number, "action": action, "status": case.status},
+            ))
             await self.session.commit()
             raise ModerationError(f"Discord rejected the action; case #{case_number} was marked failed.") from exc
 
+        self.session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="moderation_action",
+            actor_id=actor.id, target_id=target.id,
+            details={"case_number": case_number, "action": action, "status": case.status},
+        ))
         await self.session.commit()
         return case
 
