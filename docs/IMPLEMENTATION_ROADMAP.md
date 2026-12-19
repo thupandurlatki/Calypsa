@@ -194,7 +194,7 @@ Migration `0017_scheduled_jobs` adds the durable scheduler persistence layer.
 - [x] Integrate a supervised worker task into the Discord bot's ready/shutdown lifecycle; stop it before disposing the database engine.
 - [x] Claim bounded batches, commit leases before dispatch, and finalize each job in a separate transaction.
 - [x] Reject unknown job types without importing or executing payload-provided code.
-- [x] Document at-least-once delivery semantics and the possibility of duplicate delivery after a crash between Discord send and database completion.
+- [x] Document bounded retry semantics and the explicit `delivery_unknown` safety state for ambiguous Discord sends.
 - [x] Add worker tests for allowlisted dispatch, unknown job rejection, cross-guild channel binding and message validation.
 - [x] Add prefix and slash commands for schedule create/list/cancel.
 - [x] Require `automation.schedule` to create/list/cancel; grant cross-creator inspection/cancellation only through `automation.manage`.
@@ -202,9 +202,9 @@ Migration `0017_scheduled_jobs` adds the durable scheduler persistence layer.
 - [x] Require explicit timezone-aware ISO-8601 timestamps bounded to 30 seconds–365 days ahead.
 - [x] Validate announcement content length (1–2,000 characters) before enqueue and disable mentions at delivery.
 - [x] Add tests for timestamp parsing, timezone requirement, scheduling bounds, guild-scoped listing and manager cancellation.
-- [ ] Add a delegated scheduling approval workflow for non-admin members.
+- [x] Add delegated scheduling approval workflow with separate request/review permissions, self-approval prevention, audit events and transactional state transitions.
 
-The worker dispatches only registered handlers. Job payloads are validated data, never executable instructions. Scheduled delivery is at-least-once; handlers should be idempotent where possible.
+The worker dispatches only registered handlers. Job payloads are validated data, never executable instructions. Generic handlers retain bounded at-least-once retries; Discord message sends use a durable delivery boundary and stop in `delivery_unknown` rather than risk blind duplicate sends.
 
 
 ### Phase 13 Part 4 — Delegated scheduling approvals
