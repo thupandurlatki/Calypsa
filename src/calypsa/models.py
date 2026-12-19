@@ -465,3 +465,20 @@ class GuildBackup(Base):
     checksum: Mapped[str] = mapped_column(String(64), nullable=False)
     created_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class GuildBackupRestoreRequest(Base):
+    """Short-lived, actor-bound, single-use authorization for a future restore."""
+    __tablename__ = "guild_backup_restore_requests"
+    __table_args__ = (UniqueConstraint("request_id", name="uq_backup_restore_request_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    backup_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    actor_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    backup_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    preview_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
