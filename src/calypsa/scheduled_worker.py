@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-JobHandler = Callable[[int, dict[str, object]], Awaitable[None]]
+JobHandler = Callable[[int, dict[str, object], int], Awaitable[int | None]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +70,7 @@ class ScheduledJobWorker:
             raise ValueError(f"Handler already registered for job type: {job_type}")
         self.handlers[job_type] = handler
 
-    async def _send_message(self, guild_id: int, payload: dict[str, object]) -> None:
+    async def _send_message(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
         channel_id = payload.get("channel_id")
         content = payload.get("content")
         if not isinstance(channel_id, int) or isinstance(channel_id, bool) or channel_id <= 0:
@@ -88,10 +88,14 @@ class ScheduledJobWorker:
         channel_guild = getattr(channel, "guild", None)
         if channel_guild is None or channel_guild.id != guild_id:
             raise SchedulerError("Target channel does not belong to the scheduled server.")
-        await channel.send(
+        message = await channel.send(
             content,
             allowed_mentions=discord.AllowedMentions.none(),
         )
+        message_id = getattr(message, "id", None)
+        if not isinstance(message_id, int) or isinstance(message_id, bool):
+            raise RuntimeError("Discord did not return a message ID after sending.")
+        return message_id
 
     async def _claim(self) -> list[ClaimedJob]:
         async with self.database.session() as session:
@@ -112,14 +116,23 @@ class ScheduledJobWorker:
                 ]
         return claimed
 
-    async def _finish(self, job: ClaimedJob, *, error: Exception | None = None) -> None:
+    async def _finish(
+        self, job: ClaimedJob, *, error: Exception | None = None,
+        delivered_message_id: int | None = None, delivery_unknown: bool = False,
+    ) -> None:
         async with self.database.session() as session:
             async with session.begin():
                 service = SchedulerService(session)
-                if error is None:
+                if delivery_unknown and error is not None:
+                    accepted = await service.mark_delivery_unknown(
+                        job_id=job.id, lease_token=job.lease_token,
+                        error=type(error).__name__,
+                    )
+                elif error is None:
                     accepted = await service.complete(
                         job_id=job.id,
                         lease_token=job.lease_token,
+                        delivered_message_id=delivered_message_id,
                     )
                 else:
                     accepted = await service.fail(
@@ -141,7 +154,16 @@ class ScheduledJobWorker:
             try:
                 if handler is None:
                     raise SchedulerError("No handler is registered for this job type.")
-                await handler(job.guild_id, job.payload)
+                if job.job_type == "send_message":
+                    async with self.database.session() as session:
+                        async with session.begin():
+                            started = await SchedulerService(session).mark_delivery_started(
+                                job_id=job.id, lease_token=job.lease_token,
+                            )
+                    if not started:
+                        log.warning("Scheduled message job %s lost its lease before delivery began.", job.id)
+                        continue
+                delivered_message_id = await handler(job.guild_id, job.payload, job.id)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -150,9 +172,14 @@ class ScheduledJobWorker:
                     job.id,
                     type(exc).__name__,
                 )
-                await self._finish(job, error=exc)
+                ambiguous = (
+                    job.job_type == "send_message"
+                    and not isinstance(exc, SchedulerError)
+                    and not (isinstance(exc, discord.HTTPException) and 400 <= exc.status < 500)
+                )
+                await self._finish(job, error=exc, delivery_unknown=ambiguous)
             else:
-                await self._finish(job)
+                await self._finish(job, delivered_message_id=delivered_message_id)
         return len(jobs)
 
     async def run(self) -> None:
