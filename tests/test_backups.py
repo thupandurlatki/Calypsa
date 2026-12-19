@@ -1,4 +1,6 @@
-import pytest\n\nfrom calypsa.backups import canonical_json, payload_checksum, preview_state_fingerprint
+import pytest
+
+from calypsa.backups import canonical_json, payload_checksum, preview_state_fingerprint
 
 def test_backup_checksum_is_stable_for_key_order():
     left = {"schema_version": 1, "tables": {"a": [{"x": 1, "y": 2}]}}
