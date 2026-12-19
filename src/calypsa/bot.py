@@ -1480,6 +1480,55 @@ async def ping(interaction: discord.Interaction) -> None:
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
 
+@app_commands.command(name="help", description="Show Calypsa commands and how to use them.")
+async def help_command(interaction: discord.Interaction) -> None:
+    """Display the available slash-command groups and common prefix commands."""
+    embed = discord.Embed(
+        title="Calypsa Help",
+        description=(
+            "Use slash commands from the command picker, or use the configured prefix "
+            f"`{interaction.client.settings.command_prefix}` for text commands."
+        ),
+        color=discord.Color.blurple(),
+    )
+    embed.add_field(
+        name="General", value="`/ping` · `/help`", inline=False
+    )
+    embed.add_field(
+        name="Moderation",
+        value="`/warn` · `/timeout` · `/mute` · `/kick` · `/ban` · `/softban` · `/massban` · `/case` · `/modstats`",
+        inline=False,
+    )
+    embed.add_field(
+        name="Channels",
+        value="`/purge` · `/lock` · `/unlock` · `/slowmode` · `/lockdown` · `/panic`",
+        inline=False,
+    )
+    embed.add_field(
+        name="Management",
+        value="`/role` · `/audit` · `/automod` · `/security`",
+        inline=False,
+    )
+    embed.add_field(
+        name="Prefix commands",
+        value=(
+            f"`{interaction.client.settings.command_prefix}help` · "
+            f"`{interaction.client.settings.command_prefix}ping` · "
+            f"`{interaction.client.settings.command_prefix}warn` · "
+            f"`{interaction.client.settings.command_prefix}slowmode` · "
+            f"`{interaction.client.settings.command_prefix}lock` · "
+            f"`{interaction.client.settings.command_prefix}unlock` · "
+            f"`{interaction.client.settings.command_prefix}automod` · "
+            f"`{interaction.client.settings.command_prefix}security` · "
+            f"`{interaction.client.settings.command_prefix}roles` · "
+            f"`{interaction.client.settings.command_prefix}community`"
+        ),
+        inline=False,
+    )
+    embed.set_footer(text="Some commands require specific Calypsa permissions and Discord permissions.")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
 
 audit_group = app_commands.Group(name="audit", description="View and configure persistent server audit logs.")
 
@@ -1891,7 +1940,7 @@ async def automod_incidents_command(
 
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
+    for command in (ping, help_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
