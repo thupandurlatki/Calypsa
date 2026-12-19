@@ -248,3 +248,5 @@ Migration `0015_guild_backups` adds immutable, guild-isolated configuration snap
 
 ### Backup restore authorization groundwork (Phase 12 Part 3)
 Migration `0016_backup_restore_requests` adds short-lived, actor- and guild-bound restore authorization records. The service issues a cryptographically random token, stores only its SHA-256 hash, binds it to the selected backup checksum and exact read-only preview, and atomically consumes it once. Authorization expires after 5 minutes by default (60–900 seconds supported), cannot be replayed, and is invalidated if the backup or preview changes. This is security groundwork only: no restore command is exposed and no configuration is written by this phase. Actual additive restore remains disabled pending transactional restore implementation and integration tests.
+
+Restore authorization is additionally bound to a canonical digest of every current configuration row (not just preview totals), so edits, additions, or deletions between preview and confirmation invalidate the request. Actual restore remains disabled until the additive transaction and foreign-key remapping are complete.
