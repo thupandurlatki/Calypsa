@@ -33,7 +33,7 @@ The prefix interface mirrors the slash-command feature groups:
 - Channels: `purge`, `lock`, `unlock`, `slowmode`, `lockdown`, `panic`
 - RBAC: `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
-- AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents`
+- AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
 - Quarantine: `quarantine setup/release/disable`
 - Security: `security status/raid/nuke/alert/honeypot/allow/incidents`
 
