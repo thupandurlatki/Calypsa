@@ -15,6 +15,7 @@ from calypsa.channel_management import ChannelManagementError, ChannelManagement
 from calypsa.moderation import ModerationError, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
+from calypsa.security_monitor import SecurityError, SecurityService
 
 log = logging.getLogger(__name__)
 
@@ -232,7 +233,7 @@ class PrefixCommands(commands.Cog):
             ("RBAC roles", ["role"]),
             ("Audit logs", ["audit"]),
             ("AutoMod", ["automod"]),
-            ("Quarantine", ["quarantine"]),
+            ("Quarantine", ["quarantine"]),\n            ("Security", ["security"]),
         ]
         embed = discord.Embed(
             title="Calypsa · Prefix Help",
@@ -663,3 +664,198 @@ class PrefixCommands(commands.Cog):
             f"**#{item.id} {item.rule_type}** · <@{item.user_id}> · {item.action} · {discord.utils.format_dt(item.created_at, style='R')}"
             for item in incidents
         ), mention_author=False)
+
+
+    # Security controls: detection and alerts are enabled explicitly per guild.
+    @commands.group(name="security", invoke_without_command=True)
+    async def security_prefix(self, ctx: commands.Context) -> None:
+        await self.security_status_prefix(ctx)
+
+    async def _security_permission(self, ctx):
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            allowed = await self._allowed(session, guild, actor, "security.manage")
+        if not allowed:
+            await ctx.reply("You need the Calypsa permission `security.manage`.", mention_author=False)
+            return None
+        return database, guild, actor
+
+    @security_prefix.command(name="status")
+    async def security_status_prefix(self, ctx: commands.Context) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, _ = auth
+        async with database.session() as session:
+            settings = await SecurityService(session).get_settings(guild.id)
+        if settings is None:
+            await ctx.reply("Security monitoring is not configured. All protections are disabled by default.", mention_author=False)
+            return
+        alert = f"<#{settings.alert_channel_id}>" if settings.alert_channel_id else "Not configured"
+        honeypot = f"<#{settings.honeypot_channel_id}>" if settings.honeypot_channel_id else "Disabled"
+        embed = discord.Embed(title="Calypsa Security Status", color=discord.Color.blurple())
+        embed.add_field(name="Anti-Raid", value=f"{'Enabled' if settings.raid_enabled else 'Disabled'} · {settings.raid_join_threshold} joins / {settings.raid_window_seconds}s", inline=False)
+        embed.add_field(name="Anti-Nuke", value=f"{'Enabled' if settings.anti_nuke_enabled else 'Disabled'} · {settings.nuke_action_threshold} actions / {settings.nuke_window_seconds}s", inline=False)
+        embed.add_field(name="Honeypot", value=honeypot, inline=True)
+        embed.add_field(name="Alert Channel", value=alert, inline=True)
+        embed.set_footer(text="Detections create alerts; anti-nuke does not automatically punish administrators.")
+        await ctx.reply(embed=embed, mention_author=False)
+
+    @security_prefix.command(name="raid")
+    async def security_raid_prefix(
+        self, ctx: commands.Context, mode: str,
+        threshold: int | None = None, window: int | None = None,
+    ) -> None:
+        if mode.lower() not in {"on", "off"}:
+            await ctx.reply("Usage: security raid <on|off> [join_threshold] [window_seconds].", mention_author=False)
+            return
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        try:
+            async with database.session() as session:
+                settings = await SecurityService(session).configure_raid(
+                    guild.id, actor.id, enabled=mode.lower() == "on",
+                    threshold=threshold, window=window,
+                )
+            await ctx.reply(
+                f"Anti-raid {'enabled' if settings.raid_enabled else 'disabled'} · "
+                f"threshold {settings.raid_join_threshold} joins / {settings.raid_window_seconds}s.",
+                mention_author=False,
+            )
+        except SecurityError as exc:
+            await ctx.reply(f"Configuration rejected: {exc}", mention_author=False)
+
+    @security_prefix.command(name="nuke")
+    async def security_nuke_prefix(
+        self, ctx: commands.Context, mode: str,
+        threshold: int | None = None, window: int | None = None,
+    ) -> None:
+        if mode.lower() not in {"on", "off"}:
+            await ctx.reply("Usage: security nuke <on|off> [action_threshold] [window_seconds].", mention_author=False)
+            return
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        try:
+            async with database.session() as session:
+                settings = await SecurityService(session).configure_anti_nuke(
+                    guild.id, actor.id, enabled=mode.lower() == "on",
+                    threshold=threshold, window=window,
+                )
+            await ctx.reply(
+                f"Anti-nuke {'enabled' if settings.anti_nuke_enabled else 'disabled'} · "
+                f"threshold {settings.nuke_action_threshold} actions / {settings.nuke_window_seconds}s.",
+                mention_author=False,
+            )
+        except SecurityError as exc:
+            await ctx.reply(f"Configuration rejected: {exc}", mention_author=False)
+
+    @security_prefix.command(name="alert")
+    async def security_alert_prefix(
+        self, ctx: commands.Context, channel: discord.TextChannel | None = None,
+    ) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if channel is not None and not channel.permissions_for(guild.me).send_messages:
+            await ctx.reply("Calypsa cannot send messages in that channel.", mention_author=False)
+            return
+        async with database.session() as session:
+            await SecurityService(session).set_alert_channel(
+                guild.id, actor.id, channel.id if channel else None
+            )
+        await ctx.reply(
+            f"Security alerts will be sent to {channel.mention}." if channel else "Security alert delivery disabled.",
+            mention_author=False,
+        )
+
+    @security_prefix.command(name="honeypot")
+    async def security_honeypot_prefix(
+        self, ctx: commands.Context, channel: discord.TextChannel | None = None,
+    ) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if channel is not None and not channel.permissions_for(guild.me).manage_messages:
+            await ctx.reply("Calypsa needs Manage Messages in the honeypot channel.", mention_author=False)
+            return
+        async with database.session() as session:
+            await SecurityService(session).set_honeypot_channel(
+                guild.id, actor.id, channel.id if channel else None
+            )
+        await ctx.reply(
+            f"Honeypot channel set to {channel.mention}. Non-allowlisted messages will be deleted."
+            if channel else "Honeypot disabled.",
+            mention_author=False,
+        )
+
+    @security_prefix.group(name="allow", invoke_without_command=True)
+    async def security_allow_prefix(self, ctx: commands.Context) -> None:
+        await ctx.reply(
+            f"Usage: `{ctx.clean_prefix}security allow add <member> [reason]` or "
+            f"`{ctx.clean_prefix}security allow remove <member>`.",
+            mention_author=False,
+        )
+
+    @security_allow_prefix.command(name="add")
+    async def security_allow_add_prefix(
+        self, ctx: commands.Context, target: discord.Member, *, reason: str = "Trusted member",
+    ) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if target.bot or target.id == guild.owner_id:
+            await ctx.reply("Bots and the server owner do not need an allowlist entry.", mention_author=False)
+            return
+        try:
+            async with database.session() as session:
+                await SecurityService(session).add_allowlist(guild.id, target.id, actor.id, reason)
+            await ctx.reply(f"Added {target.mention} to the security allowlist.", mention_author=False)
+        except SecurityError as exc:
+            await ctx.reply(f"Allowlist update rejected: {exc}", mention_author=False)
+
+    @security_allow_prefix.command(name="remove")
+    async def security_allow_remove_prefix(
+        self, ctx: commands.Context, target: discord.Member,
+    ) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, _ = auth
+        async with database.session() as session:
+            removed = await SecurityService(session).remove_allowlist(guild.id, target.id)
+        await ctx.reply(
+            f"Removed {target.mention} from the security allowlist." if removed
+            else "That member was not on the security allowlist.",
+            mention_author=False,
+        )
+
+    @security_prefix.command(name="incidents")
+    async def security_incidents_prefix(
+        self, ctx: commands.Context, limit: int = 10,
+    ) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, _ = auth
+        try:
+            async with database.session() as session:
+                incidents = await SecurityService(session).recent_incidents(guild.id, limit)
+        except SecurityError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        if not incidents:
+            await ctx.reply("No security incidents have been recorded.", mention_author=False)
+            return
+        lines = []
+        for item in incidents:
+            actor = f"<@{item.actor_id}>" if item.actor_id else "System"
+            target = f" · target <@{item.target_id}>" if item.target_id else ""
+            lines.append(f"**#{item.id} {item.event_type}** · {actor}{target} · {discord.utils.format_dt(item.created_at, style='R')}")
+        await ctx.reply("\n".join(lines), mention_author=False)
