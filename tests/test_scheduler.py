@@ -58,11 +58,11 @@ async def test_lease_expiry_allows_recovery_and_old_token_is_rejected(sessions):
             first = (await service.claim_due(now=now, lease_seconds=10))[0]
             old_token = first.lease_token
         async with session.begin():
-            assert await service.complete(job_id=job.id, lease_token=old_token) is False
+            assert await service.complete(job_id=job.id, lease_token=old_token, now=now + timedelta(seconds=11)) is False
             recovered = (await service.claim_due(now=now + timedelta(seconds=11)))[0]
             assert recovered.attempts == 2
             assert recovered.lease_token != old_token
-            assert await service.complete(job_id=job.id, lease_token=recovered.lease_token) is True
+            assert await service.complete(job_id=job.id, lease_token=recovered.lease_token, now=now + timedelta(seconds=11)) is True
         await session.commit()
         stored = await session.get(ScheduledJob, job.id)
         assert stored.status == "succeeded"
