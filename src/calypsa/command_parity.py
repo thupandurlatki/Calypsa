@@ -884,6 +884,32 @@ async def schedule_cancel(
         )
 
 
+@schedule_group.command(name="health", description="Show aggregate scheduler health for this server.")
+async def schedule_health(interaction: discord.Interaction):
+    ctx = await _context(interaction, "automation.manage")
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        summary = await SchedulerService(session).get_health_summary(guild_id=guild.id)
+    counts = summary["status_counts"]
+    lines = [
+        f"Total jobs: {summary['total']}",
+        f"Queued: {counts.get('queued', 0)}",
+        f"Due and waiting: {summary['due_queued']}",
+        f"Running: {counts.get('running', 0)}",
+        f"Expired worker leases: {summary['expired_running']}",
+        f"Pending approval: {counts.get('pending_approval', 0)}",
+        f"Delivery outcome unknown: {summary['delivery_unknown']}",
+        f"Failed: {counts.get('failed', 0)}",
+    ]
+    if summary["due_queued"] or summary["expired_running"] or summary["delivery_unknown"]:
+        lines.append("Attention required: review overdue jobs, worker leases, or unknown deliveries.")
+    else:
+        lines.append("No immediate scheduler warning was detected.")
+    await interaction.response.send_message("**Automation health**\\n" + "\\n".join(lines), ephemeral=True)
+
+
 @schedule_group.command(name="inspect", description="Inspect a scheduled job and its delivery state.")
 @app_commands.describe(job_id="Scheduled job ID")
 async def schedule_inspect(interaction: discord.Interaction, job_id: app_commands.Range[int, 1, 2147483647]):
