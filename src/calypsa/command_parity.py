@@ -908,7 +908,7 @@ async def schedule_inspect(interaction: discord.Interaction, job_id: app_command
     ]
     if job.status == "delivery_unknown":
         lines.append("Inspect the destination channel before resolving this job.")
-    await interaction.response.send_message("\\n".join(lines), ephemeral=True)
+    await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
 
 @schedule_group.command(name="resolve", description="Privileged manual resolution of an unknown delivery.")
