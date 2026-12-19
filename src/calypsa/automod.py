@@ -11,9 +11,10 @@ from urllib.parse import urlsplit
 
 import discord
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AuditLogEntry, AutoModIncident, AutoModRule, GuildAutoModSettings, MemberRoleAssignment
+from calypsa.models import (AuditLogEntry, AutoModActionPolicy, AutoModIncident, AutoModRule, GuildAutoModSettings, GuildCaseCounter, MemberRoleAssignment, ModerationCase)
 from calypsa.rbac import RBACService, Subject
 
 _URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\[\]{}]+")
@@ -197,6 +198,111 @@ class AutoModService:
         )
         return list(result.all())
 
+    ACTION_RULE_TYPES = frozenset({
+        "anti_spam", "invite_link", "anti_link", "keyword", "blocked_domain",
+        "mention_spam", "emoji_spam", "attachment_limit",
+    })
+
+    async def get_action_policy(
+        self, guild_id: int, rule_type: str,
+    ) -> AutoModActionPolicy | None:
+        return await self.session.scalar(select(AutoModActionPolicy).where(
+            AutoModActionPolicy.guild_id == guild_id,
+            AutoModActionPolicy.rule_type == rule_type,
+        ))
+
+    async def list_action_policies(self, guild_id: int) -> list[AutoModActionPolicy]:
+        result = await self.session.scalars(
+            select(AutoModActionPolicy)
+            .where(AutoModActionPolicy.guild_id == guild_id)
+            .order_by(AutoModActionPolicy.rule_type)
+        )
+        return list(result.all())
+
+    async def configure_action_policy(
+        self, guild_id: int, actor_id: int, rule_type: str,
+        action: str, timeout_minutes: int | None = None,
+    ) -> AutoModActionPolicy:
+        if rule_type not in self.ACTION_RULE_TYPES:
+            raise ValueError("Unsupported AutoMod rule type.")
+        if action not in {"delete", "timeout"}:
+            raise ValueError("AutoMod action must be delete or timeout.")
+        if action == "timeout":
+            if timeout_minutes is None or not 1 <= timeout_minutes <= 40320:
+                raise ValueError("Timeout duration must be between 1 and 40,320 minutes.")
+            timeout_seconds = timeout_minutes * 60
+        else:
+            if timeout_minutes is not None:
+                raise ValueError("A timeout duration is only valid for the timeout action.")
+            timeout_seconds = None
+
+        policy = await self.get_action_policy(guild_id, rule_type)
+        if policy is None:
+            policy = AutoModActionPolicy(
+                guild_id=guild_id, rule_type=rule_type, action=action,
+                timeout_seconds=timeout_seconds, updated_by=actor_id,
+            )
+            self.session.add(policy)
+        else:
+            policy.action = action
+            policy.timeout_seconds = timeout_seconds
+            policy.updated_by = actor_id
+        await self.session.commit()
+        return policy
+
+    async def _apply_automod_timeout(
+        self, message: discord.Message, violation: AutoModViolation,
+        timeout_seconds: int,
+    ) -> tuple[str, int | None]:
+        guild = message.guild
+        target = message.author
+        bot_member = guild.me if guild else None
+        if (
+            guild is None or not isinstance(target, discord.Member)
+            or bot_member is None
+            or not bot_member.guild_permissions.moderate_members
+            or bot_member.top_role <= target.top_role
+        ):
+            return "deleted_timeout_skipped", None
+
+        statement = (
+            insert(GuildCaseCounter)
+            .values(guild_id=guild.id, last_case_number=0)
+            .on_conflict_do_nothing(index_elements=[GuildCaseCounter.guild_id])
+        )
+        await self.session.execute(statement)
+        counter = await self.session.scalar(
+            select(GuildCaseCounter).where(
+                GuildCaseCounter.guild_id == guild.id
+            ).with_for_update()
+        )
+        if counter is None:
+            return "deleted_timeout_skipped", None
+        counter.last_case_number += 1
+        case_number = counter.last_case_number
+        duration = discord.utils.utcnow() - discord.utils.utcnow()
+        from datetime import timedelta
+        timeout = timedelta(seconds=timeout_seconds)
+        reason = f"AutoMod {violation.rule_type}: {violation.reason}"[:1000]
+        case = ModerationCase(
+            guild_id=guild.id, case_number=case_number,
+            target_user_id=target.id, moderator_user_id=bot_member.id,
+            action="timeout", reason=reason, status="pending",
+            duration_seconds=timeout_seconds,
+            expires_at=datetime.now(UTC) + timeout,
+        )
+        self.session.add(case)
+        await self.session.commit()
+        try:
+            await target.timeout(timeout, reason=f"AutoMod case #{case_number}: {violation.reason}"[:512])
+            case.status = "completed"
+            result = "deleted_timeout"
+        except (discord.Forbidden, discord.NotFound, discord.HTTPException):
+            case.status = "failed"
+            result = "deleted_timeout_failed"
+        await self.session.commit()
+        return result, case_number
+
     async def inspect_message(
         self, message: discord.Message, *, count_for_spam: bool = True,
         settings: GuildAutoModSettings | None = None,
@@ -278,6 +384,14 @@ class AutoModService:
             action = "delete_failed_missing_permission"
         except discord.HTTPException:
             action = "delete_failed"
+
+        case_number = None
+        policy = await self.get_action_policy(message.guild.id, violation.rule_type)
+        if policy is not None and policy.action == "timeout" and policy.timeout_seconds:
+            action, case_number = await self._apply_automod_timeout(
+                message, violation, policy.timeout_seconds
+            )
+
         self.session.add(AutoModIncident(
             guild_id=message.guild.id,
             user_id=message.author.id,
@@ -289,7 +403,7 @@ class AutoModService:
             details={
                 "rule_id": violation.rule_id,
                 "message_length": len(message.content or ""),
-                "attachment_count": len(message.attachments),
+                "attachment_count": len(message.attachments),\n                "case_number": case_number,
             },
         ))
         self.session.add(AuditLogEntry(
