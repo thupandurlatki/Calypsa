@@ -66,20 +66,20 @@ class ModerationService:
             raise ModerationError("Unsupported moderation action.")
         if actor.guild.id != guild.id or target.guild.id != guild.id:
             raise ModerationError("Actor and target must belong to this guild.")
+        bot_member = guild.me
+        if bot_member is None:
+            raise ModerationError("The bot member is not available in the guild cache.")
         if target.id == actor.id:
             raise ModerationError("You cannot moderate yourself.")
         if target.id == guild.owner_id:
             raise ModerationError("The guild owner cannot be moderated.")
-        if target.id == guild.me.id:
+        if target.id == bot_member.id:
             raise ModerationError("The bot cannot moderate itself.")
         if actor.id != guild.owner_id and actor.top_role <= target.top_role:
             raise ModerationError("Your highest Discord role must be above the target's.")
         if bot_member.top_role <= target.top_role:
             raise ModerationError("The bot's highest Discord role must be above the target's.")
 
-        bot_member = guild.me
-        if bot_member is None:
-            raise ModerationError("The bot member is not available in the guild cache.")
         bot_permissions = bot_member.guild_permissions
         required_discord_permission = {
             "timeout": "moderate_members",
