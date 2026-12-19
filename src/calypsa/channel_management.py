@@ -1,0 +1,142 @@
+"""Permission-checked channel management with reversible permission locks."""
+from __future__ import annotations
+
+import discord
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from calypsa.models import ChannelLockState
+from calypsa.rbac import RBACService, Subject
+
+
+class ChannelManagementError(Exception):
+    """Raised when a channel action is unsafe, unsupported or unauthorized."""
+
+
+class ChannelManagementService:
+    REQUIRED_PERMISSIONS = {
+        "purge": "channels.purge",
+        "lock": "channels.lock",
+        "unlock": "channels.unlock",
+        "slowmode": "channels.slowmode",
+        "lockdown": "channels.lockdown",
+    }
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+        self.rbac = RBACService(session)
+
+    async def _authorize(
+        self, channel: discord.TextChannel, actor: discord.Member, action: str,
+        discord_permission: str,
+    ) -> discord.Member:
+        if action not in self.REQUIRED_PERMISSIONS:
+            raise ChannelManagementError("Unsupported channel action.")
+        if actor.guild.id != channel.guild.id:
+            raise ChannelManagementError("Actor and channel must belong to the same server.")
+        bot_member = channel.guild.me
+        if bot_member is None:
+            raise ChannelManagementError("Bot member is unavailable in this server.")
+        if not getattr(actor.guild_permissions, discord_permission):
+            raise ChannelManagementError(f"You need Discord {discord_permission} permission.")
+        if not getattr(bot_member.guild_permissions, discord_permission):
+            raise ChannelManagementError(f"Bot is missing Discord {discord_permission} permission.")
+        subject = Subject(
+            guild_id=channel.guild.id,
+            user_id=actor.id,
+            is_guild_owner=(actor.id == channel.guild.owner_id),
+        )
+        decision = await self.rbac.check(subject, self.REQUIRED_PERMISSIONS[action])
+        if not decision.allowed:
+            raise ChannelManagementError(
+                f"Missing Calypsa permission: {self.REQUIRED_PERMISSIONS[action]}."
+            )
+        return bot_member
+
+    async def purge(
+        self, channel: discord.TextChannel, actor: discord.Member, amount: int,
+    ) -> int:
+        if not 1 <= amount <= 100:
+            raise ChannelManagementError("Purge amount must be between 1 and 100.")
+        await self._authorize(channel, actor, "purge", "manage_messages")
+        if not channel.permissions_for(channel.guild.me).read_message_history:
+            raise ChannelManagementError("Bot is missing Discord read_message_history permission.")
+        deleted = await channel.purge(
+            limit=amount, reason=f"Requested by {actor} ({actor.id})"
+        )
+        return len(deleted)
+
+    async def lock(self, channel: discord.TextChannel, actor: discord.Member) -> None:
+        await self._authorize(channel, actor, "lock", "manage_channels")
+        existing = await self.session.scalar(
+            select(ChannelLockState).where(
+                ChannelLockState.guild_id == channel.guild.id,
+                ChannelLockState.channel_id == channel.id,
+            )
+        )
+        if existing is not None:
+            raise ChannelManagementError("This channel is already locked by Calypsa.")
+        everyone = channel.guild.default_role
+        original = channel.overwrites_for(everyone)
+        allow, deny = original.pair()
+        state = ChannelLockState(
+            guild_id=channel.guild.id,
+            channel_id=channel.id,
+            original_overwrite={"allow": allow.value, "deny": deny.value},
+            locked_by=actor.id,
+        )
+        self.session.add(state)
+        await self.session.commit()
+        locked = discord.PermissionOverwrite.from_pair(
+            *original.pair()
+        )
+        locked.send_messages = False
+        try:
+            await channel.set_permissions(
+                everyone, overwrite=locked,
+                reason=f"Channel locked by {actor} ({actor.id}) via Calypsa",
+            )
+        except discord.HTTPException as exc:
+            await self.session.delete(state)
+            await self.session.commit()
+            raise ChannelManagementError("Discord rejected the channel lock; no lock state was retained.") from exc
+
+    async def unlock(self, channel: discord.TextChannel, actor: discord.Member) -> None:
+        await self._authorize(channel, actor, "unlock", "manage_channels")
+        state = await self.session.scalar(
+            select(ChannelLockState).where(
+                ChannelLockState.guild_id == channel.guild.id,
+                ChannelLockState.channel_id == channel.id,
+            )
+        )
+        if state is None:
+            raise ChannelManagementError("No saved Calypsa lock state exists for this channel.")
+        values = state.original_overwrite
+        overwrite = discord.PermissionOverwrite.from_pair(
+            discord.Permissions(values["allow"]),
+            discord.Permissions(values["deny"]),
+        )
+        try:
+            await channel.set_permissions(
+                channel.guild.default_role, overwrite=overwrite,
+                reason=f"Channel unlocked by {actor} ({actor.id}) via Calypsa",
+            )
+        except discord.HTTPException as exc:
+            raise ChannelManagementError("Discord rejected the unlock; saved state was preserved.") from exc
+        await self.session.delete(state)
+        await self.session.commit()
+
+    async def slowmode(
+        self, channel: discord.TextChannel, actor: discord.Member, seconds: int,
+    ) -> None:
+        if not 0 <= seconds <= 21600:
+            raise ChannelManagementError("Slowmode must be between 0 and 21600 seconds.")
+        await self._authorize(channel, actor, "slowmode", "manage_channels")
+        try:
+            await channel.edit(
+                slowmode_delay=seconds,
+                reason=f"Slowmode changed by {actor} ({actor.id}) via Calypsa",
+            )
+        except discord.HTTPException as exc:
+            raise ChannelManagementError("Discord rejected the slowmode update.") from exc
+
