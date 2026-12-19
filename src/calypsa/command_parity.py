@@ -1,0 +1,639 @@
+"""Slash-command parity for Calypsa features exposed through prefix commands."""
+from __future__ import annotations
+
+import logging
+from datetime import UTC, datetime, timedelta
+
+import discord
+from discord import app_commands
+from sqlalchemy import select
+
+from calypsa.community import CommunityService
+from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.moderation_blacklist import ModerationBlacklistService
+from calypsa.models import CommunityTicket
+from calypsa.rbac import RBACService, Subject
+from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+from calypsa.security import QuarantineError, QuarantineService
+from calypsa.security_monitor import SecurityError, SecurityService
+
+log = logging.getLogger(__name__)
+
+
+async def _context(interaction: discord.Interaction, permission: str | None = None):
+    guild = interaction.guild
+    actor = interaction.user
+    bot = interaction.client
+    if guild is None or not isinstance(actor, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return None
+    database = getattr(bot, "database", None)
+    if database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return None
+    if permission:
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        async with database.session() as session:
+            allowed = (await RBACService(session).check(subject, permission)).allowed
+        if not allowed:
+            await interaction.response.send_message(f"Missing Calypsa permission: {permission}.", ephemeral=True)
+            return None
+    return bot, database, guild, actor
+
+
+def _role_ok(guild: discord.Guild, role: discord.Role) -> str | None:
+    if role.guild.id != guild.id or role.is_default() or role.managed:
+        return "Choose a normal, unmanaged role from this server."
+    if guild.me is None or role >= guild.me.top_role:
+        return "The role must be below Calypsa's highest role."
+    return None
+
+
+# Quarantine
+quarantine_group = app_commands.Group(name="quarantine", description="Configure account-age screening and release members.")
+
+
+@quarantine_group.command(name="setup", description="Enable account-age screening with a quarantine role.")
+@app_commands.describe(role="Role assigned to newly joined young accounts", minimum_age_days="Account age threshold (1–365 days)")
+async def quarantine_setup(interaction: discord.Interaction, role: discord.Role, minimum_age_days: app_commands.Range[int, 1, 365] = 7):
+    ctx = await _context(interaction, "automod.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            settings = await QuarantineService(session).configure(guild, actor, role, minimum_age_days)
+        await interaction.response.send_message(
+            f"Account-age screening enabled: accounts younger than **{settings.min_account_age_days} days** receive {role.mention}.",
+            ephemeral=True,
+        )
+    except QuarantineError as exc:
+        await interaction.response.send_message(f"Setup denied: {exc}", ephemeral=True)
+
+
+@quarantine_group.command(name="release", description="Release a member from account-age quarantine.")
+async def quarantine_release(interaction: discord.Interaction, member: discord.Member):
+    ctx = await _context(interaction, "automod.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            await QuarantineService(session).release(guild, actor, member)
+        await interaction.response.send_message(f"Released {member.mention} from quarantine.", ephemeral=True)
+    except QuarantineError as exc:
+        await interaction.response.send_message(f"Release denied: {exc}", ephemeral=True)
+
+
+@quarantine_group.command(name="disable", description="Disable account-age screening without releasing existing members.")
+async def quarantine_disable(interaction: discord.Interaction):
+    ctx = await _context(interaction, "automod.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        await QuarantineService(session).disable(guild.id, actor.id)
+    await interaction.response.send_message("Account-age screening disabled. Existing quarantined members remain quarantined.", ephemeral=True)
+
+
+# Security monitoring
+security_group = app_commands.Group(name="security", description="Configure anti-raid, anti-nuke, honeypot and allowlist controls.")
+security_allow_group = app_commands.Group(name="allow", description="Manage trusted security allowlist entries.")
+security_group.add_command(security_allow_group)
+
+
+@security_group.command(name="status", description="Show security monitoring configuration.")
+async def security_status(interaction: discord.Interaction):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        settings = await SecurityService(session).get_settings(guild.id)
+    if settings is None:
+        await interaction.response.send_message("Security monitoring is not configured. All protections are disabled by default.", ephemeral=True)
+        return
+    embed = discord.Embed(title="Calypsa Security Status", color=discord.Color.blurple())
+    embed.add_field(name="Anti-Raid", value=f"{'Enabled' if settings.raid_enabled else 'Disabled'} · {settings.raid_join_threshold} joins / {settings.raid_window_seconds}s", inline=False)
+    embed.add_field(name="Anti-Nuke", value=f"{'Enabled' if settings.anti_nuke_enabled else 'Disabled'} · {settings.nuke_action_threshold} actions / {settings.nuke_window_seconds}s", inline=False)
+    embed.add_field(name="Honeypot", value=f"<#{settings.honeypot_channel_id}>" if settings.honeypot_channel_id else "Disabled")
+    embed.add_field(name="Alert channel", value=f"<#{settings.alert_channel_id}>" if settings.alert_channel_id else "Not configured")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+@security_group.command(name="raid", description="Enable or disable join-burst detection.")
+@app_commands.describe(enabled="Enable anti-raid detection", threshold="Join count threshold", window_seconds="Detection window in seconds")
+async def security_raid(interaction: discord.Interaction, enabled: bool, threshold: app_commands.Range[int, 2, 100] = 8, window_seconds: app_commands.Range[int, 5, 300] = 10):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            settings = await SecurityService(session).configure_raid(guild.id, actor.id, enabled=enabled, threshold=threshold, window=window_seconds)
+        await interaction.response.send_message(f"Anti-raid {'enabled' if settings.raid_enabled else 'disabled'} · {settings.raid_join_threshold} joins / {settings.raid_window_seconds}s.", ephemeral=True)
+    except SecurityError as exc:
+        await interaction.response.send_message(f"Configuration rejected: {exc}", ephemeral=True)
+
+
+@security_group.command(name="nuke", description="Enable or disable anti-nuke audit-log alerts.")
+@app_commands.describe(enabled="Enable anti-nuke detection", threshold="Action threshold", window_seconds="Detection window in seconds")
+async def security_nuke(interaction: discord.Interaction, enabled: bool, threshold: app_commands.Range[int, 2, 50] = 3, window_seconds: app_commands.Range[int, 5, 300] = 10):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            settings = await SecurityService(session).configure_anti_nuke(guild.id, actor.id, enabled=enabled, threshold=threshold, window=window_seconds)
+        await interaction.response.send_message(f"Anti-nuke {'enabled' if settings.anti_nuke_enabled else 'disabled'} · {settings.nuke_action_threshold} actions / {settings.nuke_window_seconds}s.", ephemeral=True)
+    except SecurityError as exc:
+        await interaction.response.send_message(f"Configuration rejected: {exc}", ephemeral=True)
+
+
+@security_group.command(name="alert", description="Set or clear the security alert destination.")
+async def security_alert(interaction: discord.Interaction, channel: discord.TextChannel | None = None):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if channel and not channel.permissions_for(guild.me).send_messages:
+        await interaction.response.send_message("Calypsa cannot send messages in that channel.", ephemeral=True); return
+    async with db.session() as session:
+        await SecurityService(session).set_alert_channel(guild.id, actor.id, channel.id if channel else None)
+    await interaction.response.send_message(f"Security alerts set to {channel.mention}." if channel else "Security alert delivery disabled.", ephemeral=True)
+
+
+@security_group.command(name="honeypot", description="Set or clear the honeypot channel.")
+async def security_honeypot(interaction: discord.Interaction, channel: discord.TextChannel | None = None):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if channel and not channel.permissions_for(guild.me).manage_messages:
+        await interaction.response.send_message("Calypsa needs Manage Messages in that channel.", ephemeral=True); return
+    async with db.session() as session:
+        await SecurityService(session).set_honeypot_channel(guild.id, actor.id, channel.id if channel else None)
+    await interaction.response.send_message(f"Honeypot set to {channel.mention}." if channel else "Honeypot disabled.", ephemeral=True)
+
+
+@security_allow_group.command(name="add", description="Add a member to the security allowlist.")
+async def security_allow_add(interaction: discord.Interaction, member: discord.Member, reason: str = "Trusted member"):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if member.bot or member.id == guild.owner_id:
+        await interaction.response.send_message("Bots and the server owner do not need an allowlist entry.", ephemeral=True); return
+    try:
+        async with db.session() as session:
+            await SecurityService(session).add_allowlist(guild.id, member.id, actor.id, reason)
+        await interaction.response.send_message(f"Added {member.mention} to the security allowlist.", ephemeral=True)
+    except SecurityError as exc:
+        await interaction.response.send_message(f"Allowlist update rejected: {exc}", ephemeral=True)
+
+
+@security_allow_group.command(name="remove", description="Remove a member from the security allowlist.")
+async def security_allow_remove(interaction: discord.Interaction, member: discord.Member):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        removed = await SecurityService(session).remove_allowlist(guild.id, member.id)
+    await interaction.response.send_message("Allowlist entry removed." if removed else "Member was not on the allowlist.", ephemeral=True)
+
+
+@security_group.command(name="incidents", description="View recent security incidents.")
+@app_commands.describe(limit="Number of incidents to show (1–25)")
+async def security_incidents(interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        items = await SecurityService(session).recent_incidents(guild.id, limit)
+    if not items:
+        await interaction.response.send_message("No security incidents have been recorded.", ephemeral=True); return
+    lines = [f"**#{x.id} {x.event_type}** · {f'<@{x.actor_id}>' if x.actor_id else 'System'}" + (f" · target <@{x.target_id}>" if x.target_id else "") for x in items]
+    await interaction.response.send_message("\n".join(lines), ephemeral=True)
+
+
+# Discord role lifecycle
+roles_group = app_commands.Group(name="roles", description="Configure autoroles, reaction roles and temporary roles.")
+roles_reaction_group = app_commands.Group(name="reaction", description="Manage reaction-role mappings.")
+roles_group.add_command(roles_reaction_group)
+
+
+@roles_group.command(name="autorole", description="Set or disable the automatic role for new members.")
+async def roles_autorole(interaction: discord.Interaction, role: discord.Role | None = None):
+    ctx = await _context(interaction, "roles.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    me = guild.me
+    if me is None or not me.guild_permissions.manage_roles:
+        await interaction.response.send_message("Calypsa needs the Manage Roles permission.", ephemeral=True); return
+    if role is None:
+        async with db.session() as session:
+            removed = await RoleLifecycleService(session).clear_autorole(guild.id)
+        await interaction.response.send_message("Autorole disabled." if removed else "No autorole is configured.", ephemeral=True); return
+    error = _role_ok(guild, role)
+    if error:
+        await interaction.response.send_message(error, ephemeral=True); return
+    async with db.session() as session:
+        await RoleLifecycleService(session).set_autorole(guild.id, role.id, actor.id)
+    await interaction.response.send_message(f"New human members will receive {role.mention}.", ephemeral=True)
+
+
+@roles_reaction_group.command(name="add", description="Configure a message reaction that grants a role.")
+async def roles_reaction_add(interaction: discord.Interaction, message_id: str, emoji: str, role: discord.Role):
+    ctx = await _context(interaction, "roles.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if not guild.me or not guild.me.guild_permissions.manage_roles:
+        await interaction.response.send_message("Calypsa needs the Manage Roles permission.", ephemeral=True); return
+    error = _role_ok(guild, role)
+    if error:
+        await interaction.response.send_message(error, ephemeral=True); return
+    try:
+        mid = int(message_id)
+        channel = interaction.channel
+        if not isinstance(channel, discord.TextChannel):
+            raise ValueError("Run this command in the channel containing the target message.")
+        message = await channel.fetch_message(mid)
+        await message.add_reaction(emoji)
+        async with db.session() as session:
+            await RoleLifecycleService(session).add_reaction_role(guild.id, channel.id, mid, emoji, role.id, actor.id)
+        await interaction.response.send_message(f"Reaction {emoji} now grants {role.mention}.", ephemeral=True)
+    except (ValueError, discord.NotFound, discord.Forbidden, discord.HTTPException, RoleLifecycleError) as exc:
+        await interaction.response.send_message(f"Reaction-role setup failed: {exc}", ephemeral=True)
+
+
+@roles_reaction_group.command(name="remove", description="Remove a reaction-role mapping.")
+async def roles_reaction_remove(interaction: discord.Interaction, message_id: str, emoji: str):
+    ctx = await _context(interaction, "roles.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    try:
+        mid = int(message_id)
+        async with db.session() as session:
+            removed = await RoleLifecycleService(session).remove_reaction_role(guild.id, mid, emoji)
+        await interaction.response.send_message("Reaction-role mapping removed." if removed else "Reaction-role mapping not found.", ephemeral=True)
+    except ValueError:
+        await interaction.response.send_message("Message ID must be numeric.", ephemeral=True)
+
+
+@roles_group.command(name="temp", description="Grant a role temporarily (1 minute to 30 days).")
+async def roles_temp(interaction: discord.Interaction, member: discord.Member, role: discord.Role, minutes: app_commands.Range[int, 1, 43200]):
+    ctx = await _context(interaction, "roles.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if member.bot or member.id == guild.owner_id:
+        await interaction.response.send_message("Temporary roles cannot be assigned to bots or the server owner.", ephemeral=True); return
+    error = _role_ok(guild, role)
+    if error:
+        await interaction.response.send_message(error, ephemeral=True); return
+    if actor.id != guild.owner_id and role >= actor.top_role:
+        await interaction.response.send_message("You cannot assign a role equal to or higher than your highest role.", ephemeral=True); return
+    if not guild.me or not guild.me.guild_permissions.manage_roles:
+        await interaction.response.send_message("Calypsa needs the Manage Roles permission.", ephemeral=True); return
+    async with db.session() as session:
+        record = await RoleLifecycleService(session).grant_temporary_role(guild.id, member.id, role.id, actor.id, timedelta(minutes=minutes))
+    try:
+        await member.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
+    except (discord.Forbidden, discord.HTTPException):
+        async with db.session() as session:
+            await RoleLifecycleService(session).delete_temporary_role_record(record.id)
+        await interaction.response.send_message("Discord rejected the role assignment.", ephemeral=True); return
+    await interaction.response.send_message(f"Granted {role.mention} to {member.mention} until {discord.utils.format_dt(record.expires_at, style='R')}.", ephemeral=True)
+
+
+# Community utilities
+community_group = app_commands.Group(name="community", description="Configure community destinations and review suggestions.")
+community_config_group = app_commands.Group(name="config", description="Configure community channel destinations.")
+community_group.add_command(community_config_group)
+
+
+@community_config_group.command(name="suggestions", description="Set the suggestion destination channel.")
+async def community_config_suggestions(interaction: discord.Interaction, channel: discord.TextChannel):
+    ctx = await _context(interaction, "community.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        await CommunityService(session).configure_channel(guild.id, actor.id, suggestions=channel.id)
+    await interaction.response.send_message(f"Suggestion destination set to {channel.mention}.", ephemeral=True)
+
+
+@community_config_group.command(name="reports", description="Set the member-report destination channel.")
+async def community_config_reports(interaction: discord.Interaction, channel: discord.TextChannel):
+    ctx = await _context(interaction, "community.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        await CommunityService(session).configure_channel(guild.id, actor.id, reports=channel.id)
+    await interaction.response.send_message(f"Report destination set to {channel.mention}.", ephemeral=True)
+
+
+@community_group.command(name="review", description="Review a community suggestion.")
+@app_commands.choices(status=[app_commands.Choice(name=x.title(), value=x) for x in ("approved", "rejected", "considering")])
+async def community_review(interaction: discord.Interaction, suggestion_id: int, status: app_commands.Choice[str]):
+    ctx = await _context(interaction, "community.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            item = await CommunityService(session).review_suggestion(guild.id, suggestion_id, actor.id, status.value)
+    except ValueError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True); return
+    if item is None:
+        await interaction.response.send_message("Suggestion not found.", ephemeral=True); return
+    channel = guild.get_channel(item.channel_id)
+    if isinstance(channel, discord.TextChannel):
+        try:
+            message = await channel.fetch_message(item.message_id)
+            embed = message.embeds[0] if message.embeds else discord.Embed(title=f"Suggestion #{item.id}", description=item.content)
+            embed.color = {"approved": discord.Color.green(), "rejected": discord.Color.red(), "considering": discord.Color.gold()}[status.value]
+            embed.set_footer(text=f"Status: {status.value.title()} · Reviewed by {actor}")
+            await message.edit(embed=embed)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            log.warning("Could not update suggestion message %s.", item.message_id)
+    await interaction.response.send_message(f"Suggestion **#{item.id}** marked **{status.value}**.", ephemeral=True)
+
+
+@app_commands.command(name="suggest", description="Submit a community suggestion.")
+async def suggest_command(interaction: discord.Interaction, content: str):
+    ctx = await _context(interaction, "community.suggest")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        settings = await CommunityService(session).settings(guild.id)
+    channel = guild.get_channel(settings.suggestion_channel_id) if settings and settings.suggestion_channel_id else None
+    if not isinstance(channel, discord.TextChannel):
+        await interaction.response.send_message("Suggestions are not configured for this server yet.", ephemeral=True); return
+    embed = discord.Embed(title="New Community Suggestion", description=discord.utils.escape_mentions(content[:1500]), color=discord.Color.blurple())
+    embed.add_field(name="Submitted by", value=f"{actor.mention} ({actor.id})")
+    embed.set_footer(text="Pending review")
+    try:
+        posted = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        async with db.session() as session:
+            item = await CommunityService(session).create_suggestion(guild.id, actor.id, channel.id, posted.id, content)
+        embed.set_footer(text=f"Suggestion #{item.id} · Pending review")
+        await posted.edit(embed=embed)
+        await interaction.response.send_message(f"Suggestion **#{item.id}** submitted for staff review.", ephemeral=True)
+    except Exception:
+        log.exception("Could not submit community suggestion in guild %s.", guild.id)
+        await interaction.response.send_message("The suggestion could not be submitted. Please try again later.", ephemeral=True)
+
+
+@app_commands.command(name="report", description="Submit a report about a server member.")
+async def report_command(interaction: discord.Interaction, member: discord.Member, reason: str):
+    ctx = await _context(interaction, "community.report")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if member.bot or member.id == actor.id:
+        await interaction.response.send_message("You cannot report yourself or a bot account.", ephemeral=True); return
+    async with db.session() as session:
+        settings = await CommunityService(session).settings(guild.id)
+    channel = guild.get_channel(settings.report_channel_id) if settings and settings.report_channel_id else None
+    if not isinstance(channel, discord.TextChannel):
+        await interaction.response.send_message("Member reports are not configured for this server yet.", ephemeral=True); return
+    embed = discord.Embed(title="Member Report", description=discord.utils.escape_mentions(reason[:1000]), color=discord.Color.orange())
+    embed.add_field(name="Reporter", value=f"{actor.mention} ({actor.id})")
+    embed.add_field(name="Reported member", value=f"{member.mention} ({member.id})")
+    embed.add_field(name="Source channel", value=interaction.channel.mention if interaction.channel else "Unknown")
+    try:
+        posted = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        async with db.session() as session:
+            item = await CommunityService(session).create_report(guild.id, actor.id, member.id, channel.id, posted.id, reason)
+        embed.set_footer(text=f"Report #{item.id} · Open")
+        await posted.edit(embed=embed)
+        await interaction.response.send_message(f"Your report **#{item.id}** was sent to the staff team.", ephemeral=True)
+    except Exception:
+        log.exception("Could not submit member report in guild %s.", guild.id)
+        await interaction.response.send_message("The report could not be submitted. Please try again later.", ephemeral=True)
+
+
+@app_commands.command(name="poll", description="Create a reaction poll with 2–10 options.")
+@app_commands.describe(duration_minutes="Poll duration (1–10,080 minutes)", question="Poll question", options="Options separated by | (2–10)")
+async def poll_command(interaction: discord.Interaction, duration_minutes: app_commands.Range[int, 1, 10080], question: str, options: str):
+    ctx = await _context(interaction, "community.poll")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    choices = [x.strip() for x in options.split("|") if x.strip()]
+    if not 2 <= len(choices) <= 10 or len(question) > 250 or any(len(x) > 80 for x in choices):
+        await interaction.response.send_message("Provide 2–10 options (each 1–80 characters); the question must be at most 250 characters.", ephemeral=True); return
+    labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+    ends = datetime.now(UTC) + timedelta(minutes=duration_minutes)
+    embed = discord.Embed(title=question, description="\n".join(f"{labels[i]} {discord.utils.escape_markdown(x)}" for i, x in enumerate(choices)), color=discord.Color.blurple(), timestamp=ends)
+    embed.set_footer(text=f"Poll by {actor} · Ends")
+    try:
+        message = await interaction.channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        for emoji in labels[:len(choices)]: await message.add_reaction(emoji)
+        async with db.session() as session:
+            item = await CommunityService(session).create_poll(guild.id, interaction.channel_id, message.id, actor.id, question, choices, timedelta(minutes=duration_minutes))
+        await interaction.response.send_message(f"Poll **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.", ephemeral=True)
+    except Exception:
+        log.exception("Could not create poll in guild %s.", guild.id)
+        await interaction.response.send_message("The poll could not be created. Please try again later.", ephemeral=True)
+
+
+@app_commands.command(name="poll-results", description="View the current results of a poll.")
+async def poll_results_command(interaction: discord.Interaction, poll_id: int):
+    ctx = await _context(interaction)
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        item = await CommunityService(session).poll(guild.id, poll_id)
+    if item is None:
+        await interaction.response.send_message("Poll not found.", ephemeral=True); return
+    channel = guild.get_channel(item.channel_id)
+    if not isinstance(channel, discord.TextChannel):
+        await interaction.response.send_message("The poll channel is unavailable.", ephemeral=True); return
+    try:
+        message = await channel.fetch_message(item.message_id)
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+        await interaction.response.send_message("The poll message is unavailable.", ephemeral=True); return
+    labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+    counts = {str(r.emoji): max(0, r.count - 1) for r in message.reactions}
+    lines = [f"{labels[i]} **{option}** — {counts.get(labels[i], 0)} vote(s)" for i, option in enumerate(item.options)]
+    state = "Ended" if item.ends_at <= datetime.now(UTC) else "Open"
+    await interaction.response.send_message(f"**Poll #{item.id} · {state}**\n" + "\n".join(lines), ephemeral=True)
+
+
+@app_commands.command(name="afk", description="Set your AFK status.")
+async def afk_command(interaction: discord.Interaction, reason: str = "AFK"):
+    ctx = await _context(interaction)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        item = await CommunityService(session).set_afk(guild.id, actor.id, reason)
+    await interaction.response.send_message(f"You are now AFK: **{discord.utils.escape_markdown(item.reason)}**", ephemeral=True)
+
+
+# Giveaways and tickets
+giveaway_group = app_commands.Group(name="giveaway", description="Create giveaways and reroll winners.")
+ticket_group = app_commands.Group(name="ticket", description="Configure and manage private support tickets.")
+
+
+@giveaway_group.command(name="start", description="Start a reaction-based giveaway.")
+async def giveaway_start(interaction: discord.Interaction, minutes: app_commands.Range[int, 1, 43200], winners: app_commands.Range[int, 1, 10], prize: str):
+    ctx = await _context(interaction, "community.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if not prize.strip() or len(prize) > 200:
+        await interaction.response.send_message("Prize must contain 1–200 characters.", ephemeral=True); return
+    ends = datetime.now(UTC) + timedelta(minutes=minutes)
+    embed = discord.Embed(title="🎉 Giveaway", description=f"**Prize:** {discord.utils.escape_markdown(prize)}\nReact with 🎉 to enter!\n**Winners:** {winners}", color=discord.Color.gold(), timestamp=ends)
+    embed.set_footer(text=f"Hosted by {actor} · Ends")
+    try:
+        message = await interaction.channel.send(embed=embed)
+        await message.add_reaction("🎉")
+        async with db.session() as session:
+            item = await CommunityWorkflowService(session).create_giveaway(guild.id, interaction.channel_id, message.id, actor.id, prize, winners, timedelta(minutes=minutes))
+        await interaction.response.send_message(f"Giveaway **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.", ephemeral=True)
+    except Exception:
+        log.exception("Giveaway creation failed in guild %s.", guild.id)
+        await interaction.response.send_message("The giveaway could not be created. Please try again.", ephemeral=True)
+
+
+@giveaway_group.command(name="reroll", description="Draw new winners, excluding all previous winners.")
+async def giveaway_reroll(interaction: discord.Interaction, giveaway_id: int):
+    ctx = await _context(interaction, "community.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        service = CommunityWorkflowService(session)
+        item = await service.giveaway(guild.id, giveaway_id)
+        if item is None or item.ended_at is None:
+            await interaction.response.send_message("Completed giveaway not found.", ephemeral=True); return
+        winners = await service.draw(item, reroll=True)
+    if not winners:
+        await interaction.response.send_message("No eligible entrants remain for a reroll.", ephemeral=True); return
+    await interaction.response.send_message("🎉 New winner(s): " + ", ".join(f"<@{uid}>" for uid in winners), allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False))
+
+
+@ticket_group.command(name="setup", description="Configure ticket category, staff role and optional transcript channel.")
+async def ticket_setup(interaction: discord.Interaction, category: discord.CategoryChannel, staff_role: discord.Role, transcript_channel: discord.TextChannel | None = None):
+    ctx = await _context(interaction, "community.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if staff_role.is_default() or staff_role.managed:
+        await interaction.response.send_message("Choose a normal, unmanaged staff role.", ephemeral=True); return
+    async with db.session() as session:
+        await CommunityWorkflowService(session).configure_tickets(guild.id, actor.id, category.id, staff_role.id, transcript_channel.id if transcript_channel else None)
+    await interaction.response.send_message("Ticket settings saved.", ephemeral=True)
+
+
+@ticket_group.command(name="open", description="Open a private support ticket.")
+async def ticket_open(interaction: discord.Interaction, reason: str = "No details provided"):
+    ctx = await _context(interaction)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        service = CommunityWorkflowService(session)
+        settings = await service.ticket_settings(guild.id)
+        existing = await session.scalar(select(CommunityTicket).where(CommunityTicket.guild_id == guild.id, CommunityTicket.opener_id == actor.id, CommunityTicket.status == "open"))
+    if settings is None or settings.category_id is None or settings.staff_role_id is None:
+        await interaction.response.send_message("Tickets are not configured. Ask an administrator to run ticket setup.", ephemeral=True); return
+    if existing is not None:
+        await interaction.response.send_message(f"You already have an open ticket: <#{existing.channel_id}>.", ephemeral=True); return
+    category = guild.get_channel(settings.category_id)
+    staff_role = guild.get_role(settings.staff_role_id)
+    if not isinstance(category, discord.CategoryChannel) or staff_role is None:
+        await interaction.response.send_message("Ticket configuration is invalid. Contact an administrator.", ephemeral=True); return
+    overwrites = {
+        guild.default_role: discord.PermissionOverwrite(view_channel=False),
+        actor: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, attach_files=True, embed_links=True),
+        staff_role: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, manage_messages=True),
+    }
+    if guild.me:
+        overwrites[guild.me] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, manage_channels=True)
+    try:
+        channel = await guild.create_text_channel(name=f"ticket-{actor.name[:30]}".lower().replace(" ", "-"), category=category, overwrites=overwrites, topic=f"Calypsa ticket for user {actor.id}; reason: {reason[:300]}", reason=f"Ticket opened by {actor.id}")
+        async with db.session() as session:
+            item = await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
+        await channel.send(f"{actor.mention} {staff_role.mention} — your ticket is open.\n**Reason:** {discord.utils.escape_mentions(reason[:500])}", allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False))
+        await interaction.response.send_message(f"Your ticket has been created: {channel.mention}.", ephemeral=True)
+    except Exception:
+        log.exception("Ticket creation failed in guild %s.", guild.id)
+        await interaction.response.send_message("The ticket could not be created. Please try again later.", ephemeral=True)
+
+
+@ticket_group.command(name="close", description="Close the current ticket and save its transcript.")
+async def ticket_close(interaction: discord.Interaction):
+    ctx = await _context(interaction)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    if not isinstance(interaction.channel, discord.TextChannel):
+        await interaction.response.send_message("Use this command inside a ticket channel.", ephemeral=True); return
+    async with db.session() as session:
+        service = CommunityWorkflowService(session)
+        item = await service.ticket(interaction.channel.id)
+        settings = await service.ticket_settings(guild.id)
+    if item is None:
+        await interaction.response.send_message("This channel is not an open Calypsa ticket.", ephemeral=True); return
+    staff_role = guild.get_role(settings.staff_role_id) if settings and settings.staff_role_id else None
+    if actor.id != item.opener_id and (staff_role is None or staff_role not in actor.roles) and actor.id != guild.owner_id:
+        await interaction.response.send_message("Only the ticket opener or configured staff can close this ticket.", ephemeral=True); return
+    await interaction.response.defer(ephemeral=True)
+    messages = [m async for m in interaction.channel.history(limit=200, oldest_first=True)]
+    transcript = "\n".join(f"[{m.created_at.isoformat()}] {m.author} ({m.author.id}): {discord.utils.escape_mentions(m.content)[:1500]}" for m in messages)
+    async with db.session() as session:
+        item = await CommunityWorkflowService(session).ticket(interaction.channel.id)
+        if item is not None:
+            await CommunityWorkflowService(session).close_ticket(item, actor.id, transcript)
+    if settings and settings.transcript_channel_id:
+        dest = guild.get_channel(settings.transcript_channel_id)
+        if isinstance(dest, discord.TextChannel):
+            excerpt = (transcript[:1800] or "No messages recorded.").replace("```", "''")
+            await dest.send(f"**Ticket transcript · #{item.id}**\n```text\n{excerpt}\n```")
+    await interaction.followup.send("Ticket closed. This channel will be removed in 10 seconds.", ephemeral=True)
+    await interaction.channel.delete(delay=10)
+
+
+# Server blacklist
+blacklist_group = app_commands.Group(name="blacklist", description="Manage the server-level automatic ban blacklist.")
+
+
+@blacklist_group.command(name="add", description="Add a user to the server blacklist.")
+async def blacklist_add(interaction: discord.Interaction, user: discord.User, reason: str):
+    ctx = await _context(interaction, "moderation.blacklist.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        await ModerationBlacklistService(session).add(guild.id, user.id, reason, actor.id)
+    member = guild.get_member(user.id)
+    if member is not None:
+        me = guild.me
+        if member.id == guild.owner_id or (actor.id != guild.owner_id and actor.top_role <= member.top_role):
+            await interaction.response.send_message("Blacklist entry saved, but the current member cannot be banned due to role hierarchy.", ephemeral=True); return
+        if me is None or not me.guild_permissions.ban_members or me.top_role <= member.top_role:
+            await interaction.response.send_message("Blacklist entry saved, but Calypsa cannot ban this member. The entry will apply if they rejoin.", ephemeral=True); return
+        try:
+            await guild.ban(member, reason=f"Calypsa blacklist: {reason[:400]}")
+        except discord.HTTPException:
+            log.exception("Immediate blacklist ban failed for user %s in guild %s.", user.id, guild.id)
+            await interaction.response.send_message("Blacklist entry saved, but Discord rejected the immediate ban.", ephemeral=True); return
+    await interaction.response.send_message(f"Added {user} ({user.id}) to the server blacklist.", ephemeral=True)
+
+
+@blacklist_group.command(name="remove", description="Remove a user from the server blacklist.")
+async def blacklist_remove(interaction: discord.Interaction, user_id: str):
+    ctx = await _context(interaction, "moderation.blacklist.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try: uid = int(user_id)
+    except ValueError:
+        await interaction.response.send_message("User ID must be numeric.", ephemeral=True); return
+    async with db.session() as session:
+        removed = await ModerationBlacklistService(session).remove(guild.id, uid, actor.id)
+    await interaction.response.send_message("Blacklist entry removed." if removed else "Blacklist entry not found. Removing an entry does not unban the user.", ephemeral=True)
+
+
+@blacklist_group.command(name="list", description="List recent server blacklist entries.")
+async def blacklist_list(interaction: discord.Interaction):
+    ctx = await _context(interaction, "moderation.blacklist.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        entries = await ModerationBlacklistService(session).list(guild.id, 20)
+    if not entries:
+        await interaction.response.send_message("The server blacklist is empty.", ephemeral=True); return
+    await interaction.response.send_message("\n".join(f"**{x.user_id}** — {discord.utils.escape_markdown(x.reason[:120])}" for x in entries), ephemeral=True)
+
+
+def register_parity_commands(tree: app_commands.CommandTree) -> None:
+    """Register slash counterparts for all prefix-only feature families."""
+    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group):
+        tree.add_command(group)
+    for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command):
+        tree.add_command(command)
