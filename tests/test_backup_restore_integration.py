@@ -101,10 +101,10 @@ async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
                     AuditLogEntry.event_type == "backup_restore_completed",
                 )
             ) is not None
+        async with sessions() as replay_session:
             with pytest.raises(BackupError, match="invalid, expired, already used"):
-                async with session.begin():
-                    await BackupService(session).restore_additive(
-                        7001, 9001, request_id, token
-                    )
+                await BackupService(replay_session).restore_additive(
+                    7001, 9001, request_id, token
+                )
     finally:
         await engine.dispose()
