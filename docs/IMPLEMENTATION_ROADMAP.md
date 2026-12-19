@@ -37,7 +37,8 @@ kick, ban, softban and case history are implemented. Mute-role workflows,
 massban approval safeguards, staff statistics, integration tests, and live
 database migration verification remain outstanding.
 
-The moderation service currently supports warn, timeout, kick, ban and softban.
+The moderation service currently supports warn, timeout/mute, kick, ban and softban,
+plus staff statistics grouped by moderator and action.
 It checks Calypsa RBAC, Discord actor/bot permissions, Discord role hierarchy,
 target exemptions, and writes pending/completed/failed case states. Case number
 allocation uses a PostgreSQL row lock and upsert.
