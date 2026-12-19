@@ -131,25 +131,32 @@ class BackupService:
             primary_keys = [column.name for column in model.__table__.primary_key.columns]
             if not primary_keys:
                 raise BackupError(f"Cannot safely preview {model.__tablename__}: no primary key.")
-            current_by_key = {
-                tuple(getattr(row, key) for key in primary_keys): {
-                    column.name: _json_value(getattr(row, column.name))
-                    for column in model.__table__.columns
-                }
+            columns = {column.name for column in model.__table__.columns}
+            unique_keys: list[tuple[str, ...]] = [tuple(primary_keys)]
+            for constraint in model.__table__.constraints:
+                if getattr(constraint, "unique", False):
+                    names = tuple(column.name for column in constraint.columns)
+                    if names and names not in unique_keys:
+                        unique_keys.append(names)
+            current_records = [
+                {column.name: _json_value(getattr(row, column.name)) for column in model.__table__.columns}
                 for row in current_rows
-            }
+            ]
             counts = {"would_add": 0, "unchanged": 0, "conflict": 0}
             for saved in item.payload["tables"][model.__tablename__]:
-                if any(key not in saved for key in primary_keys):
-                    raise BackupError(f"Backup row in {model.__tablename__} is missing a primary key.")
+                if set(saved) != columns:
+                    raise BackupError(f"Backup row in {model.__tablename__} has an invalid column manifest.")
                 key = tuple(saved[name] for name in primary_keys)
-                existing = current_by_key.get(key)
-                if existing is None:
+                matches = [
+                    current for current in current_records
+                    if any(all(current.get(name) == saved.get(name) for name in unique_key) for unique_key in unique_keys)
+                ]
+                if not matches:
                     counts["would_add"] += 1
-                elif existing == saved:
+                elif any(current == saved for current in matches):
                     counts["unchanged"] += 1
                 else:
-                    # Existing records are never overwritten by the safe restore policy.
+                    # Existing PK or unique-key collisions are never overwritten.
                     counts["conflict"] += 1
             summary[model.__tablename__] = counts
         return item, summary
