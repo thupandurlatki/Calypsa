@@ -1324,6 +1324,7 @@ async def automod_enable_command(interaction: discord.Interaction) -> None:
         return
     async with client.database.session() as session:
         await AutoModService(session).set_enabled(interaction.guild.id, actor.id, True)
+    client._automod_enabled_cache.pop(interaction.guild.id, None)
     await interaction.followup.send(
         "AutoMod enabled. Current checks use conservative defaults; review them with /automod status.",
         ephemeral=True,
@@ -1343,6 +1344,7 @@ async def automod_disable_command(interaction: discord.Interaction) -> None:
         return
     async with client.database.session() as session:
         await AutoModService(session).set_enabled(interaction.guild.id, actor.id, False)
+    client._automod_enabled_cache.pop(interaction.guild.id, None)
     await interaction.followup.send(
         "AutoMod disabled. Existing rules and incident history were retained.",
         ephemeral=True,
