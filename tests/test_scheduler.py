@@ -159,3 +159,26 @@ async def test_failure_diagnostics_redact_common_credentials(sessions):
         assert "super-secret" not in stored.last_error
         assert "github_pat_" not in stored.last_error
         assert "[REDACTED]" in stored.last_error
+
+
+
+@pytest.mark.asyncio
+async def test_expired_lease_at_attempt_limit_becomes_terminal_failure(sessions):
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={},
+            run_at=now, max_attempts=1,
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = (await service.claim_due(now=now, lease_seconds=10))[0]
+            assert claimed.attempts == 1
+        async with session.begin():
+            assert await service.claim_due(now=now + timedelta(seconds=11)) == []
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "failed"
+        assert stored.lease_token is None
+        assert stored.lease_expires_at is None
+        assert "maximum attempts" in stored.last_error
