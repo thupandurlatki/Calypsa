@@ -5,9 +5,12 @@ import logging
 from datetime import timedelta
 
 import discord
+from sqlalchemy import select
 from discord.ext import commands
 
 from calypsa.automod import AutoModService
+from calypsa.audit_logging import AuditLogService
+from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService
 from calypsa.rbac import RBACService, Subject
@@ -197,3 +200,463 @@ class PrefixCommands(commands.Cog):
         except QuarantineError as exc:
             await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
+
+
+    # ---- Help and remaining slash-command equivalents -----------------
+
+    @commands.command(name="help", aliases=["commands", "h"])
+    async def help_prefix(self, ctx: commands.Context, *, query: str | None = None) -> None:
+        """Show all available prefix commands or explain one command/group."""
+        prefix = ctx.clean_prefix
+        if query:
+            command = self.bot.get_command(query.strip().lower())
+            if command is None:
+                await ctx.reply(f"Không tìm thấy lệnh `{query}`. Dùng `{prefix}help` để xem danh sách.", mention_author=False)
+                return
+            signature = f"{prefix}{command.qualified_name} {command.signature}".rstrip()
+            embed = discord.Embed(title=signature, description=command.help or command.brief or "Không có mô tả.", color=discord.Color.blurple())
+            if command.aliases:
+                embed.add_field(name="Aliases", value=", ".join(f"`{item}`" for item in command.aliases), inline=False)
+            if isinstance(command, commands.Group) and command.commands:
+                embed.add_field(name="Subcommands", value=", ".join(f"`{prefix}{item.qualified_name}`" for item in command.commands), inline=False)
+            await ctx.reply(embed=embed, mention_author=False)
+            return
+
+        sections = [
+            ("General", ["ping", "help"]),
+            ("Moderation", ["warn", "timeout", "kick", "ban", "softban", "massban", "case", "modstats"]),
+            ("Channel management", ["purge", "lock", "unlock", "slowmode", "lockdown", "panic"]),
+            ("RBAC roles", ["role"]),
+            ("Audit logs", ["audit"]),
+            ("AutoMod", ["automod"]),
+            ("Quarantine", ["quarantine"]),
+        ]
+        embed = discord.Embed(
+            title="Calypsa · Prefix Help",
+            description=f"Prefix hiện tại: `{prefix}`\nDùng `{prefix}help <command>` để xem cách dùng chi tiết.",
+            color=discord.Color.blurple(),
+        )
+        for title, names in sections:
+            lines = []
+            for name in names:
+                command = self.bot.get_command(name)
+                if command is not None:
+                    brief = command.brief or command.help or ""
+                    lines.append(f"`{prefix}{name}`" + (f" — {brief}" if brief else ""))
+            if lines:
+                embed.add_field(name=title, value="\n".join(lines), inline=False)
+        embed.set_footer(text="Commands are permission-checked. Some actions require explicit confirmation.")
+        await ctx.reply(embed=embed, mention_author=False)
+
+    @commands.command(name="softban")
+    async def softban_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str) -> None:
+        await self._moderate(ctx, target, "softban", reason)
+
+    @commands.command(name="case")
+    async def case_prefix(self, ctx: commands.Context, case_number: int | None = None) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.case.view"):
+                await ctx.reply("Missing Calypsa permission: moderation.case.view.", mention_author=False)
+                return
+            service = ModerationService(session)
+            cases = await service.get_cases(guild.id, limit=25)
+        if case_number is not None:
+            case = next((item for item in cases if item.case_number == case_number), None)
+            if case is None:
+                await ctx.reply(f"Không tìm thấy case #{case_number} trong 25 case gần nhất.", mention_author=False)
+                return
+            await ctx.reply(
+                f"**Case #{case.case_number}** · {case.action} · **{case.status}**\n"
+                f"Target: <@{case.target_user_id}> · Moderator: <@{case.moderator_user_id}>\n"
+                f"Reason: {discord.utils.escape_mentions(case.reason)}",
+                mention_author=False,
+            )
+            return
+        if not cases:
+            await ctx.reply("Chưa có moderation case nào.", mention_author=False)
+            return
+        lines = [f"**#{item.case_number}** · {item.action} · {item.status} · <@{item.target_user_id}>" for item in cases]
+        await ctx.reply("\n".join(lines), mention_author=False)
+
+    @commands.command(name="modstats")
+    async def modstats_prefix(self, ctx: commands.Context, moderator: discord.Member | None = None) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.case.view"):
+                await ctx.reply("Missing Calypsa permission: moderation.case.view.", mention_author=False)
+                return
+            stats = await ModerationService(session).get_staff_stats(
+                guild.id, moderator_user_id=moderator.id if moderator else None
+            )
+        if not stats:
+            await ctx.reply("Không có moderation action đã hoàn thành.", mention_author=False)
+            return
+        lines = [
+            f"<@{user_id}> · **{action}**: {count} · gần nhất {discord.utils.format_dt(latest, style='R')}"
+            for user_id, action, count, latest in stats[:20]
+        ]
+        await ctx.reply("**Moderation statistics**\n" + "\n".join(lines), mention_author=False)
+
+    @commands.command(name="massban")
+    async def massban_prefix(self, ctx: commands.Context, member_ids: str, confirmation: str, *, reason: str) -> None:
+        """Usage: massban ID,ID CONFIRM reason — maximum five members."""
+        database, guild, actor = self._database(ctx)
+        ids_raw = [value.strip() for value in member_ids.split(",") if value.strip()]
+        if confirmation.upper() != "CONFIRM":
+            await ctx.reply("Lệnh này cần xác nhận rõ ràng. Dùng: `massban ID,ID CONFIRM lý do`.", mention_author=False)
+            return
+        if not ids_raw or len(ids_raw) > 5 or any(not value.isdecimal() for value in ids_raw):
+            await ctx.reply("Cung cấp 1–5 member ID dạng số, phân cách bằng dấu phẩy.", mention_author=False)
+            return
+        ids = [int(value) for value in ids_raw]
+        if len(set(ids)) != len(ids):
+            await ctx.reply("Không được nhập ID trùng lặp.", mention_author=False)
+            return
+        if not reason.strip() or len(reason) > 1000:
+            await ctx.reply("Reason phải có 1–1000 ký tự.", mention_author=False)
+            return
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.massban"):
+                await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
+                return
+        targets = []
+        for user_id in ids:
+            target = guild.get_member(user_id)
+            if target is None:
+                try:
+                    target = await guild.fetch_member(user_id)
+                except discord.NotFound:
+                    await ctx.reply(f"Member ID {user_id} không có trong server.", mention_author=False)
+                    return
+            targets.append(target)
+        await ctx.reply(
+            f"Đã xác nhận massban {len(targets)} thành viên bởi {actor.mention}. Đang thực hiện…",
+            mention_author=False,
+        )
+        results = []
+        for target in targets:
+            try:
+                async with database.session() as session:
+                    case = await ModerationService(session).execute(guild, actor, target, "ban", reason)
+                results.append(f"OK · {target.mention} · Case #{case.case_number}")
+            except ModerationError as exc:
+                results.append(f"Skipped · {target.mention} · {exc}")
+            except Exception:
+                log.exception("Prefix massban failed for target %s", target.id)
+                results.append(f"Error · {target.mention} · internal error")
+        for start in range(0, len(results), 10):
+            await ctx.send("**Massban results**\n" + "\n".join(results[start:start + 10]))
+
+    @commands.command(name="slowmode")
+    async def slowmode_prefix(self, ctx: commands.Context, seconds: int) -> None:
+        database, _, actor = self._database(ctx)
+        if not isinstance(ctx.channel, discord.TextChannel):
+            return
+        try:
+            async with database.session() as session:
+                await ChannelManagementService(session).slowmode(ctx.channel, actor, seconds)
+            await ctx.reply(f"Slowmode set to **{seconds}s**.", mention_author=False)
+        except ChannelManagementError as exc:
+            await ctx.reply(f"Action denied: {exc}", mention_author=False)
+
+    @commands.command(name="lockdown")
+    async def lockdown_prefix(self, ctx: commands.Context, confirmation: str) -> None:
+        await self._lockdown(ctx, confirmation)
+
+    @commands.command(name="panic")
+    async def panic_prefix(self, ctx: commands.Context, confirmation: str) -> None:
+        await self._lockdown(ctx, confirmation)
+
+    async def _lockdown(self, ctx: commands.Context, confirmation: str) -> None:
+        database, guild, actor = self._database(ctx)
+        if confirmation.upper() != "CONFIRM":
+            await ctx.reply("Để xác nhận khóa server, dùng `lockdown CONFIRM` (tối đa 25 kênh).", mention_author=False)
+            return
+        channels = [channel for channel in guild.text_channels if channel.id != ctx.channel.id]
+        if not channels:
+            await ctx.reply("Không có kênh phù hợp để lockdown.", mention_author=False)
+            return
+        if len(channels) > 25:
+            await ctx.reply(f"Server có {len(channels)} text channels; giới hạn là 25. Hãy dùng lệnh trong server nhỏ hơn hoặc chọn lockdown theo category bằng slash command.", mention_author=False)
+            return
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        async with database.session() as session:
+            rbac = RBACService(session)
+            if not (await rbac.check(subject, "channels.lockdown")).allowed or not (await rbac.check(subject, "channels.lock")).allowed:
+                await ctx.reply("Missing Calypsa permission: channels.lockdown / channels.lock.", mention_author=False)
+                return
+        await ctx.reply(f"Đã xác nhận lockdown {len(channels)} kênh. Đang xử lý…", mention_author=False)
+        results = []
+        for channel in channels:
+            try:
+                async with database.session() as session:
+                    await ChannelManagementService(session).lock(channel, actor)
+                results.append(f"Locked · {channel.mention}")
+            except ChannelManagementError as exc:
+                results.append(f"Skipped · {channel.mention} · {exc}")
+            except Exception:
+                log.exception("Prefix lockdown failed for channel %s", channel.id)
+                results.append(f"Error · {channel.mention}")
+        await ctx.send("**Lockdown results**\n" + "\n".join(results))
+
+    # RBAC role commands use Calypsa's internal roles, not Discord roles.
+    @commands.group(name="role", invoke_without_command=True)
+    async def role_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: `{ctx.clean_prefix}role list/create/delete/assign/revoke/permission`")
+
+    @role_prefix.command(name="list")
+    async def role_list_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "rbac.manage"):
+                await ctx.reply("Missing Calypsa permission: rbac.manage.", mention_author=False)
+                return
+            roles = await RBACService(session).list_roles(guild.id)
+        if not roles:
+            await ctx.reply("No Calypsa roles configured.", mention_author=False)
+            return
+        await ctx.reply("\n".join(
+            f"**{role.name}** · ID `{role.id}` · Priority {role.priority}" + (" · Built-in" if role.is_system else "")
+            for role in roles[:25]
+        ), mention_author=False)
+
+    @role_prefix.command(name="create")
+    async def role_create_prefix(self, ctx: commands.Context, priority: int, *, name: str) -> None:
+        database, guild, actor = self._database(ctx)
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        try:
+            async with database.session() as session:
+                role = await RBACService(session).create_role(guild.id, name, priority, subject)
+                await session.commit()
+            await ctx.reply(f"Created Calypsa role **{role.name}** · ID `{role.id}` · priority {role.priority}.", mention_author=False)
+        except (ValueError, PermissionError) as exc:
+            await ctx.reply(f"Role creation denied: {exc}", mention_author=False)
+
+    @role_prefix.command(name="delete")
+    async def role_delete_prefix(self, ctx: commands.Context, role_id: int) -> None:
+        database, guild, actor = self._database(ctx)
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        try:
+            async with database.session() as session:
+                await RBACService(session).delete_role(guild.id, role_id, subject)
+                await session.commit()
+            await ctx.reply(f"Deleted Calypsa role ID `{role_id}`.", mention_author=False)
+        except (ValueError, PermissionError) as exc:
+            await ctx.reply(f"Role deletion denied: {exc}", mention_author=False)
+
+    @role_prefix.command(name="assign")
+    async def role_assign_prefix(self, ctx: commands.Context, target: discord.Member, role_id: int) -> None:
+        await self._change_managed_role(ctx, target, role_id, True)
+
+    @role_prefix.command(name="revoke")
+    async def role_revoke_prefix(self, ctx: commands.Context, target: discord.Member, role_id: int) -> None:
+        await self._change_managed_role(ctx, target, role_id, False)
+
+    async def _change_managed_role(self, ctx, target, role_id: int, assign: bool) -> None:
+        database, guild, actor = self._database(ctx)
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        try:
+            async with database.session() as session:
+                service = RBACService(session)
+                if assign:
+                    await service.assign_role(guild.id, target.id, role_id, subject)
+                else:
+                    await service.revoke_role(guild.id, target.id, role_id, subject)
+                await session.commit()
+            await ctx.reply(f"{'Assigned' if assign else 'Revoked'} Calypsa role `{role_id}` {'to' if assign else 'from'} {target.mention}.", mention_author=False)
+        except (ValueError, PermissionError) as exc:
+            await ctx.reply(f"Role action denied: {exc}", mention_author=False)
+
+    @role_prefix.command(name="permission")
+    async def role_permission_prefix(self, ctx: commands.Context, role_id: int, permission: str, enabled: bool) -> None:
+        database, guild, actor = self._database(ctx)
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        try:
+            async with database.session() as session:
+                await RBACService(session).set_role_permission(role_id, permission, enabled, subject)
+                await session.commit()
+            await ctx.reply(f"Permission `{permission}` {'granted' if enabled else 'removed'} on role `{role_id}`.", mention_author=False)
+        except (ValueError, PermissionError) as exc:
+            await ctx.reply(f"Role permission update denied: {exc}", mention_author=False)
+
+    # Audit logging commands
+    @commands.group(name="audit", invoke_without_command=True)
+    async def audit_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/recent`")
+
+    @audit_prefix.command(name="status")
+    async def audit_status_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False)
+                return
+            settings = await AuditLogService(session).get_settings(guild.id)
+        if settings is None or not settings.enabled or settings.log_channel_id is None:
+            await ctx.reply("Audit history is stored in PostgreSQL; Discord notifications are disabled.", mention_author=False)
+        else:
+            await ctx.reply(f"Audit notifications: <#{settings.log_channel_id}>. Database history is retained.", mention_author=False)
+
+    @audit_prefix.command(name="channel")
+    async def audit_channel_prefix(self, ctx: commands.Context, channel: discord.TextChannel) -> None:
+        database, guild, actor = self._database(ctx)
+        if not channel.permissions_for(guild.me).send_messages:
+            await ctx.reply("Calypsa cannot send messages in that channel.", mention_author=False)
+            return
+        try:
+            async with database.session() as session:
+                if not await self._allowed(session, guild, actor, "logs.manage"):
+                    await ctx.reply("Missing Calypsa permission: logs.manage.", mention_author=False)
+                    return
+                await AuditLogService(session).set_log_channel(guild.id, channel.id, actor.id)
+            await ctx.reply(f"Audit notifications enabled in {channel.mention}.", mention_author=False)
+        except Exception:
+            log.exception("Audit channel update failed")
+            await ctx.reply("Could not update audit channel.", mention_author=False)
+
+    @audit_prefix.command(name="disable")
+    async def audit_disable_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.manage"):
+                await ctx.reply("Missing Calypsa permission: logs.manage.", mention_author=False)
+                return
+            await AuditLogService(session).disable_notifications(guild.id, actor.id)
+        await ctx.reply("Discord audit notifications disabled; database history is retained.", mention_author=False)
+
+    @audit_prefix.command(name="recent")
+    async def audit_recent_prefix(self, ctx: commands.Context, limit: int = 15) -> None:
+        database, guild, actor = self._database(ctx)
+        if not 1 <= limit <= 25:
+            await ctx.reply("Limit must be between 1 and 25.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False)
+                return
+            entries = await AuditLogService(session).recent(guild.id, limit)
+        if not entries:
+            await ctx.reply("No audit events recorded yet.", mention_author=False)
+            return
+        lines = []
+        for item in entries:
+            actor_text = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
+            target_text = f" · target <@{item.target_id}>" if item.target_id else ""
+            channel_text = f" · channel <#{item.channel_id}>" if item.channel_id else ""
+            lines.append(f"**#{item.id} {item.event_type}** · {actor_text}{target_text}{channel_text}")
+        await ctx.reply("\n".join(lines), mention_author=False)
+
+    # Full AutoMod prefix management parity
+    @automod_prefix.command(name="configure")
+    async def automod_configure_prefix(
+        self, ctx: commands.Context, spam_threshold: int | None = None,
+        spam_window_seconds: int | None = None, mention_limit: int | None = None,
+        emoji_limit: int | None = None, max_attachments: int | None = None,
+        block_links: bool | None = None, block_invites: bool | None = None,
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        values = {
+            "spam_threshold": spam_threshold, "spam_window_seconds": spam_window_seconds,
+            "mention_limit": mention_limit, "emoji_limit": emoji_limit,
+            "max_attachments": max_attachments, "block_links": block_links,
+            "block_invites": block_invites,
+        }
+        values = {key: value for key, value in values.items() if value is not None}
+        if not values:
+            await ctx.reply("Provide at least one setting. Example: `automod configure 5 8 5 10 5 false true`.", mention_author=False)
+            return
+        try:
+            async with database.session() as session:
+                if not await self._allowed(session, guild, actor, "automod.manage"):
+                    await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
+                    return
+                settings = await AutoModService(session).configure(guild.id, actor.id, **values)
+            await ctx.reply(
+                f"AutoMod updated · spam {settings.spam_threshold}/{settings.spam_window_seconds}s · "
+                f"mentions {settings.mention_limit} · emoji {settings.emoji_limit} · "
+                f"attachments {settings.max_attachments} · links {settings.block_links} · invites {settings.block_invites}.",
+                mention_author=False,
+            )
+        except ValueError as exc:
+            await ctx.reply(f"Invalid AutoMod configuration: {exc}", mention_author=False)
+
+    @automod_prefix.command(name="keyword-add")
+    async def automod_keyword_add_prefix(self, ctx: commands.Context, *, keyword: str) -> None:
+        await self._automod_add_rule(ctx, "keyword", keyword)
+
+    @automod_prefix.command(name="domain-add")
+    async def automod_domain_add_prefix(self, ctx: commands.Context, *, domain: str) -> None:
+        await self._automod_add_rule(ctx, "domain", domain)
+
+    async def _automod_add_rule(self, ctx, rule_type: str, value: str) -> None:
+        database, guild, actor = self._database(ctx)
+        try:
+            async with database.session() as session:
+                if not await self._allowed(session, guild, actor, "automod.manage"):
+                    await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
+                    return
+                rule = await AutoModService(session).add_rule(guild.id, rule_type, value, actor.id)
+            await ctx.reply(f"Created {rule_type} rule ID `{rule.id}`.", mention_author=False)
+        except ValueError as exc:
+            await ctx.reply(f"Rule rejected: {exc}", mention_author=False)
+
+    @automod_prefix.command(name="keyword-remove")
+    async def automod_keyword_remove_prefix(self, ctx: commands.Context, rule_id: int) -> None:
+        await self._automod_remove_rule_prefix(ctx, rule_id, "keyword")
+
+    @automod_prefix.command(name="domain-remove")
+    async def automod_domain_remove_prefix(self, ctx: commands.Context, rule_id: int) -> None:
+        await self._automod_remove_rule_prefix(ctx, rule_id, "domain")
+
+    async def _automod_remove_rule_prefix(self, ctx, rule_id: int, expected_type: str) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "automod.manage"):
+                await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
+                return
+            rule = await session.scalar(select(AutoModRule).where(
+                AutoModRule.guild_id == guild.id, AutoModRule.id == rule_id,
+                AutoModRule.rule_type == expected_type,
+            ))
+            if rule is None:
+                await ctx.reply("Rule not found.", mention_author=False)
+                return
+            await AutoModService(session).remove_rule(guild.id, rule_id)
+        await ctx.reply(f"Removed {expected_type} rule ID `{rule_id}`.", mention_author=False)
+
+    @automod_prefix.command(name="rules")
+    async def automod_rules_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "automod.manage"):
+                await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
+                return
+            rules = await AutoModService(session).list_rules(guild.id)
+        if not rules:
+            await ctx.reply("No custom AutoMod rules configured.", mention_author=False)
+            return
+        await ctx.reply("\n".join(
+            f"**#{rule.id}** · {rule.rule_type} · {discord.utils.escape_markdown(rule.value)}"
+            for rule in rules[:25]
+        ), mention_author=False)
+
+    @automod_prefix.command(name="incidents")
+    async def automod_incidents_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
+        database, guild, actor = self._database(ctx)
+        if not 1 <= limit <= 25:
+            await ctx.reply("Limit must be between 1 and 25.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "automod.manage"):
+                await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
+                return
+            incidents = await AutoModService(session).recent_incidents(guild.id, limit)
+        if not incidents:
+            await ctx.reply("No AutoMod incidents recorded yet.", mention_author=False)
+            return
+        await ctx.reply("\n".join(
+            f"**#{item.id} {item.rule_type}** · <@{item.user_id}> · {item.action} · {discord.utils.format_dt(item.created_at, style='R')}"
+            for item in incidents
+        ), mention_author=False)
