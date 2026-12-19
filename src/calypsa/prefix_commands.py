@@ -1636,26 +1636,38 @@ class PrefixCommands(commands.Cog):
         try:
             scheduled_at = parse_schedule_time(run_at)
             async with database.session() as session:
-                if not await self._allowed(session, guild, actor, "automation.schedule"):
-                    await ctx.reply("Missing Calypsa permission: automation.schedule.", mention_author=False)
+                subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+                permissions = RBACService(session)
+                direct = (await permissions.check(subject, "automation.schedule")).allowed
+                request = (await permissions.check(subject, "automation.schedule.request")).allowed
+                if not direct and not request:
+                    await ctx.reply("Missing Calypsa permission: automation.schedule.request.", mention_author=False)
                     return
+                requires_approval = not direct
                 job = await SchedulerService(session).enqueue(
                     guild_id=guild.id,
                     job_type="send_message",
                     payload={"channel_id": channel.id, "content": message},
                     run_at=scheduled_at,
                     created_by=actor.id,
+                    requires_approval=requires_approval,
                 )
                 await session.commit()
         except SchedulerError as exc:
             await ctx.reply(f"Could not schedule message: {exc}", mention_author=False)
             return
-        await ctx.reply(
-            f"Scheduled message #{job.id} for {channel.mention} at "
-            f"{discord.utils.format_dt(scheduled_at, style='F')} "
-            f"({discord.utils.format_dt(scheduled_at, style='R')}).",
-            mention_author=False,
-        )
+        if job.status == "pending_approval":
+            await ctx.reply(
+                f"Schedule request #{job.id} was submitted for staff approval. It will not be sent until approved.",
+                mention_author=False,
+            )
+        else:
+            await ctx.reply(
+                f"Scheduled message #{job.id} for {channel.mention} at "
+                f"{discord.utils.format_dt(scheduled_at, style='F')} "
+                f"({discord.utils.format_dt(scheduled_at, style='R')}).",
+                mention_author=False,
+            )
 
     @schedule_prefix.command(name="list")
     async def schedule_list_prefix(self, ctx: commands.Context) -> None:
@@ -1711,6 +1723,52 @@ class PrefixCommands(commands.Cog):
                 "The job was not found, is no longer pending, or you do not own it.",
                 mention_author=False,
             )
+
+    @schedule_prefix.command(name="requests")
+    async def schedule_requests_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "automation.schedule.approve"):
+                await ctx.reply("Missing Calypsa permission: automation.schedule.approve.", mention_author=False)
+                return
+            jobs = await SchedulerService(session).list_pending_approvals(guild_id=guild.id)
+        if not jobs:
+            await ctx.reply("There are no schedule requests awaiting approval.", mention_author=False)
+            return
+        lines = [f"**#{job.id}** · requested by <@{job.created_by}> · {discord.utils.format_dt(job.run_at, style='R')} · Channel ID {job.payload.get('channel_id', 'N/A')}" for job in jobs]
+        await ctx.reply("**Pending schedule requests**\\n" + "\\n".join(lines), mention_author=False)
+
+    @schedule_prefix.command(name="approve")
+    async def schedule_approve_prefix(self, ctx: commands.Context, job_id: int, *, note: str = "") -> None:
+        await self._review_schedule_prefix(ctx, job_id, approve=True, note=note)
+
+    @schedule_prefix.command(name="reject")
+    async def schedule_reject_prefix(self, ctx: commands.Context, job_id: int, *, note: str = "") -> None:
+        await self._review_schedule_prefix(ctx, job_id, approve=False, note=note)
+
+    async def _review_schedule_prefix(self, ctx: commands.Context, job_id: int, *, approve: bool, note: str) -> None:
+        database, guild, actor = self._database(ctx)
+        if job_id <= 0:
+            await ctx.reply("Job ID must be a positive integer.", mention_author=False)
+            return
+        try:
+            async with database.session() as session:
+                if not await self._allowed(session, guild, actor, "automation.schedule.approve"):
+                    await ctx.reply("Missing Calypsa permission: automation.schedule.approve.", mention_author=False)
+                    return
+                changed = await SchedulerService(session).review_request(
+                    guild_id=guild.id, job_id=job_id, actor_id=actor.id,
+                    approve=approve, note=note,
+                )
+                await session.commit()
+        except SchedulerError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        if changed:
+            action = "approved and queued" if approve else "rejected"
+            await ctx.reply(f"Schedule request #{job_id} was {action}.", mention_author=False)
+        else:
+            await ctx.reply("The request was not found, is no longer pending, or cannot be approved by its requester.", mention_author=False)
 
     @commands.group(name="backup", invoke_without_command=True)
     async def backup_prefix(self, ctx: commands.Context) -> None:
