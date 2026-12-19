@@ -26,18 +26,25 @@ CATEGORY_LABELS = {
 def _prefix_entries(bot: commands.Bot, prefix: str) -> dict[str, list[str]]:
     sections: dict[str, list[str]] = {}
     def walk(command: commands.Command, parent: str = "") -> None:
-        if command.hidden:
+        # Use defensive attribute access: extensions and custom command subclasses may
+        # not expose every optional metadata attribute consistently.
+        if getattr(command, "hidden", False):
             return
-        qualified = command.qualified_name
-        category = CATEGORY_LABELS.get(command.root_parent.name if command.root_parent else command.name, "Other")
+        qualified = str(getattr(command, "qualified_name", getattr(command, "name", "")))
+        root_parent = getattr(command, "root_parent", None)
+        category_key = getattr(root_parent, "name", None) or getattr(command, "name", "")
+        category = CATEGORY_LABELS.get(category_key, "Other")
         usage = f"{prefix}{qualified}"
-        if command.signature:
-            usage += f" {command.signature}"
-        description = (command.brief or command.help or "").strip().splitlines()[0]
-        line = f"`{usage}`" + (f" — {description}" if description else "")
+        signature = str(getattr(command, "signature", "") or "").strip()
+        if signature:
+            usage += f" {signature}"
+        raw_description = getattr(command, "brief", None) or getattr(command, "help", None) or ""
+        description = str(raw_description).strip().splitlines()
+        line = f"`{usage}`" + (f" — {description[0]}" if description else "")
         sections.setdefault(category, []).append(line[:250])
+        children = getattr(command, "commands", ())
         if isinstance(command, commands.Group):
-            for child in sorted(command.commands, key=lambda item: item.name):
+            for child in sorted(children, key=lambda item: getattr(item, "name", "")):
                 walk(child, qualified)
     for command in sorted(bot.commands, key=lambda item: item.name):
         walk(command)
