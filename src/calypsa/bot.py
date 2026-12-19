@@ -20,6 +20,7 @@ from calypsa.security import QuarantineService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
+from calypsa.community import CommunityService
 
 log = logging.getLogger(__name__)
 
@@ -239,6 +240,37 @@ class CalypsaBot(commands.Bot):
         except Exception:
             log.exception("Anti-nuke processing failed for guild %s.", guild.id)
 
+
+    async def _handle_afk_message(self, message: discord.Message) -> None:
+        if self.database is None or message.guild is None or message.author.bot:
+            return
+        try:
+            async with self.database.session() as session:
+                service = CommunityService(session)
+                returned = False
+                if isinstance(message.author, discord.Member):
+                    returned = await service.clear_afk(message.guild.id, message.author.id)
+                mentioned_ids = [
+                    member.id for member in message.mentions
+                    if not member.bot and member.id != message.author.id
+                ]
+                statuses = await service.afk_for_users(message.guild.id, mentioned_ids)
+            if returned:
+                await message.channel.send(
+                    f"Welcome back, {message.author.mention}. Your AFK status has been cleared.",
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+            if statuses:
+                notices = [
+                    f"<@{item.user_id}> is AFK: **{discord.utils.escape_markdown(item.reason)}** "
+                    f"({discord.utils.format_dt(item.since, style='R')})"
+                    for item in statuses[:5]
+                ]
+                await message.reply("\n".join(notices), mention_author=False,
+                                    allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            log.exception("AFK status processing failed in guild %s.", message.guild.id)
+
     async def on_message(self, message: discord.Message) -> None:
         blocked = False
         if message.guild is not None and not message.author.bot:
@@ -246,6 +278,7 @@ class CalypsaBot(commands.Bot):
             if not blocked:
                 blocked = await self._automod_message(message)
         if not blocked:
+            await self._handle_afk_message(message)
             await self.process_commands(message)
 
     async def on_message_delete(self, message: discord.Message) -> None:
