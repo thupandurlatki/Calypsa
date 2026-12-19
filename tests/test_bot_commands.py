@@ -10,6 +10,7 @@ from calypsa.bot import (
     massban_command,
     modstats_command,
     mute_command,
+    panic_command,
     ping,
     role_group,
     softban_command,
@@ -59,6 +60,6 @@ def test_role_management_subcommands_are_registered() -> None:
 def test_channel_management_commands_are_defined() -> None:
     assert {
         command.name for command in (
-            purge_command, lock_command, unlock_command, slowmode_command, lockdown_command
+            purge_command, lock_command, unlock_command, slowmode_command, lockdown_command, panic_command
         )
-    } == {"purge", "lock", "unlock", "slowmode", "lockdown"}
+    } == {"purge", "lock", "unlock", "slowmode", "lockdown", "panic"}
