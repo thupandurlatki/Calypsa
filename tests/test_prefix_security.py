@@ -77,3 +77,12 @@ def test_security_event_tracker_applies_alert_cooldown() -> None:
     assert tracker.alert_ready(key, cooldown=60, now=100)
     assert not tracker.alert_ready(key, cooldown=60, now=120)
     assert tracker.alert_ready(key, cooldown=60, now=161)
+
+
+def test_role_lifecycle_prefix_commands_are_registered():
+    commands = {command.name: command for command in PrefixCommands.__cog_commands__}
+    assert "roles" in commands
+    roles = {command.name: command for command in commands["roles"].commands}
+    assert {"autorole", "reaction", "temp"} <= roles.keys()
+    reaction = {command.name for command in roles["reaction"].commands}
+    assert {"add", "remove"} <= reaction
