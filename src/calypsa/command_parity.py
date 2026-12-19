@@ -738,11 +738,11 @@ async def case_notes_command(interaction: discord.Interaction, case_number: int)
         await interaction.response.send_message(f"No staff notes are attached to case **#{case_number}**.", ephemeral=True)
         return
     lines = [
-        f"**Note #{item.id}** · <@{item.author_user_id}> · {discord.utils.format_dt(item.created_at, style='R')}\\n"
+        f"**Note #{item.id}** · <@{item.author_user_id}> · {discord.utils.format_dt(item.created_at, style='R')}\n"
         f"{discord.utils.escape_mentions(item.note)}"
         for item in notes[-15:]
     ]
-    await interaction.response.send_message(f"**Staff notes for case #{case_number}**\\n" + "\\n".join(lines), ephemeral=True)
+    await interaction.response.send_message(f"**Staff notes for case #{case_number}**\n" + "\n".join(lines), ephemeral=True)
 
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
