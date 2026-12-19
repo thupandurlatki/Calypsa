@@ -18,6 +18,8 @@ from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.community import CommunityService
+from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.models import CommunityTicket
 
 log = logging.getLogger(__name__)
 
