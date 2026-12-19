@@ -65,3 +65,28 @@ class PermissionExemption(Base):
     reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class GuildCaseCounter(Base):
+    __tablename__ = "guild_case_counters"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    last_case_number: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class ModerationCase(Base):
+    __tablename__ = "moderation_cases"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "case_number", name="uq_moderation_cases_guild_case"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    case_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    moderator_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    action: Mapped[str] = mapped_column(String(20), nullable=False)
+    reason: Mapped[str] = mapped_column(String(1000), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
