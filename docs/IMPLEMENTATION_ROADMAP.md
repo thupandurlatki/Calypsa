@@ -155,3 +155,10 @@ Apply migration `0014_automod_action_policies` before configuring these actions.
 ## Phase 12 — Backup & Recovery (Part 1)
 
 Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots with schema version and SHA-256 integrity checksum. The explicit allowlist includes Calypsa configuration for RBAC, AutoMod, security, role lifecycle and community destinations/policies. Message bodies, transcripts, reports, moderation cases/notes and secrets are excluded. Prefix and slash commands provide create, list and verify. Restore is withheld until dry-run previews, confirmation binding, Discord hierarchy checks, non-destructive defaults and audit logging are implemented and tested.
+
+### Phase 12 — Backup & Recovery (Part 2)
+- [x] Read-only restore preview for verified snapshots, exposed through prefix and slash commands.
+- [x] Per-table counts for rows that could be added, unchanged rows, and conflicting existing records.
+- [x] Preview is guild-scoped and performs no writes; conflicting existing records are never overwritten.
+- [ ] One-time, expiring, actor-bound restore confirmation and audited additive restore.
+- [ ] Anti-nuke recovery workflow and supported Discord structure recovery.
