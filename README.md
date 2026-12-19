@@ -303,9 +303,14 @@ limits content to Discord's 2,000-character message limit, and disables all
 mentions. Unknown job types are rejected and retried; database payloads are
 never imported or executed as code.
 
-Scheduled delivery is **at-least-once**: a process crash after sending a Discord
-message but before persisting job completion can cause a retry and duplicate
-delivery. Future handlers should use idempotency safeguards where possible.
+Scheduled delivery for generic registered handlers uses bounded at-least-once
+retries. Discord message delivery has an additional duplicate-safety boundary:
+the worker commits a delivery-start marker before calling Discord and stores the
+returned message ID/time after success. If a process crashes after that marker,
+or a network/API error leaves acceptance ambiguous, the job moves to
+`delivery_unknown` and is never automatically resent. This avoids blind duplicate
+announcements, but can require manual inspection because a crash immediately
+before the API call can also leave the outcome unknown.
 Prefix and slash interfaces now expose `schedule create`, `schedule list` and
 `schedule cancel`. Creating a job requires `automation.schedule`; the guild
 owner and Admin role have this permission by default. Users can list and cancel
@@ -344,3 +349,16 @@ Migration `0018_schedule_approvals` adds reviewer metadata to scheduled jobs. Me
 - Optional review notes are limited to 500 characters. Pending requests are visible only to authorized reviewers.
 
 Grant the two delegated permissions explicitly through Calypsa RBAC; neither is assigned to ordinary roles by default. The built-in Admin wildcard can review requests, but cannot approve a request that they personally created.
+
+
+## Phase 13 — Automation (Part 5): delivery safety
+
+Migration `0019_schedule_delivery_state` adds a durable delivery-start timestamp, delivered Discord message ID, and delivery timestamp to scheduled jobs.
+
+- Before a `send_message` handler calls Discord, the worker commits `delivery_started_at` in a separate transaction. It refuses to send if the lease is no longer valid.
+- On success, the job records `delivered_message_id` and `delivered_at`, transitions to `succeeded`, and writes a delivery audit event.
+- If the worker crashes after delivery starts and its lease expires, the job transitions to terminal `delivery_unknown`. It is excluded from automatic claims. Ambiguous network errors and server-side HTTP errors follow the same rule.
+- Definite validation and client-side HTTP errors retain the bounded retry policy. Other registered handler types retain their existing at-least-once behavior.
+- Prefix and slash `schedule list` output displays the delivered message ID or warns when the outcome is unknown. Inspect the destination channel before manually recreating an unknown delivery.
+
+This is deliberately not described as exactly-once delivery: Discord message creation and the database cannot participate in one atomic transaction. The design chooses duplicate avoidance over automatic retry when the external side effect may already have happened. A later recovery workflow can add privileged, explicitly acknowledged resolution actions.
