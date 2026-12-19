@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 import discord
 
 from calypsa.database import Database
-from calypsa.models import ScheduledJob
 from calypsa.scheduler import SchedulerError, SchedulerService
 
 if TYPE_CHECKING:
