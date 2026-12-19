@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from calypsa.models import Base, ScheduledJob
+from calypsa.scheduler import SchedulerError, SchedulerService
+
+
+@pytest.fixture
+async def sessions():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    yield factory
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_enqueue_and_claim_only_due_jobs(sessions):
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        due = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={"user_id": 42},
+            run_at=now - timedelta(seconds=1),
+        )
+        future = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={"user_id": 43},
+            run_at=now + timedelta(minutes=1),
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = await service.claim_due(now=now)
+            assert [item.id for item in claimed] == [due.id]
+            assert claimed[0].status == "running"
+            assert claimed[0].attempts == 1
+            assert claimed[0].lease_token
+            assert future.status == "queued"
+
+
+@pytest.mark.asyncio
+async def test_lease_expiry_allows_recovery_and_old_token_is_rejected(sessions):
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={},
+            run_at=now - timedelta(seconds=1),
+        )
+        await session.commit()
+        async with session.begin():
+            first = (await service.claim_due(now=now, lease_seconds=10))[0]
+            old_token = first.lease_token
+        async with session.begin():
+            assert await service.complete(job_id=job.id, lease_token=old_token) is False
+            recovered = (await service.claim_due(now=now + timedelta(seconds=11)))[0]
+            assert recovered.attempts == 2
+            assert recovered.lease_token != old_token
+            assert await service.complete(job_id=job.id, lease_token=recovered.lease_token) is True
+        await session.commit()
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "succeeded"
+        assert stored.lease_token is None
+
+
+@pytest.mark.asyncio
+async def test_fail_uses_bounded_retry_and_eventually_stops(sessions):
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={}, run_at=now,
+            max_attempts=2,
+        )
+        await session.commit()
+        async with session.begin():
+            first = (await service.claim_due(now=now))[0]
+            assert await service.fail(
+                job_id=job.id, lease_token=first.lease_token,
+                error="temporary failure", now=now,
+            )
+        async with session.begin():
+            second = (await service.claim_due(now=now + timedelta(seconds=30)))[0]
+            assert second.attempts == 2
+            assert await service.fail(
+                job_id=job.id, lease_token=second.lease_token,
+                error="permanent failure", now=now + timedelta(seconds=30),
+            )
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "failed"
+        assert stored.last_error == "permanent failure"
+
+
+@pytest.mark.asyncio
+async def test_cancel_is_scoped_to_guild_creator_and_queued_state(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={}, run_at=now,
+            created_by=42,
+        )
+        await session.commit()
+        async with session.begin():
+            assert not await service.cancel(guild_id=200, job_id=job.id, actor_id=42)
+            assert not await service.cancel(guild_id=100, job_id=job.id, actor_id=99)
+            assert await service.cancel(guild_id=100, job_id=job.id, actor_id=42)
+            assert not await service.cancel(guild_id=100, job_id=job.id, actor_id=42)
+        stored = await session.scalar(select(ScheduledJob).where(ScheduledJob.id == job.id))
+        assert stored.status == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_enqueue_rejects_invalid_payload_and_limits(sessions):
+    async with sessions() as session:
+        service = SchedulerService(session)
+        with pytest.raises(SchedulerError):
+            await service.enqueue(
+                guild_id=100, job_type="bad type", payload={},
+                run_at=datetime.now(UTC),
+            )
+        with pytest.raises(SchedulerError):
+            await service.enqueue(
+                guild_id=100, job_type="reminder", payload={"bad": object()},
+                run_at=datetime.now(UTC),
+            )
+        with pytest.raises(SchedulerError):
+            await service.enqueue(
+                guild_id=100, job_type="reminder", payload={"text": "x" * (65 * 1024)},
+                run_at=datetime.now(UTC),
+            )
