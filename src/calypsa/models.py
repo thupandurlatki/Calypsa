@@ -419,3 +419,24 @@ class ModerationBlacklist(Base):
     reason: Mapped[str] = mapped_column(String(1000), nullable=False)
     added_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+class GuildWarningPolicy(Base):
+    """Per-guild warning escalation policy; disabled until explicitly configured."""
+    __tablename__ = "guild_warning_policies"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    window_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=2592000)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=3600)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+class ModerationCaseNote(Base):
+    """Private staff note attached to a durable moderation case."""
+    __tablename__ = "moderation_case_notes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    case_number: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    author_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    note: Mapped[str] = mapped_column(String(1000), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
