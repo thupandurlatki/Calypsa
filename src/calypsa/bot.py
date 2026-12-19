@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 import discord
+from sqlalchemy import select
 from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
@@ -11,6 +12,7 @@ from calypsa.automod import AutoModService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
 from calypsa.moderation import ModerationError, ModerationService
+from calypsa.models import AutoModRule
 from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
@@ -81,12 +83,16 @@ class CalypsaBot(commands.Bot):
         except Exception:
             log.exception("Could not persist audit event %s for guild %s.", event_type, guild.id)
 
-    async def _automod_message(self, message: discord.Message) -> None:
+    async def _automod_message(
+        self, message: discord.Message, *, edited: bool = False
+    ) -> None:
         if message.guild is None or self.database is None:
             return
         try:
             async with self.database.session() as session:
-                await AutoModService(session).enforce_message(message)
+                await AutoModService(session).enforce_message(
+                    message, count_for_spam=not edited
+                )
         except Exception:
             log.exception(
                 "AutoMod processing failed for message %s in guild %s.",
@@ -131,7 +137,7 @@ class CalypsaBot(commands.Bot):
                      "embeds_after": len(after.embeds)},
         )
         if before.content != after.content:
-            await self._automod_message(after)
+            await self._automod_message(after, edited=True)
 
     async def on_member_join(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_join", target_id=member.id,
