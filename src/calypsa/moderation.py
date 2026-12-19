@@ -1,0 +1,191 @@
+"""Discord moderation actions with RBAC, hierarchy checks and durable cases."""
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import discord
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from calypsa.models import GuildCaseCounter, MemberRoleAssignment, ModerationCase
+from calypsa.rbac import RBACService, Subject
+
+
+class ModerationError(Exception):
+    """Raised when a moderation action is not safe or not authorized."""
+
+
+class ModerationService:
+    """Executes one moderation action and records its lifecycle in PostgreSQL.
+
+    The service commits a pending case before calling Discord, then records the
+    outcome. This preserves an audit trail if the process stops during an action.
+    """
+
+    REQUIRED_PERMISSIONS = {
+        "warn": "moderation.warn",
+        "timeout": "moderation.timeout",
+        "kick": "moderation.kick",
+        "ban": "moderation.ban",
+        "softban": "moderation.softban",
+    }
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+        self.rbac = RBACService(session)
+
+    async def _next_case_number(self, guild_id: int) -> int:
+        # PostgreSQL upsert + row lock prevents duplicate numbers under concurrency.
+        statement = (
+            insert(GuildCaseCounter)
+            .values(guild_id=guild_id, last_case_number=0)
+            .on_conflict_do_nothing(index_elements=[GuildCaseCounter.guild_id])
+        )
+        await self.session.execute(statement)
+        counter = await self.session.scalar(
+            select(GuildCaseCounter)
+            .where(GuildCaseCounter.guild_id == guild_id)
+            .with_for_update()
+        )
+        if counter is None:
+            raise ModerationError("Could not allocate a moderation case number.")
+        counter.last_case_number += 1
+        await self.session.flush()
+        return counter.last_case_number
+
+    async def _validate(
+        self,
+        guild: discord.Guild,
+        actor: discord.Member,
+        target: discord.Member,
+        action: str,
+        duration: timedelta | None,
+    ) -> None:
+        if action not in self.REQUIRED_PERMISSIONS:
+            raise ModerationError("Unsupported moderation action.")
+        if actor.guild.id != guild.id or target.guild.id != guild.id:
+            raise ModerationError("Actor and target must belong to this guild.")
+        if target.id == actor.id:
+            raise ModerationError("You cannot moderate yourself.")
+        if target.id == guild.owner_id:
+            raise ModerationError("The guild owner cannot be moderated.")
+        if target.id == guild.me.id:
+            raise ModerationError("The bot cannot moderate itself.")
+        if actor.id != guild.owner_id and actor.top_role <= target.top_role:
+            raise ModerationError("Your highest Discord role must be above the target's.")
+        if guild.me.top_role <= target.top_role:
+            raise ModerationError("The bot's highest Discord role must be above the target's.")
+
+        bot_permissions = guild.me.guild_permissions
+        required_discord_permission = {
+            "timeout": "moderate_members",
+            "kick": "kick_members",
+            "ban": "ban_members",
+            "softban": "ban_members",
+        }.get(action)
+        if required_discord_permission and not getattr(bot_permissions, required_discord_permission):
+            raise ModerationError(f"The bot is missing the {required_discord_permission} permission.")
+
+        subject = Subject(
+            guild_id=guild.id,
+            user_id=actor.id,
+            is_guild_owner=(actor.id == guild.owner_id),
+        )
+        decision = await self.rbac.check(subject, self.REQUIRED_PERMISSIONS[action])
+        if not decision.allowed:
+            raise ModerationError(f"Missing Calypsa permission: {self.REQUIRED_PERMISSIONS[action]}.")
+
+        assignments = (await self.session.scalars(
+            select(MemberRoleAssignment.role_id).where(
+                MemberRoleAssignment.guild_id == guild.id,
+                MemberRoleAssignment.user_id == target.id,
+                (MemberRoleAssignment.expires_at.is_(None))
+                | (MemberRoleAssignment.expires_at > datetime.now(UTC)),
+            )
+        )).all()
+        if await self.rbac.is_exempt(guild.id, target.id, set(assignments), "moderation"):
+            raise ModerationError("This member is exempt from moderation.")
+
+        if action == "timeout":
+            if duration is None or duration <= timedelta(0):
+                raise ModerationError("Timeout duration must be greater than zero.")
+            if duration > timedelta(days=28):
+                raise ModerationError("Discord timeouts cannot exceed 28 days.")
+        elif duration is not None:
+            raise ModerationError("Duration is only supported for timeout actions.")
+
+    async def execute(
+        self,
+        guild: discord.Guild,
+        actor: discord.Member,
+        target: discord.Member,
+        action: str,
+        reason: str,
+        *,
+        duration: timedelta | None = None,
+    ) -> ModerationCase:
+        clean_reason = reason.strip()
+        if not clean_reason or len(clean_reason) > 1000:
+            raise ModerationError("Reason must contain 1–1000 characters.")
+        await self._validate(guild, actor, target, action, duration)
+
+        now = datetime.now(UTC)
+        case_number = await self._next_case_number(guild.id)
+        case = ModerationCase(
+            guild_id=guild.id,
+            case_number=case_number,
+            target_user_id=target.id,
+            moderator_user_id=actor.id,
+            action=action,
+            reason=clean_reason,
+            status="pending",
+            duration_seconds=int(duration.total_seconds()) if duration else None,
+            expires_at=now + duration if duration else None,
+        )
+        self.session.add(case)
+        await self.session.commit()
+
+        try:
+            if action == "timeout":
+                await target.timeout(duration, reason=f"Case #{case_number}: {clean_reason}")
+            elif action == "kick":
+                await target.kick(reason=f"Case #{case_number}: {clean_reason}")
+            elif action == "ban":
+                await guild.ban(target, reason=f"Case #{case_number}: {clean_reason}")
+            elif action == "softban":
+                await guild.ban(
+                    target,
+                    reason=f"Case #{case_number} (softban): {clean_reason}",
+                    delete_message_seconds=0,
+                )
+                try:
+                    await guild.unban(target, reason=f"Complete softban for case #{case_number}")
+                except discord.HTTPException:
+                    case.status = "partial"
+                    await self.session.commit()
+                    raise ModerationError(
+                        f"Softban case #{case_number} partially completed: member was banned "
+                        "but Discord rejected the unban. Review the member's ban state."
+                    )
+            case.status = "completed"
+        except ModerationError:
+            raise
+        except (discord.Forbidden, discord.NotFound, discord.HTTPException) as exc:
+            case.status = "failed"
+            await self.session.commit()
+            raise ModerationError(f"Discord rejected the action; case #{case_number} was marked failed.") from exc
+
+        await self.session.commit()
+        return case
+
+    async def get_cases(
+        self, guild_id: int, *, target_user_id: int | None = None, limit: int = 25
+    ) -> list[ModerationCase]:
+        if not 1 <= limit <= 100:
+            raise ValueError("Case history limit must be between 1 and 100.")
+        query = select(ModerationCase).where(ModerationCase.guild_id == guild_id)
+        if target_user_id is not None:
+            query = query.where(ModerationCase.target_user_id == target_user_id)
+        query = query.order_by(ModerationCase.case_number.desc()).limit(limit)
+        return list((await self.session.scalars(query)).all())
