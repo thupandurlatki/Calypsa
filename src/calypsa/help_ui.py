@@ -9,7 +9,7 @@ from discord import app_commands
 CATEGORY_LABELS = {
     "ping": "General", "help": "General",
     "warn": "Moderation", "timeout": "Moderation", "kick": "Moderation",
-    "ban": "Moderation", "softban": "Moderation", "massban": "Moderation",
+    "ban": "Moderation", "softban": "Moderation", "massban": "Moderation",\n    "warnings": "Moderation", "case-note": "Moderation", "case-notes": "Moderation",
     "case": "Moderation", "modstats": "Moderation", "blacklist": "Moderation",
     "purge": "Channel Management", "lock": "Channel Management",
     "unlock": "Channel Management", "slowmode": "Channel Management",
