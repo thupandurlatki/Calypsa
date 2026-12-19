@@ -151,3 +151,7 @@ Migration `0014_automod_action_policies` adds per-guild, per-violation AutoMod a
 - Existing guilds retain delete-only behavior unless an administrator explicitly configures a policy. AutoMod bypass and exemption rules continue to apply before enforcement.
 
 Apply migration `0014_automod_action_policies` before configuring these actions.
+
+## Phase 12 — Backup & Recovery (Part 1)
+
+Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots with schema version and SHA-256 integrity checksum. The explicit allowlist includes Calypsa configuration for RBAC, AutoMod, security, role lifecycle and community destinations/policies. Message bodies, transcripts, reports, moderation cases/notes and secrets are excluded. Prefix and slash commands provide create, list and verify. Restore is withheld until dry-run previews, confirmation binding, Discord hierarchy checks, non-destructive defaults and audit logging are implemented and tested.
