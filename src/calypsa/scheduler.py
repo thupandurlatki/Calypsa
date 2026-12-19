@@ -291,7 +291,7 @@ class SchedulerService:
                 ScheduledJob.id == job_id,
                 ScheduledJob.guild_id == guild_id,
                 ownership,
-                ScheduledJob.status == "queued",
+                ScheduledJob.status.in_(("queued", "pending_approval")),
             )
         )
         if job is None:
