@@ -362,3 +362,27 @@ Migration `0019_schedule_delivery_state` adds a durable delivery-start timestamp
 - Prefix and slash `schedule list` output displays the delivered message ID or warns when the outcome is unknown. Inspect the destination channel before manually recreating an unknown delivery.
 
 This is deliberately not described as exactly-once delivery: Discord message creation and the database cannot participate in one atomic transaction. The design chooses duplicate avoidance over automatic retry when the external side effect may already have happened. A later recovery workflow can add privileged, explicitly acknowledged resolution actions.
+
+
+## Phase 13 — Automation (Part 6): delivery recovery and operations
+
+Migration `0020_schedule_delivery_resolution` stores who resolved an ambiguous
+scheduled-message delivery, when it was resolved, the selected action, and an
+optional operator note.
+
+- `schedule inspect <job_id>` is restricted to `automation.manage` and displays
+  the guild-scoped job state, destination channel, delivery-start timestamp,
+  message ID (if known), and sanitized diagnostic.
+- `schedule resolve <job_id> sent I_VERIFIED_DELIVERY [note]` marks an
+  `delivery_unknown` job as succeeded after an operator has checked the
+  destination channel and verified that the message was delivered.
+- `schedule resolve <job_id> retry I_ACCEPT_DUPLICATE_RISK [note]` requeues
+  the job only after an operator explicitly accepts the possibility of a
+  duplicate announcement. Manual retry resets the attempt counter and is
+  audited; it is never automatic.
+- Both operations require `automation.manage`, are scoped to the current
+  server, accept only jobs in `delivery_unknown`, and can be applied once.
+  Each resolution writes an audit event with the operator and decision.
+- Slash equivalents: `/schedule inspect` and `/schedule resolve`.
+- Prefix and slash bot responses remain English-only. Inspect/resolve slash
+  responses are ephemeral.
