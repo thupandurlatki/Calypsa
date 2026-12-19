@@ -61,7 +61,8 @@ class ScheduledJobWorker:
         self.handlers: dict[str, JobHandler] = {
             "send_message": self._send_message,
         }
-        self._stopping = asyncio.Event()\n        self._last_retention_cleanup = 0.0
+        self._stopping = asyncio.Event()
+        self._last_retention_cleanup = 0.0
 
     def register(self, job_type: str, handler: JobHandler) -> None:
         """Register a trusted handler at startup; never from job payload data."""
@@ -183,6 +184,15 @@ class ScheduledJobWorker:
                 await self._finish(job, delivered_message_id=delivered_message_id)
         return len(jobs)
 
+    async def _cleanup_terminal_jobs(self) -> int:
+        """Run bounded 90-day terminal-job retention without deleting audit logs."""
+        async with self.database.session() as session:
+            async with session.begin():
+                return await SchedulerService(session).cleanup_terminal_jobs(
+                    batch_size=100,
+                    retention_days=90,
+                )
+
     async def run(self) -> None:
         """Long-running supervised polling loop; safe to cancel during shutdown."""
         await self.bot.wait_until_ready()
@@ -190,6 +200,12 @@ class ScheduledJobWorker:
         try:
             while not self._stopping.is_set() and not self.bot.is_closed():
                 try:
+                    loop_time = asyncio.get_running_loop().time()
+                    if loop_time - self._last_retention_cleanup >= 6 * 60 * 60:
+                        removed = await self._cleanup_terminal_jobs()
+                        self._last_retention_cleanup = loop_time
+                        if removed:
+                            log.info("Scheduled-job retention removed %s old terminal jobs.", removed)
                     processed = await self.run_once()
                 except asyncio.CancelledError:
                     raise
