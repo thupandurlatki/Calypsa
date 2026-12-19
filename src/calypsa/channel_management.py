@@ -37,10 +37,10 @@ class ChannelManagementService:
         bot_member = channel.guild.me
         if bot_member is None:
             raise ChannelManagementError("Bot member is unavailable in this server.")
-        if not getattr(actor.guild_permissions, discord_permission):
-            raise ChannelManagementError(f"You need Discord {discord_permission} permission.")
-        if not getattr(bot_member.guild_permissions, discord_permission):
-            raise ChannelManagementError(f"Bot is missing Discord {discord_permission} permission.")
+        if not getattr(channel.permissions_for(actor), discord_permission):
+            raise ChannelManagementError(f"You need Discord {discord_permission} permission in this channel.")
+        if not getattr(channel.permissions_for(bot_member), discord_permission):
+            raise ChannelManagementError(f"Bot is missing Discord {discord_permission} permission in this channel.")
         subject = Subject(
             guild_id=channel.guild.id,
             user_id=actor.id,
