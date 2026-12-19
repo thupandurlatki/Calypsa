@@ -34,7 +34,7 @@ foundation, async SQLAlchemy persistence and Alembic migrations, and the
 guild-scoped RBAC service with slash-command role administration and enforced
 managed-role hierarchy. Phase 4 has its initial moderation service and
 durable case records in place. Phase 5 now has initial purge, reversible channel
-lock/unlock, slowmode and confirmation-gated lockdown commands. Guild-only slash commands for warn, timeout, mute, kick, ban, softban,
+lock/unlock, slowmode, confirmation-gated lockdown and emergency panic commands. Guild-only slash commands for warn, timeout, mute, kick, ban, softban,
 case history, staff statistics and a bounded massban command are implemented.
 Mute uses Discord's native timeout; massban is limited to five members and
 requires confirmation by the requesting moderator. A separate mute-role
