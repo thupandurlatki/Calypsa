@@ -25,6 +25,7 @@ from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
+from calypsa.scheduled_worker import ScheduledJobWorker
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +48,8 @@ class CalypsaBot(commands.Bot):
         self._automod_cache_ttl = 5.0
         self._role_expiry_task: asyncio.Task | None = None
         self._community_worker_task: asyncio.Task | None = None
+        self._scheduled_worker: ScheduledJobWorker | None = None
+        self._scheduled_worker_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -82,6 +85,14 @@ class CalypsaBot(commands.Bot):
             self._role_expiry_task = asyncio.create_task(self._temporary_role_expiry_loop())
         if self._community_worker_task is None or self._community_worker_task.done():
             self._community_worker_task = asyncio.create_task(self._community_giveaway_loop())
+        if self.database is not None and (
+            self._scheduled_worker_task is None or self._scheduled_worker_task.done()
+        ):
+            self._scheduled_worker = ScheduledJobWorker(self, self.database)
+            self._scheduled_worker_task = asyncio.create_task(
+                self._scheduled_worker.run(),
+                name="calypsa-scheduled-job-worker",
+            )
         if self.database is not None:
             for guild in self.guilds:
                 try:
@@ -654,6 +665,12 @@ class CalypsaBot(commands.Bot):
 
     async def close(self) -> None:
         log.info("Closing Calypsa services.")
+        if self._scheduled_worker is not None:
+            self._scheduled_worker.stop()
+        if self._scheduled_worker_task is not None:
+            self._scheduled_worker_task.cancel()
+            await asyncio.gather(self._scheduled_worker_task, return_exceptions=True)
+            self._scheduled_worker_task = None
         try:
             if self.database is not None:
                 await self.database.dispose()
