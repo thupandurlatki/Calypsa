@@ -823,7 +823,8 @@ async def schedule_list(interaction: discord.Interaction):
         permissions = RBACService(session)
         can_manage = (await permissions.check(subject, "automation.manage")).allowed
         can_schedule = (await permissions.check(subject, "automation.schedule")).allowed
-        if not can_manage and not can_schedule:
+        can_request = (await permissions.check(subject, "automation.schedule.request")).allowed
+        if not can_manage and not can_schedule and not can_request:
             await interaction.response.send_message(
                 "Missing Calypsa permission: automation.schedule.", ephemeral=True
             )
