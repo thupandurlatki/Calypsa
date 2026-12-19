@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import DateTime, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import (
@@ -32,7 +32,9 @@ CONFIG_MODELS = (
 
 def _json_value(value: Any) -> Any:
     if isinstance(value, datetime):
-        return value.astimezone(timezone.utc).isoformat()
+        normalized = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        return normalized.astimezone(timezone.utc).isoformat()
+
     if isinstance(value, dict):
         return {str(k): _json_value(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
@@ -316,6 +318,11 @@ class BackupService:
                         unchanged += 1
                         continue
                 insert_data = dict(row_data)
+                # Restore JSON-serialized timestamps to native Python datetime values.
+                for column in model.__table__.columns:
+                    value = insert_data.get(column.name)
+                    if isinstance(column.type, DateTime) and isinstance(value, str):
+                        insert_data[column.name] = datetime.fromisoformat(value)
                 # Never carry auto-generated database identifiers into a different database.
                 for column in model.__table__.primary_key.columns:
                     if column.autoincrement is True or column.autoincrement == "auto":
