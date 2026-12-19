@@ -77,5 +77,5 @@ def test_audit_commands_are_registered() -> None:
 def test_automod_commands_are_registered() -> None:
     assert {command.name for command in automod_group.commands} == {
         "status", "enable", "disable", "configure", "keyword-add",
-        "keyword-remove", "domain-add", "domain-remove", "rules", "incidents",
+        "keyword-remove", "domain-add", "domain-remove", "rules", "incidents",\n        "action-set", "actions",
     }
