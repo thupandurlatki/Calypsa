@@ -419,6 +419,14 @@ async def slowmode_command(
         await interaction.followup.send("Could not update slowmode.", ephemeral=True)
 
 
+
+@app_commands.command(name="panic", description="Prepare an emergency, confirmed server channel lockdown.")
+@app_commands.guild_only()
+async def panic_command(interaction: discord.Interaction) -> None:
+    """Emergency alias for a full-server lockdown, retaining all safeguards."""
+    await lockdown_command.callback(interaction, None)
+
+
 @app_commands.command(name="lockdown", description="Prepare a confirmed lockdown of up to 25 text channels.")
 @app_commands.guild_only()
 @app_commands.describe(category="Limit lockdown to a category; omit to target all text channels")
@@ -895,5 +903,5 @@ def register_core_commands(bot: CalypsaBot) -> None:
     for command in (ping, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
-    for command in (purge_command, lock_command, unlock_command, slowmode_command, lockdown_command):
+    for command in (purge_command, lock_command, unlock_command, slowmode_command, lockdown_command, panic_command):
         bot.tree.add_command(command)
