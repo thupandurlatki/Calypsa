@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
+from calypsa.audit_logging import AuditLogService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
 from calypsa.moderation import ModerationError, ModerationService
@@ -65,6 +66,171 @@ class CalypsaBot(commands.Bot):
                         await session.commit()
                 except Exception:
                     log.exception("Could not initialize built-in Calypsa roles for guild %s.", guild.id)
+
+
+
+    async def _audit_event(
+        self, guild: discord.Guild | None, event_type: str, **kwargs: object
+    ) -> None:
+        if guild is None or self.database is None:
+            return
+        try:
+            async with self.database.session() as session:
+                await AuditLogService(session).emit(guild, event_type, **kwargs)
+        except Exception:
+            log.exception("Could not persist audit event %s for guild %s.", event_type, guild.id)
+
+    async def on_message_delete(self, message: discord.Message) -> None:
+        if message.guild is None or (message.author and message.author.bot):
+            return
+        await self._audit_event(
+            message.guild, "message_delete", actor_id=None,
+            target_id=message.author.id if message.author else None,
+            channel_id=message.channel.id,
+            details={"message_id": message.id, "attachment_count": len(message.attachments),
+                     "embed_count": len(message.embeds)},
+        )
+
+    async def on_bulk_message_delete(self, messages: list[discord.Message]) -> None:
+        if not messages:
+            return
+        guild = messages[0].guild
+        if guild is None:
+            return
+        await self._audit_event(
+            guild, "message_bulk_delete", channel_id=messages[0].channel.id,
+            details={"message_count": len(messages), "message_ids": [item.id for item in messages[:100]]},
+        )
+
+    async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
+        if after.guild is None or (after.author and after.author.bot):
+            return
+        await self._audit_event(
+            after.guild, "message_edit", target_id=after.author.id if after.author else None,
+            channel_id=after.channel.id,
+            details={"message_id": after.id, "attachments_before": len(before.attachments),
+                     "attachments_after": len(after.attachments), "embeds_before": len(before.embeds),
+                     "embeds_after": len(after.embeds)},
+        )
+
+    async def on_member_join(self, member: discord.Member) -> None:
+        await self._audit_event(member.guild, "member_join", target_id=member.id,
+                                details={"account_created_at": member.created_at.isoformat()})
+
+    async def on_member_remove(self, member: discord.Member) -> None:
+        await self._audit_event(member.guild, "member_leave", target_id=member.id,
+                                details={"username": str(member)})
+
+    async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:
+        old_roles = {role.id for role in before.roles}
+        new_roles = {role.id for role in after.roles}
+        details: dict[str, object] = {}
+        if before.nick != after.nick:
+            details["nickname_changed"] = True
+        if old_roles != new_roles:
+            details["roles_added"] = sorted(new_roles - old_roles)
+            details["roles_removed"] = sorted(old_roles - new_roles)
+        if details:
+            await self._audit_event(after.guild, "member_update", target_id=after.id, details=details)
+
+    async def on_voice_state_update(
+        self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState
+    ) -> None:
+        if before.channel == after.channel and (
+            before.self_mute == after.self_mute and before.self_deaf == after.self_deaf
+            and before.mute == after.mute and before.deaf == after.deaf
+            and before.self_stream == after.self_stream and before.self_video == after.self_video
+        ):
+            return
+        await self._audit_event(
+            member.guild, "voice_state_update", target_id=member.id,
+            details={
+                "channel_before": before.channel.id if before.channel else None,
+                "channel_after": after.channel.id if after.channel else None,
+                "self_mute": after.self_mute, "self_deaf": after.self_deaf,
+                "server_mute": after.mute, "server_deaf": after.deaf,
+                "streaming": after.self_stream, "video": after.self_video,
+            },
+        )
+
+    async def on_guild_channel_create(self, channel: discord.abc.GuildChannel) -> None:
+        await self._audit_event(channel.guild, "channel_create", target_id=channel.id,
+                                details={"name": channel.name, "type": str(channel.type)})
+
+    async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
+        await self._audit_event(channel.guild, "channel_delete", target_id=channel.id,
+                                details={"name": channel.name, "type": str(channel.type)})
+
+    async def on_guild_channel_update(
+        self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel
+    ) -> None:
+        details: dict[str, object] = {}
+        if before.name != after.name:
+            details["name_before"] = before.name
+            details["name_after"] = after.name
+        if getattr(before, "category_id", None) != getattr(after, "category_id", None):
+            details["category_before"] = getattr(before, "category_id", None)
+            details["category_after"] = getattr(after, "category_id", None)
+        if isinstance(before, discord.TextChannel) and isinstance(after, discord.TextChannel):
+            if before.slowmode_delay != after.slowmode_delay:
+                details["slowmode_before"] = before.slowmode_delay
+                details["slowmode_after"] = after.slowmode_delay
+        if details:
+            await self._audit_event(after.guild, "channel_update", target_id=after.id, details=details)
+
+    async def on_guild_role_create(self, role: discord.Role) -> None:
+        await self._audit_event(role.guild, "role_create", target_id=role.id,
+                                details={"name": role.name, "position": role.position})
+
+    async def on_guild_role_delete(self, role: discord.Role) -> None:
+        await self._audit_event(role.guild, "role_delete", target_id=role.id,
+                                details={"name": role.name})
+
+    async def on_guild_role_update(self, before: discord.Role, after: discord.Role) -> None:
+        details: dict[str, object] = {}
+        if before.name != after.name:
+            details["name_before"] = before.name
+            details["name_after"] = after.name
+        if before.permissions.value != after.permissions.value:
+            details["permissions_before"] = before.permissions.value
+            details["permissions_after"] = after.permissions.value
+        if before.position != after.position:
+            details["position_before"] = before.position
+            details["position_after"] = after.position
+        if details:
+            await self._audit_event(after.guild, "role_update", target_id=after.id, details=details)
+
+    async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:
+        details: dict[str, object] = {}
+        if before.name != after.name:
+            details["name_before"] = before.name
+            details["name_after"] = after.name
+        if before.verification_level != after.verification_level:
+            details["verification_before"] = str(before.verification_level)
+            details["verification_after"] = str(after.verification_level)
+        if before.explicit_content_filter != after.explicit_content_filter:
+            details["content_filter_before"] = str(before.explicit_content_filter)
+            details["content_filter_after"] = str(after.explicit_content_filter)
+        if details:
+            await self._audit_event(after, "guild_update", details=details)
+
+    async def on_invite_create(self, invite: discord.Invite) -> None:
+        if invite.guild is None:
+            return
+        await self._audit_event(
+            invite.guild, "invite_create", actor_id=invite.inviter.id if invite.inviter else None,
+            channel_id=invite.channel.id if invite.channel else None,
+            details={"code": invite.code, "max_age": invite.max_age, "max_uses": invite.max_uses,
+                     "temporary": invite.temporary},
+        )
+
+    async def on_invite_delete(self, invite: discord.Invite) -> None:
+        if invite.guild is None:
+            return
+        await self._audit_event(
+            invite.guild, "invite_delete", channel_id=invite.channel.id if invite.channel else None,
+            details={"code": invite.code},
+        )
 
     async def on_command_error(self, ctx: commands.Context[commands.Bot], error: commands.CommandError) -> None:
         log.error("Prefix command failed: %s", error, exc_info=error)
@@ -899,9 +1065,119 @@ async def ping(interaction: discord.Interaction) -> None:
     latency_ms = round(interaction.client.latency * 1000)
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
+
+
+audit_group = app_commands.Group(name="audit", description="View and configure persistent server audit logs.")
+
+
+def _audit_context(interaction: discord.Interaction) -> tuple[CalypsaBot, discord.Member, Subject] | None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        return None
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        return None
+    actor = interaction.user
+    return client, actor, Subject(
+        guild_id=interaction.guild.id, user_id=actor.id,
+        is_guild_owner=(actor.id == interaction.guild.owner_id),
+    )
+
+
+@audit_group.command(name="status", description="Show audit logging configuration.")
+@app_commands.guild_only()
+async def audit_status_command(interaction: discord.Interaction) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.view")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
+            return
+        settings = await AuditLogService(session).get_settings(interaction.guild.id)
+    if settings is None or settings.log_channel_id is None or not settings.enabled:
+        await interaction.followup.send("Audit history is being stored in the database; Discord notifications are disabled.", ephemeral=True)
+    else:
+        await interaction.followup.send(
+            f"Audit history is stored in the database. Notifications: <#{settings.log_channel_id}>.",
+            ephemeral=True,
+        )
+
+
+@audit_group.command(name="channel", description="Set the channel for audit notifications.")
+@app_commands.guild_only()
+@app_commands.describe(channel="A text channel where audit notifications will be posted")
+async def audit_channel_command(interaction: discord.Interaction, channel: discord.TextChannel) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    if not channel.permissions_for(interaction.guild.me).send_messages:
+        await interaction.response.send_message("Calypsa cannot send messages in that channel.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.manage")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.manage.", ephemeral=True)
+            return
+        await AuditLogService(session).set_log_channel(interaction.guild.id, channel.id, actor.id)
+    await interaction.followup.send(f"Audit notifications enabled in {channel.mention}.", ephemeral=True)
+
+
+@audit_group.command(name="disable", description="Disable Discord audit notifications without deleting history.")
+@app_commands.guild_only()
+async def audit_disable_command(interaction: discord.Interaction) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.manage")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.manage.", ephemeral=True)
+            return
+        await AuditLogService(session).disable_notifications(interaction.guild.id, actor.id)
+    await interaction.followup.send("Discord audit notifications disabled. Database history is retained.", ephemeral=True)
+
+
+@audit_group.command(name="recent", description="View recent server audit events.")
+@app_commands.guild_only()
+@app_commands.describe(limit="Number of events to show (1–25)")
+async def audit_recent_command(
+    interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 15
+) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.view")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
+            return
+        entries = await AuditLogService(session).recent(interaction.guild.id, limit)
+    if not entries:
+        await interaction.followup.send("No audit events recorded yet.", ephemeral=True)
+        return
+    lines = []
+    for entry in entries:
+        actor = f"<@{entry.actor_id}>" if entry.actor_id else "Unknown/system"
+        target = f" · target <@{entry.target_id}>" if entry.target_id else ""
+        channel = f" · channel <#{entry.channel_id}>" if entry.channel_id else ""
+        stamp = discord.utils.format_dt(entry.created_at, style="R") if entry.created_at else "unknown time"
+        lines.append(f"**#{entry.id} {entry.event_type}** · {actor}{target}{channel} · {stamp}")
+    await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+
 def register_core_commands(bot: CalypsaBot) -> None:
     for command in (ping, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
+    bot.tree.add_command(audit_group)
     for command in (purge_command, lock_command, unlock_command, slowmode_command, lockdown_command, panic_command):
         bot.tree.add_command(command)
