@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
@@ -179,6 +180,7 @@ async def test_ambiguous_discord_send_error_is_not_automatically_retried():
             stored = await session.get(ScheduledJob, job.id)
             assert stored.status == "delivery_unknown"
             assert stored.attempts == 1
+        async with sessions() as session:
             async with session.begin():
                 assert await SchedulerService(session).claim_due() == []
     finally:
