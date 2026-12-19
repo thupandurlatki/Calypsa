@@ -160,8 +160,8 @@ Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots
 - [x] Read-only restore preview for verified snapshots, exposed through prefix and slash commands.
 - [x] Per-table counts for rows that could be added, unchanged rows, and conflicting existing records.
 - [x] Preview is guild-scoped and performs no writes; conflicting existing records are never overwritten.
-- [ ] One-time, expiring, actor-bound restore confirmation and audited additive restore.
-- [ ] Anti-nuke recovery workflow and supported Discord structure recovery.
+- [x] One-time, expiring, actor-bound restore confirmation and audited additive restore (completed in Parts 3–5).
+- [ ] Anti-nuke recovery workflow and supported Discord structure recovery (separate future scope).
 
 
 ### Phase 12 — Backup & Recovery (Part 3)
@@ -172,7 +172,25 @@ Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots
 - [x] Enforce short expiry (60–900 seconds; 5-minute default) and atomic one-time consumption to prevent replay.
 - [x] Audit authorization creation and consumption.
 - [x] Implement transaction-scoped additive-only restore service with conflict refusal, generated role-ID remapping, no overwrite/delete behavior and atomic audit/authorization writes (caller-managed transaction).
-- [ ] Add database integration tests for full rollback, foreign-key remapping and concurrent confirmation before exposing commands.
-- [ ] Expose request/confirm commands only after the restore transaction and Discord permission/hierarchy safeguards are complete.
+- [x] Add database integration tests for full rollback, foreign-key remapping, injected mid-restore failure, actor/guild/token/expiry rejection, and concurrent confirmation.
+- [x] Expose private request/confirm commands after transaction and permission safeguards were implemented.
+- [x] Re-check backup permissions inside restore transactions; enforce prefix token-message deletion and ephemeral slash responses.
+- [x] Bound backup payload size and per-guild retention; clean expired restore authorizations in bounded batches.
+- [x] Verify unit tests on Python 3.11, 3.12 and 3.13, plus PostgreSQL restore integration tests in CI.
 
-No restore command is exposed in this part; authorization cannot mutate configuration on its own.
+Phase 12 additive configuration restore is implemented. Anti-nuke recovery and supported Discord structure recovery remain separate future work.
+
+
+## Phase 13 — Automation (Part 1)
+
+Migration `0017_scheduled_jobs` adds the durable scheduler persistence layer.
+- [x] Guild-scoped scheduled-job model with JSON payload, bounded payload size, attempts, status, timestamps, and optional idempotency key.
+- [x] Database-backed job enqueue and due-job claiming with PostgreSQL `FOR UPDATE SKIP LOCKED` for multi-worker safety.
+- [x] Expiring worker leases and random lease tokens; stale leases can be reclaimed after a worker crash.
+- [x] Lease-token-gated completion/failure so an expired worker cannot finalize a job after another worker has reclaimed it.
+- [x] Bounded exponential retries, terminal failure state, and creator/guild-scoped cancellation.
+- [x] Unit coverage for due-time filtering, lease recovery, stale-token rejection, retries, cancellation scope and payload validation.
+- [ ] Register concrete job handlers and integrate a supervised worker lifecycle into the Discord bot.
+- [ ] Add user-facing scheduling commands and approval workflows in subsequent parts.
+
+The scheduler service only stores and leases jobs; it never evaluates or executes arbitrary payload content. Concrete workers must dispatch from an explicit allowlist of job types.
