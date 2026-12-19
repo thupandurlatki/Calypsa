@@ -190,7 +190,12 @@ Migration `0017_scheduled_jobs` adds the durable scheduler persistence layer.
 - [x] Lease-token-gated completion/failure so an expired worker cannot finalize a job after another worker has reclaimed it.
 - [x] Bounded exponential retries, terminal failure state, and creator/guild-scoped cancellation.
 - [x] Unit coverage for due-time filtering, lease recovery, stale-token rejection, retries, cancellation scope and payload validation.
-- [ ] Register concrete job handlers and integrate a supervised worker lifecycle into the Discord bot.
-- [ ] Add user-facing scheduling commands and approval workflows in subsequent parts.
+- [x] Register the built-in `send_message` handler from a fixed allowlist; validate guild/channel binding and content length, and disable user/role/everyone mentions.
+- [x] Integrate a supervised worker task into the Discord bot's ready/shutdown lifecycle; stop it before disposing the database engine.
+- [x] Claim bounded batches, commit leases before dispatch, and finalize each job in a separate transaction.
+- [x] Reject unknown job types without importing or executing payload-provided code.
+- [x] Document at-least-once delivery semantics and the possibility of duplicate delivery after a crash between Discord send and database completion.
+- [x] Add worker tests for allowlisted dispatch, unknown job rejection, cross-guild channel binding and message validation.
+- [ ] Add user-facing scheduling commands, permission checks, review/approval workflows and creator/admin cancellation controls in subsequent parts.
 
-The scheduler service only stores and leases jobs; it never evaluates or executes arbitrary payload content. Concrete workers must dispatch from an explicit allowlist of job types.
+The worker dispatches only registered handlers. Job payloads are validated data, never executable instructions. Scheduled delivery is at-least-once; handlers should be idempotent where possible.
