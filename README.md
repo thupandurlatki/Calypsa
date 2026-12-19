@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–11 implemented; Phase 12 backup and additive recovery implemented with security tests.**
+**Phases 1–12 implemented; Phase 13 durable scheduler foundation is in progress.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -259,7 +259,7 @@ Restore authorization is additionally bound to a canonical digest of every curre
 
 ### Additive restore service groundwork
 
-The backup service now contains a transaction-scoped additive restore operation. It refuses any conflicting snapshot rows, never overwrites or deletes existing configuration, restores guild roles before their permission children, and remaps generated role IDs. The caller must run it inside one database transaction and roll back on every exception; the authorization consumption, restored rows and completion audit entry must commit together. The prefix and slash request/confirmation commands now expose this guarded flow. SQLite async integration tests cover role ID remapping and transaction rollback; concurrent confirmation behavior remains an additional verification target.
+The backup service now contains a transaction-scoped additive restore operation. It refuses any conflicting snapshot rows, never overwrites or deletes existing configuration, restores guild roles before their permission children, and remaps generated role IDs. The caller must run it inside one database transaction and roll back on every exception; the authorization consumption, restored rows and completion audit entry must commit together. The prefix and slash request/confirmation commands now expose this guarded flow. SQLite async integration tests cover role ID remapping and transaction rollback. CI also exercises PostgreSQL restore transactions, injected mid-restore failure, and concurrent confirmation; the latest verified workflow passed.
 
 
 ### Backup restore security hardening
@@ -277,3 +277,16 @@ single-use replay rejection, role ID remapping, and authorization binding to the
 requesting actor, server, and exact token, including expiry. CI remains the source
 of truth for the latest test result; live Railway migration and Discord runtime
 verification are separate deployment checks.
+
+
+## Phase 13 — Automation (Part 1)
+
+Migration `0017_scheduled_jobs` introduces a durable, guild-scoped job queue.
+The scheduler service supports JSON payload validation (64 KiB maximum), per-guild
+idempotency keys, bounded retry counts, exponential retry delays, expiring worker
+leases, stale-lease recovery, and creator-scoped cancellation. Job claiming uses
+database row locking with `SKIP LOCKED` on PostgreSQL so multiple workers can
+safely share the queue. A lease token is required to complete or fail a claimed
+job, preventing an expired worker from finalizing a job reclaimed by another
+worker. The scheduler stores job metadata only; workers must dispatch explicitly
+registered job types and must never execute arbitrary database payloads.
