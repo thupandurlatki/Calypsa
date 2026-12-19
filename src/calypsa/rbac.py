@@ -8,7 +8,7 @@ from calypsa.models import GuildRole, MemberRoleAssignment, PermissionExemption,
 
 BUILTIN_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "Admin": frozenset({"*", "rbac.manage", "moderation.*", "channels.*", "automod.*", "security.*", "logs.*"}),
-    "Moderator": frozenset({"moderation.warn", "moderation.timeout", "moderation.kick", "moderation.ban", "moderation.softban", "moderation.case.view", "channels.purge", "channels.slowmode", "logs.view"}),
+    "Moderator": frozenset({"moderation.warn", "moderation.timeout", "moderation.kick", "moderation.ban", "moderation.softban", "moderation.case.view", "channels.purge", "channels.lock", "channels.unlock", "channels.slowmode", "logs.view"}),
     "Trusted": frozenset({"community.report", "community.suggest"}),
 }
 
