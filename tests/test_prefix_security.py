@@ -86,3 +86,36 @@ def test_role_lifecycle_prefix_commands_are_registered():
     assert {"autorole", "reaction", "temp"} <= roles.keys()
     reaction = {command.name for command in roles["reaction"].commands}
     assert {"add", "remove"} <= reaction
+
+
+def test_community_prefix_commands_are_registered():
+    names = {command.name for command in PrefixCommands.__cog_commands__}
+    assert {"community", "suggest", "report", "poll", "poll-results", "afk"} <= names
+    groups = {command.name: command for command in PrefixCommands.__cog_commands__}
+    community = {command.name for command in groups["community"].commands}
+    assert {"config", "review"} <= community
+
+
+def test_community_models_are_registered():
+    from calypsa.models import (
+        CommunityPoll, CommunityReport, CommunitySuggestion,
+        GuildCommunitySettings, MemberAFK,
+    )
+    assert {
+        "community_polls", "community_reports", "community_suggestions",
+        "guild_community_settings", "member_afk",
+    } <= set(GuildCommunitySettings.metadata.tables)
+    assert CommunityPoll.__tablename__ == "community_polls"
+    assert CommunitySuggestion.__tablename__ == "community_suggestions"
+    assert CommunityReport.__tablename__ == "community_reports"
+    assert MemberAFK.__tablename__ == "member_afk"
+
+
+def test_community_service_exposes_core_operations():
+    from calypsa.community import CommunityService
+    assert callable(CommunityService.create_poll)
+    assert callable(CommunityService.create_suggestion)
+    assert callable(CommunityService.review_suggestion)
+    assert callable(CommunityService.create_report)
+    assert callable(CommunityService.set_afk)
+    assert callable(CommunityService.clear_afk)
