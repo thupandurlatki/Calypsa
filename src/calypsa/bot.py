@@ -7,6 +7,7 @@ from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
 from calypsa.audit_logging import AuditLogService
+from calypsa.automod import AutoModService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
 from calypsa.moderation import ModerationError, ModerationService
@@ -80,6 +81,23 @@ class CalypsaBot(commands.Bot):
         except Exception:
             log.exception("Could not persist audit event %s for guild %s.", event_type, guild.id)
 
+    async def _automod_message(self, message: discord.Message) -> None:
+        if message.guild is None or self.database is None:
+            return
+        try:
+            async with self.database.session() as session:
+                await AutoModService(session).enforce_message(message)
+        except Exception:
+            log.exception(
+                "AutoMod processing failed for message %s in guild %s.",
+                message.id, message.guild.id,
+            )
+
+    async def on_message(self, message: discord.Message) -> None:
+        if message.guild is not None and not message.author.bot:
+            await self._automod_message(message)
+        await self.process_commands(message)
+
     async def on_message_delete(self, message: discord.Message) -> None:
         if message.guild is None or (message.author and message.author.bot):
             return
@@ -112,6 +130,8 @@ class CalypsaBot(commands.Bot):
                      "attachments_after": len(after.attachments), "embeds_before": len(before.embeds),
                      "embeds_after": len(after.embeds)},
         )
+        if before.content != after.content:
+            await self._automod_message(after)
 
     async def on_member_join(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_join", target_id=member.id,
@@ -1176,10 +1196,311 @@ async def audit_recent_command(
     await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 
+
+automod_group = app_commands.Group(
+    name="automod", description="Configure and review Calypsa automatic moderation."
+)
+
+
+def _automod_context(
+    interaction: discord.Interaction,
+) -> tuple[CalypsaBot, discord.Member, Subject] | None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        return None
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        return None
+    actor = interaction.user
+    return client, actor, Subject(
+        guild_id=interaction.guild.id,
+        user_id=actor.id,
+        is_guild_owner=(actor.id == interaction.guild.owner_id),
+    )
+
+
+async def _automod_require_manage(
+    interaction: discord.Interaction, client: CalypsaBot, subject: Subject,
+) -> bool:
+    async with client.database.session() as session:
+        allowed = (await RBACService(session).check(subject, "automod.manage")).allowed
+    if not allowed:
+        await interaction.followup.send(
+            "Missing Calypsa permission: automod.manage.", ephemeral=True
+        )
+    return allowed
+
+
+@automod_group.command(name="status", description="Show AutoMod configuration and current state.")
+@app_commands.guild_only()
+async def automod_status_command(interaction: discord.Interaction) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    async with client.database.session() as session:
+        settings = await AutoModService(session).get_settings(interaction.guild.id)
+    if settings is None:
+        await interaction.followup.send(
+            "AutoMod is not configured and is disabled by default. Use /automod enable to start.",
+            ephemeral=True,
+        )
+        return
+    await interaction.followup.send(
+        "**AutoMod status**\n"
+        f"Enabled: **{settings.enabled}**\n"
+        f"Anti-spam: **{settings.spam_threshold} messages / {settings.spam_window_seconds}s**\n"
+        f"Mention limit: **{settings.mention_limit}** · Emoji limit: **{settings.emoji_limit}**\n"
+        f"Attachment limit: **{settings.max_attachments if settings.max_attachments else 'off'}**\n"
+        f"Block external links: **{settings.block_links}** · Block Discord invites: **{settings.block_invites}**",
+        ephemeral=True,
+    )
+
+
+@automod_group.command(name="enable", description="Enable configured AutoMod checks for this server.")
+@app_commands.guild_only()
+async def automod_enable_command(interaction: discord.Interaction) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    async with client.database.session() as session:
+        await AutoModService(session).set_enabled(interaction.guild.id, actor.id, True)
+    await interaction.followup.send(
+        "AutoMod enabled. Current checks use conservative defaults; review them with /automod status.",
+        ephemeral=True,
+    )
+
+
+@automod_group.command(name="disable", description="Disable automatic message enforcement.")
+@app_commands.guild_only()
+async def automod_disable_command(interaction: discord.Interaction) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    async with client.database.session() as session:
+        await AutoModService(session).set_enabled(interaction.guild.id, actor.id, False)
+    await interaction.followup.send(
+        "AutoMod disabled. Existing rules and incident history were retained.",
+        ephemeral=True,
+    )
+
+
+@automod_group.command(name="configure", description="Adjust AutoMod thresholds and link filters.")
+@app_commands.guild_only()
+@app_commands.describe(
+    spam_threshold="Messages in the window before spam is removed (2–15)",
+    spam_window_seconds="Spam detection window in seconds (3–60)",
+    mention_limit="Maximum combined user, role and everyone mentions (1–20)",
+    emoji_limit="Maximum emoji count per message (0–50)",
+    max_attachments="Maximum attachments (0 disables this check; otherwise 1–10)",
+    block_links="Delete messages containing external links",
+    block_invites="Delete Discord invite links",
+)
+async def automod_configure_command(
+    interaction: discord.Interaction,
+    spam_threshold: app_commands.Range[int, 2, 15] | None = None,
+    spam_window_seconds: app_commands.Range[int, 3, 60] | None = None,
+    mention_limit: app_commands.Range[int, 1, 20] | None = None,
+    emoji_limit: app_commands.Range[int, 0, 50] | None = None,
+    max_attachments: app_commands.Range[int, 0, 10] | None = None,
+    block_links: bool | None = None,
+    block_invites: bool | None = None,
+) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    values = {
+        "spam_threshold": spam_threshold,
+        "spam_window_seconds": spam_window_seconds,
+        "mention_limit": mention_limit,
+        "emoji_limit": emoji_limit,
+        "max_attachments": max_attachments,
+        "block_links": block_links,
+        "block_invites": block_invites,
+    }
+    values = {key: value for key, value in values.items() if value is not None}
+    if not values:
+        await interaction.response.send_message(
+            "Provide at least one setting to change.", ephemeral=True
+        )
+        return
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    async with client.database.session() as session:
+        settings = await AutoModService(session).configure(
+            interaction.guild.id, actor.id, **values
+        )
+    await interaction.followup.send(
+        "AutoMod settings updated. "
+        f"Spam: {settings.spam_threshold}/{settings.spam_window_seconds}s; "
+        f"mentions: {settings.mention_limit}; emoji: {settings.emoji_limit}; "
+        f"attachments: {settings.max_attachments}; links: {settings.block_links}; "
+        f"invites: {settings.block_invites}.",
+        ephemeral=True,
+    )
+
+
+@automod_group.command(name="keyword-add", description="Add a blocked keyword or phrase.")
+@app_commands.guild_only()
+@app_commands.describe(keyword="Keyword or phrase to block (case-insensitive)")
+async def automod_keyword_add_command(interaction: discord.Interaction, keyword: str) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    try:
+        async with client.database.session() as session:
+            rule = await AutoModService(session).add_rule(
+                interaction.guild.id, "keyword", keyword, actor.id
+            )
+        await interaction.followup.send(
+            f"Blocked keyword rule created (ID: {rule.id}).", ephemeral=True
+        )
+    except ValueError as exc:
+        await interaction.followup.send(f"Rule rejected: {exc}", ephemeral=True)
+
+
+@automod_group.command(name="keyword-remove", description="Remove a blocked keyword rule by its rule ID.")
+@app_commands.guild_only()
+async def automod_keyword_remove_command(interaction: discord.Interaction, rule_id: int) -> None:
+    await _automod_remove_rule(interaction, rule_id, "keyword")
+
+
+@automod_group.command(name="domain-add", description="Block a domain and all its subdomains.")
+@app_commands.guild_only()
+@app_commands.describe(domain="Domain only, for example example.com")
+async def automod_domain_add_command(interaction: discord.Interaction, domain: str) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    try:
+        async with client.database.session() as session:
+            rule = await AutoModService(session).add_rule(
+                interaction.guild.id, "domain", domain, actor.id
+            )
+        await interaction.followup.send(
+            f"Blocked domain rule created (ID: {rule.id}).", ephemeral=True
+        )
+    except ValueError as exc:
+        await interaction.followup.send(f"Rule rejected: {exc}", ephemeral=True)
+
+
+async def _automod_remove_rule(
+    interaction: discord.Interaction, rule_id: int, expected_type: str,
+) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    async with client.database.session() as session:
+        service = AutoModService(session)
+        rule = await session.scalar(
+            select(AutoModRule).where(
+                AutoModRule.guild_id == interaction.guild.id,
+                AutoModRule.id == rule_id,
+                AutoModRule.rule_type == expected_type,
+            )
+        )
+        if rule is None:
+            await interaction.followup.send("Rule not found.", ephemeral=True)
+            return
+        removed = await service.remove_rule(interaction.guild.id, rule_id)
+    await interaction.followup.send(
+        f"Removed {expected_type} rule ID {rule_id}." if removed else "Rule not found.",
+        ephemeral=True,
+    )
+
+
+@automod_group.command(name="domain-remove", description="Remove a blocked domain rule by its rule ID.")
+@app_commands.guild_only()
+async def automod_domain_remove_command(interaction: discord.Interaction, rule_id: int) -> None:
+    await _automod_remove_rule(interaction, rule_id, "domain")
+
+
+@automod_group.command(name="rules", description="List configured AutoMod keyword and domain rules.")
+@app_commands.guild_only()
+async def automod_rules_command(interaction: discord.Interaction) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    async with client.database.session() as session:
+        rules = await AutoModService(session).list_rules(interaction.guild.id)
+    if not rules:
+        await interaction.followup.send("No custom AutoMod rules configured.", ephemeral=True)
+        return
+    lines = [
+        f"**#{rule.id}** · {rule.rule_type} · {discord.utils.escape_markdown(rule.value)}"
+        for rule in rules[:25]
+    ]
+    await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+
+@automod_group.command(name="incidents", description="View recent AutoMod enforcement records.")
+@app_commands.guild_only()
+@app_commands.describe(limit="Number of recent incidents (1–25)")
+async def automod_incidents_command(
+    interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10,
+) -> None:
+    context = _automod_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    if not await _automod_require_manage(interaction, client, subject):
+        return
+    async with client.database.session() as session:
+        incidents = await AutoModService(session).recent_incidents(interaction.guild.id, limit)
+    if not incidents:
+        await interaction.followup.send("No AutoMod incidents recorded yet.", ephemeral=True)
+        return
+    lines = [
+        f"**#{item.id} {item.rule_type}** · <@{item.user_id}> · {item.action} · "
+        f"{discord.utils.format_dt(item.created_at, style='R')}"
+        for item in incidents
+    ]
+    await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+
 def register_core_commands(bot: CalypsaBot) -> None:
     for command in (ping, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
+    bot.tree.add_command(automod_group)
     for command in (purge_command, lock_command, unlock_command, slowmode_command, lockdown_command, panic_command):
         bot.tree.add_command(command)
