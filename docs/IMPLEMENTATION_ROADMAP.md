@@ -29,6 +29,14 @@
 
 ## Current milestone
 
-The initial foundation provides environment validation, a Discord client,
-startup logging, and a minimal ping command. Database, migrations, automated
-tests, CI, and feature modules remain future work.
+Phases 1–3 are implemented on the `feat/core-foundation` branch: project
+foundation, async SQLAlchemy persistence and Alembic migrations, and the
+guild-scoped RBAC service. Phase 4 has its initial moderation service and
+durable case records in place. Slash commands, mute-role workflows, massban
+approval safeguards, staff statistics, integration tests, and live database
+migration verification remain outstanding.
+
+The moderation service currently supports warn, timeout, kick, ban and softban.
+It checks Calypsa RBAC, Discord actor/bot permissions, Discord role hierarchy,
+target exemptions, and writes pending/completed/failed case states. Case number
+allocation uses a PostgreSQL row lock and upsert.
