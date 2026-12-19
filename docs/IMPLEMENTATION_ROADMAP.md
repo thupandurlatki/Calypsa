@@ -196,6 +196,12 @@ Migration `0017_scheduled_jobs` adds the durable scheduler persistence layer.
 - [x] Reject unknown job types without importing or executing payload-provided code.
 - [x] Document at-least-once delivery semantics and the possibility of duplicate delivery after a crash between Discord send and database completion.
 - [x] Add worker tests for allowlisted dispatch, unknown job rejection, cross-guild channel binding and message validation.
-- [ ] Add user-facing scheduling commands, permission checks, review/approval workflows and creator/admin cancellation controls in subsequent parts.
+- [x] Add prefix and slash commands for schedule create/list/cancel.
+- [x] Require `automation.schedule` to create/list/cancel; grant cross-creator inspection/cancellation only through `automation.manage`.
+- [x] Scope every lookup and cancellation to the current guild; ordinary users can inspect and cancel only their own pending jobs.
+- [x] Require explicit timezone-aware ISO-8601 timestamps bounded to 30 seconds–365 days ahead.
+- [x] Validate announcement content length (1–2,000 characters) before enqueue and disable mentions at delivery.
+- [x] Add tests for timestamp parsing, timezone requirement, scheduling bounds, guild-scoped listing and manager cancellation.
+- [ ] Add a delegated scheduling approval workflow for non-admin members.
 
 The worker dispatches only registered handlers. Job payloads are validated data, never executable instructions. Scheduled delivery is at-least-once; handlers should be idempotent where possible.
