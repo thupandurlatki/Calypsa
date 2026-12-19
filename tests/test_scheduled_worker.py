@@ -83,6 +83,12 @@ async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
             assert stored_message.status == "succeeded"
             assert stored_message.delivered_message_id == 7001
             assert stored_message.delivered_at is not None
+            delivery_event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.event_type == "scheduled_job_delivered",
+                AuditLogEntry.details["job_id"].as_integer() == message_job.id,
+            ))
+            assert delivery_event is not None
+            assert delivery_event.details["message_id"] == 7001
             assert stored_unknown.status == "queued"
             assert stored_unknown.attempts == 1
             assert stored_unknown.last_error == "SchedulerError"
