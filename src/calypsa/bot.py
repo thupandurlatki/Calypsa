@@ -207,11 +207,60 @@ async def case_command(
     await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 
+
+@app_commands.command(name="modstats", description="View moderation statistics for server staff.")
+@app_commands.guild_only()
+@app_commands.describe(member="Optionally view one staff member")
+async def modstats_command(
+    interaction: discord.Interaction, member: discord.Member | None = None
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            subject = Subject(
+                guild_id=interaction.guild.id,
+                user_id=interaction.user.id,
+                is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
+            )
+            decision = await RBACService(session).check(subject, "moderation.case.view")
+            if not decision.allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.case.view.", ephemeral=True
+                )
+                return
+            stats = await ModerationService(session).get_staff_stats(
+                interaction.guild.id,
+                moderator_user_id=member.id if member else None,
+            )
+    except Exception:
+        log.exception("Moderation statistics command failed.")
+        await interaction.followup.send("Could not load moderation statistics.", ephemeral=True)
+        return
+    if not stats:
+        await interaction.followup.send("No completed moderation actions found.", ephemeral=True)
+        return
+    lines = [
+        f"<@{moderator_id}> · **{action}**: {count} · "
+        f"Latest: {discord.utils.format_dt(latest, style='R')}"
+        for moderator_id, action, count, latest in stats[:20]
+    ]
+    await interaction.followup.send(
+        "**Moderation statistics**\\n" + "\\n".join(lines), ephemeral=True
+    )
+
+
 @app_commands.command(name="ping", description="Check whether Calypsa is responsive.")
 async def ping(interaction: discord.Interaction) -> None:
     latency_ms = round(interaction.client.latency * 1000)
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, warn_command, timeout_command, kick_command, ban_command, softban_command, case_command):
+    for command in (ping, warn_command, timeout_command, kick_command, ban_command, softban_command, case_command, modstats_command):
         bot.tree.add_command(command)
