@@ -28,7 +28,8 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
     assert _names(ticket_group) == {"setup", "open", "close"}
-    assert _names(blacklist_group) == {"add", "remove", "list"}\n    assert _names(warnings_group) == {"status", "configure", "disable"}
+    assert _names(blacklist_group) == {"add", "remove", "list"}
+    assert _names(warnings_group) == {"status", "configure", "disable"}
 
 
 def test_slash_parity_registers_community_standalone_commands():
