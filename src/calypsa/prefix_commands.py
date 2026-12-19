@@ -307,11 +307,11 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(f"No staff notes are attached to case **#{case_number}**.", mention_author=False)
             return
         lines = [
-            f"**Note #{item.id}** · <@{item.author_user_id}> · {discord.utils.format_dt(item.created_at, style='R')}\\n"
+            f"**Note #{item.id}** · <@{item.author_user_id}> · {discord.utils.format_dt(item.created_at, style='R')}\n"
             f"{discord.utils.escape_mentions(item.note)}"
             for item in notes[-15:]
         ]
-        await ctx.reply(f"**Staff notes for case #{case_number}**\\n" + "\\n".join(lines), mention_author=False)
+        await ctx.reply(f"**Staff notes for case #{case_number}**\n" + "\n".join(lines), mention_author=False)
 
     @commands.group(name="warnings", invoke_without_command=True)
     async def warnings_prefix(self, ctx: commands.Context) -> None:
