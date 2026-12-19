@@ -1946,7 +1946,7 @@ async def automod_actions_command(interaction: discord.Interaction) -> None:
         + (f" ({item.timeout_seconds // 60} minute(s))" if item.timeout_seconds else "")
         for item in policies
     ]
-    await interaction.followup.send("**AutoMod punishment actions**\\n" + "\\n".join(lines), ephemeral=True)
+    await interaction.followup.send("**AutoMod punishment actions**\n" + "\n".join(lines), ephemeral=True)
 
 
 @automod_group.command(name="incidents", description="View recent AutoMod enforcement records.")
