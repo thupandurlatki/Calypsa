@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 
 import pytest
 from datetime import UTC, datetime, timedelta
@@ -9,6 +10,15 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.backups import BackupError, BackupService
+def _integration_engine(*, concurrent: bool = False):
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if database_url:
+        return create_async_engine(database_url)
+    if concurrent:
+        return create_async_engine("sqlite+aiosqlite:///restore-race-fallback.sqlite")
+    return _integration_engine()
+
+
 from calypsa.models import (
     AuditLogEntry,
     Base,
@@ -220,8 +230,7 @@ async def test_expired_restore_authorizations_are_cleaned_in_bounded_batches():
 
 @pytest.mark.asyncio
 async def test_concurrent_restore_authorization_consumption_allows_exactly_one_winner(tmp_path):
-    database_path = tmp_path / "restore-race.sqlite"
-    engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
+    engine = _integration_engine(concurrent=True)
     sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -274,5 +283,79 @@ async def test_concurrent_restore_authorization_consumption_allows_exactly_one_w
                 )
             )).all())
             assert len(audit_rows) == 1
+    finally:
+        await engine.dispose()
+
+ 
+@pytest.mark.asyncio
+async def test_restore_failure_midway_rolls_back_insert_and_authorization(monkeypatch):
+    engine = _integration_engine()
+    sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
+    try:
+        async with sessions.begin() as session:
+            role = GuildRole(guild_id=7501, name="Recovery", priority=25, is_system=False)
+            session.add(role)
+            await session.flush()
+            session.add(RolePermission(role_id=role.id, permission="moderation.warn"))
+            await session.flush()
+            backup = await BackupService(session).create(7501, 9501)
+            backup_id = backup.backup_id
+
+        async with sessions.begin() as session:
+            await session.execute(delete(RolePermission).where(
+                RolePermission.role_id.in_(
+                    select(GuildRole.id).where(GuildRole.guild_id == 7501)
+                )
+            ))
+            await session.execute(delete(GuildRole).where(GuildRole.guild_id == 7501))
+            request, token = await BackupService(session).create_restore_request(
+                7501, 9501, backup_id
+            )
+            request_id = request.request_id
+
+        async with sessions() as session:
+            original_flush = session.flush
+            flush_count = 0
+
+            async def fail_after_first_restored_row(*args, **kwargs):
+                nonlocal flush_count
+                flush_count += 1
+                if flush_count == 3:
+                    raise RuntimeError("injected failure after role insert")
+                return await original_flush(*args, **kwargs)
+
+            monkeypatch.setattr(session, "flush", fail_after_first_restored_row)
+            with pytest.raises(RuntimeError, match="injected failure"):
+                async with session.begin():
+                    await BackupService(session).restore_additive(
+                        7501, 9501, request_id, token
+                    )
+
+            monkeypatch.setattr(session, "flush", original_flush)
+
+        async with sessions() as session:
+            assert await session.scalar(
+                select(GuildRole.id).where(
+                    GuildRole.guild_id == 7501, GuildRole.name == "Recovery"
+                )
+            ) is None
+            persisted = await session.scalar(select(GuildBackupRestoreRequest).where(
+                GuildBackupRestoreRequest.request_id == request_id
+            ))
+            assert persisted is not None and persisted.consumed_at is None
+            audit_types = set((await session.scalars(
+                select(AuditLogEntry.event_type).where(AuditLogEntry.guild_id == 7501)
+            )).all())
+            assert "backup_restore_authorization_consumed" not in audit_types
+            assert "backup_restore_completed" not in audit_types
+
+        async with sessions.begin() as session:
+            result = await BackupService(session).restore_additive(
+                7501, 9501, request_id, token
+            )
+            assert result == {"added": 2, "unchanged": 0, "conflicts": 0}
     finally:
         await engine.dispose()
