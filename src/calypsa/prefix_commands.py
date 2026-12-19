@@ -1745,12 +1745,16 @@ class PrefixCommands(commands.Cog):
             f"Due and waiting: {summary['due_queued']}",
             f"Running: {counts.get('running', 0)}",
             f"Expired worker leases: {summary['expired_running']}",
+            f"Oldest overdue job age: {summary['oldest_due_age_seconds'] if summary['oldest_due_age_seconds'] is not None else 'N/A'} seconds",
             f"Pending approval: {counts.get('pending_approval', 0)}",
+            f"Oldest pending approval age: {summary['oldest_pending_approval_age_seconds'] if summary['oldest_pending_approval_age_seconds'] is not None else 'N/A'} seconds",
             f"Delivery outcome unknown: {summary['delivery_unknown']}",
             f"Failed: {counts.get('failed', 0)}",
         ]
-        if summary["due_queued"] or summary["expired_running"] or summary["delivery_unknown"]:
-            lines.append("Attention required: review overdue jobs, worker leases, or unknown deliveries.")
+        if (summary["due_queued"] or summary["expired_running"] or summary["delivery_unknown"]
+                or (summary["oldest_due_age_seconds"] or 0) >= 300
+                or (summary["oldest_pending_approval_age_seconds"] or 0) >= 86400):
+            lines.append("Attention required: review overdue jobs, stale approvals, worker leases, or unknown deliveries.")
         else:
             lines.append("No immediate scheduler warning was detected.")
         await ctx.reply("**Automation health**\n" + "\n".join(lines), mention_author=False)
