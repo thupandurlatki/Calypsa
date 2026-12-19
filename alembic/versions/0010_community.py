@@ -9,6 +9,12 @@ branch_labels = None
 depends_on = None
 
 def upgrade() -> None:
+    # Grant poll creation to existing Trusted roles without replacing custom grants.
+    op.execute("""
+        INSERT INTO role_permissions (role_id, permission)
+        SELECT id, 'community.poll' FROM guild_roles WHERE name = 'Trusted'
+        ON CONFLICT (role_id, permission) DO NOTHING
+    """)
     op.create_table("guild_community_settings",
         sa.Column("guild_id", sa.BigInteger(), primary_key=True),
         sa.Column("suggestion_channel_id", sa.BigInteger(), nullable=True),
