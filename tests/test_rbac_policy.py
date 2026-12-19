@@ -1,4 +1,10 @@
-from calypsa.rbac import evaluate_permission, permission_matches
+import pytest
+
+from calypsa.rbac import (
+    evaluate_permission,
+    permission_matches,
+    validate_role_priority,
+)
 
 def test_exact_and_wildcard_permissions() -> None:
     assert permission_matches("moderation.*", "moderation.ban")
@@ -20,11 +26,6 @@ def test_missing_permission_is_denied_by_default() -> None:
     result = evaluate_permission("moderation.ban", {"channels.*"})
     assert not result.allowed
     assert result.reason == "missing_permission"
-
-
-import pytest
-
-from calypsa.rbac import validate_role_priority
 
 
 def test_higher_priority_actor_can_manage_lower_role() -> None:
