@@ -27,16 +27,18 @@ class QuarantineService:
             raise QuarantineError("Account-age threshold must be between 1 and 365 days.")
         if role.guild.id != guild.id or role.is_default() or role.managed:
             raise QuarantineError("Choose a normal, unmanaged role from this server.")
-        if role >= guild.me.top_role:
+        bot_member = guild.me
+        if bot_member is None:
+            raise QuarantineError("Calypsa's server member is not available.")
+        if role >= bot_member.top_role:
             raise QuarantineError("The quarantine role must be below Calypsa's highest role.")
         if actor.id != guild.owner_id and role >= actor.top_role:
             raise QuarantineError("The quarantine role must be below your highest role.")
         if not guild.me.guild_permissions.manage_roles:
             raise QuarantineError("Calypsa needs Manage Roles permission.")
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
-        async with self.session.begin_nested():
-            if not (await RBACService(self.session).check(subject, "automod.manage")).allowed:
-                raise QuarantineError("Missing Calypsa permission: automod.manage.")
+        if not (await RBACService(self.session).check(subject, "automod.manage")).allowed:
+            raise QuarantineError("Missing Calypsa permission: automod.manage.")
         settings = await self.session.get(GuildQuarantineSettings, guild.id)
         if settings is None:
             settings = GuildQuarantineSettings(
