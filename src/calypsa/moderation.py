@@ -16,6 +16,14 @@ class ModerationError(Exception):
     """Raised when a moderation action is not safe or not authorized."""
 
 
+def validate_timeout_duration(duration: timedelta | None) -> None:
+    """Validate Discord timeout bounds independently of Discord/network state."""
+    if duration is None or duration <= timedelta(0):
+        raise ModerationError("Timeout duration must be greater than zero.")
+    if duration > timedelta(days=28):
+        raise ModerationError("Discord timeouts cannot exceed 28 days.")
+
+
 class ModerationService:
     """Executes one moderation action and records its lifecycle in PostgreSQL.
 
@@ -118,10 +126,7 @@ class ModerationService:
             raise ModerationError("This member is exempt from moderation.")
 
         if action == "timeout":
-            if duration is None or duration <= timedelta(0):
-                raise ModerationError("Timeout duration must be greater than zero.")
-            if duration > timedelta(days=28):
-                raise ModerationError("Discord timeouts cannot exceed 28 days.")
+            validate_timeout_duration(duration)
         elif duration is not None:
             raise ModerationError("Duration is only supported for timeout actions.")
 
