@@ -1235,3 +1235,148 @@ class PrefixCommands(commands.Cog):
         async with database.session() as session:
             item = await CommunityService(session).set_afk(guild.id, actor.id, reason)
         await ctx.reply(f"You are now AFK: **{discord.utils.escape_markdown(item.reason)}**", mention_author=False)
+
+
+    # Giveaway and ticket workflows
+    @commands.group(name="giveaway", invoke_without_command=True)
+    async def giveaway_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: `{ctx.clean_prefix}giveaway start <minutes> <winners> <prize>` | `giveaway reroll <id>`")
+
+    @giveaway_prefix.command(name="start")
+    async def giveaway_start_prefix(self, ctx: commands.Context, minutes: int, winners: int, *, prize: str) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return
+        if not 1 <= minutes <= 43200 or not 1 <= winners <= 10 or not prize.strip() or len(prize) > 200:
+            await ctx.reply("Use 1–43,200 minutes, 1–10 winners and a prize of 1–200 characters.", mention_author=False)
+            return
+        ends = datetime.now(UTC) + timedelta(minutes=minutes)
+        embed = discord.Embed(title="🎉 Giveaway", description=f"**Prize:** {discord.utils.escape_markdown(prize)}\nReact with 🎉 to enter!\n**Winners:** {winners}", color=discord.Color.gold(), timestamp=ends)
+        embed.set_footer(text=f"Hosted by {actor} · Ends")
+        try:
+            message = await ctx.send(embed=embed)
+            await message.add_reaction("🎉")
+            async with database.session() as session:
+                item = await CommunityWorkflowService(session).create_giveaway(
+                    guild.id, ctx.channel.id, message.id, actor.id, prize, winners, timedelta(minutes=minutes))
+        except Exception:
+            log.exception("Giveaway creation failed in guild %s.", guild.id)
+            await ctx.reply("The giveaway could not be created. Please try again.", mention_author=False)
+            return
+        await ctx.reply(f"Giveaway **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.", mention_author=False)
+
+    @giveaway_prefix.command(name="reroll")
+    async def giveaway_reroll_prefix(self, ctx: commands.Context, giveaway_id: int) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return
+            service = CommunityWorkflowService(session)
+            item = await service.giveaway(guild.id, giveaway_id)
+            if item is None or item.ended_at is None:
+                await ctx.reply("Completed giveaway not found.", mention_author=False)
+                return
+            winners = await service.draw(item, reroll=True)
+        if not winners:
+            await ctx.reply("No eligible entrants remain for a reroll.", mention_author=False)
+            return
+        await ctx.send(f"🎉 New winner(s) for giveaway **#{giveaway_id}**: " + ", ".join(f"<@{uid}>" for uid in winners),
+                       allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False))
+
+    @commands.group(name="ticket", invoke_without_command=True)
+    async def ticket_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket open [reason]` | `ticket close`")
+
+    @ticket_prefix.command(name="setup")
+    async def ticket_setup_prefix(self, ctx: commands.Context, category: discord.CategoryChannel,
+                                  staff_role: discord.Role, transcript_channel: discord.TextChannel | None = None) -> None:
+        database, guild, actor = self._database(ctx)
+        if staff_role.is_default() or staff_role.managed:
+            await ctx.reply("Choose a normal, unmanaged staff role.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return
+            await CommunityWorkflowService(session).configure_tickets(
+                guild.id, actor.id, category.id, staff_role.id,
+                transcript_channel.id if transcript_channel else None)
+        await ctx.reply("Ticket settings saved.", mention_author=False)
+
+    @ticket_prefix.command(name="open")
+    async def ticket_open_prefix(self, ctx: commands.Context, *, reason: str = "No details provided") -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            service = CommunityWorkflowService(session)
+            settings = await service.ticket_settings(guild.id)
+            if settings is None or settings.category_id is None or settings.staff_role_id is None:
+                await ctx.reply("Tickets are not configured. Ask a server administrator to run ticket setup.", mention_author=False)
+                return
+            existing = await session.scalar(select(CommunityTicket).where(
+                CommunityTicket.guild_id == guild.id, CommunityTicket.opener_id == actor.id,
+                CommunityTicket.status == "open"))
+            if existing is not None:
+                await ctx.reply(f"You already have an open ticket: <#{existing.channel_id}>.", mention_author=False)
+                return
+            category = guild.get_channel(settings.category_id)
+            staff_role = guild.get_role(settings.staff_role_id)
+            transcript_id = settings.transcript_channel_id
+        if not isinstance(category, discord.CategoryChannel) or staff_role is None:
+            await ctx.reply("Ticket configuration is invalid. Please contact an administrator.", mention_author=False)
+            return
+        overwrites = {
+            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            actor: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, attach_files=True, embed_links=True),
+            staff_role: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, manage_messages=True),
+        }
+        if guild.me:
+            overwrites[guild.me] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, manage_channels=True)
+        try:
+            channel = await guild.create_text_channel(
+                name=f"ticket-{actor.name[:30]}".lower().replace(" ", "-"),
+                category=category, overwrites=overwrites,
+                topic=f"Calypsa ticket for user {actor.id}; reason: {reason[:300]}",
+                reason=f"Ticket opened by {actor.id}")
+            async with database.session() as session:
+                item = await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
+            await channel.send(f"{actor.mention} {staff_role.mention} — your ticket is open. A staff member will be with you shortly.\n**Reason:** {discord.utils.escape_mentions(reason[:500])}",
+                               allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False))
+            await ctx.reply(f"Your ticket has been created: {channel.mention}.", mention_author=False)
+        except Exception:
+            log.exception("Ticket creation failed in guild %s.", guild.id)
+            await ctx.reply("The ticket could not be created. Please try again later.", mention_author=False)
+
+    @ticket_prefix.command(name="close")
+    async def ticket_close_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            service = CommunityWorkflowService(session)
+            item = await service.ticket(ctx.channel.id)
+            settings = await service.ticket_settings(guild.id)
+            if item is None:
+                await ctx.reply("This channel is not an open Calypsa ticket.", mention_author=False)
+                return
+        staff_role = guild.get_role(settings.staff_role_id) if settings and settings.staff_role_id else None
+        if actor.id != item.opener_id and (staff_role is None or staff_role not in actor.roles) and actor.id != guild.owner_id:
+            await ctx.reply("Only the ticket opener or configured staff can close this ticket.", mention_author=False)
+            return
+        messages = [message async for message in ctx.channel.history(limit=200, oldest_first=True)]
+        transcript = "\n".join(
+            f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): {discord.utils.escape_mentions(message.content)[:1500]}"
+            for message in messages)
+        async with database.session() as session:
+            item = await CommunityWorkflowService(session).ticket(ctx.channel.id)
+            if item is None:
+                await ctx.reply("This ticket has already been closed.", mention_author=False)
+                return
+            await CommunityWorkflowService(session).close_ticket(item, actor.id, transcript)
+        if settings and settings.transcript_channel_id:
+            destination = guild.get_channel(settings.transcript_channel_id)
+            if isinstance(destination, discord.TextChannel):
+                safe_excerpt = (transcript[:1800] or "No messages recorded.").replace("```", "''")
+                await destination.send(f"**Ticket transcript · #{item.id}**\n```text\n{safe_excerpt}\n```")
+        await ctx.reply("Ticket closed. This channel will be removed in 10 seconds.", mention_author=False)
+        await ctx.channel.delete(delay=10)
