@@ -135,6 +135,30 @@ class SchedulerService:
         if not 10 <= lease_seconds <= 900:
             raise SchedulerError("Lease duration must be between 10 and 900 seconds.")
         current = _utc(now or datetime.now(UTC))
+        # A send_message job that crossed the external side-effect boundary cannot
+        # be retried automatically after its lease expires: Discord may already
+        # have accepted the message before the worker crashed.
+        uncertain = list((await self.session.scalars(
+            select(ScheduledJob).where(
+                ScheduledJob.status == "running",
+                ScheduledJob.job_type == "send_message",
+                ScheduledJob.delivery_started_at.is_not(None),
+                ScheduledJob.lease_expires_at <= current,
+            ).with_for_update(skip_locked=True)
+        )).all())
+        for job in uncertain:
+            job.status = "delivery_unknown"
+            job.lease_token = None
+            job.lease_expires_at = None
+            job.last_error = "Worker lease expired after delivery started; external delivery outcome is unknown."
+            self.session.add(AuditLogEntry(
+                guild_id=job.guild_id,
+                event_type="scheduled_job_delivery_unknown",
+                actor_id=None,
+                channel_id=job.payload.get("channel_id") if isinstance(job.payload.get("channel_id"), int) else None,
+                details={"job_id": job.id, "reason": "worker_lease_expired"},
+            ))
+        await self.session.flush()
         await self.session.execute(
             update(ScheduledJob)
             .where(
@@ -156,7 +180,12 @@ class SchedulerService:
                 ScheduledJob.attempts < ScheduledJob.max_attempts,
                 or_(
                     (ScheduledJob.status == "queued") & (ScheduledJob.run_at <= current),
-                    (ScheduledJob.status == "running") & (ScheduledJob.lease_expires_at <= current),
+                    (ScheduledJob.status == "running")
+                    & (ScheduledJob.lease_expires_at <= current)
+                    & or_(
+                        ScheduledJob.job_type != "send_message",
+                        ScheduledJob.delivery_started_at.is_(None),
+                    ),
                 ),
             )
             .order_by(ScheduledJob.run_at.asc(), ScheduledJob.id.asc())
@@ -172,8 +201,59 @@ class SchedulerService:
         await self.session.flush()
         return jobs
 
-    async def complete(
+    async def mark_delivery_started(
         self, *, job_id: int, lease_token: str, now: datetime | None = None
+    ) -> bool:
+        """Persist the external side-effect boundary before attempting Discord send."""
+        current = _utc(now or datetime.now(UTC))
+        job = await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.id == job_id,
+                ScheduledJob.job_type == "send_message",
+                ScheduledJob.status == "running",
+                ScheduledJob.lease_token == lease_token,
+                ScheduledJob.lease_expires_at > current,
+            ).with_for_update()
+        )
+        if job is None or job.delivery_started_at is not None:
+            return False
+        job.delivery_started_at = current
+        await self.session.flush()
+        return True
+
+    async def mark_delivery_unknown(
+        self, *, job_id: int, lease_token: str, error: str,
+        now: datetime | None = None,
+    ) -> bool:
+        """Stop automatic retries when Discord may have accepted a message."""
+        current = _utc(now or datetime.now(UTC))
+        job = await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.id == job_id,
+                ScheduledJob.status == "running",
+                ScheduledJob.lease_token == lease_token,
+                ScheduledJob.lease_expires_at > current,
+            ).with_for_update()
+        )
+        if job is None:
+            return False
+        job.status = "delivery_unknown"
+        job.lease_token = None
+        job.lease_expires_at = None
+        job.last_error = _safe_error(error or "External delivery outcome is unknown.")
+        self.session.add(AuditLogEntry(
+            guild_id=job.guild_id,
+            event_type="scheduled_job_delivery_unknown",
+            actor_id=None,
+            channel_id=job.payload.get("channel_id") if isinstance(job.payload.get("channel_id"), int) else None,
+            details={"job_id": job.id, "reason": "ambiguous_external_error"},
+        ))
+        await self.session.flush()
+        return True
+
+    async def complete(
+        self, *, job_id: int, lease_token: str, delivered_message_id: int | None = None,
+        now: datetime | None = None,
     ) -> bool:
         current = _utc(now or datetime.now(UTC))
         job = await self.session.scalar(
@@ -190,6 +270,15 @@ class SchedulerService:
         job.lease_token = None
         job.lease_expires_at = None
         job.last_error = None
+        if delivered_message_id is not None:
+            job.delivered_message_id = delivered_message_id
+            job.delivered_at = current
+        self.session.add(AuditLogEntry(
+            guild_id=job.guild_id, event_type="scheduled_job_delivered",
+            actor_id=None,
+            channel_id=job.payload.get("channel_id") if isinstance(job.payload.get("channel_id"), int) else None,
+            details={"job_id": job.id, "message_id": delivered_message_id},
+        ))
         await self.session.flush()
         return True
 
@@ -213,6 +302,7 @@ class SchedulerService:
         if job is None:
             return False
         job.last_error = _safe_error(error or "Unknown job failure")
+        job.delivery_started_at = None
         job.lease_token = None
         job.lease_expires_at = None
         if job.attempts >= job.max_attempts:
