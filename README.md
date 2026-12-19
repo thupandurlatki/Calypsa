@@ -290,3 +290,22 @@ safely share the queue. A lease token is required to complete or fail a claimed
 job, preventing an expired worker from finalizing a job reclaimed by another
 worker. The scheduler stores job metadata only; workers must dispatch explicitly
 registered job types and must never execute arbitrary database payloads.
+
+
+## Phase 13 — Automation (Part 2)
+
+The bot now starts a supervised scheduled-job worker after Discord becomes ready
+and stops it before disposing the database engine. The worker claims bounded
+batches, commits leases before invoking Discord handlers, and records success
+or retryable failure in a separate transaction. Its built-in handler allowlist
+currently includes `send_message`, which validates the guild/channel binding,
+limits content to Discord's 2,000-character message limit, and disables all
+mentions. Unknown job types are rejected and retried; database payloads are
+never imported or executed as code.
+
+Scheduled delivery is **at-least-once**: a process crash after sending a Discord
+message but before persisting job completion can cause a retry and duplicate
+delivery. Future handlers should use idempotency safeguards where possible.
+The worker currently exposes no user-facing scheduling command; those commands
+will be added only after authorization, validation, and cancellation workflows
+are implemented.
