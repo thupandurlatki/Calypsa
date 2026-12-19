@@ -365,3 +365,45 @@ class MemberAFK(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     reason: Mapped[str] = mapped_column(String(200), nullable=False, default="AFK")
     since: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class CommunityGiveaway(Base):
+    """Persistent giveaway state; entrants are stored by Discord user ID."""
+    __tablename__ = "community_giveaways"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    message_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
+    host_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    prize: Mapped[str] = mapped_column(String(200), nullable=False)
+    winner_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    entrants: Mapped[list[int]] = mapped_column(JSON, nullable=False, default=list)
+    winners: Mapped[list[int]] = mapped_column(JSON, nullable=False, default=list)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class GuildTicketSettings(Base):
+    """Per-guild ticket category, staff role and transcript destination."""
+    __tablename__ = "guild_ticket_settings"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    category_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    staff_role_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    transcript_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class CommunityTicket(Base):
+    """Persistent ticket lifecycle and closed transcript."""
+    __tablename__ = "community_tickets"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
+    opener_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
+    closed_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    transcript: Mapped[str | None] = mapped_column(String(50000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
