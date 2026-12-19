@@ -12,6 +12,7 @@ from calypsa.command_parity import (
     afk_command,
     ticket_group,
     warnings_group,
+    schedule_group,
     case_note_command,
     case_notes_command,
 )
@@ -54,3 +55,18 @@ def test_advanced_moderation_standalone_slash_commands_are_registered():
 def test_backup_slash_group_exposes_safe_snapshot_operations():
     from calypsa.command_parity import backup_group
     assert _names(backup_group) == {"create", "list", "verify", "preview", "restore-request", "restore-confirm"}
+
+
+def test_scheduler_slash_group_exposes_all_operations_including_health():
+    assert _names(schedule_group) == {
+        "create", "list", "cancel", "health", "inspect", "resolve",
+        "requests", "approve", "reject",
+    }
+
+
+def test_scheduler_prefix_group_exposes_all_operations_including_health():
+    from calypsa.prefix_commands import PrefixCommands
+    assert {command.name for command in PrefixCommands.schedule_prefix.commands} == {
+        "create", "list", "cancel", "health", "inspect", "resolve",
+        "requests", "approve", "reject",
+    }
