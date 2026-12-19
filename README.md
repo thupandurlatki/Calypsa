@@ -10,6 +10,8 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
 - Alembic migrations for guild settings, RBAC and moderation case history
 - Guild-scoped RBAC with role hierarchy, overrides and exemptions
+- Slash-command management of Calypsa roles: list, create, delete, assign,
+  revoke and permission grants, with actor-vs-target priority enforcement
 - Moderation service: warn, timeout/mute, kick, ban, softban and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
