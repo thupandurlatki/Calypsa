@@ -274,7 +274,8 @@ class SchedulerService:
             job.delivered_message_id = delivered_message_id
             job.delivered_at = current
         self.session.add(AuditLogEntry(
-            guild_id=job.guild_id, event_type="scheduled_job_delivered",
+            guild_id=job.guild_id,
+            event_type="scheduled_job_delivered" if job.job_type == "send_message" else "scheduled_job_completed",
             actor_id=None,
             channel_id=job.payload.get("channel_id") if isinstance(job.payload.get("channel_id"), int) else None,
             details={"job_id": job.id, "message_id": delivered_message_id},
