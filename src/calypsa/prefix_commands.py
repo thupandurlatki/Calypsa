@@ -1691,6 +1691,9 @@ class PrefixCommands(commands.Cog):
                 return
         try:
             async with database.sessions.begin() as session:
+                subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+                if not (await RBACService(session).check(subject, "backup.manage")).allowed:
+                    raise BackupError("Missing Calypsa permission: backup.manage.")
                 request, token = await BackupService(session).create_restore_request(guild.id, actor.id, backup_id)
             await actor.send(
                 "**Calypsa backup restore authorization**\n"
@@ -1722,6 +1725,9 @@ class PrefixCommands(commands.Cog):
                 return
         try:
             async with database.sessions.begin() as session:
+                subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+                if not (await RBACService(session).check(subject, "backup.manage")).allowed:
+                    raise BackupError("Missing Calypsa permission: backup.manage.")
                 result = await BackupService(session).restore_additive(guild.id, actor.id, request_id, token)
             await actor.send(
                 f"**Additive restore completed** for **{discord.utils.escape_markdown(guild.name)}**. "
