@@ -75,15 +75,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(sa.text(
-        """
-        DELETE FROM role_permissions
-        WHERE permission IN ('rbac.manage', 'automod.manage', 'logs.view',
-                             'moderation.case.view', 'automod.bypass')
-          AND role_id IN (SELECT id FROM guild_roles
-                          WHERE name IN ('Admin', 'Moderator'))
-        """
-    ))
+    # Role permissions are additive policy data; preserve them on downgrade
+    # because administrators may have independently assigned these grants.
     op.drop_index("ix_automod_incidents_created_at", table_name="automod_incidents")
     op.drop_index("ix_automod_incidents_user_id", table_name="automod_incidents")
     op.drop_index("ix_automod_incidents_guild_id", table_name="automod_incidents")
