@@ -884,6 +884,75 @@ async def schedule_cancel(
         )
 
 
+@schedule_group.command(name="inspect", description="Inspect a scheduled job and its delivery state.")
+@app_commands.describe(job_id="Scheduled job ID")
+async def schedule_inspect(interaction: discord.Interaction, job_id: app_commands.Range[int, 1, 2147483647]):
+    ctx = await _context(interaction, "automation.manage")
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        job = await SchedulerService(session).get_job(guild_id=guild.id, job_id=job_id)
+    if job is None:
+        await interaction.response.send_message("That scheduled job was not found in this server.", ephemeral=True)
+        return
+    lines = [
+        f"**Scheduled job #{job.id}**",
+        f"Status: {job.status}",
+        f"Type: {job.job_type}",
+        f"Destination channel ID: {job.payload.get('channel_id', 'N/A')}",
+        f"Created by: {job.created_by or 'Unknown'}",
+        f"Delivery started: {job.delivery_started_at or 'N/A'}",
+        f"Delivered message ID: {job.delivered_message_id or 'Unknown'}",
+        f"Last diagnostic: {job.last_error or 'None'}",
+    ]
+    if job.status == "delivery_unknown":
+        lines.append("Inspect the destination channel before resolving this job.")
+    await interaction.response.send_message("\\n".join(lines), ephemeral=True)
+
+
+@schedule_group.command(name="resolve", description="Privileged manual resolution of an unknown delivery.")
+@app_commands.describe(
+    job_id="Unresolved scheduled job ID",
+    action="Mark as sent or manually retry",
+    confirmation="I_VERIFIED_DELIVERY or I_ACCEPT_DUPLICATE_RISK",
+    note="Optional operator note (500 characters maximum)",
+)
+@app_commands.choices(action=[
+    app_commands.Choice(name="Mark as sent", value="sent"),
+    app_commands.Choice(name="Retry (duplicate risk)", value="retry"),
+])
+async def schedule_resolve(
+    interaction: discord.Interaction,
+    job_id: app_commands.Range[int, 1, 2147483647],
+    action: app_commands.Choice[str],
+    confirmation: str,
+    note: str = "",
+):
+    ctx = await _context(interaction, "automation.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            changed = await SchedulerService(session).resolve_delivery_unknown(
+                guild_id=guild.id, job_id=job_id, actor_id=actor.id,
+                action=action.value, confirmation=confirmation, note=note,
+            )
+            await session.commit()
+    except SchedulerError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True)
+        return
+    if changed:
+        result = "marked as delivered" if action.value == "sent" else "queued for a manual retry"
+        await interaction.response.send_message(f"Scheduled job **#{job_id}** was {result}.", ephemeral=True)
+    else:
+        await interaction.response.send_message(
+            "The job is not an unresolved delivery in this server, or it was already resolved.",
+            ephemeral=True,
+        )
+
+
 @schedule_group.command(name="requests", description="List schedule requests awaiting staff approval.")
 async def schedule_requests(interaction: discord.Interaction):
     ctx = await _context(interaction, "automation.schedule.approve")
