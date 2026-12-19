@@ -261,7 +261,7 @@ class PrefixCommands(commands.Cog):
             if not entries:
                 await ctx.reply("No prefix commands are currently registered.", mention_author=False)
                 return
-            header = f"**Calypsa Commands** · Prefix: `{prefix}`\\n"
+            header = f"**Calypsa Commands** · Prefix: `{prefix}`\n"
             chunk = header
             for entry in entries:
                 addition = entry + " · "
