@@ -400,3 +400,13 @@ last-updated timestamp. Only `succeeded`, `failed`, `cancelled`, and
 `delivery_unknown` jobs are retained for operational safety. Audit log entries
 are never deleted by scheduler retention. The service supports explicit bounds
 of 1–500 rows per batch and 7–3,650 retention days for controlled maintenance.
+
+
+## Phase 13 — Automation (Part 8): operational health
+
+Staff with `automation.manage` can run `schedule health` or
+`/schedule health` to view a guild-scoped aggregate snapshot: total jobs by
+state, overdue queued jobs, expired worker leases, pending approvals, unknown
+message-delivery outcomes, and failed jobs. The command does not expose message
+payloads, user content, or data from other servers. It is a point-in-time
+database diagnostic, not a guarantee that Discord or the worker is reachable.
