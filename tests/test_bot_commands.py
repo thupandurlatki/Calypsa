@@ -6,10 +6,10 @@ from calypsa.bot import (
     modstats_command,
     mute_command,
     ping,
+    role_group,
     softban_command,
     timeout_command,
     warn_command,
-    role_group,
 )
 
 
