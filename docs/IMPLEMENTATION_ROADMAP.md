@@ -171,7 +171,8 @@ Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots
 - [x] Generate cryptographically random one-time tokens; persist only token hashes.
 - [x] Enforce short expiry (60–900 seconds; 5-minute default) and atomic one-time consumption to prevent replay.
 - [x] Audit authorization creation and consumption.
-- [ ] Implement transactional additive-only restore with dependency-safe ID remapping, full rollback on failure and integration tests.
+- [x] Implement transaction-scoped additive-only restore service with conflict refusal, generated role-ID remapping, no overwrite/delete behavior and atomic audit/authorization writes (caller-managed transaction).
+- [ ] Add database integration tests for full rollback, foreign-key remapping and concurrent confirmation before exposing commands.
 - [ ] Expose request/confirm commands only after the restore transaction and Discord permission/hierarchy safeguards are complete.
 
 No restore command is exposed in this part; authorization cannot mutate configuration on its own.
