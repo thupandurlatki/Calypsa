@@ -400,11 +400,26 @@ class SchedulerService:
                 ScheduledJob.status == "queued",
             )
         )
+        oldest_due_queued = await self.session.scalar(
+            select(func.min(ScheduledJob.run_at)).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.status == "queued",
+                ScheduledJob.run_at <= current,
+            )
+        )
         oldest_approval = await self.session.scalar(
             select(func.min(ScheduledJob.created_at)).where(
                 ScheduledJob.guild_id == guild_id,
                 ScheduledJob.status == "pending_approval",
             )
+        )
+        due_age = (
+            max(0, int((current - _utc(oldest_due_queued)).total_seconds()))
+            if oldest_due_queued is not None else None
+        )
+        approval_age = (
+            max(0, int((current - _utc(oldest_approval)).total_seconds()))
+            if oldest_approval is not None else None
         )
         return {
             "status_counts": counts,
@@ -412,7 +427,10 @@ class SchedulerService:
             "due_queued": int(due_queued or 0),
             "expired_running": int(expired_running or 0),
             "oldest_queued_at": oldest_queued,
+            "oldest_due_queued_at": oldest_due_queued,
+            "oldest_due_age_seconds": due_age,
             "oldest_pending_approval_at": oldest_approval,
+            "oldest_pending_approval_age_seconds": approval_age,
             "delivery_unknown": counts.get("delivery_unknown", 0),
         }
 
