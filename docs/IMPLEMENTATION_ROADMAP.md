@@ -122,3 +122,18 @@ and configurable automod punishment actions remain future work.
 ### Command interface parity
 
 Added slash-command counterparts for prefix-only account-age quarantine, security monitoring and allowlist, Discord role lifecycle, community configuration/review, suggestions, reports, polls, AFK, giveaways, tickets, and server blacklist. Existing moderation, channel, RBAC, audit, and AutoMod commands retain their prefix and slash interfaces. Added registration tests for the new slash groups and nested subcommands.
+
+
+## Phase 11 — Advanced moderation (Part 2)
+
+Migration `0013_warning_escalation_notes` adds:
+- Per-guild warning escalation policies, disabled by default. Administrators can configure a rolling warning threshold, window (1–90 days), and timeout duration (1–40,320 minutes).
+- When a completed warning reaches the configured threshold, Calypsa creates a separate durable timeout case and applies the timeout only if the issuing moderator has Calypsa and Discord timeout permissions and the bot has the required permission and role hierarchy. A target receives at most one automatic escalation within the configured rolling window.
+- Private staff notes attached to moderation cases, with author and timestamp metadata. Notes are visible only through permission-gated staff commands.
+- Prefix commands: `warnings status`, `warnings configure <threshold> <timeout_minutes> [window_days]`, `warnings disable`, `case-note <case_number> <note>`, and `case-notes <case_number>`.
+- Slash equivalents: `/warnings status`, `/warnings configure`, `/warnings disable`, `/case-note`, and `/case-notes`.
+- Dynamic prefix and slash help categorizes and discovers these commands automatically.
+
+Warning escalation is disabled by default and does not bypass actor permissions, Discord permissions, role hierarchy, or existing moderation exemptions. The policy does not retroactively punish members for existing warnings; a new completed warning must reach the threshold. Apply migration `0013_warning_escalation_notes` before enabling the feature in production.
+
+Configurable per-rule AutoMod punishment actions remain the next Phase 11 increment; current AutoMod behavior remains message deletion with incident recording.
