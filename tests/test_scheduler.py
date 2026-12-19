@@ -422,3 +422,70 @@ async def test_delivery_unknown_manual_retry_requires_explicit_duplicate_risk(se
         ))).all())
         assert len(events) == 1
         assert events[0].details["duplicate_risk_accepted"] is True
+
+
+@pytest.mark.asyncio
+async def test_terminal_job_cleanup_is_bounded_and_preserves_audit_history(sessions):
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        old_jobs = []
+        for status in ("succeeded", "failed", "cancelled", "rejected", "succeeded"):
+            job = await service.enqueue(
+                guild_id=100, job_type="reminder", payload={},
+                run_at=now - timedelta(days=120),
+            )
+            job.status = status
+            job.updated_at = now - timedelta(days=120)
+            old_jobs.append(job)
+        protected = []
+        for status in ("delivery_unknown", "pending_approval", "running", "queued"):
+            job = await service.enqueue(
+                guild_id=100, job_type="reminder", payload={},
+                run_at=now - timedelta(days=120),
+            )
+            job.status = status
+            job.updated_at = now - timedelta(days=120)
+            protected.append(job)
+        recent = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={},
+            run_at=now,
+        )
+        recent.status = "succeeded"
+        recent.updated_at = now - timedelta(days=10)
+        session.add(AuditLogEntry(
+            guild_id=100, event_type="scheduled_job_completed",
+            details={"job_id": old_jobs[0].id},
+        ))
+        await session.commit()
+
+        async with session.begin():
+            removed = await service.cleanup_terminal_jobs(
+                batch_size=2, retention_days=90, now=now,
+            )
+        assert removed == 2
+        remaining_old = list((await session.scalars(
+            select(ScheduledJob).where(ScheduledJob.id.in_([job.id for job in old_jobs]))
+        )).all())
+        assert len(remaining_old) == 3
+        assert all(job.status in {"cancelled", "rejected", "succeeded", "failed"} for job in remaining_old)
+        for job in protected:
+            assert await session.get(ScheduledJob, job.id) is not None
+        assert (await session.get(ScheduledJob, recent.id)) is not None
+        audit_count = await session.scalar(
+            select(AuditLogEntry.id).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "scheduled_job_completed",
+            )
+        )
+        assert audit_count is not None
+
+
+@pytest.mark.asyncio
+async def test_terminal_job_cleanup_validates_bounds(sessions):
+    async with sessions() as session:
+        service = SchedulerService(session)
+        with pytest.raises(SchedulerError, match="batch size"):
+            await service.cleanup_terminal_jobs(batch_size=501)
+        with pytest.raises(SchedulerError, match="retention"):
+            await service.cleanup_terminal_jobs(retention_days=6)
