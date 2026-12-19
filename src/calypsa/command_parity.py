@@ -929,12 +929,16 @@ async def schedule_resolve(
     confirmation: str,
     note: str = "",
 ):
-    ctx = await _context(interaction, "automation.manage")
+    ctx = await _context(interaction)
     if ctx is None:
         return
     _, db, guild, actor = ctx
     try:
         async with db.session() as session:
+            subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+            if not (await RBACService(session).check(subject, "automation.manage")).allowed:
+                await interaction.response.send_message("Missing Calypsa permission: automation.manage.", ephemeral=True)
+                return
             changed = await SchedulerService(session).resolve_delivery_unknown(
                 guild_id=guild.id, job_id=job_id, actor_id=actor.id,
                 action=action.value, confirmation=confirmation, note=note,
