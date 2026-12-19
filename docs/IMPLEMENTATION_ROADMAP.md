@@ -47,3 +47,15 @@ plus staff statistics grouped by moderator and action. Staff statistics include
 completed and partial cases. It checks Calypsa RBAC, Discord actor/bot permissions, Discord role hierarchy,
 target exemptions, and writes pending/completed/failed case states. Case number
 allocation uses a PostgreSQL row lock and upsert.
+
+
+## Phase 6 progress
+
+The initial audit foundation now persists metadata for message deletion/edit and bulk
+deletion, member join/leave/update, voice-state changes, channel and role lifecycle
+changes, guild setting changes, and invite creation/deletion. Optional per-guild
+notification delivery can be configured with the /audit command group. Audit history
+is permission-gated through logs.view; notification configuration requires logs.manage.
+Message body text is deliberately not stored. Database migration 0005 is required.
+Moderation/role/channel staff-action correlation, retention controls, audit export,
+and live Discord integration verification remain future work.
