@@ -4,11 +4,11 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import discord
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AuditLogEntry, GuildCaseCounter, MemberRoleAssignment, ModerationCase
+from calypsa.models import (AuditLogEntry, GuildCaseCounter, GuildWarningPolicy, MemberRoleAssignment, ModerationCase, ModerationCaseNote)
 from calypsa.rbac import RBACService, Subject
 
 
@@ -207,7 +207,141 @@ class ModerationService:
             details={"case_number": case_number, "action": action, "status": case.status},
         ))
         await self.session.commit()
+        if action == "warn":
+            await self._maybe_apply_warning_escalation(guild, actor, target)
         return case
+
+    async def get_warning_policy(self, guild_id: int) -> GuildWarningPolicy | None:
+        return await self.session.get(GuildWarningPolicy, guild_id)
+
+    async def configure_warning_policy(
+        self, guild_id: int, actor_id: int, *, enabled: bool,
+        threshold: int = 3, window_days: int = 30, timeout_minutes: int = 60,
+    ) -> GuildWarningPolicy:
+        if not 2 <= threshold <= 10:
+            raise ValueError("Warning threshold must be between 2 and 10.")
+        if not 1 <= window_days <= 90:
+            raise ValueError("Warning window must be between 1 and 90 days.")
+        if not 1 <= timeout_minutes <= 40320:
+            raise ValueError("Escalation timeout must be between 1 and 40,320 minutes.")
+        policy = await self.session.get(GuildWarningPolicy, guild_id)
+        if policy is None:
+            policy = GuildWarningPolicy(guild_id=guild_id)
+            self.session.add(policy)
+        policy.enabled = enabled
+        policy.threshold = threshold
+        policy.window_seconds = window_days * 86400
+        policy.timeout_seconds = timeout_minutes * 60
+        policy.updated_by = actor_id
+        await self.session.commit()
+        return policy
+
+    async def _maybe_apply_warning_escalation(
+        self, guild: discord.Guild, actor: discord.Member, target: discord.Member,
+    ) -> None:
+        policy = await self.get_warning_policy(guild.id)
+        if policy is None or not policy.enabled:
+            return
+        cutoff = datetime.now(UTC) - timedelta(seconds=policy.window_seconds)
+        warning_count = await self.session.scalar(
+            select(func.count(ModerationCase.id)).where(
+                ModerationCase.guild_id == guild.id,
+                ModerationCase.target_user_id == target.id,
+                ModerationCase.action == "warn",
+                ModerationCase.status == "completed",
+                ModerationCase.created_at >= cutoff,
+            )
+        )
+        if int(warning_count or 0) < policy.threshold:
+            return
+        already_escalated = await self.session.scalar(
+            select(ModerationCase.id).where(
+                ModerationCase.guild_id == guild.id,
+                ModerationCase.target_user_id == target.id,
+                ModerationCase.action == "timeout",
+                ModerationCase.reason.like("Automatic warning escalation%"),
+                ModerationCase.created_at >= cutoff,
+                ModerationCase.status.in_(["pending", "completed", "partial"]),
+            ).limit(1)
+        )
+        if already_escalated is not None:
+            return
+        bot_member = guild.me
+        if (
+            bot_member is None
+            or not bot_member.guild_permissions.moderate_members
+            or bot_member.top_role <= target.top_role
+            or not actor.guild_permissions.moderate_members
+            or not (await self.rbac.check(
+                Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id),
+                "moderation.timeout",
+            )).allowed
+        ):
+            return
+
+        duration = timedelta(seconds=policy.timeout_seconds)
+        case_number = await self._next_case_number(guild.id)
+        escalation = ModerationCase(
+            guild_id=guild.id, case_number=case_number, target_user_id=target.id,
+            moderator_user_id=actor.id, action="timeout",
+            reason=f"Automatic warning escalation after {int(warning_count)} warnings.",
+            status="pending", duration_seconds=policy.timeout_seconds,
+            expires_at=datetime.now(UTC) + duration,
+        )
+        self.session.add(escalation)
+        await self.session.commit()
+        try:
+            await target.timeout(duration, reason=f"Case #{case_number}: {escalation.reason}")
+            escalation.status = "completed"
+        except (discord.Forbidden, discord.NotFound, discord.HTTPException):
+            escalation.status = "failed"
+        self.session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="moderation_warning_escalation",
+            actor_id=actor.id, target_id=target.id,
+            details={
+                "case_number": case_number, "warning_count": int(warning_count),
+                "threshold": policy.threshold, "timeout_seconds": policy.timeout_seconds,
+                "status": escalation.status,
+            },
+        ))
+        await self.session.commit()
+
+    async def add_case_note(
+        self, guild_id: int, case_number: int, author_id: int, note: str,
+    ) -> ModerationCaseNote:
+        clean = note.strip()
+        if not clean or len(clean) > 1000:
+            raise ValueError("Case notes must contain 1–1,000 characters.")
+        case = await self.session.scalar(select(ModerationCase).where(
+            ModerationCase.guild_id == guild_id,
+            ModerationCase.case_number == case_number,
+        ))
+        if case is None:
+            raise ValueError("Moderation case not found.")
+        item = ModerationCaseNote(
+            guild_id=guild_id, case_number=case_number,
+            author_user_id=author_id, note=clean,
+        )
+        self.session.add(item)
+        await self.session.commit()
+        return item
+
+    async def get_case_notes(
+        self, guild_id: int, case_number: int,
+    ) -> list[ModerationCaseNote]:
+        case_exists = await self.session.scalar(select(ModerationCase.id).where(
+            ModerationCase.guild_id == guild_id,
+            ModerationCase.case_number == case_number,
+        ))
+        if case_exists is None:
+            raise ValueError("Moderation case not found.")
+        result = await self.session.scalars(
+            select(ModerationCaseNote).where(
+                ModerationCaseNote.guild_id == guild_id,
+                ModerationCaseNote.case_number == case_number,
+            ).order_by(ModerationCaseNote.created_at, ModerationCaseNote.id)
+        )
+        return list(result.all())
 
     async def get_cases(
         self, guild_id: int, *, target_user_id: int | None = None, limit: int = 25
