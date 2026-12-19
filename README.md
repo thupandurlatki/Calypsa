@@ -366,7 +366,7 @@ This is deliberately not described as exactly-once delivery: Discord message cre
 
 ## Phase 13 — Automation (Part 6): delivery recovery and operations
 
-Migration `0020_schedule_delivery_resolution` stores who resolved an ambiguous
+Migration `0020_delivery_resolution` stores who resolved an ambiguous
 scheduled-message delivery, when it was resolved, the selected action, and an
 optional operator note.
 
