@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–6 foundations implemented; Phase 7 AutoMod initial implementation added.**
+**Phases 1–6 foundations implemented; Phase 7 AutoMod and account-age quarantine foundations added.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -20,7 +20,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   confirmation-gated lockdown (up to 25 text channels)
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
-- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
+- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history\n- Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events\n- Prefix command interface for ping, warn, timeout/mute, kick, ban, purge, lock/unlock, AutoMod status/toggles and quarantine setup/release
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/panic`, `/warn`, `/timeout`, `/mute`,
@@ -112,3 +112,25 @@ for the current single-replica deployment. A shared distributed rate store,
 new-member quarantine/account-age verification, staff review workflows,
 retention controls, and richer phishing intelligence are planned follow-up
 work within Phase 7/8.
+
+
+## Prefix commands
+
+The bot accepts `COMMAND_PREFIX` from Railway (default `!`) and direct bot mentions.
+Examples: `!ping`, `!warn @member reason`, `!timeout @member 30 reason`,
+`!kick @member reason`, `!ban @member reason`, `!purge 25`, `!lock`,
+`!unlock`, `!automod status`, `!automod enable`, and `!automod disable`.
+The prefix interface uses the same RBAC and service-layer validation as the slash commands.
+
+## Account-age quarantine
+
+Configure a quarantine role below Calypsa's highest Discord role, then run
+`!quarantine setup @Quarantine 7` (or use the configured `COMMAND_PREFIX`
+instead of `!`). Members whose Discord account is younger than the configured
+number of days receive that role on joining. Staff with `automod.manage` can
+release a member with `!quarantine release @member` or disable new-member
+screening with `!quarantine disable`. Disabling screening does not automatically
+release members already quarantined. The bot needs Manage Roles permission,
+and the quarantine role should deny access to the server's normal channels while
+allowing access to a staff-controlled review channel. This is account-age
+screening, not proof that an account is malicious.
