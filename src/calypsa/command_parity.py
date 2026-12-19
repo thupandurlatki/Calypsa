@@ -17,6 +17,7 @@ from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
+from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 
 log = logging.getLogger(__name__)
 
@@ -745,6 +746,132 @@ async def case_notes_command(interaction: discord.Interaction, case_number: int)
     await interaction.response.send_message(f"**Staff notes for case #{case_number}**\n" + "\n".join(lines), ephemeral=True)
 
 
+
+# Scheduled automation
+schedule_group = app_commands.Group(
+    name="schedule",
+    description="Create, inspect and cancel scheduled server announcements.",
+)
+
+
+@schedule_group.command(name="create", description="Schedule a message in a server text channel.")
+@app_commands.describe(
+    channel="Text channel that will receive the message",
+    run_at="ISO-8601 timestamp with timezone, e.g. 2026-12-21T18:30:00+07:00",
+    message="Message content (1–2,000 characters)",
+)
+async def schedule_create(
+    interaction: discord.Interaction,
+    channel: discord.TextChannel,
+    run_at: str,
+    message: str,
+):
+    ctx = await _context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    if channel.guild.id != guild.id:
+        await interaction.response.send_message("Choose a text channel from this server.", ephemeral=True)
+        return
+    if not message.strip() or len(message) > 2000:
+        await interaction.response.send_message("Message content must contain 1–2,000 characters.", ephemeral=True)
+        return
+    try:
+        scheduled_at = parse_schedule_time(run_at)
+        async with db.session() as session:
+            subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+            if not (await RBACService(session).check(subject, "automation.schedule")).allowed:
+                await interaction.response.send_message(
+                    "Missing Calypsa permission: automation.schedule.", ephemeral=True
+                )
+                return
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild.id,
+                job_type="send_message",
+                payload={"channel_id": channel.id, "content": message},
+                run_at=scheduled_at,
+                created_by=actor.id,
+            )
+            await session.commit()
+    except SchedulerError as exc:
+        await interaction.response.send_message(f"Could not schedule message: {exc}", ephemeral=True)
+        return
+    await interaction.response.send_message(
+        f"Scheduled message **#{job.id}** for {channel.mention} at "
+        f"{discord.utils.format_dt(scheduled_at, style='F')} "
+        f"({discord.utils.format_dt(scheduled_at, style='R')}).",
+        ephemeral=True,
+    )
+
+
+@schedule_group.command(name="list", description="List your scheduled jobs or all jobs if you can manage automation.")
+async def schedule_list(interaction: discord.Interaction):
+    ctx = await _context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        permissions = RBACService(session)
+        can_manage = (await permissions.check(subject, "automation.manage")).allowed
+        can_schedule = (await permissions.check(subject, "automation.schedule")).allowed
+        if not can_manage and not can_schedule:
+            await interaction.response.send_message(
+                "Missing Calypsa permission: automation.schedule.", ephemeral=True
+            )
+            return
+        jobs = await SchedulerService(session).list_jobs(
+            guild_id=guild.id,
+            created_by=None if can_manage else actor.id,
+            limit=20,
+        )
+    if not jobs:
+        await interaction.response.send_message("No scheduled jobs were found.", ephemeral=True)
+        return
+    lines = [
+        f"**#{job.id}** · {job.job_type} · **{job.status}** · "
+        f"{discord.utils.format_dt(job.run_at, style='R')} · Channel ID {job.payload.get('channel_id', 'N/A')}"
+        for job in jobs
+    ]
+    await interaction.response.send_message("**Scheduled jobs**\n" + "\n".join(lines), ephemeral=True)
+
+
+@schedule_group.command(name="cancel", description="Cancel a pending scheduled job.")
+@app_commands.describe(job_id="Scheduled job ID")
+async def schedule_cancel(
+    interaction: discord.Interaction,
+    job_id: app_commands.Range[int, 1, 2147483647],
+):
+    ctx = await _context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        permissions = RBACService(session)
+        can_manage = (await permissions.check(subject, "automation.manage")).allowed
+        can_schedule = (await permissions.check(subject, "automation.schedule")).allowed
+        if not can_manage and not can_schedule:
+            await interaction.response.send_message(
+                "Missing Calypsa permission: automation.schedule.", ephemeral=True
+            )
+            return
+        cancelled = await SchedulerService(session).cancel(
+            guild_id=guild.id,
+            job_id=job_id,
+            actor_id=actor.id,
+            allow_manage=can_manage,
+        )
+        await session.commit()
+    if cancelled:
+        await interaction.response.send_message(f"Scheduled job **#{job_id}** was cancelled.", ephemeral=True)
+    else:
+        await interaction.response.send_message(
+            "The job was not found, is no longer pending, or you do not own it.",
+            ephemeral=True,
+        )
+
+
 # Backup & recovery — restore is withheld until guarded dry-run and confirmation are implemented.
 backup_group = app_commands.Group(name="backup", description="Create and verify server configuration backups.")
 
@@ -886,7 +1013,7 @@ async def backup_restore_confirm(interaction: discord.Interaction, request_id: s
 
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
-    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, backup_group):
+    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, schedule_group, backup_group):
         tree.add_command(group)
     for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
         tree.add_command(command)
