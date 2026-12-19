@@ -2,11 +2,15 @@
 from __future__ import annotations
 import asyncio
 import os
+import sys
 from logging.config import fileConfig
+from pathlib import Path
 from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from calypsa.config import _database_url
 from calypsa.models import Base
 
