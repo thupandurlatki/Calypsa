@@ -16,6 +16,7 @@ from calypsa.moderation import ModerationError, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
+from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 
 log = logging.getLogger(__name__)
 
@@ -860,3 +861,129 @@ class PrefixCommands(commands.Cog):
             target = f" · target <@{item.target_id}>" if item.target_id else ""
             lines.append(f"**#{item.id} {item.event_type}** · {actor}{target} · {discord.utils.format_dt(item.created_at, style='R')}")
         await ctx.reply("\n".join(lines), mention_author=False)
+
+
+    # Discord role lifecycle management.
+    @commands.group(name="roles", invoke_without_command=True)
+    async def roles_prefix(self, ctx: commands.Context) -> None:
+        await ctx.reply(
+            f"Usage: {ctx.clean_prefix}roles autorole <role|off>, "
+            f"{ctx.clean_prefix}roles reaction add <message_id> <emoji> <role>, "
+            f"{ctx.clean_prefix}roles reaction remove <message_id> <emoji>, "
+            f"or {ctx.clean_prefix}roles temp <member> <role> <minutes>.",
+            mention_author=False,
+        )
+
+    async def _role_lifecycle_auth(self, ctx):
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            allowed = await self._allowed(session, guild, actor, "roles.manage")
+        if not allowed:
+            await ctx.reply("You need the Calypsa permission roles.manage.", mention_author=False)
+            return None
+        if not guild.me or not guild.me.guild_permissions.manage_roles:
+            await ctx.reply("Calypsa needs the Manage Roles permission.", mention_author=False)
+            return None
+        return database, guild, actor
+
+    def _validate_lifecycle_role(self, guild, role):
+        if role.guild.id != guild.id or role.is_default() or role.managed:
+            raise RoleLifecycleError("Choose a normal, unmanaged role from this server.")
+        if guild.me is None or role >= guild.me.top_role:
+            raise RoleLifecycleError("The role must be below Calypsa's highest role.")
+
+    @roles_prefix.command(name="autorole")
+    async def roles_autorole_prefix(self, ctx: commands.Context, role: discord.Role | None = None) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if role is None:
+            async with database.session() as session:
+                removed = await RoleLifecycleService(session).clear_autorole(guild.id)
+            await ctx.reply("Autorole disabled." if removed else "No autorole is configured.", mention_author=False)
+            return
+        try:
+            self._validate_lifecycle_role(guild, role)
+            async with database.session() as session:
+                await RoleLifecycleService(session).set_autorole(guild.id, role.id, actor.id)
+        except RoleLifecycleError as exc:
+            await ctx.reply(f"Configuration rejected: {exc}", mention_author=False)
+            return
+        await ctx.reply(f"New human members will receive {role.mention}.", mention_author=False)
+
+    @roles_prefix.group(name="reaction", invoke_without_command=True)
+    async def roles_reaction_prefix(self, ctx: commands.Context) -> None:
+        await ctx.reply(
+            f"Usage: {ctx.clean_prefix}roles reaction add <message_id> <emoji> <role> "
+            f"or {ctx.clean_prefix}roles reaction remove <message_id> <emoji>.",
+            mention_author=False,
+        )
+
+    @roles_reaction_prefix.command(name="add")
+    async def roles_reaction_add_prefix(
+        self, ctx: commands.Context, message_id: int, emoji: str, role: discord.Role,
+    ) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        try:
+            self._validate_lifecycle_role(guild, role)
+            message = await ctx.channel.fetch_message(message_id)
+            if message.guild is None or message.guild.id != guild.id:
+                raise RoleLifecycleError("The message must belong to this server.")
+            await message.add_reaction(emoji)
+            async with database.session() as session:
+                await RoleLifecycleService(session).add_reaction_role(
+                    guild.id, message.channel.id, message.id, emoji, role.id, actor.id
+                )
+        except (RoleLifecycleError, discord.NotFound, discord.Forbidden, discord.HTTPException, ValueError) as exc:
+            await ctx.reply(f"Reaction role setup failed: {exc}", mention_author=False)
+            return
+        await ctx.reply(f"Reaction {emoji} now grants {role.mention}.", mention_author=False)
+
+    @roles_reaction_prefix.command(name="remove")
+    async def roles_reaction_remove_prefix(
+        self, ctx: commands.Context, message_id: int, emoji: str,
+    ) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, _ = auth
+        async with database.session() as session:
+            removed = await RoleLifecycleService(session).remove_reaction_role(guild.id, message_id, emoji)
+        await ctx.reply("Reaction role mapping removed." if removed else "Reaction role mapping not found.", mention_author=False)
+
+    @roles_prefix.command(name="temp")
+    async def roles_temp_prefix(
+        self, ctx: commands.Context, target: discord.Member, role: discord.Role, minutes: int,
+    ) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if target.bot or target.id == guild.owner_id:
+            await ctx.reply("Temporary roles cannot be assigned to bots or the server owner.", mention_author=False)
+            return
+        if not 1 <= minutes <= 43200:
+            await ctx.reply("Duration must be between 1 and 43,200 minutes (30 days).", mention_author=False)
+            return
+        try:
+            self._validate_lifecycle_role(guild, role)
+            if actor.id != guild.owner_id and role >= actor.top_role:
+                await ctx.reply("You cannot assign a role equal to or higher than your highest role.", mention_author=False)
+                return
+            await target.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
+            async with database.session() as session:
+                record = await RoleLifecycleService(session).grant_temporary_role(
+                    guild.id, target.id, role.id, actor.id, timedelta(minutes=minutes)
+                )
+        except (RoleLifecycleError, discord.Forbidden, discord.HTTPException) as exc:
+            await ctx.reply(f"Temporary role assignment failed: {exc}", mention_author=False)
+            return
+        await ctx.reply(
+            f"Granted {role.mention} to {target.mention} until "
+            f"{discord.utils.format_dt(record.expires_at, style='R')}.",
+            mention_author=False,
+        )
