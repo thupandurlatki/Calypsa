@@ -66,17 +66,28 @@ def classify_backup_row(
     saved: dict[str, Any],
     current_records: list[dict[str, Any]],
     unique_keys: tuple[tuple[str, ...], ...],
+    ignored_columns: frozenset[str] = frozenset(),
 ) -> str:
-    """Classify one row without treating a partial unique-key match as unchanged."""
+    """Classify by natural identity while ignoring regenerated surrogate identifiers."""
     matches = [
         current for current in current_records
         if any(all(current.get(name) == saved.get(name) for name in key) for key in unique_keys)
     ]
     if not matches:
         return "would_add"
-    if len(matches) == 1 and matches[0] == saved:
+    comparable_saved = {key: value for key, value in saved.items() if key not in ignored_columns}
+    if len(matches) == 1 and {
+        key: value for key, value in matches[0].items() if key not in ignored_columns
+    } == comparable_saved:
         return "unchanged"
     return "conflict"
+
+
+def _generated_primary_key_columns(model: Any) -> frozenset[str]:
+    return frozenset(
+        column.name for column in model.__table__.primary_key.columns
+        if column.autoincrement is True or column.autoincrement == "auto"
+    )
 
 
 def _unique_key_sets(model: Any) -> tuple[tuple[str, ...], ...]:
@@ -212,7 +223,7 @@ class BackupService:
             for saved in item.payload["tables"][model.__tablename__]:
                 if set(saved) != columns:
                     raise BackupError(f"Backup row in {model.__tablename__} has an invalid column manifest.")
-                counts[classify_backup_row(saved, current_records, unique_keys)] += 1
+                counts[classify_backup_row(saved, current_records, unique_keys, _generated_primary_key_columns(model))] += 1
             summary[model.__tablename__] = counts
         fingerprint = preview_state_fingerprint(item.backup_id, item.checksum, guild_id, current_state)
         return item, summary, fingerprint
@@ -295,7 +306,7 @@ class BackupService:
                         unchanged += 1
                         continue
                 else:
-                    classification = classify_backup_row(row_data, current_records, match_keys)
+                    classification = classify_backup_row(row_data, current_records, match_keys, _generated_primary_key_columns(model))
                     if classification == "conflict":
                         raise BackupError(f"Restore conflict detected in {model.__tablename__}.")
                     if classification == "unchanged":
