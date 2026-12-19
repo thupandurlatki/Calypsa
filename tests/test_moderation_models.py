@@ -1,4 +1,4 @@
-from calypsa.models import Base, GuildCaseCounter, GuildWarningPolicy, ModerationCase, ModerationCaseNote
+from calypsa.models import Base, GuildCaseCounter, AutoModActionPolicy, GuildWarningPolicy, ModerationCase, ModerationCaseNote
 
 
 def test_moderation_tables_are_registered() -> None:
@@ -23,3 +23,10 @@ def test_advanced_moderation_tables_are_registered() -> None:
     assert GuildWarningPolicy.__tablename__ == "guild_warning_policies"
     assert ModerationCaseNote.__tablename__ == "moderation_case_notes"
     assert ModerationCaseNote.note.type.length == 1000
+
+
+
+def test_automod_action_policy_table_is_registered() -> None:
+    assert "automod_action_policies" in Base.metadata.tables
+    assert AutoModActionPolicy.__tablename__ == "automod_action_policies"
+    assert AutoModActionPolicy.timeout_seconds.nullable is True
