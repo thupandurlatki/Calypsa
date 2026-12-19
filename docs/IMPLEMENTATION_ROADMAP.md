@@ -212,3 +212,10 @@ The worker dispatches only registered handlers. Job payloads are validated data,
 Implemented: delegated request permission, reviewer permission, pending approval state, prefix/slash request listing and approve/reject commands, reviewer metadata, requester self-approval prevention, guild-scoped row-locked single-use transitions, lifecycle audit events, and migration `0018_schedule_approvals`. Approval changes a request to the worker's existing `queued` state; rejection remains terminal and cannot be claimed.
 
 Validation: service-level tests cover self-approval rejection, cross-guild rejection, duplicate review rejection, successful approval, audit event creation, and terminal rejection. Full CI must pass before this part is considered verified.
+
+
+### Phase 13 Part 5 — Scheduled message delivery safety
+
+Implemented: delivery-start marker committed before the Discord API call; persisted Discord message ID and delivery timestamp on success; terminal `delivery_unknown` state when a started send loses its lease or returns an ambiguous network/server error; audit events; no automatic retry of uncertain message sends; prefix/slash job lists expose receipts and uncertainty. Migration: `0019_schedule_delivery_state`.
+
+Trade-off: Discord API side effects cannot be atomically committed with PostgreSQL. To avoid duplicate announcements, ambiguous sends are not retried automatically; operators must inspect the destination channel before recreating them. Generic registered handlers retain bounded at-least-once retries.
