@@ -241,10 +241,36 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(embed=embed, mention_author=False)
             return
 
-        pages = prefix_help_pages(self.bot, prefix)
-        view = HelpPaginator(pages, ctx.author.id)
-        message = await ctx.reply(embed=pages[0], view=view, mention_author=False)
-        view.message = message
+        try:
+            pages = prefix_help_pages(self.bot, prefix)
+            view = HelpPaginator(pages, ctx.author.id)
+            message = await ctx.reply(embed=pages[0], view=view, mention_author=False)
+            view.message = message
+        except Exception:
+            # Embed Links permission or an unexpected embed/component failure must not
+            # make the entire help command unusable. Fall back to plain text.
+            log.exception("Rich prefix help failed in guild %s; using text fallback.", ctx.guild.id if ctx.guild else None)
+            entries = []
+            for item in self.bot.walk_commands():
+                if getattr(item, "hidden", False):
+                    continue
+                qualified = str(getattr(item, "qualified_name", getattr(item, "name", "")))
+                if qualified:
+                    entries.append(f"`{prefix}{qualified}`")
+            entries = sorted(set(entries))
+            if not entries:
+                await ctx.reply("No prefix commands are currently registered.", mention_author=False)
+                return
+            header = f"**Calypsa Commands** · Prefix: `{prefix}`\\n"
+            chunk = header
+            for entry in entries:
+                addition = entry + " · "
+                if len(chunk) + len(addition) > 1800:
+                    await ctx.send(chunk.rstrip(" · "))
+                    chunk = ""
+                chunk += addition
+            if chunk:
+                await ctx.send(chunk.rstrip(" · "))
 
     @commands.command(name="softban")
     async def softban_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str) -> None:
