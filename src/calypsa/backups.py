@@ -148,15 +148,15 @@ class BackupService:
             if any(set(row) != columns for row in rows):
                 return item, False, f"Invalid column manifest in {table}."
             unique_keys = _unique_key_sets(model)
-            seen: set[tuple[Any, ...]] = set()
+            seen_by_key: dict[tuple[str, ...], set[tuple[Any, ...]]] = {key: set() for key in unique_keys}
             for row in rows:
                 for key in unique_keys:
                     values = tuple(row[name] for name in key)
                     if any(value is None for value in values):
                         continue
-                    if values in seen:
+                    if values in seen_by_key[key]:
                         return item, False, f"Duplicate unique-key values in {table}."
-                    seen.add(values)
+                    seen_by_key[key].add(values)
         return item, True, "Backup integrity verified."
 
     async def preview(self, guild_id: int, backup_id: str) -> tuple[GuildBackup, dict[str, dict[str, int]]]:
