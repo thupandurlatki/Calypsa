@@ -1754,7 +1754,7 @@ class PrefixCommands(commands.Cog):
         ]
         if job.status == "delivery_unknown":
             lines.append("Inspect the destination channel before resolving this job.")
-        await ctx.reply("\\n".join(lines), mention_author=False)
+        await ctx.reply("\n".join(lines), mention_author=False)
 
     @schedule_prefix.command(name="resolve")
     async def schedule_resolve_prefix(
