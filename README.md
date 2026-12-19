@@ -224,3 +224,7 @@ Migration `0012_moderation_blacklist` adds a persistent per-guild account blackl
 - All blacklist management requires the Calypsa permission `moderation.blacklist.manage` (Admin role by default). Entries and changes are audited.
 
 The blacklist is guild-specific. Removing an entry only disables future automatic enforcement; staff must unban the account separately if desired. Ensure the bot has Ban Members permission.
+
+## Command interface parity
+
+Calypsa exposes the implemented feature families through both prefix and slash commands. Prefix commands use the configured `COMMAND_PREFIX` (for example `;`). Slash command groups include `/quarantine`, `/security`, `/roles`, `/community`, `/giveaway`, `/ticket`, and `/blacklist`, alongside moderation, channel management, RBAC, audit logging, and AutoMod. Community standalone commands include `/suggest`, `/report`, `/poll`, `/poll-results`, and `/afk`. All slash commands are synchronized by the bot during startup.
