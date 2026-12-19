@@ -31,7 +31,8 @@
 
 Phases 1–3 are implemented on the `feat/core-foundation` branch: project
 foundation, async SQLAlchemy persistence and Alembic migrations, and the
-guild-scoped RBAC service. Phase 4 has its initial moderation service and
+guild-scoped RBAC service with slash-command role administration and enforced
+managed-role hierarchy. Phase 4 has its initial moderation service and
 durable case records in place. Guild-only slash commands for warn, timeout, mute, kick, ban, softban,
 case history, staff statistics and a bounded massban command are implemented.
 Mute uses Discord's native timeout; massban is limited to five members and
