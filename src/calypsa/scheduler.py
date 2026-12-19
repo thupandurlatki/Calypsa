@@ -126,12 +126,16 @@ class SchedulerService:
         await self.session.flush()
         return jobs
 
-    async def complete(self, *, job_id: int, lease_token: str) -> bool:
+    async def complete(
+        self, *, job_id: int, lease_token: str, now: datetime | None = None
+    ) -> bool:
+        current = _utc(now or datetime.now(UTC))
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
                 ScheduledJob.status == "running",
                 ScheduledJob.lease_token == lease_token,
+                ScheduledJob.lease_expires_at > current,
             )
         )
         if job is None:
@@ -151,11 +155,13 @@ class SchedulerService:
         error: str,
         now: datetime | None = None,
     ) -> bool:
+        current = _utc(now or datetime.now(UTC))
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
                 ScheduledJob.status == "running",
                 ScheduledJob.lease_token == lease_token,
+                ScheduledJob.lease_expires_at > current,
             )
         )
         if job is None:
@@ -168,7 +174,7 @@ class SchedulerService:
         else:
             job.status = "queued"
             delay = min(30 * (2 ** (job.attempts - 1)), MAX_RETRY_DELAY_SECONDS)
-            job.run_at = _utc(now or datetime.now(UTC)) + timedelta(seconds=delay)
+            job.run_at = current + timedelta(seconds=delay)
         await self.session.flush()
         return True
 
