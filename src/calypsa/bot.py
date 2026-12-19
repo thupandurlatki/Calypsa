@@ -331,7 +331,9 @@ class CalypsaBot(commands.Bot):
                         due = await RoleLifecycleService(session).due_temporary_roles()
                     for record in due:
                         guild = self.get_guild(record.guild_id)
-                        member = guild.get_member(record.user_id) if guild else None
+                        if guild is None:
+                            continue
+                        member = guild.get_member(record.user_id)
                         role = guild.get_role(record.role_id) if guild else None
                         if member is not None and role is not None:
                             me = guild.me
