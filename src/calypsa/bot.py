@@ -56,6 +56,14 @@ class CalypsaBot(commands.Bot):
             return
         log.info("Logged in as %s (ID: %s).", self.user, self.user.id)
         log.info("Connected to %d guild(s).", len(self.guilds))
+        if self.database is not None:
+            for guild in self.guilds:
+                try:
+                    async with self.database.session() as session:
+                        await RBACService(session).ensure_builtin_roles(guild.id)
+                        await session.commit()
+                except Exception:
+                    log.exception("Could not initialize built-in Calypsa roles for guild %s.", guild.id)
 
     async def on_command_error(self, ctx: commands.Context[commands.Bot], error: commands.CommandError) -> None:
         log.error("Prefix command failed: %s", error, exc_info=error)
