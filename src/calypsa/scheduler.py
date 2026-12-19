@@ -392,6 +392,8 @@ class SchedulerService:
         if confirmation != expected:
             raise SchedulerError(f"Explicit confirmation required: {expected}.")
         clean_note = (note or "").strip() or None
+        if clean_note:
+            clean_note = _safe_error(clean_note)
         if clean_note and len(clean_note) > 500:
             raise SchedulerError("Resolution notes must be 500 characters or fewer.")
         current = _utc(now or datetime.now(UTC))
@@ -408,6 +410,7 @@ class SchedulerService:
         if action == "sent":
             job.status = "succeeded"
             job.last_error = None
+            job.delivered_at = current
         else:
             job.status = "queued"
             job.attempts = 0
