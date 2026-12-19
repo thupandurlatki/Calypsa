@@ -12,7 +12,7 @@ from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
 
 
-class TestDatabase:
+class _TestDatabase:
     def __init__(self, sessions):
         self.sessions = sessions
 
@@ -37,7 +37,7 @@ async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    database = TestDatabase(sessions)
+    database = _TestDatabase(sessions)
 
     guild = SimpleNamespace(id=900, get_channel=lambda channel_id: channel if channel_id == 901 else None)
     channel = FakeChannel(guild)
