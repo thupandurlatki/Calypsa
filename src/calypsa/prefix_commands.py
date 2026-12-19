@@ -168,7 +168,7 @@ class PrefixCommands(commands.Cog):
             + (f" ({item.timeout_seconds // 60} minute(s))" if item.timeout_seconds else "")
             for item in policies
         ]
-        await ctx.reply("**AutoMod punishment actions**\\n" + "\\n".join(lines), mention_author=False)
+        await ctx.reply("**AutoMod punishment actions**\n" + "\n".join(lines), mention_author=False)
 
     @automod_prefix.command(name="status")
     async def automod_status_prefix(self, ctx: commands.Context) -> None:
