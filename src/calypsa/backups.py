@@ -54,7 +54,13 @@ class BackupService:
     async def create(self, guild_id: int, actor_id: int) -> GuildBackup:
         payload: dict[str, Any] = {"schema_version": BACKUP_SCHEMA_VERSION, "guild_id": str(guild_id), "tables": {}}
         for model in CONFIG_MODELS:
-            result = await self.session.execute(select(model).where(model.guild_id == guild_id))
+            if model is RolePermission:
+                result = await self.session.execute(
+                    select(RolePermission).join(GuildRole, RolePermission.role_id == GuildRole.id)
+                    .where(GuildRole.guild_id == guild_id)
+                )
+            else:
+                result = await self.session.execute(select(model).where(model.guild_id == guild_id))
             rows = []
             for row in result.scalars():
                 values = {}
