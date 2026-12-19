@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–6 foundations implemented; Phase 7 AutoMod and account-age quarantine foundations added.**
+**Phases 1–7 foundations implemented; Phase 8 security monitoring foundations added.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -20,7 +20,8 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   confirmation-gated lockdown (up to 25 text channels)
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
-- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history\n- Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events\n- Prefix command interface with help, moderation, massban, channel management, RBAC role management, audit, full AutoMod rule management and quarantine commands
+- Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history\n- Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
+- Phase 8 security monitoring: join-burst detection, audit-log-based channel/role deletion and permission-change detection, honeypot channel, trusted-member allowlist and persistent security incidents\n- Prefix command interface with help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine and security commands
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
@@ -31,12 +32,29 @@ The prefix interface mirrors the slash-command feature groups:
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents`
 - Quarantine: `quarantine setup/release/disable`
+- Security: `security status/raid/nuke/alert/honeypot/allow/incidents`
 
 Use `!help <command>` for syntax. Prefix massban and lockdown require the explicit
 `CONFIRM` argument and retain the same permission and target/channel safety checks.
 When AutoMod is disabled, its per-guild state is briefly cached to avoid opening a
 PostgreSQL session for every ordinary message; changes made through bot commands
 invalidate that cache immediately.
+
+Security configuration is disabled by default and requires the Calypsa `security.manage`
+permission. Use `!security status`, `!security raid on 8 10`, `!security nuke on 3 10`,
+`!security alert #security-logs`, `!security honeypot #new-members`, and
+`!security allow add @member reason`. Use `!security allow remove @member` and
+`!security incidents` to manage trusted members and review detections. Replace `!`
+with the configured `COMMAND_PREFIX`.
+
+Anti-raid detects join bursts and sends an alert; it does not automatically lock channels
+or mass-quarantine members. Anti-nuke correlates recent Discord audit-log events for
+channel deletion, role deletion and role permission changes; it alerts staff but does not
+automatically punish administrators. Honeypot messages from non-allowlisted members are
+deleted and logged. Detection windows are process-local, so multi-replica deployments
+should use a shared event store before relying on cross-replica thresholds. Configure an
+alert channel and grant the bot View Audit Log for anti-nuke and Manage Messages in the
+honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/panic`, `/warn`, `/timeout`, `/mute`,
