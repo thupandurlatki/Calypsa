@@ -406,7 +406,9 @@ of 1–500 rows per batch and 7–3,650 retention days for controlled maintenanc
 
 Staff with `automation.manage` can run `schedule health` or
 `/schedule health` to view a guild-scoped aggregate snapshot: total jobs by
-state, overdue queued jobs, expired worker leases, pending approvals, unknown
-message-delivery outcomes, and failed jobs. The command does not expose message
-payloads, user content, or data from other servers. It is a point-in-time
+state, overdue queued jobs and their age, expired worker leases, pending
+approvals and the age of the oldest request, unknown message-delivery outcomes,
+and failed jobs. The command flags overdue work that has waited at least five
+minutes and approval requests waiting at least 24 hours. It does not expose
+message payloads, user content, or data from other servers. It is a point-in-time
 database diagnostic, not a guarantee that Discord or the worker is reachable.
