@@ -61,7 +61,7 @@ class ScheduledJobWorker:
         self.handlers: dict[str, JobHandler] = {
             "send_message": self._send_message,
         }
-        self._stopping = asyncio.Event()
+        self._stopping = asyncio.Event()\n        self._last_retention_cleanup = 0.0
 
     def register(self, job_type: str, handler: JobHandler) -> None:
         """Register a trusted handler at startup; never from job payload data."""
