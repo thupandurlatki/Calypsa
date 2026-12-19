@@ -419,13 +419,13 @@ class CalypsaBot(commands.Bot):
         error = getattr(error, "original", error)
         if isinstance(error, commands.CommandNotFound):
             # Unknown commands are not internal failures; keep the response quick and useful.
-            await ctx.send(f"Unknown command. Use \`{ctx.clean_prefix}help\` to see available commands.")
+            await ctx.send(f"Unknown command. Use `{ctx.clean_prefix}help` to see available commands.")
             return
         if isinstance(error, commands.MissingRequiredArgument):
-            await ctx.send(f"Missing argument: \`{error.param.name}\`. Use \`{ctx.clean_prefix}help {ctx.command.qualified_name if ctx.command else ''}\` for usage.")
+            await ctx.send(f"Missing argument: `{error.param.name}`. Use `{ctx.clean_prefix}help {ctx.command.qualified_name if ctx.command else ''}` for usage.")
             return
         if isinstance(error, commands.BadArgument):
-            await ctx.send(f"Invalid argument: {error}. Use \`{ctx.clean_prefix}help {ctx.command.qualified_name if ctx.command else ''}\` for usage.")
+            await ctx.send(f"Invalid argument: {error}. Use `{ctx.clean_prefix}help {ctx.command.qualified_name if ctx.command else ''}` for usage.")
             return
         if isinstance(error, commands.NoPrivateMessage):
             await ctx.send("This command can only be used in a server.")
