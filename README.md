@@ -10,7 +10,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
 - Alembic migrations for guild settings, RBAC and moderation case history
 - Guild-scoped RBAC with role hierarchy, overrides and exemptions
-- Moderation service: warn, timeout, kick, ban and softban
+- Moderation service: warn, timeout/mute, kick, ban, softban and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
