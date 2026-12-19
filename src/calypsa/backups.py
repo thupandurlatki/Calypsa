@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import DateTime, select, update
+from sqlalchemy import DateTime, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import (
@@ -346,12 +346,49 @@ class BackupService:
         await self.session.flush()
         return {"added": added, "unchanged": unchanged, "conflicts": 0}
 
+    async def cleanup_expired_restore_requests(
+        self,
+        *,
+        now: datetime | None = None,
+        batch_size: int = 100,
+        consumed_retention_days: int = 30,
+    ) -> int:
+        """Delete expired authorizations in bounded batches; keep recent consumed records.
+
+        AuditLogEntry records are intentionally retained. Unconsumed expired tokens
+        are immediately eligible; consumed request rows are retained for 30 days.
+        """
+        if not 1 <= batch_size <= 500:
+            raise BackupError("Cleanup batch size must be between 1 and 500.")
+        if not 1 <= consumed_retention_days <= 365:
+            raise BackupError("Consumed authorization retention must be between 1 and 365 days.")
+        current = now or datetime.now(timezone.utc)
+        cutoff = current - timedelta(days=consumed_retention_days)
+        candidates = await self.session.scalars(
+            select(GuildBackupRestoreRequest.id)
+            .where(
+                GuildBackupRestoreRequest.expires_at <= current,
+                (GuildBackupRestoreRequest.consumed_at.is_(None)
+                 | (GuildBackupRestoreRequest.consumed_at <= cutoff)),
+            )
+            .order_by(GuildBackupRestoreRequest.id.asc())
+            .limit(batch_size)
+        )
+        ids = list(candidates.all())
+        if not ids:
+            return 0
+        result = await self.session.execute(
+            delete(GuildBackupRestoreRequest).where(GuildBackupRestoreRequest.id.in_(ids))
+        )
+        return max(result.rowcount or 0, 0)
+
     async def create_restore_request(
         self, guild_id: int, actor_id: int, backup_id: str, ttl_seconds: int = 300,
     ) -> tuple[GuildBackupRestoreRequest, str]:
         """Issue a short-lived one-time token bound to this actor and exact preview."""
         if not 60 <= ttl_seconds <= 900:
             raise BackupError("Restore confirmation lifetime must be between 60 and 900 seconds.")
+        await self.cleanup_expired_restore_requests()
         item, summary, fingerprint = await self._preview_state(guild_id, backup_id)
         token = secrets.token_urlsafe(32)
         request = GuildBackupRestoreRequest(
