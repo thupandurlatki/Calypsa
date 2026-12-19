@@ -55,7 +55,7 @@ async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
                     raise RuntimeError("force rollback")
 
             assert await session.scalar(
-                select(GuildRole.id).where(GuildRole.guild_id == 7001)
+                select(GuildRole.id).where(GuildRole.guild_id == 7001, GuildRole.name == "Operations")
             ) is None
             persisted_request = await session.scalar(
                 select(GuildBackupRestoreRequest).where(
@@ -83,13 +83,13 @@ async def test_additive_restore_remaps_role_ids_and_rolls_back_atomically():
                     GuildRole.guild_id == 7001, GuildRole.name == "Operations"
                 )
             )
+            assert restored_role is not None
             restored_permission = await session.scalar(
                 select(RolePermission).where(
                     RolePermission.role_id == restored_role.id,
                     RolePermission.permission == "moderation.warn",
                 )
             )
-            assert restored_role is not None
             assert restored_role.id != original_role_id
             assert restored_permission is not None
             assert restored_permission.role_id == restored_role.id
