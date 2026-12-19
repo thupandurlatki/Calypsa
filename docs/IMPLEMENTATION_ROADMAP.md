@@ -78,3 +78,15 @@ replicas. A shared event store, anti-phishing intelligence feeds, configurable e
 and recovery-oriented anti-nuke actions remain future work. Honeypot enforcement requires
 Manage Messages; anti-nuke attribution requires View Audit Log. All security controls are
 disabled by default and require `security.manage`.
+
+
+## Phase 10 progress — Community utilities
+
+Migration `0010_community` adds persistent guild community settings, polls, suggestions, reports and AFK statuses.
+- Reaction polls support 2–10 options and durations up to seven days, with persisted metadata and result lookup.
+- Suggestions route to a configured channel and support staff review states: approved, rejected and considering.
+- Member reports route to a configurable staff channel and are stored for follow-up.
+- AFK statuses persist across restarts, clear when the member next speaks, and notify users who mention an AFK member.
+- All user-facing bot messages and command descriptions remain English.
+
+Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Giveaway workflows, ticket panels, richer poll closing and report-resolution tooling remain future work.
