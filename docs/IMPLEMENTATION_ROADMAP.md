@@ -90,3 +90,19 @@ Migration `0010_community` adds persistent guild community settings, polls, sugg
 - All user-facing bot messages and command descriptions remain English.
 
 Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Giveaway workflows, ticket panels, richer poll closing and report-resolution tooling remain future work.
+
+
+## Phase 10 Part 2 progress — Giveaways and tickets
+
+Migration `0011_giveaways_tickets` adds persistent giveaway records, entrant/winner
+history, ticket configuration and closed-ticket transcripts. Prefix commands:
+- `giveaway start <minutes> <winners> <prize>` and `giveaway reroll <id>`.
+- `ticket setup <category> <staff_role> [transcript_channel]`,
+  `ticket open [reason]`, and `ticket close`.
+
+Giveaways use 🎉 reactions, are drawn by a background worker and resume after restarts.
+Rerolls exclude every previous winner, not only the immediately preceding draw.
+Tickets create private channels for the opener and configured staff role; closing
+stores a bounded transcript and optionally posts it to the staff transcript channel.
+All bot-facing text remains English. Live Discord permissions and production
+migration execution still require deployment verification.
