@@ -24,7 +24,8 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
 - Phase 8 security monitoring: join-burst detection, audit-log-based channel/role deletion and permission-change detection, honeypot channel, trusted-member allowlist and persistent security incidents
 - Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management
-- Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces\n- Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping
+- Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
+- Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
@@ -35,7 +36,9 @@ The prefix interface mirrors the slash-command feature groups:
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
 - Quarantine: `quarantine setup/release/disable`
-- Security: `security status/raid/nuke/alert/honeypot/allow/incidents`\n- Automation: `schedule create/list/cancel/requests/approve/reject/inspect/resolve/health`\n- Backup & Recovery: `backup create/list/verify/preview/restore-request/restore-confirm`
+- Security: `security status/raid/nuke/alert/honeypot/allow/incidents`
+- Automation: `schedule create/list/cancel/requests/approve/reject/inspect/resolve/health`
+- Backup & Recovery: `backup create/list/verify/preview/restore-request/restore-confirm`
 
 Use `!help <command>` for syntax. AutoMod punishment actions remain delete-only unless explicitly configured. Use `!automod actions` to inspect policies and `!automod action-set <rule_type> delete` or `!automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `!warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `!case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `!case-notes` (sent by DM). Prefix massban and lockdown require the explicit
 `CONFIRM` argument and retain the same permission and target/channel safety checks.
