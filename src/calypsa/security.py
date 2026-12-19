@@ -1,0 +1,155 @@
+"""New-member account-age screening and reversible quarantine."""
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import discord
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from calypsa.models import AuditLogEntry, GuildQuarantineSettings, QuarantineRecord
+from calypsa.rbac import RBACService, Subject
+
+
+class QuarantineError(Exception):
+    """Raised when a quarantine operation is unsafe or unauthorized."""
+
+
+class QuarantineService:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def configure(
+        self, guild: discord.Guild, actor: discord.Member,
+        role: discord.Role, min_age_days: int,
+    ) -> GuildQuarantineSettings:
+        if not 1 <= min_age_days <= 365:
+            raise QuarantineError("Account-age threshold must be between 1 and 365 days.")
+        if role.guild.id != guild.id or role.is_default() or role.managed:
+            raise QuarantineError("Choose a normal, unmanaged role from this server.")
+        if role >= guild.me.top_role:
+            raise QuarantineError("The quarantine role must be below Calypsa's highest role.")
+        if actor.id != guild.owner_id and role >= actor.top_role:
+            raise QuarantineError("The quarantine role must be below your highest role.")
+        if not guild.me.guild_permissions.manage_roles:
+            raise QuarantineError("Calypsa needs Manage Roles permission.")
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        async with self.session.begin_nested():
+            if not (await RBACService(self.session).check(subject, "automod.manage")).allowed:
+                raise QuarantineError("Missing Calypsa permission: automod.manage.")
+        settings = await self.session.get(GuildQuarantineSettings, guild.id)
+        if settings is None:
+            settings = GuildQuarantineSettings(
+                guild_id=guild.id, quarantine_role_id=role.id,
+                min_account_age_days=min_age_days, enabled=True, updated_by=actor.id,
+            )
+            self.session.add(settings)
+        else:
+            settings.quarantine_role_id = role.id
+            settings.min_account_age_days = min_age_days
+            settings.enabled = True
+            settings.updated_by = actor.id
+        self.session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="quarantine_configured", actor_id=actor.id,
+            details={"role_id": role.id, "min_account_age_days": min_age_days},
+        ))
+        await self.session.commit()
+        return settings
+
+    async def disable(self, guild_id: int, actor_id: int) -> None:
+        settings = await self.session.get(GuildQuarantineSettings, guild_id)
+        if settings is None:
+            raise QuarantineError("Quarantine screening has not been configured.")
+        settings.enabled = False
+        settings.updated_by = actor_id
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="quarantine_screening_disabled",
+            actor_id=actor_id, details={},
+        ))
+        await self.session.commit()
+
+    async def quarantine_if_new(self, member: discord.Member) -> bool:
+        settings = await self.session.get(GuildQuarantineSettings, member.guild.id)
+        if settings is None or not settings.enabled:
+            return False
+        if member.id == member.guild.owner_id or member.bot:
+            return False
+        if datetime.now(UTC) - member.created_at < timedelta(days=settings.min_account_age_days):
+            role = member.guild.get_role(settings.quarantine_role_id)
+            bot_member = member.guild.me
+            if role is None or bot_member is None or not bot_member.guild_permissions.manage_roles:
+                self.session.add(AuditLogEntry(
+                    guild_id=member.guild.id, event_type="quarantine_failed",
+                    target_id=member.id, details={"reason": "role_missing_or_bot_permission"},
+                ))
+                await self.session.commit()
+                return False
+            if role >= bot_member.top_role:
+                self.session.add(AuditLogEntry(
+                    guild_id=member.guild.id, event_type="quarantine_failed",
+                    target_id=member.id, details={"reason": "role_hierarchy"},
+                ))
+                await self.session.commit()
+                return False
+            try:
+                await member.add_roles(role, reason="Calypsa account-age screening")
+            except (discord.Forbidden, discord.HTTPException):
+                self.session.add(AuditLogEntry(
+                    guild_id=member.guild.id, event_type="quarantine_failed",
+                    target_id=member.id, details={"reason": "discord_rejected_role_assignment"},
+                ))
+                await self.session.commit()
+                return False
+            record = await self.session.scalar(select(QuarantineRecord).where(
+                QuarantineRecord.guild_id == member.guild.id,
+                QuarantineRecord.user_id == member.id,
+            ))
+            if record is None:
+                record = QuarantineRecord(
+                    guild_id=member.guild.id, user_id=member.id,
+                    role_id=role.id, status="active",
+                )
+                self.session.add(record)
+            else:
+                record.role_id = role.id
+                record.status = "active"
+                record.released_by = None
+                record.released_at = None
+            self.session.add(AuditLogEntry(
+                guild_id=member.guild.id, event_type="member_quarantined",
+                target_id=member.id,
+                details={"account_age_days": (datetime.now(UTC) - member.created_at).days,
+                         "minimum_age_days": settings.min_account_age_days,
+                         "role_id": role.id},
+            ))
+            await self.session.commit()
+            return True
+        return False
+
+    async def release(self, guild: discord.Guild, actor: discord.Member, target: discord.Member) -> None:
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        if not (await RBACService(self.session).check(subject, "automod.manage")).allowed:
+            raise QuarantineError("Missing Calypsa permission: automod.manage.")
+        record = await self.session.scalar(select(QuarantineRecord).where(
+            QuarantineRecord.guild_id == guild.id,
+            QuarantineRecord.user_id == target.id,
+            QuarantineRecord.status == "active",
+        ))
+        if record is None:
+            raise QuarantineError("This member has no active Calypsa quarantine.")
+        role = guild.get_role(record.role_id)
+        if role is not None and role in target.roles:
+            if guild.me is None or role >= guild.me.top_role:
+                raise QuarantineError("Calypsa cannot manage the quarantine role due to role hierarchy.")
+            try:
+                await target.remove_roles(role, reason=f"Quarantine released by {actor} ({actor.id})")
+            except (discord.Forbidden, discord.HTTPException) as exc:
+                raise QuarantineError("Discord rejected the role removal.") from exc
+        record.status = "released"
+        record.released_by = actor.id
+        record.released_at = datetime.now(UTC)
+        self.session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="member_quarantine_released",
+            actor_id=actor.id, target_id=target.id, details={"role_id": record.role_id},
+        ))
+        await self.session.commit()
