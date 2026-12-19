@@ -1,0 +1,91 @@
+"""Giveaway and private-ticket persistence services."""
+from __future__ import annotations
+
+import random
+from datetime import UTC, datetime, timedelta
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from calypsa.models import CommunityGiveaway, CommunityTicket, GuildTicketSettings
+
+
+class CommunityWorkflowService:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def create_giveaway(self, guild_id: int, channel_id: int, message_id: int,
+                              host_id: int, prize: str, winners: int, duration: timedelta) -> CommunityGiveaway:
+        clean = prize.strip()
+        if not clean or len(clean) > 200:
+            raise ValueError("Prize must contain 1–200 characters.")
+        if not 1 <= winners <= 10:
+            raise ValueError("Winner count must be between 1 and 10.")
+        if duration < timedelta(minutes=1) or duration > timedelta(days=30):
+            raise ValueError("Duration must be between 1 minute and 30 days.")
+        item = CommunityGiveaway(guild_id=guild_id, channel_id=channel_id, message_id=message_id,
+            host_id=host_id, prize=clean, winner_count=winners, ends_at=datetime.now(UTC) + duration)
+        self.session.add(item)
+        await self.session.commit()
+        return item
+
+    async def giveaway(self, guild_id: int, giveaway_id: int) -> CommunityGiveaway | None:
+        return await self.session.scalar(select(CommunityGiveaway).where(
+            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.id == giveaway_id))
+
+    async def due_giveaways(self, limit: int = 50) -> list[CommunityGiveaway]:
+        result = await self.session.scalars(select(CommunityGiveaway).where(
+            CommunityGiveaway.ended_at.is_(None), CommunityGiveaway.ends_at <= datetime.now(UTC)
+        ).order_by(CommunityGiveaway.ends_at).limit(limit))
+        return list(result.all())
+
+    async def join_giveaway(self, guild_id: int, message_id: int, user_id: int) -> bool:
+        item = await self.session.scalar(select(CommunityGiveaway).where(
+            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.message_id == message_id))
+        if item is None or item.ended_at is not None or item.ends_at <= datetime.now(UTC):
+            return False
+        entrants = list(item.entrants or [])
+        if user_id in entrants:
+            return False
+        entrants.append(user_id)
+        item.entrants = entrants
+        await self.session.commit()
+        return True
+
+    async def draw(self, item: CommunityGiveaway, *, reroll: bool = False) -> list[int]:
+        pool = list(dict.fromkeys(int(x) for x in (item.entrants or [])))
+        if reroll:
+            pool = [x for x in pool if x not in set(item.winners or [])]
+        selected = random.SystemRandom().sample(pool, min(item.winner_count, len(pool))) if pool else []
+        item.winners = selected
+        if not reroll:
+            item.ended_at = datetime.now(UTC)
+        await self.session.commit()
+        return selected
+
+    async def configure_tickets(self, guild_id: int, actor_id: int, category_id: int | None,
+                                staff_role_id: int | None, transcript_channel_id: int | None) -> GuildTicketSettings:
+        item = await self.session.get(GuildTicketSettings, guild_id)
+        if item is None:
+            item = GuildTicketSettings(guild_id=guild_id)
+            self.session.add(item)
+        item.category_id, item.staff_role_id = category_id, staff_role_id
+        item.transcript_channel_id, item.updated_by = transcript_channel_id, actor_id
+        await self.session.commit()
+        return item
+
+    async def ticket_settings(self, guild_id: int) -> GuildTicketSettings | None:
+        return await self.session.get(GuildTicketSettings, guild_id)
+
+    async def create_ticket(self, guild_id: int, channel_id: int, opener_id: int) -> CommunityTicket:
+        item = CommunityTicket(guild_id=guild_id, channel_id=channel_id, opener_id=opener_id)
+        self.session.add(item)
+        await self.session.commit()
+        return item
+
+    async def ticket(self, channel_id: int) -> CommunityTicket | None:
+        return await self.session.scalar(select(CommunityTicket).where(
+            CommunityTicket.channel_id == channel_id, CommunityTicket.status == "open"))
+
+    async def close_ticket(self, item: CommunityTicket, actor_id: int, transcript: str) -> None:
+        item.status, item.closed_by = "closed", actor_id
+        item.transcript, item.closed_at = transcript[:50000], datetime.now(UTC)
+        await self.session.commit()
