@@ -114,7 +114,7 @@ async def test_worker_message_handler_rejects_cross_guild_and_mention_payloads()
         await worker._send_message(900, {"channel_id": 901, "content": "@everyone"}, 1)
         assert channel.sent[0][1].to_dict()["parse"] == []
         with pytest.raises(SchedulerError, match="1–2000"):
-            await worker._send_message(900, {"channel_id": 901, "content": " "})
+            await worker._send_message(900, {"channel_id": 901, "content": " "}, 1)
         assert len(channel.sent) == 1
     finally:
         await engine.dispose()
