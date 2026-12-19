@@ -135,6 +135,24 @@ async def timeout_command(
     )
 
 
+
+@app_commands.command(name="mute", description="Mute a member using Discord's timeout feature.")
+@app_commands.guild_only()
+@app_commands.describe(
+    member="Member to mute", duration_minutes="Duration from 1 to 40320 minutes",
+    reason="Reason for the mute",
+)
+async def mute_command(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    duration_minutes: app_commands.Range[int, 1, 40320],
+    reason: str,
+) -> None:
+    await _moderation_command(
+        interaction, member, "timeout", reason, timedelta(minutes=duration_minutes)
+    )
+
+
 @app_commands.command(name="kick", description="Remove a member from this server.")
 @app_commands.guild_only()
 @app_commands.describe(member="Member to kick", reason="Reason for the kick")
@@ -262,5 +280,5 @@ async def ping(interaction: discord.Interaction) -> None:
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, warn_command, timeout_command, kick_command, ban_command, softban_command, case_command, modstats_command):
+    for command in (ping, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command):
         bot.tree.add_command(command)
