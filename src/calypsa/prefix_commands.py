@@ -21,6 +21,7 @@ from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
+from calypsa.help_ui import HelpPaginator, prefix_help_pages
 
 log = logging.getLogger(__name__)
 
@@ -215,7 +216,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.command(name="help", aliases=["commands", "h"])
     async def help_prefix(self, ctx: commands.Context, *, query: str | None = None) -> None:
-        """Show all available prefix commands or explain one command/group."""
+        """Show every available prefix command with interactive pagination."""
         prefix = ctx.clean_prefix
         if query:
             command = self.bot.get_command(query.strip().lower())
@@ -223,40 +224,27 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply(f"Command not found `{query}`. Use `{prefix}help` to view the command list.", mention_author=False)
                 return
             signature = f"{prefix}{command.qualified_name} {command.signature}".rstrip()
-            embed = discord.Embed(title=signature, description=command.help or command.brief or "No description available.", color=discord.Color.blurple())
+            embed = discord.Embed(
+                title=signature,
+                description=command.help or command.brief or "No description available.",
+                color=discord.Color.blurple(),
+            )
             if command.aliases:
                 embed.add_field(name="Aliases", value=", ".join(f"`{item}`" for item in command.aliases), inline=False)
             if isinstance(command, commands.Group) and command.commands:
-                embed.add_field(name="Subcommands", value=", ".join(f"`{prefix}{item.qualified_name}`" for item in command.commands), inline=False)
+                children = []
+                for item in sorted(command.commands, key=lambda child: child.name):
+                    usage = f"{prefix}{item.qualified_name} {item.signature}".rstrip()
+                    detail = (item.brief or item.help or "").splitlines()[0]
+                    children.append(f"`{usage}`" + (f" — {detail}" if detail else ""))
+                embed.add_field(name="Subcommands", value="\n".join(children)[:1024], inline=False)
             await ctx.reply(embed=embed, mention_author=False)
             return
 
-        sections = [
-            ("General", ["ping", "help"]),
-            ("Moderation", ["warn", "timeout", "kick", "ban", "softban", "massban", "case", "modstats"]),
-            ("Channel management", ["purge", "lock", "unlock", "slowmode", "lockdown", "panic"]),
-            ("RBAC roles", ["role"]),
-            ("Audit logs", ["audit"]),
-            ("AutoMod", ["automod"]),
-            ("Quarantine", ["quarantine"]),
-            ("Security", ["security"]),
-        ]
-        embed = discord.Embed(
-            title="Calypsa · Prefix Help",
-            description=f"Current prefix: `{prefix}`\nUse `{prefix}help <command>` for detailed usage.",
-            color=discord.Color.blurple(),
-        )
-        for title, names in sections:
-            lines = []
-            for name in names:
-                command = self.bot.get_command(name)
-                if command is not None:
-                    brief = command.brief or command.help or ""
-                    lines.append(f"`{prefix}{name}`" + (f" — {brief}" if brief else ""))
-            if lines:
-                embed.add_field(name=title, value="\n".join(lines), inline=False)
-        embed.set_footer(text="Commands are permission-checked. Some actions require explicit confirmation.")
-        await ctx.reply(embed=embed, mention_author=False)
+        pages = prefix_help_pages(self.bot, prefix)
+        view = HelpPaginator(pages, ctx.author.id)
+        message = await ctx.reply(embed=pages[0], view=view, mention_author=False)
+        view.message = message
 
     @commands.command(name="softban")
     async def softban_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str) -> None:
