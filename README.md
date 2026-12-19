@@ -389,3 +389,14 @@ optional operator note.
   responses are ephemeral.
 
 The delivery recovery workflow is covered by scheduler unit tests for confirmation, guild isolation, one-time resolution, audit metadata, and duplicate-risk acknowledgement.
+
+
+## Phase 13 — Automation (Part 7): retention and maintenance
+
+The scheduled worker performs a bounded retention pass every six hours. It
+removes at most 100 terminal jobs per pass after 90 days, using the job's
+last-updated timestamp. Only `succeeded`, `failed`, `cancelled`, and
+`rejected` jobs are eligible. Queued, running, pending-approval, and especially
+`delivery_unknown` jobs are retained for operational safety. Audit log entries
+are never deleted by scheduler retention. The service supports explicit bounds
+of 1–500 rows per batch and 7–3,650 retention days for controlled maintenance.
