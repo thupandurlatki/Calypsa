@@ -20,7 +20,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   confirmation-gated lockdown (up to 25 text channels)
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
-`/slowmode`, `/lockdown`, `/warn`, `/timeout`, `/mute`,
+`/slowmode`, `/lockdown`, `/panic`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/case`, and `/modstats`.
 Mute uses Discord's native timeout feature. Massban is capped at five members
 and requires an ephemeral, moderator-bound confirmation. A dedicated mute-role
