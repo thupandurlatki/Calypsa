@@ -1239,3 +1239,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Limit live announcements to meaningful additions and text changes while preserving paginated append behavior.
 - [x] Keep audit event content, redaction, RBAC visibility, loading and error handling unchanged.
 - [x] Add frontend regression coverage for the live-region accessibility contract.
+
+
+## Phase 14 — Dashboard (Part 124): Machine-readable audit timestamps
+
+- [x] Add valid ISO-8601 `dateTime` metadata to audit event `<time>` elements for machine-readable dates.
+- [x] Render a safe “Unknown time” fallback for missing or invalid timestamps instead of exposing “Invalid Date”.
+- [x] Preserve localized human-readable timestamp display.
+- [x] Add frontend regression coverage for the machine-readable timestamp contract.

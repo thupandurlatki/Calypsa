@@ -91,6 +91,9 @@ describe("Calypsa dashboard", () => {
     expect(overview).toHaveTextContent("Enabled");
     expect(await screen.findByText("member banned")).toBeInTheDocument();
     expect(screen.getByText("member banned").closest("ul")).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByText("member banned").closest("li")?.querySelector("time")).toHaveAttribute(
+      "dateTime", "2026-12-20T11:00:00.000Z"
+    );
     const details = screen.getByText("View redacted details");
     const detailContent = screen.getByText((_, element) => element?.tagName === "PRE");
     expect(detailContent).not.toBeVisible();

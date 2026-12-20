@@ -76,6 +76,13 @@ type DashboardAuditEvent = {
   created_at: string | null;
 };
 
+function getAuditTimestamp(value: string | null): { label: string; dateTime?: string } {
+  if (!value) return { label: "Unknown time" };
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return { label: "Unknown time" };
+  return { label: date.toLocaleString(), dateTime: date.toISOString() };
+}
+
 export default function App() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
@@ -1058,7 +1065,7 @@ export default function App() {
                               <strong>{event.event_type.replaceAll("_", " ")}</strong>
                               <span>Actor {event.actor_id ?? "System"} · Target {event.target_id ?? "—"}</span>
                             </div>
-                            <time>{event.created_at ? new Date(event.created_at).toLocaleString() : "Unknown time"}</time>
+                            <time dateTime={getAuditTimestamp(event.created_at).dateTime}>{getAuditTimestamp(event.created_at).label}</time>
                             {Object.keys(event.details ?? {}).length > 0 && (
                               <details className="audit-details">
                                 <summary>View redacted details</summary>
