@@ -431,3 +431,17 @@ The diagnostic is process-local and reports only the latest final failure. It in
 - [x] Add model metadata, foreign-key and index regression tests.
 
 This part establishes the durable storage contract only. The existing in-memory dispatcher remains the active sender until Part 31 wires atomic event/outbox writes, restart recovery, and delivery-state transitions into the worker; no notification behavior changes in this migration.
+
+
+### Phase 14 — Part 31: Durable audit notification processing
+
+- [x] Persist the audit event and its notification outbox row in one database transaction.
+- [x] Replace process-local enqueueing with a PostgreSQL-backed polling worker.
+- [x] Claim pending rows with row-level locks and SKIP LOCKED for multi-worker safety.
+- [x] Recover expired processing leases after process restarts.
+- [x] Persist delivery results and bounded 429/5xx retry scheduling.
+- [x] Treat ambiguous send timeouts as terminal failures to avoid blind duplicate retries.
+- [x] Preserve allowed-mentions suppression, send timeout bounds and graceful worker shutdown.
+- [x] Add regression tests for atomic persistence and expired-lease recovery.
+
+Discord delivery cannot be transactionally committed with PostgreSQL. A crash after Discord accepts a send but before the delivered state commits leaves a narrow at-least-once replay window after lease expiry. Ambiguous in-process timeouts are terminal and are not automatically retried.

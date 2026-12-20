@@ -4,14 +4,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from collections import deque
 
 import discord
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AuditLogEntry, GuildAuditSettings
+from calypsa.models import AuditLogEntry, AuditNotificationOutbox, GuildAuditSettings
 
 log = logging.getLogger(__name__)
 
@@ -230,6 +230,183 @@ class AuditNotificationDispatcher:
                 await asyncio.sleep(self.min_interval)
 
 
+
+class DurableAuditNotificationWorker(AuditNotificationDispatcher):
+    """PostgreSQL-backed outbox worker; leases permit safe multi-worker claiming."""
+
+    def __init__(self, sessions, client: discord.Client, *, poll_interval: float = 1.0,
+                 lease_seconds: int = 120, min_interval: float = 1.0) -> None:
+        super().__init__(max_queue_size=500, min_interval=min_interval)
+        self.sessions, self.client = sessions, client
+        self.poll_interval = max(0.1, float(poll_interval))
+        self.lease_seconds = max(30, int(lease_seconds))
+        self._stop_requested = False
+        self._stopped = asyncio.Event()
+        self._active = asyncio.Event()
+        self._active.set()
+        self._durable_pending = 0
+
+    @property
+    def pending(self) -> int:
+        return self._durable_pending
+
+    async def _claim(self):
+        now = datetime.now(timezone.utc)
+        async with self.sessions() as session:
+            async with session.begin():
+                stale = await session.scalars(
+                    select(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.status == "processing",
+                        AuditNotificationOutbox.claimed_at < now - timedelta(seconds=self.lease_seconds),
+                    ).with_for_update(skip_locked=True).limit(100)
+                )
+                for item in stale:
+                    item.status, item.claimed_at = "pending", None
+                    item.available_at = now
+                    item.last_failure_category = "stale_lease_recovered"
+                row = await session.scalar(
+                    select(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.status == "pending",
+                        AuditNotificationOutbox.available_at <= now,
+                    ).order_by(AuditNotificationOutbox.available_at, AuditNotificationOutbox.id)
+                    .with_for_update(skip_locked=True).limit(1)
+                )
+                if row is None:
+                    self._durable_pending = int(await session.scalar(
+                        select(func.count()).select_from(AuditNotificationOutbox).where(
+                            AuditNotificationOutbox.status == "pending"
+                        )
+                    ) or 0)
+                    return None
+                row.status, row.claimed_at = "processing", now
+                row.attempts += 1
+                return int(row.id), int(row.channel_id), dict(row.payload), int(row.attempts)
+
+    async def _finish(self, row_id: int, status: str, category: str | None = None,
+                      delay: float = 0.0) -> None:
+        async with self.sessions() as session:
+            async with session.begin():
+                row = await session.get(AuditNotificationOutbox, row_id)
+                if row is None:
+                    return
+                row.status, row.claimed_at = status, None
+                row.last_failure_category = category[:50] if category else None
+                if status == "delivered":
+                    row.delivered_at = datetime.now(timezone.utc)
+                elif status == "pending":
+                    row.available_at = datetime.now(timezone.utc) + timedelta(seconds=max(0, delay))
+
+    async def _fail(self, row_id: int, channel_id: int, category: str) -> None:
+        await self._finish(row_id, "failed", category)
+        self._record_failure(_AuditDiagnosticChannel(channel_id), category)
+        self.failed += 1
+
+    async def _http_failure(self, row_id: int, channel_id: int, attempts: int,
+                            exc: discord.HTTPException) -> None:
+        status = int(getattr(exc, "status", 0) or 0)
+        retryable = status == 429 or status >= 500
+        if retryable and attempts < self.max_delivery_attempts:
+            self.retry_attempts += 1
+            retry_after = getattr(exc, "retry_after", None) if status == 429 else None
+            delay = min(self.retry_max_seconds, max(0.0, float(retry_after)) if retry_after is not None
+                        else self.retry_base_seconds * (2 ** (attempts - 1)))
+            await self._finish(row_id, "pending", f"http_{status}", delay)
+            return
+        category = f"http_{status or 'unknown'}_retry_exhausted" if retryable else f"http_{status or 'unknown'}"
+        await self._fail(row_id, channel_id, category)
+        if retryable:
+            self.retry_exhausted += 1
+
+    async def _deliver(self, row_id: int, channel_id: int, payload: dict[str, object], attempts: int) -> None:
+        channel = self.client.get_channel(channel_id)
+        if channel is None:
+            try:
+                channel = await self.client.fetch_channel(channel_id)
+            except discord.Forbidden:
+                await self._fail(row_id, channel_id, "forbidden"); return
+            except discord.NotFound:
+                await self._fail(row_id, channel_id, "not_found"); return
+            except discord.HTTPException as exc:
+                await self._http_failure(row_id, channel_id, attempts, exc); return
+        if not hasattr(channel, "send"):
+            await self._fail(row_id, channel_id, "invalid_channel"); return
+        try:
+            embed = discord.Embed.from_dict(payload)
+        except (TypeError, ValueError):
+            await self._fail(row_id, channel_id, "invalid_payload"); return
+        try:
+            await asyncio.wait_for(channel.send(
+                embed=embed, allowed_mentions=discord.AllowedMentions.none()
+            ), timeout=max(0.1, float(self.delivery_timeout_seconds)))
+        except asyncio.TimeoutError:
+            await self._finish(row_id, "failed", "timeout")
+            self._record_failure(_AuditDiagnosticChannel(channel_id), "timeout")
+            self.delivery_timeouts += 1; self.failed += 1
+            return
+        except discord.Forbidden:
+            await self._fail(row_id, channel_id, "forbidden"); return
+        except discord.NotFound:
+            await self._fail(row_id, channel_id, "not_found"); return
+        except discord.HTTPException as exc:
+            await self._http_failure(row_id, channel_id, attempts, exc); return
+        except Exception:
+            await self._fail(row_id, channel_id, "unknown_outcome")
+            log.exception("Unexpected durable audit delivery failure for channel %s.", channel_id)
+            return
+        await self._finish(row_id, "delivered")
+        self.delivered += 1
+
+    async def run(self) -> None:
+        self._stopped.clear()
+        try:
+            while not self._stop_requested:
+                claimed = await self._claim()
+                if claimed is None:
+                    await asyncio.sleep(self.poll_interval)
+                    continue
+                row_id, channel_id, payload, attempts = claimed
+                self.in_flight, self.in_flight_started_at = 1, time.monotonic()
+                self._active.clear()
+                started = time.monotonic()
+                try:
+                    await self._deliver(row_id, channel_id, payload, attempts)
+                finally:
+                    ended = time.monotonic()
+                    self._delivery_duration_samples.append((ended, (ended-started)*1000))
+                    self.in_flight, self.in_flight_started_at = 0, None
+                    self._active.set()
+                if self.min_interval:
+                    await asyncio.sleep(self.min_interval)
+        finally:
+            self._stopped.set()
+
+    async def run_supervised(self, restart_delay: float = 1.0) -> None:
+        while not self._stop_requested:
+            try:
+                await self.run()
+                if self._stop_requested:
+                    return
+                self.worker_restarts += 1
+                log.error("Durable audit worker exited unexpectedly; restarting.")
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                self.worker_restarts += 1
+                log.exception("Durable audit worker crashed; restarting.")
+            if not self._stop_requested:
+                await asyncio.sleep(max(0.1, float(restart_delay)))
+
+    async def drain(self, timeout: float = 5.0) -> None:
+        self._stop_requested = True
+        await asyncio.wait_for(self._stopped.wait(), timeout=max(0.0, float(timeout)))
+        await self._active.wait()
+
+
+class _AuditDiagnosticChannel:
+    def __init__(self, channel_id: int) -> None:
+        self.id = channel_id
+
+
 class AuditLogService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -289,31 +466,30 @@ class AuditLogService:
         details: dict[str, object] | None = None,
         notification_dispatcher: AuditNotificationDispatcher | None = None,
     ) -> None:
-        await self.record(
-            guild.id, event_type, actor_id=actor_id, target_id=target_id,
-            channel_id=channel_id, details=details,
-        )
+        if not event_type or len(event_type) > 50:
+            raise ValueError("Audit event type must contain 1–50 characters.")
         settings = await self.get_settings(guild.id)
-        if settings is None or not settings.enabled or settings.log_channel_id is None:
-            return
-        channel = guild.get_channel(settings.log_channel_id)
-        if not isinstance(channel, discord.TextChannel):
-            return
-        description = "\n".join(
-            "**" + key.replace("_", " ").title() + ":** " + str(value)
-            for key, value in (details or {}).items()
-        )[:4000] or "No additional metadata."
-        embed = discord.Embed(title=event_type.replace("_", " ").title(), description=description, color=discord.Color.blurple())
-        if actor_id is not None:
-            embed.add_field(name="Actor", value=f"<@{actor_id}> ({actor_id})", inline=True)
-        if target_id is not None:
-            embed.add_field(name="Target", value=f"<@{target_id}> ({target_id})", inline=True)
-        if channel_id is not None:
-            embed.add_field(name="Channel", value=f"<#{channel_id}>", inline=True)
-        if notification_dispatcher is not None:
-            notification_dispatcher.enqueue(channel, embed)
-            return
-        try:
-            await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
-        except (discord.Forbidden, discord.NotFound, discord.HTTPException):
-            return
+        entry = AuditLogEntry(
+            guild_id=guild.id, event_type=event_type, actor_id=actor_id,
+            target_id=target_id, channel_id=channel_id, details=details or {},
+        )
+        self.session.add(entry)
+        if settings is not None and settings.enabled and settings.log_channel_id is not None:
+            description = "\n".join(
+                "**" + key.replace("_", " ").title() + ":** " + str(value)
+                for key, value in (details or {}).items()
+            )[:4000] or "No additional metadata."
+            embed = discord.Embed(title=event_type.replace("_", " ").title(),
+                                  description=description, color=discord.Color.blurple())
+            if actor_id is not None:
+                embed.add_field(name="Actor", value=f"<@{actor_id}> ({actor_id})", inline=True)
+            if target_id is not None:
+                embed.add_field(name="Target", value=f"<@{target_id}> ({target_id})", inline=True)
+            if channel_id is not None:
+                embed.add_field(name="Channel", value=f"<#{channel_id}>", inline=True)
+            await self.session.flush()
+            self.session.add(AuditNotificationOutbox(
+                audit_log_entry_id=entry.id, guild_id=guild.id,
+                channel_id=settings.log_channel_id, payload=embed.to_dict(),
+            ))
+        await self.session.commit()

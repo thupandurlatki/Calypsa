@@ -9,7 +9,7 @@ from sqlalchemy import select
 from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
-from calypsa.audit_logging import AuditLogService, AuditNotificationDispatcher
+from calypsa.audit_logging import AuditLogService, AuditNotificationDispatcher, DurableAuditNotificationWorker
 from calypsa.automod import AutoModService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
@@ -75,6 +75,9 @@ class CalypsaBot(commands.Bot):
             )
             await self.database.check_connection()
             log.info("Database connection established.")
+            self._audit_notification_dispatcher = DurableAuditNotificationWorker(
+                self.database.sessions, self, min_interval=1.0
+            )
         else:
             log.warning("DATABASE_URL is not configured; persistence is disabled.")
         register_core_commands(self)
@@ -791,13 +794,14 @@ class CalypsaBot(commands.Bot):
         if self._scheduled_worker is not None:
             self._scheduled_worker.stop()
         if self._audit_notification_task is not None:
-            # Give queued audit notifications a short graceful-drain window before shutdown.
+            # Stop claiming new durable rows and let the active send finish.
             try:
                 await self._audit_notification_dispatcher.drain(timeout=5.0)
             except asyncio.TimeoutError:
-                pending, in_flight = self._audit_notification_dispatcher.record_shutdown_drain_timeout()
+                pending, in_flight = self._audit_notification_dispatcher.pending, self._audit_notification_dispatcher.in_flight
+                self._audit_notification_dispatcher.record_shutdown_drain_timeout()
                 log.warning(
-                    "Audit notification drain timed out; %d queued notifications abandoned and %d active delivery outcome(s) unknown.",
+                    "Durable audit worker shutdown timed out; %d pending row(s) remain persisted and %d active delivery outcome(s) are unknown.",
                     pending, in_flight,
                 )
             self._audit_notification_task.cancel()

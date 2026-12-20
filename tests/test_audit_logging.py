@@ -338,3 +338,72 @@ async def test_audit_dispatcher_records_bounded_failure_diagnostics() -> None:
     assert dispatcher.last_failure_channel_id == 789
     assert dispatcher.last_failure_at is not None
     assert dispatcher.failed == 1
+
+
+@pytest.mark.asyncio
+async def test_audit_emit_atomically_persists_event_and_notification_outbox():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox, GuildAuditSettings
+
+    class FakeGuild:
+        id = 777
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(guild_id=777, log_channel_id=456, enabled=True, updated_by=1))
+            await session.commit()
+        async with sessions() as session:
+            await AuditLogService(session).emit(FakeGuild(), "member_join", actor_id=42)
+        async with sessions() as session:
+            entries = list((await session.scalars(select(AuditLogEntry))).all())
+            outbox = list((await session.scalars(select(AuditNotificationOutbox))).all())
+            assert len(entries) == len(outbox) == 1
+            assert outbox[0].audit_log_entry_id == entries[0].id
+            assert outbox[0].channel_id == 456
+            assert outbox[0].payload["title"] == "Member Join"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_recovers_expired_claim_and_reclaims_row():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import DurableAuditNotificationWorker
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                entry = AuditLogEntry(guild_id=1, event_type="member_join", details={})
+                session.add(entry)
+                await session.flush()
+                session.add(AuditNotificationOutbox(
+                    audit_log_entry_id=entry.id, guild_id=1, channel_id=123,
+                    payload=discord.Embed(title="Recovered").to_dict(),
+                    status="processing",
+                    claimed_at=datetime.now(timezone.utc) - timedelta(hours=1),
+                ))
+        client = discord.Client(intents=discord.Intents.none())
+        worker = DurableAuditNotificationWorker(sessions, client, lease_seconds=30)
+        claim = await worker._claim()
+        assert claim is not None
+        row_id, channel_id, payload, attempts = claim
+        assert channel_id == 123 and payload["title"] == "Recovered" and attempts == 1
+        async with sessions() as session:
+            row = await session.get(AuditNotificationOutbox, row_id)
+            assert row.status == "processing"
+            assert row.last_failure_category == "stale_lease_recovered"
+        await client.close()
+    finally:
+        await engine.dispose()
