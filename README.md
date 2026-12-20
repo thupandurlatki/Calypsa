@@ -443,3 +443,12 @@ and cannot be retried through this command. A retry resets the attempt counter,
 clears the previous failure diagnostic, queues the job immediately, and records
 the actor and optional sanitized note in the audit log. The operation is
 transactional, guild-scoped, and single-use for each failed state.
+
+### Role permission command picker
+
+Use `/role permission` to update a Calypsa internal role. The `permission`
+option provides filtered autocomplete suggestions from the application's
+permission catalog; type part of a permission key to narrow the list. The
+following `enabled` option is a native Discord Boolean selector with **True**
+and **False** values (True grants, False removes). Prefix users can continue to
+use `<prefix>role permission <role_id> <permission> <true|false>`.
