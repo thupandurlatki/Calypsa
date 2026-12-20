@@ -18,7 +18,7 @@ from calypsa.moderation import ModerationError, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
-from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, validate_recovery_preconditions
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
@@ -1178,7 +1178,8 @@ class PrefixCommands(commands.Cog):
         await ctx.reply(
             f"Usage: {ctx.clean_prefix}security recovery list [limit], "
             f"{ctx.clean_prefix}security recovery preview <snapshot_id>, "
-            f"or {ctx.clean_prefix}security recovery request <snapshot_id>.",
+            f"{ctx.clean_prefix}security recovery request <snapshot_id>, "
+            f"or {ctx.clean_prefix}security recovery confirm <token>.",
             mention_author=False,
         )
 
@@ -1420,6 +1421,50 @@ class PrefixCommands(commands.Cog):
         await ctx.reply(
             f"**Recovery preview #{snapshot_id}** · {preview['structure_type']} · {name} "
             f"(old ID {preview['structure_id']}). No changes have been made.\n{warning_text}",
+            mention_author=False,
+        )
+
+    @security_recovery_prefix.command(name="confirm")
+    async def security_recovery_confirm_prefix(self, ctx: commands.Context, token: str) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        try:
+            async with database.session() as session:
+                service = StructureRecoveryService(session)
+                snapshot, _ = await service.inspect_request(guild.id, actor.id, token)
+                preview = await service.preview(guild.id, snapshot.id)
+                warnings = validate_recovery_preconditions(guild, actor, preview)
+                snapshot = await service.consume_request(guild.id, actor.id, token)
+        except StructureRecoveryError as exc:
+            await ctx.reply(f"Recovery confirmation rejected: {exc}", mention_author=False)
+            return
+        reason = f"Calypsa structure recovery snapshot #{snapshot.id} requested by {actor.id}"
+        try:
+            restored, restore_warnings = await restore_structure_snapshot(guild, snapshot, reason=reason)
+        except (discord.Forbidden, discord.HTTPException, StructureRecoveryError) as exc:
+            async with database.session() as session:
+                await StructureRecoveryService(session).record_failure(guild.id, snapshot.id, actor.id, str(exc))
+            await ctx.reply(f"Discord rejected structure recovery; the snapshot remains available for a new request. {exc}", mention_author=False)
+            return
+        combined_warnings = warnings + restore_warnings
+        try:
+            async with database.session() as session:
+                await StructureRecoveryService(session).mark_recovered(
+                    guild.id, snapshot.id, actor.id, restored.id, warnings=combined_warnings,
+                )
+        except Exception:
+            log.exception("Structure snapshot %s was recreated but recovery finalization failed.", snapshot.id)
+            await ctx.reply(
+                f"The structure was recreated as {restored.id}, but recovery tracking could not be finalized. "
+                "Do not retry this snapshot; an administrator must reconcile its recovery state.",
+                mention_author=False,
+            )
+            return
+        warning_text = "\\n".join(f"• {item}" for item in combined_warnings) if combined_warnings else "All supported saved settings were restored."
+        await ctx.reply(
+            f"Structure snapshot #{snapshot.id} restored successfully as {restored.mention}.\\n{warning_text}",
             mention_author=False,
         )
 
