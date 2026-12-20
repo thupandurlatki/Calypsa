@@ -8,6 +8,7 @@ import hmac
 import logging
 import os
 import secrets
+from datetime import UTC, datetime, timedelta
 from collections.abc import Mapping
 from contextlib import asynccontextmanager, suppress
 from typing import Any
@@ -15,6 +16,7 @@ from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
+from sqlalchemy.exc import SQLAlchemyError
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from starlette.responses import RedirectResponse
 
@@ -31,6 +33,7 @@ SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
 DISCORD_USER_URL = "https://discord.com/api/users/@me"
+DISCORD_GUILDS_URL = "https://discord.com/api/users/@me/guilds"
 
 
 async def _dashboard_session_cleanup_loop(store: DashboardSessionStore) -> None:
@@ -297,13 +300,119 @@ def create_app(
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
         return {"user_id": data.user_id, "username": data.username}
 
+    @app.get("/api/v1/guilds", tags=["dashboard"])
+    async def current_user_guilds(request: Request) -> dict[str, list[dict[str, object]]]:
+        client_id, client_secret, _, _, _ = auth_config()
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        if not session_id:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if store is None:
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.")
+        try:
+            data = await store.get(session_id)
+        except DashboardSessionError:
+            log.exception("Dashboard session validation failed.")
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
+        except SQLAlchemyError:
+            log.exception("Dashboard session database lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if data is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+
+        expiry = data.access_token_expires_at
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=UTC)
+        if expiry <= datetime.now(UTC) + timedelta(seconds=60):
+            try:
+                async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
+                    refreshed = await client.post(
+                        DISCORD_TOKEN_URL,
+                        data={
+                            "client_id": client_id,
+                            "client_secret": client_secret,
+                            "grant_type": "refresh_token",
+                            "refresh_token": data.refresh_token,
+                        },
+                        headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    )
+                    refreshed.raise_for_status()
+                    token_data = refreshed.json()
+                if not isinstance(token_data, dict):
+                    raise ValueError("Discord returned an invalid refresh response.")
+                new_access = token_data.get("access_token")
+                new_refresh = token_data.get("refresh_token")
+                expires_in = token_data.get("expires_in")
+                if (
+                    not isinstance(new_access, str) or not new_access
+                    or not isinstance(new_refresh, str) or not new_refresh
+                    or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+                ):
+                    raise ValueError("Discord returned invalid refreshed credentials.")
+                if not await store.update_tokens(
+                    session_id, access_token=new_access, refresh_token=new_refresh,
+                    expires_in=expires_in,
+                ):
+                    raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+                data = await store.get(session_id)
+                if data is None:
+                    raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+            except HTTPException:
+                raise
+            except (httpx.HTTPError, ValueError, TypeError, SQLAlchemyError):
+                log.exception("Discord dashboard token refresh failed.")
+                raise HTTPException(status_code=502, detail="Discord authentication could not be refreshed.") from None
+
+        try:
+            async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
+                response = await client.get(
+                    DISCORD_GUILDS_URL,
+                    headers={"Authorization": f"Bearer {data.access_token}"},
+                )
+                response.raise_for_status()
+                guild_data = response.json()
+        except httpx.HTTPError:
+            log.exception("Discord dashboard guild lookup failed.")
+            raise HTTPException(status_code=502, detail="Discord server list is temporarily unavailable.") from None
+        if not isinstance(guild_data, list):
+            raise HTTPException(status_code=502, detail="Discord returned an invalid server list.")
+
+        manageable: list[dict[str, object]] = []
+        for guild in guild_data:
+            if not isinstance(guild, dict):
+                continue
+            guild_id, name = guild.get("id"), guild.get("name")
+            if not isinstance(guild_id, str) or not guild_id.isdigit() or not isinstance(name, str):
+                continue
+            try:
+                permissions = int(str(guild.get("permissions", "0")))
+            except ValueError:
+                continue
+            is_owner = guild.get("owner") is True
+            can_manage = is_owner or bool(permissions & (8 | 32))
+            if can_manage:
+                icon = guild.get("icon")
+                manageable.append({
+                    "id": guild_id,
+                    "name": name[:100],
+                    "icon": icon if isinstance(icon, str) else None,
+                    "is_owner": is_owner,
+                    "can_manage": True,
+                })
+        manageable.sort(key=lambda item: str(item["name"]).casefold())
+        return {"guilds": manageable}
+
     @app.post("/auth/logout", status_code=204, tags=["authentication"])
     async def logout(request: Request) -> Response:
         _, _, _, _, secure = auth_config()
         token = request.cookies.get(SESSION_COOKIE, "")
         store = getattr(app.state, "dashboard_session_store", None)
         if token and store is not None:
-            await store.revoke(token)
+            try:
+                await store.revoke(token)
+            except SQLAlchemyError:
+                log.exception("Dashboard session revocation failed.")
+                raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
         response = Response(status_code=204)
         response.delete_cookie(SESSION_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
         return response
