@@ -596,7 +596,7 @@ footer {
 .rule-toggle-button[aria-pressed="false"] { border-color:rgba(255,255,255,.14); color:#aab0c2; background:rgba(255,255,255,.04); }
 .rule-toggle-button:disabled { opacity:.5; cursor:not-allowed; }
 
-.automod-rule-filters { display:grid; grid-template-columns:minmax(180px,1fr) minmax(140px,.55fr); gap:10px; margin-top:12px; }
+.automod-rule-filters { display:grid; grid-template-columns:minmax(180px,1fr) repeat(2,minmax(130px,.55fr)); gap:10px; margin-top:12px; }
 .automod-rule-filters label { display:grid; gap:6px; color:#9299ad; font-size:10px; }
 .automod-rule-filters input,.automod-rule-filters select { min-height:34px; width:100%; box-sizing:border-box; padding:0 9px; border:1px solid rgba(255,255,255,.12); border-radius:7px; color:#f4f5fb; background:#171a29; font:inherit; }
 .automod-rule-filters input:focus,.automod-rule-filters select:focus { outline:2px solid #9288f4; outline-offset:2px; }

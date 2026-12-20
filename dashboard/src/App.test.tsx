@@ -1370,3 +1370,23 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByText("bad.example")).toBeInTheDocument();
     expect(screen.queryByText("café spam")).not.toBeInTheDocument();
   });
+
+
+  it("filters AutoMod rules by enabled or disabled state", async () => {
+    const rules = [
+      { id: 1, rule_type: "keyword", value: "active-word", enabled: true },
+      { id: 2, rule_type: "domain", value: "paused.example", enabled: false }
+    ];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({ automod_rules: rules }))));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("active-word")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Filter AutoMod rules by status"), { target: { value: "disabled" } });
+    expect(screen.getByText("paused.example")).toBeInTheDocument();
+    expect(screen.queryByText("active-word")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Filter AutoMod rules by status"), { target: { value: "enabled" } });
+    expect(screen.getByText("active-word")).toBeInTheDocument();
+    expect(screen.queryByText("paused.example")).not.toBeInTheDocument();
+  });

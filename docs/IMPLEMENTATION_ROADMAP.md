@@ -1713,3 +1713,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reuse accent-insensitive, case-insensitive normalization from server search.
 - [x] Distinguish an empty ruleset from a search/filter result with no matches.
 - [x] Reset filters when switching guild workspaces and test both search and type filtering.
+
+
+## Phase 14 — Dashboard (Part 186): Filter AutoMod rules by status
+
+- [x] Add enabled/disabled status filtering alongside text and rule-type filters.
+- [x] Combine filters consistently without changing the underlying rule collection.
+- [x] Reset all filter dimensions when switching guild workspaces.
+- [x] Add regression coverage for both enabled and disabled views.

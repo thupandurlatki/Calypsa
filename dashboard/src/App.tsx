@@ -126,6 +126,7 @@ export default function App() {
   const [automodRuleValue, setAutomodRuleValue] = useState("");
   const [automodRuleSearch, setAutomodRuleSearch] = useState("");
   const [automodRuleFilter, setAutomodRuleFilter] = useState<"all" | DashboardAutoModRule["rule_type"]>("all");
+  const [automodRuleStatusFilter, setAutomodRuleStatusFilter] = useState<"all" | "enabled" | "disabled">("all");
   const [automodRulesBusy, setAutomodRulesBusy] = useState(false);
   const [automodRulesError, setAutomodRulesError] = useState("");
   const [rbacBusy, setRbacBusy] = useState(false);
@@ -273,6 +274,7 @@ export default function App() {
       setAutomodRuleValue("");
       setAutomodRuleSearch("");
       setAutomodRuleFilter("all");
+      setAutomodRuleStatusFilter("all");
       setAutomodRules(workspace.can_manage_automod && Array.isArray(workspace.automod_rules) ? workspace.automod_rules : []);
       setRbacError("");
       setNewRoleName("");
@@ -849,6 +851,7 @@ export default function App() {
 
   const filteredAutoModRules = automodRules.filter(rule =>
     (automodRuleFilter === "all" || rule.rule_type === automodRuleFilter) &&
+    (automodRuleStatusFilter === "all" || rule.enabled === (automodRuleStatusFilter === "enabled")) &&
     normalizeGuildSearch(rule.value).includes(normalizeGuildSearch(automodRuleSearch))
   );
 
@@ -1250,6 +1253,10 @@ export default function App() {
                           <label><span>Rule type</span><select aria-label="Filter AutoMod rules by type" value={automodRuleFilter}
                             onChange={event => setAutomodRuleFilter(event.target.value as "all" | DashboardAutoModRule["rule_type"])}>
                             <option value="all">All types</option><option value="keyword">Keywords</option><option value="domain">Domains</option>
+                          </select></label>
+                          <label><span>Status</span><select aria-label="Filter AutoMod rules by status" value={automodRuleStatusFilter}
+                            onChange={event => setAutomodRuleStatusFilter(event.target.value as "all" | "enabled" | "disabled")}>
+                            <option value="all">All statuses</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option>
                           </select></label>
                         </div>
                         {filteredAutoModRules.length ? <ul className="automod-rule-list" aria-label="Configured AutoMod rules">
