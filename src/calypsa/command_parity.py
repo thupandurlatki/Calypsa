@@ -17,7 +17,7 @@ from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
-from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, validate_recovery_preconditions
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 
 log = logging.getLogger(__name__)
@@ -253,6 +253,55 @@ async def security_recovery_preview(interaction: discord.Interaction, snapshot_i
     await interaction.response.send_message(
         f"**Recovery preview #{snapshot_id}** · {preview['structure_type']} · {payload.get('name', 'unnamed')} "
         f"(old ID {preview['structure_id']}). No changes have been made.\n{warning_text}",
+        ephemeral=True,
+    )
+
+
+@security_recovery_group.command(name="confirm", description="Restore one deleted structure using your one-time authorization token.")
+@app_commands.describe(token="One-time token returned by security recovery request")
+async def security_recovery_confirm(interaction: discord.Interaction, token: str):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with db.session() as session:
+            service = StructureRecoveryService(session)
+            snapshot, _ = await service.inspect_request(guild.id, actor.id, token)
+            preview = await service.preview(guild.id, snapshot.id)
+            warnings = validate_recovery_preconditions(guild, actor, preview)
+            snapshot = await service.consume_request(guild.id, actor.id, token)
+    except StructureRecoveryError as exc:
+        await interaction.followup.send(f"Recovery confirmation rejected: {exc}", ephemeral=True)
+        return
+    reason = f"Calypsa structure recovery snapshot #{snapshot.id} requested by {actor.id}"
+    try:
+        restored, restore_warnings = await restore_structure_snapshot(guild, snapshot, reason=reason)
+    except (discord.Forbidden, discord.HTTPException, StructureRecoveryError) as exc:
+        async with db.session() as session:
+            await StructureRecoveryService(session).record_failure(guild.id, snapshot.id, actor.id, str(exc))
+        await interaction.followup.send(
+            f"Discord rejected structure recovery; the snapshot remains available for a new request. {exc}",
+            ephemeral=True,
+        )
+        return
+    combined_warnings = warnings + restore_warnings
+    try:
+        async with db.session() as session:
+            await StructureRecoveryService(session).mark_recovered(
+                guild.id, snapshot.id, actor.id, restored.id, warnings=combined_warnings,
+            )
+    except Exception:
+        log.exception("Structure snapshot %s was recreated but recovery finalization failed.", snapshot.id)
+        await interaction.followup.send(
+            f"The structure was recreated as {restored.id}, but recovery tracking could not be finalized. "
+            "Do not retry this snapshot; an administrator must reconcile its recovery state.",
+            ephemeral=True,
+        )
+        return
+    warning_text = "\n".join(f"• {item}" for item in combined_warnings) if combined_warnings else "All supported saved settings were restored."
+    await interaction.followup.send(
+        f"Structure snapshot #{snapshot.id} restored successfully as {restored.mention}.\n{warning_text}",
         ephemeral=True,
     )
 
