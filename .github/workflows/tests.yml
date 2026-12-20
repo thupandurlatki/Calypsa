@@ -82,3 +82,14 @@ jobs:
         run: npm test
       - name: Build dashboard
         run: npm run build
+
+
+  container-builds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build standalone dashboard API image
+        run: docker build -f Dockerfile.api -t calypsa-api:test .
+      - name: Build dashboard frontend image
+        run: docker build -f Dockerfile -t calypsa-dashboard:test dashboard/
