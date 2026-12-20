@@ -217,3 +217,32 @@ footer {
   font-size: 10px;
   line-height: 1.6;
 }
+
+
+.audit-panel {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255,255,255,.09);
+}
+.audit-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.audit-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.audit-list li > div { display: grid; gap: 5px; min-width: 0; }
+.audit-list strong { color: #e7e8f2; font-size: 11px; text-transform: capitalize; }
+.audit-list span, .audit-list time { color: #9299ad; font-size: 10px; }
+.audit-list time { white-space: nowrap; }
+@media (max-width: 600px) {
+  .audit-list li { align-items: start; flex-direction: column; gap: 6px; }
+}
