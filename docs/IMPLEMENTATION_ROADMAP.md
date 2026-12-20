@@ -1037,3 +1037,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Record changed fields, actor and previous/new values in audit history; suppress no-op audit events.
 - [ ] Keep reads and writes behind Discord guild access plus Calypsa security.manage.
 - [ ] Add tests for defaults, validation, persistence and audit attribution.
+
+
+## Phase 14 — Dashboard (Part 99): Security settings editor UI
+
+- [ ] Load security settings only when the server-computed security.manage capability is present.
+- [ ] Provide accessible controls for raid/anti-nuke switches, thresholds, windows and channel snowflake IDs.
+- [ ] Submit changes to the validated API and update persisted UI state only after server confirmation.
+- [ ] Preserve channel IDs as strings to avoid JavaScript integer precision loss.
+- [ ] Add frontend tests for load, edit and save behavior.
