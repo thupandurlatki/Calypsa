@@ -1437,6 +1437,7 @@ it("hides moderation case history when logs.view is not granted", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
   expect(await screen.findByText("Moderation case history requires the logs.view permission in Calypsa.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Load / refresh cases" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Export cases CSV" })).not.toBeInTheDocument();
 });
 
 it("reports clipboard failures when copying moderation case details", async () => {
