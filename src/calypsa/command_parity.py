@@ -17,6 +17,7 @@ from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, validate_recovery_preconditions
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 
 log = logging.getLogger(__name__)
@@ -99,6 +100,8 @@ async def quarantine_disable(interaction: discord.Interaction):
 security_group = app_commands.Group(name="security", description="Configure anti-raid, anti-nuke, honeypot and allowlist controls.")
 security_allow_group = app_commands.Group(name="allow", description="Manage trusted security allowlist entries.")
 security_group.add_command(security_allow_group)
+security_recovery_group = app_commands.Group(name="recovery", description="Preview and request safe recovery of deleted server structures.")
+security_group.add_command(security_recovery_group)
 
 
 @security_group.command(name="status", description="Show security monitoring configuration.")
@@ -208,6 +211,73 @@ async def security_incidents(interaction: discord.Interaction, limit: app_comman
         await interaction.response.send_message("No security incidents have been recorded.", ephemeral=True); return
     lines = [f"**#{x.id} {x.event_type}** · {f'<@{x.actor_id}>' if x.actor_id else 'System'}" + (f" · target <@{x.target_id}>" if x.target_id else "") for x in items]
     await interaction.response.send_message("\n".join(lines), ephemeral=True)
+
+
+
+
+@security_recovery_group.command(name="list", description="List recent deleted channel and role snapshots.")
+@app_commands.describe(limit="Number of snapshots to show (1–25)")
+async def security_recovery_list(interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        snapshots = await StructureRecoveryService(session).recent(guild.id, limit)
+    if not snapshots:
+        await interaction.response.send_message("No recoverable deleted-structure snapshots are available.", ephemeral=True)
+        return
+    lines = []
+    for item in snapshots:
+        name = str(item.payload.get("name", "unnamed"))
+        actor = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
+        stamp = discord.utils.format_dt(item.created_at, style="R") if item.created_at else "unknown time"
+        lines.append(f"**Snapshot #{item.id}** · {item.structure_type} · {name} (old ID {item.structure_id}) · {actor} · {stamp}")
+    await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
+
+
+@security_recovery_group.command(name="preview", description="Preview a deleted structure snapshot without changing the server.")
+@app_commands.describe(snapshot_id="Snapshot ID from security recovery list")
+async def security_recovery_preview(interaction: discord.Interaction, snapshot_id: app_commands.Range[int, 1, 2147483647]):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            preview = await StructureRecoveryService(session).preview(guild.id, snapshot_id)
+        warnings = validate_recovery_preconditions(guild, actor, preview)
+    except StructureRecoveryError as exc:
+        await interaction.response.send_message(f"Recovery preview rejected: {exc}", ephemeral=True)
+        return
+    payload = preview["payload"]
+    warning_text = "\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
+    await interaction.response.send_message(
+        f"**Recovery preview #{snapshot_id}** · {preview['structure_type']} · {payload.get('name', 'unnamed')} "
+        f"(old ID {preview['structure_id']}). No changes have been made.\n{warning_text}",
+        ephemeral=True,
+    )
+
+
+@security_recovery_group.command(name="request", description="Create a short-lived, actor-bound recovery authorization.")
+@app_commands.describe(snapshot_id="Snapshot ID from security recovery list")
+async def security_recovery_request(interaction: discord.Interaction, snapshot_id: app_commands.Range[int, 1, 2147483647]):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            service = StructureRecoveryService(session)
+            preview = await service.preview(guild.id, snapshot_id)
+            warnings = validate_recovery_preconditions(guild, actor, preview)
+            token, expires_at = await service.create_request(guild.id, snapshot_id, actor.id)
+    except StructureRecoveryError as exc:
+        await interaction.response.send_message(f"Recovery request rejected: {exc}", ephemeral=True)
+        return
+    warning_text = "\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
+    await interaction.response.send_message(
+        f"One-time recovery authorization for snapshot #{snapshot_id}: {token}\n"
+        f"Expires {discord.utils.format_dt(expires_at, style='R')}. No server changes have been made.\n{warning_text}",
+        ephemeral=True,
+    )
 
 
 # Discord role lifecycle
