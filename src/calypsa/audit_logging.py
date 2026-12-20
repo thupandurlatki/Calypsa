@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from collections import deque
 
 import discord
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, AuditNotificationOutbox, GuildAuditSettings
@@ -405,6 +405,99 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
         self._stop_requested = True
         await asyncio.wait_for(self._stopped.wait(), timeout=max(0.0, float(timeout)))
         await self._active.wait()
+
+
+class AuditOutboxRetentionWorker:
+    """Periodically prune terminal outbox records in small, locked batches."""
+
+    def __init__(self, sessions, *, delivered_retention_days: int = 30,
+                 failed_retention_days: int = 90, interval_seconds: int = 3600,
+                 batch_size: int = 500) -> None:
+        self.sessions = sessions
+        self.delivered_retention_days = max(1, int(delivered_retention_days))
+        self.failed_retention_days = max(self.delivered_retention_days, int(failed_retention_days))
+        self.interval_seconds = max(60, int(interval_seconds))
+        self.batch_size = max(1, min(5000, int(batch_size)))
+        self.last_run_at: str | None = None
+        self.last_deleted_delivered = 0
+        self.last_deleted_failed = 0
+        self.total_deleted_delivered = 0
+        self.total_deleted_failed = 0
+        self.last_error_at: str | None = None
+        self._stop_requested = False
+
+    async def _prune_status(self, status: str, cutoff: datetime, timestamp_column) -> int:
+        deleted = 0
+        while True:
+            async with self.sessions() as session:
+                async with session.begin():
+                    ids = list((await session.scalars(
+                        select(AuditNotificationOutbox.id).where(
+                            AuditNotificationOutbox.status == status,
+                            timestamp_column.is_not(None),
+                            timestamp_column < cutoff,
+                            # A claimed row is never eligible for retention deletion.
+                            AuditNotificationOutbox.claimed_at.is_(None),
+                        ).order_by(timestamp_column, AuditNotificationOutbox.id)
+                        .with_for_update(skip_locked=True).limit(self.batch_size)
+                    )).all())
+                    if not ids:
+                        return deleted
+                    result = await session.execute(
+                        delete(AuditNotificationOutbox).where(
+                            AuditNotificationOutbox.id.in_(ids),
+                            AuditNotificationOutbox.status == status,
+                            AuditNotificationOutbox.claimed_at.is_(None),
+                        )
+                    )
+                    deleted += max(0, int(result.rowcount or 0))
+                    if len(ids) < self.batch_size:
+                        return deleted
+
+    async def cleanup_once(self) -> tuple[int, int]:
+        """Delete only expired delivered/failed rows; pending and processing are untouched."""
+        now = datetime.now(timezone.utc)
+        delivered = await self._prune_status(
+            "delivered", now - timedelta(days=self.delivered_retention_days),
+            AuditNotificationOutbox.delivered_at,
+        )
+        failed = await self._prune_status(
+            "failed", now - timedelta(days=self.failed_retention_days),
+            AuditNotificationOutbox.created_at,
+        )
+        self.last_deleted_delivered, self.last_deleted_failed = delivered, failed
+        self.total_deleted_delivered += delivered
+        self.total_deleted_failed += failed
+        self.last_run_at = now.isoformat(timespec="seconds")
+        self.last_error_at = None
+        log.info(
+            "Audit outbox retention completed: deleted %d delivered and %d failed row(s).",
+            delivered, failed,
+        )
+        return delivered, failed
+
+    async def run(self) -> None:
+        while not self._stop_requested:
+            try:
+                await self.cleanup_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                self.last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                log.exception("Audit outbox retention pass failed; it will retry next interval.")
+            try:
+                await asyncio.wait_for(
+                    self._wait_for_stop(), timeout=self.interval_seconds
+                )
+            except asyncio.TimeoutError:
+                pass
+
+    async def _wait_for_stop(self) -> None:
+        while not self._stop_requested:
+            await asyncio.sleep(1)
+
+    def stop(self) -> None:
+        self._stop_requested = True
 
 
 class _AuditDiagnosticChannel:

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
-from calypsa.audit_logging import AuditLogService, AuditNotificationDispatcher, DurableAuditNotificationWorker
+from calypsa.audit_logging import AuditLogService, AuditNotificationDispatcher, DurableAuditNotificationWorker, AuditOutboxRetentionWorker
 from calypsa.automod import AutoModService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
@@ -63,6 +63,8 @@ class CalypsaBot(commands.Bot):
         self._health_alert_tracker = HealthAlertTracker(cooldown_seconds=900)
         self._audit_notification_dispatcher = AuditNotificationDispatcher(max_queue_size=500, min_interval=1.0)
         self._audit_notification_task: asyncio.Task | None = None
+        self._audit_outbox_retention_worker: AuditOutboxRetentionWorker | None = None
+        self._audit_outbox_retention_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -77,6 +79,13 @@ class CalypsaBot(commands.Bot):
             log.info("Database connection established.")
             self._audit_notification_dispatcher = DurableAuditNotificationWorker(
                 self.database.sessions, self, min_interval=1.0
+            )
+            self._audit_outbox_retention_worker = AuditOutboxRetentionWorker(
+                self.database.sessions,
+                delivered_retention_days=self.settings.audit_outbox_delivered_retention_days,
+                failed_retention_days=self.settings.audit_outbox_failed_retention_days,
+                interval_seconds=self.settings.audit_outbox_cleanup_interval_seconds,
+                batch_size=self.settings.audit_outbox_cleanup_batch_size,
             )
         else:
             log.warning("DATABASE_URL is not configured; persistence is disabled.")
@@ -156,6 +165,12 @@ class CalypsaBot(commands.Bot):
         if self._audit_notification_task is None or self._audit_notification_task.done():
             self._audit_notification_task = asyncio.create_task(
                 self._audit_notification_dispatcher.run_supervised(), name="calypsa-audit-notification-worker"
+            )
+        if self._audit_outbox_retention_worker is not None and (
+            self._audit_outbox_retention_task is None or self._audit_outbox_retention_task.done()
+        ):
+            self._audit_outbox_retention_task = asyncio.create_task(
+                self._audit_outbox_retention_worker.run(), name="calypsa-audit-outbox-retention"
             )
         if self._event_loop_lag_task is None or self._event_loop_lag_task.done():
             self._event_loop_lag_task = asyncio.create_task(
@@ -808,6 +823,12 @@ class CalypsaBot(commands.Bot):
             self._audit_notification_task.cancel()
             await asyncio.gather(self._audit_notification_task, return_exceptions=True)
             self._audit_notification_task = None
+        if self._audit_outbox_retention_task is not None:
+            if self._audit_outbox_retention_worker is not None:
+                self._audit_outbox_retention_worker.stop()
+            self._audit_outbox_retention_task.cancel()
+            await asyncio.gather(self._audit_outbox_retention_task, return_exceptions=True)
+            self._audit_outbox_retention_task = None
         if self._health_alert_task is not None:
             self._health_alert_task.cancel()
             await asyncio.gather(self._health_alert_task, return_exceptions=True)

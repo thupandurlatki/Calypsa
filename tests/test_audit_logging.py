@@ -573,3 +573,88 @@ async def test_durable_worker_claims_and_completes_pending_row_after_restart():
     finally:
         await client.close()
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_outbox_retention_prunes_only_expired_terminal_rows_in_batches():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditOutboxRetentionWorker
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        now = datetime.now(timezone.utc)
+        async with sessions() as session:
+            async with session.begin():
+                rows = []
+                for status, age_days, delivered_offset, claimed in [
+                    ("delivered", 40, 40, None),
+                    ("delivered", 5, 5, None),
+                    ("failed", 100, None, None),
+                    ("failed", 10, None, None),
+                    ("pending", 120, None, None),
+                    ("processing", 120, None, now - timedelta(minutes=1)),
+                ]:
+                    entry = AuditLogEntry(guild_id=1, event_type="retention_test", details={})
+                    session.add(entry)
+                    await session.flush()
+                    rows.append(AuditNotificationOutbox(
+                        audit_log_entry_id=entry.id, guild_id=1, channel_id=123,
+                        payload={}, status=status,
+                        created_at=now - timedelta(days=age_days),
+                        delivered_at=(now - timedelta(days=delivered_offset)) if delivered_offset else None,
+                        claimed_at=claimed,
+                    ))
+                session.add_all(rows)
+        worker = AuditOutboxRetentionWorker(
+            sessions, delivered_retention_days=30, failed_retention_days=90,
+            interval_seconds=3600, batch_size=1,
+        )
+        assert await worker.cleanup_once() == (1, 1)
+        async with sessions() as session:
+            remaining = list((await session.scalars(
+                select(AuditNotificationOutbox).order_by(AuditNotificationOutbox.id)
+            )).all())
+            assert [row.status for row in remaining] == [
+                "delivered", "failed", "pending", "processing"
+            ]
+            assert remaining[-1].claimed_at is not None
+        assert worker.total_deleted_delivered == 1
+        assert worker.total_deleted_failed == 1
+        assert worker.last_run_at is not None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_outbox_retention_does_not_delete_active_or_unexpired_rows():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditOutboxRetentionWorker
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                entry = AuditLogEntry(guild_id=1, event_type="retention_test", details={})
+                session.add(entry)
+                await session.flush()
+                session.add(AuditNotificationOutbox(
+                    audit_log_entry_id=entry.id, guild_id=1, channel_id=123,
+                    payload={}, status="delivered",
+                    delivered_at=datetime.now(timezone.utc) - timedelta(days=2),
+                    claimed_at=datetime.now(timezone.utc),
+                ))
+        worker = AuditOutboxRetentionWorker(sessions, delivered_retention_days=1)
+        assert await worker.cleanup_once() == (0, 0)
+    finally:
+        await engine.dispose()

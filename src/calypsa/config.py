@@ -31,6 +31,10 @@ class Settings:
     db_max_overflow: int = 10
     db_pool_timeout: int = 30
     health_alert_owner_id: int | None = None
+    audit_outbox_delivered_retention_days: int = 30
+    audit_outbox_failed_retention_days: int = 90
+    audit_outbox_cleanup_interval_seconds: int = 3600
+    audit_outbox_cleanup_batch_size: int = 500
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -63,6 +67,16 @@ class Settings:
             raise RuntimeError("Database pool settings must be integers.") from exc
         if pool_size < 1 or max_overflow < 0 or pool_timeout < 1:
             raise RuntimeError("Database pool settings are outside their valid ranges.")
+        try:
+            outbox_delivered_days = int(os.getenv("AUDIT_OUTBOX_DELIVERED_RETENTION_DAYS", "30"))
+            outbox_failed_days = int(os.getenv("AUDIT_OUTBOX_FAILED_RETENTION_DAYS", "90"))
+            outbox_cleanup_interval = int(os.getenv("AUDIT_OUTBOX_CLEANUP_INTERVAL_SECONDS", "3600"))
+            outbox_cleanup_batch = int(os.getenv("AUDIT_OUTBOX_CLEANUP_BATCH_SIZE", "500"))
+        except ValueError as exc:
+            raise RuntimeError("Audit outbox retention settings must be integers.") from exc
+        if (outbox_delivered_days < 1 or outbox_failed_days < outbox_delivered_days
+                or outbox_cleanup_interval < 60 or not 1 <= outbox_cleanup_batch <= 5000):
+            raise RuntimeError("Audit outbox retention settings are outside their valid ranges.")
         return cls(
             discord_token=token,
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
@@ -73,4 +87,8 @@ class Settings:
             db_max_overflow=max_overflow,
             db_pool_timeout=pool_timeout,
             health_alert_owner_id=health_owner_id,
+            audit_outbox_delivered_retention_days=outbox_delivered_days,
+            audit_outbox_failed_retention_days=outbox_failed_days,
+            audit_outbox_cleanup_interval_seconds=outbox_cleanup_interval,
+            audit_outbox_cleanup_batch_size=outbox_cleanup_batch,
         )

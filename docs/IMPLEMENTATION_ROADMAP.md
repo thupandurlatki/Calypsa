@@ -455,3 +455,16 @@ Discord delivery cannot be transactionally committed with PostgreSQL. A crash af
 - [x] Verify permanent Forbidden responses are terminal and recorded diagnostically.
 - [x] Verify delivery timeouts are terminal to avoid ambiguous duplicate sends.
 - [x] Verify a worker started after process restart can claim and complete a persisted pending row.
+
+
+### Phase 14 — Part 33: Durable audit outbox retention and cleanup operations
+
+- [x] Add configurable retention defaults: delivered notifications are retained for 30 days and failed notifications for 90 days.
+- [x] Validate retention periods, cleanup interval and batch size at startup; reject unsafe or inconsistent settings.
+- [x] Prune only expired terminal `delivered` and `failed` rows in bounded, row-locked batches.
+- [x] Never prune `pending` or `processing` rows; also protect any terminal row that still has a claim timestamp.
+- [x] Run cleanup as a supervised-lifecycle-managed background task and cancel it cleanly during shutdown.
+- [x] Expose cleanup task state, last successful run/error timestamps and cumulative deletion counts through the shared health snapshot.
+- [x] Add regression tests for retention boundaries, active-claim protection and batch-size behavior.
+
+Configuration: `AUDIT_OUTBOX_DELIVERED_RETENTION_DAYS=30`, `AUDIT_OUTBOX_FAILED_RETENTION_DAYS=90`, `AUDIT_OUTBOX_CLEANUP_INTERVAL_SECONDS=3600`, and `AUDIT_OUTBOX_CLEANUP_BATCH_SIZE=500`. Failed rows are retained longer for operator review. Cleanup never alters the parent audit-history table; deleting an outbox row is limited to its notification payload lifecycle.

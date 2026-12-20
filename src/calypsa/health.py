@@ -257,6 +257,14 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     delivery_duration_metrics = getattr(audit_dispatcher, "delivery_duration_metrics", (0, "n/a", "n/a"))
     audit_queue_wait_count, audit_queue_wait_avg_ms, audit_queue_wait_max_ms = queue_wait_metrics
     audit_delivery_count, audit_delivery_avg_ms, audit_delivery_max_ms = delivery_duration_metrics
+    retention_worker = getattr(bot, "_audit_outbox_retention_worker", None)
+    retention_task = getattr(bot, "_audit_outbox_retention_task", None)
+    audit_retention_state = ("running" if retention_task is not None and not retention_task.done()
+                             else "stopped" if retention_task is not None else "not configured")
+    audit_retention_last_run = getattr(retention_worker, "last_run_at", None) or "n/a"
+    audit_retention_last_error = getattr(retention_worker, "last_error_at", None) or "n/a"
+    audit_retention_deleted_delivered = max(0, int(getattr(retention_worker, "total_deleted_delivered", 0)))
+    audit_retention_deleted_failed = max(0, int(getattr(retention_worker, "total_deleted_failed", 0)))
     audit_worker_task = getattr(bot, "_audit_notification_task", None)
     audit_worker_state = ("running" if audit_worker_task is not None and not audit_worker_task.done()
                           else "stopped" if audit_worker_task is not None else "starting")
