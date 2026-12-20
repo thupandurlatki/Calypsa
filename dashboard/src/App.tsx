@@ -760,7 +760,7 @@ export default function App() {
                     ))}
                   </div>
                 ) : (
-                  <p className="empty-state">No servers with Manage Server or Administrator access were found.</p>
+                  <p className="empty-state" role="status">No servers with Manage Server or Administrator access were found.</p>
                 )}
                 {overviewLoading && <p className="muted" role="status">Loading server details…</p>}
                 {selectedOverview && (
@@ -973,7 +973,7 @@ export default function App() {
                           ))}
                         </div>
                       ) : (
-                        <p className="empty-state">No managed roles have been configured for this server.</p>
+                        <p className="empty-state" role="status">No managed roles have been configured for this server.</p>
                       )}
                       {rbacError && <p className="error" role="alert">{rbacError}</p>}
                     </section>

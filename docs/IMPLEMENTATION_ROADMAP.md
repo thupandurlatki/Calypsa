@@ -1582,3 +1582,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep other server cards available so users can change selection while a request is pending.
 - [x] Verify that switching servers transfers the busy state and stale responses cannot overwrite the latest selection.
 - [x] Preserve existing workspace permissions, loading announcements, API behavior and audit workflows.
+
+ 
+## Phase 14 — Dashboard (Part 170): Announce empty access and role states
+
+- [x] Expose the no-manageable-servers message as a polite status announcement after session loading.
+- [x] Announce an empty managed-role list when a server workspace is selected.
+- [x] Add regression coverage for both empty-state announcements.
+- [x] Preserve existing empty-state copy, role permissions, API behavior and audit status announcements.

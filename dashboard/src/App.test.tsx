@@ -218,7 +218,20 @@ describe("Calypsa dashboard", () => {
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [] })));
     render(<App />);
-    expect(await screen.findByText(/no servers with manage server or administrator access/i)).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(/no servers with manage server or administrator access/i);
+  });
+
+  it("announces an empty managed-role list as a status update", async () => {
+    const emptyRoles = workspace({ roles: [] });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(emptyRoles)));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "No managed roles have been configured for this server."
+    );
   });
 
   it("shows a safe error when session lookup fails", async () => {
