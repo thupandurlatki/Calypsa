@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from collections import deque
 
 import discord
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox, GuildAuditSettings, ModerationCase
@@ -437,22 +437,26 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
 
 
 class AuditOutboxRetentionWorker:
-    """Periodically prune terminal outbox records in small, locked batches."""
+    """Periodically prune terminal outbox records and expired guild audit history."""
 
     def __init__(self, sessions, *, delivered_retention_days: int = 30,
                  failed_retention_days: int = 90, interval_seconds: int = 3600,
-                 batch_size: int = 500) -> None:
+                 batch_size: int = 500, history_default_retention_days: int = 365) -> None:
         self.sessions = sessions
         self.delivered_retention_days = max(1, int(delivered_retention_days))
         self.failed_retention_days = max(self.delivered_retention_days, int(failed_retention_days))
         self.interval_seconds = max(60, int(interval_seconds))
         self.batch_size = max(1, min(5000, int(batch_size)))
+        self.history_default_retention_days = max(30, min(3650, int(history_default_retention_days)))
         self.last_run_at: str | None = None
         self.last_deleted_delivered = 0
         self.last_deleted_failed = 0
+        self.last_deleted_history = 0
         self.total_deleted_delivered = 0
         self.total_deleted_failed = 0
+        self.total_deleted_history = 0
         self.last_error_at: str | None = None
+        self._history_guild_cursor = 0
         self._stop_requested = False
 
     async def _prune_status(self, status: str, cutoff: datetime, timestamp_column) -> int:
@@ -465,7 +469,6 @@ class AuditOutboxRetentionWorker:
                             AuditNotificationOutbox.status == status,
                             timestamp_column.is_not(None),
                             timestamp_column < cutoff,
-                            # A claimed row is never eligible for retention deletion.
                             AuditNotificationOutbox.claimed_at.is_(None),
                         ).order_by(timestamp_column, AuditNotificationOutbox.id)
                         .with_for_update(skip_locked=True).limit(self.batch_size)
@@ -483,8 +486,66 @@ class AuditOutboxRetentionWorker:
                     if len(ids) < self.batch_size:
                         return deleted
 
+    async def _prune_history(self, now: datetime) -> int:
+        """Prune a bounded, fair batch while preserving active notification delivery."""
+        async with self.sessions() as session:
+            guild_ids = list((await session.scalars(
+                select(AuditLogEntry.guild_id).distinct()
+                .where(AuditLogEntry.guild_id > self._history_guild_cursor)
+                .order_by(AuditLogEntry.guild_id).limit(100)
+            )).all())
+        if not guild_ids:
+            self._history_guild_cursor = 0
+            async with self.sessions() as session:
+                guild_ids = list((await session.scalars(
+                    select(AuditLogEntry.guild_id).distinct()
+                    .order_by(AuditLogEntry.guild_id).limit(100)
+                )).all())
+        deleted = 0
+        for guild_id in guild_ids:
+            self._history_guild_cursor = int(guild_id)
+            async with self.sessions() as session:
+                retention_days = await session.scalar(
+                    select(GuildAuditSettings.audit_history_retention_days).where(
+                        GuildAuditSettings.guild_id == guild_id
+                    )
+                )
+                days = self.history_default_retention_days if retention_days is None else int(retention_days)
+                if days <= 0:
+                    continue
+                cutoff = now - timedelta(days=days)
+                active_delivery = exists(select(AuditNotificationOutbox.id).where(
+                    AuditNotificationOutbox.audit_log_entry_id == AuditLogEntry.id,
+                    AuditNotificationOutbox.status.in_(("pending", "processing")),
+                ))
+                async with session.begin():
+                    ids = list((await session.scalars(
+                        select(AuditLogEntry.id).where(
+                            AuditLogEntry.guild_id == guild_id,
+                            AuditLogEntry.created_at < cutoff,
+                            ~active_delivery,
+                        ).order_by(AuditLogEntry.created_at, AuditLogEntry.id)
+                        .with_for_update(skip_locked=True).limit(self.batch_size - deleted)
+                    )).all())
+                    if not ids:
+                        continue
+                    outbox_ids = select(AuditNotificationOutbox.id).where(
+                        AuditNotificationOutbox.audit_log_entry_id.in_(ids)
+                    )
+                    await session.execute(delete(AuditNotificationAttempt).where(
+                        AuditNotificationAttempt.outbox_id.in_(outbox_ids)
+                    ))
+                    await session.execute(delete(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.audit_log_entry_id.in_(ids)
+                    ))
+                    result = await session.execute(delete(AuditLogEntry).where(AuditLogEntry.id.in_(ids)))
+                    deleted += max(0, int(result.rowcount or 0))
+            if deleted >= self.batch_size:
+                break
+        return deleted
+
     async def cleanup_once(self) -> tuple[int, int]:
-        """Delete only expired delivered/failed rows; pending and processing are untouched."""
+        """Delete expired terminal outbox rows and safely expired audit history."""
         now = datetime.now(timezone.utc)
         delivered = await self._prune_status(
             "delivered", now - timedelta(days=self.delivered_retention_days),
@@ -494,14 +555,17 @@ class AuditOutboxRetentionWorker:
             "failed", now - timedelta(days=self.failed_retention_days),
             AuditNotificationOutbox.created_at,
         )
+        history = await self._prune_history(now)
         self.last_deleted_delivered, self.last_deleted_failed = delivered, failed
+        self.last_deleted_history = history
         self.total_deleted_delivered += delivered
         self.total_deleted_failed += failed
+        self.total_deleted_history += history
         self.last_run_at = now.isoformat(timespec="seconds")
         self.last_error_at = None
         log.info(
-            "Audit outbox retention completed: deleted %d delivered and %d failed row(s).",
-            delivered, failed,
+            "Audit retention completed: deleted %d delivered, %d failed outbox row(s), and %d history event(s).",
+            delivered, failed, history,
         )
         return delivered, failed
 
@@ -513,11 +577,9 @@ class AuditOutboxRetentionWorker:
                 raise
             except Exception:
                 self.last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                log.exception("Audit outbox retention pass failed; it will retry next interval.")
+                log.exception("Audit retention pass failed; it will retry next interval.")
             try:
-                await asyncio.wait_for(
-                    self._wait_for_stop(), timeout=self.interval_seconds
-                )
+                await asyncio.wait_for(self._wait_for_stop(), timeout=self.interval_seconds)
             except asyncio.TimeoutError:
                 pass
 
@@ -650,6 +712,27 @@ class AuditLogService:
                 "attempts": int(row.attempts or 0), "failure_category": row.last_failure_category,
                 "created_at": row.created_at, "available_at": row.available_at,
                 "delivered_at": row.delivered_at, "history": attempts}
+
+    async def configure_history_retention(
+        self, guild_id: int, actor_id: int, retention_days: int,
+    ) -> GuildAuditSettings:
+        days = int(retention_days)
+        if days != 0 and not 30 <= days <= 3650:
+            raise ValueError("Audit history retention must be 0 (disabled) or between 30 and 3,650 days.")
+        settings = await self.session.get(GuildAuditSettings, guild_id)
+        if settings is None:
+            settings = GuildAuditSettings(guild_id=guild_id, enabled=False, updated_by=actor_id)
+            self.session.add(settings)
+        settings.audit_history_retention_days = days
+        settings.updated_by = actor_id
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="audit_history_retention_configured",
+            actor_id=actor_id,
+            details={"retention_days": days, "enabled": days > 0},
+        ))
+        await self.session.commit()
+        return settings
 
     async def configure_reliability_alerts(self, guild_id: int, actor_id: int, enabled: bool, cooldown_seconds: int = 900) -> GuildAuditSettings:
         if not 60 <= int(cooldown_seconds) <= 86400:
