@@ -1,11 +1,65 @@
 """Persistent, privacy-conscious Discord event audit logging."""
 from __future__ import annotations
 
+import asyncio
+import logging
+
 import discord
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, GuildAuditSettings
+
+log = logging.getLogger(__name__)
+
+
+class AuditNotificationDispatcher:
+    """Bounded, serialized audit-message delivery outside event handlers."""
+
+    def __init__(self, *, max_queue_size: int = 500, min_interval: float = 1.0) -> None:
+        self._queue: asyncio.Queue[tuple[discord.TextChannel, discord.Embed]] = asyncio.Queue(
+            maxsize=max(1, int(max_queue_size))
+        )
+        self.min_interval = max(0.0, float(min_interval))
+        self.dropped = 0
+        self.delivered = 0
+        self.failed = 0
+
+    @property
+    def pending(self) -> int:
+        return self._queue.qsize()
+
+    def enqueue(self, channel: discord.TextChannel, embed: discord.Embed) -> bool:
+        try:
+            self._queue.put_nowait((channel, embed))
+            return True
+        except asyncio.QueueFull:
+            self.dropped += 1
+            log.warning(
+                "Audit notification queue is full; notification was dropped (total dropped: %d).",
+                self.dropped,
+            )
+            return False
+
+    async def run(self) -> None:
+        while True:
+            channel, embed = await self._queue.get()
+            try:
+                await channel.send(
+                    embed=embed,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                self.delivered += 1
+            except (discord.Forbidden, discord.NotFound, discord.HTTPException):
+                self.failed += 1
+                log.warning("Audit notification delivery failed for channel %s.", channel.id)
+            except Exception:
+                self.failed += 1
+                log.exception("Unexpected audit notification delivery failure for channel %s.", channel.id)
+            finally:
+                self._queue.task_done()
+            if self.min_interval:
+                await asyncio.sleep(self.min_interval)
 
 
 class AuditLogService:
@@ -65,6 +119,7 @@ class AuditLogService:
         self, guild: discord.Guild, event_type: str, *, actor_id: int | None = None,
         target_id: int | None = None, channel_id: int | None = None,
         details: dict[str, object] | None = None,
+        notification_dispatcher: AuditNotificationDispatcher | None = None,
     ) -> None:
         await self.record(
             guild.id, event_type, actor_id=actor_id, target_id=target_id,
@@ -87,6 +142,9 @@ class AuditLogService:
             embed.add_field(name="Target", value=f"<@{target_id}> ({target_id})", inline=True)
         if channel_id is not None:
             embed.add_field(name="Channel", value=f"<#{channel_id}>", inline=True)
+        if notification_dispatcher is not None:
+            notification_dispatcher.enqueue(channel, embed)
+            return
         try:
             await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
         except (discord.Forbidden, discord.NotFound, discord.HTTPException):
