@@ -575,9 +575,6 @@ class PrefixCommands(commands.Cog):
         database, guild, actor = self._database(ctx)
         mode = confirmation.strip().casefold()
         if mode == "slow":
-            if not isinstance(ctx.channel, discord.TextChannel):
-                await ctx.reply("Slowmode can only be configured in a text channel.", mention_author=False)
-                return
             if seconds is None:
                 duration = 5
             elif seconds.strip().casefold() in {"disable", "off", "0"}:
@@ -588,18 +585,35 @@ class PrefixCommands(commands.Cog):
                 except ValueError:
                     await ctx.reply("Use `;lockdown slow [seconds]` or `;lockdown slow disable`.", mention_author=False)
                     return
-            try:
-                async with database.session() as session:
-                    await ChannelManagementService(session).slowmode(ctx.channel, actor, duration)
-                if duration == 0:
-                    await ctx.reply("Slowmode successfully disabled in this channel.", mention_author=False)
-                else:
-                    await ctx.reply(
-                        f"Slowmode successfully enabled in {ctx.channel.mention} (**{duration}s**).",
-                        mention_author=False,
-                    )
-            except ChannelManagementError as exc:
-                await ctx.reply(f"Slowmode failed: {exc}", mention_author=False)
+            targets = [
+                channel for channel in guild.text_channels
+                if isinstance(channel, discord.TextChannel)
+            ]
+            if not targets:
+                await ctx.reply("No text channels are available for slowmode.", mention_author=False)
+                return
+            updated = 0
+            failures: list[str] = []
+            for channel in targets:
+                try:
+                    async with database.session() as session:
+                        await ChannelManagementService(session).slowmode(channel, actor, duration)
+                    updated += 1
+                except ChannelManagementError as exc:
+                    failures.append(f"#{channel.name}: {exc}")
+                except Exception:
+                    failures.append(f"#{channel.name}: unexpected error")
+            action = "disabled" if duration == 0 else f"set to {duration}s"
+            result = (
+                f"Server-wide slowmode {action}.\\n"
+                f"Updated: {updated}/{len(targets)} text channels.\\n"
+                f"Failed: {len(failures)}"
+            )
+            if failures:
+                result += "\\n" + "\\n".join(failures[:10])
+                if len(failures) > 10:
+                    result += f"\\n…and {len(failures) - 10} more."
+            await ctx.send(result)
             return
         if mode in {"disable", "off", "restore"}:
             subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
