@@ -65,14 +65,20 @@ def role_permission_choices(current: str) -> list[app_commands.Choice[str]]:
 @role_group.command(name="permission", description="Grant or remove a permission on a Calypsa role.")
 @app_commands.describe(
     role_id="Calypsa internal role ID (see ;role list)",
-    permission="Choose a permission key; start typing to filter the list",
-    enabled="True grants the permission; False removes it",
+    permission="Choose from the permission suggestions; type to filter all known keys",
+    enabled="Choose True to grant or False to remove the permission",
+)
+@app_commands.choices(
+    enabled=[
+        app_commands.Choice(name="True", value="true"),
+        app_commands.Choice(name="False", value="false"),
+    ],
 )
 async def role_permission_slash(
     interaction: discord.Interaction,
     role_id: app_commands.Range[int, 1, 2147483647],
     permission: str,
-    enabled: bool,
+    enabled: app_commands.Choice[str],
 ):
     ctx = await _context(interaction)
     if ctx is None:
@@ -84,10 +90,11 @@ async def role_permission_slash(
             if not (await RBACService(session).check(subject, "rbac.manage")).allowed:
                 await interaction.response.send_message("Missing Calypsa permission: rbac.manage.", ephemeral=True)
                 return
-            await RBACService(session).set_role_permission(role_id, permission, enabled, subject)
+            grant = enabled.value == "true"
+            await RBACService(session).set_role_permission(role_id, permission, grant, subject)
             await session.commit()
         await interaction.response.send_message(
-            f"Permission `{permission}` {'granted' if enabled else 'removed'} on Calypsa role `{role_id}`.",
+            f"Permission `{permission}` {'granted' if grant else 'removed'} on Calypsa role `{role_id}`.",
             ephemeral=True,
         )
     except (ValueError, PermissionError) as exc:
