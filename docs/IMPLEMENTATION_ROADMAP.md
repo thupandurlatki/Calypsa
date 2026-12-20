@@ -605,3 +605,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify the late completion cannot repopulate the cleared fingerprint, claim timestamp, or last-sent timestamp.
 - [x] Preserve Part39 ownership fencing and the existing atomic claim/finalization lifecycle.
 - [x] No command surface, prefix/slash parity, RBAC, or audit event schema changes; existing configuration audit logging remains intact.
+
+
+### Phase 14 — Part 47: Reliability alert delivery prerequisite regression coverage
+
+- [x] Verify missing guild settings, disabled audit logging, and a missing destination channel all prevent automatic alert reservation.
+- [x] Verify invalid delivery prerequisites short-circuit before notification statistics are calculated.
+- [x] Verify no fingerprint or sending reservation is persisted when delivery prerequisites are unavailable.
+- [x] Preserve existing prefix/slash command behavior, logs.manage configuration authorization, audit events, and supervised worker lifecycle.

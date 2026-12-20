@@ -1184,3 +1184,52 @@ async def test_late_reliability_alert_worker_cannot_finish_after_reconfiguration
             assert settings.reliability_alert_sent_at is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_alert_claim_requires_enabled_audit_destination(monkeypatch):
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def unexpected_statistics(self, guild_id):
+        raise AssertionError("Alerts without an enabled audit destination must not calculate statistics")
+
+    monkeypatch.setattr(AuditLogService, "notification_statistics", unexpected_statistics)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add_all([
+                GuildAuditSettings(
+                    guild_id=884, enabled=False, log_channel_id=456,
+                    reliability_alerts_enabled=True,
+                    reliability_alert_status="idle",
+                ),
+                GuildAuditSettings(
+                    guild_id=885, enabled=True, log_channel_id=None,
+                    reliability_alerts_enabled=True,
+                    reliability_alert_status="idle",
+                ),
+            ])
+            await session.commit()
+
+        async with sessions() as session:
+            service = AuditLogService(session)
+            # Missing settings, disabled audit logging, and a missing destination
+            # must all short-circuit before expensive statistics or reservation.
+            assert await service.claim_reliability_alert(883) is None
+            assert await service.claim_reliability_alert(884) is None
+            assert await service.claim_reliability_alert(885) is None
+
+        async with sessions() as session:
+            for guild_id in (884, 885):
+                settings = await session.get(GuildAuditSettings, guild_id)
+                assert settings.reliability_alert_status == "idle"
+                assert settings.reliability_alert_claimed_at is None
+                assert settings.reliability_alert_fingerprint is None
+    finally:
+        await engine.dispose()
