@@ -200,3 +200,15 @@ def test_lockdown_prefix_accepts_text_duration_for_disable_alias():
     command = next(item for item in PrefixCommands.__cog_commands__ if item.name == "lockdown")
     assert command.signature == "mode [seconds]"
     assert command.params["seconds"].annotation is str
+
+
+def test_lockdown_slowmode_targets_all_guild_text_channels():
+    from pathlib import Path
+
+    source = Path("src/calypsa/prefix_commands.py").read_text()
+    start = source.index('        if mode == "slow":')
+    end = source.index('        if mode in {"disable", "off", "restore"}:', start)
+    slowmode_branch = source[start:end]
+    assert "guild.text_channels" in slowmode_branch
+    assert "ctx.channel" not in slowmode_branch
+    assert 'in {"disable", "off", "0"}' in slowmode_branch
