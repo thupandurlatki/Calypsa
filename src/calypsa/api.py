@@ -201,6 +201,14 @@ def create_app(
         rate_limiter if rate_limiter is not None else DashboardRateLimiter()
     )
 
+    app.state.discord_bot_token = (
+        discord_bot_token if discord_bot_token is not None
+        else os.getenv("DISCORD_BOT_TOKEN", "")
+    ).strip()
+    app.state.discord_api_base_url = (
+        discord_api_base_url or "https://discord.com/api/v10"
+    ).rstrip("/")
+
     async def verify_guild_member(guild_id: int, user_id: int) -> None:
         bot_token = app.state.discord_bot_token
         if not bot_token:
