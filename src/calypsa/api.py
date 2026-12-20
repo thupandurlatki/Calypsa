@@ -31,7 +31,7 @@ from calypsa.models import (
     AuditLogEntry, GuildAutoModSettings, GuildRole, GuildSecuritySettings,
     GuildSettings, MemberRoleAssignment, RolePermission,
 )
-from calypsa.rbac import RBACService, Subject
+from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
 
 log = logging.getLogger(__name__)
 STATE_COOKIE = "calypsa_oauth_state"
@@ -46,6 +46,20 @@ DISCORD_GUILDS_URL = "https://discord.com/api/users/@me/guilds"
 
 
 class GuildSettingsUpdate(BaseModel):
+    enabled: StrictBool
+
+
+class RBACRoleCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: StrictStr = Field(min_length=1, max_length=50)
+    priority: StrictInt = Field(ge=0, le=1000)
+
+
+class RBACPermissionUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    permission: StrictStr = Field(min_length=1, max_length=100)
     enabled: StrictBool
 
 
@@ -709,6 +723,117 @@ def create_app(
             "can_manage_automod": can_manage_automod,
             "can_manage_rbac": can_manage_rbac,
         }
+
+    @app.post("/api/v1/guilds/{guild_id}/rbac/roles", status_code=201, tags=["dashboard"])
+    async def create_dashboard_role(
+        guild_id: int, payload: RBACRoleCreate, request: Request,
+    ) -> dict[str, object]:
+        workspace = await guild_workspace(guild_id, request)
+        if workspace.get("can_manage_rbac") is not True:
+            raise HTTPException(status_code=403, detail="Missing the rbac.manage permission in Calypsa.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        identity = await store.get_identity(session_id)
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        guild = workspace["guild"]
+        actor = Subject(
+            guild_id=guild_id, user_id=int(identity.user_id),
+            is_guild_owner=isinstance(guild, dict) and guild.get("is_owner") is True,
+        )
+        try:
+            async with db.session() as session:
+                role = await RBACService(session).create_role(guild_id, payload.name, payload.priority, actor)
+                await session.commit()
+                return {
+                    "id": role.id, "name": role.name, "priority": role.priority,
+                    "is_system": role.is_system,
+                }
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            log.exception("Dashboard RBAC role creation failed.")
+            raise HTTPException(status_code=503, detail="The role could not be created.") from None
+
+    @app.patch("/api/v1/guilds/{guild_id}/rbac/roles/{role_id}/permissions", tags=["dashboard"])
+    async def update_dashboard_role_permission(
+        guild_id: int, role_id: int, payload: RBACPermissionUpdate, request: Request,
+    ) -> dict[str, object]:
+        if payload.permission not in RBAC_PERMISSION_CATALOG and payload.permission != "*":
+            raise HTTPException(status_code=422, detail="Unknown Calypsa permission key.")
+        workspace = await guild_workspace(guild_id, request)
+        if workspace.get("can_manage_rbac") is not True:
+            raise HTTPException(status_code=403, detail="Missing the rbac.manage permission in Calypsa.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        identity = await store.get_identity(session_id)
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        guild = workspace["guild"]
+        actor = Subject(
+            guild_id=guild_id, user_id=int(identity.user_id),
+            is_guild_owner=isinstance(guild, dict) and guild.get("is_owner") is True,
+        )
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                await RBACService(session).set_role_permission(
+                    role_id, payload.permission, payload.enabled, actor,
+                )
+                await session.commit()
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except ValueError as exc:
+            status = 404 if "not found" in str(exc).lower() else 422
+            raise HTTPException(status_code=status, detail=str(exc)) from None
+        except SQLAlchemyError:
+            log.exception("Dashboard RBAC permission update failed.")
+            raise HTTPException(status_code=503, detail="The role permission could not be updated.") from None
+        return {"guild_id": str(guild_id), "role_id": role_id, "permission": payload.permission, "enabled": payload.enabled}
+
+    @app.delete("/api/v1/guilds/{guild_id}/rbac/roles/{role_id}", status_code=204, tags=["dashboard"])
+    async def delete_dashboard_role(guild_id: int, role_id: int, request: Request) -> Response:
+        workspace = await guild_workspace(guild_id, request)
+        if workspace.get("can_manage_rbac") is not True:
+            raise HTTPException(status_code=403, detail="Missing the rbac.manage permission in Calypsa.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        identity = await store.get_identity(session_id)
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        guild = workspace["guild"]
+        actor = Subject(
+            guild_id=guild_id, user_id=int(identity.user_id),
+            is_guild_owner=isinstance(guild, dict) and guild.get("is_owner") is True,
+        )
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                await RBACService(session).delete_role(guild_id, role_id, actor)
+                await session.commit()
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except SQLAlchemyError:
+            log.exception("Dashboard RBAC role deletion failed.")
+            raise HTTPException(status_code=503, detail="The role could not be deleted.") from None
+        return Response(status_code=204)
 
     @app.get("/api/v1/guilds/{guild_id}/automod", tags=["dashboard"])
     async def get_guild_automod_settings(guild_id: int, request: Request) -> dict[str, object]:
