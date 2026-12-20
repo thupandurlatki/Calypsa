@@ -24,6 +24,8 @@ class AuditNotificationDispatcher:
         )
         self.min_interval = max(0.0, float(min_interval))
         self.dropped = 0
+        self.enqueued = 0
+        self.peak_pending = 0
         self.delivered = 0
         self.failed = 0
         self.retry_attempts = 0
@@ -43,6 +45,11 @@ class AuditNotificationDispatcher:
     @property
     def pending(self) -> int:
         return self._queue.qsize()
+
+    @property
+    def capacity(self) -> int:
+        """Return the configured maximum number of queued notifications."""
+        return self._queue.maxsize
 
     @property
     def oldest_pending_age_seconds(self) -> int:
@@ -81,6 +88,8 @@ class AuditNotificationDispatcher:
         try:
             self._queue.put_nowait((channel, embed))
             self._pending_enqueued_at.append(time.monotonic())
+            self.enqueued += 1
+            self.peak_pending = max(self.peak_pending, self.pending)
             return True
         except asyncio.QueueFull:
             self.dropped += 1
