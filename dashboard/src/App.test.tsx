@@ -37,6 +37,7 @@ const workspace = (overrides: Record<string, unknown> = {}) => ({
   ],
   security,
   automod,
+  automod_rules: [],
   audit: {
     events: [
       {

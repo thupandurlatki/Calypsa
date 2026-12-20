@@ -576,3 +576,18 @@ footer {
   font-weight: 700;
   cursor: pointer;
 }
+
+.automod-rules { grid-column: 1 / -1; margin-top: 10px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); }
+.automod-rules-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.automod-rules-heading h3 { margin:0; color:#f0f1fa; font-size:13px; }
+.automod-rules-heading p { margin:5px 0 0; color:#9299ad; font-size:10px; }
+.automod-rule-form { display:grid; grid-template-columns:minmax(140px,.8fr) minmax(180px,1.4fr) auto; align-items:end; gap:10px; }
+.automod-rule-form label { display:grid; gap:6px; color:#9299ad; font-size:10px; }
+.automod-rule-form input,.automod-rule-form select { min-height:36px; width:100%; box-sizing:border-box; padding:0 10px; border:1px solid rgba(255,255,255,.12); border-radius:7px; color:#f4f5fb; background:#171a29; font:inherit; }
+.automod-rule-form input:focus,.automod-rule-form select:focus { outline:2px solid #9288f4; outline-offset:2px; }
+.automod-rule-list { display:grid; gap:7px; margin:14px 0 0; padding:0; list-style:none; }
+.automod-rule-list li { display:flex; align-items:center; gap:10px; min-width:0; padding:9px 10px; border:1px solid rgba(255,255,255,.08); border-radius:8px; background:rgba(255,255,255,.025); }
+.automod-rule-kind { flex:0 0 auto; color:#bcb6ff; font-size:9px; letter-spacing:.06em; }
+.automod-rule-list code { flex:1; min-width:0; overflow-wrap:anywhere; color:#e1e3ef; font-size:11px; }
+.automod-rule-list .danger-button { flex:0 0 auto; }
+@media (max-width:600px) { .automod-rule-form { grid-template-columns:1fr; } .automod-rule-form button { width:100%; } .automod-rule-list li { flex-wrap:wrap; } }

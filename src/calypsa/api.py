@@ -636,6 +636,10 @@ def create_app(
                 base_settings = await session.get(GuildSettings, guild_id)
                 security_row = await session.get(GuildSecuritySettings, guild_id) if can_manage_settings else None
                 automod_row = await session.get(GuildAutoModSettings, guild_id) if can_manage_automod else None
+                automod_rule_rows = (list((await session.scalars(
+                    select(AutoModRule).where(AutoModRule.guild_id == guild_id)
+                    .order_by(AutoModRule.rule_type, AutoModRule.value)
+                )).all()) if can_manage_automod else [])
                 security = None
                 if can_manage_settings:
                     security = {
@@ -733,6 +737,10 @@ def create_app(
             "permission_catalog": list(RBAC_PERMISSION_CATALOG) if can_manage_rbac else [],
             "security": security,
             "automod": automod,
+            "automod_rules": [
+                {"id": int(rule.id), "rule_type": rule.rule_type, "value": rule.value, "enabled": bool(rule.enabled)}
+                for rule in automod_rule_rows
+            ],
             "audit": audit,
         }
 

@@ -24,6 +24,7 @@ type DashboardGuildOverview = {
   roles?: DashboardRole[] | null;
   security?: DashboardSecuritySettings | null;
   automod?: DashboardAutoModSettings | null;
+  automod_rules?: DashboardAutoModRule[] | null;
   audit?: { events: DashboardAuditEvent[]; next_cursor: number | null } | null;
 };
 
@@ -36,6 +37,8 @@ type DashboardRole = {
   member_count: number;
   members: string[];
 };
+
+type DashboardAutoModRule = { id: number; rule_type: "keyword" | "domain"; value: string; enabled: boolean; };
 
 type DashboardAutoModSettings = {
   enabled: boolean;
@@ -118,6 +121,11 @@ export default function App() {
   const [automodDraft, setAutomodDraft] = useState<DashboardAutoModSettings | null>(null);
   const [automodSaving, setAutomodSaving] = useState(false);
   const [automodError, setAutomodError] = useState("");
+  const [automodRules, setAutomodRules] = useState<DashboardAutoModRule[]>([]);
+  const [automodRuleType, setAutomodRuleType] = useState<DashboardAutoModRule["rule_type"]>("keyword");
+  const [automodRuleValue, setAutomodRuleValue] = useState("");
+  const [automodRulesBusy, setAutomodRulesBusy] = useState(false);
+  const [automodRulesError, setAutomodRulesError] = useState("");
   const [rbacBusy, setRbacBusy] = useState(false);
   const [rbacError, setRbacError] = useState("");
   const [newRoleName, setNewRoleName] = useState("");
@@ -259,6 +267,9 @@ export default function App() {
       setSelectedOverview(workspace);
       setSecurityError("");
       setAutomodError("");
+      setAutomodRulesError("");
+      setAutomodRuleValue("");
+      setAutomodRules(workspace.can_manage_automod && Array.isArray(workspace.automod_rules) ? workspace.automod_rules : []);
       setRbacError("");
       setNewRoleName("");
       setNewRolePriority(10);
@@ -486,6 +497,45 @@ export default function App() {
     } finally {
       if (requestId === selectionRequestId.current) setAutomodSaving(false);
     }
+  }
+
+
+  async function createAutoModRule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedGuildId || !selectedOverview?.can_manage_automod || !automodRuleValue.trim() || automodRulesBusy) return;
+    const requestId = selectionRequestId.current, guildId = selectedGuildId;
+    setAutomodRulesBusy(true); setAutomodRulesError("");
+    try {
+      const response = await fetch("/api/v1/guilds/" + encodeURIComponent(guildId) + "/automod/rules", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rule_type: automodRuleType, value: automodRuleValue })
+      });
+      if (response.status === 409) throw new Error("That AutoMod rule already exists.");
+      if (response.status === 422) throw new Error("Enter a valid keyword or domain.");
+      if (!response.ok) throw new Error("The AutoMod rule could not be added.");
+      const result = (await response.json()) as { rule: DashboardAutoModRule };
+      if (requestId !== selectionRequestId.current) return;
+      setAutomodRules(current => [...current, result.rule].sort((a,b) => a.rule_type.localeCompare(b.rule_type) || a.value.localeCompare(b.value)));
+      setAutomodRuleValue("");
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) setAutomodRulesError(reason instanceof Error ? reason.message : "The AutoMod rule could not be added.");
+    } finally { if (requestId === selectionRequestId.current) setAutomodRulesBusy(false); }
+  }
+
+  async function deleteAutoModRule(rule: DashboardAutoModRule) {
+    if (!selectedGuildId || !selectedOverview?.can_manage_automod || automodRulesBusy) return;
+    const requestId = selectionRequestId.current, guildId = selectedGuildId;
+    setAutomodRulesBusy(true); setAutomodRulesError("");
+    try {
+      const response = await fetch("/api/v1/guilds/" + encodeURIComponent(guildId) + "/automod/rules/" + rule.id,
+        { method: "DELETE", credentials: "same-origin" });
+      if (response.status === 404) throw new Error("That AutoMod rule no longer exists. Refresh the server workspace.");
+      if (!response.ok) throw new Error("The AutoMod rule could not be deleted.");
+      if (requestId !== selectionRequestId.current) return;
+      setAutomodRules(current => current.filter(item => item.id !== rule.id));
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) setAutomodRulesError(reason instanceof Error ? reason.message : "The AutoMod rule could not be deleted.");
+    } finally { if (requestId === selectionRequestId.current) setAutomodRulesBusy(false); }
   }
 
   function updateSecurityDraft<K extends keyof DashboardSecuritySettings>(
@@ -1151,6 +1201,28 @@ export default function App() {
                         <p className="empty-state">AutoMod settings could not be loaded.</p>
                       )}
                       {automodError && <p className="error" role="alert">{automodError}</p>}
+
+                      <div className="automod-rules">
+                        <div className="automod-rules-heading"><div><h3>Blocked words and domains</h3><p>Messages containing these values can be flagged by AutoMod.</p></div>
+                          <span className="guild-count">{automodRules.length} RULE{automodRules.length === 1 ? "" : "S"}</span></div>
+                        <form className="automod-rule-form" aria-label="Add AutoMod rule" onSubmit={(event) => void createAutoModRule(event)}>
+                          <label><span>Rule type</span><select value={automodRuleType} disabled={automodRulesBusy}
+                            onChange={event => setAutomodRuleType(event.target.value as DashboardAutoModRule["rule_type"])}>
+                            <option value="keyword">Blocked keyword</option><option value="domain">Blocked domain</option></select></label>
+                          <label><span>{automodRuleType === "keyword" ? "Keyword" : "Domain"}</span>
+                            <input value={automodRuleValue} maxLength={automodRuleType === "keyword" ? 100 : 253} disabled={automodRulesBusy} required
+                              placeholder={automodRuleType === "keyword" ? "e.g. spam phrase" : "e.g. example.com"}
+                              onChange={event => setAutomodRuleValue(event.target.value)} /></label>
+                          <button type="submit" className="secondary-button" disabled={automodRulesBusy || !automodRuleValue.trim()}>{automodRulesBusy ? "Working…" : "Add rule"}</button>
+                        </form>
+                        {automodRules.length ? <ul className="automod-rule-list" aria-label="Configured AutoMod rules">
+                          {automodRules.map(rule => <li key={rule.id}><span className="automod-rule-kind">{rule.rule_type === "keyword" ? "KEYWORD" : "DOMAIN"}</span>
+                            <code>{rule.value}</code><button type="button" className="danger-button" disabled={automodRulesBusy}
+                              aria-label={"Delete AutoMod rule " + rule.value} onClick={() => void deleteAutoModRule(rule)}>Delete</button></li>)}
+                        </ul> : <p className="empty-state" role="status">No blocked keywords or domains have been configured.</p>}
+                        {automodRulesError && <p className="error" role="alert">{automodRulesError}</p>}
+                      </div>
+
                     </section>
                   )}
                   <section className="audit-panel" aria-label="Audit history" aria-busy={auditLoading}>

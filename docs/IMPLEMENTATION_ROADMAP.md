@@ -1686,3 +1686,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Record create/delete audit events without exposing secrets or cross-guild rule data.
 - [x] Add API regression coverage for normalization, validation, duplicate conflicts, deletion, missing rules and RBAC denial.
 - [x] Update dashboard API documentation; frontend rule controls remain the next integration part.
+
+
+## Phase 14 — Dashboard (Part 183): AutoMod rule controls
+
+- [x] Include guild-scoped AutoMod rules in the permission-checked workspace response to avoid extra client round trips.
+- [x] Add accessible keyword/domain creation controls and a configured-rule list with delete actions.
+- [x] Handle duplicate, validation, missing-rule and general API failures without optimistic data loss.
+- [x] Prevent duplicate in-flight mutations and ignore responses from stale guild selections.
+- [x] Add responsive styling and regression tests for list/create/delete and conflict feedback.
+- [x] Preserve `automod.manage` gating, API audit logging, and workspace compatibility.
