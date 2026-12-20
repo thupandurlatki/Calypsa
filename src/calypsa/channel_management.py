@@ -27,7 +27,7 @@ class ChannelManagementService:
         self.rbac = RBACService(session)
 
     async def _authorize(
-        self, channel: discord.TextChannel, actor: discord.Member, action: str,
+        self, channel: discord.abc.GuildChannel, actor: discord.Member, action: str,
         discord_permission: str,
     ) -> discord.Member:
         if action not in self.REQUIRED_PERMISSIONS:
@@ -72,7 +72,7 @@ class ChannelManagementService:
         await self.session.commit()
         return len(deleted)
 
-    async def lock(self, channel: discord.TextChannel, actor: discord.Member) -> None:
+    async def lock(self, channel: discord.abc.GuildChannel, actor: discord.Member) -> None:
         await self._authorize(channel, actor, "lock", "manage_channels")
         existing = await self.session.scalar(
             select(ChannelLockState).where(
@@ -93,10 +93,33 @@ class ChannelManagementService:
         )
         self.session.add(state)
         await self.session.commit()
-        locked = discord.PermissionOverwrite.from_pair(
-            *original.pair()
-        )
-        locked.send_messages = False
+        locked = discord.PermissionOverwrite.from_pair(*original.pair())
+        # Apply the relevant deny permissions for each Discord channel family.
+        permission_names: tuple[str, ...]
+        if isinstance(channel, (discord.TextChannel, discord.ForumChannel, discord.MediaChannel)):
+            permission_names = (
+                "send_messages", "send_messages_in_threads",
+                "create_public_threads", "create_private_threads",
+            )
+        elif isinstance(channel, discord.StageChannel):
+            permission_names = ("connect", "speak", "request_to_speak")
+        elif isinstance(channel, discord.VoiceChannel):
+            permission_names = (
+                "connect", "speak", "stream", "use_voice_activation",
+                "use_soundboard", "use_external_sounds", "use_embedded_activities",
+                "send_voice_messages",
+            )
+        elif isinstance(channel, discord.CategoryChannel):
+            permission_names = (
+                "send_messages", "send_messages_in_threads",
+                "create_public_threads", "create_private_threads",
+                "connect", "speak", "stream", "request_to_speak",
+            )
+        else:
+            permission_names = ("send_messages", "connect")
+        for permission_name in permission_names:
+            if hasattr(locked, permission_name):
+                setattr(locked, permission_name, False)
         try:
             await channel.set_permissions(
                 everyone, overwrite=locked,
