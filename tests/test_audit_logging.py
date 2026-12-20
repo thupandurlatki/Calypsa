@@ -2028,3 +2028,57 @@ async def test_reliability_alert_reservation_diagnostics_offset_timestamp_below_
     assert AuditLogService.reliability_alert_reservation_diagnostics(reservation, now=now) == {
         "state": "active", "age_seconds": 179, "lease_seconds": 180,
     }
+
+
+@pytest.mark.asyncio
+async def test_audit_history_can_be_retrieved_by_guild_scoped_moderation_case():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import AuditLogEntry, Base, ModerationCase
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                first_case = ModerationCase(
+                    guild_id=920, case_number=7, target_user_id=2001,
+                    moderator_user_id=1001, action="timeout", reason="Repeated spam",
+                    status="completed",
+                )
+                other_guild_case = ModerationCase(
+                    guild_id=921, case_number=7, target_user_id=2002,
+                    moderator_user_id=1002, action="ban", reason="Abuse", status="completed",
+                )
+                session.add_all([first_case, other_guild_case])
+                await session.flush()
+                session.add_all([
+                    AuditLogEntry(
+                        guild_id=920, event_type="moderation_action", actor_id=1001,
+                        target_id=2001, moderation_case_id=first_case.id,
+                        details={"case_number": 7, "status": "completed"},
+                    ),
+                    AuditLogEntry(
+                        guild_id=921, event_type="moderation_action", actor_id=1002,
+                        target_id=2002, moderation_case_id=other_guild_case.id,
+                        details={"case_number": 7, "status": "completed"},
+                    ),
+                    AuditLogEntry(
+                        guild_id=920, event_type="member_join", target_id=2003, details={},
+                    ),
+                ])
+        async with sessions() as session:
+            entries = await AuditLogService(session).recent_for_case(920, 7)
+            assert len(entries) == 1
+            assert entries[0].guild_id == 920
+            assert entries[0].moderation_case_id is not None
+            assert entries[0].target_id == 2001
+            assert await AuditLogService(session).recent_for_case(920, 8) == []
+            with pytest.raises(ValueError):
+                await AuditLogService(session).recent_for_case(920, 7, 0)
+            with pytest.raises(ValueError):
+                await AuditLogService(session).recent_for_case(920, 0)
+    finally:
+        await engine.dispose()
