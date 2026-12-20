@@ -26,6 +26,7 @@ from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
 from calypsa.scheduled_worker import ScheduledJobWorker
+from calypsa.health import collect_health_snapshot, health_summary
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ class CalypsaBot(commands.Bot):
             allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=True, replied_user=False),
         )
         self.settings = settings
+        self.started_at = time.monotonic()
         self.database: Database | None = None
         # Disabled AutoMod guilds are skipped without opening a DB session on every message.
         self._automod_enabled_cache: dict[int, tuple[float, bool]] = {}
@@ -1510,6 +1512,37 @@ async def ping(interaction: discord.Interaction) -> None:
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
 
+@app_commands.command(name="status", description="Show Calypsa runtime and service health.")
+@app_commands.guild_only()
+async def status_command(interaction: discord.Interaction) -> None:
+    if not isinstance(interaction.user, discord.Member) or interaction.guild is None:
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    subject = Subject(
+        guild_id=interaction.guild.id,
+        user_id=interaction.user.id,
+        is_guild_owner=interaction.user.id == interaction.guild.owner_id,
+    )
+    async with client.database.session() as session:
+        allowed = (await RBACService(session).check(subject, "logs.view")).allowed
+    if not allowed:
+        await interaction.response.send_message("Missing Calypsa permission: logs.view.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    snapshot = await collect_health_snapshot(client)
+    state, details = health_summary(snapshot)
+    embed = discord.Embed(
+        title=f"Calypsa Status · {state}",
+        description=details,
+        color=discord.Color.green() if state == "Operational" else discord.Color.orange(),
+    )
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+
 @app_commands.command(name="help", description="Show all Calypsa slash commands with interactive pages.")
 async def help_command(interaction: discord.Interaction) -> None:
     """Display every registered slash command, including nested subcommands."""
@@ -2005,7 +2038,7 @@ async def automod_incidents_command(
 
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, help_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
+    for command in (ping, status_command, help_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
