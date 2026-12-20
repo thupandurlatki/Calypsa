@@ -732,3 +732,9 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify diagnostics mark a reservation reclaim-eligible at exactly 180 seconds.
 - [x] Verify naive SQLite-style timestamps are interpreted as UTC consistently with reservation handling.
 - [x] Preserve ownership fencing, lease reclaim behavior, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+### Phase 14 — Part 64: Reliability alert future-timestamp diagnostics regression coverage
+
+- [x] Verify a future-dated reservation timestamp is clamped to zero age rather than producing a negative duration.
+- [x] Verify a sending status without a claim timestamp is reported as not reserved.
+- [x] Preserve lease-boundary inclusivity, naive timestamp UTC normalization, ownership fencing, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
