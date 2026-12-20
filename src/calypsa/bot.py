@@ -1,6 +1,7 @@
 """Discord client and application lifecycle."""
 from __future__ import annotations
 import asyncio
+import io
 import logging
 import time
 from datetime import UTC, datetime, timedelta
@@ -1998,6 +1999,39 @@ async def audit_case_command(
         stamp = discord.utils.format_dt(entry.created_at, style="R") if entry.created_at else "unknown time"
         lines.append(f"**#{entry.id} {entry.event_type}** · {actor}{target}{channel} · {stamp}")
     await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
+
+
+@audit_group.command(name="export", description="Export a bounded metadata-only audit history CSV.")
+@app_commands.guild_only()
+@app_commands.describe(days="History window in days (1–90)", limit="Maximum rows to export (1–1,000)")
+async def audit_export_command(
+    interaction: discord.Interaction,
+    days: app_commands.Range[int, 1, 90] = 30,
+    limit: app_commands.Range[int, 1, 1000] = 1000,
+) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.view")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
+            return
+        payload, count, truncated = await AuditLogService(session).export_csv(
+            interaction.guild.id, days=days, limit=limit,
+        )
+    if count == 0:
+        await interaction.followup.send("No audit events were found in that time window.", ephemeral=True)
+        return
+    filename = f"calypsa-audit-{interaction.guild.id}-{datetime.now(UTC):%Y%m%d}.csv"
+    note = f"Exported {count} audit events from the last {days} days."
+    if truncated:
+        note += " The requested row limit was reached; increase the limit or narrow the date window."
+    await interaction.followup.send(
+        note, file=discord.File(io.BytesIO(payload), filename=filename), ephemeral=True,
+    )
 
 
 @audit_group.command(name="failed", description="List failed audit notifications eligible for manual recovery.")
