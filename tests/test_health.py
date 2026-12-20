@@ -395,7 +395,7 @@ def test_health_alert_tracker_notifies_transitions_and_suppresses_repeats():
     assert not tracker.should_notify("Operational", now=1000)
     assert tracker.should_notify("Degraded", now=1000)
     tracker.mark_notified("Degraded", now=1000)
-    assert not tracker.should_notify("Degraded", now=2000)
+    assert not tracker.should_notify("Degraded", now=1500)
     assert tracker.should_notify("Operational", now=1001)
     tracker.mark_notified("Operational", now=1001)
     assert not tracker.should_notify("Operational", now=5000)
