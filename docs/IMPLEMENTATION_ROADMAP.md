@@ -1255,3 +1255,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify both cases render the safe “Unknown time” label without machine-readable `dateTime` metadata.
 - [x] Guard against browser-visible “Invalid Date” output.
 - [x] Preserve valid timestamp localization and ISO-8601 metadata behavior from Part 124.
+
+
+## Phase 14 — Dashboard (Part 126): Accessible audit filter validation
+
+- [x] Mark actor and target snowflake inputs invalid when their respective validation fails.
+- [x] Mark both date/time inputs invalid when the audit date range is malformed or reversed.
+- [x] Associate invalid controls with the existing alert using `aria-describedby` without changing request validation.
+- [x] Add frontend regression coverage for field-level invalid state and error association.

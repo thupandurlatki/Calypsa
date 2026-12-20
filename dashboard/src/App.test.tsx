@@ -473,6 +473,8 @@ describe("Calypsa dashboard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The audit date range is invalid.");
+    expect(screen.getByLabelText("Filter from date")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Filter to date")).toHaveAttribute("aria-describedby", "audit-filter-error");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -489,12 +491,16 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Actor ID must be a valid Discord snowflake.");
+    expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-describedby", "audit-filter-error");
     expect(fetchMock).toHaveBeenCalledTimes(3);
 
     fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
     fireEvent.change(screen.getByLabelText("Filter by target ID"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Target ID must be a valid Discord snowflake.");
+    expect(screen.getByLabelText("Filter by target ID")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Filter by target ID")).toHaveAttribute("aria-describedby", "audit-filter-error");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
