@@ -1676,3 +1676,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the refresh action disables itself while the server-list request is pending.
 - [x] Expose the in-flight refresh on the server-selection region through `aria-busy`.
 - [x] Verify repeated activation does not issue duplicate API requests and the control recovers afterward.
+
+
+## Phase 14 — Dashboard (Part 182): AutoMod rule management API
+
+- [x] Add guild-scoped list, create and delete endpoints for keyword and blocked-domain AutoMod rules.
+- [x] Reuse canonical AutoMod normalization and reject invalid input and duplicate rules.
+- [x] Enforce the server-computed `automod.manage` capability and authenticated actor identity on every operation.
+- [x] Record create/delete audit events without exposing secrets or cross-guild rule data.
+- [x] Add API regression coverage for normalization, validation, duplicate conflicts, deletion, missing rules and RBAC denial.
+- [x] Update dashboard API documentation; frontend rule controls remain the next integration part.

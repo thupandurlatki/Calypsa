@@ -17,6 +17,7 @@ class FakeDatabase:
         self.guild_settings: dict[int, object] = {}
         self.security_settings: dict[int, object] = {}
         self.automod_settings: dict[int, object] = {}
+        self.automod_rules: list[object] = []
         self.roles: list[object] = []
         self.role_permissions: list[object] = []
         self.assignments: list[object] = []
@@ -40,6 +41,17 @@ class FakeDatabase:
                     def all(result_self) -> list[object]:
                         return result_self.rows
                 entity = getattr(statement, "column_descriptions", [{}])[0].get("entity")
+                if getattr(entity, "__name__", "") == "AutoModRule":
+                    rows = list(self.automod_rules)
+                    for criterion in getattr(statement, "_where_criteria", ()):
+                        left = getattr(criterion, "left", None)
+                        right = getattr(criterion, "right", None)
+                        name = getattr(left, "name", None)
+                        value = getattr(right, "value", None)
+                        if name:
+                            rows = [row for row in rows if getattr(row, name, None) == value]
+                    rows.sort(key=lambda row: (row.rule_type, row.value))
+                    return Result(rows)
                 if getattr(entity, "__name__", "") == "AuditLogEntry":
                     rows = list(self.audit_events)
                     criteria = []
@@ -89,6 +101,7 @@ class FakeDatabase:
                 rows = (
                     self.roles if entity_name == "GuildRole"
                     else self.assignments if entity_name == "MemberRoleAssignment"
+                    else self.automod_rules if entity_name == "AutoModRule"
                     else self.role_permissions
                 )
                 return next((
@@ -102,6 +115,9 @@ class FakeDatabase:
                     self.roles.append(item)
                 elif model_name == "RolePermission":
                     self.role_permissions.append(item)
+                elif model_name == "AutoModRule":
+                    item.id = max((getattr(existing, "id", 0) or 0 for existing in self.automod_rules), default=0) + 1
+                    self.automod_rules.append(item)
                 elif model_name == "MemberRoleAssignment":
                     self.assignments.append(item)
                 elif hasattr(item, "guild_id") and hasattr(item, "spam_threshold"):
@@ -126,7 +142,7 @@ class FakeDatabase:
                         role.is_system = False
 
             async def delete(_self, item: object) -> None:
-                for collection in (self.roles, self.role_permissions, self.assignments, self.audit_events):
+                for collection in (self.roles, self.role_permissions, self.assignments, self.audit_events, self.automod_rules):
                     if item in collection:
                         collection.remove(item)
 
@@ -1613,3 +1629,86 @@ def test_audit_csv_cells_preserve_safe_values():
     assert _safe_csv_cell("member_banned") == "member_banned"
     assert _safe_csv_cell("123456789") == "123456789"
     assert _safe_csv_cell(None) == ""
+
+
+@pytest.mark.asyncio
+async def test_dashboard_automod_rule_crud_normalizes_values_and_audits_changes():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "rules-access", "refresh_token": "rules-refresh", "expires_in": 3600})
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "automod-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[{"id": "777", "name": "AutoMod Guild", "owner": True, "permissions": "0"}])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler), database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory, session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com") as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            created = await client.post("/api/v1/guilds/777/automod/rules", json={"rule_type": "keyword", "value": "  BAD WORD  "})
+            duplicate = await client.post("/api/v1/guilds/777/automod/rules", json={"rule_type": "keyword", "value": "bad word"})
+            invalid_domain = await client.post("/api/v1/guilds/777/automod/rules", json={"rule_type": "domain", "value": "https://example.com/path"})
+            listed = await client.get("/api/v1/guilds/777/automod/rules")
+            deleted = await client.delete("/api/v1/guilds/777/automod/rules/1")
+            missing = await client.delete("/api/v1/guilds/777/automod/rules/1")
+            after_delete = await client.get("/api/v1/guilds/777/automod/rules")
+    assert created.status_code == 200
+    assert created.json()["rule"] == {"id": 1, "rule_type": "keyword", "value": "bad word", "enabled": True}
+    assert duplicate.status_code == 409
+    assert invalid_domain.status_code == 422
+    assert listed.json()["rules"] == [created.json()["rule"]]
+    assert deleted.status_code == 204
+    assert missing.status_code == 404
+    assert after_delete.json()["rules"] == []
+    assert [event.event_type for event in databases[0].audit_events] == [
+        "dashboard_automod_rule_created", "dashboard_automod_rule_deleted",
+    ]
+    assert databases[0].automod_rules == []
+
+
+@pytest.mark.asyncio
+async def test_dashboard_automod_rule_endpoints_require_automod_rbac():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "denied-access", "refresh_token": "denied-refresh", "expires_in": 3600})
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "automod-denied"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[{"id": "777", "name": "Managed Guild", "owner": False, "permissions": "32"}])
+        return httpx.Response(404)
+
+    async def deny_automod(_session, _guild_id, _user_id, _is_owner, permission):
+        return permission != "automod.manage"
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler), database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase, session_store_factory=FakeSessionStore, rbac_checker=deny_automod,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com") as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            listing = await client.get("/api/v1/guilds/777/automod/rules")
+            creation = await client.post("/api/v1/guilds/777/automod/rules", json={"rule_type": "keyword", "value": "spam"})
+            deletion = await client.delete("/api/v1/guilds/777/automod/rules/1")
+    assert listing.status_code == creation.status_code == deletion.status_code == 403
+
