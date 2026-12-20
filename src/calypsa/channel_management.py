@@ -136,7 +136,7 @@ class ChannelManagementService:
         ))
         await self.session.commit()
 
-    async def unlock(self, channel: discord.TextChannel, actor: discord.Member) -> None:
+    async def unlock(self, channel: discord.abc.GuildChannel, actor: discord.Member) -> None:
         await self._authorize(channel, actor, "unlock", "manage_channels")
         state = await self.session.scalar(
             select(ChannelLockState).where(
@@ -165,6 +165,30 @@ class ChannelManagementService:
             details={"restored_original_overwrite": True},
         ))
         await self.session.commit()
+
+    async def unlock_all(
+        self, guild: discord.Guild, actor: discord.Member,
+    ) -> tuple[int, list[str]]:
+        """Restore every saved Calypsa lock in a server, preserving failed states."""
+        states = list((await self.session.scalars(
+            select(ChannelLockState).where(ChannelLockState.guild_id == guild.id)
+            .order_by(ChannelLockState.id)
+        )).all())
+        restored = 0
+        failures: list[str] = []
+        for state in states:
+            channel = guild.get_channel(state.channel_id)
+            if channel is None:
+                failures.append(f"Channel ID {state.channel_id}: channel no longer exists; saved state retained.")
+                continue
+            try:
+                await self.unlock(channel, actor)
+                restored += 1
+            except ChannelManagementError as exc:
+                failures.append(f"{channel.name}: {exc}")
+            except Exception:
+                failures.append(f"{channel.name}: unexpected error; saved state retained.")
+        return restored, failures
 
     async def slowmode(
         self, channel: discord.TextChannel, actor: discord.Member, seconds: int,
