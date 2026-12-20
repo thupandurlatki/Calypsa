@@ -83,7 +83,11 @@ class FakeDatabase:
                     value = getattr(right, "value", None)
                     if name:
                         criteria[name] = value
-                rows = self.roles if entity_name == "GuildRole" else self.role_permissions
+                rows = (
+                    self.roles if entity_name == "GuildRole"
+                    else self.assignments if entity_name == "MemberRoleAssignment"
+                    else self.role_permissions
+                )
                 return next((
                     row for row in rows
                     if all(getattr(row, key, None) == value for key, value in criteria.items())
@@ -1331,6 +1335,7 @@ async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
         database_url="postgresql://localhost/calypsa",
         database_factory=database_factory,
         session_store_factory=FakeSessionStore,
+        discord_bot_token="test-discord-bot-token",
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
@@ -1343,6 +1348,7 @@ async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
                 "/api/v1/guilds/777/rbac/roles", json={"name": "Support", "priority": 10},
             )
             role_id = created.json()["id"]
+            assigned = await client.post(f"/api/v1/guilds/777/rbac/roles/{role_id}/members/456")
             granted = await client.patch(
                 f"/api/v1/guilds/777/rbac/roles/{role_id}/permissions",
                 json={"permission": "community.suggest", "enabled": True},
@@ -1351,12 +1357,15 @@ async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
                 f"/api/v1/guilds/777/rbac/roles/{role_id}/permissions",
                 json={"permission": "not.a.real.permission", "enabled": True},
             )
+            revoked = await client.delete(f"/api/v1/guilds/777/rbac/roles/{role_id}/members/456")
             deleted = await client.delete(f"/api/v1/guilds/777/rbac/roles/{role_id}")
         assert created.status_code == 201
         assert created.json()["name"] == "Support"
+        assert assigned.status_code == 204
         assert granted.status_code == 200
         assert granted.json()["permission"] == "community.suggest"
         assert invalid.status_code == 422
+        assert revoked.status_code == 204
         assert deleted.status_code == 204
 
 
