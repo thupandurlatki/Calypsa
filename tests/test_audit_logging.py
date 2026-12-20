@@ -2150,3 +2150,123 @@ async def test_audit_csv_export_is_guild_scoped_time_bounded_and_row_limited():
                 await AuditLogService(session).export_csv(922, limit=1001)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_history_retention_respects_guild_policy_and_active_delivery():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditOutboxRetentionWorker
+    from calypsa.models import (
+        AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox,
+        Base, GuildAuditSettings,
+    )
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(timezone.utc)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                session.add_all([
+                    GuildAuditSettings(guild_id=930, audit_history_retention_days=30),
+                    GuildAuditSettings(guild_id=931, audit_history_retention_days=0),
+                ])
+                expired = AuditLogEntry(
+                    guild_id=930, event_type="expired", details={},
+                    created_at=now - timedelta(days=40),
+                )
+                pending_entry = AuditLogEntry(
+                    guild_id=930, event_type="pending", details={},
+                    created_at=now - timedelta(days=50),
+                )
+                processing_entry = AuditLogEntry(
+                    guild_id=930, event_type="processing", details={},
+                    created_at=now - timedelta(days=50),
+                )
+                delivered_entry = AuditLogEntry(
+                    guild_id=930, event_type="delivered", details={},
+                    created_at=now - timedelta(days=40),
+                )
+                disabled_entry = AuditLogEntry(
+                    guild_id=931, event_type="retention_disabled", details={},
+                    created_at=now - timedelta(days=40),
+                )
+                default_entry = AuditLogEntry(
+                    guild_id=932, event_type="default_retention", details={},
+                    created_at=now - timedelta(days=366),
+                )
+                session.add_all([expired, pending_entry, processing_entry, delivered_entry, disabled_entry, default_entry])
+                await session.flush()
+                pending = AuditNotificationOutbox(
+                    audit_log_entry_id=pending_entry.id, guild_id=930, channel_id=44,
+                    payload={}, status="pending", created_at=now - timedelta(days=50),
+                )
+                processing = AuditNotificationOutbox(
+                    audit_log_entry_id=processing_entry.id, guild_id=930, channel_id=44,
+                    payload={}, status="processing", claimed_at=now - timedelta(minutes=1),
+                    created_at=now - timedelta(days=50),
+                )
+                delivered = AuditNotificationOutbox(
+                    audit_log_entry_id=delivered_entry.id, guild_id=930, channel_id=44,
+                    payload={}, status="delivered", created_at=now - timedelta(days=40),
+                    delivered_at=now - timedelta(days=10),
+                )
+                session.add_all([pending, processing, delivered])
+                await session.flush()
+                session.add(AuditNotificationAttempt(
+                    outbox_id=delivered.id, attempt_number=1, outcome="delivered",
+                ))
+        worker = AuditOutboxRetentionWorker(
+            sessions, delivered_retention_days=30, failed_retention_days=90,
+            interval_seconds=3600, batch_size=10, history_default_retention_days=365,
+        )
+        assert await worker.cleanup_once() == (0, 0)
+        assert worker.last_deleted_history == 3
+        async with sessions() as session:
+            remaining = list((await session.scalars(
+                select(AuditLogEntry).order_by(AuditLogEntry.guild_id, AuditLogEntry.event_type)
+            )).all())
+            assert {(row.guild_id, row.event_type) for row in remaining} == {
+                (930, "pending"), (930, "processing"), (931, "retention_disabled"),
+            }
+            outbox = list((await session.scalars(select(AuditNotificationOutbox))).all())
+            assert {row.status for row in outbox} == {"pending", "processing"}
+            attempts = list((await session.scalars(select(AuditNotificationAttempt))).all())
+            assert attempts == []
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_history_retention_configuration_is_validated_and_audited():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import AuditLogEntry, Base, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            settings = await AuditLogService(session).configure_history_retention(933, 7001, 90)
+            assert settings.audit_history_retention_days == 90
+            with pytest.raises(ValueError):
+                await AuditLogService(session).configure_history_retention(933, 7001, 10)
+            disabled = await AuditLogService(session).configure_history_retention(933, 7001, 0)
+            assert disabled.audit_history_retention_days == 0
+            entries = list((await session.scalars(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 933,
+                    AuditLogEntry.event_type == "audit_history_retention_configured",
+                ).order_by(AuditLogEntry.id)
+            )).all())
+            assert [entry.actor_id for entry in entries] == [7001, 7001]
+            assert [entry.details["retention_days"] for entry in entries] == [90, 0]
+    finally:
+        await engine.dispose()
