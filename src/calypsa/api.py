@@ -17,6 +17,8 @@ from urllib.parse import urlencode, urlsplit
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
 from sqlalchemy.exc import SQLAlchemyError
+
+from calypsa.models import GuildSettings
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from starlette.responses import RedirectResponse
 
@@ -401,6 +403,31 @@ def create_app(
                 })
         manageable.sort(key=lambda item: str(item["name"]).casefold())
         return {"guilds": manageable}
+
+    @app.get("/api/v1/guilds/{guild_id}", tags=["dashboard"])
+    async def guild_overview(guild_id: int, request: Request) -> dict[str, object]:
+        if guild_id <= 0:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        available = await current_user_guilds(request)
+        guild = next((item for item in available["guilds"] if item["id"] == str(guild_id)), None)
+        if guild is None:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                settings = await session.get(GuildSettings, guild_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard guild configuration lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.") from None
+        return {
+            "guild": guild,
+            "configuration": {
+                "configured": settings is not None,
+                "enabled": bool(settings.is_enabled) if settings is not None else None,
+            },
+        }
 
     @app.post("/auth/logout", status_code=204, tags=["authentication"])
     async def logout(request: Request) -> Response:
