@@ -131,6 +131,51 @@ class StructureRecoveryError(ValueError):
     """Raised when a deleted Discord structure cannot be safely recovered."""
 
 
+def validate_recovery_preconditions(guild, actor, preview: dict[str, object]) -> list[str]:
+    """Validate permissions and report role/category references that may be skipped."""
+    structure_type = str(preview.get("structure_type", ""))
+    structure_id = int(preview.get("structure_id", 0))
+    payload = preview.get("payload", {})
+    if not isinstance(payload, dict):
+        raise StructureRecoveryError("The stored structure snapshot payload is invalid.")
+    if structure_type == "channel":
+        if guild.get_channel(structure_id) is not None:
+            raise StructureRecoveryError("The original channel still exists; recovery is not needed.")
+        if guild.me is None or not guild.me.guild_permissions.manage_channels:
+            raise StructureRecoveryError("Calypsa needs Manage Channels to restore this channel.")
+        if actor.id != guild.owner_id and not actor.guild_permissions.manage_channels:
+            raise StructureRecoveryError("You need Manage Channels to request this recovery.")
+    elif structure_type == "role":
+        if guild.get_role(structure_id) is not None:
+            raise StructureRecoveryError("The original role still exists; recovery is not needed.")
+        if guild.me is None or not guild.me.guild_permissions.manage_roles:
+            raise StructureRecoveryError("Calypsa needs Manage Roles to restore this role.")
+        if actor.id != guild.owner_id and not actor.guild_permissions.manage_roles:
+            raise StructureRecoveryError("You need Manage Roles to request this recovery.")
+        permissions = discord.Permissions(int(payload.get("permissions", 0)))
+        if permissions.administrator and actor.id != guild.owner_id:
+            raise StructureRecoveryError("Only the server owner may recover a role with Administrator permission.")
+        position = int(payload.get("position", 1))
+        if position >= guild.me.top_role.position:
+            raise StructureRecoveryError("Move Calypsa's highest role above the saved role position before recovery.")
+        if actor.id != guild.owner_id and position >= actor.top_role.position:
+            raise StructureRecoveryError("Your highest role must be above the saved role position.")
+    else:
+        raise StructureRecoveryError("This structure type is not supported for recovery.")
+    warnings: list[str] = []
+    if structure_type == "channel":
+        category_id = payload.get("category_id")
+        if category_id and guild.get_channel(int(category_id)) is None:
+            warnings.append("The original category no longer exists; the channel will be restored without a category.")
+        missing_roles = [
+            item.get("role_id") for item in payload.get("overwrites", [])
+            if guild.get_role(int(item.get("role_id", 0))) is None and int(item.get("role_id", 0)) != guild.id
+        ]
+        if missing_roles:
+            warnings.append(f"{len(missing_roles)} deleted role overwrite(s) will be skipped.")
+    return warnings
+
+
 class StructureRecoveryService(StructureSnapshotService):
     def _fingerprint(self, snapshot: GuildStructureSnapshot) -> tuple[str, str]:
         checksum = payload_checksum(snapshot.payload)
