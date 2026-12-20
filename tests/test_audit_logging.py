@@ -960,3 +960,32 @@ async def test_reliability_alert_claim_deduplicates_and_records_delivery_state()
             assert settings.reliability_alert_sent_at is not None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_alert_reservation_diagnostics_reports_active_expired_and_missing():
+    from datetime import datetime, timedelta, timezone
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import GuildAuditSettings
+
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    active = GuildAuditSettings(
+        guild_id=701, reliability_alert_status="sending",
+        reliability_alert_claimed_at=now - timedelta(seconds=45),
+    )
+    expired = GuildAuditSettings(
+        guild_id=702, reliability_alert_status="sending",
+        reliability_alert_claimed_at=now - timedelta(seconds=181),
+    )
+    idle = GuildAuditSettings(guild_id=703, reliability_alert_status="idle")
+
+    assert AuditLogService.reliability_alert_reservation_diagnostics(active, now=now) == {
+        "state": "active", "age_seconds": 45, "lease_seconds": 180,
+    }
+    assert AuditLogService.reliability_alert_reservation_diagnostics(expired, now=now) == {
+        "state": "expired — reclaim eligible", "age_seconds": 181, "lease_seconds": 180,
+    }
+    assert AuditLogService.reliability_alert_reservation_diagnostics(idle, now=now) == {
+        "state": "not reserved", "age_seconds": None, "lease_seconds": 180,
+    }
+    assert AuditLogService.reliability_alert_reservation_diagnostics(None, now=now)["state"] == "not reserved"

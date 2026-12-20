@@ -547,3 +547,13 @@ The status view reports the persisted delivery state, not a guarantee that a Dis
 - [x] Preserve prefix/slash parity, existing RBAC, audit trail and status output; no new user-facing command is required.
 
 This fencing prevents stale workers from mutating a newer reservation's persisted state. It cannot retract a Discord message already accepted by Discord; the 30-second send timeout remains below the 180-second reservation lease.
+
+
+### Phase 14 — Part 40: Stuck reliability alert reservation diagnostics
+
+- [x] Expose reservation state as not reserved, active, or expired/reclaim eligible.
+- [x] Report reservation age and the 180-second lease in both prefix `audit status` and slash `/audit status`.
+- [x] Keep diagnostics read-only; the existing atomic claim path remains the only lease-reclaim mechanism.
+- [x] Preserve the `logs.view` permission gate and avoid exposing alert payloads or internal exception details.
+
+An expired reservation is eligible for reclamation on the next normal worker claim. Status inspection does not mutate reservations or race the Part39 ownership-fencing mechanism.

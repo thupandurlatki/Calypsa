@@ -772,7 +772,9 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "logs.view"):
                 await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False)
                 return
-            settings = await AuditLogService(session).get_settings(guild.id)
+            audit_service = AuditLogService(session)
+            settings = await audit_service.get_settings(guild.id)
+            reservation = audit_service.reliability_alert_reservation_diagnostics(settings)
         if settings is None or not settings.enabled or settings.log_channel_id is None:
             destination = "Discord notifications disabled"
         else:
@@ -784,11 +786,13 @@ class PrefixCommands(commands.Cog):
             discord.utils.format_dt(settings.reliability_alert_sent_at, style="R")
             if settings and settings.reliability_alert_sent_at else "never"
         )
+        reservation_state = str(reservation["state"])
+        reservation_age = f"{reservation['age_seconds']}s" if reservation["age_seconds"] is not None else "n/a"
         await ctx.reply(
             "Audit history is stored in PostgreSQL. "
             f"{destination}.\n"
             f"Automatic reliability alerts: **{'Enabled' if alert_enabled else 'Disabled'}** "
-            f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · last sent **{last_sent}**.",
+            f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · reservation **{reservation_state}**"\n            f" · lease age **{reservation_age} / {reservation['lease_seconds']}s** · last sent **{last_sent}**.",
             mention_author=False,
         )
 

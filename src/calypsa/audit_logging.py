@@ -575,6 +575,24 @@ class AuditLogService:
     async def get_settings(self, guild_id: int) -> GuildAuditSettings | None:
         return await self.session.get(GuildAuditSettings, guild_id)
 
+    @staticmethod
+    def reliability_alert_reservation_diagnostics(
+        settings: GuildAuditSettings | None, *, now: datetime | None = None,
+    ) -> dict[str, object]:
+        """Describe the persisted alert reservation without mutating or reclaiming it."""
+        lease_seconds = 180
+        claimed = settings.reliability_alert_claimed_at if settings is not None else None
+        if settings is None or settings.reliability_alert_status != "sending" or claimed is None:
+            return {"state": "not reserved", "age_seconds": None, "lease_seconds": lease_seconds}
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=timezone.utc)
+        if claimed.tzinfo is None:
+            claimed = claimed.replace(tzinfo=timezone.utc)
+        age_seconds = max(0, int((current - claimed).total_seconds()))
+        state = "expired — reclaim eligible" if age_seconds >= lease_seconds else "active"
+        return {"state": state, "age_seconds": age_seconds, "lease_seconds": lease_seconds}
+
     async def failed_notifications(self, guild_id: int, limit: int = 10) -> list[AuditNotificationOutbox]:
         """Return failed notification metadata without exposing serialized payloads."""
         if not 1 <= limit <= 25:

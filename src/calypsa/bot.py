@@ -1848,7 +1848,9 @@ async def audit_status_command(interaction: discord.Interaction) -> None:
         if not (await RBACService(session).check(subject, "logs.view")).allowed:
             await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
             return
-        settings = await AuditLogService(session).get_settings(interaction.guild.id)
+        audit_service = AuditLogService(session)
+        settings = await audit_service.get_settings(interaction.guild.id)
+        reservation = audit_service.reliability_alert_reservation_diagnostics(settings)
     if settings is None or settings.log_channel_id is None or not settings.enabled:
         destination = "Discord notifications disabled"
     else:
@@ -1860,11 +1862,13 @@ async def audit_status_command(interaction: discord.Interaction) -> None:
         discord.utils.format_dt(settings.reliability_alert_sent_at, style="R")
         if settings and settings.reliability_alert_sent_at else "never"
     )
+    reservation_state = str(reservation["state"])
+    reservation_age = f"{reservation['age_seconds']}s" if reservation["age_seconds"] is not None else "n/a"
     await interaction.followup.send(
         "Audit history is stored in the database. "
         f"{destination}.\n"
         f"Automatic reliability alerts: **{'Enabled' if alert_enabled else 'Disabled'}** "
-        f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · last sent **{last_sent}**.",
+        f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · reservation **{reservation_state}**"\n        f" · lease age **{reservation_age} / {reservation['lease_seconds']}s** · last sent **{last_sent}**.",
         ephemeral=True,
     )
 
