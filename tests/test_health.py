@@ -297,3 +297,43 @@ async def test_health_snapshot_and_summary_include_command_outcomes():
     assert snapshot["command_success_rate_60s"] == 66.67
     _, details = health_summary(snapshot)
     assert "Command outcomes (60s): 2 success · 1 errors · 66.67% success" in details
+
+
+
+def test_command_latency_breakdown_groups_commands_and_sorts_slowest(monkeypatch):
+    import time
+    from collections import deque
+    from calypsa.health import command_latency_breakdown
+
+    now = time.monotonic()
+    monkeypatch.setattr("calypsa.health.time.monotonic", lambda: now)
+    bot = SimpleNamespace(command_latency_samples=deque([
+        (now - 1, 20.0, "ping"),
+        (now - 2, 100.0, "status"),
+        (now - 3, 80.0, "status"),
+        (now - 4, 5.0, "help"),
+        (now - 61, 900.0, "old-command"),
+    ], maxlen=500))
+    result = command_latency_breakdown(bot)
+    assert result.startswith("status: 2 runs, avg 90.00 ms, max 100.00 ms")
+    assert "ping: 1 runs, avg 20.00 ms" in result
+    assert "old-command" not in result
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_and_summary_include_slowest_commands():
+    from collections import deque
+    import time
+
+    now = time.monotonic()
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None,
+        command_latency_samples=deque([
+            (now - 2, 40.0, "ping"), (now - 1, 80.0, "status"),
+        ], maxlen=500),
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert "status: 1 runs, avg 80.00 ms" in snapshot["command_slowest_60s"]
+    _, details = health_summary(snapshot)
+    assert "Slowest commands (60s):" in details
