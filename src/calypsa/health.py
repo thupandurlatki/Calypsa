@@ -335,12 +335,12 @@ class HealthAlertTracker:
 
     def should_notify(self, state: str, now: float | None = None) -> bool:
         current = str(state)
-        if current not in {"Operational", "Degraded"} or current == self.last_notified_state:
+        if current not in {"Operational", "Degraded"}:
             return False
         # Recovery is important and should not be delayed by the degraded-alert cooldown.
-        if current == "Operational" and self.last_notified_state == "Degraded":
-            return True
-        if self.last_notified_at == 0.0:
+        if current == "Operational":
+            return self.last_notified_state == "Degraded"
+        if self.last_notified_at == 0.0 or self.last_notified_state != "Degraded":
             return True
         timestamp = time.monotonic() if now is None else float(now)
         return timestamp - self.last_notified_at >= self.cooldown_seconds
