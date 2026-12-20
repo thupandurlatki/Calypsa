@@ -900,6 +900,54 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
 
 
 @pytest.mark.asyncio
+async def test_dashboard_automod_requires_internal_rbac_beyond_discord_manage_server():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "automod-manager-access", "refresh_token": "automod-manager-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "discord-manager"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Managed Guild", "owner": False, "permissions": "32"},
+            ])
+        return httpx.Response(404)
+
+    async def deny_automod(_session, _guild_id, _user_id, _is_owner, permission):
+        return permission != "automod.manage"
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+        rbac_checker=deny_automod,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            overview = await client.get("/api/v1/guilds/777")
+            read_settings = await client.get("/api/v1/guilds/777/automod")
+            update_settings = await client.patch("/api/v1/guilds/777/automod", json={
+                "enabled": True, "spam_threshold": 7, "spam_window_seconds": 12,
+                "mention_limit": 6, "emoji_limit": 12, "max_attachments": 4,
+                "block_links": True, "block_invites": True,
+            })
+        assert overview.status_code == 200
+        assert overview.json()["can_manage_automod"] is False
+        assert read_settings.status_code == 403
+        assert update_settings.status_code == 403
+
+
+@pytest.mark.asyncio
 async def test_dashboard_core_availability_noop_update_does_not_emit_audit_event():
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/oauth2/token":
@@ -1062,6 +1110,7 @@ async def test_dashboard_automod_settings_require_automod_manage_and_audit_chang
             await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
             defaults = await client.get("/api/v1/guilds/777/automod")
             updated = await client.patch("/api/v1/guilds/777/automod", json=payload)
+            noop = await client.patch("/api/v1/guilds/777/automod", json=payload)
             invalid = await client.patch(
                 "/api/v1/guilds/777/automod",
                 json={**payload, "max_attachments": 21},
@@ -1074,6 +1123,8 @@ async def test_dashboard_automod_settings_require_automod_manage_and_audit_chang
         }
         assert updated.status_code == 200
         assert updated.json() == {"guild_id": "777", "settings": payload, "changed": True}
+        assert noop.status_code == 200
+        assert noop.json() == {"guild_id": "777", "settings": payload, "changed": False}
         assert invalid.status_code == 422
         settings = databases[0].automod_settings[777]
         assert settings.updated_by == 123456789
