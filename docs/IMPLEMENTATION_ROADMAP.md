@@ -336,3 +336,15 @@ Transient retries happen inside the single dispatcher worker, so they intentiona
 - [x] Add dispatcher lifecycle and health-summary regression tests.
 
 In-flight telemetry distinguishes an empty queue from an active network send. It is process-local and diagnostic; it does not cancel, duplicate or automatically retry a send whose outcome is uncertain.
+
+
+### Phase 6 — Part 23: Audit shutdown drain accounting
+
+- [x] Count graceful-drain timeouts during process shutdown.
+- [x] Distinguish queued notifications abandoned before delivery from an active send interrupted with an unknown outcome.
+- [x] Emit an explicit shutdown warning with both counts before cancelling the dispatcher.
+- [x] Expose shutdown timeout and loss counters through the shared health snapshot and status summary.
+- [x] Mark health Degraded when shutdown accounting reports abandoned or interrupted notifications.
+- [x] Add dispatcher and health regression tests; preserve durable database audit records as the source of truth.
+
+Shutdown delivery counters are process-local diagnostics. Queued notifications counted as abandoned were not sent; an interrupted in-flight send has an unknown remote outcome and is never automatically replayed, avoiding accidental duplicate messages.
