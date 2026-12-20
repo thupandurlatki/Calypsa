@@ -1917,3 +1917,51 @@ async def test_dashboard_moderation_case_csv_export_reuses_filters_and_prevents_
     assert "'=HYPERLINK" in exported.text
     assert "ordinary reason" not in exported.text
     assert invalid.status_code == 422
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_moderation_case_csv_export_is_bounded_and_marks_truncation():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "case-cap-access", "refresh_token": "case-cap-refresh", "expires_in": 3600})
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "case-cap-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[{"id": "777", "name": "Export Guild", "owner": True, "permissions": "0"}])
+        return httpx.Response(404)
+
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        created = __import__("datetime").datetime(2026, 12, 20, tzinfo=__import__("datetime").timezone.utc)
+        db.moderation_cases = [
+            SimpleNamespace(
+                id=case_id, guild_id=777, case_number=case_id,
+                target_user_id=123456789, moderator_user_id=987654321,
+                action="warn", reason=f"case-{case_id}", status="completed",
+                duration_seconds=None, created_at=created, expires_at=None, updated_at=created,
+            )
+            for case_id in range(1, 5002)
+        ]
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler), database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory, session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com") as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            exported = await client.get("/api/v1/guilds/777/moderation/cases/export")
+
+    lines = exported.text.splitlines()
+    assert exported.status_code == 200
+    assert exported.headers.get("x-export-truncated") == "true"
+    assert len(lines) == 5001
+    assert lines[1].startswith("5001,5001,")
+    assert lines[-1].startswith("2,2,")

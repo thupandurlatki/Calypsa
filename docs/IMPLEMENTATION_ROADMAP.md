@@ -1836,7 +1836,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 - [x] Keep both the read-only paginated case-list endpoint and the CSV export endpoint documented.
 - [x] Preserve the case list's target/action/status filters, cursor contract and string snowflake serialization in the reference.
-- [ ] Verify the export endpoint and full CI matrix.
+- [x] Verify the export endpoint and full CI matrix.
 
 
 ## Phase 14 — Dashboard (Part 198): Filter-aware moderation case CSV export
@@ -1853,11 +1853,20 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Extend the logs.view RBAC integration test to cover the CSV export endpoint as well as the list endpoint.
 - [x] Verify the dashboard export link becomes non-focusable and non-activatable for malformed target IDs.
 - [x] Preserve server-side permission enforcement as the authoritative control for direct export requests.
-- [ ] Verify full CI matrix and Railway worker deployment.
+- [x] Verify full CI matrix and Railway worker deployment.
 
 
 ## Phase 14 — Dashboard (Part 198 follow-up): Correct the test fixture's guild identifier
 
 - [x] Align the expected export URL with the managed-guild fixture's actual Discord ID.
 - [x] Keep the filter-order assertion intact; production export URL construction was correct.
-- [ ] Re-run dashboard tests and full CI matrix.
+- [x] Re-run dashboard tests and full CI matrix.
+
+
+## Phase 14 — Dashboard (Part 200): Bound moderation case exports and signal truncation
+
+- [x] Add an integration test with more than 5,000 matching cases to verify the export cap.
+- [x] Verify the CSV contains exactly 5,000 data rows plus its header.
+- [x] Verify the response advertises truncation with `X-Export-Truncated: true` when older cases remain.
+- [x] Record successful CI and Railway verification for the completed Parts 197–199.
+- [ ] Verify the new export-boundary test across the full CI matrix and Railway deployment.
