@@ -6,6 +6,48 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AuditLogEntry, GuildRole, MemberRoleAssignment, PermissionExemption, PermissionOverride, RolePermission
 
+# Permission keys exposed by the slash-command autocomplete. Keep this catalog
+# aligned with permission checks throughout the application.
+RBAC_PERMISSION_CATALOG: tuple[str, ...] = (
+    "automation.manage",
+    "automation.schedule",
+    "automation.schedule.approve",
+    "automation.schedule.request",
+    "automod.*",
+    "automod.bypass",
+    "automod.manage",
+    "backup.manage",
+    "channels.*",
+    "channels.lock",
+    "channels.lockdown",
+    "channels.purge",
+    "channels.slowmode",
+    "channels.unlock",
+    "community.manage",
+    "community.poll",
+    "community.report",
+    "community.suggest",
+    "logs.*",
+    "logs.manage",
+    "logs.view",
+    "moderation.*",
+    "moderation.ban",
+    "moderation.blacklist.manage",
+    "moderation.case.note",
+    "moderation.case.view",
+    "moderation.kick",
+    "moderation.massban",
+    "moderation.softban",
+    "moderation.timeout",
+    "moderation.warn",
+    "moderation.warning_policy.manage",
+    "rbac.manage",
+    "roles.manage",
+    "security.*",
+    "security.manage",
+)
+
+
 BUILTIN_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "Admin": frozenset({"*", "rbac.manage", "moderation.*", "channels.*", "automod.*", "security.*", "logs.*"}),
     "Moderator": frozenset({"moderation.warn", "moderation.timeout", "moderation.kick", "moderation.ban", "moderation.softban", "moderation.case.view", "moderation.case.note", "channels.purge", "channels.lock", "channels.unlock", "channels.slowmode", "logs.view", "automod.bypass"}),
