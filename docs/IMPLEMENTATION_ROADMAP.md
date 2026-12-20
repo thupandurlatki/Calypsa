@@ -1073,3 +1073,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Return only data permitted by the server-computed capabilities and redact audit secrets before serialization.
 - [x] Replace sequential frontend bootstrap calls with the aggregated response while retaining individual mutation/pagination endpoints.
 - [x] Add API and frontend regression tests for the combined workspace contract.
+
+
+## Phase 14 — Dashboard (Part 103): OAuth abuse protection
+
+- [ ] Add a bounded per-process sliding-window limiter with deterministic clock support.
+- [ ] Limit OAuth login and callback attempts by validated client IP, returning 429 and Retry-After.
+- [ ] Bound limiter key growth and expire stale buckets at the exact window boundary.
+- [ ] Add unit and API tests for limits, isolation, cleanup and retry metadata.
+- [ ] Document that in-memory limits are per API replica; use one replica until a shared limiter is configured.
