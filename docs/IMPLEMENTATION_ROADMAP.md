@@ -1519,3 +1519,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Move keyboard focus to the invalid actor or target ID field after filter validation fails.
 - [x] Move focus to the relevant date field when the date range is invalid.
 - [x] Add regression assertions for focus behavior while preserving existing error announcements and ARIA associations.
+
+
+## Phase 14 — Dashboard (Part 162): Announce validation before moving focus
+
+- [x] Move invalid-filter focus from validation handlers into a React effect after the error state renders.
+- [x] Ensure the focused field already references the visible validation alert through aria-describedby.
+- [x] Preserve request-level error behavior and existing field-specific focus targets.
