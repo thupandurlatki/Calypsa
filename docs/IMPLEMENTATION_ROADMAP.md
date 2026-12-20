@@ -613,3 +613,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify invalid delivery prerequisites short-circuit before notification statistics are calculated.
 - [x] Verify no fingerprint or sending reservation is persisted when delivery prerequisites are unavailable.
 - [x] Preserve existing prefix/slash command behavior, logs.manage configuration authorization, audit events, and supervised worker lifecycle.
+
+### Phase 14 — Part 48: Reliability alert lease-boundary regression coverage
+
+- [x] Verify an alert reservation remains unavailable while its ownership lease is still active.
+- [x] Verify the normal atomic claim path can reclaim a reservation at the exact 180-second lease boundary.
+- [x] Verify reclamation preserves the configured destination and active alert fingerprint while issuing a fresh sending reservation.
+- [x] Preserve Part39 ownership fencing, cooldown semantics, prefix/slash command parity, existing RBAC and supervised worker lifecycle; no command surface or schema changes.

@@ -1233,3 +1233,56 @@ async def test_reliability_alert_claim_requires_enabled_audit_destination(monkey
                 assert settings.reliability_alert_fingerprint is None
     finally:
         await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_reliability_alert_claim_reclaims_at_exact_lease_boundary(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=886, enabled=True, log_channel_id=456,
+                reliability_alerts_enabled=True,
+                reliability_alert_cooldown_seconds=900,
+                reliability_alert_fingerprint="terminal_failures",
+                reliability_alert_status="sending",
+                reliability_alert_claimed_at=datetime.now(timezone.utc) - timedelta(seconds=179),
+            ))
+            await session.commit()
+
+        async def fake_statistics(self, guild_id):
+            assert guild_id == 886
+            return {"alerts": ["terminal_failures"], "statuses": {"failed": 1}}
+
+        monkeypatch.setattr(AuditLogService, "notification_statistics", fake_statistics)
+
+        # A reservation younger than the 180-second lease remains owned.
+        async with sessions() as session:
+            assert await AuditLogService(session).claim_reliability_alert(886) is None
+
+        # At the exact lease boundary, the next normal claim may reclaim it.
+        async with sessions() as session:
+            settings = await session.get(GuildAuditSettings, 886)
+            settings.reliability_alert_claimed_at = datetime.now(timezone.utc) - timedelta(seconds=180)
+            await session.commit()
+
+        async with sessions() as session:
+            reclaimed = await AuditLogService(session).claim_reliability_alert(886)
+            assert reclaimed is not None
+            assert reclaimed["channel_id"] == 456
+            assert reclaimed["alerts"] == ["terminal_failures"]
+
+        async with sessions() as session:
+            settings = await session.get(GuildAuditSettings, 886)
+            assert settings.reliability_alert_status == "sending"
+            assert settings.reliability_alert_claimed_at is not None
+            assert settings.reliability_alert_fingerprint == "terminal_failures"
+    finally:
+        await engine.dispose()
