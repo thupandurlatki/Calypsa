@@ -1900,3 +1900,45 @@ async def test_failed_reliability_alert_delivery_can_retry_without_cooldown(monk
             assert retry["claimed_at"] > first["claimed_at"]
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_stale_reliability_alert_worker_cannot_finish_newer_claim():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    now = datetime.now(timezone.utc)
+    newer_claim = now - timedelta(seconds=5)
+    stale_claim = now - timedelta(seconds=30)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=913, enabled=True, log_channel_id=456,
+                reliability_alerts_enabled=True,
+                reliability_alert_status="sending",
+                reliability_alert_claimed_at=newer_claim,
+                reliability_alert_fingerprint="terminal_failures",
+            ))
+            await session.commit()
+
+        async with sessions() as session:
+            await AuditLogService(session).finish_reliability_alert(
+                913, delivered=True, expected_claimed_at=stale_claim,
+            )
+
+        async with sessions() as session:
+            settings = await session.get(GuildAuditSettings, 913)
+            assert settings is not None
+            assert settings.reliability_alert_status == "sending"
+            assert settings.reliability_alert_claimed_at == newer_claim
+            assert settings.reliability_alert_sent_at is None
+            assert settings.reliability_alert_fingerprint == "terminal_failures"
+    finally:
+        await engine.dispose()
