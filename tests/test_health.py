@@ -28,6 +28,7 @@ def test_health_summary_reports_degraded_database_without_exposing_errors():
     assert "Gateway latency: 42 ms" in details
     assert "Database: unavailable" in details
     assert "DB pool checked out: 1" in details
+    assert "Active threads:" in details
     assert "Traceback" not in details
 
 
@@ -65,6 +66,8 @@ async def test_collect_health_snapshot_includes_pool_telemetry():
     assert snapshot["database"] == "connected"
     assert snapshot["pool_checked_out"] == 3
     assert snapshot["pool_overflow"] == 1
+    assert isinstance(snapshot["active_threads"], int)
+    assert snapshot["active_threads"] >= 1
     assert snapshot["scheduler"] == "starting"
 
 
