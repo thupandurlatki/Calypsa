@@ -846,7 +846,7 @@ class PrefixCommands(commands.Cog):
             lines.append(f"**#{item.id} {item.event_type}** · {actor_text}{target_text}{channel_text}")
         await ctx.reply("\n".join(lines), mention_author=False)
 
-        @audit_prefix.command(name="case")
+    @audit_prefix.command(name="case")
     async def audit_case_prefix(
         self, ctx: commands.Context, case_number: int, limit: int = 15,
     ) -> None:
@@ -873,7 +873,7 @@ class PrefixCommands(commands.Cog):
             lines.append(f"**#{item.id} {item.event_type}** · {actor_text}{target_text}{channel_text}")
         await ctx.reply("\n".join(lines)[:1900], mention_author=False)
 
-@audit_prefix.command(name="failed")
+    @audit_prefix.command(name="failed")
     async def audit_failed_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
         database, guild, actor = self._database(ctx)
         if not 1 <= limit <= 25:
