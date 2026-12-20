@@ -89,6 +89,8 @@ export default function App() {
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState("");
+  const [auditEventType, setAuditEventType] = useState("");
+  const [auditActorId, setAuditActorId] = useState("");
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -163,6 +165,8 @@ export default function App() {
       setRolePermissionDrafts({});
       setRoleMemberDrafts({});
       setAuditError("");
+      setAuditEventType("");
+      setAuditActorId("");
       setSecurityDraft(workspace.can_manage_settings ? workspace.security ?? null : null);
       setAutomodDraft(workspace.can_manage_automod ? workspace.automod ?? null : null);
       setAuditEvents(workspace.can_view_audit ? workspace.audit?.events ?? [] : []);
@@ -451,8 +455,11 @@ export default function App() {
     setAuditLoading(true);
     setAuditError("");
     try {
+      const query = new URLSearchParams({ limit: "10", before_id: String(auditCursor) });
+      if (auditEventType.trim()) query.set("event_type", auditEventType.trim());
+      if (auditActorId.trim()) query.set("actor_id", auditActorId.trim());
       const response = await fetch(
-        `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?limit=10&before_id=${auditCursor}`,
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?${query.toString()}`,
         { credentials: "same-origin" }
       );
       if (!response.ok) throw new Error("More audit history is temporarily unavailable.");
