@@ -271,3 +271,165 @@ class StructureRecoveryService(StructureSnapshotService):
         ))
         await self.session.commit()
         return True
+
+
+    async def inspect_request(
+        self, guild_id: int, actor_id: int, token: str,
+    ) -> tuple[GuildStructureSnapshot, datetime]:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        now = datetime.now(UTC)
+        request = await self.session.scalar(select(GuildStructureRecoveryRequest).where(
+            GuildStructureRecoveryRequest.guild_id == guild_id,
+            GuildStructureRecoveryRequest.actor_id == actor_id,
+            GuildStructureRecoveryRequest.token_hash == token_hash,
+            GuildStructureRecoveryRequest.consumed_at.is_(None),
+            GuildStructureRecoveryRequest.expires_at > now,
+        ).with_for_update())
+        if request is None:
+            raise StructureRecoveryError("Recovery token is invalid, expired, or already used.")
+        snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
+            GuildStructureSnapshot.id == request.snapshot_id,
+            GuildStructureSnapshot.guild_id == guild_id,
+            GuildStructureSnapshot.status == "available",
+        ).with_for_update())
+        if snapshot is None:
+            raise StructureRecoveryError("The structure snapshot is no longer available.")
+        checksum, fingerprint = self._fingerprint(snapshot)
+        if checksum != request.snapshot_checksum or fingerprint != request.preview_fingerprint:
+            raise StructureRecoveryError("The structure snapshot changed after authorization; request a new token.")
+        return snapshot, request.expires_at
+
+    async def consume_request(
+        self, guild_id: int, actor_id: int, token: str,
+    ) -> GuildStructureSnapshot:
+        snapshot, _ = await self.inspect_request(guild_id, actor_id, token)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        request = await self.session.scalar(select(GuildStructureRecoveryRequest).where(
+            GuildStructureRecoveryRequest.guild_id == guild_id,
+            GuildStructureRecoveryRequest.actor_id == actor_id,
+            GuildStructureRecoveryRequest.token_hash == token_hash,
+            GuildStructureRecoveryRequest.consumed_at.is_(None),
+        ).with_for_update())
+        if request is None:
+            raise StructureRecoveryError("Recovery token is invalid, expired, or already used.")
+        request.consumed_at = datetime.now(UTC)
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="structure_recovery_authorization_consumed",
+            actor_id=actor_id, target_id=snapshot.structure_id,
+            resource_type="discord_channel" if snapshot.structure_type == "channel" else "discord_role",
+            resource_id=snapshot.structure_id,
+            details={"snapshot_id": snapshot.id, "request_id": request.request_id},
+        ))
+        await self.session.commit()
+        return snapshot
+
+    async def mark_recovered(
+        self, guild_id: int, snapshot_id: int, actor_id: int,
+        new_structure_id: int, *, warnings: list[str] | None = None,
+    ) -> GuildStructureSnapshot:
+        snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
+            GuildStructureSnapshot.id == snapshot_id,
+            GuildStructureSnapshot.guild_id == guild_id,
+            GuildStructureSnapshot.status == "available",
+        ).with_for_update())
+        if snapshot is None:
+            raise StructureRecoveryError("The structure snapshot is no longer available to finalize.")
+        snapshot.status = "recovered"
+        snapshot.recovered_by = actor_id
+        snapshot.recovered_at = datetime.now(UTC)
+        resource_type = "discord_channel" if snapshot.structure_type == "channel" else "discord_role"
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="structure_recovered", actor_id=actor_id,
+            target_id=new_structure_id, channel_id=new_structure_id if snapshot.structure_type == "channel" else None,
+            resource_type=resource_type, resource_id=new_structure_id,
+            details={
+                "snapshot_id": snapshot.id, "old_structure_id": snapshot.structure_id,
+                "new_structure_id": new_structure_id, "warnings": (warnings or [])[:10],
+            },
+        ))
+        await self.session.commit()
+        return snapshot
+
+    async def record_failure(
+        self, guild_id: int, snapshot_id: int, actor_id: int, reason: str,
+    ) -> None:
+        snapshot = await self.session.get(GuildStructureSnapshot, snapshot_id)
+        if snapshot is None or snapshot.guild_id != guild_id:
+            return
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="structure_recovery_failed", actor_id=actor_id,
+            target_id=snapshot.structure_id,
+            resource_type="discord_channel" if snapshot.structure_type == "channel" else "discord_role",
+            resource_id=snapshot.structure_id,
+            details={"snapshot_id": snapshot.id, "reason": str(reason)[:500]},
+        ))
+        await self.session.commit()
+
+
+async def restore_structure_snapshot(
+    guild: discord.Guild, snapshot: GuildStructureSnapshot, *, reason: str,
+) -> tuple[discord.abc.GuildChannel | discord.Role, list[str]]:
+    """Recreate one supported deleted structure without deleting or overwriting anything."""
+    payload = snapshot.payload
+    warnings: list[str] = []
+    if snapshot.structure_type == "role":
+        role = await guild.create_role(
+            name=str(payload.get("name", "Recovered role"))[:100],
+            permissions=discord.Permissions(int(payload.get("permissions", 0))),
+            colour=discord.Colour(int(payload.get("colour", 0))),
+            hoist=bool(payload.get("hoist", False)),
+            mentionable=bool(payload.get("mentionable", False)),
+            reason=reason[:512],
+        )
+        desired_position = max(1, int(payload.get("position", 1)))
+        try:
+            await role.edit(position=min(desired_position, max(1, guild.me.top_role.position - 1)), reason=reason[:512])
+        except (discord.Forbidden, discord.HTTPException):
+            warnings.append("The role was recreated, but its original position could not be restored.")
+        return role, warnings
+    if snapshot.structure_type != "channel":
+        raise StructureRecoveryError("This structure type is not supported for recovery.")
+
+    overwrites: dict[discord.Role, discord.PermissionOverwrite] = {}
+    for item in payload.get("overwrites", []):
+        role_id = int(item.get("role_id", 0))
+        role = guild.default_role if role_id == guild.id else guild.get_role(role_id)
+        if role is None:
+            warnings.append(f"Permission overwrite for deleted role {role_id} was skipped.")
+            continue
+        overwrites[role] = discord.PermissionOverwrite.from_pair(
+            discord.Permissions(int(item.get("allow", 0))),
+            discord.Permissions(int(item.get("deny", 0))),
+        )
+    category = None
+    category_id = payload.get("category_id")
+    if category_id:
+        candidate = guild.get_channel(int(category_id))
+        if isinstance(candidate, discord.CategoryChannel):
+            category = candidate
+        else:
+            warnings.append("The original category was unavailable; the channel was restored without a category.")
+    name = str(payload.get("name", "recovered-channel"))[:100]
+    position = max(0, min(int(payload.get("position", 0)), len(guild.channels)))
+    channel_type = str(payload.get("type", ""))
+    if channel_type == "text":
+        channel = await guild.create_text_channel(
+            name, category=category, position=position, overwrites=overwrites,
+            nsfw=bool(payload.get("nsfw", False)),
+            slowmode_delay=max(0, min(21600, int(payload.get("slowmode_delay", 0)))),
+            reason=reason[:512],
+        )
+    elif channel_type == "voice":
+        channel = await guild.create_voice_channel(
+            name, category=category, position=position, overwrites=overwrites,
+            bitrate=max(8000, min(384000, int(payload.get("bitrate", 64000)))),
+            user_limit=max(0, min(99, int(payload.get("user_limit", 0)))),
+            reason=reason[:512],
+        )
+    elif channel_type == "category":
+        channel = await guild.create_category(
+            name, position=position, overwrites=overwrites, reason=reason[:512],
+        )
+    else:
+        raise StructureRecoveryError("The saved channel type is not supported for recovery.")
+    return channel, warnings
