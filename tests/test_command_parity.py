@@ -281,7 +281,7 @@ def test_audit_prefix_and_slash_diagnostics_commands_have_parity():
 
 
 def test_security_recovery_prefix_and_slash_commands_have_parity():
-    from calypsa.bot import security_group
+    from calypsa.command_parity import security_group
     from calypsa.prefix_commands import PrefixCommands
 
     prefix = {
