@@ -811,13 +811,26 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
     databases: list[FakeDatabase] = []
     def database_factory(url: str) -> FakeDatabase:
         db = FakeDatabase(url)
-        db.audit_events = [SimpleNamespace(
-            id=91, guild_id=777, event_type="member_banned", actor_id=123,
-            target_id=456, details={
-                "reason": "spam", "access_token": "must-not-leak",
-                "nested": {"secret": "hidden", "count": 2},
-            }, created_at=__import__("datetime").datetime(2026, 12, 20, tzinfo=__import__("datetime").timezone.utc),
-        )]
+        created = __import__("datetime").datetime(2026, 12, 20, tzinfo=__import__("datetime").timezone.utc)
+        db.audit_events = [
+            SimpleNamespace(
+                id=91, guild_id=777, event_type="member_banned", actor_id=123,
+                target_id=456, details={
+                    "reason": "spam", "access_token": "must-not-leak",
+                    "nested": {
+                        "secret": "hidden", "count": 2,
+                        "session_identifier": "session-must-not-leak",
+                        "Authorization": "bearer-must-not-leak",
+                        "api_key": "key-must-not-leak",
+                        "items": [{"refresh_token": "refresh-must-not-leak"}],
+                    },
+                }, created_at=created,
+            ),
+            SimpleNamespace(id=90, guild_id=777, event_type="member_join", actor_id=None,
+                target_id=789, details={"note": "older"}, created_at=created),
+            SimpleNamespace(id=89, guild_id=778, event_type="other_guild", actor_id=None,
+                target_id=None, details={}, created_at=created),
+        ]
         databases.append(db)
         return db
 
@@ -837,7 +850,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             login = await client.get("/auth/discord/login", follow_redirects=False)
             state = login.cookies["calypsa_oauth_state"]
             await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
-            events = await client.get("/api/v1/guilds/777/audit")
+            events = await client.get("/api/v1/guilds/777/audit?limit=1")
+            older = await client.get("/api/v1/guilds/777/audit?limit=1&before_id=91")
             denied = await client.get("/api/v1/guilds/778/audit")
             invalid_limit = await client.get("/api/v1/guilds/777/audit?limit=101")
         assert events.status_code == 200
@@ -845,9 +859,22 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
         assert event["event_type"] == "member_banned"
         assert event["details"] == {
             "reason": "spam", "access_token": "[REDACTED]",
-            "nested": {"secret": "[REDACTED]", "count": 2},
+            "nested": {
+                "secret": "[REDACTED]", "count": 2,
+                "session_identifier": "[REDACTED]",
+                "Authorization": "[REDACTED]",
+                "api_key": "[REDACTED]",
+                "items": [{"refresh_token": "[REDACTED]"}],
+            },
         }
-        assert "must-not-leak" not in events.text
+        assert events.json()["next_cursor"] == 91
+        assert older.status_code == 200
+        assert [item["id"] for item in older.json()["events"]] == [90]
+        assert older.json()["next_cursor"] is None
+        assert all(secret not in events.text for secret in (
+            "must-not-leak", "session-must-not-leak", "bearer-must-not-leak",
+            "key-must-not-leak", "refresh-must-not-leak",
+        ))
         assert denied.status_code == 403
         assert invalid_limit.status_code == 422
     assert databases[0].audit_events[0].guild_id == 777
