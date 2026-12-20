@@ -1,4 +1,6 @@
-import pytest\n\nfrom calypsa.bot import (
+import pytest
+
+from calypsa.bot import (
     ban_command,
     audit_group,
     automod_group,

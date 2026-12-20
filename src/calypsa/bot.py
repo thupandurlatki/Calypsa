@@ -225,9 +225,9 @@ class CalypsaBot(commands.Bot):
                     continue
                 owner = self.get_user(owner_id) or await self.fetch_user(owner_id)
                 if state == "Degraded":
-                    message = "⚠️ **Calypsa health: Degraded**\\n" + details
+                    message = "⚠️ **Calypsa health: Degraded**\n" + details
                 else:
-                    message = "✅ **Calypsa health: Recovered**\\nAll monitored services are operational."
+                    message = "✅ **Calypsa health: Recovered**\nAll monitored services are operational."
                 await owner.send(
                     message[:1900],
                     allowed_mentions=discord.AllowedMentions.none(),
@@ -824,8 +824,8 @@ class CalypsaBot(commands.Bot):
             stats = alert["stats"]
             labels = ", ".join(x.replace("_", " ").title() for x in alert["alerts"])
             message = (
-                f"⚠️ **Audit notification reliability alert**\\nSignals: **{labels}**\\n"
-                f"Failure rate: **{stats['failure_rate_percent']:.2f}%**\\n"
+                f"⚠️ **Audit notification reliability alert**\nSignals: **{labels}**\n"
+                f"Failure rate: **{stats['failure_rate_percent']:.2f}%**\n"
                 "Use `audit stats` to inspect delivery health."
             )
             await channel.send(message, allowed_mentions=discord.AllowedMentions.none())
@@ -967,7 +967,7 @@ class MassbanConfirmView(discord.ui.View):
                 results.append(f"Error · {target} · unexpected internal error")
         self.stop()
         await interaction.followup.send(
-            "**Massban results**\\n" + "\\n".join(results), ephemeral=True
+            "**Massban results**\n" + "\n".join(results), ephemeral=True
         )
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
@@ -1049,11 +1049,11 @@ async def massban_command(
                 "Could not prepare the massban request.", ephemeral=True
             )
         return
-    preview = "\\n".join(f"• {target} (ID: {target.id})" for target in targets)
+    preview = "\n".join(f"• {target} (ID: {target.id})" for target in targets)
     view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason)
     await interaction.response.send_message(
-        f"**Confirm massban of {len(targets)} member(s)?**\\n{preview}\\n"
-        f"Reason: {clean_reason}\\nThis confirmation expires in 60 seconds.",
+        f"**Confirm massban of {len(targets)} member(s)?**\n{preview}\n"
+        f"Reason: {clean_reason}\nThis confirmation expires in 60 seconds.",
         view=view,
         ephemeral=True,
     )
@@ -1105,15 +1105,15 @@ class ChannelLockdownConfirmView(discord.ui.View):
                 log.exception("Lockdown failed for channel ID %s.", channel.id)
                 failures.append(f"{channel.name}: unexpected internal error")
         self.stop()
-        failure_preview = "\\n".join(failures[:10])
-        more = f"\\n…and {len(failures) - 10} more." if len(failures) > 10 else ""
+        failure_preview = "\n".join(failures[:10])
+        more = f"\n…and {len(failures) - 10} more." if len(failures) > 10 else ""
         message = (
-            f"**Full-server lockdown finished**\\n"
-            f"Locked: {locked_count}/{len(self.channels)}\\n"
+            f"**Full-server lockdown finished**\n"
+            f"Locked: {locked_count}/{len(self.channels)}\n"
             f"Failed/skipped: {len(failures)}"
         )
         if failure_preview:
-            message += f"\\n{failure_preview}{more}"
+            message += f"\n{failure_preview}{more}"
         await interaction.followup.send(message, ephemeral=True)
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
@@ -1424,7 +1424,7 @@ async def role_list_command(interaction: discord.Interaction) -> None:
             + (" · Built-in" if role.is_system else "")
             for role in roles[:25]
         ]
-        await interaction.followup.send("\\n".join(lines), ephemeral=True)
+        await interaction.followup.send("\n".join(lines), ephemeral=True)
     except Exception:
         log.exception("Could not list managed roles.")
         await interaction.followup.send("Could not load managed roles.", ephemeral=True)
@@ -1786,7 +1786,7 @@ async def modstats_command(
         for moderator_id, action, count, latest in stats[:20]
     ]
     await interaction.followup.send(
-        "**Moderation statistics**\\n" + "\\n".join(lines), ephemeral=True
+        "**Moderation statistics**\n" + "\n".join(lines), ephemeral=True
     )
 
 
