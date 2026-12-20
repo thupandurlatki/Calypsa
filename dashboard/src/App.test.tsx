@@ -215,9 +215,10 @@ describe("Calypsa dashboard", () => {
 
   it("filters managed servers locally and announces when no servers match", async () => {
     const secondGuild = { ...guild, id: "20", name: "Second Server" };
+    const accentedGuild = { ...guild, id: "30", name: "Élite Guild" };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
-      .mockResolvedValueOnce(jsonResponse({ guilds: [guild, secondGuild] }));
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild, secondGuild, accentedGuild] }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
@@ -228,6 +229,14 @@ describe("Calypsa dashboard", () => {
     fireEvent.change(search, { target: { value: "SECOND" } });
     expect(screen.queryByRole("button", { name: /managed server/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /second server/i })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "elite" } });
+    expect(screen.getByRole("button", { name: /élite guild/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /managed server/i })).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "30" } });
+    expect(screen.getByRole("button", { name: /élite guild/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /second server/i })).not.toBeInTheDocument();
 
     fireEvent.change(search, { target: { value: "not present" } });
     expect(await screen.findByRole("status")).toHaveTextContent(

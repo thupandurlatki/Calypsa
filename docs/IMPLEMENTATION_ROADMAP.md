@@ -1613,3 +1613,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Wait for the exact empty-state copy instead of matching the first generic live status region.
 - [x] Assert the intended empty-state element itself exposes `role="status"`.
 - [x] Remove timing ambiguity from session and workspace loading announcements without changing production behavior.
+
+ 
+## Phase 14 — Dashboard (Part 174): Match server names and IDs
+
+- [x] Extend local server search to match Discord guild IDs as well as names.
+- [x] Normalize Unicode combining marks so accented names can be found with unaccented queries.
+- [x] Preserve case-insensitive matching, whitespace trimming, no-result announcements and zero-request local filtering.
+- [x] Add regression coverage for accent-insensitive names and numeric guild-ID lookup.

@@ -76,6 +76,10 @@ type DashboardAuditEvent = {
   created_at: string | null;
 };
 
+function normalizeGuildSearch(value: string): string {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase();
+}
+
 function getAuditTimestamp(value: string | null): { label: string; dateTime?: string } {
   if (!value) return { label: "Unknown time" };
   const date = new Date(value);
@@ -700,8 +704,11 @@ export default function App() {
     ? `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit/export?${auditExportParams.toString()}`
     : "#";
 
-  const normalizedGuildSearch = guildSearch.trim().toLocaleLowerCase();
-  const filteredGuilds = guilds.filter((guild) => guild.name.toLocaleLowerCase().includes(normalizedGuildSearch));
+  const normalizedGuildSearch = normalizeGuildSearch(guildSearch);
+  const filteredGuilds = guilds.filter((guild) =>
+    normalizeGuildSearch(guild.name).includes(normalizedGuildSearch) ||
+    guild.id.includes(normalizedGuildSearch)
+  );
 
   return (
     <main className="shell">
@@ -752,7 +759,7 @@ export default function App() {
                         <input
                           type="search"
                           aria-label="Search managed servers"
-                          placeholder="Search servers…"
+                          placeholder="Search by server name or ID…"
                           value={guildSearch}
                           onChange={(event) => setGuildSearch(event.target.value)}
                         />
