@@ -74,3 +74,16 @@ def test_scheduler_health_is_discoverable_in_prefix_and_slash_help():
     )
     assert "`/schedule health`" in slash_rendered
     assert "`/schedule retry`" in slash_rendered
+
+def test_role_permission_command_is_discoverable_in_slash_help():
+    from calypsa.help_ui import CATEGORY_LABELS, slash_help_pages
+    from calypsa.command_parity import register_parity_commands
+
+    assert CATEGORY_LABELS["role"] == "Role & Permission Management"
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_parity_commands(tree)
+    pages = slash_help_pages(tree, ";")
+    rendered = "\\n".join(field.value for page in pages for field in page.fields)
+    assert "`/role permission`" in rendered
+
