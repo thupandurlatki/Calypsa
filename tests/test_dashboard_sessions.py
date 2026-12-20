@@ -108,3 +108,53 @@ async def test_dashboard_session_store_rejects_short_ids_bad_lifetimes_and_wrong
             await wrong_store.get(session_id)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_identity_lookup_does_not_decrypt_oauth_tokens(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+        session_id = "identity-session-id-" + "i" * 48
+        await store.create(
+            session_id, user_id="456", username="identity-user",
+            access_token="access-secret", refresh_token="refresh-secret",
+            expires_in=3600, now=now,
+        )
+        def fail_decrypt(_value: str) -> str:
+            raise AssertionError("identity lookup must not decrypt OAuth credentials")
+        monkeypatch.setattr(store, "_decrypt", fail_decrypt)
+        identity = await store.get_identity(session_id, now=now + timedelta(minutes=1))
+        assert identity is not None
+        assert identity.user_id == "456"
+        assert identity.username == "identity-user"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_pruning_processes_only_one_bounded_batch():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+        for index in range(3):
+            await store.create(
+                f"expired-session-{index}-" + "x" * 40,
+                user_id=str(700 + index), username=f"old-{index}",
+                access_token="old-access", refresh_token="old-refresh",
+                expires_in=3600, now=now - timedelta(days=61),
+            )
+        assert await store.prune(now=now, batch_size=2) == 2
+        assert await store.prune(now=now, batch_size=2) == 1
+        with pytest.raises(ValueError):
+            await store.prune(now=now, batch_size=0)
+    finally:
+        await engine.dispose()
