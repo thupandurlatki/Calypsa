@@ -66,6 +66,7 @@ class ChannelManagementService:
         )
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_purge",
+            resource_type="discord_channel", resource_id=channel.id,
             actor_id=actor.id, channel_id=channel.id,
             details={"deleted_count": len(deleted)},
         ))
@@ -131,6 +132,7 @@ class ChannelManagementService:
             raise ChannelManagementError("Discord rejected the channel lock; no lock state was retained.") from exc
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_lock",
+            resource_type="discord_channel", resource_id=channel.id,
             actor_id=actor.id, channel_id=channel.id,
             details={"saved_original_overwrite": True},
         ))
@@ -161,6 +163,7 @@ class ChannelManagementService:
         await self.session.delete(state)
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_unlock",
+            resource_type="discord_channel", resource_id=channel.id,
             actor_id=actor.id, channel_id=channel.id,
             details={"restored_original_overwrite": True},
         ))
@@ -205,6 +208,7 @@ class ChannelManagementService:
             raise ChannelManagementError("Discord rejected the slowmode update.") from exc
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_slowmode",
+            resource_type="discord_channel", resource_id=channel.id,
             actor_id=actor.id, channel_id=channel.id,
             details={"slowmode_seconds": seconds},
         ))
