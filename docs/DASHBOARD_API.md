@@ -4,33 +4,34 @@ The dashboard API runs as a separate process from the Discord bot. It does not i
 
 ## Start
 
-Install the project and run the calypsa-api console entrypoint. It launches Uvicorn using:
+Install the project and run the `calypsa-api` console entrypoint. It launches Uvicorn using:
 
-- API_HOST (default 0.0.0.0)
-- PORT when provided by the hosting platform; otherwise API_PORT (default 8000)
-- DATABASE_URL for database readiness checks
+- `API_HOST` (default `0.0.0.0`)
+- `PORT` when provided by the hosting platform; otherwise `API_PORT` (default `8000`)
+- `DATABASE_URL` for PostgreSQL readiness and server-side session storage
 
 ## Health endpoints
 
-- GET /health/live — process liveness; independent of PostgreSQL.
-- GET /health/ready — database readiness; returns only generic configured/connected/unavailable state.
+- `GET /health/live` — process liveness; independent of PostgreSQL.
+- `GET /health/ready` — database readiness; returns only generic configured/connected/unavailable state.
 
-## Discord OAuth
+## Discord OAuth and sessions
 
-Configure all of the following before enabling dashboard login:
+Configure all of the following:
 
-- DISCORD_CLIENT_ID
-- DISCORD_CLIENT_SECRET
-- DASHBOARD_OAUTH_REDIRECT_URI (HTTPS in production; localhost is allowed for local development)
-- DASHBOARD_SESSION_SECRET (use a long, random secret)
+- `DISCORD_CLIENT_ID`
+- `DISCORD_CLIENT_SECRET`
+- `DASHBOARD_OAUTH_REDIRECT_URI` (HTTPS in production; exact localhost/127.0.0.1 HTTP origins are allowed for development)
+- `DASHBOARD_SESSION_SECRET` (at least 32 characters of high-entropy random data)
+
+The OAuth flow requests `identify guilds`, uses signed short-lived state and PKCE S256, and validates the redirect URI against the allowlist. The browser receives only a random opaque session identifier in an HttpOnly, SameSite=Lax cookie (Secure for HTTPS). The database stores a hash of that identifier and Fernet-encrypted access/refresh tokens; plaintext OAuth credentials are never stored or returned to the browser. Sessions expire after 30 days, logout revokes them, and expired/revoked records are pruned in bounded batches at startup and periodically.
 
 Routes:
 
-- GET /auth/discord/login — starts the identify-only OAuth flow with signed state and PKCE.
-- GET /auth/discord/callback — validates state, exchanges the code server-side and creates a signed, HttpOnly session cookie.
-- GET /api/v1/me — returns the authenticated Discord user profile.
-- POST /auth/logout — clears the session cookie.
+- `GET /auth/discord/login` — starts the OAuth flow.
+- `GET /auth/discord/callback` — validates state, exchanges the code server-side and creates the opaque database-backed session.
+- `GET /api/v1/me` — returns the authenticated Discord user identity without decrypting OAuth tokens.
+- `GET /api/v1/guilds` — returns only servers the user owns or where they have Manage Server/Administrator permissions; refreshes expiring OAuth credentials server-side.
+- `POST /auth/logout` — revokes the server-side session and clears the cookie.
 
-The OAuth access token is not stored in the browser session. Cookies use HttpOnly and SameSite=Lax, and Secure is enabled for HTTPS redirect URIs. No privileged guild-management routes or permissive CORS are enabled yet. Add guild membership checks and per-guild RBAC before exposing administrative data.
-
-Deploy the API as a separate Railway service with its own start command; do not replace the Discord bot service's process command.
+No privileged guild-management routes or permissive CORS are enabled yet. Add bot-membership checks and per-guild Calypsa RBAC before exposing administrative data. Deploy the API as a separate Railway service with its own start command; do not replace the Discord bot service's process command.
