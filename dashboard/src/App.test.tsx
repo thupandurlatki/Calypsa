@@ -281,9 +281,12 @@ describe("Calypsa dashboard", () => {
     const initial = {
       raid_enabled: false, raid_join_threshold: 8, raid_window_seconds: 10,
       anti_nuke_enabled: false, nuke_action_threshold: 3, nuke_window_seconds: 10,
-      honeypot_channel_id: null, alert_channel_id: null
+      honeypot_channel_id: "123456789012345678", alert_channel_id: null
     };
-    const updated = { ...initial, raid_enabled: true, raid_join_threshold: 12 };
+    const updated = {
+      ...initial, raid_enabled: true, raid_join_threshold: 12,
+      honeypot_channel_id: "987654321098765432"
+    };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(
         JSON.stringify({ user_id: "12345", username: "security-admin" }),
@@ -317,6 +320,9 @@ describe("Calypsa dashboard", () => {
     const raid = await screen.findByRole("checkbox", { name: "Enable raid protection" });
     fireEvent.click(raid);
     fireEvent.change(screen.getByLabelText("Raid join threshold"), { target: { value: "12" } });
+    const honeypotChannel = screen.getByLabelText("Honeypot channel ID");
+    expect(honeypotChannel).toHaveValue("123456789012345678");
+    fireEvent.change(honeypotChannel, { target: { value: "987654321098765432" } });
     fireEvent.click(screen.getByRole("button", { name: "Save security settings" }));
     await waitFor(() => expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/security", {
       method: "PATCH",
