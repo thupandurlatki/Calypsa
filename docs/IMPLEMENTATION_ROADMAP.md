@@ -848,3 +848,12 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [ ] Fence concurrent attempts with a persisted recovering state; audit authorization consumption, success and failure.
 - [ ] On Discord API failure, release the snapshot for a fresh authorization; if finalization fails after creation, leave it recovering to prevent duplicate restoration.
 - [ ] Verify prefix/slash parity, command help, RBAC, audit trail, migration, tests, CI and Railway deployment.
+
+
+### Phase 12 — Backup & Recovery (Part 8 / Part 76): Per-guild structure snapshot retention
+
+- [x] Bound stored structure snapshots to the newest 500 eligible records per guild.
+- [x] Prune only within the guild receiving a new snapshot and retain active recoveries regardless of age.
+- [x] Keep snapshot capture and pruning in the same database transaction.
+- [x] Add regression coverage for per-guild isolation, retention ordering and active-recovery preservation.
+- [x] Preserve audit history independently; no prefix/slash command or RBAC changes.
