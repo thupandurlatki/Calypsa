@@ -1588,3 +1588,52 @@ async def test_elevated_failure_rate_requires_minimum_sample_and_five_percent():
         assert "elevated_failure_rate" in boundary["alerts"]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_queue_age_alerts_use_inclusive_thresholds():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(timezone.utc)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                # Keep the below-threshold timestamps far enough from the boundary
+                # that normal test execution time cannot move them into the alert window.
+                cases = (
+                    (900, "pending", 55),
+                    (901, "pending", 65),
+                    (902, "processing", 115),
+                    (903, "processing", 125),
+                )
+                for guild_id, status, age in cases:
+                    entry = AuditLogEntry(
+                        guild_id=guild_id, event_type=f"{status}_age", details={}
+                    )
+                    session.add(entry)
+                    await session.flush()
+                    session.add(AuditNotificationOutbox(
+                        audit_log_entry_id=entry.id, guild_id=guild_id, channel_id=456,
+                        payload={}, status=status,
+                        created_at=now - timedelta(seconds=age) if status == "pending" else now,
+                        claimed_at=now - timedelta(seconds=age) if status == "processing" else None,
+                    ))
+        async with sessions() as session:
+            pending_below = await AuditLogService(session).notification_statistics(900)
+            pending_above = await AuditLogService(session).notification_statistics(901)
+            processing_below = await AuditLogService(session).notification_statistics(902)
+            processing_above = await AuditLogService(session).notification_statistics(903)
+
+        assert "pending_backlog" not in pending_below["alerts"]
+        assert "pending_backlog" in pending_above["alerts"]
+        assert "stalled_processing" not in processing_below["alerts"]
+        assert "stalled_processing" in processing_above["alerts"]
+    finally:
+        await engine.dispose()

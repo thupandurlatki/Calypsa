@@ -663,3 +663,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify a failure rate below 5% does not alert when the sample minimum is met.
 - [x] Verify the 5% threshold is inclusive at exactly 20 notifications.
 - [x] Preserve guild-scoped aggregation, existing signal thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 55: Reliability queue-age alert threshold regression coverage
+
+- [x] Verify pending backlog alerts remain inactive below 60 seconds and activate above the configured threshold.
+- [x] Verify stalled-processing alerts remain inactive below 120 seconds and activate above the configured threshold.
+- [x] Preserve oldest-record aggregation, future timestamp clamping, guild isolation, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
