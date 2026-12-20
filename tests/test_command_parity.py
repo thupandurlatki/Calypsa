@@ -89,19 +89,24 @@ def test_scheduler_group_is_registered_in_slash_command_tree():
         "requests", "approve", "reject",
     }
 
-def test_role_permission_slash_command_has_permission_autocomplete_and_boolean_toggle():
+def test_role_permission_slash_command_has_permission_autocomplete_and_explicit_toggle_choices():
     command = next(item for item in role_group.commands if item.name == "permission")
     assert command.parameters[0].name == "role_id"
     assert command.parameters[1].name == "permission"
     assert command.parameters[2].name == "enabled"
-    assert command.parameters[2].type is discord.AppCommandOptionType.boolean
+    assert command.parameters[2].type is discord.AppCommandOptionType.string
+    assert [(choice.name, choice.value) for choice in command._params["enabled"].choices] == [
+        ("True", "true"),
+        ("False", "false"),
+    ]
     assert callable(command._params["permission"].autocomplete)
 
 
 def test_role_permission_autocomplete_filters_known_permissions_and_caps_at_25():
     all_choices = role_permission_choices("")
     assert all(choice.value for choice in all_choices)
-    assert len(all_choices) <= 25
+    assert len(all_choices) == 25
+    assert [choice.value for choice in all_choices] == sorted(choice.value for choice in all_choices)
     filtered = role_permission_choices("moderation.")
     assert filtered
     assert all(choice.value.startswith("moderation.") for choice in filtered)
