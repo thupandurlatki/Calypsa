@@ -1,6 +1,7 @@
 """Prefix command interface for common Calypsa operations."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -592,17 +593,31 @@ class PrefixCommands(commands.Cog):
             if not targets:
                 await ctx.reply("No text channels are available for slowmode.", mention_author=False)
                 return
-            updated = 0
-            failures: list[str] = []
-            for channel in targets:
-                try:
-                    async with database.session() as session:
-                        await ChannelManagementService(session).slowmode(channel, actor, duration)
-                    updated += 1
-                except ChannelManagementError as exc:
-                    failures.append(f"#{channel.name}: {exc}")
-                except Exception:
-                    failures.append(f"#{channel.name}: unexpected error")
+            semaphore = asyncio.Semaphore(5)
+
+            async def update_channel(channel: discord.TextChannel) -> tuple[bool, str | None]:
+                # Bound concurrent Discord API/database operations to reduce total
+                # execution time without creating an unbounded request burst.
+                async with semaphore:
+                    try:
+                        async with database.session() as session:
+                            await ChannelManagementService(session).slowmode(channel, actor, duration)
+                        return True, None
+                    except ChannelManagementError as exc:
+                        return False, f"#{channel.name}: {exc}"
+                    except Exception:
+                        log.exception(
+                            "Server-wide slowmode update failed for channel %s (%s).",
+                            channel.name, channel.id,
+                        )
+                        return False, f"#{channel.name}: unexpected error"
+
+            async with ctx.typing():
+                outcomes = await asyncio.gather(
+                    *(update_channel(channel) for channel in targets)
+                )
+            updated = sum(1 for success, _ in outcomes if success)
+            failures = [failure for _, failure in outcomes if failure is not None]
             action = "disabled" if duration == 0 else f"set to {duration}s"
             result = (
                 f"Server-wide slowmode {action}.\n"
