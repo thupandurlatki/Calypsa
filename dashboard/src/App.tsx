@@ -473,6 +473,16 @@ export default function App() {
     return true;
   }
 
+  function clearAuditErrorFor(field: "actor" | "target" | "date" | "other") {
+    setAuditError((current) => {
+      const invalidField = current.startsWith("Actor ID") ? "actor"
+        : current.startsWith("Target ID") ? "target"
+        : current.startsWith("The audit date range") ? "date"
+        : null;
+      return invalidField && invalidField !== field ? current : "";
+    });
+  }
+
   async function applyAuditFilters() {
     if (!selectedGuildId || !selectedOverview?.can_view_audit || auditLoading) return;
     const requestId = selectionRequestId.current;
@@ -1035,27 +1045,27 @@ export default function App() {
                           <label>
                             <span>Event type</span>
                             <input aria-label="Filter by event type" disabled={auditLoading} type="search" value={auditEventType}
-                              onChange={(event) => setAuditEventType(event.target.value)} />
+                              onChange={(event) => { setAuditEventType(event.target.value); clearAuditErrorFor("other"); }} />
                           </label>
                           <label>
                             <span>Actor ID</span>
                             <input aria-label="Filter by actor ID" disabled={auditLoading} aria-invalid={auditError.startsWith("Actor ID")} aria-describedby={auditError.startsWith("Actor ID") ? "audit-filter-error" : undefined} inputMode="numeric" value={auditActorId}
-                              onChange={(event) => { setAuditActorId(event.target.value); setAuditError((current) => current.startsWith("Actor ID") ? "" : current); }} />
+                              onChange={(event) => { setAuditActorId(event.target.value); clearAuditErrorFor("actor"); }} />
                           </label>
                           <label>
                             <span>Target ID</span>
                             <input aria-label="Filter by target ID" disabled={auditLoading} aria-invalid={auditError.startsWith("Target ID")} aria-describedby={auditError.startsWith("Target ID") ? "audit-filter-error" : undefined} inputMode="numeric" value={auditTargetId}
-                              onChange={(event) => { setAuditTargetId(event.target.value); setAuditError((current) => current.startsWith("Target ID") ? "" : current); }} />
+                              onChange={(event) => { setAuditTargetId(event.target.value); clearAuditErrorFor("target"); }} />
                           </label>
                           <label>
                             <span>From</span>
                             <input aria-label="Filter from date" disabled={auditLoading} aria-invalid={auditError.startsWith("The audit date range")} aria-describedby={auditError.startsWith("The audit date range") ? "audit-filter-error" : undefined} type="datetime-local" value={auditFrom}
-                              onChange={(event) => { setAuditFrom(event.target.value); setAuditError((current) => current.startsWith("The audit date range") ? "" : current); }} />
+                              onChange={(event) => { setAuditFrom(event.target.value); clearAuditErrorFor("date"); }} />
                           </label>
                           <label>
                             <span>To</span>
                             <input aria-label="Filter to date" disabled={auditLoading} aria-invalid={auditError.startsWith("The audit date range")} aria-describedby={auditError.startsWith("The audit date range") ? "audit-filter-error" : undefined} type="datetime-local" value={auditTo}
-                              onChange={(event) => { setAuditTo(event.target.value); setAuditError((current) => current.startsWith("The audit date range") ? "" : current); }} />
+                              onChange={(event) => { setAuditTo(event.target.value); clearAuditErrorFor("date"); }} />
                           </label>
                           <button type="submit" className="secondary-button" disabled={auditLoading}>Apply filters</button>
                           <button type="button" className="secondary-button" disabled={auditLoading}

@@ -1474,3 +1474,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Disable all five audit filter inputs while an audit request is in flight.
 - [x] Prevent draft edits from being overwritten by a successful clear request or diverging during an active submission.
 - [x] Add regression coverage for disabling and re-enabling filters around a refresh.
+
+
+## Phase 14 — Dashboard (Part 156): Clear stale request errors while editing
+
+- [x] Clear request-level audit errors when any filter draft is edited.
+- [x] Preserve unrelated actor, target or date validation errors until their corresponding field is corrected.
+- [x] Keep form and retry-control error descriptions synchronized with the active alert.
+- [x] Add regression coverage for request-error recovery through editing.
