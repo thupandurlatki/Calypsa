@@ -559,3 +559,29 @@ async def test_health_snapshot_warns_about_audit_notifications_lost_on_shutdown(
     assert any("outcome unknown" in item for item in warnings)
     _, details = health_summary(snapshot)
     assert "shutdown timeouts 1" in details
+
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_includes_audit_delivery_latency_metrics():
+    dispatcher = SimpleNamespace(
+        pending=0, delivered=4, failed=0, dropped=0,
+        oldest_pending_age_seconds=0, in_flight=0, in_flight_age_seconds=0,
+        queue_wait_metrics=(3, 12.5, 25.0),
+        delivery_duration_metrics=(4, 40.0, 80.0),
+    )
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None, _audit_notification_dispatcher=dispatcher,
+        _audit_notification_task=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_queue_wait_sample_count"] == 3
+    assert snapshot["audit_queue_wait_avg_ms"] == 12.5
+    assert snapshot["audit_queue_wait_max_ms"] == 25.0
+    assert snapshot["audit_delivery_sample_count"] == 4
+    assert snapshot["audit_delivery_avg_ms"] == 40.0
+    assert snapshot["audit_delivery_max_ms"] == 80.0
+    _, details = health_summary(snapshot)
+    assert "queue wait avg/max 12.5/25.0 ms" in details
+    assert "delivery avg/max 40.0/80.0 ms" in details
