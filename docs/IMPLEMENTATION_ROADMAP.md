@@ -314,3 +314,13 @@ Queue age is process-local and measured with a monotonic clock. It is diagnostic
 - [x] Add tests for successful recovery after a transient server error and no retry for a permanent client error.
 
 Transient retries happen inside the single dispatcher worker, so they intentionally pause later audit notifications rather than creating concurrent Discord send bursts. The retry budget is bounded; exhausted notifications are counted as failed and are not requeued.
+
+
+
+### Phase 6 — Part 21: Audit delivery retry observability
+
+- [x] Count transient retry attempts separately from final delivery failures.
+- [x] Count notifications that exhaust the bounded retry budget.
+- [x] Include retry and retry-exhausted counters in the shared health snapshot and status summary, used by prefix and slash status commands.
+- [x] Add dispatcher and health-summary regression tests.
+- [x] Preserve existing health warning thresholds: retry activity alone is informational; exhausted retries are already represented in the failed counter.
