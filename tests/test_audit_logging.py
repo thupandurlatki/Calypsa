@@ -316,3 +316,25 @@ def test_audit_dispatcher_tracks_queue_capacity_and_high_water_mark():
     assert dispatcher.peak_pending == 2
     assert dispatcher.enqueued == 2
     assert dispatcher.dropped == 1
+
+
+@pytest.mark.asyncio
+async def test_audit_dispatcher_records_bounded_failure_diagnostics() -> None:
+    class ForbiddenChannel(FakeAuditChannel):
+        async def send(self, *, embed: discord.Embed, allowed_mentions: discord.AllowedMentions) -> None:
+            raise discord.Forbidden.__new__(discord.Forbidden)
+
+    dispatcher = AuditNotificationDispatcher(max_queue_size=1, min_interval=0)
+    channel = ForbiddenChannel(789)
+    assert dispatcher.enqueue(channel, discord.Embed(title="Denied"))
+    task = asyncio.create_task(dispatcher.run())
+    try:
+        await dispatcher.drain(timeout=1)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert dispatcher.last_failure_category == "forbidden"
+    assert dispatcher.last_failure_channel_id == 789
+    assert dispatcher.last_failure_at is not None
+    assert dispatcher.failed == 1

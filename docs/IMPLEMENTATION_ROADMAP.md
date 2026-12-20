@@ -409,3 +409,14 @@ The supervisor does not replay the notification that was active when an unexpect
 - [x] Add regression coverage for a hung send, queue continuation and health reporting.
 
 A timeout cancels the local request coroutine but cannot prove whether Discord processed the request. The persistent audit record remains authoritative; operators should inspect the destination before manually resending an uncertain notification.
+
+
+### Phase 6 — Part 29: Audit delivery failure diagnostics
+
+- [x] Capture the latest final notification failure category, destination channel ID and UTC timestamp.
+- [x] Classify permission, missing-destination, timeout, HTTP and unexpected failures without storing exception text or message content.
+- [x] Expose the same latest-failure diagnostic through the shared health snapshot and status output used by prefix and slash commands.
+- [x] Preserve existing failure counters, retry policy, queue behavior and RBAC.
+- [x] Add dispatcher and health snapshot/status regression tests.
+
+The diagnostic is process-local and reports only the latest final failure. It intentionally excludes raw exception text and notification content; the cumulative failure counter remains the health signal.

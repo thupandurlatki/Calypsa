@@ -676,3 +676,35 @@ def test_audit_queue_capacity_warning_uses_configured_capacity():
         "audit_queue_dropped": 0,
     })
     assert any("80/100 pending; 80.0%" in item for item in warnings)
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_exposes_latest_audit_delivery_failure() -> None:
+    from types import SimpleNamespace
+    from calypsa.health import collect_health_snapshot, health_summary
+
+    dispatcher = SimpleNamespace(
+        pending=0, capacity=500, enqueued=1, peak_pending=1, delivered=0,
+        failed=1, dropped=0, retry_attempts=0, retry_exhausted=0,
+        worker_restarts=0, delivery_timeouts=0, last_failure_category="forbidden",
+        last_failure_channel_id=789, last_failure_at="2026-12-20T12:00:00+00:00",
+        shutdown_drain_timeouts=0, shutdown_abandoned_pending=0,
+        shutdown_interrupted_in_flight=0, oldest_pending_age_seconds=0,
+        in_flight=0, in_flight_age_seconds=0, queue_wait_metrics=(0, "n/a", "n/a"),
+        delivery_duration_metrics=(0, "n/a", "n/a"),
+    )
+    bot = SimpleNamespace(
+        _audit_notification_dispatcher=dispatcher, _audit_notification_task=None,
+        _scheduled_worker_task=None, database=None, guilds=[], latency=0.02,
+        uptime_started_at=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_last_failure_category"] == "forbidden"
+    assert snapshot["audit_last_failure_channel_id"] == 789
+    assert snapshot["audit_last_failure_at"] == "2026-12-20T12:00:00+00:00"
+    _, details = health_summary({
+        "latency_ms": 20, "guild_count": 0, "uptime_seconds": 0,
+        "database": "not configured", "scheduler": "not configured", **snapshot,
+    })
+    assert "last failure forbidden" in details
+    assert "channel 789" in details

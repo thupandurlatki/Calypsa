@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from datetime import datetime, timezone
 from collections import deque
 
 import discord
@@ -43,6 +44,9 @@ class AuditNotificationDispatcher:
         self.retry_max_seconds = 10.0
         self.delivery_timeout_seconds = 30.0
         self.delivery_timeouts = 0
+        self.last_failure_category: str | None = None
+        self.last_failure_channel_id: int | None = None
+        self.last_failure_at: str | None = None
         self.worker_restarts = 0
 
     @property
@@ -86,6 +90,12 @@ class AuditNotificationDispatcher:
     def delivery_duration_metrics(self) -> tuple[int, float | str, float | str]:
         """Return recent delivery-duration sample count, average and maximum in milliseconds."""
         return self._latency_metrics(self._delivery_duration_samples)
+
+    def _record_failure(self, channel: discord.TextChannel, category: str) -> None:
+        """Keep the latest bounded, non-sensitive delivery failure diagnostic."""
+        self.last_failure_category = category[:50]
+        self.last_failure_channel_id = int(channel.id)
+        self.last_failure_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     def enqueue(self, channel: discord.TextChannel, embed: discord.Embed) -> bool:
         try:
@@ -157,6 +167,7 @@ class AuditNotificationDispatcher:
                         self.delivered += 1
                         break
                     except asyncio.TimeoutError:
+                        self._record_failure(channel, "timeout")
                         self.delivery_timeouts += 1
                         self.failed += 1
                         log.warning(
@@ -164,14 +175,24 @@ class AuditNotificationDispatcher:
                             channel.id, self.delivery_timeout_seconds,
                         )
                         break
-                    except (discord.Forbidden, discord.NotFound):
+                    except discord.Forbidden:
+                        self._record_failure(channel, "forbidden")
                         self.failed += 1
                         log.warning("Audit notification delivery was rejected for channel %s.", channel.id)
+                        break
+                    except discord.NotFound:
+                        self._record_failure(channel, "not_found")
+                        self.failed += 1
+                        log.warning("Audit notification destination was not found for channel %s.", channel.id)
                         break
                     except discord.HTTPException as exc:
                         status = int(getattr(exc, "status", 0) or 0)
                         retryable = status == 429 or status >= 500
                         if not retryable or attempt >= self.max_delivery_attempts:
+                            self._record_failure(
+                                channel,
+                                f"http_{status}_retry_exhausted" if retryable else f"http_{status or 'unknown'}",
+                            )
                             self.failed += 1
                             if retryable and attempt >= self.max_delivery_attempts:
                                 self.retry_exhausted += 1
@@ -193,6 +214,7 @@ class AuditNotificationDispatcher:
                         )
                         await asyncio.sleep(delay)
                     except Exception:
+                        self._record_failure(channel, "unexpected_error")
                         self.failed += 1
                         log.exception("Unexpected audit notification delivery failure for channel %s.", channel.id)
                         break

@@ -201,6 +201,9 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_queue_retry_exhausted = max(0, int(getattr(audit_dispatcher, "retry_exhausted", 0))) if audit_dispatcher is not None else "n/a"
     audit_worker_restarts = max(0, int(getattr(audit_dispatcher, "worker_restarts", 0))) if audit_dispatcher is not None else "n/a"
     audit_delivery_timeouts = max(0, int(getattr(audit_dispatcher, "delivery_timeouts", 0))) if audit_dispatcher is not None else "n/a"
+    audit_last_failure_category = getattr(audit_dispatcher, "last_failure_category", None) if audit_dispatcher is not None else None
+    audit_last_failure_channel_id = getattr(audit_dispatcher, "last_failure_channel_id", None) if audit_dispatcher is not None else None
+    audit_last_failure_at = getattr(audit_dispatcher, "last_failure_at", None) if audit_dispatcher is not None else None
     audit_shutdown_drain_timeouts = max(0, int(getattr(audit_dispatcher, "shutdown_drain_timeouts", 0))) if audit_dispatcher is not None else "n/a"
     audit_shutdown_abandoned_pending = max(0, int(getattr(audit_dispatcher, "shutdown_abandoned_pending", 0))) if audit_dispatcher is not None else "n/a"
     audit_shutdown_interrupted_in_flight = max(0, int(getattr(audit_dispatcher, "shutdown_interrupted_in_flight", 0))) if audit_dispatcher is not None else "n/a"
@@ -264,6 +267,9 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_queue_retry_exhausted": audit_queue_retry_exhausted,
         "audit_worker_restarts": audit_worker_restarts,
         "audit_delivery_timeouts": audit_delivery_timeouts,
+        "audit_last_failure_category": audit_last_failure_category or "n/a",
+        "audit_last_failure_channel_id": audit_last_failure_channel_id if audit_last_failure_channel_id is not None else "n/a",
+        "audit_last_failure_at": audit_last_failure_at or "n/a",
         "audit_shutdown_drain_timeouts": audit_shutdown_drain_timeouts,
         "audit_shutdown_abandoned_pending": audit_shutdown_abandoned_pending,
         "audit_shutdown_interrupted_in_flight": audit_shutdown_interrupted_in_flight,
