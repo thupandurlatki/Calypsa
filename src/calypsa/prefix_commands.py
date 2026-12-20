@@ -585,18 +585,28 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply("Missing Calypsa permission: channels.lockdown / channels.lock.", mention_author=False)
                 return
         await ctx.reply(f"Full-server lockdown confirmed for all {len(channels)} channels (all channel types). Processing…", mention_author=False)
-        results = []
+        locked_count = 0
+        failures = []
         for channel in channels:
             try:
                 async with database.session() as session:
                     await ChannelManagementService(session).lock(channel, actor)
-                results.append(f"Locked · {channel.mention}")
+                locked_count += 1
             except ChannelManagementError as exc:
-                results.append(f"Skipped · {channel.mention} · {exc}")
+                failures.append(f"{channel.name}: {exc}")
             except Exception:
                 log.exception("Prefix lockdown failed for channel %s", channel.id)
-                results.append(f"Error · {channel.mention}")
-        await ctx.send("**Lockdown results**\n" + "\n".join(results))
+                failures.append(f"{channel.name}: unexpected internal error")
+        summary = (
+            f"**Full-server lockdown finished**\\n"
+            f"Locked: {locked_count}/{len(channels)}\\n"
+            f"Failed/skipped: {len(failures)}"
+        )
+        if failures:
+            summary += "\\n" + "\\n".join(failures[:10])
+            if len(failures) > 10:
+                summary += f"\\n…and {len(failures) - 10} more."
+        await ctx.send(summary)
 
     # RBAC role commands use Calypsa's internal roles, not Discord roles.
     @commands.group(name="role", invoke_without_command=True)
