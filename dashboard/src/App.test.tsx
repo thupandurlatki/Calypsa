@@ -826,3 +826,41 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByRole("button", { name: "Clear filters" })).toHaveAttribute("type", "button");
     expect(screen.getByRole("button", { name: "Refresh audit history" })).toHaveAttribute("type", "button");
   });
+
+
+  it("preserves target-ID validation while unrelated audit filters are edited", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText("Filter by target ID"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Target ID must be a valid Discord snowflake.");
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Target ID must be a valid Discord snowflake.");
+    expect(screen.getByLabelText("Filter by target ID")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Filter by target ID")).toHaveAttribute("aria-describedby", "audit-filter-error");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("preserves date-range validation while unrelated audit filters are edited", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText("Filter from date"), { target: { value: "2026-12-21T12:00" } });
+    fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T12:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The audit date range is invalid.");
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("The audit date range is invalid.");
+    expect(screen.getByLabelText("Filter from date")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Filter to date")).toHaveAttribute("aria-describedby", "audit-filter-error");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
