@@ -517,6 +517,25 @@ class AutoModActionPolicy(Base):
     updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
+class GuildStructureSnapshot(Base):
+    """Metadata-only snapshot of a deleted Discord role or channel."""
+    __tablename__ = "guild_structure_snapshots"
+    __table_args__ = (
+        Index("ix_structure_snapshots_guild_type_created", "guild_id", "structure_type", "created_at"),
+        Index("ix_structure_snapshots_guild_structure", "guild_id", "structure_type", "structure_id"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    structure_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    structure_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    actor_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="available", server_default="available")
+    recovered_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    recovered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+
+
 class GuildBackup(Base):
     """Immutable, checksummed configuration snapshot for one guild."""
     __tablename__ = "guild_backups"
