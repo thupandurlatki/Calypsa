@@ -1349,3 +1349,24 @@ describe("Calypsa dashboard", () => {
     const updateCall = fetchMock.mock.calls.find(call => call[1]?.method === "PATCH" && String(call[0]).includes("/automod/rules/8"));
     expect(JSON.parse(String(updateCall?.[1]?.body))).toEqual({ enabled: false });
   });
+
+
+  it("filters AutoMod rules by accent-insensitive text and rule type", async () => {
+    const rules = [
+      { id: 1, rule_type: "keyword", value: "café spam", enabled: true },
+      { id: 2, rule_type: "domain", value: "bad.example", enabled: true }
+    ];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({ automod_rules: rules }))));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("café spam")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search AutoMod rules"), { target: { value: "cafe" } });
+    expect(screen.getByText("café spam")).toBeInTheDocument();
+    expect(screen.queryByText("bad.example")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search AutoMod rules"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Filter AutoMod rules by type"), { target: { value: "domain" } });
+    expect(screen.getByText("bad.example")).toBeInTheDocument();
+    expect(screen.queryByText("café spam")).not.toBeInTheDocument();
+  });

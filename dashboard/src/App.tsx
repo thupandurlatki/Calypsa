@@ -124,6 +124,8 @@ export default function App() {
   const [automodRules, setAutomodRules] = useState<DashboardAutoModRule[]>([]);
   const [automodRuleType, setAutomodRuleType] = useState<DashboardAutoModRule["rule_type"]>("keyword");
   const [automodRuleValue, setAutomodRuleValue] = useState("");
+  const [automodRuleSearch, setAutomodRuleSearch] = useState("");
+  const [automodRuleFilter, setAutomodRuleFilter] = useState<"all" | DashboardAutoModRule["rule_type"]>("all");
   const [automodRulesBusy, setAutomodRulesBusy] = useState(false);
   const [automodRulesError, setAutomodRulesError] = useState("");
   const [rbacBusy, setRbacBusy] = useState(false);
@@ -269,6 +271,8 @@ export default function App() {
       setAutomodError("");
       setAutomodRulesError("");
       setAutomodRuleValue("");
+      setAutomodRuleSearch("");
+      setAutomodRuleFilter("all");
       setAutomodRules(workspace.can_manage_automod && Array.isArray(workspace.automod_rules) ? workspace.automod_rules : []);
       setRbacError("");
       setNewRoleName("");
@@ -843,6 +847,11 @@ export default function App() {
     guild.id.includes(normalizedGuildSearch)
   );
 
+  const filteredAutoModRules = automodRules.filter(rule =>
+    (automodRuleFilter === "all" || rule.rule_type === automodRuleFilter) &&
+    normalizeGuildSearch(rule.value).includes(normalizeGuildSearch(automodRuleSearch))
+  );
+
   return (
     <main className="shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -1235,15 +1244,23 @@ export default function App() {
                               onChange={event => setAutomodRuleValue(event.target.value)} /></label>
                           <button type="submit" className="secondary-button" disabled={automodRulesBusy || !automodRuleValue.trim()}>{automodRulesBusy ? "Working…" : "Add rule"}</button>
                         </form>
-                        {automodRules.length ? <ul className="automod-rule-list" aria-label="Configured AutoMod rules">
-                          {automodRules.map(rule => <li key={rule.id}><span className="automod-rule-kind">{rule.rule_type === "keyword" ? "KEYWORD" : "DOMAIN"}</span>
+                        <div className="automod-rule-filters" aria-label="AutoMod rule filters">
+                          <label><span>Search rules</span><input type="search" aria-label="Search AutoMod rules" value={automodRuleSearch}
+                            onChange={event => setAutomodRuleSearch(event.target.value)} placeholder="Search keywords or domains" /></label>
+                          <label><span>Rule type</span><select aria-label="Filter AutoMod rules by type" value={automodRuleFilter}
+                            onChange={event => setAutomodRuleFilter(event.target.value as "all" | DashboardAutoModRule["rule_type"])}>
+                            <option value="all">All types</option><option value="keyword">Keywords</option><option value="domain">Domains</option>
+                          </select></label>
+                        </div>
+                        {filteredAutoModRules.length ? <ul className="automod-rule-list" aria-label="Configured AutoMod rules">
+                          {filteredAutoModRules.map(rule => <li key={rule.id}><span className="automod-rule-kind">{rule.rule_type === "keyword" ? "KEYWORD" : "DOMAIN"}</span>
                             <code>{rule.value}</code>
                             <button type="button" className="rule-toggle-button" disabled={automodRulesBusy}
                               aria-pressed={rule.enabled} aria-label={(rule.enabled ? "Disable" : "Enable") + " AutoMod rule " + rule.value}
                               onClick={() => void setAutoModRuleEnabled(rule, !rule.enabled)}>{rule.enabled ? "Enabled" : "Disabled"}</button>
                             <button type="button" className="danger-button" disabled={automodRulesBusy}
                               aria-label={"Delete AutoMod rule " + rule.value} onClick={() => void deleteAutoModRule(rule)}>Delete</button></li>)}
-                        </ul> : <p className="empty-state" role="status">No blocked keywords or domains have been configured.</p>}
+                        </ul> : <p className="empty-state" role="status">{automodRules.length ? "No AutoMod rules match the current filters." : "No blocked keywords or domains have been configured."}</p>}
                         {automodRulesError && <p className="error" role="alert">{automodRulesError}</p>}
                       </div>
 

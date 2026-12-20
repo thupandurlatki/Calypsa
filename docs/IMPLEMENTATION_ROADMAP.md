@@ -1705,3 +1705,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Audit actual enabled-state changes and suppress no-op audit events.
 - [x] Add accessible pressed-state controls and update UI only after server confirmation.
 - [x] Test strict boolean validation, missing rules, no-op updates and audit event contents.
+
+
+## Phase 14 — Dashboard (Part 185): Search and filter AutoMod rules
+
+- [x] Add a keyboard-accessible search field and type filter for configured rules.
+- [x] Reuse accent-insensitive, case-insensitive normalization from server search.
+- [x] Distinguish an empty ruleset from a search/filter result with no matches.
+- [x] Reset filters when switching guild workspaces and test both search and type filtering.
