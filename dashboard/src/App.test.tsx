@@ -467,3 +467,33 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Target ID must be a valid Discord snowflake.");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+
+  it("refreshes the first audit page while preserving active filters", async () => {
+    const initialEvent = {
+      id: 92, event_type: "member_banned", actor_id: "123", target_id: "456",
+      details: {}, created_at: "2026-12-20T12:00:00Z"
+    };
+    const refreshedEvent = {
+      id: 95, event_type: "member_banned", actor_id: "123", target_id: "456",
+      details: {}, created_at: "2026-12-20T12:05:00Z"
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({ audit: { events: [initialEvent], next_cursor: 91 } })))
+      .mockResolvedValueOnce(jsonResponse({ events: [refreshedEvent], next_cursor: 94 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
+    fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh audit history" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenNthCalledWith(4,
+      "/api/v1/guilds/10/audit?limit=10&event_type=member_banned&actor_id=123",
+      { credentials: "same-origin" }
+    ));
+    expect(await screen.findByText("Actor 123 · Target 456")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load more" })).toBeInTheDocument();
+  });
