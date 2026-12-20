@@ -63,6 +63,13 @@ class FakeDatabase:
                     if isinstance(limit_value, int):
                         rows = rows[:limit_value]
                     return Result(rows)
+                entity_name = getattr(entity, "__name__", "")
+                if entity_name == "GuildRole":
+                    return Result(list(self.roles))
+                if entity_name == "RolePermission":
+                    return Result(list(self.role_permissions))
+                if entity_name == "MemberRoleAssignment":
+                    return Result(list(self.assignments))
                 return Result([])
 
             def add(_self, item: object) -> None:
@@ -686,6 +693,7 @@ async def test_dashboard_guild_overview_revalidates_manage_access_and_returns_sa
             "can_manage_settings": False,
             "can_view_audit": False,
             "can_manage_automod": False,
+            "can_manage_rbac": False,
         }
         assert denied.status_code == 404
         assert denied.json()["detail"] == "Server not found."
