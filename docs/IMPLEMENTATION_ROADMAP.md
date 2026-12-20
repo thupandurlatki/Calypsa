@@ -952,3 +952,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Hide guilds the user cannot manage with a non-enumerating not-found response.
 - [ ] Handle unavailable database state without exposing internal details.
 - [ ] Add regression coverage for authorized, unauthorized and configured guild states.
+
+
+## Phase 14 — Dashboard (Part 89): Selected server overview
+
+- [ ] Load a selected server's configuration state through a fresh permission-checked API request.
+- [ ] Display whether Calypsa configuration is initialized and enabled without exposing internal database details.
+- [ ] Handle lost permissions, unavailable storage and transient API failures with safe user-facing messages.
+- [ ] Add frontend tests for server overview display and failed detail loading.
