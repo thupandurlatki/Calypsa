@@ -16,6 +16,7 @@ from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from pydantic import ConfigDict, Field, StrictInt
 from pydantic import BaseModel, StrictBool
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import select
@@ -25,7 +26,7 @@ from starlette.responses import RedirectResponse
 from calypsa.config import _database_url
 from calypsa.database import Database
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
-from calypsa.models import AuditLogEntry, GuildSettings
+from calypsa.models import AuditLogEntry, GuildSecuritySettings, GuildSettings
 from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
@@ -42,6 +43,19 @@ DISCORD_GUILDS_URL = "https://discord.com/api/users/@me/guilds"
 
 class GuildSettingsUpdate(BaseModel):
     enabled: StrictBool
+
+
+class SecuritySettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    raid_enabled: StrictBool
+    raid_join_threshold: StrictInt = Field(ge=2, le=50)
+    raid_window_seconds: StrictInt = Field(ge=5, le=120)
+    anti_nuke_enabled: StrictBool
+    nuke_action_threshold: StrictInt = Field(ge=2, le=20)
+    nuke_window_seconds: StrictInt = Field(ge=5, le=120)
+    honeypot_channel_id: StrictInt | None = Field(default=None, ge=1, le=9_223_372_036_854_775_807)
+    alert_channel_id: StrictInt | None = Field(default=None, ge=1, le=9_223_372_036_854_775_807)
 
 
 _SENSITIVE_AUDIT_KEY_FRAGMENTS = (
@@ -494,6 +508,96 @@ def create_app(
             },
             "can_manage_settings": can_manage_settings,
             "can_view_audit": can_view_audit,
+        }
+
+    @app.get("/api/v1/guilds/{guild_id}/security", tags=["dashboard"])
+    async def get_guild_security_settings(guild_id: int, request: Request) -> dict[str, object]:
+        overview = await guild_overview(guild_id, request)
+        if overview.get("can_manage_settings") is not True:
+            raise HTTPException(status_code=403, detail="Missing the security.manage permission in Calypsa.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                settings = await session.get(GuildSecuritySettings, guild_id)
+                values = {
+                    "raid_enabled": bool(settings.raid_enabled) if settings is not None else False,
+                    "raid_join_threshold": int(settings.raid_join_threshold) if settings is not None else 8,
+                    "raid_window_seconds": int(settings.raid_window_seconds) if settings is not None else 10,
+                    "anti_nuke_enabled": bool(settings.anti_nuke_enabled) if settings is not None else False,
+                    "nuke_action_threshold": int(settings.nuke_action_threshold) if settings is not None else 3,
+                    "nuke_window_seconds": int(settings.nuke_window_seconds) if settings is not None else 10,
+                    "honeypot_channel_id": str(settings.honeypot_channel_id) if settings is not None and settings.honeypot_channel_id is not None else None,
+                    "alert_channel_id": str(settings.alert_channel_id) if settings is not None and settings.alert_channel_id is not None else None,
+                }
+        except SQLAlchemyError:
+            log.exception("Dashboard security settings lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard security settings are unavailable.") from None
+        return {"guild_id": str(guild_id), "settings": values}
+
+    @app.patch("/api/v1/guilds/{guild_id}/security", tags=["dashboard"])
+    async def update_guild_security_settings(
+        guild_id: int, payload: SecuritySettingsUpdate, request: Request,
+    ) -> dict[str, object]:
+        overview = await guild_overview(guild_id, request)
+        if overview.get("can_manage_settings") is not True:
+            raise HTTPException(status_code=403, detail="Missing the security.manage permission in Calypsa.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard security settings identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        values = payload.model_dump()
+        try:
+            async with db.session() as session:
+                settings = await session.get(GuildSecuritySettings, guild_id)
+                previous = {
+                    "raid_enabled": bool(settings.raid_enabled) if settings is not None else False,
+                    "raid_join_threshold": int(settings.raid_join_threshold) if settings is not None else 8,
+                    "raid_window_seconds": int(settings.raid_window_seconds) if settings is not None else 10,
+                    "anti_nuke_enabled": bool(settings.anti_nuke_enabled) if settings is not None else False,
+                    "nuke_action_threshold": int(settings.nuke_action_threshold) if settings is not None else 3,
+                    "nuke_window_seconds": int(settings.nuke_window_seconds) if settings is not None else 10,
+                    "honeypot_channel_id": settings.honeypot_channel_id if settings is not None else None,
+                    "alert_channel_id": settings.alert_channel_id if settings is not None else None,
+                }
+                changes = {
+                    key: {"from": previous[key], "to": value}
+                    for key, value in values.items()
+                    if previous[key] != value
+                }
+                if changes:
+                    if settings is None:
+                        settings = GuildSecuritySettings(guild_id=guild_id, **values, updated_by=int(identity.user_id))
+                        session.add(settings)
+                    else:
+                        for key, value in values.items():
+                            setattr(settings, key, value)
+                        settings.updated_by = int(identity.user_id)
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id,
+                        event_type="dashboard_security_settings_changed",
+                        actor_id=int(identity.user_id),
+                        details={"changes": changes},
+                    ))
+                    await session.commit()
+        except SQLAlchemyError:
+            log.exception("Dashboard security settings update failed.")
+            raise HTTPException(status_code=503, detail="Dashboard security settings could not be saved.") from None
+        return {
+            "guild_id": str(guild_id),
+            "settings": values,
+            "changed": bool(changes),
         }
 
     @app.get("/api/v1/guilds/{guild_id}/audit", tags=["dashboard"])
