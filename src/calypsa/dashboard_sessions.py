@@ -141,6 +141,33 @@ class DashboardSessionStore:
             await session.commit()
             return identity
 
+    async def update_tokens(
+        self,
+        session_id: str,
+        *,
+        access_token: str,
+        refresh_token: str,
+        expires_in: int,
+        now: datetime | None = None,
+    ) -> bool:
+        if not access_token or not refresh_token or isinstance(expires_in, bool) or not 1 <= expires_in <= 31_536_000:
+            raise DashboardSessionError("Refreshed Discord credentials are invalid.")
+        current = now or datetime.now(UTC)
+        async with self.sessions() as session:
+            row = await session.scalar(select(DashboardSession).where(
+                DashboardSession.session_id_hash == self._session_hash(session_id),
+                DashboardSession.revoked_at.is_(None),
+                DashboardSession.expires_at > current,
+            ).with_for_update())
+            if row is None:
+                return False
+            row.access_token_ciphertext = self._encrypt(access_token)
+            row.refresh_token_ciphertext = self._encrypt(refresh_token)
+            row.access_token_expires_at = current + timedelta(seconds=expires_in)
+            row.last_seen_at = current
+            await session.commit()
+            return True
+
     async def revoke(self, session_id: str, *, now: datetime | None = None) -> bool:
         current = now or datetime.now(UTC)
         async with self.sessions() as session:
