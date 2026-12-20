@@ -6,7 +6,7 @@ import hashlib
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, GuildStructureRecoveryRequest, GuildStructureSnapshot
@@ -14,6 +14,7 @@ from calypsa.backups import payload_checksum, preview_state_fingerprint
 
 
 SUPPORTED_CHANNEL_TYPES = frozenset({"text", "voice", "category"})
+MAX_STRUCTURE_SNAPSHOTS_PER_GUILD = 500
 
 
 def serialize_deleted_channel(channel: discord.abc.GuildChannel) -> dict[str, object] | None:
@@ -76,6 +77,26 @@ class StructureSnapshotService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    async def _prune_snapshots(self, guild_id: int) -> int:
+        """Bound stored snapshots per guild without pruning active recoveries."""
+        stale_ids = await self.session.scalars(
+            select(GuildStructureSnapshot.id).where(
+                GuildStructureSnapshot.guild_id == guild_id,
+                GuildStructureSnapshot.status != "recovering",
+            ).order_by(
+                GuildStructureSnapshot.created_at.desc(),
+                GuildStructureSnapshot.id.desc(),
+            ).offset(MAX_STRUCTURE_SNAPSHOTS_PER_GUILD)
+        )
+        ids = list(stale_ids.all())
+        if ids:
+            await self.session.execute(delete(GuildStructureSnapshot).where(
+                GuildStructureSnapshot.guild_id == guild_id,
+                GuildStructureSnapshot.id.in_(ids),
+                GuildStructureSnapshot.status != "recovering",
+            ))
+        return len(ids)
+
     async def capture_channel_delete(
         self, channel: discord.abc.GuildChannel, actor_id: int | None = None,
     ) -> GuildStructureSnapshot | None:
@@ -88,6 +109,7 @@ class StructureSnapshotService:
         )
         self.session.add(snapshot)
         await self.session.flush()
+        await self._prune_snapshots(channel.guild.id)
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="structure_snapshot_captured",
             actor_id=actor_id, target_id=channel.id, channel_id=channel.id,
@@ -109,6 +131,7 @@ class StructureSnapshotService:
         )
         self.session.add(snapshot)
         await self.session.flush()
+        await self._prune_snapshots(role.guild.id)
         self.session.add(AuditLogEntry(
             guild_id=role.guild.id, event_type="structure_snapshot_captured",
             actor_id=actor_id, target_id=role.id,
