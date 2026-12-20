@@ -149,8 +149,13 @@ async def test_failed_job_retry_rejects_non_failed_and_unknown_delivery_jobs(ses
     now = datetime.now(UTC)
     async with sessions() as session:
         service = SchedulerService(session)
-        queued = await service.enqueue(guild_id=100, job_type="send_message", payload={}, run_at=now)
+        queued = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={}, run_at=now, max_attempts=1,
+        )
         unknown = await service.enqueue(guild_id=100, job_type="send_message", payload={}, run_at=now)
+        still_queued = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={}, run_at=now + timedelta(hours=1),
+        )
         await session.commit()
         async with session.begin():
             claimed = await service.claim_due(now=now)
@@ -164,6 +169,10 @@ async def test_failed_job_retry_rejects_non_failed_and_unknown_delivery_jobs(ses
                     await service.fail(job_id=item.id, lease_token=item.lease_token, error="failed", now=now)
             assert await service.retry_failed(
                 guild_id=100, job_id=unknown.id, actor_id=9,
+                confirmation="I_CONFIRM_SAFE_RETRY", now=now,
+            ) is False
+            assert await service.retry_failed(
+                guild_id=100, job_id=still_queued.id, actor_id=9,
                 confirmation="I_CONFIRM_SAFE_RETRY", now=now,
             ) is False
         assert queued.status == "failed"
