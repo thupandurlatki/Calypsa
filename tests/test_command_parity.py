@@ -238,5 +238,17 @@ def test_lockdown_slow_and_disable_bypass_confirmation_prompt():
     confirmation_guard = handler.index('if confirmation.upper() != "CONFIRM":')
     assert slow_branch < confirmation_guard
     assert disable_branch < confirmation_guard
-    assert "To confirm a full-server lockdown" in handler[confirmation_guard:]
-    assert "To confirm a full-server lockdown" not in handler[:confirmation_guard]
+    assert "To confirm a full-server lockdown" not in handler
+    assert 'if mode not in {"full", "confirm"}:' in handler
+    assert "Full-server lockdown successful." in handler
+
+
+def test_full_lockdown_commands_execute_without_confirmation_ui():
+    from pathlib import Path
+
+    prefix = Path("src/calypsa/prefix_commands.py").read_text()
+    bot = Path("src/calypsa/bot.py").read_text()
+    assert "To confirm a full-server lockdown" not in prefix
+    assert "ChannelLockdownConfirmView(client, interaction.guild, actor, channels)" not in bot
+    assert "Full-server lockdown successful." in prefix
+    assert "Full-server lockdown successful." in bot
