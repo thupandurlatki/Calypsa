@@ -416,3 +416,23 @@ describe("Calypsa dashboard", () => {
       credentials: "same-origin"
     });
   });
+
+
+  it("rejects reversed audit date ranges before issuing a request", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText("Filter from date"), {
+      target: { value: "2026-12-21T12:00" }
+    });
+    fireEvent.change(screen.getByLabelText("Filter to date"), {
+      target: { value: "2026-12-20T12:00" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The audit date range is invalid.");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });

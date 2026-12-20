@@ -1181,7 +1181,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 116): Audit target filtering
 
-- [ ] Add a bounded Discord target snowflake filter to the guild-scoped audit API.
-- [ ] Apply the target filter consistently to JSON pages and CSV exports.
-- [ ] Add a target ID input and preserve it through pagination, date filters, export and clear actions.
-- [ ] Validate positive signed-64-bit snowflakes and add API/frontend regression coverage.
+- [x] Add a bounded Discord target snowflake filter to the guild-scoped audit API.
+- [x] Apply the target filter consistently to JSON pages and CSV exports.
+- [x] Add a target ID input and preserve it through pagination, date filters, export and clear actions.
+- [x] Validate positive signed-64-bit snowflakes and add API/frontend regression coverage.
+
+## Phase 14 — Dashboard (Part 117): Audit filter range validation
+
+- [ ] Show a clear accessible validation error for reversed date/time ranges.
+- [ ] Prevent invalid date ranges from triggering audit API requests.
+- [ ] Add frontend regression coverage for the invalid-range path.
