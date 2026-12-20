@@ -86,6 +86,7 @@ export default function App() {
     setSelectedGuildId(guildId);
     setSelectedOverview(null);
     setOverviewLoading(true);
+    setSettingsBusy(false);
     setAuditLoading(false);
     setAuditCursor(null);
     setError("");
@@ -201,6 +202,9 @@ export default function App() {
 
   async function logout() {
     selectionRequestId.current += 1;
+    setSettingsBusy(false);
+    setAuditLoading(false);
+    setOverviewLoading(false);
     setBusy(true);
     setError("");
     try {
