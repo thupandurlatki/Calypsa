@@ -32,6 +32,7 @@ Routes:
 - `GET /auth/discord/callback` — validates state, exchanges the code server-side and creates the opaque database-backed session.
 - `GET /api/v1/me` — returns the authenticated Discord user identity without decrypting OAuth tokens.
 - `GET /api/v1/guilds` — returns only servers the user owns or where they have Manage Server/Administrator permissions; refreshes expiring OAuth credentials server-side.
+- `GET /api/v1/guilds/{guild_id}` — revalidates the user's current access with Discord and returns only safe configuration flags; unauthorized servers return the same not-found response.
 - `POST /auth/logout` — revokes the server-side session and clears the cookie.
 
 No privileged guild-management routes or permissive CORS are enabled yet. Add bot-membership checks and per-guild Calypsa RBAC before exposing administrative data. Deploy the API as a separate Railway service with its own start command; do not replace the Discord bot service's process command.
