@@ -536,6 +536,28 @@ class GuildStructureSnapshot(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
 
 
+class GuildStructureRecoveryRequest(Base):
+    """Short-lived, actor-bound, single-use authorization for structure recovery."""
+    __tablename__ = "guild_structure_recovery_requests"
+    __table_args__ = (
+        UniqueConstraint("request_id", name="uq_structure_recovery_request_id"),
+        Index("ix_structure_recovery_guild_actor_expiry", "guild_id", "actor_id", "expires_at"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    snapshot_id: Mapped[int] = mapped_column(
+        ForeignKey("guild_structure_snapshots.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    actor_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    snapshot_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    preview_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class GuildBackup(Base):
     """Immutable, checksummed configuration snapshot for one guild."""
     __tablename__ = "guild_backups"
