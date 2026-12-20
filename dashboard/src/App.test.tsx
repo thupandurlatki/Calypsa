@@ -1000,3 +1000,32 @@ describe("Calypsa dashboard", () => {
     expect(correctionField).not.toHaveAttribute("aria-describedby", "audit-filter-error");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+
+  it.each([
+    ["actor", "Filter by actor ID", "not-a-number", "Filter from date", "2026-12-19T12:00", "Actor ID must be a valid Discord snowflake."],
+    ["target", "Filter by target ID", "0", "Filter from date", "2026-12-19T12:00", "Target ID must be a valid Discord snowflake."],
+    ["date", "Filter from date", "2026-12-21T12:00", "Filter by actor ID", "123", "The audit date range is invalid."]
+  ])("does not steal focus from an edited draft while %s validation remains active", async (_kind, invalidLabel, invalidValue, editedLabel, editedValue, message) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ events: [], next_cursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    await screen.findByLabelText("Filter by actor ID");
+    if (invalidLabel === "Filter from date") {
+      fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T12:00" } });
+    }
+    fireEvent.change(screen.getByLabelText(invalidLabel), { target: { value: invalidValue } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+
+    const editedField = screen.getByLabelText(editedLabel);
+    fireEvent.change(editedField, { target: { value: editedValue } });
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(editedField).toHaveFocus();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
