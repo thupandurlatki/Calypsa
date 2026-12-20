@@ -1965,6 +1965,41 @@ async def audit_recent_command(
     await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 
+@audit_group.command(name="case", description="View audit events linked to one moderation case.")
+@app_commands.guild_only()
+@app_commands.describe(case_number="Guild-scoped moderation case number", limit="Number of linked events to show (1–25)")
+async def audit_case_command(
+    interaction: discord.Interaction,
+    case_number: app_commands.Range[int, 1, 2147483647],
+    limit: app_commands.Range[int, 1, 25] = 15,
+) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.view")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
+            return
+        entries = await AuditLogService(session).recent_for_case(interaction.guild.id, case_number, limit)
+    if not entries:
+        await interaction.followup.send(
+            f"No audit events are linked to moderation case #{case_number} in this server.",
+            ephemeral=True,
+        )
+        return
+    lines = [f"**Audit events for moderation case #{case_number}**"]
+    for entry in entries:
+        actor = f"<@{entry.actor_id}>" if entry.actor_id else "Unknown/system"
+        target = f" · target <@{entry.target_id}>" if entry.target_id else ""
+        channel = f" · channel <#{entry.channel_id}>" if entry.channel_id else ""
+        stamp = discord.utils.format_dt(entry.created_at, style="R") if entry.created_at else "unknown time"
+        lines.append(f"**#{entry.id} {entry.event_type}** · {actor}{target}{channel} · {stamp}")
+    await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
+
+
 @audit_group.command(name="failed", description="List failed audit notifications eligible for manual recovery.")
 @app_commands.guild_only()
 @app_commands.describe(limit="Number of failed notifications to show (1–25)")
