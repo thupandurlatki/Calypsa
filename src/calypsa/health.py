@@ -1,6 +1,7 @@
 """Read-only operational health snapshots for Calypsa."""
 from __future__ import annotations
 
+import asyncio
 import os
 import threading
 import time
@@ -43,6 +44,14 @@ def process_open_fd_count(fd_path: str = "/proc/self/fd") -> int | str:
     try:
         return len(tuple(Path(fd_path).iterdir()))
     except OSError:
+        return "n/a"
+
+
+def active_asyncio_task_count() -> int | str:
+    """Return the number of unfinished tasks in the current event loop."""
+    try:
+        return len(asyncio.all_tasks())
+    except RuntimeError:
         return "n/a"
 
 
@@ -96,6 +105,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "process_cpu_seconds": process_cpu_time_seconds(),
         "open_file_descriptors": process_open_fd_count(),
         "active_threads": threading.active_count(),
+        "active_asyncio_tasks": active_asyncio_task_count(),
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
@@ -134,6 +144,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Process CPU time: {snapshot.get('process_cpu_seconds', 'n/a')} s\n"
         f"Open file descriptors: {snapshot.get('open_file_descriptors', 'n/a')}\n"
         f"Active threads: {snapshot.get('active_threads', 'n/a')}\n"
+        f"Active asyncio tasks: {snapshot.get('active_asyncio_tasks', 'n/a')}\n"
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
