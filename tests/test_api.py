@@ -985,6 +985,7 @@ async def test_dashboard_security_settings_are_rbac_protected_validated_and_audi
             await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
             defaults = await client.get("/api/v1/guilds/777/security")
             updated = await client.patch("/api/v1/guilds/777/security", json=payload)
+            noop = await client.patch("/api/v1/guilds/777/security", json=payload)
             invalid = await client.patch(
                 "/api/v1/guilds/777/security",
                 json={**payload, "raid_join_threshold": 1},
@@ -998,6 +999,8 @@ async def test_dashboard_security_settings_are_rbac_protected_validated_and_audi
         assert updated.status_code == 200
         assert updated.json()["settings"] == payload
         assert updated.json()["changed"] is True
+        assert noop.status_code == 200
+        assert noop.json()["changed"] is False
         assert invalid.status_code == 422
         assert invalid_channel.status_code == 422
         assert databases[0].security_settings[777].updated_by == 123456789
