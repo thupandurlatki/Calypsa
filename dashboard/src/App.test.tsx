@@ -120,7 +120,8 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByText("member banned").closest("li")?.querySelector("time")).toHaveAttribute(
       "dateTime", "2026-12-20T12:00:00.000Z"
     );
-    const details = screen.getByRole("button", { name: "View redacted details for member banned event" });
+    const details = screen.getByText("View redacted details");
+    expect(details).toHaveAttribute("aria-label", "View redacted details for member banned event");
     const detailContent = screen.getByText((_, element) => element?.tagName === "PRE");
     expect(detailContent).not.toBeVisible();
     fireEvent.click(details);
