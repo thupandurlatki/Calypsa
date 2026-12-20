@@ -1160,7 +1160,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 113): Audit date/time filter controls
 
-- [ ] Add accessible local date/time range inputs to the audit panel.
-- [ ] Convert browser-local values to ISO-8601 instants and reject invalid or reversed ranges before requests.
-- [ ] Preserve date/time filters when applying, paginating and exporting audit history.
-- [ ] Add frontend regression coverage for query serialization and filter preservation.
+- [x] Add accessible local date/time range inputs to the audit panel.
+- [x] Convert browser-local values to ISO-8601 instants and reject invalid or reversed ranges before requests.
+- [x] Preserve date/time filters when applying, paginating and exporting audit history.
+- [x] Add frontend regression coverage for query serialization and filter preservation.
+
+## Phase 14 — Dashboard (Part 114): Clear audit filters
+
+- [ ] Add a clear-filters action that resets event, actor and date/time filters together.
+- [ ] Reload the first unfiltered audit page and reset the pagination cursor after clearing.
+- [ ] Keep the CSV export URL synchronized with the cleared filter state.
+- [ ] Add frontend regression coverage for the clear-and-reload flow.

@@ -362,6 +362,12 @@ describe("Calypsa dashboard", () => {
           { id: 90, event_type: "member_banned", actor_id: "123", target_id: "457", details: {}, created_at: "2026-12-20T11:00:00Z" }
         ],
         next_cursor: null
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        events: [
+          { id: 93, event_type: "role_created", actor_id: "123", target_id: "50", details: {}, created_at: "2026-12-20T10:00:00Z" }
+        ],
+        next_cursor: null
       }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
@@ -393,6 +399,18 @@ describe("Calypsa dashboard", () => {
       limit: "10", before_id: "91", event_type: "member_banned", actor_id: "123", from, to
     }).toString();
     expect(fetchMock).toHaveBeenNthCalledWith(5, `/api/v1/guilds/10/audit?${nextPageQuery}`, {
+      credentials: "same-origin"
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("role created")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filter by event type")).toHaveValue("");
+    expect(screen.getByLabelText("Filter by actor ID")).toHaveValue("");
+    expect(screen.getByLabelText("Filter from date")).toHaveValue("");
+    expect(screen.getByLabelText("Filter to date")).toHaveValue("");
+    expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute(
+      "href", "/api/v1/guilds/10/audit/export?"
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(6, "/api/v1/guilds/10/audit?limit=10", {
       credentials: "same-origin"
     });
   });

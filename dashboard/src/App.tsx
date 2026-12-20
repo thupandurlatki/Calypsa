@@ -466,6 +466,35 @@ export default function App() {
     }
   }
 
+  async function clearAuditFilters() {
+    if (!selectedGuildId || !selectedOverview?.can_view_audit) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    setAuditEventType("");
+    setAuditActorId("");
+    setAuditFrom("");
+    setAuditTo("");
+    setAuditLoading(true);
+    setAuditError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?limit=10`,
+        { credentials: "same-origin" }
+      );
+      if (!response.ok) throw new Error("Audit filters could not be cleared.");
+      const payload = (await response.json()) as { events: DashboardAuditEvent[]; next_cursor: number | null };
+      if (requestId !== selectionRequestId.current) return;
+      setAuditEvents(payload.events);
+      setAuditCursor(payload.next_cursor);
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setAuditError(reason instanceof Error ? reason.message : "Audit filters could not be cleared.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setAuditLoading(false);
+    }
+  }
+
   async function loadMoreAuditEvents() {
     if (!selectedGuildId || auditCursor === null || auditLoading) return;
     const requestId = selectionRequestId.current;
@@ -955,6 +984,8 @@ export default function App() {
                           </label>
                           <button className="secondary-button" disabled={auditLoading}
                             onClick={() => void applyAuditFilters()}>Apply filters</button>
+                          <button className="secondary-button" disabled={auditLoading}
+                            onClick={() => void clearAuditFilters()}>Clear filters</button>
                           <a className="secondary-button" href={auditExportHref}>Export CSV</a>
                         </div>
                         {auditLoading ? (
