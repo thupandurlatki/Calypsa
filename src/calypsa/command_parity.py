@@ -1277,7 +1277,7 @@ async def backup_restore_confirm(interaction: discord.Interaction, request_id: s
 
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
-    for group in (role_group, quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, schedule_group, backup_group):
+    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, schedule_group, backup_group):
         tree.add_command(group)
     for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
         tree.add_command(command)
