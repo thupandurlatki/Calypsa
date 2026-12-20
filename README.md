@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Part 1 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–3 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -479,3 +479,8 @@ shows `n/a` or `unavailable` and continues to report the other health signals.
 The feature is read-only, uses the existing `logs.view` permission, and is shared
 by prefix and slash commands through the same health snapshot helper. No schema
 migration or additional dependency is required.
+
+
+## Phase 14 — Operational Observability (Part 3): database response latency
+
+The staff-only `<prefix>status` and `/status` snapshot now measures the elapsed time of its lightweight PostgreSQL connectivity check and reports the result in milliseconds. The measurement is best-effort and appears as `n/a` when the database is not configured or unavailable. It is a point-in-time probe, not a database performance benchmark; it does not expose SQL, connection details, credentials, or exception text. Prefix and slash commands share the same helper and existing `logs.view` permission. No migration or dependency change is required.
