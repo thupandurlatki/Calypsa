@@ -167,9 +167,11 @@ def test_complete_registered_prefix_inventory_has_slash_counterparts():
                 result.update(flatten(command.commands, qualified))
         return result
 
-    prefix_paths = flatten(
-        [command for command in PrefixCommands.__cog_commands__ if command.parent is None]
-    )
+    # Cog metadata keeps nested commands as separate entries, so use their
+    # qualified names instead of relying on group child lists.
+    prefix_paths = {
+        command.qualified_name for command in PrefixCommands.__cog_commands__
+    }
     slash_paths = flatten(tree.get_commands())
     # Prefix timeout exposes mute as an alias, while slash publishes it explicitly.
     assert slash_paths == prefix_paths | {"mute"}
