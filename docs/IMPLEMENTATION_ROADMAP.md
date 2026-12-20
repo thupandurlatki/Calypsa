@@ -385,3 +385,15 @@ Capacity and high-water metrics are process-local. The high-water mark is diagno
 - [x] Add regression tests for failed delivery, queue-drop independence, zero failures and legacy snapshots.
 
 A final failed delivery indicates that the Discord notification was not delivered even though its durable audit record remains stored. The process-lifetime counter intentionally keeps health Degraded until the process restarts; inspect the configured audit destination and bot channel permissions before clearing the condition. Retry attempts that later succeed do not increment the failed counter.
+
+
+### Phase 6 — Part 27: Audit notification worker supervision
+
+- [x] Run the serialized audit dispatcher under a supervisor that restarts it after unexpected exceptions or normal premature exits.
+- [x] Propagate cancellation so graceful shutdown still drains and stops the worker cleanly.
+- [x] Apply a bounded restart delay to avoid a tight crash loop.
+- [x] Count unexpected worker restarts and expose the count in shared health/status output.
+- [x] Degrade health when the worker has restarted, preserving visibility of transient instability for the process lifetime.
+- [x] Add regression tests proving restart after a simulated crash and health/status reporting.
+
+The supervisor does not replay the notification that was active when an unexpected worker failure occurred: its remote delivery outcome may be unknown. It only protects subsequent queued work from being stranded by a dead worker. Durable audit history remains authoritative.

@@ -18,6 +18,32 @@ class FakeAuditChannel:
 
 
 @pytest.mark.asyncio
+async def test_audit_dispatcher_supervisor_restarts_after_unexpected_worker_exit() -> None:
+    class RecoveringDispatcher(AuditNotificationDispatcher):
+        def __init__(self) -> None:
+            super().__init__(max_queue_size=1, min_interval=0)
+            self.runs = 0
+            self.recovered = asyncio.Event()
+
+        async def run(self) -> None:
+            self.runs += 1
+            if self.runs == 1:
+                raise RuntimeError("simulated worker crash")
+            self.recovered.set()
+            await asyncio.Event().wait()
+
+    dispatcher = RecoveringDispatcher()
+    task = asyncio.create_task(dispatcher.run_supervised(restart_delay=0.01))
+    try:
+        await asyncio.wait_for(dispatcher.recovered.wait(), timeout=1)
+        assert dispatcher.runs == 2
+        assert dispatcher.worker_restarts == 1
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
 async def test_audit_dispatcher_delivers_queued_events_in_order() -> None:
     dispatcher = AuditNotificationDispatcher(max_queue_size=5, min_interval=0)
     channel = FakeAuditChannel()

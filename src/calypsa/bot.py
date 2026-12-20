@@ -152,7 +152,7 @@ class CalypsaBot(commands.Bot):
         log.info("Connected to %d guild(s).", len(self.guilds))
         if self._audit_notification_task is None or self._audit_notification_task.done():
             self._audit_notification_task = asyncio.create_task(
-                self._audit_notification_dispatcher.run(), name="calypsa-audit-notification-worker"
+                self._audit_notification_dispatcher.run_supervised(), name="calypsa-audit-notification-worker"
             )
         if self._event_loop_lag_task is None or self._event_loop_lag_task.done():
             self._event_loop_lag_task = asyncio.create_task(

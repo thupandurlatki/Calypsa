@@ -41,6 +41,7 @@ class AuditNotificationDispatcher:
         self.max_delivery_attempts = 3
         self.retry_base_seconds = 1.0
         self.retry_max_seconds = 10.0
+        self.worker_restarts = 0
 
     @property
     def pending(self) -> int:
@@ -111,6 +112,27 @@ class AuditNotificationDispatcher:
     async def drain(self, timeout: float = 5.0) -> None:
         """Wait briefly for pending notifications to finish during shutdown."""
         await asyncio.wait_for(self._queue.join(), timeout=max(0.0, float(timeout)))
+
+    async def run_supervised(self, restart_delay: float = 1.0) -> None:
+        """Keep the dispatcher alive after unexpected worker exits."""
+        delay = max(0.1, float(restart_delay))
+        while True:
+            try:
+                await self.run()
+                self.worker_restarts += 1
+                log.error(
+                    "Audit notification worker exited unexpectedly; restarting (total restarts: %d).",
+                    self.worker_restarts,
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                self.worker_restarts += 1
+                log.exception(
+                    "Audit notification worker crashed; restarting (total restarts: %d).",
+                    self.worker_restarts,
+                )
+            await asyncio.sleep(delay)
 
     async def run(self) -> None:
         while True:
