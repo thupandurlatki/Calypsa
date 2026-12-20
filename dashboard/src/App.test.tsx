@@ -33,7 +33,7 @@ const workspace = (overrides: Record<string, unknown> = {}) => ({
   can_manage_automod: true,
   can_manage_rbac: true,
   roles: [
-    { id: 50, name: "Moderator", priority: 50, is_system: true, permissions: ["moderation.warn"], member_count: 1 }
+    { id: 50, name: "Moderator", priority: 50, is_system: true, permissions: ["moderation.warn"], member_count: 1, members: ["456"] }
   ],
   security,
   automod,
