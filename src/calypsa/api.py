@@ -27,7 +27,10 @@ from calypsa.config import _database_url
 from calypsa.database import Database
 from calypsa.dashboard_rate_limits import DashboardRateLimiter
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
-from calypsa.models import AuditLogEntry, GuildAutoModSettings, GuildSecuritySettings, GuildSettings
+from calypsa.models import (
+    AuditLogEntry, GuildAutoModSettings, GuildRole, GuildSecuritySettings,
+    GuildSettings, MemberRoleAssignment, RolePermission,
+)
 from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
@@ -545,6 +548,9 @@ def create_app(
                 can_manage_automod = await check_dashboard_permission(
                     session, guild_id, user_id, owner, "automod.manage",
                 )
+                can_manage_rbac = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "rbac.manage",
+                )
                 base_settings = await session.get(GuildSettings, guild_id)
                 security_row = await session.get(GuildSecuritySettings, guild_id) if can_manage_settings else None
                 automod_row = await session.get(GuildAutoModSettings, guild_id) if can_manage_automod else None
@@ -572,6 +578,37 @@ def create_app(
                         "block_links": bool(automod_row.block_links) if automod_row is not None else False,
                         "block_invites": bool(automod_row.block_invites) if automod_row is not None else True,
                     }
+                roles: list[dict[str, object]] | None = None
+                if can_manage_rbac:
+                    managed_roles = await RBACService(session).list_roles(guild_id)
+                    role_ids = [role.id for role in managed_roles]
+                    permission_rows = (
+                        list((await session.scalars(
+                            select(RolePermission).where(RolePermission.role_id.in_(role_ids))
+                        )).all()) if role_ids else []
+                    )
+                    assignment_rows = (
+                        list((await session.scalars(
+                            select(MemberRoleAssignment).where(
+                                MemberRoleAssignment.guild_id == guild_id,
+                                MemberRoleAssignment.role_id.in_(role_ids),
+                            )
+                        )).all()) if role_ids else []
+                    )
+                    permissions_by_role: dict[int, list[str]] = {}
+                    counts_by_role: dict[int, int] = {}
+                    for permission_row in permission_rows:
+                        permissions_by_role.setdefault(permission_row.role_id, []).append(permission_row.permission)
+                    for assignment in assignment_rows:
+                        counts_by_role[assignment.role_id] = counts_by_role.get(assignment.role_id, 0) + 1
+                    roles = [{
+                        "id": role.id,
+                        "name": role.name,
+                        "priority": role.priority,
+                        "is_system": role.is_system,
+                        "permissions": sorted(permissions_by_role.get(role.id, [])),
+                        "member_count": counts_by_role.get(role.id, 0),
+                    } for role in managed_roles]
                 audit = None
                 if can_view_audit:
                     result = await session.scalars(
@@ -605,6 +642,8 @@ def create_app(
             "can_manage_settings": can_manage_settings,
             "can_view_audit": can_view_audit,
             "can_manage_automod": can_manage_automod,
+            "can_manage_rbac": can_manage_rbac,
+            "roles": roles,
             "security": security,
             "automod": automod,
             "audit": audit,
@@ -648,6 +687,10 @@ def create_app(
                     session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
                     "automod.manage",
                 )
+                can_manage_rbac = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "rbac.manage",
+                )
         except SQLAlchemyError:
             log.exception("Dashboard guild configuration lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.") from None
@@ -660,6 +703,7 @@ def create_app(
             "can_manage_settings": can_manage_settings,
             "can_view_audit": can_view_audit,
             "can_manage_automod": can_manage_automod,
+            "can_manage_rbac": can_manage_rbac,
         }
 
     @app.get("/api/v1/guilds/{guild_id}/automod", tags=["dashboard"])
