@@ -23,11 +23,16 @@ class FakeDatabase:
             async def get(_self, _model: object, guild_id: int):
                 return self.guild_settings.get(guild_id)
 
-            async def scalars(_self, _statement: object):
-                class EmptyResult:
-                    def all(self) -> list[object]:
-                        return []
-                return EmptyResult()
+            async def scalars(_self, statement: object):
+                class Result:
+                    def __init__(result_self, rows: list[object]) -> None:
+                        result_self.rows = rows
+                    def all(result_self) -> list[object]:
+                        return result_self.rows
+                entity = getattr(statement, "column_descriptions", [{}])[0].get("entity")
+                if getattr(entity, "__name__", "") == "AuditLogEntry":
+                    return Result(self.audit_events)
+                return Result([])
 
             def add(_self, item: object) -> None:
                 if hasattr(item, "guild_id") and hasattr(item, "is_enabled"):
@@ -761,3 +766,64 @@ async def test_dashboard_rbac_manager_can_change_settings_with_discord_manage_ac
         assert overview.json()["can_manage_settings"] is True
         assert updated.status_code == 200
         assert updated.json()["changed"] is True
+
+
+@pytest.mark.asyncio
+async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive_details():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "audit-access", "refresh_token": "audit-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "audit-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Audit Guild", "owner": True, "permissions": "0"},
+                {"id": "778", "name": "Managed but no RBAC", "owner": False, "permissions": "32"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        db.audit_events = [SimpleNamespace(
+            id=91, guild_id=777, event_type="member_banned", actor_id=123,
+            target_id=456, details={
+                "reason": "spam", "access_token": "must-not-leak",
+                "nested": {"secret": "hidden", "count": 2},
+            }, created_at=__import__("datetime").datetime(2026, 12, 20, tzinfo=__import__("datetime").timezone.utc),
+        )]
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            events = await client.get("/api/v1/guilds/777/audit")
+            denied = await client.get("/api/v1/guilds/778/audit")
+            invalid_limit = await client.get("/api/v1/guilds/777/audit?limit=101")
+        assert events.status_code == 200
+        event = events.json()["events"][0]
+        assert event["event_type"] == "member_banned"
+        assert event["details"] == {
+            "reason": "spam", "access_token": "[REDACTED]",
+            "nested": {"secret": "[REDACTED]", "count": 2},
+        }
+        assert "must-not-leak" not in events.text
+        assert denied.status_code == 403
+        assert invalid_limit.status_code == 422
+    assert databases[0].audit_events[0].guild_id == 777
