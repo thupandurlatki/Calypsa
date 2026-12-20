@@ -567,3 +567,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Leave an unfinalized reservation to expire naturally so the existing atomic claim path can reclaim it.
 - [x] Add a regression test proving successful delivery plus failed finalization does not escape the guild processor.
 - [x] Keep prefix/slash command parity and existing `logs.view` / `logs.manage` permission boundaries unchanged.
+
+### Phase 14 — Part 42: Reliability alert worker loop regression coverage
+
+- [x] Add a regression test proving an unexpected per-guild processor exception does not prevent later guilds from being checked in the same polling cycle.
+- [x] Verify the worker waits for Discord readiness before polling and propagates cancellation during shutdown.
+- [x] Preserve sequential guild processing, the 60-second polling interval, database claim fencing and all existing delivery behavior.
+- [x] No user-facing commands or permissions changed; existing prefix/slash parity and audit RBAC remain unchanged.

@@ -122,3 +122,36 @@ async def test_audit_reliability_alert_worker_survives_reservation_finalize_fail
     channel.send.assert_awaited_once()
     assert len(finish_calls) == 1
     assert finish_calls[0][0:2] == (123, True)
+
+@pytest.mark.asyncio
+async def test_audit_reliability_alert_loop_continues_after_guild_failure(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.bot import CalypsaBot
+
+    guilds = [SimpleNamespace(id=101), SimpleNamespace(id=202)]
+    processed = []
+
+    async def process_guild(guild):
+        processed.append(guild.id)
+        if guild.id == 101:
+            raise RuntimeError("temporary guild-specific failure")
+
+    async def stop_after_first_cycle(_seconds):
+        raise asyncio.CancelledError
+
+    fake_bot = SimpleNamespace(
+        wait_until_ready=AsyncMock(),
+        is_closed=lambda: False,
+        database=object(),
+        guilds=guilds,
+        _process_audit_reliability_alert_guild=process_guild,
+    )
+    monkeypatch.setattr("calypsa.bot.asyncio.sleep", stop_after_first_cycle)
+
+    with pytest.raises(asyncio.CancelledError):
+        await CalypsaBot._audit_reliability_alert_loop(fake_bot)
+
+    assert processed == [101, 202]
+    fake_bot.wait_until_ready.assert_awaited_once()
