@@ -1759,3 +1759,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add semantic datetime metadata to case creation timestamps for assistive technology and browser tooling.
 - [x] Add regression coverage for untimed and non-expiring cases.
 - [ ] Verify dashboard tests, container builds and worker deployment in CI/Railway.
+
+
+## Phase 14 — Dashboard (Part 191): Moderation case API validation and isolation hardening
+
+- [x] Correct the target Discord snowflake query pattern so valid numeric IDs are accepted.
+- [x] Extend the fake query adapter to exercise descending cursor pagination with strict less-than semantics.
+- [x] Add API integration coverage for numeric target filtering, action/status normalization, pagination, invalid/out-of-range IDs and guild isolation.
+- [x] Add explicit regression coverage proving the endpoint enforces the internal logs.view RBAC capability.
+- [ ] Verify Python matrix, PostgreSQL restore integration, dashboard build and container builds in CI; verify the worker deployment in Railway.

@@ -58,7 +58,13 @@ class FakeDatabase:
                     for criterion in getattr(statement, "_where_criteria", ()):
                         left, right = getattr(criterion, "left", None), getattr(criterion, "right", None)
                         name, value = getattr(left, "name", None), getattr(right, "value", None)
-                        if name and name != "guild_id": rows = [row for row in rows if getattr(row, name, None) == value]
+                        operator_name = getattr(getattr(criterion, "operator", None), "__name__", "")
+                        if not name or name == "guild_id":
+                            continue
+                        if operator_name == "lt":
+                            rows = [row for row in rows if getattr(row, name, None) < value]
+                        elif operator_name == "eq":
+                            rows = [row for row in rows if getattr(row, name, None) == value]
                     rows.sort(key=lambda row: row.id, reverse=True)
                     limit_clause = getattr(statement, "_limit_clause", None)
                     limit_value = getattr(limit_clause, "value", limit_clause)
@@ -1769,3 +1775,96 @@ async def test_dashboard_automod_rule_toggle_audits_only_real_state_changes():
     ]
     assert databases[0].automod_rules[0].enabled is False
 
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_moderation_cases_filters_paginates_and_scopes_guilds():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "cases-access", "refresh_token": "cases-refresh", "expires_in": 3600})
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "cases-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Cases Guild", "owner": True, "permissions": "0"},
+                {"id": "778", "name": "Other Guild", "owner": True, "permissions": "0"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        created = __import__("datetime").datetime(2026, 12, 20, tzinfo=__import__("datetime").timezone.utc)
+        db.moderation_cases = [
+            SimpleNamespace(id=4, guild_id=777, case_number=14, target_user_id=123456789, moderator_user_id=987654321, action="ban", reason="newest matching", status="completed", duration_seconds=None, created_at=created, expires_at=None, updated_at=created),
+            SimpleNamespace(id=3, guild_id=777, case_number=13, target_user_id=123456789, moderator_user_id=987654321, action="ban", reason="matching older", status="completed", duration_seconds=3600, created_at=created, expires_at=created, updated_at=created),
+            SimpleNamespace(id=2, guild_id=777, case_number=12, target_user_id=123456789, moderator_user_id=987654321, action="ban", reason="matching oldest", status="completed", duration_seconds=60, created_at=created, expires_at=None, updated_at=created),
+            SimpleNamespace(id=1, guild_id=777, case_number=11, target_user_id=222222222, moderator_user_id=987654321, action="warn", reason="different filters", status="failed", duration_seconds=None, created_at=created, expires_at=None, updated_at=created),
+            SimpleNamespace(id=5, guild_id=778, case_number=1, target_user_id=123456789, moderator_user_id=987654321, action="ban", reason="must remain private to other guild", status="completed", duration_seconds=None, created_at=created, expires_at=None, updated_at=created),
+        ]
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler), database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory, session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com") as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            first = await client.get("/api/v1/guilds/777/moderation/cases?limit=1&target_id=123456789&action=BAN&status=COMPLETED")
+            second = await client.get(f"/api/v1/guilds/777/moderation/cases?limit=1&target_id=123456789&action=ban&status=completed&before_id={first.json().get('next_cursor')}")
+            invalid_target = await client.get("/api/v1/guilds/777/moderation/cases?target_id=not-a-snowflake")
+            out_of_range = await client.get("/api/v1/guilds/777/moderation/cases?target_id=9223372036854775808")
+            other_guild = await client.get("/api/v1/guilds/778/moderation/cases")
+
+    assert first.status_code == 200
+    assert [item["id"] for item in first.json()["cases"]] == [4]
+    assert first.json()["next_cursor"] == 4
+    assert first.json()["filters"] == {"target_id": "123456789", "action": "ban", "status": "completed"}
+    assert second.status_code == 200
+    assert [item["id"] for item in second.json()["cases"]] == [3]
+    assert second.json()["next_cursor"] == 3
+    assert invalid_target.status_code == 422
+    assert out_of_range.status_code == 422
+    assert other_guild.status_code == 200
+    assert [item["reason"] for item in other_guild.json()["cases"]] == ["must remain private to other guild"]
+    assert all("must remain private to other guild" not in response.text for response in (first, second))
+
+
+@pytest.mark.asyncio
+async def test_dashboard_moderation_case_history_requires_logs_view_rbac():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "cases-denied", "refresh_token": "cases-denied-refresh", "expires_in": 3600})
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "cases-denied"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[{"id": "777", "name": "Managed Guild", "owner": False, "permissions": "32"}])
+        return httpx.Response(404)
+
+    async def deny_logs(_session, _guild_id, _user_id, _is_owner, permission):
+        return permission != "logs.view"
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler), database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase, session_store_factory=FakeSessionStore, rbac_checker=deny_logs,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com") as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            response = await client.get("/api/v1/guilds/777/moderation/cases")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Missing the logs.view permission in Calypsa."
