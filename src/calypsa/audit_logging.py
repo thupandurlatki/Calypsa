@@ -641,8 +641,35 @@ class AuditLogService:
                    AuditNotificationOutbox.last_failure_category.is_not(None))
             .group_by(AuditNotificationOutbox.last_failure_category)
             .order_by(func.count().desc()).limit(10))
-        return {"statuses": {str(k): int(v) for k, v in status_rows.all()},
-                "failures": {str(k): int(v) for k, v in failure_rows.all()}}
+        statuses = {str(k): int(v) for k, v in status_rows.all()}
+        failures = {str(k): int(v) for k, v in failure_rows.all()}
+        pending_age = await self.session.scalar(select(func.min(AuditNotificationOutbox.created_at)).where(
+            AuditNotificationOutbox.guild_id == guild_id, AuditNotificationOutbox.status == "pending"))
+        processing_age = await self.session.scalar(select(func.min(AuditNotificationOutbox.claimed_at)).where(
+            AuditNotificationOutbox.guild_id == guild_id, AuditNotificationOutbox.status == "processing"))
+        attempt_rows = await self.session.execute(
+            select(AuditNotificationAttempt.outcome, func.count())
+            .join(AuditNotificationOutbox, AuditNotificationOutbox.id == AuditNotificationAttempt.outbox_id)
+            .where(AuditNotificationOutbox.guild_id == guild_id)
+            .group_by(AuditNotificationAttempt.outcome))
+        attempts = {str(k): int(v) for k, v in attempt_rows.all()}
+        total, failed = sum(statuses.values()), statuses.get("failed", 0)
+        now = datetime.now(timezone.utc)
+        def age_seconds(value):
+            if value is None: return None
+            if value.tzinfo is None: value = value.replace(tzinfo=timezone.utc)
+            return max(0, int((now - value).total_seconds()))
+        pending_seconds, processing_seconds = age_seconds(pending_age), age_seconds(processing_age)
+        alerts = []
+        if failed: alerts.append("terminal_failures")
+        if pending_seconds is not None and pending_seconds >= 60: alerts.append("pending_backlog")
+        if processing_seconds is not None and processing_seconds >= 120: alerts.append("stalled_processing")
+        rate = failed / total * 100.0 if total else 0.0
+        if total >= 20 and rate >= 5.0: alerts.append("elevated_failure_rate")
+        return {"statuses": statuses, "failures": failures, "attempts": attempts,
+                "total": total, "failure_rate_percent": round(rate, 2),
+                "pending_age_seconds": pending_seconds, "processing_age_seconds": processing_seconds,
+                "alerts": alerts}
 
     async def recent(self, guild_id: int, limit: int = 15) -> list[AuditLogEntry]:
         if not 1 <= limit <= 50:

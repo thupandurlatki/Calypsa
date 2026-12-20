@@ -814,3 +814,37 @@ async def test_outbox_diagnostics_are_guild_scoped_and_stats_aggregate_statuses(
             assert stats["failures"] == {"forbidden": 1}
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_notification_statistics_include_reliability_signals_and_attempt_outcomes():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                entry = AuditLogEntry(guild_id=91, event_type="reliability_test", details={})
+                session.add(entry); await session.flush()
+                row = AuditNotificationOutbox(audit_log_entry_id=entry.id, guild_id=91,
+                    channel_id=456, payload={}, status="failed", attempts=2, last_failure_category="forbidden")
+                session.add(row); await session.flush()
+                session.add_all([
+                    AuditNotificationAttempt(outbox_id=row.id, attempt_number=1, outcome="retry_scheduled",
+                        failure_category="http_429", retry_delay_seconds=2),
+                    AuditNotificationAttempt(outbox_id=row.id, attempt_number=2, outcome="failed",
+                        failure_category="forbidden")])
+        async with sessions() as session:
+            stats = await AuditLogService(session).notification_statistics(91)
+            assert stats["total"] == 1
+            assert stats["failure_rate_percent"] == 100.0
+            assert stats["attempts"] == {"retry_scheduled": 1, "failed": 1}
+            assert "terminal_failures" in stats["alerts"]
+            assert "elevated_failure_rate" not in stats["alerts"]
+    finally:
+        await engine.dispose()

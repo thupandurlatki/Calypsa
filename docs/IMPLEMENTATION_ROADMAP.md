@@ -498,3 +498,16 @@ Recovery is deliberately single-item and operator-initiated. It does not bulk-re
 - [x] Add regression tests for persisted attempt outcomes, retry delay, guild isolation and aggregate statistics.
 
 Attempt history stores operational metadata only; it never stores message content, raw exception text or Discord payload JSON.
+
+
+
+### Phase 14 — Part 36: Audit notification reliability signals
+
+- [x] Extend guild-scoped audit statistics with failure rate and attempt outcome distribution.
+- [x] Measure oldest pending and processing ages without loading notification payloads.
+- [x] Detect terminal failures, pending backlog (60 seconds), stalled processing (120 seconds), and elevated failure rate (5% across at least 20 notifications).
+- [x] Surface identical reliability signals through prefix and slash `audit stats`.
+- [x] Keep diagnostics read-only and protected by `logs.view`; add regression coverage for aggregation and thresholds.
+- [x] Update implementation roadmap.
+
+Alerts are operator-visible diagnostic signals; this phase does not automatically post alert messages to Discord channels.

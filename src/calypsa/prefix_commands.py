@@ -898,6 +898,16 @@ class PrefixCommands(commands.Cog):
         lines = ["**Audit notification totals**"]
         for status in ("pending", "processing", "delivered", "failed"):
             lines.append(f"{status.title()}: **{stats['statuses'].get(status, 0)}**")
+        lines.append(f"Failure rate: **{stats['failure_rate_percent']:.2f}%**")
+        lines.append(f"Pending age: **{stats['pending_age_seconds'] if stats['pending_age_seconds'] is not None else 'n/a'}s**")
+        lines.append(f"Processing age: **{stats['processing_age_seconds'] if stats['processing_age_seconds'] is not None else 'n/a'}s**")
+        lines.append("**Delivery attempts**")
+        lines.extend(f"{outcome.replace('_', ' ').title()}: **{count}**" for outcome, count in stats["attempts"].items())
+        if stats["alerts"]:
+            lines.append("**Reliability alerts**")
+            lines.extend(f"⚠️ {alert.replace('_', ' ').title()}" for alert in stats["alerts"])
+        else:
+            lines.append("Reliability: **Healthy**")
         lines.append("**Failure categories**")
         lines.extend(f"`{category}`: **{count}**" for category, count in stats["failures"].items())
         if not stats["failures"]:
