@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type DashboardUser = {
   user_id: string;
@@ -173,7 +173,7 @@ export default function App() {
     }
   }
 
-  async function createDashboardRole(event: React.FormEvent<HTMLFormElement>) {
+  async function createDashboardRole(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedGuildId || !selectedOverview?.can_manage_rbac || !newRoleName.trim()) return;
     const requestId = selectionRequestId.current;
@@ -233,6 +233,9 @@ export default function App() {
             : item.permissions.filter((value) => value !== permission)
         })
       } : current);
+      if (enabled) {
+        setRolePermissionDrafts((current) => ({ ...current, [role.id]: "" }));
+      }
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setRbacError(reason instanceof Error ? reason.message : "The role permission could not be updated.");
@@ -258,6 +261,11 @@ export default function App() {
       setSelectedOverview((current) => current ? {
         ...current, roles: (current.roles ?? []).filter((item) => item.id !== role.id)
       } : current);
+      setRolePermissionDrafts((current) => {
+        const next = { ...current };
+        delete next[role.id];
+        return next;
+      });
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setRbacError(reason instanceof Error ? reason.message : "The role could not be deleted.");
@@ -670,7 +678,8 @@ export default function App() {
                                     const permission = rolePermissionDrafts[role.id];
                                     if (permission) void changeDashboardRolePermission(role, permission, true);
                                   }}
-                                >Add permission</button>
+                                  aria-label={`Add permission to ${role.name}`}
+                >Add permission</button>
                                 {!role.is_system && (
                                   <button className="danger-button" disabled={rbacBusy}
                                     onClick={() => void deleteDashboardRole(role)}
