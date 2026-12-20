@@ -1054,6 +1054,47 @@ async def slowmode_command(
 
 
 
+@app_commands.command(name="unlock-all", description="Restore saved permissions for every Calypsa-locked server channel.")
+@app_commands.guild_only()
+async def unlock_all_command(interaction: discord.Interaction) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    actor = interaction.user
+    if not actor.guild_permissions.manage_channels:
+        await interaction.response.send_message("You need Discord manage_channels permission.", ephemeral=True)
+        return
+    subject = Subject(
+        guild_id=interaction.guild.id,
+        user_id=actor.id,
+        is_guild_owner=(actor.id == interaction.guild.owner_id),
+    )
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            if not (await RBACService(session).check(subject, "channels.lockdown")).allowed:
+                await interaction.followup.send("Missing Calypsa permission: channels.lockdown.", ephemeral=True)
+                return
+            restored, failures = await ChannelManagementService(session).unlock_all(interaction.guild, actor)
+        message = (
+            f"**Full-server lockdown disabled**\\n"
+            f"Restored: {restored}\\n"
+            f"Failed/skipped: {len(failures)}"
+        )
+        if failures:
+            message += "\\n" + "\\n".join(failures[:10])
+            if len(failures) > 10:
+                message += f"\\n…and {len(failures) - 10} more."
+        await interaction.followup.send(message, ephemeral=True)
+    except Exception:
+        log.exception("Full-server unlock failed.")
+        await interaction.followup.send("Could not complete the full-server unlock.", ephemeral=True)
+
+
 @app_commands.command(name="panic", description="Prepare an emergency, confirmed server channel lockdown.")
 @app_commands.guild_only()
 async def panic_command(interaction: discord.Interaction) -> None:
@@ -2070,5 +2111,5 @@ def register_core_commands(bot: CalypsaBot) -> None:
     bot.tree.add_command(audit_group)
     bot.tree.add_command(automod_group)
     register_parity_commands(bot.tree)
-    for command in (purge_command, lock_command, unlock_command, slowmode_command, lockdown_command, panic_command):
+    for command in (purge_command, lock_command, unlock_command, unlock_all_command, slowmode_command, lockdown_command, panic_command):
         bot.tree.add_command(command)
