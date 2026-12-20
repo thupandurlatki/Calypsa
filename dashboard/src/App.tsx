@@ -449,10 +449,12 @@ export default function App() {
     const target = normalizeAuditSnowflake(auditTargetId);
     if (actor === null) {
       setAuditError("Actor ID must be a valid Discord snowflake.");
+      document.getElementById("audit-actor-id")?.focus();
       return false;
     }
     if (target === null) {
       setAuditError("Target ID must be a valid Discord snowflake.");
+      document.getElementById("audit-target-id")?.focus();
       return false;
     }
     if (actor) query.set("actor_id", actor);
@@ -466,6 +468,9 @@ export default function App() {
     if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) ||
         (from && to && from > to)) {
       setAuditError("The audit date range is invalid.");
+      const invalidDateInput = from && Number.isNaN(from.getTime())
+        ? "audit-from-date" : "audit-to-date";
+      document.getElementById(invalidDateInput)?.focus();
       return false;
     }
     if (from) query.set("from", from.toISOString());
@@ -1049,22 +1054,22 @@ export default function App() {
                           </label>
                           <label>
                             <span>Actor ID</span>
-                            <input aria-label="Filter by actor ID" disabled={auditLoading} aria-invalid={auditError.startsWith("Actor ID")} aria-describedby={auditError.startsWith("Actor ID") ? "audit-filter-error" : undefined} inputMode="numeric" value={auditActorId}
+                            <input id="audit-actor-id" aria-label="Filter by actor ID" disabled={auditLoading} aria-invalid={auditError.startsWith("Actor ID")} aria-describedby={auditError.startsWith("Actor ID") ? "audit-filter-error" : undefined} inputMode="numeric" value={auditActorId}
                               onChange={(event) => { setAuditActorId(event.target.value); clearAuditErrorFor("actor"); }} />
                           </label>
                           <label>
                             <span>Target ID</span>
-                            <input aria-label="Filter by target ID" disabled={auditLoading} aria-invalid={auditError.startsWith("Target ID")} aria-describedby={auditError.startsWith("Target ID") ? "audit-filter-error" : undefined} inputMode="numeric" value={auditTargetId}
+                            <input id="audit-target-id" aria-label="Filter by target ID" disabled={auditLoading} aria-invalid={auditError.startsWith("Target ID")} aria-describedby={auditError.startsWith("Target ID") ? "audit-filter-error" : undefined} inputMode="numeric" value={auditTargetId}
                               onChange={(event) => { setAuditTargetId(event.target.value); clearAuditErrorFor("target"); }} />
                           </label>
                           <label>
                             <span>From</span>
-                            <input aria-label="Filter from date" disabled={auditLoading} aria-invalid={auditError.startsWith("The audit date range")} aria-describedby={auditError.startsWith("The audit date range") ? "audit-filter-error" : undefined} type="datetime-local" value={auditFrom}
+                            <input id="audit-from-date" aria-label="Filter from date" disabled={auditLoading} aria-invalid={auditError.startsWith("The audit date range")} aria-describedby={auditError.startsWith("The audit date range") ? "audit-filter-error" : undefined} type="datetime-local" value={auditFrom}
                               onChange={(event) => { setAuditFrom(event.target.value); clearAuditErrorFor("date"); }} />
                           </label>
                           <label>
                             <span>To</span>
-                            <input aria-label="Filter to date" disabled={auditLoading} aria-invalid={auditError.startsWith("The audit date range")} aria-describedby={auditError.startsWith("The audit date range") ? "audit-filter-error" : undefined} type="datetime-local" value={auditTo}
+                            <input id="audit-to-date" aria-label="Filter to date" disabled={auditLoading} aria-invalid={auditError.startsWith("The audit date range")} aria-describedby={auditError.startsWith("The audit date range") ? "audit-filter-error" : undefined} type="datetime-local" value={auditTo}
                               onChange={(event) => { setAuditTo(event.target.value); clearAuditErrorFor("date"); }} />
                           </label>
                           <button type="submit" className="secondary-button" disabled={auditLoading}>Apply filters</button>
