@@ -648,8 +648,8 @@ class PrefixCommands(commands.Cog):
                     summary += f"\n…and {len(failures) - 10} more."
             await ctx.send(summary)
             return
-        if confirmation.upper() != "CONFIRM":
-            await ctx.reply("To confirm a full-server lockdown across all channel types, use `lockdown CONFIRM`.", mention_author=False)
+        if mode not in {"full", "confirm"}:
+            await ctx.reply("Use `;lockdown full`, `;lockdown slow [seconds]`, or `;lockdown disable`.", mention_author=False)
             return
         # Cover all guild channel types, including categories. Threads inherit
         # the permissions of their parent channel and are covered by that lock.
@@ -663,7 +663,6 @@ class PrefixCommands(commands.Cog):
             if not (await rbac.check(subject, "channels.lockdown")).allowed or not (await rbac.check(subject, "channels.lock")).allowed:
                 await ctx.reply("Missing Calypsa permission: channels.lockdown / channels.lock.", mention_author=False)
                 return
-        await ctx.reply(f"Full-server lockdown confirmed for all {len(channels)} channels (all channel types). Processing…", mention_author=False)
         locked_count = 0
         failures = []
         for channel in channels:
@@ -676,16 +675,10 @@ class PrefixCommands(commands.Cog):
             except Exception:
                 log.exception("Prefix lockdown failed for channel %s", channel.id)
                 failures.append(f"{channel.name}: unexpected internal error")
-        summary = (
-            f"**Full-server lockdown finished**\\n"
-            f"Locked: {locked_count}/{len(channels)}\\n"
-            f"Failed/skipped: {len(failures)}"
-        )
         if failures:
-            summary += "\\n" + "\\n".join(failures[:10])
-            if len(failures) > 10:
-                summary += f"\\n…and {len(failures) - 10} more."
-        await ctx.send(summary)
+            await ctx.send(f"Full-server lockdown partially completed: {locked_count}/{len(channels)} channels locked; {len(failures)} failed.")
+            return
+        await ctx.send("✅ Full-server lockdown successful.")
 
     # RBAC role commands use Calypsa's internal roles, not Discord roles.
     @commands.group(name="role", invoke_without_command=True)
