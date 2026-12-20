@@ -19,9 +19,20 @@ type DashboardGuildOverview = {
   can_manage_settings: boolean;
   can_view_audit: boolean;
   can_manage_automod: boolean;
+  can_manage_rbac: boolean;
+  roles?: DashboardRole[] | null;
   security?: DashboardSecuritySettings | null;
   automod?: DashboardAutoModSettings | null;
   audit?: { events: DashboardAuditEvent[]; next_cursor: number | null } | null;
+};
+
+type DashboardRole = {
+  id: number;
+  name: string;
+  priority: number;
+  is_system: boolean;
+  permissions: string[];
+  member_count: number;
 };
 
 type DashboardAutoModSettings = {
@@ -479,6 +490,35 @@ export default function App() {
                         <p className="empty-state">Security settings could not be loaded.</p>
                       )}
                       {securityError && <p className="error" role="alert">{securityError}</p>}
+                    </section>
+                  )}
+                  {selectedOverview.can_manage_rbac && (
+                    <section className="rbac-panel" aria-label="RBAC roles">
+                      <div className="guild-heading">
+                        <div>
+                          <span className="panel-label">ACCESS CONTROL</span>
+                          <h2>Managed roles</h2>
+                        </div>
+                        <span className="guild-count">RBAC.MANAGE</span>
+                      </div>
+                      {selectedOverview.roles?.length ? (
+                        <div className="role-list">
+                          {selectedOverview.roles.map((role) => (
+                            <article className="role-card" key={role.id}>
+                              <div className="role-card-heading">
+                                <strong>{role.name}</strong>
+                                <span>Priority {role.priority}{role.is_system ? " · System" : ""}</span>
+                              </div>
+                              <p>{role.member_count} assigned members</p>
+                              <div className="role-permissions">
+                                {role.permissions.map((permission) => <code key={permission}>{permission}</code>)}
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="empty-state">No managed roles have been configured for this server.</p>
+                      )}
                     </section>
                   )}
                   {selectedOverview.can_manage_automod && (
