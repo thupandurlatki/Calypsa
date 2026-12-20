@@ -137,6 +137,14 @@ def create_app(
         lifespan=lifespan,
     )
 
+    async def check_dashboard_permission(
+        session: Any, guild_id: int, user_id: int, is_owner: bool, permission: str,
+    ) -> bool:
+        if rbac_checker is not None:
+            return bool(await rbac_checker(session, guild_id, user_id, is_owner, permission))
+        subject = Subject(guild_id=guild_id, user_id=user_id, is_guild_owner=is_owner)
+        return (await RBACService(session).check(subject, permission)).allowed
+
     def auth_config() -> tuple[str, str, str, str, bool]:
         client_id = (oauth_client_id if oauth_client_id is not None else os.getenv("DISCORD_CLIENT_ID", "")).strip()
         client_secret = (
@@ -472,12 +480,14 @@ def create_app(
         try:
             async with db.session() as session:
                 settings = await session.get(GuildSettings, guild_id)
-                if rbac_checker is None:
-                    can_manage_settings = await default_rbac_check(session, guild.get("is_owner") is True)
-                else:
-                    can_manage_settings = bool(await rbac_checker(
-                        session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
-                    ))
+                can_manage_settings = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "security.manage",
+                )
+                can_view_audit = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "logs.view",
+                )
         except SQLAlchemyError:
             log.exception("Dashboard guild configuration lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.") from None
@@ -488,6 +498,7 @@ def create_app(
                 "enabled": bool(settings.is_enabled) if settings is not None else None,
             },
             "can_manage_settings": can_manage_settings,
+            "can_view_audit": can_view_audit,
         }
 
     @app.get("/api/v1/guilds/{guild_id}/audit", tags=["dashboard"])
@@ -524,8 +535,11 @@ def create_app(
                     user_id=int(identity.user_id),
                     is_guild_owner=guild.get("is_owner") is True,
                 )
-                decision = await RBACService(session).check(subject, "logs.view")
-                if not decision.allowed:
+                allowed = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "logs.view",
+                )
+                if not allowed:
                     raise HTTPException(status_code=403, detail="Missing the logs.view permission in Calypsa.")
                 statement = select(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id)
                 if before_id is not None:
