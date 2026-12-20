@@ -560,16 +560,39 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
     @commands.command(name="lockdown")
-    async def lockdown_prefix(self, ctx: commands.Context, confirmation: str) -> None:
-        await self._lockdown(ctx, confirmation)
+    async def lockdown_prefix(
+        self, ctx: commands.Context, mode: str, seconds: int | None = None,
+    ) -> None:
+        await self._lockdown(ctx, mode, seconds)
 
     @commands.command(name="panic")
     async def panic_prefix(self, ctx: commands.Context, confirmation: str) -> None:
         await self._lockdown(ctx, confirmation)
 
-    async def _lockdown(self, ctx: commands.Context, confirmation: str) -> None:
+    async def _lockdown(
+        self, ctx: commands.Context, confirmation: str, seconds: int | None = None,
+    ) -> None:
         database, guild, actor = self._database(ctx)
-        if confirmation.casefold() in {"disable", "off", "restore"}:
+        mode = confirmation.strip().casefold()
+        if mode == "slow":
+            if not isinstance(ctx.channel, discord.TextChannel):
+                await ctx.reply("Slowmode can only be configured in a text channel.", mention_author=False)
+                return
+            duration = 5 if seconds is None else seconds
+            try:
+                async with database.session() as session:
+                    await ChannelManagementService(session).slowmode(ctx.channel, actor, duration)
+                if duration == 0:
+                    await ctx.reply("Slowmode successfully disabled in this channel.", mention_author=False)
+                else:
+                    await ctx.reply(
+                        f"Slowmode successfully enabled in {ctx.channel.mention} (**{duration}s**).",
+                        mention_author=False,
+                    )
+            except ChannelManagementError as exc:
+                await ctx.reply(f"Slowmode failed: {exc}", mention_author=False)
+            return
+        if mode in {"disable", "off", "restore"}:
             subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
             async with database.session() as session:
                 if not (await RBACService(session).check(subject, "channels.lockdown")).allowed:
