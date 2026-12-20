@@ -180,7 +180,7 @@ class ModerationService:
                     case.status = "partial"
                     self.session.add(AuditLogEntry(
                         guild_id=guild.id, event_type="moderation_action",
-                        actor_id=actor.id, target_id=target.id,
+                        actor_id=actor.id, target_id=target.id, moderation_case_id=case.id,
                         details={"case_number": case_number, "action": action, "status": case.status},
                     ))
                     await self.session.commit()
@@ -195,7 +195,7 @@ class ModerationService:
             case.status = "failed"
             self.session.add(AuditLogEntry(
                 guild_id=guild.id, event_type="moderation_action",
-                actor_id=actor.id, target_id=target.id,
+                actor_id=actor.id, target_id=target.id, moderation_case_id=case.id,
                 details={"case_number": case_number, "action": action, "status": case.status},
             ))
             await self.session.commit()
@@ -203,7 +203,7 @@ class ModerationService:
 
         self.session.add(AuditLogEntry(
             guild_id=guild.id, event_type="moderation_action",
-            actor_id=actor.id, target_id=target.id,
+            actor_id=actor.id, target_id=target.id, moderation_case_id=case.id,
             details={"case_number": case_number, "action": action, "status": case.status},
         ))
         await self.session.commit()
@@ -297,7 +297,7 @@ class ModerationService:
             escalation.status = "failed"
         self.session.add(AuditLogEntry(
             guild_id=guild.id, event_type="moderation_warning_escalation",
-            actor_id=actor.id, target_id=target.id,
+            actor_id=actor.id, target_id=target.id, moderation_case_id=escalation.id,
             details={
                 "case_number": case_number, "warning_count": int(warning_count),
                 "threshold": policy.threshold, "timeout_seconds": policy.timeout_seconds,
