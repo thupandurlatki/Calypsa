@@ -1081,14 +1081,14 @@ async def unlock_all_command(interaction: discord.Interaction) -> None:
                 return
             restored, failures = await ChannelManagementService(session).unlock_all(interaction.guild, actor)
         message = (
-            f"**Full-server lockdown disabled**\\n"
-            f"Restored: {restored}\\n"
+            f"**Full-server lockdown disabled**\n"
+            f"Restored: {restored}\n"
             f"Failed/skipped: {len(failures)}"
         )
         if failures:
-            message += "\\n" + "\\n".join(failures[:10])
+            message += "\n" + "\n".join(failures[:10])
             if len(failures) > 10:
-                message += f"\\n…and {len(failures) - 10} more."
+                message += f"\n…and {len(failures) - 10} more."
         await interaction.followup.send(message, ephemeral=True)
     except Exception:
         log.exception("Full-server unlock failed.")
