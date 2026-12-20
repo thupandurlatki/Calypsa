@@ -244,12 +244,60 @@ def format_uptime(total_seconds: int) -> str:
     return " ".join(parts)
 
 
+
+def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
+    """Return actionable health warnings using conservative runtime thresholds."""
+    warnings: list[str] = []
+
+    def number(key: str) -> float | None:
+        value = snapshot.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return float(value)
+
+    database = str(snapshot.get("database", "unavailable"))
+    scheduler = str(snapshot.get("scheduler", "stopped"))
+    if database != "connected":
+        warnings.append(f"database is {database}")
+    if scheduler not in {"running", "not configured"}:
+        warnings.append(f"scheduler is {scheduler}")
+
+    gateway = number("latency_ms")
+    if gateway is not None and gateway > 1000:
+        warnings.append(f"gateway latency is high ({gateway:.0f} ms)")
+
+    current = number("event_loop_lag_ms")
+    average = number("event_loop_lag_avg_ms")
+    peak = number("event_loop_lag_max_ms")
+    if ((current is not None and current > 250)
+            or (average is not None and average > 250)
+            or (peak is not None and peak > 1000)):
+        value = peak if peak is not None else current
+        warnings.append(f"event loop is delayed (60s peak {value:.0f} ms)" if value is not None else "event loop is delayed")
+
+    db_latency = number("database_latency_ms")
+    if db_latency is not None and db_latency > 1000:
+        warnings.append(f"database response is slow ({db_latency:.0f} ms)")
+
+    overflow = number("pool_overflow")
+    if overflow is not None and overflow > 0:
+        warnings.append(f"database pool overflow is in use ({overflow:.0f})")
+
+    count = number("command_outcome_count_60s")
+    errors = number("command_error_60s")
+    if count is not None and errors is not None and count >= 5:
+        rate = errors / count * 100
+        if rate >= 20:
+            warnings.append(f"command error rate is elevated ({rate:.1f}%)")
+    return warnings
+
+
 def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
     """Return an overall state and a safe, concise diagnostic summary."""
     database = str(snapshot["database"])
     scheduler = str(snapshot["scheduler"])
-    healthy = database == "connected" and scheduler in {"running", "not configured"}
-    state = "Operational" if healthy else "Degraded"
+    warnings = health_warnings(snapshot)
+    state = "Degraded" if warnings else "Operational"
     details = (
         f"Gateway latency: {snapshot['latency_ms']} ms\n"
         f"Commands (60s): {snapshot.get('command_count_60s', 0)} · avg/max {snapshot.get('command_avg_ms_60s', 'n/a')} / {snapshot.get('command_max_ms_60s', 'n/a')} ms\n"
