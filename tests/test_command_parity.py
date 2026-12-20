@@ -118,7 +118,11 @@ def test_role_permission_group_is_registered_in_slash_command_tree():
 
     client = discord.Client(intents=discord.Intents.none())
     tree = discord.app_commands.CommandTree(client)
+    from calypsa.bot import role_group as core_role_group
+
+    tree.add_command(core_role_group)
     register_parity_commands(tree)
     role = next(command for command in tree.get_commands() if command.name == "role")
-    assert _names(role) == {"permission"}
+    assert "permission" in _names(role)
+    assert {"list", "create", "delete", "assign", "revoke", "permission"} <= _names(role)
 
