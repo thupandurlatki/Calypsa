@@ -340,6 +340,32 @@ describe("Calypsa dashboard", () => {
     expect(screen.queryByRole("heading", { name: "Managed Server" })).not.toBeInTheDocument();
   });
 
+  it("prevents duplicate server-list refresh requests while one is in flight", async () => {
+    let resolveRefresh!: (response: Response) => void;
+    const pendingRefresh = new Promise<Response>((resolve) => {
+      resolveRefresh = resolve;
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockReturnValueOnce(pendingRefresh);
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    const refreshButton = await screen.findByRole("button", { name: "Refresh servers" });
+    const guildRegion = screen.getByRole("region", { name: "Servers you manage" });
+
+    fireEvent.click(refreshButton);
+    expect(refreshButton).toBeDisabled();
+    expect(guildRegion).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(refreshButton);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    resolveRefresh(jsonResponse({ guilds: [guild] }));
+    await waitFor(() => expect(refreshButton).toBeEnabled());
+    expect(guildRegion).toHaveAttribute("aria-busy", "false");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it("returns to sign-in when refreshing detects an expired dashboard session", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))

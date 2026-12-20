@@ -1669,3 +1669,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify a refresh that receives HTTP 401 clears authenticated server state and returns to sign-in.
 - [x] Verify a failed server-list refresh preserves the previously loaded server cards.
 - [x] Verify refresh controls recover from errors and remain available for another attempt.
+
+ 
+## Phase 14 — Dashboard (Part 181): Prevent duplicate server refreshes
+
+- [x] Verify the refresh action disables itself while the server-list request is pending.
+- [x] Expose the in-flight refresh on the server-selection region through `aria-busy`.
+- [x] Verify repeated activation does not issue duplicate API requests and the control recovers afterward.
