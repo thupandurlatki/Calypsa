@@ -170,16 +170,16 @@ class ChannelManagementService:
         self, guild: discord.Guild, actor: discord.Member,
     ) -> tuple[int, list[str]]:
         """Restore every saved Calypsa lock in a server, preserving failed states."""
-        states = list((await self.session.scalars(
-            select(ChannelLockState).where(ChannelLockState.guild_id == guild.id)
+        channel_ids = list((await self.session.scalars(
+            select(ChannelLockState.channel_id).where(ChannelLockState.guild_id == guild.id)
             .order_by(ChannelLockState.id)
         )).all())
         restored = 0
         failures: list[str] = []
-        for state in states:
-            channel = guild.get_channel(state.channel_id)
+        for channel_id in channel_ids:
+            channel = guild.get_channel(channel_id)
             if channel is None:
-                failures.append(f"Channel ID {state.channel_id}: channel no longer exists; saved state retained.")
+                failures.append(f"Channel ID {channel_id}: channel no longer exists; saved state retained.")
                 continue
             try:
                 await self.unlock(channel, actor)
