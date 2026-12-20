@@ -187,6 +187,9 @@ async def test_event_loop_lag_monitor_records_non_negative_delay_and_cancels_cle
         await asyncio.sleep(0.12)
         assert isinstance(bot.event_loop_lag_ms, int)
         assert bot.event_loop_lag_ms >= 0
+        assert len(bot.event_loop_lag_samples) >= 1
+        assert isinstance(bot.event_loop_lag_avg_ms, float)
+        assert bot.event_loop_lag_max_ms >= bot.event_loop_lag_ms
     finally:
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -198,11 +201,15 @@ async def test_health_snapshot_includes_event_loop_lag():
     bot = SimpleNamespace(
         started_at=0, latency=0, guilds=[], database=None,
         _scheduled_worker_task=None, event_loop_lag_ms=7,
+        event_loop_lag_avg_ms=5.5, event_loop_lag_max_ms=12,
     )
     snapshot = await collect_health_snapshot(bot)
     assert snapshot["event_loop_lag_ms"] == 7
+    assert snapshot["event_loop_lag_avg_ms"] == 5.5
+    assert snapshot["event_loop_lag_max_ms"] == 12
     _, details = health_summary(snapshot)
     assert "Event loop lag: 7 ms" in details
+    assert "Event loop lag (60s avg/max): 5.5 / 12 ms" in details
 
 
 @pytest.mark.asyncio
