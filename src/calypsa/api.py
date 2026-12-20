@@ -15,7 +15,7 @@ import secrets
 from collections.abc import Mapping
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlencode, urlsplit
 
 import httpx
@@ -26,12 +26,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import RedirectResponse
 
+from calypsa.automod import normalize_rule_value
 from calypsa.config import _database_url
 from calypsa.database import Database
 from calypsa.dashboard_rate_limits import DashboardRateLimiter
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
 from calypsa.models import (
-    AuditLogEntry, GuildAutoModSettings, GuildRole, GuildSecuritySettings,
+    AuditLogEntry, AutoModRule, GuildAutoModSettings, GuildRole, GuildSecuritySettings,
     GuildSettings, MemberRoleAssignment, RolePermission,
 )
 from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
@@ -77,6 +78,21 @@ class AutoModSettingsUpdate(BaseModel):
     max_attachments: StrictInt = Field(ge=0, le=20)
     block_links: StrictBool
     block_invites: StrictBool
+
+
+class AutoModRuleCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rule_type: Literal["keyword", "domain"]
+    value: StrictStr = Field(min_length=1, max_length=253)
+
+    @field_validator("value")
+    @classmethod
+    def validate_rule_value(cls, value: str, info: Any) -> str:
+        rule_type = info.data.get("rule_type")
+        if rule_type not in {"keyword", "domain"}:
+            return value
+        return normalize_rule_value(rule_type, value)
 
 
 class SecuritySettingsUpdate(BaseModel):
@@ -1053,6 +1069,121 @@ def create_app(
             log.exception("Dashboard AutoMod settings update failed.")
             raise HTTPException(status_code=503, detail="Dashboard AutoMod settings could not be saved.") from None
         return {"guild_id": str(guild_id), "settings": values, "changed": bool(changes)}
+
+
+    @app.get("/api/v1/guilds/{guild_id}/automod/rules", tags=["dashboard"])
+    async def list_guild_automod_rules(guild_id: int, request: Request) -> dict[str, object]:
+        overview = await guild_overview(guild_id, request)
+        if overview.get("can_manage_automod") is not True:
+            raise HTTPException(status_code=403, detail="Missing the automod.manage permission in Calypsa.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                result = await session.scalars(
+                    select(AutoModRule).where(AutoModRule.guild_id == guild_id)
+                    .order_by(AutoModRule.rule_type, AutoModRule.value)
+                )
+                rules = list(result.all())
+        except SQLAlchemyError:
+            log.exception("Dashboard AutoMod rule lookup failed.")
+            raise HTTPException(status_code=503, detail="AutoMod rules are unavailable.") from None
+        return {"guild_id": str(guild_id), "rules": [
+            {"id": int(rule.id), "rule_type": rule.rule_type, "value": rule.value, "enabled": bool(rule.enabled)}
+            for rule in rules
+        ]}
+
+    @app.post("/api/v1/guilds/{guild_id}/automod/rules", tags=["dashboard"])
+    async def create_guild_automod_rule(guild_id: int, payload: AutoModRuleCreate, request: Request) -> dict[str, object]:
+        overview = await guild_overview(guild_id, request)
+        if overview.get("can_manage_automod") is not True:
+            raise HTTPException(status_code=403, detail="Missing the automod.manage permission in Calypsa.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard AutoMod rule identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                existing = await session.scalar(select(AutoModRule).where(
+                    AutoModRule.guild_id == guild_id,
+                    AutoModRule.rule_type == payload.rule_type,
+                    AutoModRule.value == payload.value,
+                ))
+                if existing is not None:
+                    raise HTTPException(status_code=409, detail="That AutoMod rule already exists.")
+                rule = AutoModRule(
+                    guild_id=guild_id, rule_type=payload.rule_type, value=payload.value,
+                    enabled=True, created_by=int(identity.user_id),
+                )
+                session.add(rule)
+                await session.flush()
+                session.add(AuditLogEntry(
+                    guild_id=guild_id, event_type="dashboard_automod_rule_created",
+                    actor_id=int(identity.user_id),
+                    details={"rule_id": int(rule.id), "rule_type": rule.rule_type, "value": rule.value},
+                ))
+                await session.commit()
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            log.exception("Dashboard AutoMod rule creation failed.")
+            raise HTTPException(status_code=503, detail="The AutoMod rule could not be created.") from None
+        return {"guild_id": str(guild_id), "rule": {
+            "id": int(rule.id), "rule_type": rule.rule_type, "value": rule.value, "enabled": bool(rule.enabled),
+        }}
+
+    @app.delete("/api/v1/guilds/{guild_id}/automod/rules/{rule_id}", status_code=204, tags=["dashboard"])
+    async def delete_guild_automod_rule(guild_id: int, rule_id: int, request: Request) -> Response:
+        overview = await guild_overview(guild_id, request)
+        if overview.get("can_manage_automod") is not True:
+            raise HTTPException(status_code=403, detail="Missing the automod.manage permission in Calypsa.")
+        if rule_id <= 0:
+            raise HTTPException(status_code=404, detail="AutoMod rule not found.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard AutoMod rule identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                rule = await session.scalar(select(AutoModRule).where(
+                    AutoModRule.guild_id == guild_id, AutoModRule.id == rule_id,
+                ))
+                if rule is None:
+                    raise HTTPException(status_code=404, detail="AutoMod rule not found.")
+                details = {"rule_id": int(rule.id), "rule_type": rule.rule_type, "value": rule.value}
+                await session.delete(rule)
+                session.add(AuditLogEntry(
+                    guild_id=guild_id, event_type="dashboard_automod_rule_deleted",
+                    actor_id=int(identity.user_id), details=details,
+                ))
+                await session.commit()
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            log.exception("Dashboard AutoMod rule deletion failed.")
+            raise HTTPException(status_code=503, detail="The AutoMod rule could not be deleted.") from None
+        return Response(status_code=204)
 
     @app.get("/api/v1/guilds/{guild_id}/security", tags=["dashboard"])
     async def get_guild_security_settings(guild_id: int, request: Request) -> dict[str, object]:
