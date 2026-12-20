@@ -175,7 +175,7 @@ def test_complete_registered_prefix_inventory_has_slash_counterparts():
     }
     slash_paths = flatten(tree.get_commands())
     # Prefix timeout exposes mute as an alias, while slash publishes it explicitly.
-    assert slash_paths == prefix_paths | {"mute"}
+    assert slash_paths == prefix_paths | {"mute", "unlock-all"}
 
 
 
