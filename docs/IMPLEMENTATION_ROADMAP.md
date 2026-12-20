@@ -1287,3 +1287,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the audit panel exposes `aria-busy="true"` while a refresh request remains unresolved.
 - [x] Verify the panel returns to `aria-busy="false"` after the refresh response completes.
 - [x] Keep the test deterministic with a controlled pending response and preserve existing refresh/filter behavior.
+
+
+## Phase 14 — Dashboard (Part 130): Target validation recovery coverage
+
+- [x] Verify a target snowflake validation error clears as soon as the target ID is edited.
+- [x] Verify the target field exits its invalid state and drops the stale error description association.
+- [x] Preserve request suppression until the user explicitly reapplies the corrected filters.
