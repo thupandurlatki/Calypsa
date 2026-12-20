@@ -700,3 +700,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify alert fingerprints are canonical across different signal ordering.
 - [x] Verify reordered but otherwise identical active signals do not bypass the delivery cooldown.
 - [x] Preserve changed-fingerprint immediate delivery, recovery re-arming, ownership fencing, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 60: Reliability alert exact cooldown-boundary regression coverage
+
+- [x] Verify an unchanged alert fingerprint remains suppressed before the configured cooldown expires.
+- [x] Verify a new claim is allowed at the exact cooldown boundary (inclusive comparison).
+- [x] Preserve changed-fingerprint bypass, canonical signal ordering, recovery re-arming, ownership fencing, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.

@@ -1815,3 +1815,40 @@ async def test_reliability_alert_fingerprint_is_independent_of_signal_order(monk
             assert second is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_alert_cooldown_expires_at_exact_boundary(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    now = datetime.now(timezone.utc)
+
+    async def fake_statistics(_self, _guild_id):
+        return {"alerts": ["terminal_failures"]}
+
+    monkeypatch.setattr(AuditLogService, "notification_statistics", fake_statistics)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=911, enabled=True, log_channel_id=456,
+                reliability_alerts_enabled=True,
+                reliability_alert_cooldown_seconds=900,
+                reliability_alert_fingerprint="terminal_failures",
+                reliability_alert_status="sent",
+                reliability_alert_sent_at=now - timedelta(seconds=900),
+            ))
+            await session.commit()
+        async with sessions() as session:
+            # The cooldown is inclusive: exactly 900 seconds permits a new claim.
+            claim = await AuditLogService(session).claim_reliability_alert(911)
+            assert claim is not None
+            assert claim["alerts"] == ["terminal_failures"]
+    finally:
+        await engine.dispose()
