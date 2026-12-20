@@ -484,6 +484,107 @@ def create_app(
         manageable.sort(key=lambda item: str(item["name"]).casefold())
         return {"guilds": manageable}
 
+    @app.get("/api/v1/guilds/{guild_id}/workspace", tags=["dashboard"])
+    async def guild_workspace(guild_id: int, request: Request) -> dict[str, object]:
+        if guild_id <= 0:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        available = await current_user_guilds(request)
+        guild = next((item for item in available["guilds"] if item["id"] == str(guild_id)), None)
+        if guild is None:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard workspace identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+
+        owner = guild.get("is_owner") is True
+        user_id = int(identity.user_id)
+        try:
+            async with db.session() as session:
+                can_manage_settings = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "security.manage",
+                )
+                can_view_audit = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "logs.view",
+                )
+                can_manage_automod = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "automod.manage",
+                )
+                base_settings = await session.get(GuildSettings, guild_id)
+                security_row = await session.get(GuildSecuritySettings, guild_id) if can_manage_settings else None
+                automod_row = await session.get(GuildAutoModSettings, guild_id) if can_manage_automod else None
+                security = None
+                if can_manage_settings:
+                    security = {
+                        "raid_enabled": bool(security_row.raid_enabled) if security_row is not None else False,
+                        "raid_join_threshold": int(security_row.raid_join_threshold) if security_row is not None else 8,
+                        "raid_window_seconds": int(security_row.raid_window_seconds) if security_row is not None else 10,
+                        "anti_nuke_enabled": bool(security_row.anti_nuke_enabled) if security_row is not None else False,
+                        "nuke_action_threshold": int(security_row.nuke_action_threshold) if security_row is not None else 3,
+                        "nuke_window_seconds": int(security_row.nuke_window_seconds) if security_row is not None else 10,
+                        "honeypot_channel_id": str(security_row.honeypot_channel_id) if security_row is not None and security_row.honeypot_channel_id is not None else None,
+                        "alert_channel_id": str(security_row.alert_channel_id) if security_row is not None and security_row.alert_channel_id is not None else None,
+                    }
+                automod = None
+                if can_manage_automod:
+                    automod = {
+                        "enabled": bool(automod_row.enabled) if automod_row is not None else False,
+                        "spam_threshold": int(automod_row.spam_threshold) if automod_row is not None else 5,
+                        "spam_window_seconds": int(automod_row.spam_window_seconds) if automod_row is not None else 8,
+                        "mention_limit": int(automod_row.mention_limit) if automod_row is not None else 5,
+                        "emoji_limit": int(automod_row.emoji_limit) if automod_row is not None else 10,
+                        "max_attachments": int(automod_row.max_attachments) if automod_row is not None else 5,
+                        "block_links": bool(automod_row.block_links) if automod_row is not None else False,
+                        "block_invites": bool(automod_row.block_invites) if automod_row is not None else True,
+                    }
+                audit = None
+                if can_view_audit:
+                    result = await session.scalars(
+                        select(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id)
+                        .order_by(AuditLogEntry.id.desc()).limit(11)
+                    )
+                    rows = list(result.all())
+                    has_more = len(rows) > 10
+                    rows = rows[:10]
+                    audit = {
+                        "events": [{
+                            "id": row.id,
+                            "event_type": str(row.event_type)[:100],
+                            "actor_id": str(row.actor_id) if row.actor_id is not None else None,
+                            "target_id": str(row.target_id) if row.target_id is not None else None,
+                            "details": _safe_audit_details(row.details),
+                            "created_at": row.created_at.isoformat() if row.created_at is not None else None,
+                        } for row in rows],
+                        "next_cursor": rows[-1].id if has_more and rows else None,
+                    }
+        except SQLAlchemyError:
+            log.exception("Dashboard workspace lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard workspace data is unavailable.") from None
+
+        return {
+            "guild": guild,
+            "configuration": {
+                "configured": base_settings is not None,
+                "enabled": bool(base_settings.is_enabled) if base_settings is not None else None,
+            },
+            "can_manage_settings": can_manage_settings,
+            "can_view_audit": can_view_audit,
+            "can_manage_automod": can_manage_automod,
+            "security": security,
+            "automod": automod,
+            "audit": audit,
+        }
+
     @app.get("/api/v1/guilds/{guild_id}", tags=["dashboard"])
     async def guild_overview(guild_id: int, request: Request) -> dict[str, object]:
         if guild_id <= 0:
