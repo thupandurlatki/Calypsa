@@ -956,10 +956,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 89): Selected server overview
 
-- [ ] Load a selected server's configuration state through a fresh permission-checked API request.
-- [ ] Display whether Calypsa configuration is initialized and enabled without exposing internal database details.
-- [ ] Handle lost permissions, unavailable storage and transient API failures with safe user-facing messages.
-- [ ] Add frontend tests for server overview display and failed detail loading.
+- [x] Load a selected server's configuration state through a fresh permission-checked API request.
+- [x] Display whether Calypsa configuration is initialized and enabled without exposing internal database details.
+- [x] Handle lost permissions, unavailable storage and transient API failures with safe user-facing messages.
+- [x] Add frontend tests for server overview display and failed detail loading.
 
 
 ## Phase 14 — Dashboard (Part 90): Owner-only core availability control
