@@ -1094,37 +1094,51 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 105): RBAC role mutation API
 
-- [ ] Add owner/RBAC-authorized role creation, permission grant/revoke and role deletion endpoints.
-- [ ] Validate role names, priority bounds and permission keys against the centralized catalog.
-- [ ] Delegate hierarchy enforcement and audit events to RBACService; do not duplicate policy in the API.
-- [ ] Prevent system-role deletion and reject cross-guild or above-actor-priority changes.
-- [ ] Add API tests for create, permission updates, invalid keys and deletion.
+- [x] Add owner/RBAC-authorized role creation, permission grant/revoke and role deletion endpoints.
+- [x] Validate role names, priority bounds and permission keys against the centralized catalog.
+- [x] Delegate hierarchy enforcement and audit events to RBACService; do not duplicate policy in the API.
+- [x] Prevent system-role deletion and reject cross-guild or above-actor-priority changes.
+- [x] Add API tests for create, permission updates, invalid keys and deletion.
 
 
 ## Phase 14 — Dashboard (Part 106): RBAC role editor UI
 
-- [ ] Add owner/RBAC-gated role creation with name and priority validation.
-- [ ] Add catalog-backed permission grant/revoke controls and protect system roles from deletion.
-- [ ] Delete non-system roles only through the hierarchy-enforcing API.
-- [ ] Update local role inventory only after server confirmation; isolate stale responses across guild switches.
-- [ ] Add frontend tests for create, grant, revoke and delete flows.
+- [x] Add owner/RBAC-gated role creation with name and priority validation.
+- [x] Add catalog-backed permission grant/revoke controls and protect system roles from deletion.
+- [x] Delete non-system roles only through the hierarchy-enforcing API.
+- [x] Update local role inventory only after server confirmation; isolate stale responses across guild switches.
+- [x] Add frontend tests for create, grant, revoke and delete flows.
 
 
 ## Phase 14 — Dashboard (Part 107): Verified RBAC member assignment API
 
-- [ ] Require the private bot token to verify target membership before assigning a Calypsa role.
-- [ ] Add guild-scoped assign and revoke endpoints delegated to RBACService hierarchy checks.
-- [ ] Permit revocation of departed members without requiring a live Discord membership lookup.
-- [ ] Include assigned user IDs only in the RBAC-authorized workspace response.
-- [ ] Document Railway secret references without exposing the bot token; add API tests for verification and assignment lifecycle.
+- [x] Require the private bot token to verify target membership before assigning a Calypsa role.
+- [x] Add guild-scoped assign and revoke endpoints delegated to RBACService hierarchy checks.
+- [x] Permit revocation of departed members without requiring a live Discord membership lookup.
+- [x] Include assigned user IDs only in the RBAC-authorized workspace response.
+- [x] Document Railway secret references without exposing the bot token; add API tests for verification and assignment lifecycle.
 
 
 ## Phase 14 — Dashboard (Part 108): RBAC member assignment UI
 
-- [ ] Display assigned member IDs and assignment counts only to users with rbac.manage.
-- [ ] Add member assignment input while preserving Discord snowflakes as strings in the browser.
-- [ ] Verify membership server-side before grant and allow revocation of departed members.
-- [ ] Require confirmation before revoking an assignment and update counts only after server confirmation.
-- [ ] Add frontend regression coverage for assignment and revocation.
+- [x] Display assigned member IDs and assignment counts only to users with rbac.manage.
+- [x] Add member assignment input while preserving Discord snowflakes as strings in the browser.
+- [x] Verify membership server-side before grant and allow revocation of departed members.
+- [x] Require confirmation before revoking an assignment and update counts only after server confirmation.
+- [x] Add frontend regression coverage for assignment and revocation.
 
 
+
+
+## Phase 14 — Dashboard (Part 109): Filterable audit API
+
+- [x] Add guild-scoped event-type and numeric actor filters to audit history.
+- [x] Support ISO-8601 lower/upper time bounds, normalize naive values to UTC and reject reversed ranges.
+- [x] Preserve RBAC checks, recursive detail redaction, bounded payloads and descending cursor pagination.
+- [x] Add API regression coverage for combined filters, time bounds and pagination.
+
+## Phase 14 — Dashboard (Part 110): Audit filter UI and pagination
+
+- [x] Add event-type and actor-ID filters to the dashboard audit panel.
+- [x] Reset filters and cursors when switching guilds; preserve active filters when loading older pages.
+- [x] Add frontend coverage for filtered results and filter-preserving pagination.
