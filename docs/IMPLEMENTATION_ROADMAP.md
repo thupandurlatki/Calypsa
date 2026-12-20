@@ -302,3 +302,15 @@ Queue counters are process-local diagnostics. A non-zero dropped counter remains
 - [x] Add tests for queue-age warnings and stopped-worker detection.
 
 Queue age is process-local and measured with a monotonic clock. It is diagnostic only; it does not retry uncertain Discord sends or change the best-effort notification delivery policy.
+
+
+
+### Phase 6 — Part 20: Resilient audit notification delivery
+
+- [x] Retry transient Discord HTTP 429 and 5xx responses up to three attempts with bounded exponential backoff; honor Discord's retry delay for rate limits within a 10-second cap.
+- [x] Do not retry permanent permission, missing-channel, or other non-retryable client errors.
+- [x] Keep delivery serialized and queue capacity bounded; failed notifications remain counted while durable database audit records are preserved.
+- [x] Replace the secondary asyncio queue's private internal-buffer inspection with an explicit bounded-by-main-queue timestamp deque for oldest-pending-age telemetry.
+- [x] Add tests for successful recovery after a transient server error and no retry for a permanent client error.
+
+Transient retries happen inside the single dispatcher worker, so they intentionally pause later audit notifications rather than creating concurrent Discord send bursts. The retry budget is bounded; exhausted notifications are counted as failed and are not requeued.
