@@ -361,3 +361,16 @@ Shutdown delivery counters are process-local diagnostics. Queued notifications c
 - [x] Add dispatcher and health-summary regression tests.
 
 Latency metrics use monotonic time and bounded process-local samples. Queue wait ends when the worker begins processing an item; delivery duration includes the complete attempt sequence, including bounded retries and backoff. No message content, member identifiers or channel identifiers are retained in the metrics.
+
+
+
+### Phase 6 — Part 25: Audit queue capacity and saturation telemetry
+
+- [x] Expose the configured notification queue capacity instead of assuming a fixed size in health reporting.
+- [x] Track successfully enqueued notifications and the process-lifetime queue high-water mark.
+- [x] Report current queue utilization as a percentage and include capacity, peak depth and accepted enqueue count in shared status output.
+- [x] Mark health Degraded when current queue utilization reaches 80% of configured capacity, including non-default queue sizes.
+- [x] Preserve compatibility with older health snapshots that do not contain capacity telemetry.
+- [x] Add dispatcher, health snapshot and threshold regression tests.
+
+Capacity and high-water metrics are process-local. The high-water mark is diagnostic and does not reset when the queue drains; current utilization is calculated from the live pending count and configured capacity.
