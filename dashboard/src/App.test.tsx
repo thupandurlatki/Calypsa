@@ -920,3 +920,51 @@ describe("Calypsa dashboard", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+
+  it.each([
+    ["actor", "not-a-number", "Filter by actor ID", "Actor ID must be a valid Discord snowflake."],
+    ["target", "0", "Filter by target ID", "Target ID must be a valid Discord snowflake."],
+    ["date", "2026-12-21T12:00", "Filter from date", "The audit date range is invalid."]
+  ])("moves focus to the %s field only after its validation alert is available", async (_kind, invalidValue, invalidLabel, message) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText(invalidLabel), { target: { value: invalidValue } });
+    if (invalidLabel === "Filter from date") {
+      fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T12:00" } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    const alert = await screen.findByRole("alert");
+    const invalidField = screen.getByLabelText(invalidLabel);
+    expect(alert).toHaveTextContent(message);
+    expect(alert).toHaveAttribute("id", "audit-filter-error");
+    expect(invalidField).toHaveAttribute("aria-invalid", "true");
+    expect(invalidField).toHaveAttribute("aria-describedby", alert.id);
+    expect(invalidField).toHaveFocus();
+  });
+
+  it("does not steal filter focus for an audit API error", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ message: "temporarily unavailable" }, 503));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const applyButton = screen.getByRole("button", { name: "Apply filters" });
+    fireEvent.click(applyButton);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Audit filters could not be applied.");
+    expect(applyButton).toHaveFocus();
+    expect(screen.getByLabelText("Filter by actor ID")).not.toHaveFocus();
+    expect(screen.getByLabelText("Filter by target ID")).not.toHaveFocus();
+    expect(screen.getByLabelText("Filter from date")).not.toHaveFocus();
+    expect(screen.getByLabelText("Filter to date")).not.toHaveFocus();
+  });
