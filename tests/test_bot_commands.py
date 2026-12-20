@@ -1,5 +1,7 @@
 import pytest
 
+from calypsa.command_parity import security_group
+
 from calypsa.bot import (
     ban_command,
     audit_group,
@@ -17,7 +19,6 @@ from calypsa.bot import (
     panic_command,
     ping,
     role_group,
-    security_group,
     softban_command,
     timeout_command,
     warn_command,
