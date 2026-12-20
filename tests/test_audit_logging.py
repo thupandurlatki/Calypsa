@@ -2082,3 +2082,65 @@ async def test_audit_history_can_be_retrieved_by_guild_scoped_moderation_case():
                 await AuditLogService(session).recent_for_case(920, 0)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_csv_export_is_guild_scoped_time_bounded_and_row_limited():
+    import csv
+    import io
+    import json
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import AuditLogEntry, Base
+
+    now = datetime.now(timezone.utc)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add_all([
+                AuditLogEntry(
+                    guild_id=922, event_type="moderation_action", actor_id=1001,
+                    target_id=2001, moderation_case_id=7,
+                    details={"case_number": 7, "action": "timeout"},
+                    created_at=now - timedelta(minutes=1),
+                ),
+                AuditLogEntry(
+                    guild_id=922, event_type="member_join", target_id=2002,
+                    details={"source": "invite"}, created_at=now - timedelta(minutes=2),
+                ),
+                AuditLogEntry(
+                    guild_id=922, event_type="member_leave", target_id=2003,
+                    details={}, created_at=now - timedelta(minutes=3),
+                ),
+                AuditLogEntry(
+                    guild_id=922, event_type="message_delete", target_id=2004,
+                    details={}, created_at=now - timedelta(days=8),
+                ),
+                AuditLogEntry(
+                    guild_id=923, event_type="member_join", target_id=3001,
+                    details={}, created_at=now - timedelta(minutes=1),
+                ),
+            ])
+            await session.commit()
+        async with sessions() as session:
+            payload, count, truncated = await AuditLogService(session).export_csv(
+                922, days=7, limit=2,
+            )
+            assert count == 2
+            assert truncated is True
+            rows = list(csv.DictReader(io.StringIO(payload.decode("utf-8"))))
+            assert len(rows) == 2
+            assert {int(row["guild_id"]) for row in rows} == {922}
+            assert [row["event_type"] for row in rows] == ["moderation_action", "member_join"]
+            assert rows[0]["moderation_case_id"] == "7"
+            assert json.loads(rows[0]["details"]) == {"action": "timeout", "case_number": 7}
+            with pytest.raises(ValueError):
+                await AuditLogService(session).export_csv(922, days=0)
+            with pytest.raises(ValueError):
+                await AuditLogService(session).export_csv(922, limit=1001)
+    finally:
+        await engine.dispose()
