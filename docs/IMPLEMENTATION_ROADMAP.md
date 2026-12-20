@@ -511,3 +511,18 @@ Attempt history stores operational metadata only; it never stores message conten
 - [x] Update implementation roadmap.
 
 Alerts are operator-visible diagnostic signals; this phase does not automatically post alert messages to Discord channels.
+
+
+
+### Phase 14 — Part 37: Durable automatic audit reliability alerts
+
+- [x] Add per-guild opt-in and bounded cooldown configuration for automatic reliability alerts.
+- [x] Reserve alert delivery under a PostgreSQL row lock so concurrent replicas do not normally claim the same alert.
+- [x] Persist sending/sent state, alert fingerprint, claim timestamp and successful-send timestamp.
+- [x] Send alerts to the configured audit channel with mention suppression from a supervised 60-second lifecycle task.
+- [x] Expose matching prefix and slash configuration commands: `audit alerts <enabled> [cooldown_seconds]`.
+- [x] Require `logs.manage`; preserve guild isolation and update command parity/help usage.
+- [x] Record configuration changes as immutable `audit_reliability_alerts_configured` audit events.
+- [x] Test configuration validation, audit trail, reservation deduplication, failure recovery and cooldown behavior.
+
+Delivery is not exactly-once: Discord and PostgreSQL do not share a transaction. If Discord accepts a message and the process crashes before persisting the sent state, the expired 180-second reservation can be retried and a duplicate may occur.
