@@ -63,7 +63,7 @@ def test_scheduler_health_is_discoverable_in_prefix_and_slash_help():
         field.value for page in prefix_pages for field in page.fields
     )
     assert "`;schedule health`" in prefix_rendered
-    assert "`;schedule retry`" in prefix_rendered
+    assert "`;schedule retry <job_id>`" in prefix_rendered
 
     client = discord.Client(intents=discord.Intents.none())
     tree = discord.app_commands.CommandTree(client)
