@@ -336,3 +336,51 @@ async def test_structure_recovery_authorization_rejects_wrong_actor_guild_and_mu
             assert snapshot.recovery_started_at is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_structure_snapshot_retention_is_guild_scoped_and_preserves_active_recoveries(monkeypatch):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    import calypsa.structure_recovery as recovery_module
+    from calypsa.structure_recovery import StructureSnapshotService
+
+    monkeypatch.setattr(recovery_module, "MAX_STRUCTURE_SNAPSHOTS_PER_GUILD", 2)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            snapshots = [
+                GuildStructureSnapshot(guild_id=1031, structure_type="channel",
+                    structure_id=7000 + index, payload={"name": f"channel-{index}"},
+                    status="available")
+                for index in range(4)
+            ]
+            active = GuildStructureSnapshot(
+                guild_id=1031, structure_type="role", structure_id=7999,
+                payload={"name": "in-progress"}, status="recovering",
+            )
+            other_guild = GuildStructureSnapshot(
+                guild_id=1032, structure_type="channel", structure_id=8001,
+                payload={"name": "other-guild"}, status="available",
+            )
+            session.add_all([*snapshots, active, other_guild])
+            await session.flush()
+            service = StructureSnapshotService(session)
+            pruned = await service._prune_snapshots(1031)
+            await session.commit()
+
+            remaining = list((await session.scalars(select(GuildStructureSnapshot).where(
+                GuildStructureSnapshot.guild_id == 1031,
+            ))).all())
+            assert pruned == 2
+            assert {item.structure_id for item in remaining} == {7002, 7003, 7999}
+            assert next(item for item in remaining if item.status == "recovering").structure_id == 7999
+            assert await session.scalar(select(GuildStructureSnapshot.id).where(
+                GuildStructureSnapshot.guild_id == 1032,
+                GuildStructureSnapshot.structure_id == 8001,
+            )) is not None
+    finally:
+        await engine.dispose()
