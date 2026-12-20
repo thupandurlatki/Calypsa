@@ -489,3 +489,8 @@ The staff-only `<prefix>status` and `/status` snapshot now measures the elapsed 
 ## Phase 14 — Operational Observability (Part 4): process memory telemetry
 
 The staff-only `<prefix>status` and `/status` snapshot now reports the bot process's resident memory usage in MiB when the host exposes Linux procfs. This is a point-in-time RSS measurement, not total container memory or a memory limit indicator. On hosts without the expected procfs field, the value safely falls back to `n/a`; the status command continues to return the remaining diagnostics. The value contains no user or message data, adds no dependency or database migration, and is shared by both command interfaces through the existing health snapshot and `logs.view` permission.
+
+
+## Phase 14 — Operational Observability (Part 5): process CPU time
+
+The staff-only `<prefix>status` and `/status` snapshot now reports cumulative CPU time consumed by the bot process (user plus system time), in seconds, when Linux procfs is available. This is process CPU time since startup, not instantaneous CPU utilization or a container-wide CPU percentage. The value is best-effort and falls back to `n/a` when procfs or the platform clock-tick metadata is unavailable. It adds no dependency or database migration and uses the existing shared health helper and `logs.view` permission for both command interfaces.
