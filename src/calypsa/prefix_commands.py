@@ -763,7 +763,7 @@ class PrefixCommands(commands.Cog):
     # Audit logging commands
     @commands.group(name="audit", invoke_without_command=True)
     async def audit_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/recent/failed/retry/inspect/stats`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/recent/case/failed/retry/inspect/stats`")
 
     @audit_prefix.command(name="status")
     async def audit_status_prefix(self, ctx: commands.Context) -> None:
@@ -846,7 +846,34 @@ class PrefixCommands(commands.Cog):
             lines.append(f"**#{item.id} {item.event_type}** · {actor_text}{target_text}{channel_text}")
         await ctx.reply("\n".join(lines), mention_author=False)
 
-    @audit_prefix.command(name="failed")
+        @audit_prefix.command(name="case")
+    async def audit_case_prefix(
+        self, ctx: commands.Context, case_number: int, limit: int = 15,
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        if case_number < 1:
+            await ctx.reply("Case number must be positive.", mention_author=False)
+            return
+        if not 1 <= limit <= 25:
+            await ctx.reply("Limit must be between 1 and 25.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False)
+                return
+            entries = await AuditLogService(session).recent_for_case(guild.id, case_number, limit)
+        if not entries:
+            await ctx.reply(f"No audit events are linked to moderation case #{case_number} in this server.", mention_author=False)
+            return
+        lines = [f"**Audit events for moderation case #{case_number}**"]
+        for item in entries:
+            actor_text = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
+            target_text = f" · target <@{item.target_id}>" if item.target_id else ""
+            channel_text = f" · channel <#{item.channel_id}>" if item.channel_id else ""
+            lines.append(f"**#{item.id} {item.event_type}** · {actor_text}{target_text}{channel_text}")
+        await ctx.reply("\n".join(lines)[:1900], mention_author=False)
+
+@audit_prefix.command(name="failed")
     async def audit_failed_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
         database, guild, actor = self._database(ctx)
         if not 1 <= limit <= 25:
