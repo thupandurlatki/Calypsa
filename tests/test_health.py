@@ -585,3 +585,36 @@ async def test_health_snapshot_includes_audit_delivery_latency_metrics():
     _, details = health_summary(snapshot)
     assert "queue wait avg/max 12.5/25.0 ms" in details
     assert "delivery avg/max 40.0/80.0 ms" in details
+
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_reports_audit_queue_capacity_and_utilization():
+    dispatcher = SimpleNamespace(
+        pending=400, capacity=500, enqueued=1200, peak_pending=450,
+        delivered=700, failed=2, dropped=1,
+    )
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None, _audit_notification_dispatcher=dispatcher,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_queue_capacity"] == 500
+    assert snapshot["audit_queue_utilization_percent"] == 80.0
+    assert snapshot["audit_queue_peak_pending"] == 450
+    assert snapshot["audit_queue_enqueued"] == 1200
+    warnings = health_warnings(snapshot)
+    assert any("400/500 pending; 80.0%" in item for item in warnings)
+    _, details = health_summary(snapshot)
+    assert "400 pending/500 capacity (80.0%; peak 450)" in details
+    assert "1200 enqueued" in details
+
+
+def test_audit_queue_capacity_warning_uses_configured_capacity():
+    warnings = health_warnings({
+        "database": "connected", "scheduler": "running",
+        "audit_queue_pending": 80, "audit_queue_capacity": 100,
+        "audit_queue_utilization_percent": 80.0,
+        "audit_queue_dropped": 0,
+    })
+    assert any("80/100 pending; 80.0%" in item for item in warnings)
