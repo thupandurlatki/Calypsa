@@ -1335,6 +1335,9 @@ async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
             return httpx.Response(200, json=[
                 {"id": "777", "name": "RBAC Guild", "owner": True, "permissions": "0"},
             ])
+        if request.url.path == "/api/v10/guilds/777/members/456":
+            assert request.headers["Authorization"] == "Bot test-discord-bot-token"
+            return httpx.Response(200, json={"user": {"id": "456"}})
         return httpx.Response(404)
 
     databases: list[FakeDatabase] = []
