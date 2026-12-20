@@ -164,6 +164,7 @@ export default function App() {
   const [roleMemberDrafts, setRoleMemberDrafts] = useState<Record<number, string>>({});
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
   const [moderationCases, setModerationCases] = useState<DashboardModerationCase[]>([]);
+  const [moderationHasLoaded, setModerationHasLoaded] = useState(false);
   const [moderationCursor, setModerationCursor] = useState<number | null>(null);
   const [moderationLoading, setModerationLoading] = useState(false);
   const [moderationError, setModerationError] = useState("");
@@ -290,6 +291,7 @@ export default function App() {
     setRbacBusy(false);
     setAuditLoading(false);
     setModerationCases([]);
+    setModerationHasLoaded(false);
     setModerationCursor(null);
     setModerationLoading(false);
     setModerationError("");
@@ -728,7 +730,7 @@ export default function App() {
       if (!response.ok) throw new Error("Moderation case history could not be loaded.");
       const payload = await response.json() as { cases: DashboardModerationCase[]; next_cursor: number | null };
       if (requestId !== selectionRequestId.current) return;
-      setModerationCases(current => append ? [...current, ...payload.cases] : payload.cases); setModerationCursor(payload.next_cursor);
+      setModerationCases(current => append ? [...current, ...payload.cases] : payload.cases); setModerationHasLoaded(true); setModerationCursor(payload.next_cursor);
     } catch (reason) { if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case history could not be loaded."); }
     finally { if (requestId === selectionRequestId.current) setModerationLoading(false); }
   }
@@ -772,6 +774,7 @@ export default function App() {
       setModerationStatusFilter("");
       setModerationTargetFilter("");
       setModerationCases(payload.cases);
+      setModerationHasLoaded(true);
       setModerationCursor(payload.next_cursor);
     } catch (reason) {
       if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case filters could not be cleared.");
@@ -1395,7 +1398,7 @@ export default function App() {
                       </form>
                       <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {formatModerationExpiry(item.expires_at)}</span><p>{item.reason}</p><button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy moderation case ${item.case_number} details`} onClick={() => void copyModerationCaseDetails(item)}>{copiedModerationCaseId === item.id ? "Copied" : "Copy case JSON"}</button></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
                       {moderationError && <p className="error" role="alert">{moderationError}</p>}
-                      {!moderationCases.length && <p className="empty-state" role="status">No moderation cases loaded yet.</p>}
+                      {!moderationCases.length && <p className="empty-state" role="status">{moderationHasLoaded ? "No moderation cases match the selected filters." : "Load moderation cases to view this server’s history."}</p>}
                       <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(false)}>Load / refresh cases</button>
                       {moderationCursor !== null && <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(true)}>Load more cases</button>}
                     </> : <p className="owner-note">Moderation case history requires the logs.view permission in Calypsa.</p>}

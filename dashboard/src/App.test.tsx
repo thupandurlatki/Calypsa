@@ -1392,6 +1392,21 @@ describe("Calypsa dashboard", () => {
   });
 
 
+it("distinguishes an empty moderation result from history not yet loaded", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace()))
+    .mockResolvedValueOnce(jsonResponse({ cases: [], next_cursor: null }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  expect(screen.getByRole("status", { name: "" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
+  expect(await screen.findByText("No moderation cases match the selected filters.")).toBeInTheDocument();
+  expect(screen.queryByText("Load moderation cases to view this server’s history.")).not.toBeInTheDocument();
+});
+
 it("hides moderation case history when logs.view is not granted", async () => {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(jsonResponse(profile))

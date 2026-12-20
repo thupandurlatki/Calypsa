@@ -1795,3 +1795,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve localized timestamps for valid expiry values and the existing null-duration behavior.
 - [x] Add regression coverage for null and malformed expiry metadata.
 - [ ] Verify dashboard, Python, PostgreSQL integration and container CI; verify Railway worker deployment.
+
+
+## Phase 14 — Dashboard (Part 195): Accurate moderation history empty states
+
+- [x] Track whether moderation history has been successfully loaded for the current workspace.
+- [x] Distinguish the initial not-yet-loaded state from a successful empty result or filters with no matches.
+- [x] Reset the loaded marker when changing guilds and set it only after a current-workspace response succeeds.
+- [x] Add an interaction regression test for the empty-result state.
+- [ ] Verify dashboard, Python, PostgreSQL integration and container CI; verify Railway worker deployment.
