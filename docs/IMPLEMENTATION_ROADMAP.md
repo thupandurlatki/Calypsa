@@ -1003,3 +1003,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Render recent events with actor, target and timestamp while never rendering sensitive details or credentials.
 - [ ] Show restricted, empty, loading and error states.
 - [ ] Add frontend tests for authorized audit history rendering.
+
+
+## Phase 14 — Dashboard (Part 95): Cursor-paginated audit history UI
+
+- [ ] Consume the API's stable event-ID cursor and append older events without replacing current entries.
+- [ ] Prevent duplicate load-more requests while a page is in flight.
+- [ ] Preserve audit access restrictions and show bounded loading/error states.
+- [ ] Add frontend regression coverage for multi-page history and cursor progression.
