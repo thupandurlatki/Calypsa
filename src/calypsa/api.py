@@ -20,6 +20,7 @@ from pydantic import BaseModel, StrictBool
 from sqlalchemy.exc import SQLAlchemyError
 
 from calypsa.models import AuditLogEntry, GuildSettings
+from calypsa.rbac import RBACService, Subject
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from starlette.responses import RedirectResponse
 
@@ -64,6 +65,7 @@ def create_app(
     session_secret: str | None = None,
     oauth_transport: httpx.AsyncBaseTransport | None = None,
     session_store_factory: Any = DashboardSessionStore,
+    rbac_checker: Any = None,
 ) -> FastAPI:
     """Create an API application with isolated database and auth lifecycles."""
     @asynccontextmanager
@@ -420,9 +422,35 @@ def create_app(
         db = getattr(app.state, "database", None)
         if db is None:
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard session identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+
+        async def default_rbac_check(session: Any, owner: bool) -> bool:
+            subject = Subject(
+                guild_id=guild_id,
+                user_id=int(identity.user_id),
+                is_guild_owner=owner,
+            )
+            return (await RBACService(session).check(subject, "security.manage")).allowed
+
         try:
             async with db.session() as session:
                 settings = await session.get(GuildSettings, guild_id)
+                if rbac_checker is None:
+                    can_manage_settings = await default_rbac_check(session, guild.get("is_owner") is True)
+                else:
+                    can_manage_settings = bool(await rbac_checker(
+                        session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    ))
         except SQLAlchemyError:
             log.exception("Dashboard guild configuration lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.") from None
@@ -432,6 +460,7 @@ def create_app(
                 "configured": settings is not None,
                 "enabled": bool(settings.is_enabled) if settings is not None else None,
             },
+            "can_manage_settings": can_manage_settings,
         }
 
     @app.patch("/api/v1/guilds/{guild_id}/settings", tags=["dashboard"])
@@ -440,10 +469,10 @@ def create_app(
     ) -> dict[str, object]:
         overview = await guild_overview(guild_id, request)
         guild = overview["guild"]
-        if not isinstance(guild, dict) or guild.get("is_owner") is not True:
+        if not isinstance(guild, dict) or overview.get("can_manage_settings") is not True:
             raise HTTPException(
                 status_code=403,
-                detail="Only the Discord server owner can change core Calypsa availability.",
+                detail="Missing the security.manage permission in Calypsa.",
             )
         session_id = request.cookies.get(SESSION_COOKIE, "")
         store = getattr(app.state, "dashboard_session_store", None)
