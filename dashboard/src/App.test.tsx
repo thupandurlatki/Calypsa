@@ -484,6 +484,7 @@ describe("Calypsa dashboard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The audit date range is invalid.");
+    expect(screen.getByLabelText("Filter to date")).toHaveFocus();
     expect(screen.getByLabelText("Filter from date")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Filter to date")).toHaveAttribute("aria-describedby", "audit-filter-error");
     fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-22T12:00" } });
@@ -505,6 +506,7 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Actor ID must be a valid Discord snowflake.");
+    expect(screen.getByLabelText("Filter by actor ID")).toHaveFocus();
     expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-describedby", "audit-filter-error");
     fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
@@ -517,6 +519,7 @@ describe("Calypsa dashboard", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Target ID must be a valid Discord snowflake.");
+    expect(screen.getByLabelText("Filter by target ID")).toHaveFocus();
     expect(screen.getByLabelText("Filter by target ID")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Filter by target ID")).toHaveAttribute("aria-describedby", "audit-filter-error");
     fireEvent.change(screen.getByLabelText("Filter by target ID"), { target: { value: "456" } });
