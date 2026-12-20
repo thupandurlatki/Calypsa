@@ -184,6 +184,7 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
             assert me.json() == {"user_id": "123456789", "username": "calypsa-user"}
             session_value = client.cookies.get("calypsa_session")
             assert session_value is not None
+            assert len(session_value) >= 40
             assert "oauth-secret-token" not in session_value
 
             logout = await client.post("/auth/logout")
@@ -372,6 +373,9 @@ async def test_dashboard_oauth_rejects_malformed_user_profile_without_creating_s
         oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
         session_secret="test-session-secret-with-enough-entropy",
         oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
@@ -386,3 +390,30 @@ async def test_dashboard_oauth_rejects_malformed_user_profile_without_creating_s
         assert callback.status_code == 303
         assert callback.headers["location"] == "/?auth_error=oauth_failed"
         assert not any("calypsa_session=" in value for value in callback.headers.get_list("set-cookie"))
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_fails_closed_when_database_session_store_is_unavailable():
+    requests: list[httpx.Request] = []
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(
+            lambda request: requests.append(request) or httpx.Response(500)
+        ),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "code", "state": state},
+                follow_redirects=False,
+            )
+        assert callback.status_code == 303
+        assert callback.headers["location"] == "/?auth_error=session_store_unavailable"
+    assert requests == []
