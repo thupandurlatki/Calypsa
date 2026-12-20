@@ -1202,3 +1202,30 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
         assert payload["audit"]["events"][0]["details"]["token"] == "[REDACTED]"
         assert "never-return-this" not in response.text
     assert len(databases) == 1
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_login_rate_limit_returns_retry_after():
+    from calypsa.dashboard_rate_limits import DashboardRateLimiter
+
+    now = [100.0]
+    limiter = DashboardRateLimiter(clock=lambda: now[0])
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        rate_limiter=limiter,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            responses = [
+                await client.get("/auth/discord/login", follow_redirects=False)
+                for _ in range(10)
+            ]
+            limited = await client.get("/auth/discord/login", follow_redirects=False)
+        assert all(response.status_code == 302 for response in responses)
+        assert limited.status_code == 429
+        assert limited.headers["Retry-After"] == "60"
