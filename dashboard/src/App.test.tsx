@@ -280,6 +280,24 @@ describe("Calypsa dashboard", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("copies the selected Discord server ID and announces completion", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true, value: { writeText }
+    });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace())));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const copyButton = await screen.findByRole("button", { name: "Copy server ID" });
+    expect(screen.getByText("Discord ID · 10")).toBeInTheDocument();
+    fireEvent.click(copyButton);
+    expect(await screen.findByRole("button", { name: "Copied" })).toHaveAttribute("aria-live", "polite");
+    expect(writeText).toHaveBeenCalledWith("10");
+  });
+
   it("refreshes the managed server list and reloads the selected workspace", async () => {
     const secondGuild = { ...guild, id: "20", name: "Second Server" };
     const fetchMock = vi.fn()

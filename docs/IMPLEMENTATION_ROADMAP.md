@@ -1654,3 +1654,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Handle expired dashboard sessions by clearing user and server state.
 - [x] Expose the refresh operation with a busy state and prevent duplicate refresh requests.
 - [x] Add regression coverage for refreshed server discovery, selected-workspace reload and access revocation.
+
+ 
+## Phase 14 — Dashboard (Part 179): Copy the selected Discord server ID
+
+- [x] Show the selected server's Discord guild ID in its overview.
+- [x] Add a one-click copy action using the browser clipboard API.
+- [x] Announce successful copying and report clipboard failures through the dashboard alert.
+- [x] Add regression coverage for the displayed ID, clipboard payload and completion announcement.

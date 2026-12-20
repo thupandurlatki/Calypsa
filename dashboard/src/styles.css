@@ -561,3 +561,18 @@ footer {
 @media (max-width: 600px) {
   .guild-tools-actions { justify-content: space-between; }
 }
+
+ 
+.copy-guild-id {
+  width: fit-content;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(117,104,232,.28);
+  border-radius: 7px;
+  color: #bcb6ff;
+  background: rgba(117,104,232,.08);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}

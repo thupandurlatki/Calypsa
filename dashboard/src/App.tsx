@@ -109,6 +109,7 @@ export default function App() {
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
   const [guildSearch, setGuildSearch] = useState("");
   const [guildsRefreshing, setGuildsRefreshing] = useState(false);
+  const [copiedGuildId, setCopiedGuildId] = useState(false);
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
   const [securityDraft, setSecurityDraft] = useState<DashboardSecuritySettings | null>(null);
@@ -187,6 +188,17 @@ export default function App() {
   useEffect(() => () => {
     selectionRequestId.current += 1;
   }, []);
+
+  async function copyGuildId() {
+    if (!selectedOverview?.guild.id) return;
+    try {
+      await navigator.clipboard.writeText(selectedOverview.guild.id);
+      setCopiedGuildId(true);
+      window.setTimeout(() => setCopiedGuildId(false), 1800);
+    } catch {
+      setError("The server ID could not be copied.");
+    }
+  }
 
   async function refreshGuilds() {
     setGuildsRefreshing(true);
@@ -862,6 +874,15 @@ export default function App() {
                     <div>
                       <span className="panel-label">SELECTED SERVER</span>
                       <h3>{selectedOverview.guild.name}</h3>
+                      <span className="user-id">Discord ID · {selectedOverview.guild.id}</span>
+                      <button
+                        type="button"
+                        className="copy-guild-id"
+                        aria-live="polite"
+                        onClick={() => void copyGuildId()}
+                      >
+                        {copiedGuildId ? "Copied" : "Copy server ID"}
+                      </button>
                     </div>
                     <div className="overview-status">
                       <span>Configuration</span>
