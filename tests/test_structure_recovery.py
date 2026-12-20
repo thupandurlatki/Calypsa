@@ -133,6 +133,18 @@ async def test_structure_recovery_preview_and_request_are_guild_scoped_actor_bou
             assert request.token_hash != token
             assert await service.cancel_request(1010, 4041, token) is False
             assert await service.cancel_request(1010, 4040, token) is True
+            cancelled_snapshot = await session.get(GuildStructureSnapshot, snapshot_id)
+            assert cancelled_snapshot is not None
+            assert cancelled_snapshot.status == "available"
+            assert cancelled_snapshot.recovery_started_at is None
+
+            replacement_token, _ = await service.create_request(1010, snapshot_id, 4040)
+            recovering_snapshot = await service.consume_request(1010, 4040, replacement_token)
+            assert recovering_snapshot.status == "recovering"
+            assert recovering_snapshot.recovery_started_at is not None
+            with pytest.raises(StructureRecoveryError):
+                await service.consume_request(1010, 4040, replacement_token)
+
             events = list((await session.scalars(select(AuditLogEntry).where(
                 AuditLogEntry.guild_id == 1010,
                 AuditLogEntry.event_type.in_((
