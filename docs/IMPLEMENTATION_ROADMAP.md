@@ -886,20 +886,20 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 81): Hardened Discord OAuth session validation
 
-- [ ] Require a high-entropy session signing secret and validate Discord token/profile response shapes.
-- [ ] Verify callback state with constant-time comparison and short-lived signed state; enforce PKCE S256.
-- [ ] Ensure callback cookies are HttpOnly, SameSite=Lax and Secure for HTTPS deployments.
-- [ ] Ensure only Discord user identity is stored in the signed session; never retain access tokens.
-- [ ] Test malformed OAuth responses, state mismatch, session expiry, logout and token non-disclosure.
+- [x] Require a high-entropy session signing secret and validate Discord token/profile response shapes.
+- [x] Verify callback state with constant-time comparison and short-lived signed state; enforce PKCE S256.
+- [x] Ensure callback cookies are HttpOnly, SameSite=Lax and Secure for HTTPS deployments.
+- [x] Ensure only Discord user identity is stored in the signed session; never retain access tokens.
+- [x] Test malformed OAuth responses, state mismatch, session expiry, logout and token non-disclosure.
 
 
 ## Phase 14 — Dashboard (Part 82): React dashboard sign-in shell
 
-- [ ] Add a React and TypeScript frontend with accessible loading, signed-out and signed-in states.
-- [ ] Integrate the Discord OAuth login and logout endpoints without exposing tokens to browser JavaScript.
-- [ ] Add responsive styling and a documented same-origin reverse-proxy/static-host deployment model.
-- [ ] Add frontend unit tests for unauthenticated, authenticated, logout and API error states.
-- [ ] Add a dedicated CI job that runs frontend tests and a production TypeScript/Vite build.
+- [x] Add a React and TypeScript frontend with accessible loading, signed-out and signed-in states.
+- [x] Integrate the Discord OAuth login and logout endpoints without exposing tokens to browser JavaScript.
+- [x] Add responsive styling and a documented same-origin reverse-proxy/static-host deployment model.
+- [x] Add frontend unit tests for unauthenticated, authenticated, logout and API error states.
+- [x] Add a dedicated CI job that runs frontend tests and a production TypeScript/Vite build.
 
 
 ## Phase 14 — Dashboard (Part 83): OAuth redirect URI allowlist validation
