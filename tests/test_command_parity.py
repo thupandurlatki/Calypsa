@@ -157,6 +157,7 @@ def test_complete_registered_prefix_inventory_has_slash_counterparts():
 
     # "mute" is a deliberate slash alias for the prefix command's "timeout".
     assert slash_roots == prefix_roots | {"mute", "unlock-all"}
+    assert "unlock-all" in slash_roots
 
     def flatten(commands, parent=""):
         result = set()
