@@ -96,7 +96,7 @@ class ChannelManagementService:
         locked = discord.PermissionOverwrite.from_pair(*original.pair())
         # Apply the relevant deny permissions for each Discord channel family.
         permission_names: tuple[str, ...]
-        if isinstance(channel, (discord.TextChannel, discord.ForumChannel, discord.MediaChannel)):
+        if isinstance(channel, (discord.TextChannel, discord.ForumChannel, getattr(discord, "MediaChannel", discord.ForumChannel))):
             permission_names = (
                 "send_messages", "send_messages_in_threads",
                 "create_public_threads", "create_private_threads",
