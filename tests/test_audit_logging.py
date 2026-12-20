@@ -2092,7 +2092,7 @@ async def test_audit_csv_export_is_guild_scoped_time_bounded_and_row_limited():
     from datetime import datetime, timedelta, timezone
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.audit_logging import AuditLogService
-    from calypsa.models import AuditLogEntry, Base
+    from calypsa.models import AuditLogEntry, Base, ModerationCase
 
     now = datetime.now(timezone.utc)
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
@@ -2101,6 +2101,12 @@ async def test_audit_csv_export_is_guild_scoped_time_bounded_and_row_limited():
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
         async with sessions() as session:
+            session.add(ModerationCase(
+                id=7, guild_id=922, case_number=7, target_user_id=2001,
+                moderator_user_id=1001, action="timeout", reason="test export",
+                status="completed",
+            ))
+            await session.flush()
             session.add_all([
                 AuditLogEntry(
                     guild_id=922, event_type="moderation_action", actor_id=1001,
