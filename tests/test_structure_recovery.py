@@ -296,3 +296,43 @@ async def test_restore_structure_snapshot_skips_missing_channel_references_safel
     assert kwargs["category"] is None
     assert kwargs["overwrites"] == {}
     assert kwargs["slowmode_delay"] == 5
+
+
+@pytest.mark.asyncio
+async def test_structure_recovery_authorization_rejects_wrong_actor_guild_and_mutated_snapshot():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            snapshot = GuildStructureSnapshot(
+                guild_id=1022, structure_type="channel", structure_id=2023,
+                payload={"name": "private-rules", "type": "text"},
+            )
+            session.add(snapshot)
+            await session.commit()
+            snapshot_id = snapshot.id
+
+        async with sessions() as session:
+            service = StructureRecoveryService(session)
+            token, _ = await service.create_request(1022, snapshot_id, 4044)
+            with pytest.raises(StructureRecoveryError):
+                await service.inspect_request(1022, 4045, token)
+            with pytest.raises(StructureRecoveryError):
+                await service.inspect_request(1023, 4044, token)
+
+            snapshot = await session.get(GuildStructureSnapshot, snapshot_id)
+            assert snapshot is not None
+            snapshot.payload = {"name": "tampered-rules", "type": "text"}
+            await session.commit()
+
+            with pytest.raises(StructureRecoveryError, match="changed after authorization"):
+                await service.inspect_request(1022, 4044, token)
+            assert snapshot.status == "available"
+            assert snapshot.recovery_started_at is None
+    finally:
+        await engine.dispose()
