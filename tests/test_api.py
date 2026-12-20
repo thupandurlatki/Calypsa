@@ -293,3 +293,37 @@ async def test_dashboard_oauth_rejects_short_session_signing_secret():
             response = await client.get("/auth/discord/login")
         assert response.status_code == 503
         assert "at least 32 characters" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_rejects_http_redirect_uri_with_lookalike_localhost_host():
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="http://localhost.attacker.example/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test",
+        ) as client:
+            response = await client.get("/auth/discord/login")
+        assert response.status_code == 503
+        assert response.json()["detail"] == "Dashboard OAuth redirect URI must use HTTPS."
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_allows_exact_localhost_http_for_development():
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="http://localhost:8000/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost:8000",
+        ) as client:
+            response = await client.get("/auth/discord/login", follow_redirects=False)
+        assert response.status_code == 302
+        assert "secure" not in response.headers["set-cookie"].lower()
