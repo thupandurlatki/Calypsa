@@ -1329,4 +1329,3 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That AutoMod rule already exists.");
   });
-});
