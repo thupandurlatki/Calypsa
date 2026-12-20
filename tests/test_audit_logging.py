@@ -2270,3 +2270,48 @@ async def test_audit_history_retention_configuration_is_validated_and_audited():
             assert [entry.details["retention_days"] for entry in entries] == [90, 0]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_history_can_be_retrieved_by_guild_scoped_discord_resource():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import AuditLogEntry, Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add_all([
+                AuditLogEntry(
+                    guild_id=940, event_type="channel_lock", channel_id=880,
+                    resource_type="discord_channel", resource_id=880, details={},
+                ),
+                AuditLogEntry(
+                    guild_id=940, event_type="channel_unlock", channel_id=880,
+                    resource_type="discord_channel", resource_id=880, details={},
+                ),
+                AuditLogEntry(
+                    guild_id=940, event_type="role_autorole_configured",
+                    resource_type="discord_role", resource_id=880, details={},
+                ),
+                AuditLogEntry(
+                    guild_id=941, event_type="channel_lock", channel_id=880,
+                    resource_type="discord_channel", resource_id=880, details={},
+                ),
+            ])
+            await session.commit()
+        async with sessions() as session:
+            channel_events = await AuditLogService(session).recent_for_resource(940, "discord_channel", 880)
+            assert {row.event_type for row in channel_events} == {"channel_lock", "channel_unlock"}
+            role_events = await AuditLogService(session).recent_for_resource(940, "discord_role", 880)
+            assert [row.event_type for row in role_events] == ["role_autorole_configured"]
+            assert await AuditLogService(session).recent_for_resource(940, "discord_channel", 999) == []
+            with pytest.raises(ValueError):
+                await AuditLogService(session).recent_for_resource(940, "discord_user", 880)
+            with pytest.raises(ValueError):
+                await AuditLogService(session).recent_for_resource(940, "discord_role", 0)
+    finally:
+        await engine.dispose()
