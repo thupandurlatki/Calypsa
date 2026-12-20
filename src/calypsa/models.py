@@ -363,7 +363,7 @@ class TemporaryDiscordRole(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     granted_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
