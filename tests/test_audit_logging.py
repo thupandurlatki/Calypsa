@@ -166,3 +166,36 @@ async def test_audit_dispatcher_counts_exhausted_transient_retries() -> None:
     assert dispatcher.failed == 1
     assert dispatcher.retry_attempts == 2
     assert dispatcher.retry_exhausted == 1
+
+
+@pytest.mark.asyncio
+async def test_audit_dispatcher_tracks_in_flight_delivery_and_clears_it():
+    import asyncio
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class BlockingChannel(FakeAuditChannel):
+        async def send(self, *, embed: discord.Embed, allowed_mentions: discord.AllowedMentions) -> None:
+            started.set()
+            await release.wait()
+            self.sent.append(embed)
+
+    dispatcher = AuditNotificationDispatcher(max_queue_size=2, min_interval=0)
+    channel = BlockingChannel()
+    assert dispatcher.enqueue(channel, discord.Embed(title="In flight"))
+    task = asyncio.create_task(dispatcher.run())
+    try:
+        await asyncio.wait_for(started.wait(), timeout=1)
+        assert dispatcher.pending == 0
+        assert dispatcher.in_flight == 1
+        assert dispatcher.in_flight_age_seconds >= 0
+        release.set()
+        await dispatcher.drain(timeout=1)
+        assert dispatcher.in_flight == 0
+        assert dispatcher.in_flight_started_at is None
+        assert dispatcher.delivered == 1
+    finally:
+        release.set()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
