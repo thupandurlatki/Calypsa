@@ -774,9 +774,23 @@ class PrefixCommands(commands.Cog):
                 return
             settings = await AuditLogService(session).get_settings(guild.id)
         if settings is None or not settings.enabled or settings.log_channel_id is None:
-            await ctx.reply("Audit history is stored in PostgreSQL; Discord notifications are disabled.", mention_author=False)
+            destination = "Discord notifications disabled"
         else:
-            await ctx.reply(f"Audit notifications: <#{settings.log_channel_id}>. Database history is retained.", mention_author=False)
+            destination = f"Notifications: <#{settings.log_channel_id}>"
+        alert_enabled = bool(settings and settings.reliability_alerts_enabled)
+        cooldown = int(settings.reliability_alert_cooldown_seconds) if settings else 900
+        alert_state = settings.reliability_alert_status if settings else "idle"
+        last_sent = (
+            discord.utils.format_dt(settings.reliability_alert_sent_at, style="R")
+            if settings and settings.reliability_alert_sent_at else "never"
+        )
+        await ctx.reply(
+            "Audit history is stored in PostgreSQL. "
+            f"{destination}.\\n"
+            f"Automatic reliability alerts: **{'Enabled' if alert_enabled else 'Disabled'}** "
+            f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · last sent **{last_sent}**.",
+            mention_author=False,
+        )
 
     @audit_prefix.command(name="channel")
     async def audit_channel_prefix(self, ctx: commands.Context, channel: discord.TextChannel) -> None:

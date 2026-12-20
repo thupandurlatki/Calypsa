@@ -526,3 +526,13 @@ Alerts are operator-visible diagnostic signals; this phase does not automaticall
 - [x] Test configuration validation, audit trail, reservation deduplication, failure recovery and cooldown behavior.
 
 Delivery is not exactly-once: Discord and PostgreSQL do not share a transaction. If Discord accepts a message and the process crashes before persisting the sent state, the expired 180-second reservation can be retried and a duplicate may occur.
+
+
+### Phase 14 — Part 38: Automatic reliability alert operational status
+
+- [x] Extend prefix `audit status` and slash `/audit status` with automatic reliability alert configuration.
+- [x] Show whether alerts are enabled, the configured cooldown, current delivery reservation state and relative time of the last successful alert.
+- [x] Preserve the existing `logs.view` permission gate and shared PostgreSQL settings source for both command interfaces.
+- [x] Keep the output metadata-only; do not expose alert payloads, message content or internal exception text.
+
+The status view reports the persisted delivery state, not a guarantee that a Discord message was received exactly once. A stale `sending` state may be reclaimed after its reservation lease expires.
