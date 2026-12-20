@@ -8,6 +8,7 @@ import logging
 import os
 import secrets
 from contextlib import asynccontextmanager
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlencode
 
@@ -229,6 +230,31 @@ def create_app(
         return response
 
     return app
+
+
+def api_runtime_settings(environ: Mapping[str, str] | None = None) -> tuple[str, int]:
+    """Resolve standalone API bind settings, preferring the platform-provided PORT."""
+    values = os.environ if environ is None else environ
+    host = (values.get("API_HOST") or "0.0.0.0").strip()
+    raw_port = values.get("PORT") or values.get("API_PORT") or "8000"
+    try:
+        port = int(raw_port)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("API port must be an integer between 1 and 65535.") from exc
+    if not host or not 1 <= port <= 65535:
+        raise ValueError("API host must be non-empty and port must be between 1 and 65535.")
+    return host, port
+
+
+def run() -> None:
+    """Launch the independent dashboard API process through Uvicorn."""
+    import uvicorn
+
+    host, port = api_runtime_settings()
+    uvicorn.run(
+        "calypsa.api:app", host=host, port=port,
+        log_level="info", access_log=True,
+    )
 
 
 app = create_app()
