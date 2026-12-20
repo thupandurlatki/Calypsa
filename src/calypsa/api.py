@@ -1143,7 +1143,7 @@ def create_app(
         limit: int = Query(default=50, ge=1, le=100),
         before_id: int | None = Query(default=None, ge=1),
         event_type: str | None = Query(default=None, min_length=1, max_length=100),
-        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\\d{1,19}$"),
+        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
         from_at: datetime | None = Query(default=None, alias="from"),
         to_at: datetime | None = Query(default=None, alias="to"),
     ) -> dict[str, object]:
