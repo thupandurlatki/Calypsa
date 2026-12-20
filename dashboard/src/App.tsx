@@ -101,6 +101,7 @@ export default function App() {
   const [rolePermissionDrafts, setRolePermissionDrafts] = useState<Record<number, string>>({});
   const [roleMemberDrafts, setRoleMemberDrafts] = useState<Record<number, string>>({});
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
+  const [auditAppliedFilters, setAuditAppliedFilters] = useState("");
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState("");
@@ -163,6 +164,7 @@ export default function App() {
     setAutomodSaving(false);
     setRbacBusy(false);
     setAuditLoading(false);
+    setAuditAppliedFilters("");
     setAuditCursor(null);
     setError("");
     try {
@@ -490,6 +492,9 @@ export default function App() {
       if (requestId !== selectionRequestId.current) return;
       setAuditEvents(payload.events);
       setAuditCursor(payload.next_cursor);
+      const appliedFilters = new URLSearchParams(query);
+      appliedFilters.delete("limit");
+      setAuditAppliedFilters(appliedFilters.toString());
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setAuditError(reason instanceof Error ? reason.message : "Audit filters could not be applied.");
@@ -532,6 +537,7 @@ export default function App() {
       if (requestId !== selectionRequestId.current) return;
       setAuditEvents(payload.events);
       setAuditCursor(payload.next_cursor);
+      setAuditAppliedFilters("");
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setAuditError(reason instanceof Error ? reason.message : "Audit filters could not be cleared.");
@@ -549,8 +555,7 @@ export default function App() {
     setAuditError("");
     try {
       const query = new URLSearchParams({ limit: "10", before_id: String(auditCursor) });
-      if (auditEventType.trim()) query.set("event_type", auditEventType.trim());
-      if (!appendAuditSnowflakeFilters(query) || !appendAuditTimeFilters(query)) return;
+      new URLSearchParams(auditAppliedFilters).forEach((value, key) => query.set(key, value));
       const response = await fetch(
         `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?${query.toString()}`,
         { credentials: "same-origin" }
@@ -644,6 +649,7 @@ export default function App() {
       setRolePermissionDrafts({});
       setRoleMemberDrafts({});
       setAuditEvents([]);
+      setAuditAppliedFilters("");
       setAuditCursor(null);
       setAuditError("");
     } catch (reason) {

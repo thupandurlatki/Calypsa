@@ -1438,3 +1438,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Stop pagination when the next cursor is equal to or greater than the current cursor, matching descending audit ID order.
 - [x] Preserve normal decreasing cursor progression and null-cursor completion.
 - [x] Parameterize regression coverage for both repeated and backwards-moving cursors.
+
+
+## Phase 14 — Dashboard (Part 151): Keep pagination on applied audit filters
+
+- [x] Snapshot the filter query only after a filter request succeeds.
+- [x] Build subsequent cursor-page requests from the last successfully applied filter snapshot, not unsubmitted draft inputs.
+- [x] Reset the applied snapshot when filters are successfully cleared or a different server is selected.
+- [x] Extend pagination regression coverage to prove draft edits do not mix differently filtered pages.

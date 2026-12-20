@@ -429,6 +429,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
     expect(await screen.findByText("member banned")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "789" } });
     const from = new Date("2026-12-20T12:00").toISOString();
     const to = new Date("2026-12-20T14:00").toISOString();
     const filterQuery = new URLSearchParams({
