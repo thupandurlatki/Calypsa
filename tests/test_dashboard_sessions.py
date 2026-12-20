@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
+from calypsa.models import Base, DashboardSession
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_store_encrypts_tokens_and_hashes_opaque_session_id():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+        session_id = "opaque-session-id-" + "x" * 48
+        created = await store.create(
+            session_id,
+            user_id="123456789",
+            username="dashboard-user",
+            access_token="discord-access-token-secret",
+            refresh_token="discord-refresh-token-secret",
+            expires_in=3600,
+            now=now,
+        )
+        assert created.user_id == "123456789"
+        assert created.access_token == "discord-access-token-secret"
+        assert created.refresh_token == "discord-refresh-token-secret"
+
+        async with sessions() as session:
+            row = await session.scalar(select(DashboardSession))
+            assert row is not None
+            assert row.session_id_hash != session_id
+            assert "discord-access-token-secret" not in row.access_token_ciphertext
+            assert "discord-refresh-token-secret" not in row.refresh_token_ciphertext
+            assert row.access_token_ciphertext != "discord-access-token-secret"
+
+        loaded = await store.get(session_id, now=now + timedelta(minutes=1))
+        assert loaded is not None
+        assert loaded.username == "dashboard-user"
+        assert loaded.access_token == "discord-access-token-secret"
+        assert loaded.refresh_token == "discord-refresh-token-secret"
+        assert loaded.access_token_expires_at == now + timedelta(hours=1)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_store_revokes_and_prunes_expired_sessions():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+        active_id = "active-session-id-" + "a" * 48
+        old_id = "old-session-id-" + "b" * 48
+        await store.create(
+            active_id, user_id="100", username="active", access_token="access-a",
+            refresh_token="refresh-a", expires_in=3600, now=now,
+        )
+        await store.create(
+            old_id, user_id="200", username="old", access_token="access-b",
+            refresh_token="refresh-b", expires_in=3600, now=now - timedelta(days=31),
+        )
+        assert await store.revoke(active_id, now=now + timedelta(minutes=1)) is True
+        assert await store.revoke(active_id, now=now + timedelta(minutes=2)) is False
+        assert await store.get(active_id, now=now + timedelta(minutes=2)) is None
+        assert await store.get(old_id, now=now) is None
+        assert await store.prune(now=now) == 1
+        async with sessions() as session:
+            remaining = list((await session.scalars(select(DashboardSession))).all())
+            assert len(remaining) == 1
+            assert remaining[0].revoked_at is not None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_store_rejects_short_ids_bad_lifetimes_and_wrong_encryption_key():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        with pytest.raises(DashboardSessionError):
+            await store.get("too-short")
+        with pytest.raises(DashboardSessionError):
+            await store.create(
+                "opaque-session-id-" + "z" * 48, user_id="300", username="bad",
+                access_token="access", refresh_token="refresh", expires_in=0,
+            )
+        session_id = "opaque-session-id-" + "z" * 48
+        await store.create(
+            session_id, user_id="300", username="good", access_token="access",
+            refresh_token="refresh", expires_in=3600,
+        )
+        wrong_store = DashboardSessionStore(sessions, "another-long-random-dashboard-secret-value")
+        with pytest.raises(DashboardSessionError):
+            await wrong_store.get(session_id)
+    finally:
+        await engine.dispose()
