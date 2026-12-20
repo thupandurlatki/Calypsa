@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from calypsa.models import GuildAutoRole, ReactionRole, TemporaryDiscordRole
+from calypsa.models import AuditLogEntry, GuildAutoRole, ReactionRole, TemporaryDiscordRole
 
 class RoleLifecycleError(ValueError):
     """Invalid role lifecycle configuration or operation."""
@@ -19,13 +19,23 @@ class RoleLifecycleService:
             self.session.add(item)
         else:
             item.role_id, item.updated_by = role_id, actor_id
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="role_autorole_configured", actor_id=actor_id,
+            resource_type="discord_role", resource_id=role_id,
+            details={"role_id": role_id},
+        ))
         await self.session.commit()
         return item
 
-    async def clear_autorole(self, guild_id: int) -> bool:
+    async def clear_autorole(self, guild_id: int, actor_id: int | None = None) -> bool:
         item = await self.session.get(GuildAutoRole, guild_id)
         if item is None:
             return False
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="role_autorole_cleared", actor_id=actor_id,
+            resource_type="discord_role", resource_id=item.role_id,
+            details={"role_id": item.role_id},
+        ))
         await self.session.delete(item)
         await self.session.commit()
         return True
@@ -47,15 +57,27 @@ class RoleLifecycleService:
             self.session.add(item)
         else:
             item.channel_id, item.role_id, item.created_by = channel_id, role_id, actor_id
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="reaction_role_configured", actor_id=actor_id,
+            channel_id=channel_id, resource_type="discord_role", resource_id=role_id,
+            details={"message_id": message_id, "emoji": emoji},
+        ))
         await self.session.commit()
         return item
 
-    async def remove_reaction_role(self, guild_id: int, message_id: int, emoji: str) -> bool:
+    async def remove_reaction_role(
+        self, guild_id: int, message_id: int, emoji: str, actor_id: int | None = None,
+    ) -> bool:
         item = await self.session.scalar(select(ReactionRole).where(
             ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
             ReactionRole.emoji == emoji.strip()))
         if item is None:
             return False
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="reaction_role_removed", actor_id=actor_id,
+            channel_id=item.channel_id, resource_type="discord_role", resource_id=item.role_id,
+            details={"message_id": message_id, "emoji": emoji.strip()},
+        ))
         await self.session.delete(item)
         await self.session.commit()
         return True
@@ -79,6 +101,11 @@ class RoleLifecycleService:
             self.session.add(item)
         else:
             item.granted_by, item.expires_at = actor_id, expiry
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="temporary_role_granted", actor_id=actor_id,
+            target_id=user_id, resource_type="discord_role", resource_id=role_id,
+            details={"expires_at": expiry.isoformat()},
+        ))
         await self.session.commit()
         return item
 
@@ -89,5 +116,13 @@ class RoleLifecycleService:
         return list(result.all())
 
     async def delete_temporary_role_record(self, record_id: int) -> None:
+        item = await self.session.get(TemporaryDiscordRole, record_id)
+        if item is None:
+            return
+        self.session.add(AuditLogEntry(
+            guild_id=item.guild_id, event_type="temporary_role_expired",
+            target_id=item.user_id, resource_type="discord_role", resource_id=item.role_id,
+            details={"temporary_role_record_id": record_id},
+        ))
         await self.session.execute(delete(TemporaryDiscordRole).where(TemporaryDiscordRole.id == record_id))
         await self.session.commit()
