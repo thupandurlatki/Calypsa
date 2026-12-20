@@ -1966,3 +1966,28 @@ async def test_stale_reliability_alert_worker_cannot_finish_newer_claim():
             assert settings.reliability_alert_fingerprint == "terminal_failures"
     finally:
         await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_reliability_alert_reservation_diagnostics_clamps_future_claim_age_to_zero():
+    from datetime import datetime, timedelta, timezone
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import GuildAuditSettings
+
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    future_claim = GuildAuditSettings(
+        guild_id=916, reliability_alert_status="sending",
+        reliability_alert_claimed_at=now + timedelta(seconds=30),
+    )
+    missing_claim = GuildAuditSettings(
+        guild_id=917, reliability_alert_status="sending",
+        reliability_alert_claimed_at=None,
+    )
+
+    # Clock skew or a future-dated persisted value must never produce a
+    # negative age or make a fresh reservation look expired.
+    assert AuditLogService.reliability_alert_reservation_diagnostics(future_claim, now=now) == {
+        "state": "active", "age_seconds": 0, "lease_seconds": 180,
+    }
+    assert AuditLogService.reliability_alert_reservation_diagnostics(missing_claim, now=now) == {
+        "state": "not reserved", "age_seconds": None, "lease_seconds": 180,
+    }
