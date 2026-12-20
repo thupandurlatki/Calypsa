@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 
 import discord
 from sqlalchemy import select
@@ -24,14 +25,25 @@ class AuditNotificationDispatcher:
         self.dropped = 0
         self.delivered = 0
         self.failed = 0
+        self._enqueued_at: asyncio.Queue[float] = asyncio.Queue(maxsize=max(1, int(max_queue_size)))
 
     @property
     def pending(self) -> int:
         return self._queue.qsize()
 
+    @property
+    def oldest_pending_age_seconds(self) -> int:
+        """Return the age of the oldest queued notification, or zero when empty."""
+        try:
+            oldest = self._enqueued_at._queue[0]
+        except IndexError:
+            return 0
+        return max(0, int(time.monotonic() - oldest))
+
     def enqueue(self, channel: discord.TextChannel, embed: discord.Embed) -> bool:
         try:
             self._queue.put_nowait((channel, embed))
+            self._enqueued_at.put_nowait(time.monotonic())
             return True
         except asyncio.QueueFull:
             self.dropped += 1
@@ -48,6 +60,11 @@ class AuditNotificationDispatcher:
     async def run(self) -> None:
         while True:
             channel, embed = await self._queue.get()
+            try:
+                self._enqueued_at.get_nowait()
+                self._enqueued_at.task_done()
+            except asyncio.QueueEmpty:
+                pass
             try:
                 await channel.send(
                     embed=embed,
