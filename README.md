@@ -547,4 +547,4 @@ existing per-channel lock state remains the source of truth for restoration.
 
 
 ### Full-server lockdown restoration
-Use `;lockdown disable` to restore the original saved `@everyone` permission overwrites for every channel locked by Calypsa. The equivalent slash command is `/unlock-all`. Failed or deleted-channel restorations are reported, and saved state is retained whenever restoration fails.
+Use `;lockdown disable` and `;lockdown slow disable` to restore the original saved `@everyone` permission overwrites for every channel locked by Calypsa. The equivalent slash command is `/unlock-all`. Failed or deleted-channel restorations are reported, and saved state is retained whenever restoration fails.
