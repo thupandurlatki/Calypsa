@@ -1773,3 +1773,45 @@ async def test_notification_statistics_excludes_uncategorized_failures_from_cate
         assert stats["failures"] == {"http_503": 1, "timeout": 1}
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_alert_fingerprint_is_independent_of_signal_order(monkeypatch):
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    snapshots = iter((
+        {"alerts": ["pending_backlog", "terminal_failures"]},
+        {"alerts": ["terminal_failures", "pending_backlog"]},
+    ))
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=910, log_channel_id=456, enabled=True,
+                reliability_alerts_enabled=True, reliability_alert_cooldown_seconds=900,
+            ))
+            await session.commit()
+            service = AuditLogService(session)
+
+            async def statistics(_guild_id):
+                return next(snapshots)
+
+            monkeypatch.setattr(service, "notification_statistics", statistics)
+            first = await service.claim_reliability_alert(910)
+            assert first is not None
+            assert first["alerts"] == ["pending_backlog", "terminal_failures"]
+            await service.finish_reliability_alert(
+                910, delivered=True, expected_claimed_at=first["claimed_at"]
+            )
+
+            # Reordered signals represent the same active conditions and must
+            # not bypass the cooldown by producing a different fingerprint.
+            second = await service.claim_reliability_alert(910)
+            assert second is None
+    finally:
+        await engine.dispose()

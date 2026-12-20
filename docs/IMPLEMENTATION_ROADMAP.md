@@ -693,3 +693,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify failed notifications without a failure category remain included in status totals and failure-rate calculations.
 - [x] Verify uncategorized failures are excluded only from the categorized failure breakdown.
 - [x] Preserve guild-scoped aggregation, deterministic top-ten category ordering, alert thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 59: Reliability alert signal-order fingerprint regression coverage
+
+- [x] Verify alert fingerprints are canonical across different signal ordering.
+- [x] Verify reordered but otherwise identical active signals do not bypass the delivery cooldown.
+- [x] Preserve changed-fingerprint immediate delivery, recovery re-arming, ownership fencing, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
