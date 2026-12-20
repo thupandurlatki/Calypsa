@@ -1570,9 +1570,18 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             invalid_range = await client.get(
                 "/api/v1/guilds/777/audit?from=2026-12-21T00:00:00Z&to=2026-12-20T00:00:00Z",
             )
+            exported = await client.get(
+                "/api/v1/guilds/777/audit/export?event_type=member_banned&actor_id=123&from=2026-12-20T00:00:00Z",
+            )
         assert response.status_code == 200
         assert [event["id"] for event in response.json()["events"]] == [30]
         assert response.json()["filters"]["event_type"] == "member_banned"
         assert response.json()["filters"]["actor_id"] == "123"
         assert invalid.status_code == 422
         assert invalid_range.status_code == 422
+        assert exported.status_code == 200
+        assert exported.headers["content-type"].startswith("text/csv")
+        assert 'attachment; filename="calypsa-audit-777.csv"' == exported.headers["content-disposition"]
+        assert "member_banned" in exported.text
+        assert "role_updated" not in exported.text
+        assert "123" in exported.text

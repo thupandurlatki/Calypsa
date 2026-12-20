@@ -1142,3 +1142,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add event-type and actor-ID filters to the dashboard audit panel.
 - [x] Reset filters and cursors when switching guilds; preserve active filters when loading older pages.
 - [x] Add frontend coverage for filtered results and filter-preserving pagination.
+
+
+## Phase 14 — Dashboard (Part 111): Filter-preserving audit CSV export
+
+- [ ] Add a bounded, guild-scoped CSV export that reuses the existing Discord access and internal logs.view authorization path.
+- [ ] Preserve event type, actor and time filters; cap exports at 5,000 rows and explicitly mark truncated exports.
+- [ ] Reuse recursive audit-detail redaction and neutralize spreadsheet formula-leading cells.
+- [ ] Add a dashboard export action that preserves active filters and API/frontend regression tests.

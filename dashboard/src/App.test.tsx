@@ -360,6 +360,9 @@ describe("Calypsa dashboard", () => {
     fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByText("member banned")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute(
+      "href", "/api/v1/guilds/10/audit/export?event_type=member_banned&actor_id=123"
+    );
     expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/audit?limit=10&event_type=member_banned&actor_id=123", {
       credentials: "same-origin"
     });

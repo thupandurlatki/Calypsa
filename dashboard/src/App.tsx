@@ -554,6 +554,13 @@ export default function App() {
     }
   }
 
+  const auditExportParams = new URLSearchParams();
+  if (auditEventType.trim()) auditExportParams.set("event_type", auditEventType.trim());
+  if (auditActorId.trim()) auditExportParams.set("actor_id", auditActorId.trim());
+  const auditExportHref = selectedGuildId
+    ? `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit/export?${auditExportParams.toString()}`
+    : "#";
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -917,6 +924,7 @@ export default function App() {
                           </label>
                           <button className="secondary-button" disabled={auditLoading}
                             onClick={() => void applyAuditFilters()}>Apply filters</button>
+                          <a className="secondary-button" href={auditExportHref}>Export CSV</a>
                         </div>
                         {auditLoading ? (
                           <p className="muted" role="status">Loading audit history…</p>

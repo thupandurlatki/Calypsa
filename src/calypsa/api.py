@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
+import json
 import base64
 import hashlib
 import hmac
@@ -102,6 +105,15 @@ _SENSITIVE_AUDIT_KEY_FRAGMENTS = (
     "token", "secret", "password", "authorization", "session",
     "cookie", "credential", "apikey", "privatekey",
 )
+
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Prevent spreadsheet formula execution in exported untrusted audit values."""
+    text = "" if value is None else str(value)
+    if text.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+        return "'" + text
+    return text
 
 
 def _safe_audit_details(value: Any) -> dict[str, object]:
@@ -1228,6 +1240,38 @@ def create_app(
                 "to": to_at.isoformat() if to_at is not None else None,
             },
         }
+
+
+    @app.get("/api/v1/guilds/{guild_id}/audit/export", tags=["dashboard"])
+    async def guild_audit_export(
+        guild_id: int,
+        request: Request,
+        event_type: str | None = Query(default=None, min_length=1, max_length=100),
+        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\\d{1,19}$"),
+        from_at: datetime | None = Query(default=None, alias="from"),
+        to_at: datetime | None = Query(default=None, alias="to"),
+    ) -> Response:
+        # Reuse the exact same guild-access, logs.view, filter and redaction path.
+        audit = await guild_audit_events(
+            guild_id, request, limit=5000, before_id=None,
+            event_type=event_type, actor_id=actor_id, from_at=from_at, to_at=to_at,
+        )
+        output = io.StringIO(newline="")
+        writer = csv.writer(output, lineterminator="\\r\\n")
+        writer.writerow(("id", "created_at", "event_type", "actor_id", "target_id", "details"))
+        for event in audit["events"]:
+            writer.writerow((
+                _safe_csv_cell(event["id"]),
+                _safe_csv_cell(event["created_at"]),
+                _safe_csv_cell(event["event_type"]),
+                _safe_csv_cell(event["actor_id"]),
+                _safe_csv_cell(event["target_id"]),
+                _safe_csv_cell(json.dumps(event["details"], ensure_ascii=True, separators=(",", ":"))),
+            ))
+        headers = {"Content-Disposition": f'attachment; filename="calypsa-audit-{guild_id}.csv"'}
+        if audit["next_cursor"] is not None:
+            headers["X-Export-Truncated"] = "true"
+        return Response(content=output.getvalue(), media_type="text/csv", headers=headers)
 
     @app.patch("/api/v1/guilds/{guild_id}/settings", tags=["dashboard"])
     async def update_guild_settings(
