@@ -793,7 +793,7 @@ class CalypsaBot(commands.Bot):
         if self._audit_notification_task is not None:
             # Give queued audit notifications a short graceful-drain window before shutdown.
             try:
-                await asyncio.wait_for(self._audit_notification_dispatcher._queue.join(), timeout=5.0)
+                await self._audit_notification_dispatcher.drain(timeout=5.0)
             except asyncio.TimeoutError:
                 log.warning(
                     "Audit notification queue did not drain before shutdown (%d pending).",
