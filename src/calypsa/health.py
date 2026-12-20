@@ -340,6 +340,8 @@ class HealthAlertTracker:
         # Recovery is important and should not be delayed by the degraded-alert cooldown.
         if current == "Operational" and self.last_notified_state == "Degraded":
             return True
+        if self.last_notified_at == 0.0:
+            return True
         timestamp = time.monotonic() if now is None else float(now)
         return timestamp - self.last_notified_at >= self.cooldown_seconds
 
