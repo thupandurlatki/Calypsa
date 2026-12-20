@@ -889,7 +889,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Require a high-entropy session signing secret and validate Discord token/profile response shapes.
 - [x] Verify callback state with constant-time comparison and short-lived signed state; enforce PKCE S256.
 - [x] Ensure callback cookies are HttpOnly, SameSite=Lax and Secure for HTTPS deployments.
-- [x] Ensure only Discord user identity is stored in the signed session; never retain access tokens.
+- [x] Keep OAuth credentials out of browser cookies and JavaScript; identity is exposed through a server-side session lookup, while tokens are encrypted in PostgreSQL (Parts 84–85).
 - [x] Test malformed OAuth responses, state mismatch, session expiry, logout and token non-disclosure.
 
 
@@ -930,11 +930,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 86): Discord guild discovery and token refresh
 
-- [ ] Add an authenticated guild-list endpoint using the server-side OAuth access token.
-- [ ] Return only guilds where the user owns the server or has Manage Server/Administrator permissions.
-- [ ] Refresh expiring access tokens server-side and atomically rotate encrypted access/refresh credentials.
-- [ ] Handle malformed guild records and Discord/network failures without exposing OAuth credentials.
-- [ ] Add regression tests for guild filtering, token refresh/rotation and token non-disclosure.
+- [x] Add an authenticated guild-list endpoint using the server-side OAuth access token.
+- [x] Return only guilds where the user owns the server or has Manage Server/Administrator permissions.
+- [x] Refresh expiring access tokens server-side and atomically rotate encrypted access/refresh credentials.
+- [x] Handle malformed guild records and Discord/network failures without exposing OAuth credentials.
+- [x] Add regression tests for guild filtering, token refresh/rotation and token non-disclosure.
 
 
 ## Phase 14 — Dashboard (Part 87): Manageable server selection UI
