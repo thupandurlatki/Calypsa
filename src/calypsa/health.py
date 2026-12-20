@@ -193,6 +193,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_queue_delivered = max(0, int(getattr(audit_dispatcher, "delivered", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_failed = max(0, int(getattr(audit_dispatcher, "failed", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_dropped = max(0, int(getattr(audit_dispatcher, "dropped", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_retries = max(0, int(getattr(audit_dispatcher, "retry_attempts", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_retry_exhausted = max(0, int(getattr(audit_dispatcher, "retry_exhausted", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_oldest_age = max(0, int(getattr(audit_dispatcher, "oldest_pending_age_seconds", 0))) if audit_dispatcher is not None else "n/a"
     audit_worker_task = getattr(bot, "_audit_notification_task", None)
     audit_worker_state = ("running" if audit_worker_task is not None and not audit_worker_task.done()
@@ -239,6 +241,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_queue_delivered": audit_queue_delivered,
         "audit_queue_failed": audit_queue_failed,
         "audit_queue_dropped": audit_queue_dropped,
+        "audit_queue_retries": audit_queue_retries,
+        "audit_queue_retry_exhausted": audit_queue_retry_exhausted,
         "audit_queue_oldest_age_seconds": audit_queue_oldest_age,
         "audit_worker": audit_worker_state,
     }
@@ -353,6 +357,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_queue_delivered', 'n/a')} delivered · "
         f"{snapshot.get('audit_queue_failed', 'n/a')} failed · "
         f"{snapshot.get('audit_queue_dropped', 'n/a')} dropped · "
+        f"{snapshot.get('audit_queue_retries', 'n/a')} retries · "
+        f"{snapshot.get('audit_queue_retry_exhausted', 'n/a')} retry-exhausted · "
         f"oldest {snapshot.get('audit_queue_oldest_age_seconds', 'n/a')}s · "
         f"worker {snapshot.get('audit_worker', 'n/a')}"
     )
