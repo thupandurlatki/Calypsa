@@ -8,25 +8,24 @@ import hmac
 import logging
 import os
 import secrets
-from datetime import UTC, datetime, timedelta
 from collections.abc import Mapping
 from contextlib import asynccontextmanager, suppress
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, StrictBool
-from sqlalchemy.exc import SQLAlchemyError
-
-from calypsa.models import AuditLogEntry, GuildSettings
-from calypsa.rbac import RBACService, Subject
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import RedirectResponse
 
 from calypsa.config import _database_url
 from calypsa.database import Database
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
+from calypsa.models import AuditLogEntry, GuildSettings
+from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
 STATE_COOKIE = "calypsa_oauth_state"
@@ -468,14 +467,6 @@ def create_app(
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
         if identity is None:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
-
-        async def default_rbac_check(session: Any, owner: bool) -> bool:
-            subject = Subject(
-                guild_id=guild_id,
-                user_id=int(identity.user_id),
-                is_guild_owner=owner,
-            )
-            return (await RBACService(session).check(subject, "security.manage")).allowed
 
         try:
             async with db.session() as session:
