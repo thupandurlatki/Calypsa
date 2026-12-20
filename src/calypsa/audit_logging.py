@@ -26,6 +26,8 @@ class AuditNotificationDispatcher:
         self.dropped = 0
         self.delivered = 0
         self.failed = 0
+        self.retry_attempts = 0
+        self.retry_exhausted = 0
         self._pending_enqueued_at: deque[float] = deque()
         self.max_delivery_attempts = 3
         self.retry_base_seconds = 1.0
@@ -83,11 +85,14 @@ class AuditNotificationDispatcher:
                         retryable = status == 429 or status >= 500
                         if not retryable or attempt >= self.max_delivery_attempts:
                             self.failed += 1
+                            if retryable and attempt >= self.max_delivery_attempts:
+                                self.retry_exhausted += 1
                             log.warning(
                                 "Audit notification delivery failed for channel %s (HTTP %s, attempt %d).",
                                 channel.id, status or "unknown", attempt,
                             )
                             break
+                        self.retry_attempts += 1
                         retry_after = getattr(exc, "retry_after", None) if status == 429 else None
                         delay = min(
                             self.retry_max_seconds,
