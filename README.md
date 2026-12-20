@@ -530,3 +530,17 @@ The runtime status command now reports event-loop scheduling delay in millisecon
 ### Phase 14 — Operational Observability (Part 10): Discord gateway reconnects
 
 The staff-only runtime status snapshot now includes process-local counters for Discord gateway disconnect events and successful session resumptions. These counters help distinguish transient gateway interruptions from sustained uptime, reset when the process restarts, and do not expose session tokens or connection details. Both `;status` and `/status` use the same health snapshot and retain the existing `logs.view` permission. No schema migration or additional dependency is required.
+
+
+## Full-server lockdown across channel types
+
+The confirmed `/lockdown`, `/panic`, `;<prefix>lockdown CONFIRM`, and
+`;<prefix>panic CONFIRM` flows target every channel returned by the Discord
+guild channel collection, with no 25-channel cap and no exclusion for the
+invocation channel. This includes categories, text/news, voice, stage, forum,
+and media channels supported by the installed discord.py version. Each channel
+stores its original @everyone overwrite before the lock is applied. Text-like
+channels deny message and thread creation/sending; voice and stage channels
+deny connection and relevant speaking/streaming permissions. Threads inherit
+their parent channel's permissions and are covered by the parent lock. The
+existing per-channel lock state remains the source of truth for restoration.
