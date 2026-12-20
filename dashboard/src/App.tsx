@@ -62,7 +62,7 @@ type DashboardSecuritySettings = {
 function normalizeAuditSnowflake(value: string): string | null {
   const normalized = value.trim().replace(/^0+/, "");
   if (!normalized) return value.trim() ? null : "";
-  if (!/^\\d{1,19}$/.test(normalized) ||
+  if (!/^\d{1,19}$/.test(normalized) ||
       (normalized.length === 19 && normalized > "9223372036854775807")) return null;
   return normalized;
 }
