@@ -270,7 +270,7 @@ class StructureRecoveryService(StructureSnapshotService):
                 GuildStructureRecoveryRequest.expires_at <= cutoff,
                 GuildStructureRecoveryRequest.consumed_at <= cutoff,
             ),
-        ))
+        ).execution_options(synchronize_session=False))
         return int(result.rowcount or 0)
 
     def _fingerprint(self, snapshot: GuildStructureSnapshot) -> tuple[str, str]:
