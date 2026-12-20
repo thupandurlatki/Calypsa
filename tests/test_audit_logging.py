@@ -44,6 +44,37 @@ async def test_audit_dispatcher_supervisor_restarts_after_unexpected_worker_exit
 
 
 @pytest.mark.asyncio
+async def test_audit_dispatcher_times_out_hung_delivery_and_continues_queue() -> None:
+    started = asyncio.Event()
+
+    class HangingChannel(FakeAuditChannel):
+        async def send(self, *, embed: discord.Embed, allowed_mentions: discord.AllowedMentions) -> None:
+            started.set()
+            await asyncio.Event().wait()
+
+    dispatcher = AuditNotificationDispatcher(max_queue_size=2, min_interval=0)
+    dispatcher.delivery_timeout_seconds = 0.01
+    hanging = HangingChannel()
+    healthy = FakeAuditChannel(456)
+    assert dispatcher.enqueue(hanging, discord.Embed(title="May be unknown"))
+    assert dispatcher.enqueue(healthy, discord.Embed(title="Next notification"))
+    task = asyncio.create_task(dispatcher.run())
+    try:
+        await asyncio.wait_for(dispatcher.drain(timeout=1), timeout=1)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert started.is_set()
+    assert dispatcher.delivery_timeouts == 1
+    assert dispatcher.failed == 1
+    assert dispatcher.delivered == 1
+    assert [embed.title for embed in healthy.sent] == ["Next notification"]
+    assert dispatcher.pending == 0
+    assert dispatcher.in_flight == 0
+
+
+@pytest.mark.asyncio
 async def test_audit_dispatcher_delivers_queued_events_in_order() -> None:
     dispatcher = AuditNotificationDispatcher(max_queue_size=5, min_interval=0)
     channel = FakeAuditChannel()

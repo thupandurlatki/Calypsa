@@ -200,6 +200,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_queue_retries = max(0, int(getattr(audit_dispatcher, "retry_attempts", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_retry_exhausted = max(0, int(getattr(audit_dispatcher, "retry_exhausted", 0))) if audit_dispatcher is not None else "n/a"
     audit_worker_restarts = max(0, int(getattr(audit_dispatcher, "worker_restarts", 0))) if audit_dispatcher is not None else "n/a"
+    audit_delivery_timeouts = max(0, int(getattr(audit_dispatcher, "delivery_timeouts", 0))) if audit_dispatcher is not None else "n/a"
     audit_shutdown_drain_timeouts = max(0, int(getattr(audit_dispatcher, "shutdown_drain_timeouts", 0))) if audit_dispatcher is not None else "n/a"
     audit_shutdown_abandoned_pending = max(0, int(getattr(audit_dispatcher, "shutdown_abandoned_pending", 0))) if audit_dispatcher is not None else "n/a"
     audit_shutdown_interrupted_in_flight = max(0, int(getattr(audit_dispatcher, "shutdown_interrupted_in_flight", 0))) if audit_dispatcher is not None else "n/a"
@@ -262,6 +263,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_queue_retries": audit_queue_retries,
         "audit_queue_retry_exhausted": audit_queue_retry_exhausted,
         "audit_worker_restarts": audit_worker_restarts,
+        "audit_delivery_timeouts": audit_delivery_timeouts,
         "audit_shutdown_drain_timeouts": audit_shutdown_drain_timeouts,
         "audit_shutdown_abandoned_pending": audit_shutdown_abandoned_pending,
         "audit_shutdown_interrupted_in_flight": audit_shutdown_interrupted_in_flight,
@@ -352,6 +354,9 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     audit_worker_restarts = number("audit_worker_restarts")
     if audit_worker_restarts is not None and audit_worker_restarts > 0:
         warnings.append(f"audit notification worker restarted unexpectedly ({audit_worker_restarts:.0f} times)")
+    audit_delivery_timeouts = number("audit_delivery_timeouts")
+    if audit_delivery_timeouts is not None and audit_delivery_timeouts > 0:
+        warnings.append(f"audit notification deliveries timed out ({audit_delivery_timeouts:.0f}; remote outcome unknown)")
     if audit_dropped is not None and audit_dropped > 0:
         warnings.append(f"audit notifications have been dropped ({audit_dropped:.0f} total)")
     audit_age = number("audit_queue_oldest_age_seconds")
@@ -419,6 +424,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_queue_retries', 'n/a')} retries · "
         f"{snapshot.get('audit_queue_retry_exhausted', 'n/a')} retry-exhausted · "
         f"{snapshot.get('audit_worker_restarts', 'n/a')} worker restarts · "
+        f"{snapshot.get('audit_delivery_timeouts', 'n/a')} delivery timeouts · "
         f"{snapshot.get('audit_queue_in_flight', 'n/a')} in-flight "
         f"({snapshot.get('audit_queue_in_flight_age_seconds', 'n/a')}s) · "
         f"queue wait avg/max {snapshot.get('audit_queue_wait_avg_ms', 'n/a')}/{snapshot.get('audit_queue_wait_max_ms', 'n/a')} ms · "

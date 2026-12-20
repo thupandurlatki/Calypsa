@@ -397,3 +397,15 @@ A final failed delivery indicates that the Discord notification was not delivere
 - [x] Add regression tests proving restart after a simulated crash and health/status reporting.
 
 The supervisor does not replay the notification that was active when an unexpected worker failure occurred: its remote delivery outcome may be unknown. It only protects subsequent queued work from being stranded by a dead worker. Durable audit history remains authoritative.
+
+
+### Phase 6 — Part 28: Audit notification delivery timeouts
+
+- [x] Bound each Discord notification send attempt with a configurable dispatcher timeout (30 seconds by default).
+- [x] Count timed-out deliveries separately while also recording them as final failures.
+- [x] Treat timeout outcomes as unknown: do not retry automatically, avoiding duplicate notifications if Discord accepted a request before the client timed out.
+- [x] Release the queue item and continue processing later notifications after a timeout.
+- [x] Expose timeout counts in shared prefix/slash status and degrade health when any occur.
+- [x] Add regression coverage for a hung send, queue continuation and health reporting.
+
+A timeout cancels the local request coroutine but cannot prove whether Discord processed the request. The persistent audit record remains authoritative; operators should inspect the destination before manually resending an uncertain notification.

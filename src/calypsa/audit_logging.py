@@ -41,6 +41,8 @@ class AuditNotificationDispatcher:
         self.max_delivery_attempts = 3
         self.retry_base_seconds = 1.0
         self.retry_max_seconds = 10.0
+        self.delivery_timeout_seconds = 30.0
+        self.delivery_timeouts = 0
         self.worker_restarts = 0
 
     @property
@@ -145,11 +147,22 @@ class AuditNotificationDispatcher:
             try:
                 for attempt in range(1, self.max_delivery_attempts + 1):
                     try:
-                        await channel.send(
-                            embed=embed,
-                            allowed_mentions=discord.AllowedMentions.none(),
+                        await asyncio.wait_for(
+                            channel.send(
+                                embed=embed,
+                                allowed_mentions=discord.AllowedMentions.none(),
+                            ),
+                            timeout=max(0.1, float(self.delivery_timeout_seconds)),
                         )
                         self.delivered += 1
+                        break
+                    except asyncio.TimeoutError:
+                        self.delivery_timeouts += 1
+                        self.failed += 1
+                        log.warning(
+                            "Audit notification delivery timed out for channel %s after %.1fs; outcome is unknown and will not be retried.",
+                            channel.id, self.delivery_timeout_seconds,
+                        )
                         break
                     except (discord.Forbidden, discord.NotFound):
                         self.failed += 1

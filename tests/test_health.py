@@ -447,6 +447,22 @@ def test_audit_delivery_failures_degrade_health_without_queue_drops():
     assert state == "Degraded"
 
 
+def test_audit_delivery_timeouts_degrade_health_and_are_visible():
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "audit_delivery_timeouts": 2,
+    }
+    assert health_warnings(snapshot) == [
+        "audit notification deliveries timed out (2; remote outcome unknown)"
+    ]
+    state, details = health_summary({
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        **snapshot,
+    })
+    assert state == "Degraded"
+    assert "2 delivery timeouts" in details
+
+
 def test_audit_worker_restarts_degrade_health_and_are_visible():
     snapshot = {
         "database": "connected", "scheduler": "running",
