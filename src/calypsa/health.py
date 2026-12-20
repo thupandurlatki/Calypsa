@@ -196,6 +196,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_queue_retries = max(0, int(getattr(audit_dispatcher, "retry_attempts", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_retry_exhausted = max(0, int(getattr(audit_dispatcher, "retry_exhausted", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_oldest_age = max(0, int(getattr(audit_dispatcher, "oldest_pending_age_seconds", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_in_flight = max(0, int(getattr(audit_dispatcher, "in_flight", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_in_flight_age = max(0, int(getattr(audit_dispatcher, "in_flight_age_seconds", 0))) if audit_dispatcher is not None else "n/a"
     audit_worker_task = getattr(bot, "_audit_notification_task", None)
     audit_worker_state = ("running" if audit_worker_task is not None and not audit_worker_task.done()
                           else "stopped" if audit_worker_task is not None else "starting")
@@ -243,6 +245,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_queue_dropped": audit_queue_dropped,
         "audit_queue_retries": audit_queue_retries,
         "audit_queue_retry_exhausted": audit_queue_retry_exhausted,
+        "audit_queue_in_flight": audit_queue_in_flight,
+        "audit_queue_in_flight_age_seconds": audit_queue_in_flight_age,
         "audit_queue_oldest_age_seconds": audit_queue_oldest_age,
         "audit_worker": audit_worker_state,
     }
@@ -310,11 +314,15 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     if audit_dropped is not None and audit_dropped > 0:
         warnings.append(f"audit notifications have been dropped ({audit_dropped:.0f} total)")
     audit_age = number("audit_queue_oldest_age_seconds")
+    audit_in_flight = number("audit_queue_in_flight")
+    audit_in_flight_age = number("audit_queue_in_flight_age_seconds")
     audit_worker = str(snapshot.get("audit_worker", "unknown"))
     if audit_worker == "stopped":
         warnings.append("audit notification worker is stopped")
     if audit_pending is not None and audit_pending > 0 and audit_age is not None and audit_age >= 60:
         warnings.append(f"oldest audit notification has been pending for {audit_age:.0f}s")
+    if audit_in_flight is not None and audit_in_flight > 0 and audit_in_flight_age is not None and audit_in_flight_age >= 60:
+        warnings.append(f"audit notification delivery has been in flight for {audit_in_flight_age:.0f}s")
 
     count = number("command_outcome_count_60s")
     errors = number("command_error_60s")
@@ -359,6 +367,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_queue_dropped', 'n/a')} dropped · "
         f"{snapshot.get('audit_queue_retries', 'n/a')} retries · "
         f"{snapshot.get('audit_queue_retry_exhausted', 'n/a')} retry-exhausted · "
+        f"{snapshot.get('audit_queue_in_flight', 'n/a')} in-flight "
+        f"({snapshot.get('audit_queue_in_flight_age_seconds', 'n/a')}s) · "
         f"oldest {snapshot.get('audit_queue_oldest_age_seconds', 'n/a')}s · "
         f"worker {snapshot.get('audit_worker', 'n/a')}"
     )
