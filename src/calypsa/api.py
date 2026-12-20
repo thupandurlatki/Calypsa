@@ -10,7 +10,7 @@ import secrets
 from collections.abc import Mapping
 from contextlib import asynccontextmanager
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -78,9 +78,20 @@ def create_app(
             raise HTTPException(status_code=503, detail="Dashboard authentication is not configured.")
         if len(secret) < 32:
             raise HTTPException(status_code=503, detail="Dashboard session secret must contain at least 32 characters.")
-        if not redirect_uri.startswith(("https://", "http://localhost", "http://127.0.0.1")):
+        parsed_redirect = urlsplit(redirect_uri)
+        local_http = (
+            parsed_redirect.scheme == "http"
+            and parsed_redirect.hostname in {"localhost", "127.0.0.1"}
+        )
+        if (
+            not parsed_redirect.hostname
+            or parsed_redirect.username is not None
+            or parsed_redirect.password is not None
+            or parsed_redirect.fragment
+            or (parsed_redirect.scheme != "https" and not local_http)
+        ):
             raise HTTPException(status_code=503, detail="Dashboard OAuth redirect URI must use HTTPS.")
-        return client_id, client_secret, redirect_uri, secret, redirect_uri.startswith("https://")
+        return client_id, client_secret, redirect_uri, secret, parsed_redirect.scheme == "https"
 
     def clear_state_cookie(response: Response, secure: bool) -> None:
         response.delete_cookie(STATE_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
