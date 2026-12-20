@@ -964,27 +964,27 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 90): Audited core availability control
 
-- [ ] Add a strict boolean endpoint to enable/disable Calypsa for a guild.
-- [ ] Require live Discord Manage Server/Administrator access and Calypsa security.manage; the guild owner uses the built-in RBAC bypass.
-- [ ] Record actor, previous state and new state in the audit log; avoid emitting audit noise for no-op updates.
-- [ ] Return safe errors for expired sessions and database failures.
-- [ ] Add tests for owner success, non-owner denial, strict input validation and audit attribution.
+- [x] Add a strict boolean endpoint to enable/disable Calypsa for a guild.
+- [x] Require live Discord Manage Server/Administrator access and Calypsa security.manage; the guild owner uses the built-in RBAC bypass.
+- [x] Record actor, previous state and new state in the audit log; avoid emitting audit noise for no-op updates.
+- [x] Return safe errors for expired sessions and database failures.
+- [x] Add tests for owner success, non-owner denial, strict input validation and audit attribution.
 
 
 ## Phase 14 — Dashboard (Part 91): RBAC-aware availability control UI
 
-- [ ] Show the core Calypsa enabled/disabled state for the selected server.
-- [ ] Expose the toggle only when the server-computed can_manage_settings capability is true; explain RBAC restrictions to other managers.
-- [ ] Submit strict PATCH requests and update the UI only after server confirmation.
-- [ ] Handle save failures without optimistic state changes and cover the toggle in frontend tests.
+- [x] Show the core Calypsa enabled/disabled state for the selected server.
+- [x] Expose the toggle only when the server-computed can_manage_settings capability is true; explain RBAC restrictions to other managers.
+- [x] Submit strict PATCH requests and update the UI only after server confirmation.
+- [x] Handle save failures without optimistic state changes and cover the toggle in frontend tests.
 
 
 ## Phase 14 — Dashboard (Part 92): Calypsa RBAC enforcement for dashboard mutations
 
-- [ ] Require both live Discord Manage Server/Administrator access and Calypsa's internal `security.manage` permission for non-owners.
-- [ ] Preserve the RBAC guild-owner bypass while denying Discord managers without an internal grant.
-- [ ] Expose a server-computed `can_manage_settings` capability to the UI; never trust client-side role claims.
-- [ ] Add API tests for RBAC-granted managers and update frontend visibility to use the server capability.
+- [x] Require both live Discord Manage Server/Administrator access and Calypsa's internal `security.manage` permission for non-owners.
+- [x] Preserve the RBAC guild-owner bypass while denying Discord managers without an internal grant.
+- [x] Expose a server-computed `can_manage_settings` capability to the UI; never trust client-side role claims.
+- [x] Add API tests for RBAC-granted managers and update frontend visibility to use the server capability.
 
 
 ## Phase 14 — Dashboard (Part 93): RBAC-protected audit history API
