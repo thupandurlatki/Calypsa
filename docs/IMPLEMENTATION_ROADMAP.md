@@ -1055,3 +1055,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Enforce strict booleans and bounded numeric thresholds; never trust client-supplied guild IDs or permissions.
 - [ ] Persist actor attribution and field-level changes in the audit log; suppress no-op events.
 - [ ] Add tests for defaults, permission capability, validation, persistence and audit attribution.
+
+
+## Phase 14 — Dashboard (Part 101): AutoMod settings editor UI
+
+- [ ] Load AutoMod controls only when the server-computed automod.manage capability is present.
+- [ ] Provide accessible controls for enablement, spam windows, mention/emoji limits, attachments, links and invites.
+- [ ] Persist changes through the validated API and update the form only after server confirmation.
+- [ ] Keep AutoMod permissions independent from security.manage and logs.view.
+- [ ] Add frontend tests for capability-gated loading and save behavior.
