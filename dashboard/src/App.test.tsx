@@ -31,6 +31,10 @@ const workspace = (overrides: Record<string, unknown> = {}) => ({
   can_manage_settings: true,
   can_view_audit: true,
   can_manage_automod: true,
+  can_manage_rbac: true,
+  roles: [
+    { id: 50, name: "Moderator", priority: 50, is_system: true, permissions: ["moderation.warn"], member_count: 1 }
+  ],
   security,
   automod,
   audit: {
@@ -84,6 +88,8 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByText("member banned")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Enable raid protection" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Enable AutoMod" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "RBAC roles" })).toHaveTextContent("Moderator");
+    expect(screen.getByRole("region", { name: "RBAC roles" })).toHaveTextContent("moderation.warn");
     expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/v1/guilds/10/workspace", {
       credentials: "same-origin"
     });
@@ -131,6 +137,7 @@ describe("Calypsa dashboard", () => {
       .mockResolvedValueOnce(jsonResponse(workspace({
         can_manage_settings: false,
         can_manage_automod: false,
+        can_manage_rbac: false,
         can_view_audit: false,
         security: null,
         automod: null,
