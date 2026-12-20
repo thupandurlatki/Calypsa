@@ -48,6 +48,14 @@ describe("Calypsa dashboard", () => {
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
       .mockResolvedValueOnce(new Response(
+        JSON.stringify({ settings: {
+          raid_enabled: false, raid_join_threshold: 8, raid_window_seconds: 10,
+          anti_nuke_enabled: false, nuke_action_threshold: 3, nuke_window_seconds: 10,
+          honeypot_channel_id: null, alert_channel_id: null
+        } }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
         JSON.stringify({ events: [
           { id: 1, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" }
         ], next_cursor: 90 }),
@@ -77,12 +85,16 @@ describe("Calypsa dashboard", () => {
     expect(overview).toHaveTextContent("Initialized");
     expect(overview).toHaveTextContent("Enabled");
     expect(await screen.findByText("member banned")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/audit?limit=10", {
+    expect(screen.getByRole("checkbox", { name: "Enable raid protection" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/security", {
+      credentials: "same-origin"
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/audit?limit=10", {
       credentials: "same-origin"
     });
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(await screen.findByText("role updated")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/audit?limit=10&before_id=90", {
+    expect(fetchMock).toHaveBeenNthCalledWith(6, "/api/v1/guilds/10/audit?limit=10&before_id=90", {
       credentials: "same-origin"
     });
     expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/v1/guilds/10", {
@@ -90,7 +102,7 @@ describe("Calypsa dashboard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Disable Calypsa" }));
     await waitFor(() => expect(overview).toHaveTextContent("Disabled"));
-    expect(fetchMock).toHaveBeenNthCalledWith(6, "/api/v1/guilds/10/settings", {
+    expect(fetchMock).toHaveBeenNthCalledWith(7, "/api/v1/guilds/10/settings", {
       method: "PATCH",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -253,4 +265,55 @@ describe("Calypsa dashboard", () => {
     ));
     await waitFor(() => expect(overview).toHaveTextContent("Second Server"));
     expect(overview).not.toHaveTextContent("First Server");
+  });
+
+
+  it("loads and saves RBAC-protected security settings", async () => {
+    const initial = {
+      raid_enabled: false, raid_join_threshold: 8, raid_window_seconds: 10,
+      anti_nuke_enabled: false, nuke_action_threshold: 3, nuke_window_seconds: 10,
+      honeypot_channel_id: null, alert_channel_id: null
+    };
+    const updated = { ...initial, raid_enabled: true, raid_join_threshold: 12 };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ user_id: "12345", username: "security-admin" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ guilds: [
+          { id: "10", name: "Security Server", icon: null, is_owner: true, can_manage: true }
+        ] }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({
+          guild: { id: "10", name: "Security Server", icon: null, is_owner: true, can_manage: true },
+          configuration: { configured: true, enabled: true },
+          can_manage_settings: true, can_view_audit: false
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ settings: initial }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ settings: updated, changed: true }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /security server/i }));
+    const raid = await screen.findByRole("checkbox", { name: "Enable raid protection" });
+    fireEvent.click(raid);
+    fireEvent.change(screen.getByLabelText("Raid join threshold"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save security settings" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/security", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updated)
+    }));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Enable raid protection" })).toBeChecked());
   });
