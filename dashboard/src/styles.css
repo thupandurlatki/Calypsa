@@ -492,3 +492,21 @@ footer {
     outline-color: Highlight;
   }
 }
+
+
+/* Let keyboard and assistive-technology users bypass repeated navigation. */
+.skip-link {
+  position: absolute;
+  z-index: 100;
+  top: 12px;
+  left: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: #10131d;
+  background: #f4f5fb;
+  font-size: 12px;
+  font-weight: 800;
+  transform: translateY(calc(-100% - 16px));
+}
+.skip-link:focus-visible { transform: translateY(0); }
+#main-content:focus { outline: none; }
