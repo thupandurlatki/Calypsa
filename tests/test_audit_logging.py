@@ -199,3 +199,17 @@ async def test_audit_dispatcher_tracks_in_flight_delivery_and_clears_it():
         release.set()
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+def test_audit_dispatcher_records_shutdown_drain_timeout_accounting():
+    dispatcher = AuditNotificationDispatcher(max_queue_size=3)
+    channel = FakeAuditChannel()
+    assert dispatcher.enqueue(channel, discord.Embed(title="Queued one"))
+    assert dispatcher.enqueue(channel, discord.Embed(title="Queued two"))
+    dispatcher.in_flight = 1
+
+    assert dispatcher.record_shutdown_drain_timeout() == (2, 1)
+    assert dispatcher.shutdown_drain_timeouts == 1
+    assert dispatcher.shutdown_abandoned_pending == 2
+    assert dispatcher.shutdown_interrupted_in_flight == 1
+    assert dispatcher.pending == 2
