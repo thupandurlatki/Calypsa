@@ -259,3 +259,41 @@ async def test_health_snapshot_and_summary_include_command_latency():
     assert snapshot["command_max_ms_60s"] == 80.0
     _, details = health_summary(snapshot)
     assert "Commands (60s): 2 · avg/max 60.0 / 80.0 ms" in details
+
+
+
+def test_command_outcome_metrics_count_success_and_errors_in_rolling_window(monkeypatch):
+    import time
+    from collections import deque
+    from calypsa.health import command_outcome_metrics, record_command_outcome
+
+    now = time.monotonic()
+    monkeypatch.setattr("calypsa.health.time.monotonic", lambda: now)
+    bot = SimpleNamespace(command_outcome_samples=deque([
+        (now - 10, True), (now - 20, False), (now - 61, False),
+    ], maxlen=500))
+    assert command_outcome_metrics(bot) == (2, 1, 1, 50.0)
+    record_command_outcome(bot, True)
+    assert command_outcome_metrics(bot) == (3, 2, 1, 66.67)
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_and_summary_include_command_outcomes():
+    from collections import deque
+    import time
+
+    now = time.monotonic()
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None,
+        command_outcome_samples=deque([
+            (now - 2, True), (now - 1, True), (now - 0.5, False),
+        ], maxlen=500),
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["command_outcome_count_60s"] == 3
+    assert snapshot["command_success_60s"] == 2
+    assert snapshot["command_error_60s"] == 1
+    assert snapshot["command_success_rate_60s"] == 66.67
+    _, details = health_summary(snapshot)
+    assert "Command outcomes (60s): 2 success · 1 errors · 66.67% success" in details
