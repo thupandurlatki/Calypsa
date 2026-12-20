@@ -1371,7 +1371,7 @@ class PrefixCommands(commands.Cog):
         database, guild, actor = auth
         if role is None:
             async with database.session() as session:
-                removed = await RoleLifecycleService(session).clear_autorole(guild.id)
+                removed = await RoleLifecycleService(session).clear_autorole(guild.id, actor.id)
             await ctx.reply("Autorole disabled." if removed else "No autorole is configured.", mention_author=False)
             return
         try:
@@ -1421,9 +1421,9 @@ class PrefixCommands(commands.Cog):
         auth = await self._role_lifecycle_auth(ctx)
         if auth is None:
             return
-        database, guild, _ = auth
+        database, guild, actor = auth
         async with database.session() as session:
-            removed = await RoleLifecycleService(session).remove_reaction_role(guild.id, message_id, emoji)
+            removed = await RoleLifecycleService(session).remove_reaction_role(guild.id, message_id, emoji, actor.id)
         await ctx.reply("Reaction role mapping removed." if removed else "Reaction role mapping not found.", mention_author=False)
 
     @roles_prefix.command(name="temp")
