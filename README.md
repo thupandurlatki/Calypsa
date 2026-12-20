@@ -17,7 +17,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
 - Channel management: purge, permission-preserving lock/unlock, slowmode and
-  confirmation-gated lockdown (up to 25 text channels)
+  confirmation-gated full-server lockdown and permission-preserving restoration
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
@@ -33,7 +33,7 @@ Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
 - General: `help`, `ping`, `status`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
-- Channels: `purge`, `lock`, `unlock`, `slowmode`, `lockdown`, `panic`
+- Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown`, `panic`
 - RBAC: `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
@@ -65,7 +65,7 @@ alert channel and grant the bot View Audit Log for anti-nuke and Manage Messages
 honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
-`/slowmode`, `/lockdown`, `/panic`, `/warn`, `/timeout`, `/mute`,
+`/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/case`, `/modstats`, `/audit`,
 and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members
@@ -534,7 +534,7 @@ The staff-only runtime status snapshot now includes process-local counters for D
 
 ## Full-server lockdown across channel types
 
-The confirmed `/lockdown`, `/panic`, `;<prefix>lockdown CONFIRM`, and
+The confirmed `/lockdown`, `/panic`, `;lockdown CONFIRM`, and
 `;<prefix>panic CONFIRM` flows target every channel returned by the Discord
 guild channel collection, with no 25-channel cap and no exclusion for the
 invocation channel. This includes categories, text/news, voice, stage, forum,
@@ -544,3 +544,7 @@ channels deny message and thread creation/sending; voice and stage channels
 deny connection and relevant speaking/streaming permissions. Threads inherit
 their parent channel's permissions and are covered by the parent lock. The
 existing per-channel lock state remains the source of truth for restoration.
+
+
+### Full-server lockdown restoration
+Use `;lockdown disable` to restore the original saved `@everyone` permission overwrites for every channel locked by Calypsa. The equivalent slash command is `/unlock-all`. Failed or deleted-channel restorations are reported, and saved state is retained whenever restoration fails.
