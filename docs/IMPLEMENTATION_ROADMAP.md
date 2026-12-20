@@ -969,3 +969,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Record actor, previous state and new state in the audit log; avoid emitting audit noise for no-op updates.
 - [ ] Return safe errors for expired sessions and database failures.
 - [ ] Add tests for owner success, non-owner denial, strict input validation and audit attribution.
+
+
+## Phase 14 — Dashboard (Part 91): Owner-only availability control UI
+
+- [ ] Show the core Calypsa enabled/disabled state for the selected server.
+- [ ] Expose the toggle only to the verified Discord server owner; explain the restriction to other managers.
+- [ ] Submit strict PATCH requests and update the UI only after server confirmation.
+- [ ] Handle save failures without optimistic state changes and cover the toggle in frontend tests.
