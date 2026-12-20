@@ -32,3 +32,30 @@ site origin so HttpOnly session cookies remain same-site.
 
 The frontend intentionally exposes no Discord access token to JavaScript. The
 API owns the OAuth callback and session cookie.
+
+
+## Railway deployment layout
+
+Deploy the API and static dashboard as two additional Railway services; keep the existing Discord bot service unchanged.
+
+### Dashboard API service
+
+- Select the repository and set its Dockerfile path to `Dockerfile.api`.
+- Set `PORT=8000`.
+- Configure `DATABASE_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
+  `DASHBOARD_OAUTH_REDIRECT_URI` and a random `DASHBOARD_SESSION_SECRET`
+  (at least 32 characters).
+- Set the service health check path to `/health/live`.
+- Keep the API service private/internal. Do not expose its OAuth client secret or database URL to the browser.
+- Do not run a second migration command from this service; the existing bot deployment owns the shared database migration lifecycle.
+
+### Dashboard frontend service
+
+- Set the service root directory to `/dashboard` and Dockerfile path to `Dockerfile`.
+- Set `CALYPSA_API_UPSTREAM` to the private API service URL, for example
+  `http://calypsa-api.railway.internal:8000`.
+- Add a public domain to this frontend service.
+- Register the exact callback URL
+  `https://<dashboard-domain>/auth/discord/callback` in the Discord application OAuth2 redirect settings and use the same value for `DASHBOARD_OAUTH_REDIRECT_URI`.
+
+The Nginx frontend proxies `/auth`, `/api` and `/health` to the private API, keeping OAuth cookies same-origin and HttpOnly.
