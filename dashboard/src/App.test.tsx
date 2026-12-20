@@ -51,6 +51,32 @@ const workspace = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("Calypsa dashboard", () => {
+  it("renders safe fallback labels for missing and invalid audit timestamps", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({
+        audit: {
+          events: [
+            { id: 92, event_type: "invalid_timestamp", actor_id: null, target_id: null, details: {}, created_at: "not-a-date" },
+            { id: 91, event_type: "missing_timestamp", actor_id: null, target_id: null, details: {}, created_at: null }
+          ],
+          next_cursor: null
+        }
+      })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+
+    const invalidEvent = await screen.findByText("invalid timestamp");
+    const missingEvent = screen.getByText("missing timestamp");
+    expect(invalidEvent.closest("li")?.querySelector("time")).toHaveTextContent("Unknown time");
+    expect(invalidEvent.closest("li")?.querySelector("time")).not.toHaveAttribute("dateTime");
+    expect(missingEvent.closest("li")?.querySelector("time")).toHaveTextContent("Unknown time");
+    expect(missingEvent.closest("li")?.querySelector("time")).not.toHaveAttribute("dateTime");
+    expect(screen.queryByText("Invalid Date")).not.toBeInTheDocument();
+  });
+
   it("shows an accessible loading state while checking the session", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
     render(<App />);

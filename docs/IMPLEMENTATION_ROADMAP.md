@@ -1247,3 +1247,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Render a safe “Unknown time” fallback for missing or invalid timestamps instead of exposing “Invalid Date”.
 - [x] Preserve localized human-readable timestamp display.
 - [x] Add frontend regression coverage for the machine-readable timestamp contract.
+
+
+## Phase 14 — Dashboard (Part 125): Audit timestamp fallback regression coverage
+
+- [x] Add explicit frontend coverage for malformed and missing audit event timestamps.
+- [x] Verify both cases render the safe “Unknown time” label without machine-readable `dateTime` metadata.
+- [x] Guard against browser-visible “Invalid Date” output.
+- [x] Preserve valid timestamp localization and ISO-8601 metadata behavior from Part 124.
