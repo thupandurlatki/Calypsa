@@ -231,7 +231,7 @@ async def security_recovery_list(interaction: discord.Interaction, limit: app_co
         name = str(item.payload.get("name", "unnamed"))
         actor = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
         stamp = discord.utils.format_dt(item.created_at, style="R") if item.created_at else "unknown time"
-        lines.append(f"**Snapshot #{item.id}** · {item.structure_type} · {name} (old ID {item.structure_id}) · {actor} · {stamp}")
+        lines.append(f"**Snapshot #{item.id}** · {item.structure_type} · {name} (old ID {item.structure_id}) · status {item.status} · {actor} · {stamp}")
     await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
 
 
@@ -277,7 +277,7 @@ async def security_recovery_confirm(interaction: discord.Interaction, token: str
     reason = f"Calypsa structure recovery snapshot #{snapshot.id} requested by {actor.id}"
     try:
         restored, restore_warnings = await restore_structure_snapshot(guild, snapshot, reason=reason)
-    except (discord.Forbidden, discord.HTTPException, StructureRecoveryError) as exc:
+    except Exception as exc:
         async with db.session() as session:
             await StructureRecoveryService(session).record_failure(guild.id, snapshot.id, actor.id, str(exc))
         await interaction.followup.send(
