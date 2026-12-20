@@ -857,3 +857,12 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [x] Keep snapshot capture and pruning in the same database transaction.
 - [x] Add regression coverage for per-guild isolation, retention ordering and active-recovery preservation.
 - [x] Preserve audit history independently; no prefix/slash command or RBAC changes.
+
+
+### Phase 12 — Backup & Recovery (Part 9 / Part 77): Interrupted recovery reconciliation
+
+- [x] Add matching prefix and slash recovery-state resolution operations for interrupted attempts.
+- [x] Require security.manage and explicit confirmation before releasing a snapshot for another attempt.
+- [x] Allow an administrator to mark a structure recovered only with a validated existing Discord resource ID.
+- [x] Audit both release and recovered resolutions; keep guild scoping and active recovery state checks.
+- [x] Extend prefix/slash parity tests to include the resolve subcommand and cover audited service state transitions.
