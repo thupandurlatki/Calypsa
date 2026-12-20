@@ -708,3 +708,18 @@ async def test_health_snapshot_exposes_latest_audit_delivery_failure() -> None:
     })
     assert "last failure forbidden" in details
     assert "channel 789" in details
+
+
+def test_health_summary_reports_durable_audit_outbox_backlog_and_failures():
+    snapshot = {
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 30,
+        "database": "connected", "pool_checked_out": 1,
+        "pool_overflow": 0, "scheduler": "running",
+        "audit_outbox_pending": 4, "audit_outbox_processing": 1,
+        "audit_outbox_failed": 2, "audit_outbox_oldest_age_seconds": 90,
+    }
+    state, details = health_summary(snapshot)
+    assert state == "Degraded"
+    assert "durable audit outbox has pending work" in details
+    assert "durable audit outbox has failed deliveries (2 total)" in details
+    assert "4 pending / 1 processing / 2 failed" in details

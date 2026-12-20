@@ -280,6 +280,11 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                     return None
                 row.status, row.claimed_at = "processing", now
                 row.attempts += 1
+                self._durable_pending = int(await session.scalar(
+                    select(func.count()).select_from(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.status == "pending"
+                    )
+                ) or 0)
                 return int(row.id), int(row.channel_id), dict(row.payload), int(row.attempts)
 
     async def _finish(self, row_id: int, status: str, category: str | None = None,

@@ -799,7 +799,8 @@ class CalypsaBot(commands.Bot):
                 await self._audit_notification_dispatcher.drain(timeout=5.0)
             except asyncio.TimeoutError:
                 pending, in_flight = self._audit_notification_dispatcher.pending, self._audit_notification_dispatcher.in_flight
-                self._audit_notification_dispatcher.record_shutdown_drain_timeout()
+                self._audit_notification_dispatcher.shutdown_drain_timeouts += 1
+                self._audit_notification_dispatcher.shutdown_interrupted_in_flight += in_flight
                 log.warning(
                     "Durable audit worker shutdown timed out; %d pending row(s) remain persisted and %d active delivery outcome(s) are unknown.",
                     pending, in_flight,

@@ -3,11 +3,16 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from datetime import datetime, timezone
 import os
 import threading
 import time
 from pathlib import Path
 from typing import Any
+
+from sqlalchemy import func, select
+
+from calypsa.models import AuditNotificationOutbox
 
 
 def process_memory_rss_mb(status_path: str = "/proc/self/status") -> int | str:
@@ -188,6 +193,44 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
             pool_checked_out = "unavailable"
             pool_overflow = "unavailable"
 
+    audit_outbox_pending: int | str = "n/a"
+    audit_outbox_processing: int | str = "n/a"
+    audit_outbox_failed: int | str = "n/a"
+    audit_outbox_oldest_age: int | str = "n/a"
+    if database is not None:
+        try:
+            async with database.session() as session:
+                audit_outbox_pending = int(await session.scalar(
+                    select(func.count()).select_from(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.status == "pending"
+                    )
+                ) or 0)
+                audit_outbox_processing = int(await session.scalar(
+                    select(func.count()).select_from(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.status == "processing"
+                    )
+                ) or 0)
+                audit_outbox_failed = int(await session.scalar(
+                    select(func.count()).select_from(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.status == "failed"
+                    )
+                ) or 0)
+                oldest = await session.scalar(
+                    select(func.min(AuditNotificationOutbox.created_at)).where(
+                        AuditNotificationOutbox.status == "pending"
+                    )
+                )
+                if oldest is None:
+                    audit_outbox_oldest_age = 0
+                else:
+                    oldest_utc = oldest if oldest.tzinfo is not None else oldest.replace(tzinfo=timezone.utc)
+                    audit_outbox_oldest_age = max(0, int(
+                        (datetime.now(timezone.utc) - oldest_utc).total_seconds()
+                    ))
+        except Exception:
+            # Status remains available while the database or a migration is unavailable.
+            pass
+
     audit_dispatcher = getattr(bot, "_audit_notification_dispatcher", None)
     audit_queue_pending = max(0, int(getattr(audit_dispatcher, "pending", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_capacity = max(1, int(getattr(audit_dispatcher, "capacity", 500))) if audit_dispatcher is not None else "n/a"
@@ -283,6 +326,10 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_delivery_max_ms": audit_delivery_max_ms,
         "audit_queue_oldest_age_seconds": audit_queue_oldest_age,
         "audit_worker": audit_worker_state,
+        "audit_outbox_pending": audit_outbox_pending,
+        "audit_outbox_processing": audit_outbox_processing,
+        "audit_outbox_failed": audit_outbox_failed,
+        "audit_outbox_oldest_age_seconds": audit_outbox_oldest_age,
     }
 
 
@@ -365,6 +412,13 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
         warnings.append(f"audit notification deliveries timed out ({audit_delivery_timeouts:.0f}; remote outcome unknown)")
     if audit_dropped is not None and audit_dropped > 0:
         warnings.append(f"audit notifications have been dropped ({audit_dropped:.0f} total)")
+    outbox_pending = number("audit_outbox_pending")
+    outbox_failed = number("audit_outbox_failed")
+    outbox_age = number("audit_outbox_oldest_age_seconds")
+    if outbox_pending is not None and outbox_pending > 0 and outbox_age is not None and outbox_age >= 60:
+        warnings.append(f"durable audit outbox has pending work ({outbox_pending:.0f}; oldest {outbox_age:.0f}s)")
+    if outbox_failed is not None and outbox_failed > 0:
+        warnings.append(f"durable audit outbox has failed deliveries ({outbox_failed:.0f} total)")
     audit_age = number("audit_queue_oldest_age_seconds")
     audit_in_flight = number("audit_queue_in_flight")
     audit_in_flight_age = number("audit_queue_in_flight_age_seconds")
@@ -441,7 +495,11 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"(abandoned {snapshot.get('audit_shutdown_abandoned_pending', 'n/a')}, "
         f"interrupted {snapshot.get('audit_shutdown_interrupted_in_flight', 'n/a')}) · "
         f"oldest {snapshot.get('audit_queue_oldest_age_seconds', 'n/a')}s · "
-        f"worker {snapshot.get('audit_worker', 'n/a')}"
+        f"worker {snapshot.get('audit_worker', 'n/a')} · durable outbox "
+        f"{snapshot.get('audit_outbox_pending', 'n/a')} pending / "
+        f"{snapshot.get('audit_outbox_processing', 'n/a')} processing / "
+        f"{snapshot.get('audit_outbox_failed', 'n/a')} failed "
+        f"(oldest {snapshot.get('audit_outbox_oldest_age_seconds', 'n/a')}s)"
     )
     return state, details
 
