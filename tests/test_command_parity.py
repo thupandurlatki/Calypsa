@@ -191,3 +191,12 @@ def test_lockdown_prefix_exposes_slowmode_mode_and_optional_duration():
 
     command = next(item for item in PrefixCommands.__cog_commands__ if item.name == "lockdown")
     assert command.signature == "mode [seconds]"
+
+
+
+def test_lockdown_prefix_accepts_text_duration_for_disable_alias():
+    from calypsa.prefix_commands import PrefixCommands
+
+    command = next(item for item in PrefixCommands.__cog_commands__ if item.name == "lockdown")
+    assert command.signature == "mode [seconds]"
+    assert command.params["seconds"].annotation is str
