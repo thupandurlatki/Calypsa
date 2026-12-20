@@ -882,3 +882,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Document separate Railway service deployment, health routes and the requirement for authentication before privileged routes are added.
 - [x] Add tests for runtime setting precedence, invalid ports and the Uvicorn entrypoint.
 - [x] Preserve liveness/readiness behavior, generic database errors, no permissive CORS and no privileged routes.
+
+
+## Phase 14 — Dashboard (Part 81): Hardened Discord OAuth session validation
+
+- [ ] Require a high-entropy session signing secret and validate Discord token/profile response shapes.
+- [ ] Verify callback state with constant-time comparison and short-lived signed state; enforce PKCE S256.
+- [ ] Ensure callback cookies are HttpOnly, SameSite=Lax and Secure for HTTPS deployments.
+- [ ] Ensure only Discord user identity is stored in the signed session; never retain access tokens.
+- [ ] Test malformed OAuth responses, state mismatch, session expiry, logout and token non-disclosure.
