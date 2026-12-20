@@ -1630,3 +1630,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Mark icons decorative because the adjacent server name already labels each selection button.
 - [x] Lazy-load and asynchronously decode icons to avoid delaying dashboard content.
 - [x] Add regression coverage for the CDN URL, decorative alt text and lazy loading.
+
+ 
+## Phase 14 — Dashboard (Part 176): Recover from unavailable server icons
+
+- [x] Fall back to the server's initial when a Discord CDN icon is missing or cannot be loaded.
+- [x] Keep the fallback decorative and preserve the server card's accessible name and selection behavior.
+- [x] Add regression coverage for image-load failure and fallback rendering.

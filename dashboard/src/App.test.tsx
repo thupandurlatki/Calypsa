@@ -230,6 +230,20 @@ describe("Calypsa dashboard", () => {
     expect(icon).toHaveAttribute("loading", "lazy");
   });
 
+  it("falls back to the server initial when its Discord icon fails to load", async () => {
+    const guildWithIcon = { ...guild, icon: "missing-icon" };
+    const { container } = render(<App />);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guildWithIcon] })));
+    const card = await screen.findByRole("button", { name: /managed server/i });
+    const icon = card.querySelector("img.guild-avatar-image");
+    expect(icon).not.toBeNull();
+    fireEvent.error(icon as HTMLImageElement);
+    expect(await screen.findByText("M")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector("img.guild-avatar-image")).toBeNull();
+  });
+
   it("filters managed servers locally and announces when no servers match", async () => {
     const secondGuild = { ...guild, id: "20", name: "Second Server" };
     const accentedGuild = { ...guild, id: "30", name: "Élite Guild" };

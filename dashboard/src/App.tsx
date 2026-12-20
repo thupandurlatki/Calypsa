@@ -87,6 +87,23 @@ function getAuditTimestamp(value: string | null): { label: string; dateTime?: st
   return { label: date.toLocaleString(), dateTime: date.toISOString() };
 }
 
+function GuildAvatar({ guild }: { guild: DashboardGuild }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  if (!guild.icon || imageFailed) {
+    return <span className="guild-avatar" aria-hidden="true">{guild.name.slice(0, 1).toUpperCase()}</span>;
+  }
+  return (
+    <img
+      className="guild-avatar guild-avatar-image"
+      src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=96`}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setImageFailed(true)}
+    />
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
@@ -776,17 +793,7 @@ export default function App() {
                         aria-busy={overviewLoading && selectedGuildId === guild.id}
                         onClick={() => void selectGuild(guild.id)}
                       >
-                        {guild.icon ? (
-                          <img
-                            className="guild-avatar guild-avatar-image"
-                            src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=96`}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        ) : (
-                          <span className="guild-avatar" aria-hidden="true">{guild.name.slice(0, 1).toUpperCase()}</span>
-                        )}
+                        <GuildAvatar guild={guild} key={guild.id} />
                         <span className="guild-copy">
                           <strong>{guild.name}</strong>
                           <small>{guild.is_owner ? "Owner" : "Manage Server"}</small>
