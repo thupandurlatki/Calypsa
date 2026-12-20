@@ -759,3 +759,12 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Use `ON DELETE SET NULL` so deleting a case cannot erase its independent audit history.
 - [x] Add model-level regression coverage for nullable linkage, foreign-key target and lookup index.
 - [x] Preserve existing case-number metadata, audit history permission gates, notification outbox behavior, RBAC and prefix/slash command parity.
+
+
+### Phase 6 — Part 68: Guild-scoped moderation case audit lookup
+
+- [x] Add a shared audit-history query that joins the relational moderation-case reference and filters by both guild ID and case number.
+- [x] Expose matching prefix and slash `audit case` commands with bounded result limits and `logs.view` authorization.
+- [x] Update prefix usage text and retain dynamically generated help and slash descriptions.
+- [x] Add SQLite regression coverage proving same-number cases in different guilds cannot leak audit entries and unlinked events are excluded.
+- [x] Extend command-parity tests to require both interfaces to expose the new subcommand.
