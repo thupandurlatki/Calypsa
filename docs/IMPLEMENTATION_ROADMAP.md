@@ -1768,3 +1768,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add API integration coverage for numeric target filtering, action/status normalization, pagination, invalid/out-of-range IDs and guild isolation.
 - [x] Add explicit regression coverage proving the endpoint enforces the internal logs.view RBAC capability.
 - [ ] Verify Python matrix, PostgreSQL restore integration, dashboard build and container builds in CI; verify the worker deployment in Railway.
+
+
+## Phase 14 — Dashboard (Part 192): Copy complete moderation case details
+
+- [x] Add a keyboard-accessible per-case action to copy a structured JSON record.
+- [x] Include case number, action/status, target/moderator IDs, reason, duration and lifecycle timestamps.
+- [x] Provide polite copied-state feedback and a visible error if clipboard access is unavailable.
+- [x] Add interaction coverage for the copied payload and confirmation state.
+- [ ] Verify dashboard, Python and PostgreSQL integration CI; verify Railway worker deployment.

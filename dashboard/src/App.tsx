@@ -161,6 +161,7 @@ export default function App() {
   const [moderationCursor, setModerationCursor] = useState<number | null>(null);
   const [moderationLoading, setModerationLoading] = useState(false);
   const [moderationError, setModerationError] = useState("");
+  const [copiedModerationCaseId, setCopiedModerationCaseId] = useState<number | null>(null);
   const [moderationActionFilter, setModerationActionFilter] = useState("");
   const [moderationStatusFilter, setModerationStatusFilter] = useState("");
   const [moderationTargetFilter, setModerationTargetFilter] = useState("");
@@ -723,6 +724,30 @@ export default function App() {
       setModerationCases(current => append ? [...current, ...payload.cases] : payload.cases); setModerationCursor(payload.next_cursor);
     } catch (reason) { if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case history could not be loaded."); }
     finally { if (requestId === selectionRequestId.current) setModerationLoading(false); }
+  }
+
+  async function copyModerationCaseDetails(item: DashboardModerationCase) {
+    const details = {
+      case_number: item.case_number,
+      action: item.action,
+      status: item.status,
+      target_user_id: item.target_user_id,
+      moderator_user_id: item.moderator_user_id,
+      reason: item.reason,
+      duration_seconds: item.duration_seconds,
+      created_at: item.created_at,
+      expires_at: item.expires_at,
+      updated_at: item.updated_at,
+    };
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(details, null, 2));
+      setCopiedModerationCaseId(item.id);
+      window.setTimeout(() => {
+        setCopiedModerationCaseId(current => current === item.id ? null : current);
+      }, 1800);
+    } catch {
+      setModerationError("Moderation case details could not be copied.");
+    }
   }
 
   async function clearModerationFilters() {
@@ -1361,7 +1386,7 @@ export default function App() {
                         <label><span>Target ID</span><input aria-label="Filter moderation cases by target ID" inputMode="numeric" value={moderationTargetFilter} onChange={event => setModerationTargetFilter(event.target.value)} /></label>
                         <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button><button type="button" className="secondary-button" disabled={moderationLoading} onClick={() => void clearModerationFilters()}>Clear case filters</button>
                       </form>
-                      <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {getAuditTimestamp(item.expires_at).label === "Unknown time" ? "No expiry" : getAuditTimestamp(item.expires_at).label}</span><p>{item.reason}</p></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
+                      <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {getAuditTimestamp(item.expires_at).label === "Unknown time" ? "No expiry" : getAuditTimestamp(item.expires_at).label}</span><p>{item.reason}</p><button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy moderation case ${item.case_number} details`} onClick={() => void copyModerationCaseDetails(item)}>{copiedModerationCaseId === item.id ? "Copied" : "Copy case JSON"}</button></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
                       {moderationError && <p className="error" role="alert">{moderationError}</p>}
                       {!moderationCases.length && <p className="empty-state" role="status">No moderation cases loaded yet.</p>}
                       <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(false)}>Load / refresh cases</button>

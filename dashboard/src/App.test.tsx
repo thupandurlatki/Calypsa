@@ -1393,6 +1393,8 @@ describe("Calypsa dashboard", () => {
 
 
 it("loads, filters and paginates moderation case history", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
   const cases = [{ id: 9, case_number: 12, target_user_id: "123456789", moderator_user_id: "987654321", action: "ban", reason: "Repeated abuse", status: "completed", duration_seconds: null, created_at: "2026-12-20T10:00:00+00:00", expires_at: null, updated_at: "2026-12-20T10:00:00+00:00" }];
   const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(profile))
     .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
@@ -1407,6 +1409,9 @@ it("loads, filters and paginates moderation case history", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
   expect(await screen.findByText(/#12 · BAN · completed/i)).toBeInTheDocument();
   expect(screen.getByText(/Duration: Not timed · Expires: No expiry/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Copy moderation case 12 details" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"target_user_id": "123456789"')));
+  expect(screen.getByRole("button", { name: "Copy moderation case 12 details" })).toHaveTextContent("Copied");
   expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/moderation/cases") && new URL(String(call[0]), "http://localhost").searchParams.get("action") === "ban")).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Load more cases" }));
   expect(await screen.findByText(/#11 · BAN · completed/i)).toBeInTheDocument();
