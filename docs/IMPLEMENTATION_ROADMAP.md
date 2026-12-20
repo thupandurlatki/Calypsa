@@ -1099,3 +1099,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Delegate hierarchy enforcement and audit events to RBACService; do not duplicate policy in the API.
 - [ ] Prevent system-role deletion and reject cross-guild or above-actor-priority changes.
 - [ ] Add API tests for create, permission updates, invalid keys and deletion.
+
+
+## Phase 14 — Dashboard (Part 106): RBAC role editor UI
+
+- [ ] Add owner/RBAC-gated role creation with name and priority validation.
+- [ ] Add catalog-backed permission grant/revoke controls and protect system roles from deletion.
+- [ ] Delete non-system roles only through the hierarchy-enforcing API.
+- [ ] Update local role inventory only after server confirmation; isolate stale responses across guild switches.
+- [ ] Add frontend tests for create, grant, revoke and delete flows.
