@@ -118,3 +118,72 @@ footer {
   .primary-button, .secondary-button { width: 100%; }
   footer { gap: 14px; flex-direction: column; }
 }
+
+
+.guild-section {
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255,255,255,.09);
+}
+.guild-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.guild-heading h2 {
+  margin: 6px 0 0;
+  font-size: 20px;
+  letter-spacing: -.04em;
+}
+.guild-count {
+  color: #8e94aa;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+.guild-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.guild-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 12px;
+  color: #f4f5fb;
+  background: rgba(255,255,255,.025);
+  text-align: left;
+  cursor: pointer;
+}
+.guild-card:hover, .guild-card[aria-pressed="true"] {
+  border-color: rgba(146,136,244,.75);
+  background: rgba(117,104,232,.12);
+}
+.guild-avatar {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 11px;
+  color: #fff;
+  background: linear-gradient(135deg, #665bd0, #347a9b);
+  font-weight: 800;
+}
+.guild-copy { display: grid; gap: 4px; min-width: 0; }
+.guild-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.guild-copy small { color: #9299ad; font-size: 10px; }
+.guild-arrow { margin-left: auto; color: #9a92f6; }
+.empty-state, .selected-server { color: #9299ad; font-size: 12px; line-height: 1.7; }
+.selected-server { margin: 16px 0 0; color: #b5b8c9; }
+.selected-server strong { color: #fff; }
+@media (max-width: 600px) {
+  .guild-heading { align-items: start; flex-direction: column; }
+}
