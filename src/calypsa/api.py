@@ -19,7 +19,7 @@ from starlette.responses import RedirectResponse
 
 from calypsa.config import _database_url
 from calypsa.database import Database
-from calypsa.dashboard_sessions import DashboardSessionStore
+from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
 
 log = logging.getLogger(__name__)
 STATE_COOKIE = "calypsa_oauth_state"
@@ -55,7 +55,7 @@ def create_app(
         ).strip()
         app.state.dashboard_session_store = (
             session_store_factory(db.sessions, configured_secret)
-            if db is not None and configured_secret else None
+            if db is not None and len(configured_secret) >= 32 else None
         )
         try:
             yield
@@ -260,7 +260,11 @@ def create_app(
         store = getattr(app.state, "dashboard_session_store", None)
         if store is None:
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.")
-        data = await store.get(token)
+        try:
+            data = await store.get(token)
+        except DashboardSessionError:
+            log.exception("Dashboard session validation failed.")
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
         if data is None:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
         return {"user_id": data.user_id, "username": data.username}
