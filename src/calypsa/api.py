@@ -1421,6 +1421,37 @@ def create_app(
             "filters": {"target_id": target_id, "action": normalized_action, "status": normalized_status},
         }
 
+    @app.get("/api/v1/guilds/{guild_id}/moderation/cases/export", tags=["dashboard"])
+    async def guild_moderation_cases_export(
+        guild_id: int,
+        request: Request,
+        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
+        action: str | None = Query(default=None, min_length=1, max_length=20),
+        status: str | None = Query(default=None, min_length=1, max_length=20),
+    ) -> Response:
+        # Reuse the same authentication, current guild access, RBAC and filter path.
+        cases = await guild_moderation_cases(
+            guild_id, request, limit=5000, before_id=None,
+            target_id=target_id, action=action, status=status,
+        )
+        output = io.StringIO(newline="")
+        writer = csv.writer(output, lineterminator="\r\n")
+        writer.writerow((
+            "id", "case_number", "created_at", "action", "status",
+            "target_user_id", "moderator_user_id", "reason",
+            "duration_seconds", "expires_at", "updated_at",
+        ))
+        for item in cases["cases"]:
+            writer.writerow(tuple(_safe_csv_cell(item[key]) for key in (
+                "id", "case_number", "created_at", "action", "status",
+                "target_user_id", "moderator_user_id", "reason",
+                "duration_seconds", "expires_at", "updated_at",
+            )))
+        headers = {"Content-Disposition": f'attachment; filename="calypsa-moderation-cases-{guild_id}.csv"'}
+        if cases["next_cursor"] is not None:
+            headers["X-Export-Truncated"] = "true"
+        return Response(content=output.getvalue(), media_type="text/csv", headers=headers)
+
     @app.get("/api/v1/guilds/{guild_id}/audit", tags=["dashboard"])
     async def guild_audit_events(
         guild_id: int,

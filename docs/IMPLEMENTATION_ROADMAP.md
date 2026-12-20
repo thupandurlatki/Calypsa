@@ -1819,4 +1819,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Move keyboard focus to the invalid field after rejecting a malformed Discord snowflake.
 - [x] Expose the case list as the form's controlled region and announce loading state.
 - [x] Add regression coverage proving invalid values do not trigger API requests.
-- [ ] Verify full CI matrix and Railway worker deployment.
+- [x] Verify full CI matrix and Railway worker deployment.
+
+
+## Phase 14 — Dashboard (Part 197): Moderation case CSV export API
+
+- [x] Add a CSV export endpoint reusing the existing case-history authentication, guild access, RBAC and filters.
+- [x] Bound exports to 5,000 records and signal truncation explicitly when additional cases remain.
+- [x] Escape spreadsheet formula prefixes in every exported cell.
+- [x] Add API integration coverage for filtered export, CSV response headers and formula-injection protection.
+- [x] Document the export contract and permission requirements.
+- [ ] Verify Python matrix, PostgreSQL restore integration, dashboard build and container builds; verify Railway worker deployment.

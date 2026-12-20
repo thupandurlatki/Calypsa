@@ -1868,3 +1868,49 @@ async def test_dashboard_moderation_case_history_requires_logs_view_rbac():
 
     assert response.status_code == 403
     assert response.json()["detail"] == "Missing the logs.view permission in Calypsa."
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_moderation_case_csv_export_reuses_filters_and_prevents_formula_injection():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "case-export-access", "refresh_token": "case-export-refresh", "expires_in": 3600})
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "case-export-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[{"id": "777", "name": "Export Guild", "owner": True, "permissions": "0"}])
+        return httpx.Response(404)
+
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        created = __import__("datetime").datetime(2026, 12, 20, tzinfo=__import__("datetime").timezone.utc)
+        db.moderation_cases = [
+            SimpleNamespace(id=2, guild_id=777, case_number=22, target_user_id=123456789, moderator_user_id=987654321, action="ban", reason='=HYPERLINK("https://evil.example")', status="completed", duration_seconds=None, created_at=created, expires_at=None, updated_at=created),
+            SimpleNamespace(id=1, guild_id=777, case_number=21, target_user_id=222222222, moderator_user_id=987654321, action="warn", reason="ordinary reason", status="completed", duration_seconds=60, created_at=created, expires_at=None, updated_at=created),
+        ]
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler), database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory, session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com") as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            exported = await client.get("/api/v1/guilds/777/moderation/cases/export?target_id=123456789&action=BAN&status=completed")
+            invalid = await client.get("/api/v1/guilds/777/moderation/cases/export?action=unknown")
+
+    assert exported.status_code == 200
+    assert exported.headers["content-type"].startswith("text/csv")
+    assert 'attachment; filename="calypsa-moderation-cases-777.csv"' == exported.headers["content-disposition"]
+    assert "case_number" in exported.text
+    assert "22" in exported.text
+    assert "'=HYPERLINK" in exported.text
+    assert "ordinary reason" not in exported.text
+    assert invalid.status_code == 422
