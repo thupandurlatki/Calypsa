@@ -962,19 +962,19 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add frontend tests for server overview display and failed detail loading.
 
 
-## Phase 14 — Dashboard (Part 90): Owner-only core availability control
+## Phase 14 — Dashboard (Part 90): Audited core availability control
 
 - [ ] Add a strict boolean endpoint to enable/disable Calypsa for a guild.
-- [ ] Require live Discord server-owner status; external Manage Server permission alone cannot bypass Calypsa's internal RBAC.
+- [ ] Require live Discord Manage Server/Administrator access and Calypsa security.manage; the guild owner uses the built-in RBAC bypass.
 - [ ] Record actor, previous state and new state in the audit log; avoid emitting audit noise for no-op updates.
 - [ ] Return safe errors for expired sessions and database failures.
 - [ ] Add tests for owner success, non-owner denial, strict input validation and audit attribution.
 
 
-## Phase 14 — Dashboard (Part 91): Owner-only availability control UI
+## Phase 14 — Dashboard (Part 91): RBAC-aware availability control UI
 
 - [ ] Show the core Calypsa enabled/disabled state for the selected server.
-- [ ] Expose the toggle only to the verified Discord server owner; explain the restriction to other managers.
+- [ ] Expose the toggle only when the server-computed can_manage_settings capability is true; explain RBAC restrictions to other managers.
 - [ ] Submit strict PATCH requests and update the UI only after server confirmation.
 - [ ] Handle save failures without optimistic state changes and cover the toggle in frontend tests.
 
