@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
-
 import httpx
 import pytest
 
@@ -105,3 +103,97 @@ def test_dashboard_api_entrypoint_runs_uvicorn_without_discord_credentials(monke
     assert calls == [(("calypsa.api:app",), {
         "host": "0.0.0.0", "port": 8123, "log_level": "info", "access_log": True,
     })]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_session():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url == "https://discord.com/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "oauth-secret-token", "token_type": "Bearer"})
+        if request.url == "https://discord.com/api/users/@me":
+            assert request.headers["Authorization"] == "Bearer oauth-secret-token"
+            return httpx.Response(200, json={"id": "123456789", "username": "calypsa-user"})
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            from urllib.parse import parse_qs, urlsplit
+            query = parse_qs(urlsplit(login.headers["location"]).query)
+            state = query["state"][0]
+            assert query["scope"] == ["identify"]
+            assert query["code_challenge_method"] == ["S256"]
+            assert login.cookies[ "calypsa_oauth_state" ] == state
+            assert "httponly" in login.headers["set-cookie"].lower()
+            assert "secure" in login.headers["set-cookie"].lower()
+
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "one-time-code", "state": state},
+                follow_redirects=False,
+            )
+            assert callback.status_code == 303
+            assert callback.headers["location"] == "/"
+            assert "calypsa_oauth_state" in callback.headers["set-cookie"]
+            assert "calypsa_session" in callback.headers["set-cookie"]
+
+            me = await client.get("/api/v1/me")
+            assert me.status_code == 200
+            assert me.json() == {"user_id": "123456789", "username": "calypsa-user"}
+            session_value = client.cookies.get("calypsa_session")
+            assert session_value is not None
+            assert "oauth-secret-token" not in session_value
+
+            logout = await client.post("/auth/logout")
+            assert logout.status_code == 204
+            assert (await client.get("/api/v1/me")).status_code == 401
+    assert [request.url.path for request in requests] == [
+        "/api/oauth2/token", "/api/users/@me",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_discord_oauth_rejects_state_mismatch_before_token_exchange():
+    requests: list[httpx.Request] = []
+    transport = httpx.MockTransport(lambda request: requests.append(request) or httpx.Response(500))
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=transport,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            response = await client.get(
+                "/auth/discord/callback", params={"code": "code", "state": "attacker-state"},
+                follow_redirects=False,
+            )
+        assert response.status_code == 303
+        assert response.headers["location"] == "/?auth_error=invalid_state"
+    assert requests == []
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_is_disabled_until_all_secrets_are_configured():
+    app = create_app(session_secret="only-a-session-secret")
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test",
+        ) as client:
+            response = await client.get("/auth/discord/login")
+        assert response.status_code == 503
+        assert response.json()["detail"] == "Dashboard authentication is not configured."
