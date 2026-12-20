@@ -1117,3 +1117,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Permit revocation of departed members without requiring a live Discord membership lookup.
 - [ ] Include assigned user IDs only in the RBAC-authorized workspace response.
 - [ ] Document Railway secret references without exposing the bot token; add API tests for verification and assignment lifecycle.
+
+
+## Phase 14 — Dashboard (Part 108): RBAC member assignment UI
+
+- [ ] Display assigned member IDs and assignment counts only to users with rbac.manage.
+- [ ] Add member assignment input while preserving Discord snowflakes as strings in the browser.
+- [ ] Verify membership server-side before grant and allow revocation of departed members.
+- [ ] Require confirmation before revoking an assignment and update counts only after server confirmation.
+- [ ] Add frontend regression coverage for assignment and revocation.
