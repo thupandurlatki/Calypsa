@@ -1,7 +1,7 @@
 """Shared SQLAlchemy metadata and persistence models."""
 from __future__ import annotations
 from datetime import datetime
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, JSON, String, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase):
@@ -160,6 +160,24 @@ class AuditNotificationOutbox(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class AuditNotificationAttempt(Base):
+    """One durable delivery attempt for an audit notification outbox row."""
+    __tablename__ = "audit_notification_attempts"
+    __table_args__ = (
+        Index("ix_audit_attempt_outbox_started", "outbox_id", "started_at"),
+        Index("ix_audit_attempt_outcome_started", "outcome", "started_at"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    outbox_id: Mapped[int] = mapped_column(ForeignKey("audit_notification_outbox.id", ondelete="CASCADE"), nullable=False)
+    attempt_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    outcome: Mapped[str] = mapped_column(String(24), nullable=False, default="processing", server_default="processing")
+    failure_category: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    retry_delay_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
 
 
 class GuildAutoModSettings(Base):

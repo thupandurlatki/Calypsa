@@ -1930,6 +1930,59 @@ async def audit_retry_command(interaction: discord.Interaction, outbox_id: app_c
     )
 
 
+@audit_group.command(name="inspect", description="Inspect delivery diagnostics and attempt history for one audit notification.")
+@app_commands.guild_only()
+@app_commands.describe(outbox_id="Outbox ID to inspect")
+async def audit_inspect_command(interaction: discord.Interaction, outbox_id: app_commands.Range[int, 1, 2147483647]) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.view")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True); return
+        detail = await AuditLogService(session).notification_diagnostics(interaction.guild.id, outbox_id)
+    if detail is None:
+        await interaction.followup.send("No audit notification with that ID exists in this server.", ephemeral=True); return
+    lines = [f"**Outbox #{detail['outbox_id']}** · channel <#{detail['channel_id']}>",
+             f"Status: **{detail['status']}** · attempts: **{detail['attempts']}**",
+             f"Last failure: `{detail['failure_category'] or 'none'}`",
+             f"Created: {discord.utils.format_dt(detail['created_at'], style='R')}",
+             "**Attempt history (newest first):**"]
+    if detail["available_at"] is not None:
+        lines.insert(4, f"Next eligible: {discord.utils.format_dt(detail['available_at'], style='R')}")
+    if detail["delivered_at"] is not None:
+        lines.insert(4, f"Delivered: {discord.utils.format_dt(detail['delivered_at'], style='R')}")
+    for attempt in detail["history"]:
+        finished = discord.utils.format_dt(attempt.finished_at, style="R") if attempt.finished_at else "in progress"
+        retry = f" · retry delay {attempt.retry_delay_seconds:.2f}s" if attempt.retry_delay_seconds is not None else ""
+        lines.append(f"#{attempt.id} · attempt {attempt.attempt_number} · **{attempt.outcome}** · {attempt.failure_category or 'no error'} · {finished}{retry}")
+    await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
+
+
+@audit_group.command(name="stats", description="Show audit notification delivery totals and failure categories.")
+@app_commands.guild_only()
+async def audit_stats_command(interaction: discord.Interaction) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.view")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True); return
+        stats = await AuditLogService(session).notification_statistics(interaction.guild.id)
+    lines = ["**Audit notification totals**"]
+    for status in ("pending", "processing", "delivered", "failed"):
+        lines.append(f"{status.title()}: **{stats['statuses'].get(status, 0)}**")
+    lines.append("**Failure categories**")
+    lines.extend(f"`{category}`: **{count}**" for category, count in stats["failures"].items())
+    if not stats["failures"]:
+        lines.append("No recorded terminal failures.")
+    await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+
 
 automod_group = app_commands.Group(
     name="automod", description="Configure and review Calypsa automatic moderation."

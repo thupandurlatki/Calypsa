@@ -483,3 +483,18 @@ Configuration: `AUDIT_OUTBOX_DELIVERED_RETENTION_DAYS=30`, `AUDIT_OUTBOX_FAILED_
 - [x] Add service regression coverage for successful recovery, audit trail, guild isolation and ineligible row refusal.
 
 Recovery is deliberately single-item and operator-initiated. It does not bulk-retry failures, bypass the existing delivery retry budget, alter the original audit event, or retry uncertain rows unless they are explicitly marked terminal `failed`.
+
+
+
+### Phase 14 — Part 35: Audit outbox advanced diagnostics
+
+- [x] Persist one delivery-attempt record for every durable worker claim, including timestamps, attempt number, outcome, failure category and retry delay.
+- [x] Close interrupted attempt records when stale processing leases are recovered.
+- [x] Record successful, failed and retry-scheduled outcomes alongside outbox state transitions.
+- [x] Add guild-scoped notification inspection with newest-first attempt history, without exposing stored Discord embed payloads.
+- [x] Add guild-scoped aggregate counts by outbox status and terminal failure category.
+- [x] Expose matching prefix and slash commands: `audit inspect <outbox_id>` and `audit stats`.
+- [x] Gate diagnostics with `logs.view`, update dynamic usage/help discovery and add prefix/slash parity coverage.
+- [x] Add regression tests for persisted attempt outcomes, retry delay, guild isolation and aggregate statistics.
+
+Attempt history stores operational metadata only; it never stores message content, raw exception text or Discord payload JSON.

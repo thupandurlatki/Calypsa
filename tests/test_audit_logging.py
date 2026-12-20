@@ -739,3 +739,78 @@ async def test_manual_retry_refuses_non_failed_claimed_or_cross_guild_rows():
             assert await service.retry_failed_notification(10, ids[2], 999) is None
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_records_attempt_outcomes_and_retry_delay():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import DurableAuditNotificationWorker
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                entry = AuditLogEntry(guild_id=1, event_type="attempt_test", details={})
+                session.add(entry); await session.flush()
+                row = AuditNotificationOutbox(audit_log_entry_id=entry.id, guild_id=1,
+                    channel_id=123, payload={}, status="pending")
+                session.add(row); await session.flush(); row_id = row.id
+        client = discord.Client(intents=discord.Intents.none())
+        worker = DurableAuditNotificationWorker(sessions, client, min_interval=0)
+        claim = await worker._claim()
+        assert claim is not None and claim[0] == row_id
+        await worker._finish(row_id, "pending", "http_429", 1.25)
+        async with sessions() as session:
+            attempt = await session.scalar(select(AuditNotificationAttempt).where(
+                AuditNotificationAttempt.outbox_id == row_id))
+            assert attempt.outcome == "retry_scheduled"
+            assert attempt.failure_category == "http_429"
+            assert attempt.retry_delay_seconds == 1.25
+            assert attempt.finished_at is not None
+        await client.close()
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_outbox_diagnostics_are_guild_scoped_and_stats_aggregate_statuses():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                ids = []
+                for gid, status, category in [(11, "failed", "forbidden"),
+                                               (11, "delivered", None),
+                                               (22, "failed", "timeout")]:
+                    entry = AuditLogEntry(guild_id=gid, event_type="diagnostic_test", details={})
+                    session.add(entry); await session.flush()
+                    row = AuditNotificationOutbox(audit_log_entry_id=entry.id, guild_id=gid,
+                        channel_id=456, payload={}, status=status, last_failure_category=category)
+                    session.add(row); await session.flush(); ids.append(row.id)
+                    if gid == 11 and status == "failed":
+                        session.add(AuditNotificationAttempt(outbox_id=row.id, attempt_number=1,
+                            outcome="failed", failure_category="forbidden"))
+        async with sessions() as session:
+            service = AuditLogService(session)
+            detail = await service.notification_diagnostics(11, ids[0])
+            assert detail is not None and detail["status"] == "failed"
+            assert detail["history"][0].failure_category == "forbidden"
+            assert await service.notification_diagnostics(11, ids[2]) is None
+            stats = await service.notification_statistics(11)
+            assert stats["statuses"] == {"failed": 1, "delivered": 1}
+            assert stats["failures"] == {"forbidden": 1}
+    finally:
+        await engine.dispose()

@@ -11,7 +11,7 @@ import discord
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AuditLogEntry, AuditNotificationOutbox, GuildAuditSettings
+from calypsa.models import AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox, GuildAuditSettings
 
 log = logging.getLogger(__name__)
 
@@ -261,6 +261,16 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                     ).with_for_update(skip_locked=True).limit(100)
                 )
                 for item in stale:
+                    active_attempt = await session.scalar(
+                        select(AuditNotificationAttempt).where(
+                            AuditNotificationAttempt.outbox_id == item.id,
+                            AuditNotificationAttempt.finished_at.is_(None),
+                        ).order_by(AuditNotificationAttempt.id.desc()).with_for_update().limit(1)
+                    )
+                    if active_attempt is not None:
+                        active_attempt.outcome = "interrupted"
+                        active_attempt.failure_category = "stale_lease_recovered"
+                        active_attempt.finished_at = now
                     item.status, item.claimed_at = "pending", None
                     item.available_at = now
                     item.last_failure_category = "stale_lease_recovered"
@@ -280,6 +290,9 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                     return None
                 row.status, row.claimed_at = "processing", now
                 row.attempts += 1
+                session.add(AuditNotificationAttempt(
+                    outbox_id=row.id, attempt_number=row.attempts, outcome="processing", started_at=now,
+                ))
                 self._durable_pending = int(await session.scalar(
                     select(func.count()).select_from(AuditNotificationOutbox).where(
                         AuditNotificationOutbox.status == "pending"
@@ -296,6 +309,19 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                     return
                 row.status, row.claimed_at = status, None
                 row.last_failure_category = category[:50] if category else None
+                attempt = await session.scalar(
+                    select(AuditNotificationAttempt).where(
+                        AuditNotificationAttempt.outbox_id == row_id,
+                        AuditNotificationAttempt.finished_at.is_(None),
+                    ).order_by(AuditNotificationAttempt.id.desc()).with_for_update().limit(1)
+                )
+                if attempt is not None:
+                    attempt.outcome = "delivered" if status == "delivered" else (
+                        "retry_scheduled" if status == "pending" else "failed"
+                    )
+                    attempt.failure_category = category[:50] if category else None
+                    attempt.retry_delay_seconds = max(0.0, float(delay)) if status == "pending" else None
+                    attempt.finished_at = datetime.now(timezone.utc)
                 if status == "delivered":
                     row.delivered_at = datetime.now(timezone.utc)
                 elif status == "pending":
@@ -590,6 +616,33 @@ class AuditLogService:
         await self.session.commit()
         return {"outbox_id": outbox_id, "channel_id": int(row.channel_id),
                 "previous_failure": previous_failure, "previous_attempts": previous_attempts}
+
+    async def notification_diagnostics(self, guild_id: int, outbox_id: int) -> dict[str, object] | None:
+        row = await self.session.scalar(select(AuditNotificationOutbox).where(
+            AuditNotificationOutbox.id == outbox_id, AuditNotificationOutbox.guild_id == guild_id))
+        if row is None:
+            return None
+        attempts = list((await self.session.scalars(
+            select(AuditNotificationAttempt).where(AuditNotificationAttempt.outbox_id == outbox_id)
+            .order_by(AuditNotificationAttempt.id.desc()).limit(20))).all())
+        return {"outbox_id": int(row.id), "channel_id": int(row.channel_id), "status": row.status,
+                "attempts": int(row.attempts or 0), "failure_category": row.last_failure_category,
+                "created_at": row.created_at, "available_at": row.available_at,
+                "delivered_at": row.delivered_at, "history": attempts}
+
+    async def notification_statistics(self, guild_id: int) -> dict[str, object]:
+        status_rows = await self.session.execute(
+            select(AuditNotificationOutbox.status, func.count())
+            .where(AuditNotificationOutbox.guild_id == guild_id).group_by(AuditNotificationOutbox.status))
+        failure_rows = await self.session.execute(
+            select(AuditNotificationOutbox.last_failure_category, func.count())
+            .where(AuditNotificationOutbox.guild_id == guild_id,
+                   AuditNotificationOutbox.status == "failed",
+                   AuditNotificationOutbox.last_failure_category.is_not(None))
+            .group_by(AuditNotificationOutbox.last_failure_category)
+            .order_by(func.count().desc()).limit(10))
+        return {"statuses": {str(k): int(v) for k, v in status_rows.all()},
+                "failures": {str(k): int(v) for k, v in failure_rows.all()}}
 
     async def recent(self, guild_id: int, limit: int = 15) -> list[AuditLogEntry]:
         if not 1 <= limit <= 50:

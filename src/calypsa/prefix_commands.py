@@ -763,7 +763,7 @@ class PrefixCommands(commands.Cog):
     # Audit logging commands
     @commands.group(name="audit", invoke_without_command=True)
     async def audit_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/recent/failed/retry`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/recent/failed/retry/inspect/stats`")
 
     @audit_prefix.command(name="status")
     async def audit_status_prefix(self, ctx: commands.Context) -> None:
@@ -865,6 +865,44 @@ class PrefixCommands(commands.Cog):
             f"Audit notification **#{outbox_id}** was requeued. Previous failure: `{result['previous_failure'] or 'unknown'}`. The action was recorded in audit history.",
             mention_author=False,
         )
+
+    @audit_prefix.command(name="inspect")
+    async def audit_inspect_prefix(self, ctx: commands.Context, outbox_id: int) -> None:
+        database, guild, actor = self._database(ctx)
+        if outbox_id < 1:
+            await ctx.reply("Outbox ID must be a positive integer.", mention_author=False); return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False); return
+            detail = await AuditLogService(session).notification_diagnostics(guild.id, outbox_id)
+        if detail is None:
+            await ctx.reply("No audit notification with that ID exists in this server.", mention_author=False); return
+        lines = [f"**Outbox #{detail['outbox_id']}** · channel <#{detail['channel_id']}>",
+                 f"Status: **{detail['status']}** · attempts: **{detail['attempts']}**",
+                 f"Last failure: `{detail['failure_category'] or 'none'}`",
+                 f"Created: {discord.utils.format_dt(detail['created_at'], style='R')}",
+                 "**Attempt history (newest first):**"]
+        for attempt in detail["history"]:
+            finished = discord.utils.format_dt(attempt.finished_at, style="R") if attempt.finished_at else "in progress"
+            retry = f" · retry delay {attempt.retry_delay_seconds:.2f}s" if attempt.retry_delay_seconds is not None else ""
+            lines.append(f"#{attempt.id} · attempt {attempt.attempt_number} · **{attempt.outcome}** · {attempt.failure_category or 'no error'} · {finished}{retry}")
+        await ctx.reply("\n".join(lines)[:1900], mention_author=False)
+
+    @audit_prefix.command(name="stats")
+    async def audit_stats_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False); return
+            stats = await AuditLogService(session).notification_statistics(guild.id)
+        lines = ["**Audit notification totals**"]
+        for status in ("pending", "processing", "delivered", "failed"):
+            lines.append(f"{status.title()}: **{stats['statuses'].get(status, 0)}**")
+        lines.append("**Failure categories**")
+        lines.extend(f"`{category}`: **{count}**" for category, count in stats["failures"].items())
+        if not stats["failures"]:
+            lines.append("No recorded terminal failures.")
+        await ctx.reply("\n".join(lines), mention_author=False)
 
     # Full AutoMod prefix management parity
     @automod_prefix.command(name="configure")
