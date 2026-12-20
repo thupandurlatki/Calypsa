@@ -237,8 +237,8 @@ def validate_recovery_resolution(
         raise StructureRecoveryError("Resolution must be release or recovered.")
     if new_structure_id is not None:
         raise StructureRecoveryError("Do not provide a new structure ID when releasing a snapshot.")
-    if confirmation != f"RELEASE {snapshot.id}":
-        raise StructureRecoveryError(f"Type RELEASE {snapshot.id} exactly to release this stuck snapshot.")
+    if confirmation != f"RELEASE-{snapshot.id}":
+        raise StructureRecoveryError(f"Type RELEASE-{snapshot.id} exactly to release this stuck snapshot.")
     if snapshot.structure_type == "channel":
         if guild.get_channel(snapshot.structure_id) is not None:
             raise StructureRecoveryError("The original channel ID is present; this snapshot cannot be released.")
