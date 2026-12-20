@@ -1,13 +1,14 @@
 """Read-only operational health snapshots for Calypsa."""
 from __future__ import annotations
 
+import time
 from typing import Any
 
 
 async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     """Collect bounded, non-sensitive runtime diagnostics without exposing exceptions."""
     started_at = float(getattr(bot, "started_at", 0.0))
-    uptime_seconds = max(0, int(__import__("time").monotonic() - started_at)) if started_at else 0
+    uptime_seconds = max(0, int(time.monotonic() - started_at)) if started_at else 0
     latency_ms = round(float(getattr(bot, "latency", 0.0)) * 1000)
     guild_count = len(getattr(bot, "guilds", ()))
 
