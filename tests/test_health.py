@@ -482,3 +482,34 @@ def test_health_degrades_when_audit_worker_is_stopped():
         "audit_queue_oldest_age_seconds": 0, "audit_worker": "stopped",
     })
     assert "audit notification worker is stopped" in warnings
+
+
+
+def test_health_summary_includes_audit_retry_telemetry():
+    snapshot = {
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        "database": "connected", "pool_checked_out": 0,
+        "pool_overflow": 0, "scheduler": "running",
+        "audit_queue_pending": 0, "audit_queue_delivered": 8,
+        "audit_queue_failed": 1, "audit_queue_dropped": 0,
+        "audit_queue_retries": 4, "audit_queue_retry_exhausted": 1,
+    }
+    _, details = health_summary(snapshot)
+    assert "4 retries" in details
+    assert "1 retry-exhausted" in details
+
+
+@pytest.mark.asyncio
+async def test_collect_health_snapshot_includes_audit_retry_metrics():
+    dispatcher = SimpleNamespace(
+        pending=0, delivered=8, failed=1, dropped=0,
+        retry_attempts=4, retry_exhausted=1,
+    )
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None,
+        _audit_notification_dispatcher=dispatcher,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_queue_retries"] == 4
+    assert snapshot["audit_queue_retry_exhausted"] == 1
