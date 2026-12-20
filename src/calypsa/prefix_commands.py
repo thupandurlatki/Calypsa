@@ -1615,7 +1615,7 @@ class PrefixCommands(commands.Cog):
         await ctx.send(
             f"Usage: {ctx.clean_prefix}schedule create <channel> <ISO-8601 time> <message> | "
             f"{ctx.clean_prefix}schedule list | {ctx.clean_prefix}schedule cancel <job_id> | "
-            f"{ctx.clean_prefix}schedule inspect <job_id> | {ctx.clean_prefix}schedule health | "
+            f"{ctx.clean_prefix}schedule inspect <job_id> | {ctx.clean_prefix}schedule retry <job_id> I_CONFIRM_SAFE_RETRY [note] | {ctx.clean_prefix}schedule health | "
             f"{ctx.clean_prefix}schedule resolve <job_id> sent|retry <confirmation> [note] | "
             f"{ctx.clean_prefix}schedule requests | {ctx.clean_prefix}schedule approve <job_id> [note] | "
             f"{ctx.clean_prefix}schedule reject <job_id> [note]"
@@ -1789,6 +1789,29 @@ class PrefixCommands(commands.Cog):
         if job.status == "delivery_unknown":
             lines.append("Inspect the destination channel before resolving this job.")
         await ctx.reply("\n".join(lines), mention_author=False)
+
+    @schedule_prefix.command(name="retry")
+    async def schedule_retry_prefix(
+        self, ctx: commands.Context, job_id: int, confirmation: str, *, note: str = "",
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        try:
+            async with database.session() as session:
+                if not await self._allowed(session, guild, actor, "automation.manage"):
+                    await ctx.reply("Missing Calypsa permission: automation.manage.", mention_author=False)
+                    return
+                changed = await SchedulerService(session).retry_failed(
+                    guild_id=guild.id, job_id=job_id, actor_id=actor.id,
+                    confirmation=confirmation, note=note,
+                )
+                await session.commit()
+        except SchedulerError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        if changed:
+            await ctx.reply(f"Failed scheduled job #{job_id} was manually re-queued.", mention_author=False)
+        else:
+            await ctx.reply("The job is not a retryable failed job in this server.", mention_author=False)
 
     @schedule_prefix.command(name="resolve")
     async def schedule_resolve_prefix(
