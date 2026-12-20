@@ -989,25 +989,33 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 93): RBAC-protected audit history API
 
-- [ ] Add guild-scoped, cursor-paginated audit history requiring the internal logs.view permission.
-- [ ] Revalidate Discord guild management access on every request and return a non-enumerating 404 for inaccessible guilds.
-- [ ] Redact token, secret, password, authorization and session identifiers recursively from event details.
-- [ ] Bound page size and detail field/list lengths; handle database failures with safe responses.
-- [ ] Test owner access, missing RBAC access, cursor limits and sensitive-field redaction.
+- [x] Add guild-scoped, cursor-paginated audit history requiring the internal logs.view permission.
+- [x] Revalidate Discord guild management access on every request and return a non-enumerating 404 for inaccessible guilds.
+- [x] Redact token, secret, password, authorization and session identifiers recursively from event details.
+- [x] Bound page size and detail field/list lengths; handle database failures with safe responses.
+- [x] Test owner access, missing RBAC access, cursor limits and sensitive-field redaction.
 
 
 ## Phase 14 — Dashboard (Part 94): Audit history viewer
 
-- [ ] Return a server-computed logs.view capability alongside security.manage.
-- [ ] Fetch the first page of guild audit events only when the user has logs.view.
-- [ ] Render recent events with actor, target and timestamp while never rendering sensitive details or credentials.
-- [ ] Show restricted, empty, loading and error states.
-- [ ] Add frontend tests for authorized audit history rendering.
+- [x] Return a server-computed logs.view capability alongside security.manage.
+- [x] Fetch the first page of guild audit events only when the user has logs.view.
+- [x] Render recent events with actor, target and timestamp while never rendering sensitive details or credentials.
+- [x] Show restricted, empty, loading and error states.
+- [x] Add frontend tests for authorized audit history rendering.
 
 
 ## Phase 14 — Dashboard (Part 95): Cursor-paginated audit history UI
 
-- [ ] Consume the API's stable event-ID cursor and append older events without replacing current entries.
-- [ ] Prevent duplicate load-more requests while a page is in flight.
-- [ ] Preserve audit access restrictions and show bounded loading/error states.
-- [ ] Add frontend regression coverage for multi-page history and cursor progression.
+- [x] Consume the API's stable event-ID cursor and append older events without replacing current entries.
+- [x] Prevent duplicate load-more requests while a page is in flight.
+- [x] Preserve audit access restrictions and show bounded loading/error states.
+- [x] Add frontend regression coverage for multi-page history and cursor progression.
+
+
+## Phase 14 — Dashboard (Part 96): Repair Alembic revision identifier compatibility
+
+- [x] Fix the production migration blocker: PostgreSQL's default `alembic_version.version_num` is VARCHAR(32), while revision 0029 exceeded that limit.
+- [x] Shorten revision 0029 to a stable identifier within the 32-character limit and update migration 0030's down-revision reference.
+- [x] Add a repository-wide regression test ensuring every migration revision identifier fits the database version column and every down-revision resolves.
+- [x] Preserve the existing migration chain and schema operations; no database reset or destructive data migration is required.
