@@ -1033,6 +1033,8 @@ export default function App() {
                             onClick={() => void applyAuditFilters()}>Apply filters</button>
                           <button className="secondary-button" disabled={auditLoading}
                             onClick={() => void clearAuditFilters()}>Clear filters</button>
+                          <button className="secondary-button" disabled={auditLoading}
+                            onClick={() => void applyAuditFilters()}>Refresh audit history</button>
                           <a className="secondary-button" href={auditExportHref} aria-disabled={!auditExportValid}
                             onClick={(event) => { if (!auditExportValid) event.preventDefault(); }}>Export CSV</a>
                         </div>
