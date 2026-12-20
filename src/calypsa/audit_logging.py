@@ -66,7 +66,6 @@ class AuditNotificationDispatcher:
             if self._pending_enqueued_at:
                 self._pending_enqueued_at.popleft()
             try:
-                delivered = False
                 for attempt in range(1, self.max_delivery_attempts + 1):
                     try:
                         await channel.send(
@@ -74,7 +73,6 @@ class AuditNotificationDispatcher:
                             allowed_mentions=discord.AllowedMentions.none(),
                         )
                         self.delivered += 1
-                        delivered = True
                         break
                     except (discord.Forbidden, discord.NotFound):
                         self.failed += 1
@@ -105,9 +103,6 @@ class AuditNotificationDispatcher:
                         self.failed += 1
                         log.exception("Unexpected audit notification delivery failure for channel %s.", channel.id)
                         break
-                if not delivered and self.failed == 0:
-                    # Defensive fallback if a future branch exits without recording an outcome.
-                    self.failed += 1
             finally:
                 self._queue.task_done()
             if self.min_interval:
