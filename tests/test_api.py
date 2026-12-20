@@ -822,7 +822,11 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
                         "session_identifier": "session-must-not-leak",
                         "Authorization": "bearer-must-not-leak",
                         "api_key": "key-must-not-leak",
-                        "items": [{"refresh_token": "refresh-must-not-leak"}],
+                        "items": [{"refresh_token": "refresh-must-not-leak"}] * 25,
+                        "long_text": "x" * 600,
+                        "many_keys": {f"field-{index}": index for index in range(40)},
+                        "deep": {"a": {"b": {"c": {"d": {"e": {"f": {"g": "too-deep"}}}}}}},
+
                     },
                 }, created_at=created,
             ),
@@ -864,8 +868,11 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
                 "session_identifier": "[REDACTED]",
                 "Authorization": "[REDACTED]",
                 "api_key": "[REDACTED]",
-                "items": [{"refresh_token": "[REDACTED]"}],
+                "items": [{"refresh_token": "[REDACTED]"}] * 20,
             },
+            "long_text": "x" * 500,
+            "many_keys": {f"field-{index}": index for index in range(30)},
+            "deep": {"a": {"b": {"c": {"d": {"e": "[TRUNCATED]"}}}}},
         }
         assert events.json()["next_cursor"] == 91
         assert older.status_code == 200
