@@ -266,7 +266,7 @@ async def security_recovery_preview(interaction: discord.Interaction, snapshot_i
     snapshot_id="Snapshot ID from security recovery list",
     resolution="Mark an existing resource recovered or release the snapshot",
     new_structure_id="Existing channel/role ID when marking recovered",
-    confirmation="For release, type RELEASE <snapshot_id> exactly",
+    confirmation="For release, type RELEASE-<snapshot_id> exactly",
 )
 async def security_recovery_resolve(
     interaction: discord.Interaction,
