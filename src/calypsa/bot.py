@@ -795,9 +795,10 @@ class CalypsaBot(commands.Bot):
             try:
                 await self._audit_notification_dispatcher.drain(timeout=5.0)
             except asyncio.TimeoutError:
+                pending, in_flight = self._audit_notification_dispatcher.record_shutdown_drain_timeout()
                 log.warning(
-                    "Audit notification queue did not drain before shutdown (%d pending).",
-                    self._audit_notification_dispatcher.pending,
+                    "Audit notification drain timed out; %d queued notifications abandoned and %d active delivery outcome(s) unknown.",
+                    pending, in_flight,
                 )
             self._audit_notification_task.cancel()
             await asyncio.gather(self._audit_notification_task, return_exceptions=True)
