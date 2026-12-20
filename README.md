@@ -509,3 +509,14 @@ can help identify unexpected thread growth, but does not identify individual
 threads or measure CPU usage. It uses Python's standard library, works across
 supported platforms, adds no dependency or database migration, and is exposed
 through the existing shared health snapshot and `logs.view` permission.
+
+
+## Phase 14 — Operational Observability (Part 8): active asyncio task count
+
+The staff-only `<prefix>status` and `/status` snapshot now reports the number
+of unfinished asyncio tasks in the current event loop. This process-local
+snapshot can help identify unexpected background-task growth; it does not
+identify task contents or prove that a task is making progress. The count is
+collected from the running event loop and safely falls back to `n/a` when no
+loop is available. It adds no dependency or migration and uses the existing
+shared health helper and `logs.view` permission.
