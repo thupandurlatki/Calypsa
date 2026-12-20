@@ -6,6 +6,7 @@ from calypsa.health import (
     collect_health_snapshot,
     format_uptime,
     health_summary,
+    health_warnings,
     process_cpu_time_seconds,
     process_memory_rss_mb,
     process_open_fd_count,
@@ -409,3 +410,46 @@ def test_health_alert_tracker_retries_degraded_after_cooldown():
     tracker.mark_notified("Degraded", now=10)
     assert not tracker.should_notify("Degraded", now=909)
     assert tracker.should_notify("Degraded", now=910)
+
+
+def test_health_summary_includes_audit_queue_counters():
+    snapshot = {
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        "database": "connected", "pool_checked_out": 0,
+        "pool_overflow": 0, "scheduler": "running",
+        "audit_queue_pending": 12, "audit_queue_delivered": 100,
+        "audit_queue_failed": 2, "audit_queue_dropped": 1,
+    }
+    state, details = health_summary(snapshot)
+    assert state == "Degraded"
+    assert "12 pending" in details
+    assert "100 delivered" in details
+    assert "2 failed" in details
+    assert "1 dropped" in details
+    assert any("notifications have been dropped" in warning for warning in health_warnings(snapshot))
+
+
+def test_audit_queue_backlog_degrades_health_at_capacity_warning_threshold():
+    snapshot = {
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        "database": "connected", "pool_checked_out": 0,
+        "pool_overflow": 0, "scheduler": "running",
+        "audit_queue_pending": 400, "audit_queue_delivered": 0,
+        "audit_queue_failed": 0, "audit_queue_dropped": 0,
+    }
+    assert any("nearing capacity" in warning for warning in health_warnings(snapshot))
+
+
+@pytest.mark.asyncio
+async def test_collect_health_snapshot_includes_audit_dispatcher_metrics():
+    dispatcher = SimpleNamespace(pending=7, delivered=25, failed=3, dropped=2)
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None,
+        _audit_notification_dispatcher=dispatcher,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_queue_pending"] == 7
+    assert snapshot["audit_queue_delivered"] == 25
+    assert snapshot["audit_queue_failed"] == 3
+    assert snapshot["audit_queue_dropped"] == 2
