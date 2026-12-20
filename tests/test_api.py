@@ -31,7 +31,28 @@ class FakeDatabase:
                         return result_self.rows
                 entity = getattr(statement, "column_descriptions", [{}])[0].get("entity")
                 if getattr(entity, "__name__", "") == "AuditLogEntry":
-                    return Result(self.audit_events)
+                    rows = list(self.audit_events)
+                    guild_id = None
+                    before_id = None
+                    for criterion in getattr(statement, "_where_criteria", ()):
+                        left = getattr(criterion, "left", None)
+                        right = getattr(criterion, "right", None)
+                        column_name = getattr(left, "name", None)
+                        value = getattr(right, "value", None)
+                        if column_name == "guild_id":
+                            guild_id = value
+                        elif column_name == "id":
+                            before_id = value
+                    if guild_id is not None:
+                        rows = [row for row in rows if row.guild_id == guild_id]
+                    if before_id is not None:
+                        rows = [row for row in rows if row.id < before_id]
+                    rows.sort(key=lambda row: row.id, reverse=True)
+                    limit_clause = getattr(statement, "_limit_clause", None)
+                    limit_value = getattr(limit_clause, "value", limit_clause)
+                    if isinstance(limit_value, int):
+                        rows = rows[:limit_value]
+                    return Result(rows)
                 return Result([])
 
             def add(_self, item: object) -> None:
