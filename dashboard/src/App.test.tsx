@@ -954,6 +954,7 @@ describe("Calypsa dashboard", () => {
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
       .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ events: [], next_cursor: null }))
       .mockResolvedValueOnce(jsonResponse({ message: "temporarily unavailable" }, 503));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
