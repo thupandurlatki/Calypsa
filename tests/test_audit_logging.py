@@ -2009,3 +2009,22 @@ async def test_reliability_alert_reservation_diagnostics_compares_offset_aware_t
     assert AuditLogService.reliability_alert_reservation_diagnostics(reservation, now=now) == {
         "state": "expired — reclaim eligible", "age_seconds": 180, "lease_seconds": 180,
     }
+
+@pytest.mark.asyncio
+async def test_reliability_alert_reservation_diagnostics_offset_timestamp_below_lease_boundary():
+    from datetime import datetime, timedelta, timezone
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import GuildAuditSettings
+
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    # A UTC-07:00 wall-clock value representing 179.999 seconds of age
+    # must remain active after conversion to the same absolute timeline.
+    claimed_at = (now - timedelta(seconds=179, milliseconds=999)).astimezone(timezone(timedelta(hours=-7)))
+    reservation = GuildAuditSettings(
+        guild_id=919, reliability_alert_status="sending",
+        reliability_alert_claimed_at=claimed_at,
+    )
+
+    assert AuditLogService.reliability_alert_reservation_diagnostics(reservation, now=now) == {
+        "state": "active", "age_seconds": 179, "lease_seconds": 180,
+    }
