@@ -886,6 +886,26 @@ class AuditLogService:
         )
         return list(result.all())
 
+    async def recent_for_resource(
+        self, guild_id: int, resource_type: str, resource_id: int, limit: int = 15,
+    ) -> list[AuditLogEntry]:
+        """Return recent events linked to one guild-scoped Discord resource."""
+        kind = str(resource_type).strip().lower()
+        if kind not in {"discord_channel", "discord_role"}:
+            raise ValueError("Resource type must be discord_channel or discord_role.")
+        if int(resource_id) <= 0:
+            raise ValueError("Resource ID must be positive.")
+        if not 1 <= limit <= 25:
+            raise ValueError("Resource audit history limit must be between 1 and 25.")
+        result = await self.session.scalars(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.resource_type == kind,
+                AuditLogEntry.resource_id == int(resource_id),
+            ).order_by(AuditLogEntry.created_at.desc(), AuditLogEntry.id.desc()).limit(limit)
+        )
+        return list(result.all())
+
     async def export_csv(
         self, guild_id: int, *, days: int = 30, limit: int = 1000,
     ) -> tuple[bytes, int, bool]:
@@ -907,7 +927,7 @@ class AuditLogService:
         output = io.StringIO(newline="")
         fields = (
             "id", "guild_id", "event_type", "actor_id", "target_id",
-            "channel_id", "moderation_case_id", "details", "created_at",
+            "channel_id", "moderation_case_id", "resource_type", "resource_id", "details", "created_at",
         )
         writer = csv.DictWriter(output, fieldnames=fields)
         writer.writeheader()
@@ -925,6 +945,8 @@ class AuditLogService:
                 "target_id": entry.target_id,
                 "channel_id": entry.channel_id,
                 "moderation_case_id": entry.moderation_case_id,
+                "resource_type": entry.resource_type,
+                "resource_id": entry.resource_id,
                 "details": details,
                 "created_at": entry.created_at.isoformat() if entry.created_at else "",
             })
