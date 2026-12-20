@@ -188,6 +188,12 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
             pool_checked_out = "unavailable"
             pool_overflow = "unavailable"
 
+    audit_dispatcher = getattr(bot, "_audit_notification_dispatcher", None)
+    audit_queue_pending = max(0, int(getattr(audit_dispatcher, "pending", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_delivered = max(0, int(getattr(audit_dispatcher, "delivered", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_failed = max(0, int(getattr(audit_dispatcher, "failed", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_dropped = max(0, int(getattr(audit_dispatcher, "dropped", 0))) if audit_dispatcher is not None else "n/a"
+
     worker_task = getattr(bot, "_scheduled_worker_task", None)
     if database is None:
         scheduler_state = "not configured"
@@ -225,6 +231,10 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "pool_checked_out": pool_checked_out,
         "pool_overflow": pool_overflow,
         "scheduler": scheduler_state,
+        "audit_queue_pending": audit_queue_pending,
+        "audit_queue_delivered": audit_queue_delivered,
+        "audit_queue_failed": audit_queue_failed,
+        "audit_queue_dropped": audit_queue_dropped,
     }
 
 
@@ -283,6 +293,13 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     if overflow is not None and overflow > 0:
         warnings.append(f"database pool overflow is in use ({overflow:.0f})")
 
+    audit_pending = number("audit_queue_pending")
+    audit_dropped = number("audit_queue_dropped")
+    if audit_pending is not None and audit_pending >= 400:
+        warnings.append(f"audit notification queue is nearing capacity ({audit_pending:.0f}/500 pending)")
+    if audit_dropped is not None and audit_dropped > 0:
+        warnings.append(f"audit notifications have been dropped ({audit_dropped:.0f} total)")
+
     count = number("command_outcome_count_60s")
     errors = number("command_error_60s")
     if count is not None and errors is not None and count >= 5:
@@ -319,7 +336,11 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Database response: {snapshot.get('database_latency_ms', 'n/a')} ms\n"
         f"DB pool checked out: {snapshot.get('pool_checked_out', 'n/a')}\n"
         f"DB pool overflow: {snapshot.get('pool_overflow', 'n/a')}\n"
-        f"Scheduler worker: {scheduler}"
+        f"Scheduler worker: {scheduler}\\n"
+        f"Audit notifications: {snapshot.get('audit_queue_pending', 'n/a')} pending · "
+        f"{snapshot.get('audit_queue_delivered', 'n/a')} delivered · "
+        f"{snapshot.get('audit_queue_failed', 'n/a')} failed · "
+        f"{snapshot.get('audit_queue_dropped', 'n/a')} dropped"
     )
     return state, details
 
