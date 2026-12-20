@@ -15,12 +15,15 @@ class FakeDatabase:
         self.disposed = False
         self.sessions = object()
         self.guild_settings: dict[int, object] = {}
+        self.security_settings: dict[int, object] = {}
         self.audit_events: list[object] = []
 
     @asynccontextmanager
     async def session(self):
         class FakeGuildSession:
-            async def get(_self, _model: object, guild_id: int):
+            async def get(_self, model: object, guild_id: int):
+                if getattr(model, "__name__", "") == "GuildSecuritySettings":
+                    return self.security_settings.get(guild_id)
                 return self.guild_settings.get(guild_id)
 
             async def scalars(_self, statement: object):
@@ -56,7 +59,9 @@ class FakeDatabase:
                 return Result([])
 
             def add(_self, item: object) -> None:
-                if hasattr(item, "guild_id") and hasattr(item, "is_enabled"):
+                if hasattr(item, "guild_id") and hasattr(item, "raid_enabled"):
+                    self.security_settings[item.guild_id] = item
+                elif hasattr(item, "guild_id") and hasattr(item, "is_enabled"):
                     self.guild_settings[item.guild_id] = item
                 elif hasattr(item, "event_type"):
                     self.audit_events.append(item)
@@ -929,3 +934,70 @@ async def test_dashboard_core_availability_noop_update_does_not_emit_audit_event
         assert response.status_code == 200
         assert response.json() == {"guild_id": "777", "enabled": True, "changed": False}
         assert databases[0].audit_events == []
+
+
+@pytest.mark.asyncio
+async def test_dashboard_security_settings_are_rbac_protected_validated_and_audited():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "security-access", "refresh_token": "security-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "security-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Security Guild", "owner": True, "permissions": "0"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    payload = {
+        "raid_enabled": True,
+        "raid_join_threshold": 12,
+        "raid_window_seconds": 15,
+        "anti_nuke_enabled": True,
+        "nuke_action_threshold": 4,
+        "nuke_window_seconds": 20,
+        "honeypot_channel_id": 123456789012345678,
+        "alert_channel_id": None,
+    }
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            defaults = await client.get("/api/v1/guilds/777/security")
+            updated = await client.patch("/api/v1/guilds/777/security", json=payload)
+            invalid = await client.patch(
+                "/api/v1/guilds/777/security",
+                json={**payload, "raid_join_threshold": 1},
+            )
+        assert defaults.status_code == 200
+        assert defaults.json()["settings"]["raid_join_threshold"] == 8
+        assert updated.status_code == 200
+        assert updated.json()["settings"] == payload
+        assert updated.json()["changed"] is True
+        assert invalid.status_code == 422
+        assert databases[0].security_settings[777].updated_by == 123456789
+        assert len(databases[0].audit_events) == 1
+        event = databases[0].audit_events[0]
+        assert event.event_type == "dashboard_security_settings_changed"
+        assert event.actor_id == 123456789
+        assert event.details["changes"]["raid_enabled"] == {"from": False, "to": True}
