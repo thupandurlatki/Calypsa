@@ -1688,3 +1688,53 @@ async def test_reliability_queue_age_alerts_activate_at_exact_thresholds(monkeyp
         assert "stalled_processing" in processing["alerts"]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_queue_age_alerts_do_not_round_up_fractional_seconds(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    import calypsa.audit_logging as audit_logging_module
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    fixed_now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+
+    class FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now if tz is not None else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(audit_logging_module, "datetime", FixedDateTime)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                for guild_id, status, age in (
+                    (906, "pending", 59.999),
+                    (907, "processing", 119.999),
+                ):
+                    entry = AuditLogEntry(
+                        guild_id=guild_id, event_type=f"{status}_fractional_boundary", details={}
+                    )
+                    session.add(entry)
+                    await session.flush()
+                    session.add(AuditNotificationOutbox(
+                        audit_log_entry_id=entry.id, guild_id=guild_id, channel_id=456,
+                        payload={}, status=status,
+                        created_at=fixed_now - timedelta(seconds=age) if status == "pending" else fixed_now,
+                        claimed_at=fixed_now - timedelta(seconds=age) if status == "processing" else None,
+                    ))
+        async with sessions() as session:
+            pending = await AuditLogService(session).notification_statistics(906)
+            processing = await AuditLogService(session).notification_statistics(907)
+
+        assert pending["pending_age_seconds"] == 59
+        assert "pending_backlog" not in pending["alerts"]
+        assert processing["processing_age_seconds"] == 119
+        assert "stalled_processing" not in processing["alerts"]
+    finally:
+        await engine.dispose()

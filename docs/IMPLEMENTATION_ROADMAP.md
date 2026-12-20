@@ -678,3 +678,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify pending backlog activates at exactly 60 seconds.
 - [x] Verify stalled processing activates at exactly 120 seconds.
 - [x] Preserve queue-age truncation, guild isolation, existing alert thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 57: Reliability queue-age fractional-second regression coverage
+
+- [x] Freeze the statistics clock and exercise queue ages immediately below each alert boundary.
+- [x] Verify 59.999 seconds truncates to 59 and does not trigger pending backlog.
+- [x] Verify 119.999 seconds truncates to 119 and does not trigger stalled processing.
+- [x] Preserve exact-threshold inclusivity, non-negative age handling, guild isolation, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
