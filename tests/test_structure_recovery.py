@@ -445,7 +445,7 @@ def test_recovery_state_resolution_requires_explicit_confirmation_and_existing_r
     assert validate_recovery_resolution(
         guild, snapshot, resolution="release", confirmation="RELEASE 55",
     ) is None
-    guild.get_channel = lambda channel_id: SimpleNamespace(type=SimpleNamespace(name="text")) if channel_id == 3055 else None
+    guild.get_channel = lambda channel_id: SimpleNamespace(type=SimpleNamespace(name="text"), name="rules") if channel_id == 3055 else None
     assert validate_recovery_resolution(
         guild, snapshot, resolution="recovered", new_structure_id=3055,
     ) == 3055
