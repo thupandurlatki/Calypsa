@@ -451,3 +451,63 @@ def test_recovery_state_resolution_requires_explicit_confirmation_and_existing_r
     ) == 3055
     with pytest.raises(StructureRecoveryError):
         validate_recovery_resolution(guild, snapshot, resolution="recovered", new_structure_id=9999)
+
+
+@pytest.mark.asyncio
+async def test_structure_recovery_state_reconciliation_is_audited_and_guild_scoped():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry
+    from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            release_snapshot = GuildStructureSnapshot(
+                guild_id=1033, structure_type="channel", structure_id=9001,
+                payload={"name": "announcements"}, status="recovering",
+            )
+            recovered_snapshot = GuildStructureSnapshot(
+                guild_id=1033, structure_type="role", structure_id=9002,
+                payload={"name": "Moderator"}, status="recovering",
+            )
+            other_guild_snapshot = GuildStructureSnapshot(
+                guild_id=1034, structure_type="channel", structure_id=9003,
+                payload={"name": "private"}, status="recovering",
+            )
+            session.add_all([release_snapshot, recovered_snapshot, other_guild_snapshot])
+            await session.commit()
+            release_id, recovered_id, other_id = (
+                release_snapshot.id, recovered_snapshot.id, other_guild_snapshot.id,
+            )
+
+        async with sessions() as session:
+            service = StructureRecoveryService(session)
+            released = await service.resolve_recovery_state(
+                1033, release_id, 4045, resolution="release",
+            )
+            assert released.status == "available"
+            assert released.recovery_started_at is None
+            completed = await service.resolve_recovery_state(
+                1033, recovered_id, 4045, resolution="recovered",
+                new_structure_id=9102,
+            )
+            assert completed.status == "recovered"
+            assert completed.recovered_by == 4045
+            assert completed.recovered_at is not None
+            with pytest.raises(StructureRecoveryError):
+                await service.resolve_recovery_state(
+                    1033, other_id, 4045, resolution="invalid",
+                )
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 1033,
+                AuditLogEntry.event_type == "structure_recovery_reconciled",
+            ))).all())
+            assert len(events) == 2
+            assert {event.details["resolution"] for event in events} == {"release", "recovered"}
+            with pytest.raises(StructureRecoveryError):
+                await service.get_recovering_snapshot(1033, other_id)
+    finally:
+        await engine.dispose()
