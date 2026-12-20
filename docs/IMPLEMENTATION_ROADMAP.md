@@ -280,3 +280,14 @@ Automatic health DMs are disabled unless an administrator explicitly sets `HEALT
 - [x] Add tests for FIFO delivery, bounded-queue overflow and worker resilience after a send failure.
 
 Trade-off: notification delivery is best-effort and process-local; persisted audit history remains the durable source of truth. A process crash can lose queued-but-not-yet-sent notifications, and queue overflow drops only the Discord notification—not the database audit record. The worker intentionally favors a steady send rate over immediate delivery during event bursts.
+
+
+## Phase 14 — Operational Observability (Part 18): Audit queue visibility
+
+- [x] Include pending, delivered, failed and dropped audit notification counters in the shared health snapshot.
+- [x] Display the same queue metrics in prefix `;status` and slash `/status` through the shared health summary.
+- [x] Mark health as Degraded when the bounded queue reaches 400/500 pending items or any notification has been dropped.
+- [x] Preserve the existing `logs.view` permission gate, owner health transition alerts, audit persistence and notification delivery behavior.
+- [x] Add tests for queue metrics, backlog threshold and dropped-notification warnings.
+
+Queue counters are process-local diagnostics. A non-zero dropped counter remains visible for the lifetime of the process and keeps health Degraded, making loss visible rather than silently clearing it. Queue metrics do not expose message content, member data or channel identifiers.
