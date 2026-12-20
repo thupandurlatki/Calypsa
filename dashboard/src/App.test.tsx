@@ -436,3 +436,25 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The audit date range is invalid.");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+
+  it("validates actor and target snowflakes before audit requests or exports", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "not-a-number" } });
+    expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Actor ID must be a valid Discord snowflake.");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
+    fireEvent.change(screen.getByLabelText("Filter by target ID"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Target ID must be a valid Discord snowflake.");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });

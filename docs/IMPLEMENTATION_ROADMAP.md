@@ -1188,6 +1188,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 117): Audit filter range validation
 
-- [ ] Show a clear accessible validation error for reversed date/time ranges.
-- [ ] Prevent invalid date ranges from triggering audit API requests.
-- [ ] Add frontend regression coverage for the invalid-range path.
+- [x] Show a clear accessible validation error for reversed date/time ranges.
+- [x] Prevent invalid date ranges from triggering audit API requests.
+- [x] Add frontend regression coverage for the invalid-range path.
+
+## Phase 14 — Dashboard (Part 118): Audit snowflake input validation
+
+- [ ] Validate actor and target IDs as positive signed-64-bit Discord snowflakes before querying.
+- [ ] Normalize leading zeroes consistently and reject malformed or out-of-range IDs.
+- [ ] Disable CSV export while an actor or target filter is invalid.
+- [ ] Add frontend regression coverage for invalid actor/target filters and request suppression.

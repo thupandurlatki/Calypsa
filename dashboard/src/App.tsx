@@ -59,6 +59,14 @@ type DashboardSecuritySettings = {
   alert_channel_id: string | null;
 };
 
+function normalizeAuditSnowflake(value: string): string | null {
+  const normalized = value.trim().replace(/^0+/, "");
+  if (!normalized) return value.trim() ? null : "";
+  if (!/^\\d{1,19}$/.test(normalized) ||
+      (normalized.length === 19 && normalized > "9223372036854775807")) return null;
+  return normalized;
+}
+
 type DashboardAuditEvent = {
   id: number;
   event_type: string;
@@ -426,6 +434,22 @@ export default function App() {
     }
   }
 
+  function appendAuditSnowflakeFilters(query: URLSearchParams): boolean {
+    const actor = normalizeAuditSnowflake(auditActorId);
+    const target = normalizeAuditSnowflake(auditTargetId);
+    if (actor === null) {
+      setAuditError("Actor ID must be a valid Discord snowflake.");
+      return false;
+    }
+    if (target === null) {
+      setAuditError("Target ID must be a valid Discord snowflake.");
+      return false;
+    }
+    if (actor) query.set("actor_id", actor);
+    if (target) query.set("target_id", target);
+    return true;
+  }
+
   function appendAuditTimeFilters(query: URLSearchParams): boolean {
     const from = auditFrom ? new Date(auditFrom) : null;
     const to = auditTo ? new Date(auditTo) : null;
@@ -445,12 +469,10 @@ export default function App() {
     const guildId = selectedGuildId;
     const query = new URLSearchParams({ limit: "10" });
     if (auditEventType.trim()) query.set("event_type", auditEventType.trim());
-    if (auditActorId.trim()) query.set("actor_id", auditActorId.trim());
-    if (auditTargetId.trim()) query.set("target_id", auditTargetId.trim());
     setAuditLoading(true);
     setAuditError("");
     try {
-      if (!appendAuditTimeFilters(query)) return;
+      if (!appendAuditSnowflakeFilters(query) || !appendAuditTimeFilters(query)) return;
       const response = await fetch(
         `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?${query.toString()}`,
         { credentials: "same-origin" }
@@ -508,9 +530,7 @@ export default function App() {
     try {
       const query = new URLSearchParams({ limit: "10", before_id: String(auditCursor) });
       if (auditEventType.trim()) query.set("event_type", auditEventType.trim());
-      if (auditActorId.trim()) query.set("actor_id", auditActorId.trim());
-      if (auditTargetId.trim()) query.set("target_id", auditTargetId.trim());
-      if (!appendAuditTimeFilters(query)) return;
+      if (!appendAuditSnowflakeFilters(query) || !appendAuditTimeFilters(query)) return;
       const response = await fetch(
         `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?${query.toString()}`,
         { credentials: "same-origin" }
@@ -608,12 +628,15 @@ export default function App() {
   }
 
   const auditExportParams = new URLSearchParams();
+  const exportActor = normalizeAuditSnowflake(auditActorId);
+  const exportTarget = normalizeAuditSnowflake(auditTargetId);
+  const auditExportValid = exportActor !== null && exportTarget !== null;
   if (auditEventType.trim()) auditExportParams.set("event_type", auditEventType.trim());
-  if (auditActorId.trim()) auditExportParams.set("actor_id", auditActorId.trim());
-  if (auditTargetId.trim()) auditExportParams.set("target_id", auditTargetId.trim());
+  if (exportActor) auditExportParams.set("actor_id", exportActor);
+  if (exportTarget) auditExportParams.set("target_id", exportTarget);
   if (auditFrom) auditExportParams.set("from", new Date(auditFrom).toISOString());
   if (auditTo) auditExportParams.set("to", new Date(auditTo).toISOString());
-  const auditExportHref = selectedGuildId
+  const auditExportHref = selectedGuildId && auditExportValid
     ? `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit/export?${auditExportParams.toString()}`
     : "#";
 
@@ -997,7 +1020,8 @@ export default function App() {
                             onClick={() => void applyAuditFilters()}>Apply filters</button>
                           <button className="secondary-button" disabled={auditLoading}
                             onClick={() => void clearAuditFilters()}>Clear filters</button>
-                          <a className="secondary-button" href={auditExportHref}>Export CSV</a>
+                          <a className="secondary-button" href={auditExportHref} aria-disabled={!auditExportValid}
+                            onClick={(event) => { if (!auditExportValid) event.preventDefault(); }}>Export CSV</a>
                         </div>
                         {auditLoading ? (
                           <p className="muted" role="status">Loading audit history…</p>
