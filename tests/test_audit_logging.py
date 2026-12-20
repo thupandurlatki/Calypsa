@@ -53,7 +53,7 @@ def test_audit_dispatcher_bounds_queue_and_counts_dropped_notifications() -> Non
 async def test_audit_dispatcher_continues_after_channel_send_failure() -> None:
     class FailingChannel(FakeAuditChannel):
         async def send(self, *, embed: discord.Embed, allowed_mentions: discord.AllowedMentions) -> None:
-            raise discord.Forbidden(response=None, message="forbidden")
+            raise RuntimeError("channel send failed")
 
     dispatcher = AuditNotificationDispatcher(max_queue_size=2, min_interval=0)
     channel = FailingChannel()
