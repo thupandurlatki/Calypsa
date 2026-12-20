@@ -336,7 +336,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Database response: {snapshot.get('database_latency_ms', 'n/a')} ms\n"
         f"DB pool checked out: {snapshot.get('pool_checked_out', 'n/a')}\n"
         f"DB pool overflow: {snapshot.get('pool_overflow', 'n/a')}\n"
-        f"Scheduler worker: {scheduler}\\n"
+        f"Scheduler worker: {scheduler}\n"
         f"Audit notifications: {snapshot.get('audit_queue_pending', 'n/a')} pending · "
         f"{snapshot.get('audit_queue_delivered', 'n/a')} delivered · "
         f"{snapshot.get('audit_queue_failed', 'n/a')} failed · "
