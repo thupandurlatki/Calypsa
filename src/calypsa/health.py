@@ -80,23 +80,54 @@ async def monitor_event_loop_lag(bot: Any, interval_seconds: float = 5.0) -> Non
 
 
 
-def record_command_latency(bot: Any, duration_ms: float) -> None:
+def record_command_latency(bot: Any, duration_ms: float, command_name: str = "unknown") -> None:
     """Record one completed prefix or slash command duration, bounded in memory."""
     samples = getattr(bot, "command_latency_samples", None)
     if samples is None:
         samples = deque(maxlen=500)
         bot.command_latency_samples = samples
-    samples.append((time.monotonic(), max(0.0, float(duration_ms))))
+    safe_name = str(command_name or "unknown")[:80]
+    samples.append((time.monotonic(), max(0.0, float(duration_ms)), safe_name))
+
+
+def _recent_command_latency_samples(bot: Any) -> list[tuple[float, str]]:
+    """Read both legacy two-field and current three-field samples safely."""
+    now = time.monotonic()
+    recent = []
+    for sample in getattr(bot, "command_latency_samples", ()):
+        if len(sample) < 2:
+            continue
+        timestamp, duration = sample[0], sample[1]
+        name = sample[2] if len(sample) > 2 else "unknown"
+        if now - timestamp <= 60.0:
+            recent.append((max(0.0, float(duration)), str(name)))
+    return recent
 
 
 def command_latency_metrics(bot: Any) -> tuple[int, float | str, float | str]:
     """Return rolling 60-second command count, average and maximum duration."""
-    now = time.monotonic()
-    samples = getattr(bot, "command_latency_samples", ())
-    recent = [duration for timestamp, duration in samples if now - timestamp <= 60.0]
+    recent = [duration for duration, _ in _recent_command_latency_samples(bot)]
     if not recent:
         return 0, "n/a", "n/a"
     return len(recent), round(sum(recent) / len(recent), 2), round(max(recent), 2)
+
+
+def command_latency_breakdown(bot: Any, limit: int = 3) -> str:
+    """Return the slowest command averages in the rolling 60-second window."""
+    grouped: dict[str, list[float]] = {}
+    for duration, name in _recent_command_latency_samples(bot):
+        grouped.setdefault(name, []).append(duration)
+    if not grouped:
+        return "n/a"
+    summaries = [
+        (name, len(values), sum(values) / len(values), max(values))
+        for name, values in grouped.items()
+    ]
+    summaries.sort(key=lambda item: (item[2], item[3]), reverse=True)
+    return "; ".join(
+        f"{name}: {count} runs, avg {average:.2f} ms, max {maximum:.2f} ms"
+        for name, count, average, maximum in summaries[:max(1, min(limit, 5))]
+    )
 
 def record_command_outcome(bot: Any, succeeded: bool) -> None:
     """Record a framework-level command outcome in a bounded rolling sample."""
@@ -127,6 +158,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     guild_count = len(getattr(bot, "guilds", ()))
 
     command_count, command_avg_ms, command_max_ms = command_latency_metrics(bot)
+    command_slowest = command_latency_breakdown(bot)
     outcome_count, command_successes, command_errors, command_success_rate = command_outcome_metrics(bot)
 
     database = getattr(bot, "database", None)
@@ -171,6 +203,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "command_count_60s": command_count,
         "command_avg_ms_60s": command_avg_ms,
         "command_max_ms_60s": command_max_ms,
+        "command_slowest_60s": command_slowest,
         "command_outcome_count_60s": outcome_count,
         "command_success_60s": command_successes,
         "command_error_60s": command_errors,
@@ -220,6 +253,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
     details = (
         f"Gateway latency: {snapshot['latency_ms']} ms\n"
         f"Commands (60s): {snapshot.get('command_count_60s', 0)} · avg/max {snapshot.get('command_avg_ms_60s', 'n/a')} / {snapshot.get('command_max_ms_60s', 'n/a')} ms\n"
+        f"Slowest commands (60s): {snapshot.get('command_slowest_60s', 'n/a')}\n"
         f"Command outcomes (60s): {snapshot.get('command_success_60s', 0)} success · {snapshot.get('command_error_60s', 0)} errors · {snapshot.get('command_success_rate_60s', 'n/a')}% success\n"
         f"Process memory: {snapshot.get('process_memory_mb', 'n/a')} MiB\n"
         f"Process CPU time: {snapshot.get('process_cpu_seconds', 'n/a')} s\n"
