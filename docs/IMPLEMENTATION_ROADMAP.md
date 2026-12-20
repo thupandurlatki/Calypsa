@@ -1108,3 +1108,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Delete non-system roles only through the hierarchy-enforcing API.
 - [ ] Update local role inventory only after server confirmation; isolate stale responses across guild switches.
 - [ ] Add frontend tests for create, grant, revoke and delete flows.
+
+
+## Phase 14 — Dashboard (Part 107): Verified RBAC member assignment API
+
+- [ ] Require the private bot token to verify target membership before assigning a Calypsa role.
+- [ ] Add guild-scoped assign and revoke endpoints delegated to RBACService hierarchy checks.
+- [ ] Permit revocation of departed members without requiring a live Discord membership lookup.
+- [ ] Include assigned user IDs only in the RBAC-authorized workspace response.
+- [ ] Document Railway secret references without exposing the bot token; add API tests for verification and assignment lifecycle.
