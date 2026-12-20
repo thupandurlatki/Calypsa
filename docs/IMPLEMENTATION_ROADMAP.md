@@ -872,3 +872,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Keep the API independent of the Discord bot token; no Discord credential is required to start the health surface.
 - [ ] Add async API tests for healthy, unconfigured and unavailable database states and verify shutdown disposal.
 - [ ] Add runtime and development dependencies; no privileged dashboard routes or permissive CORS are exposed.
+
+
+## Phase 14 — Dashboard (Part 80): Standalone API runtime entrypoint
+
+- [x] Add a dedicated calypsa-api console entrypoint that launches Uvicorn independently of the Discord bot.
+- [x] Resolve the bind host from API_HOST and prefer the platform PORT over API_PORT; validate port bounds.
+- [x] Keep database readiness based on DATABASE_URL and require no Discord token or bot lifecycle.
+- [x] Document separate Railway service deployment, health routes and the requirement for authentication before privileged routes are added.
+- [x] Add tests for runtime setting precedence, invalid ports and the Uvicorn entrypoint.
+- [x] Preserve liveness/readiness behavior, generic database errors, no permissive CORS and no privileged routes.
