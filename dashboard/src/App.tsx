@@ -20,6 +20,7 @@ type DashboardGuildOverview = {
   can_view_audit: boolean;
   can_manage_automod: boolean;
   can_manage_rbac: boolean;
+  permission_catalog?: string[];
   roles?: DashboardRole[] | null;
   security?: DashboardSecuritySettings | null;
   automod?: DashboardAutoModSettings | null;
@@ -77,6 +78,11 @@ export default function App() {
   const [automodDraft, setAutomodDraft] = useState<DashboardAutoModSettings | null>(null);
   const [automodSaving, setAutomodSaving] = useState(false);
   const [automodError, setAutomodError] = useState("");
+  const [rbacBusy, setRbacBusy] = useState(false);
+  const [rbacError, setRbacError] = useState("");
+  const [newRoleName, setNewRoleName] = useState("");
+  const [newRolePriority, setNewRolePriority] = useState(10);
+  const [rolePermissionDrafts, setRolePermissionDrafts] = useState<Record<number, string>>({});
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -132,6 +138,7 @@ export default function App() {
     setSettingsBusy(false);
     setSecuritySaving(false);
     setAutomodSaving(false);
+    setRbacBusy(false);
     setAuditLoading(false);
     setAuditCursor(null);
     setError("");
@@ -148,6 +155,10 @@ export default function App() {
       setSelectedOverview(workspace);
       setSecurityError("");
       setAutomodError("");
+      setRbacError("");
+      setNewRoleName("");
+      setNewRolePriority(10);
+      setRolePermissionDrafts({});
       setAuditError("");
       setSecurityDraft(workspace.can_manage_settings ? workspace.security ?? null : null);
       setAutomodDraft(workspace.can_manage_automod ? workspace.automod ?? null : null);
@@ -159,6 +170,100 @@ export default function App() {
       }
     } finally {
       if (requestId === selectionRequestId.current) setOverviewLoading(false);
+    }
+  }
+
+  async function createDashboardRole(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedGuildId || !selectedOverview?.can_manage_rbac || !newRoleName.trim()) return;
+    const requestId = selectionRequestId.current;
+    setRbacBusy(true);
+    setRbacError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/rbac/roles`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: newRoleName, priority: newRolePriority })
+        }
+      );
+      if (!response.ok) throw new Error("The role could not be created.");
+      const role = (await response.json()) as Omit<DashboardRole, "permissions" | "member_count">;
+      if (requestId !== selectionRequestId.current) return;
+      setSelectedOverview((current) => current ? {
+        ...current,
+        roles: [...(current.roles ?? []), { ...role, permissions: [], member_count: 0 }]
+      } : current);
+      setNewRoleName("");
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setRbacError(reason instanceof Error ? reason.message : "The role could not be created.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setRbacBusy(false);
+    }
+  }
+
+  async function changeDashboardRolePermission(role: DashboardRole, permission: string, enabled: boolean) {
+    if (!selectedGuildId || !selectedOverview?.can_manage_rbac) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    setRbacBusy(true);
+    setRbacError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/rbac/roles/${role.id}/permissions`,
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ permission, enabled })
+        }
+      );
+      if (!response.ok) throw new Error("The role permission could not be updated.");
+      if (requestId !== selectionRequestId.current) return;
+      setSelectedOverview((current) => current ? {
+        ...current,
+        roles: (current.roles ?? []).map((item) => item.id !== role.id ? item : {
+          ...item,
+          permissions: enabled
+            ? [...new Set([...item.permissions, permission])].sort()
+            : item.permissions.filter((value) => value !== permission)
+        })
+      } : current);
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setRbacError(reason instanceof Error ? reason.message : "The role permission could not be updated.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setRbacBusy(false);
+    }
+  }
+
+  async function deleteDashboardRole(role: DashboardRole) {
+    if (!selectedGuildId || !selectedOverview?.can_manage_rbac || role.is_system) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    setRbacBusy(true);
+    setRbacError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/rbac/roles/${role.id}`,
+        { method: "DELETE", credentials: "same-origin" }
+      );
+      if (!response.ok) throw new Error("The role could not be deleted.");
+      if (requestId !== selectionRequestId.current) return;
+      setSelectedOverview((current) => current ? {
+        ...current, roles: (current.roles ?? []).filter((item) => item.id !== role.id)
+      } : current);
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setRbacError(reason instanceof Error ? reason.message : "The role could not be deleted.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setRbacBusy(false);
     }
   }
 
@@ -301,6 +406,7 @@ export default function App() {
     setSettingsBusy(false);
     setSecuritySaving(false);
     setAutomodSaving(false);
+    setRbacBusy(false);
     setAuditLoading(false);
     setOverviewLoading(false);
     setBusy(true);
@@ -319,6 +425,10 @@ export default function App() {
       setSecurityError("");
       setAutomodDraft(null);
       setAutomodError("");
+      setRbacError("");
+      setNewRoleName("");
+      setNewRolePriority(10);
+      setRolePermissionDrafts({});
       setAuditEvents([]);
       setAuditCursor(null);
       setAuditError("");
@@ -501,6 +611,21 @@ export default function App() {
                         </div>
                         <span className="guild-count">RBAC.MANAGE</span>
                       </div>
+                      <form className="role-create-form" onSubmit={(event) => void createDashboardRole(event)}>
+                        <label>
+                          <span>Role name</span>
+                          <input aria-label="New role name" maxLength={50} value={newRoleName}
+                            onChange={(event) => setNewRoleName(event.target.value)} />
+                        </label>
+                        <label>
+                          <span>Priority</span>
+                          <input aria-label="New role priority" type="number" min="0" max="1000"
+                            value={newRolePriority} onChange={(event) => setNewRolePriority(Number(event.target.value))} />
+                        </label>
+                        <button className="secondary-button" type="submit" disabled={rbacBusy || !newRoleName.trim()}>
+                          {rbacBusy ? "Saving…" : "Create role"}
+                        </button>
+                      </form>
                       {selectedOverview.roles?.length ? (
                         <div className="role-list">
                           {selectedOverview.roles.map((role) => (
@@ -511,7 +636,46 @@ export default function App() {
                               </div>
                               <p>{role.member_count} assigned members</p>
                               <div className="role-permissions">
-                                {role.permissions.map((permission) => <code key={permission}>{permission}</code>)}
+                                {role.permissions.map((permission) => (
+                                  <span className="role-permission-item" key={permission}>
+                                    <code>{permission}</code>
+                                    <button
+                                      aria-label={`Remove ${permission} from ${role.name}`}
+                                      disabled={rbacBusy}
+                                      onClick={() => void changeDashboardRolePermission(role, permission, false)}
+                                    >×</button>
+                                  </span>
+                                ))}
+                              </div>
+                              <div className="role-actions">
+                                <label>
+                                  <span className="sr-only">Permission to add to {role.name}</span>
+                                  <select
+                                    aria-label={`Permission to add to ${role.name}`}
+                                    value={rolePermissionDrafts[role.id] ?? ""}
+                                    onChange={(event) => setRolePermissionDrafts((current) => ({
+                                      ...current, [role.id]: event.target.value
+                                    }))}
+                                  >
+                                    <option value="">Select permission</option>
+                                    {(selectedOverview.permission_catalog ?? []).filter((permission) => !role.permissions.includes(permission)).map((permission) => (
+                                      <option key={permission} value={permission}>{permission}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <button
+                                  className="secondary-button"
+                                  disabled={rbacBusy || !rolePermissionDrafts[role.id]}
+                                  onClick={() => {
+                                    const permission = rolePermissionDrafts[role.id];
+                                    if (permission) void changeDashboardRolePermission(role, permission, true);
+                                  }}
+                                >Add permission</button>
+                                {!role.is_system && (
+                                  <button className="danger-button" disabled={rbacBusy}
+                                    onClick={() => void deleteDashboardRole(role)}
+                                    aria-label={`Delete ${role.name} role`}>Delete role</button>
+                                )}
                               </div>
                             </article>
                           ))}
@@ -519,6 +683,7 @@ export default function App() {
                       ) : (
                         <p className="empty-state">No managed roles have been configured for this server.</p>
                       )}
+                      {rbacError && <p className="error" role="alert">{rbacError}</p>}
                     </section>
                   )}
                   {selectedOverview.can_manage_automod && (
