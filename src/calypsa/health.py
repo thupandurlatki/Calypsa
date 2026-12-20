@@ -164,6 +164,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Active threads: {snapshot.get('active_threads', 'n/a')}\n"
         f"Active asyncio tasks: {snapshot.get('active_asyncio_tasks', 'n/a')}\n"
         f"Event loop lag: {snapshot.get('event_loop_lag_ms', 'n/a')} ms\n"
+        f"Gateway disconnects: {snapshot.get('gateway_disconnects', 0)}\n"
+        f"Gateway resumes: {snapshot.get('gateway_resumes', 0)}\n"
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
