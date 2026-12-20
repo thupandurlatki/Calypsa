@@ -322,3 +322,27 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Scheduler worker: {scheduler}"
     )
     return state, details
+
+
+
+class HealthAlertTracker:
+    """Track health transitions and suppress repeated degraded notifications."""
+
+    def __init__(self, cooldown_seconds: float = 900.0) -> None:
+        self.cooldown_seconds = max(0.0, float(cooldown_seconds))
+        self.last_notified_state = "Operational"
+        self.last_notified_at = 0.0
+
+    def should_notify(self, state: str, now: float | None = None) -> bool:
+        current = str(state)
+        if current not in {"Operational", "Degraded"} or current == self.last_notified_state:
+            return False
+        # Recovery is important and should not be delayed by the degraded-alert cooldown.
+        if current == "Operational" and self.last_notified_state == "Degraded":
+            return True
+        timestamp = time.monotonic() if now is None else float(now)
+        return timestamp - self.last_notified_at >= self.cooldown_seconds
+
+    def mark_notified(self, state: str, now: float | None = None) -> None:
+        self.last_notified_state = str(state)
+        self.last_notified_at = time.monotonic() if now is None else float(now)
