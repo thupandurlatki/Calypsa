@@ -1565,3 +1565,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the dashboard's visible keyboard focus outline when Windows High Contrast / forced-colors mode is active.
 - [x] Use the system `Highlight` color rather than a hard-coded theme color in forced-colors mode.
 - [x] Keep the standard focus treatment unchanged for users outside forced-colors mode.
+
+
+## Phase 14 — Dashboard (Part 168): Keyboard skip navigation
+
+- [x] Add a first-focusable skip link that bypasses the dashboard header and repeated navigation.
+- [x] Provide a programmatically focusable main-content target with a stable fragment identifier.
+- [x] Keep the skip link visually hidden until keyboard focus and ensure its focus treatment remains visible.
+- [x] Add regression coverage for the link destination and accessible target.
+- [x] Preserve existing session, guild selection, permissions and audit workflows; no API or command behavior changes.
