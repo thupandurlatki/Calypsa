@@ -494,3 +494,8 @@ The staff-only `<prefix>status` and `/status` snapshot now reports the bot proce
 ## Phase 14 — Operational Observability (Part 5): process CPU time
 
 The staff-only `<prefix>status` and `/status` snapshot now reports cumulative CPU time consumed by the bot process (user plus system time), in seconds, when Linux procfs is available. This is process CPU time since startup, not instantaneous CPU utilization or a container-wide CPU percentage. The value is best-effort and falls back to `n/a` when procfs or the platform clock-tick metadata is unavailable. It adds no dependency or database migration and uses the existing shared health helper and `logs.view` permission for both command interfaces.
+
+
+## Phase 14 — Operational Observability (Part 6): open file descriptor count
+
+The staff-only `<prefix>status` and `/status` snapshot now reports the number of file descriptors currently open by the bot process when Linux procfs is available. This can help identify descriptor leaks or unexpectedly growing socket/file usage. The count is process-scoped, is not a container-wide limit or utilization percentage, and falls back to `n/a` when the host does not expose the required procfs path. It adds no dependency or database migration and uses the shared health snapshot and existing `logs.view` permission for both command interfaces.
