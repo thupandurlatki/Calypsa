@@ -12,3 +12,46 @@ def test_role_lifecycle_service_exposes_core_operations():
     assert callable(RoleLifecycleService.grant_temporary_role)
     assert callable(RoleLifecycleService.due_temporary_roles)
     assert issubclass(RoleLifecycleError, ValueError)
+
+
+@pytest.mark.asyncio
+async def test_role_lifecycle_actions_are_correlated_to_discord_role_audit_history():
+    from datetime import UTC, datetime, timedelta
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            await service.set_autorole(950, 8001, 9001)
+            await service.add_reaction_role(950, 7001, 6001, "🔥", 8001, 9001)
+            temporary = await service.grant_temporary_role(
+                950, 5001, 8001, 9001, timedelta(hours=1),
+            )
+            assert await service.remove_reaction_role(950, 6001, "🔥", 9001)
+            assert await service.clear_autorole(950, 9001)
+            due = await service.due_temporary_roles(datetime.now(UTC) + timedelta(hours=2))
+            assert any(item.id == temporary.id for item in due)
+            await service.delete_temporary_role_record(temporary.id)
+            entries = list((await session.scalars(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 950,
+                    AuditLogEntry.resource_type == "discord_role",
+                    AuditLogEntry.resource_id == 8001,
+                ).order_by(AuditLogEntry.id)
+            )).all())
+            assert [entry.event_type for entry in entries] == [
+                "role_autorole_configured", "reaction_role_configured",
+                "temporary_role_granted", "reaction_role_removed",
+                "role_autorole_cleared", "temporary_role_expired",
+            ]
+            assert all(entry.guild_id == 950 for entry in entries)
+            assert entries[0].actor_id == 9001
+            assert entries[-1].actor_id is None
+    finally:
+        await engine.dispose()
