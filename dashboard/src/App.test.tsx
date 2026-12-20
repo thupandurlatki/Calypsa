@@ -675,7 +675,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "role_updated" } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Audit history filters" })).not.toHaveAttribute("aria-describedby");
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("keeps the previous applied pagination filters when applying new filters fails", async () => {
@@ -954,7 +954,6 @@ describe("Calypsa dashboard", () => {
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
       .mockResolvedValueOnce(jsonResponse(workspace()))
-      .mockResolvedValueOnce(jsonResponse({ events: [], next_cursor: null }))
       .mockResolvedValueOnce(jsonResponse({ message: "temporarily unavailable" }, 503));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
@@ -1011,8 +1010,7 @@ describe("Calypsa dashboard", () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
-      .mockResolvedValueOnce(jsonResponse(workspace()))
-      .mockResolvedValueOnce(jsonResponse({ events: [], next_cursor: null }));
+      .mockResolvedValueOnce(jsonResponse(workspace()));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
