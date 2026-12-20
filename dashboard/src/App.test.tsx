@@ -524,7 +524,8 @@ describe("Calypsa dashboard", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
-    expect(await screen.findByRole("status")).toHaveTextContent("No audit events are available for this server.");
+    const emptyMessage = await screen.findByText("No audit events are available for this server.");
+    expect(emptyMessage).toHaveAttribute("role", "status");
   });
 
   it("marks audit history busy during an in-flight refresh", async () => {
