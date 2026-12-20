@@ -1,3 +1,4 @@
+import pytest
 from calypsa.models import GuildAutoRole, ReactionRole, TemporaryDiscordRole
 from calypsa.role_lifecycle import RoleLifecycleService, RoleLifecycleError
 
