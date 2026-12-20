@@ -1534,3 +1534,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify each focused invalid field references the visible alert through `aria-describedby` and exposes `aria-invalid`.
 - [x] Verify request-level API errors do not steal keyboard focus from the filter action or redirect it to an unrelated field.
 - [x] Preserve the existing validation messages, request suppression and filter behavior.
+
+
+## Phase 14 — Dashboard (Part 164): Preserve focus during audit validation recovery
+
+- [x] Verify correcting an invalid actor, target or date filter clears its validation alert immediately.
+- [x] Keep keyboard focus on the field being corrected instead of moving focus unexpectedly.
+- [x] Verify corrected controls drop stale `aria-invalid` and `aria-describedby` state.
+- [x] Confirm local validation recovery does not issue an API request.
