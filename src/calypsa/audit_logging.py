@@ -41,6 +41,10 @@ class AuditNotificationDispatcher:
             )
             return False
 
+    async def drain(self, timeout: float = 5.0) -> None:
+        """Wait briefly for pending notifications to finish during shutdown."""
+        await asyncio.wait_for(self._queue.join(), timeout=max(0.0, float(timeout)))
+
     async def run(self) -> None:
         while True:
             channel, embed = await self._queue.get()
