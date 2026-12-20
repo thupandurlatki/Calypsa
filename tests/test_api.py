@@ -1573,6 +1573,15 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             exported = await client.get(
                 "/api/v1/guilds/777/audit/export?event_type=member_banned&actor_id=123&from=2026-12-20T00:00:00Z",
             )
+            databases[0].audit_events = [
+                SimpleNamespace(
+                    id=5001 - index, guild_id=777, event_type="bulk_export",
+                    actor_id=123, target_id=None, details={},
+                    created_at=datetime(2026, 12, 20, 12, tzinfo=timezone.utc),
+                )
+                for index in range(5001)
+            ]
+            truncated = await client.get("/api/v1/guilds/777/audit/export?event_type=bulk_export")
         assert response.status_code == 200
         assert [event["id"] for event in response.json()["events"]] == [30]
         assert response.json()["filters"]["event_type"] == "member_banned"
@@ -1585,6 +1594,9 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert "member_banned" in exported.text
         assert "role_updated" not in exported.text
         assert "123" in exported.text
+        assert truncated.status_code == 200
+        assert truncated.headers["X-Export-Truncated"] == "true"
+        assert len(truncated.text.splitlines()) == 5001
 
 
 @pytest.mark.parametrize("value", [

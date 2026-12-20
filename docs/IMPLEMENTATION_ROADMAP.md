@@ -1167,7 +1167,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 114): Clear audit filters
 
-- [ ] Add a clear-filters action that resets event, actor and date/time filters together.
-- [ ] Reload the first unfiltered audit page and reset the pagination cursor after clearing.
-- [ ] Keep the CSV export URL synchronized with the cleared filter state.
-- [ ] Add frontend regression coverage for the clear-and-reload flow.
+- [x] Add a clear-filters action that resets event, actor and date/time filters together.
+- [x] Reload the first unfiltered audit page and reset the pagination cursor after clearing.
+- [x] Keep the CSV export URL synchronized with the cleared filter state.
+- [x] Add frontend regression coverage for the clear-and-reload flow.
+
+## Phase 14 — Dashboard (Part 115): Audit export truncation safeguards
+
+- [ ] Enforce the 5,000-event export ceiling without unbounded database reads.
+- [ ] Return an explicit truncation header whenever matching events exceed the ceiling.
+- [ ] Add API regression coverage for exactly 5,000 exported records plus the CSV header.
+- [ ] Preserve filter scoping, recursive redaction and spreadsheet-safe cells on truncated exports.
