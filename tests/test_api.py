@@ -272,7 +272,7 @@ async def test_dashboard_current_user_rejects_expired_signed_session(monkeypatch
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
         ) as client:
-            client.cookies.set("calypsa_session", token, secure=True)
+            client.cookies.set("calypsa_session", token)
             response = await client.get("/api/v1/me")
         assert response.status_code == 401
         assert response.json()["detail"] == "Session is invalid or expired."
