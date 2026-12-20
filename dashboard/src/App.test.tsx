@@ -200,3 +200,57 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Server details are temporarily unavailable.");
   });
+
+
+  it("ignores a late server response after another server is selected", async () => {
+    let resolveFirst!: (response: Response) => void;
+    const firstDetails = new Promise<Response>((resolve) => { resolveFirst = resolve; });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/v1/me") {
+        return Promise.resolve(new Response(
+          JSON.stringify({ user_id: "12345", username: "admin" }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        ));
+      }
+      if (url === "/api/v1/guilds") {
+        return Promise.resolve(new Response(
+          JSON.stringify({ guilds: [
+            { id: "10", name: "First Server", icon: null, is_owner: true, can_manage: true },
+            { id: "20", name: "Second Server", icon: null, is_owner: true, can_manage: true }
+          ] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        ));
+      }
+      if (url === "/api/v1/guilds/10") return firstDetails;
+      if (url === "/api/v1/guilds/20") {
+        return Promise.resolve(new Response(
+          JSON.stringify({
+            guild: { id: "20", name: "Second Server", icon: null, is_owner: true, can_manage: true },
+            configuration: { configured: true, enabled: true },
+            can_manage_settings: true,
+            can_view_audit: false
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        ));
+      }
+      return Promise.resolve(new Response(null, { status: 404 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /first server/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /second server/i }));
+    const overview = await screen.findByRole("region", { name: "Server overview" });
+    expect(overview).toHaveTextContent("Second Server");
+    resolveFirst(new Response(
+      JSON.stringify({
+        guild: { id: "10", name: "First Server", icon: null, is_owner: true, can_manage: true },
+        configuration: { configured: true, enabled: true },
+        can_manage_settings: true,
+        can_view_audit: false
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    ));
+    await waitFor(() => expect(overview).toHaveTextContent("Second Server"));
+    expect(overview).not.toHaveTextContent("First Server");
+  });
