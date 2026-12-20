@@ -223,7 +223,7 @@ def create_app(
                 detail="Discord member verification is rate limited.",
                 headers={"Retry-After": retry_after},
             )
-        if response.status_code in {401, 403} or response.is_error:
+        if not response.is_success:
             log.error("Discord member verification returned HTTP %s.", response.status_code)
             raise HTTPException(status_code=503, detail="Discord member verification is unavailable.")
 
