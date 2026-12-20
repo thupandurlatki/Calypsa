@@ -99,8 +99,6 @@ export default function App() {
     }
   }
 
-  const selectedGuild = guilds.find((guild) => guild.id === selectedGuildId);
-
   return (
     <main className="shell">
       <header className="topbar">
