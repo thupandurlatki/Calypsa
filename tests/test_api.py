@@ -16,14 +16,18 @@ class FakeDatabase:
         self.sessions = object()
         self.guild_settings: dict[int, object] = {}
         self.security_settings: dict[int, object] = {}
+        self.automod_settings: dict[int, object] = {}
         self.audit_events: list[object] = []
 
     @asynccontextmanager
     async def session(self):
         class FakeGuildSession:
             async def get(_self, model: object, guild_id: int):
-                if getattr(model, "__name__", "") == "GuildSecuritySettings":
+                model_name = getattr(model, "__name__", "")
+                if model_name == "GuildSecuritySettings":
                     return self.security_settings.get(guild_id)
+                if model_name == "GuildAutoModSettings":
+                    return self.automod_settings.get(guild_id)
                 return self.guild_settings.get(guild_id)
 
             async def scalars(_self, statement: object):
@@ -59,7 +63,9 @@ class FakeDatabase:
                 return Result([])
 
             def add(_self, item: object) -> None:
-                if hasattr(item, "guild_id") and hasattr(item, "raid_enabled"):
+                if hasattr(item, "guild_id") and hasattr(item, "spam_threshold"):
+                    self.automod_settings[item.guild_id] = item
+                elif hasattr(item, "guild_id") and hasattr(item, "raid_enabled"):
                     self.security_settings[item.guild_id] = item
                 elif hasattr(item, "guild_id") and hasattr(item, "is_enabled"):
                     self.guild_settings[item.guild_id] = item
@@ -676,6 +682,7 @@ async def test_dashboard_guild_overview_revalidates_manage_access_and_returns_sa
             "configuration": {"configured": True, "enabled": True},
             "can_manage_settings": False,
             "can_view_audit": False,
+            "can_manage_automod": False,
         }
         assert denied.status_code == 404
         assert denied.json()["detail"] == "Server not found."
@@ -1009,3 +1016,69 @@ async def test_dashboard_security_settings_are_rbac_protected_validated_and_audi
         assert event.event_type == "dashboard_security_settings_changed"
         assert event.actor_id == 123456789
         assert event.details["changes"]["raid_enabled"] == {"from": False, "to": True}
+
+
+@pytest.mark.asyncio
+async def test_dashboard_automod_settings_require_automod_manage_and_audit_changes():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "automod-access", "refresh_token": "automod-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "automod-admin"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "AutoMod Guild", "owner": True, "permissions": "0"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    payload = {
+        "enabled": True, "spam_threshold": 7, "spam_window_seconds": 12,
+        "mention_limit": 6, "emoji_limit": 12, "max_attachments": 4,
+        "block_links": True, "block_invites": True,
+    }
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            defaults = await client.get("/api/v1/guilds/777/automod")
+            updated = await client.patch("/api/v1/guilds/777/automod", json=payload)
+            invalid = await client.patch(
+                "/api/v1/guilds/777/automod",
+                json={**payload, "max_attachments": 21},
+            )
+        assert defaults.status_code == 200
+        assert defaults.json()["settings"] == {
+            "enabled": False, "spam_threshold": 5, "spam_window_seconds": 8,
+            "mention_limit": 5, "emoji_limit": 10, "max_attachments": 5,
+            "block_links": False, "block_invites": True,
+        }
+        assert updated.status_code == 200
+        assert updated.json() == {"guild_id": "777", "settings": payload, "changed": True}
+        assert invalid.status_code == 422
+        settings = databases[0].automod_settings[777]
+        assert settings.updated_by == 123456789
+        assert settings.spam_threshold == 7
+        event = databases[0].audit_events[0]
+        assert event.event_type == "dashboard_automod_settings_changed"
+        assert event.actor_id == 123456789
+        assert event.details["changes"]["enabled"] == {"from": False, "to": True}
