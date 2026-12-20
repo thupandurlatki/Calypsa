@@ -41,7 +41,8 @@ describe("Calypsa dashboard", () => {
       .mockResolvedValueOnce(new Response(
         JSON.stringify({
           guild: { id: "10", name: "Managed Server", icon: null, is_owner: true, can_manage: true },
-          configuration: { configured: true, enabled: true }
+          configuration: { configured: true, enabled: true },
+          can_manage_settings: true
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
