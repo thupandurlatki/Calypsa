@@ -884,6 +884,42 @@ async def schedule_cancel(
         )
 
 
+@schedule_group.command(name="retry", description="Manually re-queue a failed job after confirming it is safe.")
+@app_commands.describe(
+    job_id="Failed scheduled job ID",
+    confirmation="Type I_CONFIRM_SAFE_RETRY after reviewing the failure",
+    note="Optional operator note (500 characters maximum)",
+)
+async def schedule_retry(
+    interaction: discord.Interaction,
+    job_id: app_commands.Range[int, 1, 2147483647],
+    confirmation: str,
+    note: str = "",
+):
+    ctx = await _context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+            if not (await RBACService(session).check(subject, "automation.manage")).allowed:
+                await interaction.response.send_message("Missing Calypsa permission: automation.manage.", ephemeral=True)
+                return
+            changed = await SchedulerService(session).retry_failed(
+                guild_id=guild.id, job_id=job_id, actor_id=actor.id,
+                confirmation=confirmation, note=note,
+            )
+            await session.commit()
+    except SchedulerError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True)
+        return
+    if changed:
+        await interaction.response.send_message(f"Failed scheduled job **#{job_id}** was manually re-queued.", ephemeral=True)
+    else:
+        await interaction.response.send_message("The job is not a retryable failed job in this server.", ephemeral=True)
+
+
 @schedule_group.command(name="health", description="Show aggregate scheduler health for this server.")
 async def schedule_health(interaction: discord.Interaction):
     ctx = await _context(interaction, "automation.manage")
