@@ -985,3 +985,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Preserve the RBAC guild-owner bypass while denying Discord managers without an internal grant.
 - [ ] Expose a server-computed `can_manage_settings` capability to the UI; never trust client-side role claims.
 - [ ] Add API tests for RBAC-granted managers and update frontend visibility to use the server capability.
+
+
+## Phase 14 — Dashboard (Part 93): RBAC-protected audit history API
+
+- [ ] Add guild-scoped, cursor-paginated audit history requiring the internal logs.view permission.
+- [ ] Revalidate Discord guild management access on every request and return a non-enumerating 404 for inaccessible guilds.
+- [ ] Redact token, secret, password, authorization and session identifiers recursively from event details.
+- [ ] Bound page size and detail field/list lengths; handle database failures with safe responses.
+- [ ] Test owner access, missing RBAC access, cursor limits and sensitive-field redaction.
