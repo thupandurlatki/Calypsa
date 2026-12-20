@@ -58,8 +58,10 @@ changes, guild setting changes, and invite creation/deletion. Optional per-guild
 notification delivery can be configured with the /audit command group. Audit history
 is permission-gated through logs.view; notification configuration requires logs.manage.
 Message body text is deliberately not stored. Database migration 0005 is required.
-Moderation/role/channel staff-action correlation, retention controls, audit export,
-and live Discord integration verification remain future work.
+Moderation-case, Discord role and channel staff-action correlation, configurable
+per-guild history retention, bounded metadata-only CSV export, and private audit
+history lookups are implemented. Live Discord integration verification remains
+outstanding.
 
 
 ## Phase 8 progress — Security monitoring
@@ -786,3 +788,12 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Extend the existing bounded retention worker to prune expired audit entries fairly across guilds.
 - [x] Preserve pending/processing notification delivery; remove terminal outbox rows and delivery-attempt records before their linked audit entry.
 - [x] Expose pruned history totals through operational health diagnostics and show the configured policy in audit status.
+
+
+### Phase 6 — Part 71: Discord role and channel audit correlation
+
+- [x] Add indexed generic resource type/ID metadata to audit entries and a migration.
+- [x] Correlate channel purge/lock/unlock/slowmode actions with their Discord channel IDs.
+- [x] Record autorole, reaction-role and temporary-role lifecycle changes with actor/target attribution and Discord role IDs.
+- [x] Add guild-scoped resource audit lookup with matching prefix/slash commands and logs.view authorization.
+- [x] Include resource correlation fields in CSV exports and add role lifecycle/resource query regression tests.
