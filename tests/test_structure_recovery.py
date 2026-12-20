@@ -511,3 +511,61 @@ async def test_structure_recovery_state_reconciliation_is_audited_and_guild_scop
                 await service.get_recovering_snapshot(1033, other_id)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_recovery_request_retention_prunes_only_old_records_in_the_current_guild():
+    from datetime import timedelta
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import GuildStructureRecoveryRequest
+    from calypsa.structure_recovery import StructureRecoveryService
+
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            snapshot = GuildStructureSnapshot(
+                guild_id=1040, structure_type="channel", structure_id=9200,
+                payload={"name": "retention-test"},
+            )
+            other_snapshot = GuildStructureSnapshot(
+                guild_id=1041, structure_type="channel", structure_id=9201,
+                payload={"name": "other-guild"},
+            )
+            session.add_all([snapshot, other_snapshot])
+            await session.flush()
+            old_expired = GuildStructureRecoveryRequest(
+                request_id="old-expired", guild_id=1040, snapshot_id=snapshot.id,
+                actor_id=1, token_hash="a" * 64, snapshot_checksum="b" * 64,
+                preview_fingerprint="c" * 64, expires_at=now - timedelta(days=31),
+            )
+            old_consumed = GuildStructureRecoveryRequest(
+                request_id="old-consumed", guild_id=1040, snapshot_id=snapshot.id,
+                actor_id=2, token_hash="d" * 64, snapshot_checksum="e" * 64,
+                preview_fingerprint="f" * 64, expires_at=now + timedelta(days=1),
+                consumed_at=now - timedelta(days=31),
+            )
+            recent_expired = GuildStructureRecoveryRequest(
+                request_id="recent-expired", guild_id=1040, snapshot_id=snapshot.id,
+                actor_id=3, token_hash="1" * 64, snapshot_checksum="2" * 64,
+                preview_fingerprint="3" * 64, expires_at=now - timedelta(days=1),
+            )
+            other_guild_old = GuildStructureRecoveryRequest(
+                request_id="other-old", guild_id=1041, snapshot_id=other_snapshot.id,
+                actor_id=4, token_hash="4" * 64, snapshot_checksum="5" * 64,
+                preview_fingerprint="6" * 64, expires_at=now - timedelta(days=31),
+            )
+            session.add_all([old_expired, old_consumed, recent_expired, other_guild_old])
+            await session.commit()
+        async with sessions() as session:
+            pruned = await StructureRecoveryService(session)._prune_recovery_requests(1040, now=now)
+            await session.commit()
+            remaining = list((await session.scalars(select(GuildStructureRecoveryRequest))).all())
+            assert pruned == 2
+            assert {item.request_id for item in remaining} == {"recent-expired", "other-old"}
+    finally:
+        await engine.dispose()
