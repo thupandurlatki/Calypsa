@@ -17,7 +17,7 @@ from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
-from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 
 log = logging.getLogger(__name__)
@@ -255,6 +255,54 @@ async def security_recovery_preview(interaction: discord.Interaction, snapshot_i
         f"(old ID {preview['structure_id']}). No changes have been made.\n{warning_text}",
         ephemeral=True,
     )
+
+
+@security_recovery_group.command(name="resolve", description="Reconcile a recovery attempt left in progress after a process interruption.")
+@app_commands.choices(resolution=[
+    app_commands.Choice(name="Mark recovered", value="recovered"),
+    app_commands.Choice(name="Release for a new request", value="release"),
+])
+@app_commands.describe(
+    snapshot_id="Snapshot ID from security recovery list",
+    resolution="Mark an existing resource recovered or release the snapshot",
+    new_structure_id="Existing channel/role ID when marking recovered",
+    confirmation="For release, type RELEASE <snapshot_id> exactly",
+)
+async def security_recovery_resolve(
+    interaction: discord.Interaction,
+    snapshot_id: app_commands.Range[int, 1, 2147483647],
+    resolution: app_commands.Choice[str],
+    new_structure_id: str | None = None,
+    confirmation: str | None = None,
+):
+    ctx = await _context(interaction, "security.manage")
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    await interaction.response.defer(ephemeral=True)
+    try:
+        new_id = None
+        if new_structure_id is not None:
+            if not new_structure_id.isdigit() or int(new_structure_id) <= 0:
+                raise StructureRecoveryError("New structure ID must be a positive numeric Discord ID.")
+            new_id = int(new_structure_id)
+        async with db.session() as session:
+            service = StructureRecoveryService(session)
+            snapshot = await service.get_recovering_snapshot(guild.id, snapshot_id)
+            resolved_id = validate_recovery_resolution(
+                guild, snapshot, resolution=resolution.value,
+                new_structure_id=new_id, confirmation=confirmation,
+            )
+            result = await service.resolve_recovery_state(
+                guild.id, snapshot_id, actor.id, resolution=resolution.value,
+                new_structure_id=resolved_id,
+            )
+    except StructureRecoveryError as exc:
+        await interaction.followup.send(f"Recovery state resolution rejected: {exc}", ephemeral=True)
+        return
+    if result.status == "recovered":
+        await interaction.followup.send(f"Snapshot #{snapshot_id} marked recovered using resource ID {resolved_id}.", ephemeral=True)
+    else:
+        await interaction.followup.send(f"Snapshot #{snapshot_id} released for a new recovery request.", ephemeral=True)
 
 
 @security_recovery_group.command(name="confirm", description="Restore one deleted structure using your one-time authorization token.")
