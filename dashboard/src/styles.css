@@ -300,3 +300,29 @@ footer {
 @media (max-width: 600px) {
   .automod-form { grid-template-columns: 1fr; }
 }
+
+
+.rbac-panel {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255,255,255,.09);
+}
+.role-list { display: grid; gap: 10px; }
+.role-card {
+  padding: 14px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 11px;
+  background: rgba(255,255,255,.025);
+}
+.role-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.role-card-heading strong { color: #f0f1fa; font-size: 12px; }
+.role-card-heading span, .role-card p { color: #9299ad; font-size: 10px; }
+.role-card p { margin: 8px 0; }
+.role-permissions { display: flex; flex-wrap: wrap; gap: 6px; }
+.role-permissions code {
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #bcb6ff;
+  background: rgba(117,104,232,.12);
+  font-size: 9px;
+}
