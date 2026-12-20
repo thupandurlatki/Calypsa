@@ -333,3 +333,28 @@ describe("Calypsa dashboard", () => {
       method: "DELETE", credentials: "same-origin"
     });
   });
+
+
+  it("filters audit history by event type and actor", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({
+        events: [
+          { id: 92, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" }
+        ],
+        next_cursor: null
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    await screen.findByText("member banned");
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
+    fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/audit?limit=10&event_type=member_banned&actor_id=123", {
+      credentials: "same-origin"
+    });
+  });
