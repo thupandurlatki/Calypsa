@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–12 implemented; Phase 13 Automation Parts 1–9 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Part 1 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -26,11 +26,12 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management
 - Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
 - Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping
-- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once delivery safeguards, manual delivery recovery, bounded retention, and operational health diagnostics
+- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once delivery safeguards, manual delivery recovery, bounded retention, operational health diagnostics, and failed-job recovery
+- Phase 14 Part 1: staff-gated runtime status with gateway latency, guild count, uptime, database connectivity, and scheduler-worker state
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
-- General: `help`, `ping`
+- General: `help`, `ping`, `status`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
 - Channels: `purge`, `lock`, `unlock`, `slowmode`, `lockdown`, `panic`
 - RBAC: `role list/create/delete/assign/revoke/permission`
@@ -452,3 +453,16 @@ catalog (the first 25 are shown initially, and typing filters the full catalog).
 The following `enabled` option is an explicit dropdown with **True** and
 **False** choices (True grants, False removes). Prefix users can continue to
 use `<prefix>role permission <role_id> <permission> <true|false>`.
+
+
+## Phase 14 — Operational Observability (Part 1): runtime status
+
+Staff with the Calypsa `logs.view` permission can run `<prefix>status` or
+`/status` to inspect a read-only runtime snapshot. The response reports gateway
+latency, connected server count, process uptime, PostgreSQL connectivity, and
+the scheduled-job worker state. The command is available through both prefix
+and slash interfaces and appears in dynamic help. It does not expose connection
+strings, credentials, exception details, scheduled message payloads, or data
+from other servers. A database or worker problem is summarized as **Degraded**;
+the diagnostic does not attempt to restart services or mutate application state.
+The existing `ping` command remains public and unchanged.
