@@ -1738,3 +1738,38 @@ async def test_reliability_queue_age_alerts_do_not_round_up_fractional_seconds(m
         assert "stalled_processing" not in processing["alerts"]
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_notification_statistics_excludes_uncategorized_failures_from_category_breakdown():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                for index, category in enumerate(("http_503", None, "timeout")):
+                    entry = AuditLogEntry(
+                        guild_id=908, event_type=f"failed_delivery_{index}", details={}
+                    )
+                    session.add(entry)
+                    await session.flush()
+                    session.add(AuditNotificationOutbox(
+                        audit_log_entry_id=entry.id, guild_id=908, channel_id=456,
+                        payload={}, status="failed", last_failure_category=category,
+                    ))
+        async with sessions() as session:
+            stats = await AuditLogService(session).notification_statistics(908)
+
+        assert stats["statuses"] == {"failed": 3}
+        assert stats["total"] == 3
+        assert stats["failure_rate_percent"] == 100.0
+        assert stats["failures"] == {"http_503": 1, "timeout": 1}
+    finally:
+        await engine.dispose()

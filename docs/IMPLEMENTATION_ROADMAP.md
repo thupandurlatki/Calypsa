@@ -686,3 +686,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify 59.999 seconds truncates to 59 and does not trigger pending backlog.
 - [x] Verify 119.999 seconds truncates to 119 and does not trigger stalled processing.
 - [x] Preserve exact-threshold inclusivity, non-negative age handling, guild isolation, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 58: Reliability failure-category null-handling regression coverage
+
+- [x] Verify failed notifications without a failure category remain included in status totals and failure-rate calculations.
+- [x] Verify uncategorized failures are excluded only from the categorized failure breakdown.
+- [x] Preserve guild-scoped aggregation, deterministic top-ten category ordering, alert thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
