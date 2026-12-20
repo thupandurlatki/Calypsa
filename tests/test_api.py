@@ -198,3 +198,98 @@ async def test_dashboard_oauth_is_disabled_until_all_secrets_are_configured():
             response = await client.get("/auth/discord/login")
         assert response.status_code == 503
         assert response.json()["detail"] == "Dashboard authentication is not configured."
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_rejects_expired_signed_state(monkeypatch):
+    import calypsa.api as api_module
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            monkeypatch.setattr(api_module, "STATE_MAX_AGE", -1)
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "code", "state": state},
+                follow_redirects=False,
+            )
+        assert callback.status_code == 303
+        assert callback.headers["location"] == "/?auth_error=expired_state"
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_rejects_malformed_token_response_without_creating_session():
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=["not", "an", "object"])
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "code", "state": state},
+                follow_redirects=False,
+            )
+        assert callback.status_code == 303
+        assert callback.headers["location"] == "/?auth_error=oauth_failed"
+        assert "calypsa_session" not in callback.headers.get("set-cookie", "")
+
+
+@pytest.mark.asyncio
+async def test_dashboard_current_user_rejects_expired_signed_session(monkeypatch):
+    from itsdangerous import URLSafeTimedSerializer
+    import calypsa.api as api_module
+
+    secret = "test-session-secret-with-enough-entropy"
+    token = URLSafeTimedSerializer(secret, salt="calypsa-dashboard-session").dumps({
+        "user_id": "123456789", "username": "expired-user",
+    })
+    monkeypatch.setattr(api_module, "SESSION_MAX_AGE", -1)
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret=secret,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            client.cookies.set("calypsa_session", token, secure=True)
+            response = await client.get("/api/v1/me")
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Session is invalid or expired."
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_rejects_short_session_signing_secret():
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="too-short",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            response = await client.get("/auth/discord/login")
+        assert response.status_code == 503
+        assert "at least 32 characters" in response.json()["detail"]
