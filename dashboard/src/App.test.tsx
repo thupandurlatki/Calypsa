@@ -925,7 +925,7 @@ describe("Calypsa dashboard", () => {
   it.each([
     ["actor", "not-a-number", "Filter by actor ID", "Actor ID must be a valid Discord snowflake."],
     ["target", "0", "Filter by target ID", "Target ID must be a valid Discord snowflake."],
-    ["date", "2026-12-21T12:00", "Filter from date", "The audit date range is invalid."]
+    ["date", "2026-12-20T12:00", "Filter to date", "The audit date range is invalid."]
   ])("moves focus to the %s field only after its validation alert is available", async (_kind, invalidValue, invalidLabel, message) => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
@@ -935,8 +935,8 @@ describe("Calypsa dashboard", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
     fireEvent.change(await screen.findByLabelText(invalidLabel), { target: { value: invalidValue } });
-    if (invalidLabel === "Filter from date") {
-      fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T12:00" } });
+    if (invalidLabel === "Filter to date") {
+      fireEvent.change(screen.getByLabelText("Filter from date"), { target: { value: "2026-12-21T12:00" } });
     }
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
 
@@ -958,6 +958,8 @@ describe("Calypsa dashboard", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    await screen.findByRole("region", { name: "Audit history" });
+    await waitFor(() => expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false"));
     const applyButton = screen.getByRole("button", { name: "Apply filters" });
     fireEvent.click(applyButton);
 
