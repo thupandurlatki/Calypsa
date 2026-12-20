@@ -2013,13 +2013,17 @@ async def audit_case_command(
 async def audit_resource_command(
     interaction: discord.Interaction,
     resource_type: app_commands.Choice[str],
-    resource_id: app_commands.Range[int, 1, 9223372036854775807],
+    resource_id: str,
     limit: app_commands.Range[int, 1, 25] = 15,
 ) -> None:
     context = _audit_context(interaction)
     if context is None:
         await interaction.response.send_message("Server database unavailable.", ephemeral=True)
         return
+    if not resource_id.isdigit() or int(resource_id) <= 0:
+        await interaction.response.send_message("Resource ID must be a positive numeric Discord ID.", ephemeral=True)
+        return
+    resource_id_value = int(resource_id)
     client, _, subject = context
     await interaction.response.defer(ephemeral=True)
     async with client.database.session() as session:
@@ -2027,15 +2031,15 @@ async def audit_resource_command(
             await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
             return
         entries = await AuditLogService(session).recent_for_resource(
-            interaction.guild.id, resource_type.value, resource_id, limit,
+            interaction.guild.id, resource_type.value, resource_id_value, limit,
         )
     if not entries:
         await interaction.followup.send(
-            f"No audit events are linked to {resource_type.value} {resource_id} in this server.",
+            f"No audit events are linked to {resource_type.value} {resource_id_value} in this server.",
             ephemeral=True,
         )
         return
-    lines = [f"**Audit events for {resource_type.value} {resource_id}**"]
+    lines = [f"**Audit events for {resource_type.value} {resource_id_value}**"]
     for entry in entries:
         actor = f"<@{entry.actor_id}>" if entry.actor_id else "Unknown/system"
         target = f" · target <@{entry.target_id}>" if entry.target_id else ""
