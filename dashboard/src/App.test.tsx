@@ -864,3 +864,32 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByLabelText("Filter to date")).toHaveAttribute("aria-describedby", "audit-filter-error");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+
+  it.each([
+    ["actor", "not-a-number", "Filter by actor ID", "Actor ID must be a valid Discord snowflake.", "Filter by target ID", "456"],
+    ["actor", "not-a-number", "Filter by actor ID", "Actor ID must be a valid Discord snowflake.", "Filter from date", "2026-12-19T12:00"],
+    ["target", "0", "Filter by target ID", "Target ID must be a valid Discord snowflake.", "Filter by actor ID", "123"],
+    ["target", "0", "Filter by target ID", "Target ID must be a valid Discord snowflake.", "Filter to date", "2026-12-22T12:00"],
+    ["date", "2026-12-21T12:00", "Filter from date", "The audit date range is invalid.", "Filter by actor ID", "123"],
+    ["date", "2026-12-21T12:00", "Filter from date", "The audit date range is invalid.", "Filter by target ID", "456"]
+  ])("keeps %s validation visible when an unrelated field is edited", async (_kind, invalidValue, invalidLabel, message, editedLabel, editedValue) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText(invalidLabel), { target: { value: invalidValue } });
+    if (invalidLabel === "Filter from date") {
+      fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T12:00" } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    fireEvent.change(screen.getByLabelText(editedLabel), { target: { value: editedValue } });
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByLabelText(invalidLabel)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(invalidLabel)).toHaveAttribute("aria-describedby", "audit-filter-error");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
