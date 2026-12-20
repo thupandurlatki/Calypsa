@@ -973,7 +973,7 @@ async def test_dashboard_security_settings_are_rbac_protected_validated_and_audi
         "anti_nuke_enabled": True,
         "nuke_action_threshold": 4,
         "nuke_window_seconds": 20,
-        "honeypot_channel_id": 123456789012345678,
+        "honeypot_channel_id": "123456789012345678",
         "alert_channel_id": None,
     }
     async with app.router.lifespan_context(app):
@@ -989,12 +989,17 @@ async def test_dashboard_security_settings_are_rbac_protected_validated_and_audi
                 "/api/v1/guilds/777/security",
                 json={**payload, "raid_join_threshold": 1},
             )
+            invalid_channel = await client.patch(
+                "/api/v1/guilds/777/security",
+                json={**payload, "honeypot_channel_id": "not-a-snowflake"},
+            )
         assert defaults.status_code == 200
         assert defaults.json()["settings"]["raid_join_threshold"] == 8
         assert updated.status_code == 200
         assert updated.json()["settings"] == payload
         assert updated.json()["changed"] is True
         assert invalid.status_code == 422
+        assert invalid_channel.status_code == 422
         assert databases[0].security_settings[777].updated_by == 123456789
         assert len(databases[0].audit_events) == 1
         event = databases[0].audit_events[0]
