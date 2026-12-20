@@ -407,3 +407,164 @@ async def test_durable_worker_recovers_expired_claim_and_reclaims_row():
         await client.close()
     finally:
         await engine.dispose()
+
+
+async def _durable_worker_fixture():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import DurableAuditNotificationWorker
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    async with sessions() as session:
+        async with session.begin():
+            entry = AuditLogEntry(guild_id=1, event_type="member_join", details={})
+            session.add(entry)
+            await session.flush()
+            row = AuditNotificationOutbox(
+                audit_log_entry_id=entry.id, guild_id=1, channel_id=123,
+                payload=discord.Embed(title="Delivery test").to_dict(),
+            )
+            session.add(row)
+            await session.flush()
+            row_id = row.id
+    client = discord.Client(intents=discord.Intents.none())
+    worker = DurableAuditNotificationWorker(sessions, client, poll_interval=0.01, min_interval=0)
+    return engine, sessions, client, worker, row_id
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_marks_successful_delivery_and_suppresses_mentions():
+    engine, sessions, client, worker, row_id = await _durable_worker_fixture()
+
+    class Channel(FakeAuditChannel):
+        def __init__(self):
+            super().__init__(123)
+            self.allowed_mentions_seen = None
+
+        async def send(self, *, embed, allowed_mentions):
+            self.allowed_mentions_seen = allowed_mentions
+            self.sent.append(embed)
+
+    channel = Channel()
+    client.get_channel = lambda channel_id: channel
+    try:
+        await worker._deliver(row_id, 123, discord.Embed(title="Delivery test").to_dict(), 1)
+        async with sessions() as session:
+            from calypsa.models import AuditNotificationOutbox
+            row = await session.get(AuditNotificationOutbox, row_id)
+            assert row.status == "delivered"
+            assert row.delivered_at is not None
+            assert row.claimed_at is None
+        assert len(channel.sent) == 1
+        assert channel.allowed_mentions_seen == discord.AllowedMentions.none()
+        assert worker.delivered == 1
+    finally:
+        await client.close()
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_requeues_transient_rate_limit_with_bounded_delay():
+    engine, sessions, client, worker, row_id = await _durable_worker_fixture()
+
+    class RateLimitedChannel(FakeAuditChannel):
+        async def send(self, *, embed, allowed_mentions):
+            error = discord.HTTPException.__new__(discord.HTTPException)
+            error.status = 429
+            error.retry_after = 0.25
+            raise error
+
+    client.get_channel = lambda channel_id: RateLimitedChannel(channel_id)
+    try:
+        await worker._deliver(row_id, 123, discord.Embed(title="Retry").to_dict(), 1)
+        async with sessions() as session:
+            from calypsa.models import AuditNotificationOutbox
+            row = await session.get(AuditNotificationOutbox, row_id)
+            assert row.status == "pending"
+            assert row.last_failure_category == "http_429"
+            assert row.available_at is not None
+            assert row.available_at.timestamp() >= __import__("time").time() + 0.15
+        assert worker.retry_attempts == 1
+    finally:
+        await client.close()
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_marks_permanent_forbidden_delivery_failed():
+    engine, sessions, client, worker, row_id = await _durable_worker_fixture()
+
+    class ForbiddenChannel(FakeAuditChannel):
+        async def send(self, *, embed, allowed_mentions):
+            raise discord.Forbidden.__new__(discord.Forbidden)
+
+    client.get_channel = lambda channel_id: ForbiddenChannel(channel_id)
+    try:
+        await worker._deliver(row_id, 123, discord.Embed(title="Forbidden").to_dict(), 1)
+        async with sessions() as session:
+            from calypsa.models import AuditNotificationOutbox
+            row = await session.get(AuditNotificationOutbox, row_id)
+            assert row.status == "failed"
+            assert row.last_failure_category == "forbidden"
+            assert row.claimed_at is None
+        assert worker.failed == 1
+        assert worker.last_failure_category == "forbidden"
+        assert worker.last_failure_channel_id == 123
+    finally:
+        await client.close()
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_timeout_is_terminal_to_avoid_ambiguous_retry():
+    engine, sessions, client, worker, row_id = await _durable_worker_fixture()
+    worker.delivery_timeout_seconds = 0.1
+
+    class SlowChannel(FakeAuditChannel):
+        async def send(self, *, embed, allowed_mentions):
+            await asyncio.sleep(1)
+
+    client.get_channel = lambda channel_id: SlowChannel(channel_id)
+    try:
+        await worker._deliver(row_id, 123, discord.Embed(title="Timeout").to_dict(), 1)
+        async with sessions() as session:
+            from calypsa.models import AuditNotificationOutbox
+            row = await session.get(AuditNotificationOutbox, row_id)
+            assert row.status == "failed"
+            assert row.last_failure_category == "timeout"
+            assert row.attempts == 0  # direct delivery tests do not claim the row first
+        assert worker.delivery_timeouts == 1
+        assert worker.failed == 1
+    finally:
+        await client.close()
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_claims_and_completes_pending_row_after_restart():
+    engine, sessions, client, worker, row_id = await _durable_worker_fixture()
+
+    class Channel(FakeAuditChannel):
+        async def send(self, *, embed, allowed_mentions):
+            self.sent.append(embed)
+
+    channel = Channel()
+    client.get_channel = lambda channel_id: channel
+    try:
+        claimed = await worker._claim()
+        assert claimed is not None
+        claimed_id, channel_id, payload, attempts = claimed
+        assert claimed_id == row_id and attempts == 1
+        await worker._deliver(claimed_id, channel_id, payload, attempts)
+        async with sessions() as session:
+            from calypsa.models import AuditNotificationOutbox
+            row = await session.get(AuditNotificationOutbox, row_id)
+            assert row.status == "delivered"
+            assert row.attempts == 1
+        assert len(channel.sent) == 1
+    finally:
+        await client.close()
+        await engine.dispose()
