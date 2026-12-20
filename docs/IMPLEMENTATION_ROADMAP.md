@@ -1222,3 +1222,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Avoid serializing invalid timestamps or calling `toISOString()` on invalid dates during render.
 - [x] Add frontend regression coverage for reversed-range export suppression without a render crash.
 - [x] Preserve existing audit RBAC, filtering, pagination, refresh and CSV endpoint behavior.
+
+
+## Phase 14 — Dashboard (Part 122): Keyboard-submittable audit filters
+
+- [x] Convert the audit filter controls into a semantic form with a submit handler.
+- [x] Apply the current event, actor, target and date/time filters when the form is submitted.
+- [x] Keep clear and refresh actions as non-submit buttons so they cannot accidentally submit the form.
+- [x] Preserve the existing filter validation, RBAC checks, loading state, pagination and export behavior.
+- [x] Add frontend regression coverage for form submission and button semantics.

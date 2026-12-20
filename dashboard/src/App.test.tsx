@@ -520,3 +520,27 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(exportLink);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+
+  it("applies audit filters when the filter form is submitted with Enter", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ events: [], next_cursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const eventType = await screen.findByLabelText("Filter by event type");
+    fireEvent.change(eventType, { target: { value: "member_banned" } });
+    const form = eventType.closest("form");
+    expect(form).not.toBeNull();
+    fireEvent.submit(form!);
+    await waitFor(() => expect(fetchMock).toHaveBeenNthCalledWith(4,
+      "/api/v1/guilds/10/audit?limit=10&event_type=member_banned",
+      { credentials: "same-origin" }
+    ));
+    expect(screen.getByRole("button", { name: "Apply filters" })).toHaveAttribute("type", "submit");
+    expect(screen.getByRole("button", { name: "Clear filters" })).toHaveAttribute("type", "button");
+    expect(screen.getByRole("button", { name: "Refresh audit history" })).toHaveAttribute("type", "button");
+  });

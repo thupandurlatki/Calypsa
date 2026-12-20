@@ -1009,7 +1009,10 @@ export default function App() {
                       <p className="owner-note">Audit history requires the logs.view permission in Calypsa.</p>
                     ) : (
                       <>
-                        <div className="audit-filters">
+                        <form className="audit-filters" onSubmit={(event) => {
+                          event.preventDefault();
+                          void applyAuditFilters();
+                        }}>
                           <label>
                             <span>Event type</span>
                             <input aria-label="Filter by event type" value={auditEventType}
@@ -1035,15 +1038,14 @@ export default function App() {
                             <input aria-label="Filter to date" type="datetime-local" value={auditTo}
                               onChange={(event) => setAuditTo(event.target.value)} />
                           </label>
-                          <button className="secondary-button" disabled={auditLoading}
-                            onClick={() => void applyAuditFilters()}>Apply filters</button>
-                          <button className="secondary-button" disabled={auditLoading}
+                          <button type="submit" className="secondary-button" disabled={auditLoading}>Apply filters</button>
+                          <button type="button" className="secondary-button" disabled={auditLoading}
                             onClick={() => void clearAuditFilters()}>Clear filters</button>
-                          <button className="secondary-button" disabled={auditLoading}
+                          <button type="button" className="secondary-button" disabled={auditLoading}
                             onClick={() => void applyAuditFilters()}>Refresh audit history</button>
                           <a className="secondary-button" href={auditExportHref} aria-disabled={!auditExportValid} tabIndex={auditExportValid ? 0 : -1}
                             onClick={(event) => { if (!auditExportValid) event.preventDefault(); }}>Export CSV</a>
-                        </div>
+                        </form>
                         {auditLoading ? (
                           <p className="muted" role="status">Loading audit history…</p>
                         ) : auditError ? (
