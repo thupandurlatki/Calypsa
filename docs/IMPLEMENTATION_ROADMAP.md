@@ -1919,3 +1919,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Remove the redundant implicit dashboard-session expiry index from metadata while retaining the explicit migration-backed expiry index.
 - [x] Leave historical migrations unchanged so existing deployments do not receive altered migration semantics.
 - [ ] Re-run Alembic upgrade/check and PostgreSQL restore integration to confirm zero schema drift.
+
+
+## Phase 15 — Production readiness (Part 204 follow-up 4): Match structure recovery expiry index metadata
+
+- [x] Retain the standalone expiry index created by migration 0028 in SQLAlchemy metadata.
+- [x] Keep the composite guild/actor/expiry index and the standalone expiry index both represented.
+- [x] Remove only the duplicate implicit dashboard-session expiry index, preserving migration 0030's explicit index.
+- [ ] Re-run the PostgreSQL migration/schema check and restore integration suite.

@@ -546,6 +546,7 @@ class GuildStructureRecoveryRequest(Base):
     __table_args__ = (
         UniqueConstraint("request_id", name="uq_structure_recovery_request_id"),
         Index("ix_structure_recovery_guild_actor_expiry", "guild_id", "actor_id", "expires_at"),
+        Index("ix_guild_structure_recovery_requests_expires_at", "expires_at"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     request_id: Mapped[str] = mapped_column(String(36), nullable=False)
@@ -640,7 +641,7 @@ class DashboardSession(Base):
     access_token_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
     refresh_token_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
     access_token_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
