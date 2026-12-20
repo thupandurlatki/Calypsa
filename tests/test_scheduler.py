@@ -98,6 +98,78 @@ async def test_fail_uses_bounded_retry_and_eventually_stops(sessions):
 
 
 @pytest.mark.asyncio
+async def test_failed_job_retry_requires_confirmation_is_guild_scoped_and_audited(sessions):
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="send_message", payload={"channel_id": 55, "content": "Hello"},
+            run_at=now, created_by=42, max_attempts=1,
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = (await service.claim_due(now=now))[0]
+            assert await service.fail(
+                job_id=job.id, lease_token=claimed.lease_token,
+                error="Definite client-side failure", now=now,
+            )
+        with pytest.raises(SchedulerError, match="I_CONFIRM_SAFE_RETRY"):
+            await service.retry_failed(
+                guild_id=100, job_id=job.id, actor_id=99, confirmation="yes", now=now,
+            )
+        async with session.begin():
+            assert await service.retry_failed(
+                guild_id=200, job_id=job.id, actor_id=99,
+                confirmation="I_CONFIRM_SAFE_RETRY", now=now,
+            ) is False
+            assert await service.retry_failed(
+                guild_id=100, job_id=job.id, actor_id=99,
+                confirmation="I_CONFIRM_SAFE_RETRY", note="Reviewed failure", now=now,
+            ) is True
+            assert await service.retry_failed(
+                guild_id=100, job_id=job.id, actor_id=99,
+                confirmation="I_CONFIRM_SAFE_RETRY", now=now,
+            ) is False
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "queued"
+        assert stored.attempts == 0
+        assert stored.run_at == now
+        assert stored.last_error is None
+        events = list((await session.scalars(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "scheduled_job_manually_retried",
+        ))).all())
+        assert len(events) == 1
+        assert events[0].actor_id == 99
+        assert events[0].details["note"] == "Reviewed failure"
+
+
+@pytest.mark.asyncio
+async def test_failed_job_retry_rejects_non_failed_and_unknown_delivery_jobs(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        queued = await service.enqueue(guild_id=100, job_type="send_message", payload={}, run_at=now)
+        unknown = await service.enqueue(guild_id=100, job_type="send_message", payload={}, run_at=now)
+        await session.commit()
+        async with session.begin():
+            claimed = await service.claim_due(now=now)
+            for item in claimed:
+                if item.id == unknown.id:
+                    await service.mark_delivery_started(job_id=item.id, lease_token=item.lease_token, now=now)
+                    await service.mark_delivery_unknown(
+                        job_id=item.id, lease_token=item.lease_token, error="ambiguous", now=now,
+                    )
+                else:
+                    await service.fail(job_id=item.id, lease_token=item.lease_token, error="failed", now=now)
+            assert await service.retry_failed(
+                guild_id=100, job_id=unknown.id, actor_id=9,
+                confirmation="I_CONFIRM_SAFE_RETRY", now=now,
+            ) is False
+        assert queued.status == "failed"
+
+
+@pytest.mark.asyncio
 async def test_cancel_is_scoped_to_guild_creator_and_queued_state(sessions):
     now = datetime.now(UTC)
     async with sessions() as session:
