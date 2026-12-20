@@ -212,3 +212,19 @@ def test_lockdown_slowmode_targets_all_guild_text_channels():
     assert "guild.text_channels" in slowmode_branch
     assert "ctx.channel" not in slowmode_branch
     assert 'in {"disable", "off", "0"}' in slowmode_branch
+
+
+def test_lockdown_slow_and_disable_bypass_confirmation_prompt():
+    from pathlib import Path
+
+    source = Path("src/calypsa/prefix_commands.py").read_text()
+    start = source.index("    async def _lockdown(")
+    end = source.index("    # RBAC role commands", start)
+    handler = source[start:end]
+    slow_branch = handler.index('if mode == "slow":')
+    disable_branch = handler.index('if mode in {"disable", "off", "restore"}:')
+    confirmation_guard = handler.index('if confirmation.upper() != "CONFIRM":')
+    assert slow_branch < confirmation_guard
+    assert disable_branch < confirmation_guard
+    assert "To confirm a full-server lockdown" in handler[confirmation_guard:]
+    assert "To confirm a full-server lockdown" not in handler[:confirmation_guard]
