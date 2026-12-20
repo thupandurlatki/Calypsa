@@ -1895,3 +1895,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Confirm RBAC, audit logging, moderation policy, backup/restore, scheduler and role-lifecycle suites remain included.
 - [x] Confirm dashboard tests/build, Python 3.11/3.12/3.13, PostgreSQL restore integration and both container builds pass together.
 - [x] Confirm the existing Railway Calypsa worker deployment succeeds without creating a duplicate bot service.
+
+
+## Phase 15 — Production readiness (Part 204): Verify the complete migration chain on PostgreSQL
+
+- [x] Extend migration graph validation to require exactly one head and reject cycles.
+- [x] Add a dedicated PostgreSQL CI preflight that applies every Alembic migration from an empty database.
+- [x] Run Alembic's schema drift check against current SQLAlchemy metadata after upgrade.
+- [x] Keep production data untouched; migration execution is isolated to the ephemeral CI PostgreSQL service.
+- [ ] Verify migration upgrade, schema check, restore integration, Python matrix and container/dashboard builds.

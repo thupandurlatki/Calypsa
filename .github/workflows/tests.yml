@@ -60,6 +60,11 @@ jobs:
           cache: pip
       - name: Install project and test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Apply and verify the full Alembic migration chain on PostgreSQL
+        run: |
+          alembic upgrade head
+          alembic current
+          alembic check
       - name: Run backup restore integration tests on PostgreSQL
         run: python -m pytest -q tests/test_backup_restore_integration.py
 

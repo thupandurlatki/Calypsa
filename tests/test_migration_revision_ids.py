@@ -35,3 +35,15 @@ def test_alembic_revision_ids_fit_version_column_and_down_revisions_resolve():
             assert down_revision in revisions, (
                 f"Migration {revision} references missing down_revision {down_revision}"
             )
+
+    referenced = {down_revision for down_revision in revisions.values() if down_revision is not None}
+    heads = set(revisions) - referenced
+    assert len(heads) == 1, f"Expected exactly one Alembic head, found: {sorted(heads)}"
+
+    for revision in revisions:
+        visited: set[str] = set()
+        current: str | None = revision
+        while current is not None:
+            assert current not in visited, f"Cycle detected in Alembic history at {current}"
+            visited.add(current)
+            current = revisions[current]
