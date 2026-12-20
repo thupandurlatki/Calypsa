@@ -24,6 +24,7 @@ from starlette.responses import RedirectResponse
 
 from calypsa.config import _database_url
 from calypsa.database import Database
+from calypsa.dashboard_rate_limits import DashboardRateLimiter
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
 from calypsa.models import AuditLogEntry, GuildAutoModSettings, GuildSecuritySettings, GuildSettings
 from calypsa.rbac import RBACService, Subject
@@ -131,6 +132,7 @@ def create_app(
     oauth_transport: httpx.AsyncBaseTransport | None = None,
     session_store_factory: Any = DashboardSessionStore,
     rbac_checker: Any = None,
+    rate_limiter: DashboardRateLimiter | None = None,
 ) -> FastAPI:
     """Create an API application with isolated database and auth lifecycles."""
     @asynccontextmanager
@@ -174,6 +176,26 @@ def create_app(
         description="Health and operational API for the Calypsa Discord management platform.",
         lifespan=lifespan,
     )
+
+    async def enforce_dashboard_rate_limit(
+        request: Request, scope: str, *, limit: int, window_seconds: int,
+    ) -> None:
+        candidate = request.headers.get("x-real-ip")
+        if not candidate and request.client is not None:
+            candidate = request.client.host
+        try:
+            client_ip = str(ipaddress.ip_address((candidate or "unknown").strip()))
+        except ValueError:
+            client_ip = "unknown"
+        allowed, retry_after = await app.state.dashboard_rate_limiter.consume(
+            f"{scope}:{client_ip}", limit=limit, window_seconds=window_seconds,
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many requests. Please try again shortly.",
+                headers={"Retry-After": str(retry_after)},
+            )
 
     async def check_dashboard_permission(
         session: Any, guild_id: int, user_id: int, is_owner: bool, permission: str,
@@ -242,7 +264,8 @@ def create_app(
         return {"status": "ready", "database": "connected"}
 
     @app.get("/auth/discord/login", tags=["authentication"])
-    async def discord_login() -> RedirectResponse:
+    async def discord_login(request: Request) -> RedirectResponse:
+        await enforce_dashboard_rate_limit(request, "oauth-login", limit=10, window_seconds=60)
         client_id, _, redirect_uri, secret, secure = auth_config()
         verifier = secrets.token_urlsafe(48)
         nonce = secrets.token_urlsafe(32)
@@ -269,6 +292,7 @@ def create_app(
 
     @app.get("/auth/discord/callback", tags=["authentication"])
     async def discord_callback(request: Request, code: str, state: str) -> RedirectResponse:
+        await enforce_dashboard_rate_limit(request, "oauth-callback", limit=20, window_seconds=60)
         client_id, client_secret, redirect_uri, secret, secure = auth_config()
         state_cookie = request.cookies.get(STATE_COOKIE, "")
         if not state_cookie or not hmac.compare_digest(state_cookie, state):
