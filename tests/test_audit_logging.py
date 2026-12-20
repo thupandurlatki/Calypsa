@@ -848,3 +848,86 @@ async def test_notification_statistics_include_reliability_signals_and_attempt_o
             assert "elevated_failure_rate" not in stats["alerts"]
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_reliability_alert_configuration_is_audited_and_validated():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            settings = await AuditLogService(session).configure_reliability_alerts(
+                501, 9001, True, 1200
+            )
+            assert settings.reliability_alerts_enabled is True
+            assert settings.reliability_alert_cooldown_seconds == 1200
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 501,
+                AuditLogEntry.event_type == "audit_reliability_alerts_configured",
+            ))
+            assert event is not None
+            assert event.actor_id == 9001
+            assert event.details == {"enabled": True, "cooldown_seconds": 1200}
+            with pytest.raises(ValueError):
+                await AuditLogService(session).configure_reliability_alerts(
+                    501, 9001, True, 59
+                )
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_alert_claim_deduplicates_and_records_delivery_state():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                session.add(GuildAuditSettings(
+                    guild_id=502, enabled=True, log_channel_id=456,
+                    reliability_alerts_enabled=True,
+                    reliability_alert_cooldown_seconds=900,
+                ))
+                event = AuditLogEntry(guild_id=502, event_type="alert_test", details={})
+                session.add(event)
+                await session.flush()
+                session.add(AuditNotificationOutbox(
+                    audit_log_entry_id=event.id, guild_id=502, channel_id=456,
+                    payload={}, status="failed", attempts=1,
+                    last_failure_category="forbidden",
+                ))
+        async with sessions() as session:
+            alert = await AuditLogService(session).claim_reliability_alert(502)
+            assert alert is not None
+            assert alert["channel_id"] == 456
+            assert "terminal_failures" in alert["alerts"]
+        async with sessions() as session:
+            assert await AuditLogService(session).claim_reliability_alert(502) is None
+        async with sessions() as session:
+            await AuditLogService(session).finish_reliability_alert(502, delivered=False)
+        async with sessions() as session:
+            retry = await AuditLogService(session).claim_reliability_alert(502)
+            assert retry is not None
+        async with sessions() as session:
+            await AuditLogService(session).finish_reliability_alert(502, delivered=True)
+        async with sessions() as session:
+            assert await AuditLogService(session).claim_reliability_alert(502) is None
+            settings = await session.get(GuildAuditSettings, 502)
+            assert settings.reliability_alert_status == "sent"
+            assert settings.reliability_alert_sent_at is not None
+    finally:
+        await engine.dispose()
