@@ -241,3 +241,21 @@ async def test_audit_dispatcher_records_queue_wait_and_delivery_duration():
     assert delivery_count == 1
     assert isinstance(delivery_avg, float) and delivery_avg >= 0
     assert isinstance(delivery_max, float) and delivery_max >= delivery_avg
+
+
+
+def test_audit_dispatcher_tracks_queue_capacity_and_high_water_mark():
+    dispatcher = AuditNotificationDispatcher(max_queue_size=2, min_interval=0)
+    channel = FakeAuditChannel()
+
+    assert dispatcher.capacity == 2
+    assert dispatcher.peak_pending == 0
+    assert dispatcher.enqueued == 0
+    assert dispatcher.enqueue(channel, discord.Embed(title="First"))
+    assert dispatcher.enqueue(channel, discord.Embed(title="Second"))
+    assert not dispatcher.enqueue(channel, discord.Embed(title="Overflow"))
+
+    assert dispatcher.pending == 2
+    assert dispatcher.peak_pending == 2
+    assert dispatcher.enqueued == 2
+    assert dispatcher.dropped == 1
