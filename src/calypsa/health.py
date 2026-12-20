@@ -79,12 +79,34 @@ async def monitor_event_loop_lag(bot: Any, interval_seconds: float = 5.0) -> Non
             deadline = now + interval
 
 
+
+def record_command_latency(bot: Any, duration_ms: float) -> None:
+    """Record one completed prefix or slash command duration, bounded in memory."""
+    samples = getattr(bot, "command_latency_samples", None)
+    if samples is None:
+        samples = deque(maxlen=500)
+        bot.command_latency_samples = samples
+    samples.append((time.monotonic(), max(0.0, float(duration_ms))))
+
+
+def command_latency_metrics(bot: Any) -> tuple[int, float | str, float | str]:
+    """Return rolling 60-second command count, average and maximum duration."""
+    now = time.monotonic()
+    samples = getattr(bot, "command_latency_samples", ())
+    recent = [duration for timestamp, duration in samples if now - timestamp <= 60.0]
+    if not recent:
+        return 0, "n/a", "n/a"
+    return len(recent), round(sum(recent) / len(recent), 2), round(max(recent), 2)
+
+
 async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     """Collect bounded, non-sensitive runtime diagnostics without exposing exceptions."""
     started_at = float(getattr(bot, "started_at", 0.0))
     uptime_seconds = max(0, int(time.monotonic() - started_at)) if started_at else 0
     latency_ms = round(float(getattr(bot, "latency", 0.0)) * 1000)
     guild_count = len(getattr(bot, "guilds", ()))
+
+    command_count, command_avg_ms, command_max_ms = command_latency_metrics(bot)
 
     database = getattr(bot, "database", None)
     database_latency_ms: int | str = "n/a"
@@ -125,6 +147,9 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
 
     return {
         "latency_ms": latency_ms,
+        "command_count_60s": command_count,
+        "command_avg_ms_60s": command_avg_ms,
+        "command_max_ms_60s": command_max_ms,
         "process_memory_mb": process_memory_rss_mb(),
         "process_cpu_seconds": process_cpu_time_seconds(),
         "open_file_descriptors": process_open_fd_count(),
@@ -169,6 +194,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
     state = "Operational" if healthy else "Degraded"
     details = (
         f"Gateway latency: {snapshot['latency_ms']} ms\n"
+        f"Commands (60s): {snapshot.get('command_count_60s', 0)} · avg/max {snapshot.get('command_avg_ms_60s', 'n/a')} / {snapshot.get('command_max_ms_60s', 'n/a')} ms\n"
         f"Process memory: {snapshot.get('process_memory_mb', 'n/a')} MiB\n"
         f"Process CPU time: {snapshot.get('process_cpu_seconds', 'n/a')} s\n"
         f"Open file descriptors: {snapshot.get('open_file_descriptors', 'n/a')}\n"
