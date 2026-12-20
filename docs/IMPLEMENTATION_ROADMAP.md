@@ -1201,7 +1201,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 119): Copy redacted audit details
 
-- [ ] Add a copy-to-clipboard action for the already-redacted event detail payload.
-- [ ] Provide short-lived success feedback and a safe failure message.
-- [ ] Never copy raw database details or bypass the server-side redaction path.
-- [ ] Add frontend regression coverage for clipboard content and success feedback.
+- [x] Add a copy-to-clipboard action for the already-redacted event detail payload.
+- [x] Provide short-lived success feedback and a safe failure message.
+- [x] Never copy raw database details or bypass the server-side redaction path.
+- [x] Add frontend regression coverage for clipboard content and success feedback.
