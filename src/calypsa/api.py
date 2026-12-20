@@ -151,6 +151,8 @@ def create_app(
     session_store_factory: Any = DashboardSessionStore,
     rbac_checker: Any = None,
     rate_limiter: DashboardRateLimiter | None = None,
+    discord_bot_token: str | None = None,
+    discord_api_base_url: str = "https://discord.com/api/v10",
 ) -> FastAPI:
     """Create an API application with isolated database and auth lifecycles."""
     @asynccontextmanager
@@ -198,6 +200,32 @@ def create_app(
     app.state.dashboard_rate_limiter = (
         rate_limiter if rate_limiter is not None else DashboardRateLimiter()
     )
+
+    async def verify_guild_member(guild_id: int, user_id: int) -> None:
+        bot_token = app.state.discord_bot_token
+        if not bot_token:
+            raise HTTPException(status_code=503, detail="Discord member verification is not configured.")
+        try:
+            async with httpx.AsyncClient(timeout=10, transport=oauth_transport) as client:
+                response = await client.get(
+                    f"{app.state.discord_api_base_url}/guilds/{guild_id}/members/{user_id}",
+                    headers={"Authorization": f"Bot {bot_token}"},
+                )
+        except httpx.HTTPError:
+            log.exception("Discord member verification request failed.")
+            raise HTTPException(status_code=503, detail="Discord member verification is temporarily unavailable.") from None
+        if response.status_code == 404:
+            raise HTTPException(status_code=404, detail="The target user is not a member of this server.")
+        if response.status_code == 429:
+            retry_after = response.headers.get("Retry-After", "5")
+            raise HTTPException(
+                status_code=503,
+                detail="Discord member verification is rate limited.",
+                headers={"Retry-After": retry_after},
+            )
+        if response.status_code in {401, 403} or response.is_error:
+            log.error("Discord member verification returned HTTP %s.", response.status_code)
+            raise HTTPException(status_code=503, detail="Discord member verification is unavailable.")
 
     async def enforce_dashboard_rate_limit(
         request: Request, scope: str, *, limit: int, window_seconds: int,
@@ -619,6 +647,9 @@ def create_app(
                         permissions_by_role.setdefault(permission_row.role_id, []).append(permission_row.permission)
                     for assignment in assignment_rows:
                         counts_by_role[assignment.role_id] = counts_by_role.get(assignment.role_id, 0) + 1
+                    members_by_role: dict[int, list[str]] = {}
+                    for assignment in assignment_rows:
+                        members_by_role.setdefault(assignment.role_id, []).append(str(assignment.user_id))
                     roles = [{
                         "id": role.id,
                         "name": role.name,
@@ -626,6 +657,7 @@ def create_app(
                         "is_system": role.is_system,
                         "permissions": sorted(permissions_by_role.get(role.id, [])),
                         "member_count": counts_by_role.get(role.id, 0),
+                        "members": sorted(members_by_role.get(role.id, [])),
                     } for role in managed_roles]
                 audit = None
                 if can_view_audit:
@@ -724,6 +756,87 @@ def create_app(
             "can_manage_automod": can_manage_automod,
             "can_manage_rbac": can_manage_rbac,
         }
+
+    @app.post(
+        "/api/v1/guilds/{guild_id}/rbac/roles/{role_id}/members/{user_id}",
+        status_code=204, tags=["dashboard"],
+    )
+    async def assign_dashboard_role_member(
+        guild_id: int, role_id: int, user_id: int, request: Request,
+    ) -> Response:
+        if role_id <= 0 or user_id <= 0:
+            raise HTTPException(status_code=404, detail="Role or member not found.")
+        workspace = await guild_workspace(guild_id, request)
+        if workspace.get("can_manage_rbac") is not True:
+            raise HTTPException(status_code=403, detail="Missing the rbac.manage permission in Calypsa.")
+        await verify_guild_member(guild_id, user_id)
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        identity = await store.get_identity(session_id)
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        guild = workspace["guild"]
+        actor = Subject(
+            guild_id=guild_id, user_id=int(identity.user_id),
+            is_guild_owner=isinstance(guild, dict) and guild.get("is_owner") is True,
+        )
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                await RBACService(session).assign_role(guild_id, user_id, role_id, actor)
+                await session.commit()
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except SQLAlchemyError:
+            log.exception("Dashboard RBAC member assignment failed.")
+            raise HTTPException(status_code=503, detail="The member role could not be assigned.") from None
+        return Response(status_code=204)
+
+    @app.delete(
+        "/api/v1/guilds/{guild_id}/rbac/roles/{role_id}/members/{user_id}",
+        status_code=204, tags=["dashboard"],
+    )
+    async def revoke_dashboard_role_member(
+        guild_id: int, role_id: int, user_id: int, request: Request,
+    ) -> Response:
+        if role_id <= 0 or user_id <= 0:
+            raise HTTPException(status_code=404, detail="Role or member not found.")
+        workspace = await guild_workspace(guild_id, request)
+        if workspace.get("can_manage_rbac") is not True:
+            raise HTTPException(status_code=403, detail="Missing the rbac.manage permission in Calypsa.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        identity = await store.get_identity(session_id)
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        guild = workspace["guild"]
+        actor = Subject(
+            guild_id=guild_id, user_id=int(identity.user_id),
+            is_guild_owner=isinstance(guild, dict) and guild.get("is_owner") is True,
+        )
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                await RBACService(session).revoke_role(guild_id, user_id, role_id, actor)
+                await session.commit()
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except SQLAlchemyError:
+            log.exception("Dashboard RBAC member revocation failed.")
+            raise HTTPException(status_code=503, detail="The member role could not be revoked.") from None
+        return Response(status_code=204)
 
     @app.post("/api/v1/guilds/{guild_id}/rbac/roles", status_code=201, tags=["dashboard"])
     async def create_dashboard_role(
