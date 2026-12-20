@@ -344,6 +344,12 @@ describe("Calypsa dashboard", () => {
         events: [
           { id: 92, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" }
         ],
+        next_cursor: 91
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        events: [
+          { id: 90, event_type: "member_banned", actor_id: "123", target_id: "457", details: {}, created_at: "2026-12-20T11:00:00Z" }
+        ],
         next_cursor: null
       }));
     vi.stubGlobal("fetch", fetchMock);
@@ -355,6 +361,11 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByText("member banned")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/audit?limit=10&event_type=member_banned&actor_id=123", {
+      credentials: "same-origin"
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Actor 123 · Target 457")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/audit?limit=10&before_id=91&event_type=member_banned&actor_id=123", {
       credentials: "same-origin"
     });
   });
