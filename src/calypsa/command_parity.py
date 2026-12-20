@@ -78,7 +78,7 @@ async def role_permission_slash(
     interaction: discord.Interaction,
     role_id: app_commands.Range[int, 1, 2147483647],
     permission: str,
-    enabled: app_commands.Choice[str],
+    enabled: str,
 ):
     ctx = await _context(interaction)
     if ctx is None:
@@ -90,7 +90,7 @@ async def role_permission_slash(
             if not (await RBACService(session).check(subject, "rbac.manage")).allowed:
                 await interaction.response.send_message("Missing Calypsa permission: rbac.manage.", ephemeral=True)
                 return
-            grant = enabled.value == "true"
+            grant = enabled == "true"
             await RBACService(session).set_role_permission(role_id, permission, grant, subject)
             await session.commit()
         await interaction.response.send_message(
