@@ -35,6 +35,7 @@ export default function App() {
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
+  const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState("");
   const [overviewLoading, setOverviewLoading] = useState(false);
@@ -89,6 +90,7 @@ export default function App() {
       const overview = (await response.json()) as DashboardGuildOverview;
       setSelectedOverview(overview);
       setAuditEvents([]);
+      setAuditCursor(null);
       setAuditError("");
       if (overview.can_view_audit) {
         setAuditLoading(true);
@@ -98,8 +100,12 @@ export default function App() {
             { credentials: "same-origin" }
           );
           if (!auditResponse.ok) throw new Error("Audit history is temporarily unavailable.");
-          const auditPayload = (await auditResponse.json()) as { events?: DashboardAuditEvent[] };
+          const auditPayload = (await auditResponse.json()) as {
+            events?: DashboardAuditEvent[];
+            next_cursor?: number | null;
+          };
           setAuditEvents(Array.isArray(auditPayload.events) ? auditPayload.events : []);
+          setAuditCursor(typeof auditPayload.next_cursor === "number" ? auditPayload.next_cursor : null);
         } catch (reason) {
           setAuditError(reason instanceof Error ? reason.message : "Audit history is temporarily unavailable.");
         } finally {
@@ -110,6 +116,32 @@ export default function App() {
       setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
     } finally {
       setOverviewLoading(false);
+    }
+  }
+
+  async function loadMoreAuditEvents() {
+    if (!selectedGuildId || auditCursor === null || auditLoading) return;
+    setAuditLoading(true);
+    setAuditError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit?limit=10&before_id=${auditCursor}`,
+        { credentials: "same-origin" }
+      );
+      if (!response.ok) throw new Error("More audit history is temporarily unavailable.");
+      const payload = (await response.json()) as {
+        events?: DashboardAuditEvent[];
+        next_cursor?: number | null;
+      };
+      setAuditEvents((current) => [
+        ...current,
+        ...(Array.isArray(payload.events) ? payload.events : [])
+      ]);
+      setAuditCursor(typeof payload.next_cursor === "number" ? payload.next_cursor : null);
+    } catch (reason) {
+      setAuditError(reason instanceof Error ? reason.message : "More audit history is temporarily unavailable.");
+    } finally {
+      setAuditLoading(false);
     }
   }
 
@@ -155,6 +187,7 @@ export default function App() {
       setSelectedGuildId(null);
       setSelectedOverview(null);
       setAuditEvents([]);
+      setAuditCursor(null);
       setAuditError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
@@ -287,6 +320,15 @@ export default function App() {
                       </ul>
                     ) : (
                       <p className="empty-state">No audit events are available for this server.</p>
+                    )}
+                    {auditCursor !== null && (
+                      <button
+                        className="secondary-button load-more-button"
+                        onClick={() => void loadMoreAuditEvents()}
+                        disabled={auditLoading}
+                      >
+                        {auditLoading ? "Loading…" : "Load more"}
+                      </button>
                     )}
                   </section>
                   </>
