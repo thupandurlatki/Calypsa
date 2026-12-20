@@ -103,6 +103,8 @@ async def test_audit_dispatcher_retries_transient_server_errors() -> None:
     assert [embed.title for embed in channel.sent] == ["Recovered"]
     assert dispatcher.delivered == 1
     assert dispatcher.failed == 0
+    assert dispatcher.retry_attempts == 1
+    assert dispatcher.retry_exhausted == 0
 
 
 @pytest.mark.asyncio
@@ -133,3 +135,34 @@ async def test_audit_dispatcher_does_not_retry_client_errors() -> None:
     assert channel.attempts == 1
     assert dispatcher.failed == 1
     assert dispatcher.pending == 0
+
+
+
+@pytest.mark.asyncio
+async def test_audit_dispatcher_counts_exhausted_transient_retries() -> None:
+    class UnavailableChannel(FakeAuditChannel):
+        def __init__(self) -> None:
+            super().__init__()
+            self.attempts = 0
+
+        async def send(self, *, embed: discord.Embed, allowed_mentions: discord.AllowedMentions) -> None:
+            self.attempts += 1
+            error = discord.HTTPException.__new__(discord.HTTPException)
+            error.status = 503
+            raise error
+
+    dispatcher = AuditNotificationDispatcher(max_queue_size=1, min_interval=0)
+    dispatcher.retry_base_seconds = 0
+    channel = UnavailableChannel()
+    assert dispatcher.enqueue(channel, discord.Embed(title="Unavailable"))
+    task = asyncio.create_task(dispatcher.run())
+    try:
+        await dispatcher.drain(timeout=1)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert channel.attempts == 3
+    assert dispatcher.failed == 1
+    assert dispatcher.retry_attempts == 2
+    assert dispatcher.retry_exhausted == 1
