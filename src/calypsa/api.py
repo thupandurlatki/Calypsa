@@ -16,7 +16,7 @@ from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -53,8 +53,17 @@ class SecuritySettingsUpdate(BaseModel):
     anti_nuke_enabled: StrictBool
     nuke_action_threshold: StrictInt = Field(ge=2, le=20)
     nuke_window_seconds: StrictInt = Field(ge=5, le=120)
-    honeypot_channel_id: StrictInt | None = Field(default=None, ge=1, le=9_223_372_036_854_775_807)
-    alert_channel_id: StrictInt | None = Field(default=None, ge=1, le=9_223_372_036_854_775_807)
+    honeypot_channel_id: StrictStr | None = None
+    alert_channel_id: StrictStr | None = None
+
+    @field_validator("honeypot_channel_id", "alert_channel_id")
+    @classmethod
+    def validate_channel_snowflake(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not value.isdigit() or not 1 <= int(value) <= 9_223_372_036_854_775_807:
+            raise ValueError("Channel IDs must be positive Discord snowflake strings.")
+        return value
 
 
 _SENSITIVE_AUDIT_KEY_FRAGMENTS = (
@@ -556,7 +565,11 @@ def create_app(
         db = getattr(app.state, "database", None)
         if db is None:
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
-        values = payload.model_dump()
+        response_values = payload.model_dump()
+        values = {
+            key: int(value) if key in {"honeypot_channel_id", "alert_channel_id"} and value is not None else value
+            for key, value in response_values.items()
+        }
         try:
             async with db.session() as session:
                 settings = await session.get(GuildSecuritySettings, guild_id)
@@ -595,7 +608,7 @@ def create_app(
             raise HTTPException(status_code=503, detail="Dashboard security settings could not be saved.") from None
         return {
             "guild_id": str(guild_id),
-            "settings": values,
+            "settings": response_values,
             "changed": bool(changes),
         }
 
