@@ -381,6 +381,9 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_queue_retry_exhausted', 'n/a')} retry-exhausted · "
         f"{snapshot.get('audit_queue_in_flight', 'n/a')} in-flight "
         f"({snapshot.get('audit_queue_in_flight_age_seconds', 'n/a')}s) · "
+        f"shutdown timeouts {snapshot.get('audit_shutdown_drain_timeouts', 'n/a')} "
+        f"(abandoned {snapshot.get('audit_shutdown_abandoned_pending', 'n/a')}, "
+        f"interrupted {snapshot.get('audit_shutdown_interrupted_in_flight', 'n/a')}) · "
         f"oldest {snapshot.get('audit_queue_oldest_age_seconds', 'n/a')}s · "
         f"worker {snapshot.get('audit_worker', 'n/a')}"
     )
