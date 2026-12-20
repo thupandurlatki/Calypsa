@@ -482,6 +482,7 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
 
 @pytest.mark.asyncio
 async def test_dashboard_guilds_refreshes_expired_access_token_and_rotates_credentials():
+    from datetime import UTC, datetime, timedelta
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
