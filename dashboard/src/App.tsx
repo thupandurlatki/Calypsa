@@ -643,12 +643,18 @@ export default function App() {
   const auditExportParams = new URLSearchParams();
   const exportActor = normalizeAuditSnowflake(auditActorId);
   const exportTarget = normalizeAuditSnowflake(auditTargetId);
-  const auditExportValid = exportActor !== null && exportTarget !== null;
+  const exportFrom = auditFrom ? new Date(auditFrom) : null;
+  const exportTo = auditTo ? new Date(auditTo) : null;
+  const auditExportTimeValid =
+    (!exportFrom || !Number.isNaN(exportFrom.getTime())) &&
+    (!exportTo || !Number.isNaN(exportTo.getTime())) &&
+    !(exportFrom && exportTo && exportFrom > exportTo);
+  const auditExportValid = exportActor !== null && exportTarget !== null && auditExportTimeValid;
   if (auditEventType.trim()) auditExportParams.set("event_type", auditEventType.trim());
   if (exportActor) auditExportParams.set("actor_id", exportActor);
   if (exportTarget) auditExportParams.set("target_id", exportTarget);
-  if (auditFrom) auditExportParams.set("from", new Date(auditFrom).toISOString());
-  if (auditTo) auditExportParams.set("to", new Date(auditTo).toISOString());
+  if (auditExportValid && exportFrom) auditExportParams.set("from", exportFrom.toISOString());
+  if (auditExportValid && exportTo) auditExportParams.set("to", exportTo.toISOString());
   const auditExportHref = selectedGuildId && auditExportValid
     ? `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit/export?${auditExportParams.toString()}`
     : "#";
@@ -1035,7 +1041,7 @@ export default function App() {
                             onClick={() => void clearAuditFilters()}>Clear filters</button>
                           <button className="secondary-button" disabled={auditLoading}
                             onClick={() => void applyAuditFilters()}>Refresh audit history</button>
-                          <a className="secondary-button" href={auditExportHref} aria-disabled={!auditExportValid}
+                          <a className="secondary-button" href={auditExportHref} aria-disabled={!auditExportValid} tabIndex={auditExportValid ? 0 : -1}
                             onClick={(event) => { if (!auditExportValid) event.preventDefault(); }}>Export CSV</a>
                         </div>
                         {auditLoading ? (

@@ -497,3 +497,26 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByText("Actor 123 · Target 456")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Load more" })).toBeInTheDocument();
   });
+
+
+  it("disables audit CSV export for reversed date ranges without crashing", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText("Filter from date"), {
+      target: { value: "2026-12-21T12:00" }
+    });
+    fireEvent.change(screen.getByLabelText("Filter to date"), {
+      target: { value: "2026-12-20T12:00" }
+    });
+    const exportLink = screen.getByRole("link", { name: "Export CSV" });
+    expect(exportLink).toHaveAttribute("aria-disabled", "true");
+    expect(exportLink).toHaveAttribute("href", "#");
+    expect(exportLink).toHaveAttribute("tabindex", "-1");
+    fireEvent.click(exportLink);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });

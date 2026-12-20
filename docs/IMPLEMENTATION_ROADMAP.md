@@ -1213,3 +1213,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reset pagination to the refreshed page's cursor so older pages cannot be mixed with stale results.
 - [x] Keep the existing RBAC-protected API path and loading/error behavior.
 - [x] Add frontend regression coverage for filter-preserving refresh and cursor availability.
+
+
+## Phase 14 — Dashboard (Part 121): Audit export date-range safeguards
+
+- [x] Validate the audit export date range independently of the API filter submission path.
+- [x] Disable and remove keyboard focus from CSV export when dates are invalid or reversed.
+- [x] Avoid serializing invalid timestamps or calling `toISOString()` on invalid dates during render.
+- [x] Add frontend regression coverage for reversed-range export suppression without a render crash.
+- [x] Preserve existing audit RBAC, filtering, pagination, refresh and CSV endpoint behavior.
