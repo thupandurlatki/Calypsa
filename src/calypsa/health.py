@@ -334,6 +334,11 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_delivery_max_ms": audit_delivery_max_ms,
         "audit_queue_oldest_age_seconds": audit_queue_oldest_age,
         "audit_worker": audit_worker_state,
+        "audit_retention_worker": audit_retention_state,
+        "audit_retention_last_run": audit_retention_last_run,
+        "audit_retention_last_error": audit_retention_last_error,
+        "audit_retention_deleted_delivered": audit_retention_deleted_delivered,
+        "audit_retention_deleted_failed": audit_retention_deleted_failed,
         "audit_outbox_pending": audit_outbox_pending,
         "audit_outbox_processing": audit_outbox_processing,
         "audit_outbox_failed": audit_outbox_failed,
@@ -506,8 +511,12 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"worker {snapshot.get('audit_worker', 'n/a')} · durable outbox "
         f"{snapshot.get('audit_outbox_pending', 'n/a')} pending / "
         f"{snapshot.get('audit_outbox_processing', 'n/a')} processing / "
-        f"{snapshot.get('audit_outbox_failed', 'n/a')} failed "
-        f"(oldest {snapshot.get('audit_outbox_oldest_age_seconds', 'n/a')}s)"
+        f"{snapshot.get('audit_outbox_failed', 'n/a')} failed · retention "
+        f"{snapshot.get('audit_retention_worker', 'n/a')} · pruned "
+        f"{snapshot.get('audit_retention_deleted_delivered', 'n/a')} delivered / "
+        f"{snapshot.get('audit_retention_deleted_failed', 'n/a')} failed · last run "
+        f"{snapshot.get('audit_retention_last_run', 'n/a')} · oldest "
+        f"{snapshot.get('audit_outbox_oldest_age_seconds', 'n/a')}s)"
     )
     return state, details
 
