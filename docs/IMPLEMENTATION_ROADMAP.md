@@ -254,3 +254,16 @@ Outcome semantics: success means the Discord command framework completed the inv
 - [x] Add tests for each degradation signal, healthy/legacy snapshots, sparse command errors, and unavailable optional metrics.
 
 Thresholds: gateway and database latency >1,000 ms; event-loop current/average lag >250 ms or 60-second peak >1,000 ms; any database pool overflow; command error rate >=20% after at least five observations. These are conservative status indicators, not paging alerts or automatic remediation.
+
+
+## Phase 14 — Operational Observability (Part 16): Health transition alerts
+
+- [x] Add opt-in owner-only Discord DM notifications using `HEALTH_ALERT_OWNER_ID`; unset by default.
+- [x] Reuse the shared health snapshot and warning thresholds from Part 15.
+- [x] Notify on a transition into Degraded and send an immediate recovery notification when health returns to Operational.
+- [x] Suppress duplicate degraded notifications with a 15-minute cooldown; failed DM delivery does not mark an alert as sent.
+- [x] Keep alerts process-local and read-only: no automatic moderation, lockdown, database writes or migrations.
+- [x] Start the monitor with the Discord ready lifecycle and cancel it cleanly during shutdown.
+- [x] Validate the optional recipient ID and cover state transitions, cooldown and configuration with tests.
+
+Automatic health DMs are disabled unless an administrator explicitly sets `HEALTH_ALERT_OWNER_ID` to the intended Discord user ID in the deployment environment. Discord DM privacy settings may prevent delivery; failures are logged and do not affect bot operation. Prefix/slash status continues to use the same health calculation and remains permission-gated by `logs.view`.
