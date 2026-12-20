@@ -340,6 +340,37 @@ describe("Calypsa dashboard", () => {
     expect(screen.queryByRole("heading", { name: "Managed Server" })).not.toBeInTheDocument();
   });
 
+  it("returns to sign-in when refreshing detects an expired dashboard session", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh servers" }));
+
+    expect(await screen.findByText("Connect your Discord account")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /managed server/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("preserves the current server list when a refresh request fails", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse({ message: "unavailable" }, 503));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    const serverButton = await screen.findByRole("button", { name: /managed server/i });
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh servers" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your server list is temporarily unavailable.");
+    expect(serverButton).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh servers" })).toBeEnabled();
+  });
+
   it("shows an empty state when the user has no manageable servers", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))

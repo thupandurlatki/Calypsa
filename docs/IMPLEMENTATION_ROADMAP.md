@@ -1662,3 +1662,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a one-click copy action using the browser clipboard API.
 - [x] Announce successful copying and report clipboard failures through the dashboard alert.
 - [x] Add regression coverage for the displayed ID, clipboard payload and completion announcement.
+
+ 
+## Phase 14 — Dashboard (Part 180): Cover refresh session and error recovery
+
+- [x] Verify a refresh that receives HTTP 401 clears authenticated server state and returns to sign-in.
+- [x] Verify a failed server-list refresh preserves the previously loaded server cards.
+- [x] Verify refresh controls recover from errors and remain available for another attempt.
