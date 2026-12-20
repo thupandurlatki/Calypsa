@@ -1256,7 +1256,7 @@ export default function App() {
                           </select></label>
                           <label><span>Status</span><select aria-label="Filter AutoMod rules by status" value={automodRuleStatusFilter}
                             onChange={event => setAutomodRuleStatusFilter(event.target.value as "all" | "enabled" | "disabled")}>
-                            <option value="all">All statuses</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option>
+                            <option value="all">All statuses</option><option value="enabled">Enabled only</option><option value="disabled">Disabled only</option>
                           </select></label>
                         </div>
                         {filteredAutoModRules.length ? <ul className="automod-rule-list" aria-label="Configured AutoMod rules">
