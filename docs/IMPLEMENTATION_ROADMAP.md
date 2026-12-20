@@ -943,3 +943,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Display only servers where the user has owner, Manage Server or Administrator access.
 - [ ] Add responsive server cards, selection state and a clear empty state.
 - [ ] Cover authenticated selection, sign-out and empty server-list behavior in frontend tests.
+
+
+## Phase 14 — Dashboard (Part 88): Guild overview and access revalidation
+
+- [ ] Add a guild overview endpoint that revalidates current Manage Server/Administrator access against Discord before returning data.
+- [ ] Return only safe server metadata and the existing Calypsa guild-configuration state.
+- [ ] Hide guilds the user cannot manage with a non-enumerating not-found response.
+- [ ] Handle unavailable database state without exposing internal details.
+- [ ] Add regression coverage for authorized, unauthorized and configured guild states.
