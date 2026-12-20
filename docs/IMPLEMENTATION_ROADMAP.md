@@ -1359,3 +1359,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Give the audit filter form an explicit accessible name describing its purpose.
 - [x] Preserve its existing relationship with the audit event list and all filter actions.
 - [x] Add frontend regression coverage for the form accessible name.
+
+
+## Phase 14 — Dashboard (Part 140): Named audit event list
+
+- [x] Give the audit event list a descriptive accessible name so it can be distinguished from other lists by assistive technology.
+- [x] Preserve its stable ID, live announcements and pagination relationship.
+- [x] Add frontend regression coverage for the named list.
