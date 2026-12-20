@@ -874,3 +874,12 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [x] Prune old authorization rows when a new request is created, scoped to the current guild.
 - [x] Preserve recent expired requests and every other guild's records; active requests are never eligible for pruning.
 - [x] Add deterministic regression coverage for consumed, expired and cross-guild records.
+
+
+### Phase 12 — Backup & Recovery (Part 7 / Part 75): Interrupted recovery reconciliation
+
+- [ ] Show snapshots stuck in the recovering state in the recovery list.
+- [ ] Add prefix/slash reconciliation commands to mark a recreated resource recovered by its existing ID, or release a snapshot for a new request.
+- [ ] Require explicit RELEASE-snapshot confirmation before releasing; refuse release when the original ID or a same-name/same-type resource exists.
+- [ ] Require the replacement resource to exist and match the saved channel/role type and name before marking recovered.
+- [ ] Audit every reconciliation and verify prefix/slash parity, RBAC, tests, CI and Railway deployment.
