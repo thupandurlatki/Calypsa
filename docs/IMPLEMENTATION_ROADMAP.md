@@ -163,7 +163,7 @@ Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots
 - [x] Per-table counts for rows that could be added, unchanged rows, and conflicting existing records.
 - [x] Preview is guild-scoped and performs no writes; conflicting existing records are never overwritten.
 - [x] One-time, expiring, actor-bound restore confirmation and audited additive restore (completed in Parts 3–5).
-- [ ] Anti-nuke recovery workflow and supported Discord structure recovery (separate future scope).
+- [x] Supported deleted-channel/role snapshots and manual, actor-bound, confirmation-gated structure recovery (Parts 72–78); automatic anti-nuke remediation remains intentionally alert-only.
 
 
 ### Phase 12 — Backup & Recovery (Part 3)
@@ -180,7 +180,7 @@ Migration `0015_guild_backups` adds immutable, per-guild configuration snapshots
 - [x] Bound backup payload size and per-guild retention; clean expired restore authorizations in bounded batches.
 - [x] Verify unit tests on Python 3.11, 3.12 and 3.13, plus PostgreSQL restore integration tests in CI.
 
-Phase 12 additive configuration restore is implemented. Anti-nuke recovery and supported Discord structure recovery remain separate future work.
+Phase 12 additive configuration restore and opt-in deleted-channel/role structure recovery are implemented. Automatic anti-nuke remediation remains intentionally manual and alert-only.
 
 
 ## Phase 13 — Automation (Part 1)
@@ -807,7 +807,7 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Skip unsupported channel types, managed roles and the @everyone role rather than creating incomplete recovery data.
 - [x] Add bounded snapshot listing service and SQLite regression coverage for supported types, privacy boundaries and audit links.
 
-Anti-nuke recovery remains manual and alert-only until the separate preview/confirmation restore workflow is implemented.
+Automatic anti-nuke response remains manual and alert-only; structure recovery is separately opt-in and confirmation-gated (Parts 73–77).
 
 
 ### Phase 12 — Backup & Recovery (Part 5 / Part 73): Recovery preview and authorization requests
@@ -839,17 +839,6 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [x] Preserve one-time consumption, cancellation, failed-attempt retry, audit events, prefix/slash parity and RBAC; no schema or command changes.
 
 
-### Phase 12 — Backup & Recovery (Part 6 / Part 74): Confirmed structure restoration
-
-- [ ] Add prefix and slash confirmation commands that consume the actor-bound one-time token and revalidate the snapshot checksum/fingerprint.
-- [ ] Recreate supported text, voice, category and unmanaged role structures without deleting or overwriting existing resources.
-- [ ] Restore only saved role-level permission overwrites; warn about omitted member overwrites, channel topics, missing roles and categories.
-- [ ] Require Manage Channels/Manage Roles, bot permissions, role hierarchy and owner-only Administrator-role restoration.
-- [ ] Fence concurrent attempts with a persisted recovering state; audit authorization consumption, success and failure.
-- [ ] On Discord API failure, release the snapshot for a fresh authorization; if finalization fails after creation, leave it recovering to prevent duplicate restoration.
-- [ ] Verify prefix/slash parity, command help, RBAC, audit trail, migration, tests, CI and Railway deployment.
-
-
 ### Phase 12 — Backup & Recovery (Part 8 / Part 76): Per-guild structure snapshot retention
 
 - [x] Bound stored structure snapshots to the newest 500 eligible records per guild.
@@ -874,15 +863,6 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [x] Prune old authorization rows when a new request is created, scoped to the current guild.
 - [x] Preserve recent expired requests and every other guild's records; active requests are never eligible for pruning.
 - [x] Add deterministic regression coverage for consumed, expired and cross-guild records.
-
-
-### Phase 12 — Backup & Recovery (Part 7 / Part 75): Interrupted recovery reconciliation
-
-- [ ] Show snapshots stuck in the recovering state in the recovery list.
-- [ ] Add prefix/slash reconciliation commands to mark a recreated resource recovered by its existing ID, or release a snapshot for a new request.
-- [ ] Require explicit RELEASE-snapshot confirmation before releasing; refuse release when the original ID or a same-name/same-type resource exists.
-- [ ] Require the replacement resource to exist and match the saved channel/role type and name before marking recovered.
-- [ ] Audit every reconciliation and verify prefix/slash parity, RBAC, tests, CI and Railway deployment.
 
 
 ## Phase 14 — Dashboard (Part 79): FastAPI health API foundation
