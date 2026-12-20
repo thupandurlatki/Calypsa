@@ -11,7 +11,7 @@ import discord
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox, GuildAuditSettings
+from calypsa.models import AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox, GuildAuditSettings, ModerationCase
 
 log = logging.getLogger(__name__)
 
@@ -776,6 +776,27 @@ class AuditLogService:
         result = await self.session.scalars(
             select(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id)
             .order_by(AuditLogEntry.created_at.desc(), AuditLogEntry.id.desc()).limit(limit)
+        )
+        return list(result.all())
+
+    async def recent_for_case(
+        self, guild_id: int, case_number: int, limit: int = 15,
+    ) -> list[AuditLogEntry]:
+        """Return only audit events relationally linked to one guild-scoped case."""
+        if case_number < 1:
+            raise ValueError("Moderation case number must be positive.")
+        if not 1 <= limit <= 25:
+            raise ValueError("Case audit history limit must be between 1 and 25.")
+        result = await self.session.scalars(
+            select(AuditLogEntry)
+            .join(ModerationCase, AuditLogEntry.moderation_case_id == ModerationCase.id)
+            .where(
+                AuditLogEntry.guild_id == guild_id,
+                ModerationCase.guild_id == guild_id,
+                ModerationCase.case_number == case_number,
+            )
+            .order_by(AuditLogEntry.created_at.desc(), AuditLogEntry.id.desc())
+            .limit(limit)
         )
         return list(result.all())
 
