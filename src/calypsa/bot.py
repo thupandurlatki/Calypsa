@@ -1868,7 +1868,8 @@ async def audit_status_command(interaction: discord.Interaction) -> None:
         "Audit history is stored in the database. "
         f"{destination}.\n"
         f"Automatic reliability alerts: **{'Enabled' if alert_enabled else 'Disabled'}** "
-        f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · reservation **{reservation_state}**"\n        f" · lease age **{reservation_age} / {reservation['lease_seconds']}s** · last sent **{last_sent}**.",
+        f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · reservation **{reservation_state}**"
+        f" · lease age **{reservation_age} / {reservation['lease_seconds']}s** · last sent **{last_sent}**.",
         ephemeral=True,
     )
 
