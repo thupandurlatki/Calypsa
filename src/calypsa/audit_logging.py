@@ -505,20 +505,20 @@ class AuditOutboxRetentionWorker:
         for guild_id in guild_ids:
             self._history_guild_cursor = int(guild_id)
             async with self.sessions() as session:
-                retention_days = await session.scalar(
-                    select(GuildAuditSettings.audit_history_retention_days).where(
-                        GuildAuditSettings.guild_id == guild_id
-                    )
-                )
-                days = self.history_default_retention_days if retention_days is None else int(retention_days)
-                if days <= 0:
-                    continue
-                cutoff = now - timedelta(days=days)
-                active_delivery = exists(select(AuditNotificationOutbox.id).where(
-                    AuditNotificationOutbox.audit_log_entry_id == AuditLogEntry.id,
-                    AuditNotificationOutbox.status.in_(("pending", "processing")),
-                ))
                 async with session.begin():
+                    retention_days = await session.scalar(
+                        select(GuildAuditSettings.audit_history_retention_days).where(
+                            GuildAuditSettings.guild_id == guild_id
+                        )
+                    )
+                    days = self.history_default_retention_days if retention_days is None else int(retention_days)
+                    if days <= 0:
+                        continue
+                    cutoff = now - timedelta(days=days)
+                    active_delivery = exists(select(AuditNotificationOutbox.id).where(
+                        AuditNotificationOutbox.audit_log_entry_id == AuditLogEntry.id,
+                        AuditNotificationOutbox.status.in_(("pending", "processing")),
+                    ))
                     ids = list((await session.scalars(
                         select(AuditLogEntry.id).where(
                             AuditLogEntry.guild_id == guild_id,
