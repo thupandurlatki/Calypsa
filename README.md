@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–9 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–10 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -525,3 +525,8 @@ shared health helper and `logs.view` permission.
 ### Phase 14 — Operational Observability (Part 9): event-loop lag
 
 The runtime status command now reports event-loop scheduling delay in milliseconds. A single named background sampler starts when the bot becomes ready, avoids catch-up bursts after long stalls, and is cancelled during shutdown. The metric is best-effort and reports `n/a` until the first sample is available. No database schema or additional dependency is required.
+
+
+### Phase 14 — Operational Observability (Part 10): Discord gateway reconnects
+
+The staff-only runtime status snapshot now includes process-local counters for Discord gateway disconnect events and successful session resumptions. These counters help distinguish transient gateway interruptions from sustained uptime, reset when the process restarts, and do not expose session tokens or connection details. Both `;status` and `/status` use the same health snapshot and retain the existing `logs.view` permission. No schema migration or additional dependency is required.
