@@ -14,8 +14,12 @@ def test_alembic_revision_ids_fit_version_column_and_down_revisions_resolve():
         for node in tree.body:
             if isinstance(node, ast.Assign):
                 for target in node.targets:
-                    if isinstance(target, ast.Name) and target.id in {"revision", "down_revision"}:
-                        values[target.id] = ast.literal_eval(node.value)
+                    if isinstance(target, ast.Name):
+                        try:
+                            values[target.id] = ast.literal_eval(node.value)
+                        except (ValueError, TypeError):
+                            if isinstance(node.value, ast.Name) and node.value.id in values:
+                                values[target.id] = values[node.value.id]
         revision = values.get("revision")
         down_revision = values.get("down_revision")
         assert isinstance(revision, str), f"{path.name} must define a string revision"
