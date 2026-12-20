@@ -1025,6 +1025,6 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 - [x] Add an isolated API Dockerfile without changing the existing Discord bot service's build path.
 - [x] Add a static frontend container with same-origin reverse proxying for OAuth, API and health routes.
-- [x] Add CI image builds for both containers.
+- [ ] Add CI image builds for both containers (awaiting the corrected Dockerfile-path workflow run).
 - [x] Document private API networking, required secrets, health checks and Discord OAuth callback setup.
 - [x] Keep the API private and avoid duplicate migration execution against the shared database.
