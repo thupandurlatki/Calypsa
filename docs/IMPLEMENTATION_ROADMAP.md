@@ -1373,3 +1373,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Ignore audit event IDs already present when appending a cursor page.
 - [x] De-duplicate repeated IDs within the incoming page while preserving the server order of new events.
 - [x] Add regression coverage for an overlapping page response without changing cursor handling.
+
+ 
+## Phase 14 — Dashboard (Part 142): Announced audit pagination loading
+
+- [x] Change the pagination button's accessible name while a cursor page is loading.
+- [x] Expose its in-flight state with `aria-busy` while retaining disabled-state protection.
+- [x] Add regression coverage for the loading announcement and completion transition.

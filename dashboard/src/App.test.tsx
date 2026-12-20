@@ -609,6 +609,25 @@ describe("Calypsa dashboard", () => {
   });
 
 
+  it("announces when another audit page is loading", async () => {
+    let resolvePage!: (response: Response) => void;
+    const pageResponse = new Promise<Response>((resolve) => { resolvePage = resolve; });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockReturnValueOnce(pageResponse);
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Load more audit events" }));
+    const loadingButton = await screen.findByRole("button", { name: "Loading more audit events" });
+    expect(loadingButton).toHaveAttribute("aria-busy", "true");
+    expect(loadingButton).toBeDisabled();
+    resolvePage(jsonResponse({ events: [], next_cursor: null }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Loading more audit events" })).not.toBeInTheDocument());
+  });
+
   it("applies audit filters when the filter form is submitted with Enter", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
