@@ -59,3 +59,6 @@ Deploy the API and static dashboard as two additional Railway services; keep the
   `https://<dashboard-domain>/auth/discord/callback` in the Discord application OAuth2 redirect settings and use the same value for `DASHBOARD_OAUTH_REDIRECT_URI`.
 
 The Nginx frontend proxies `/auth`, `/api` and `/health` to the private API, keeping OAuth cookies same-origin and HttpOnly.
+
+
+Both production containers run with reduced privileges: the API process uses a dedicated non-root UID, and the frontend uses the unprivileged Nginx image. The container-builds CI job builds both images on every push.
