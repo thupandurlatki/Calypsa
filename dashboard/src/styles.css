@@ -187,3 +187,23 @@ footer {
 @media (max-width: 600px) {
   .guild-heading { align-items: start; flex-direction: column; }
 }
+
+
+.guild-overview {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 14px;
+  align-items: center;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid rgba(146,136,244,.28);
+  border-radius: 13px;
+  background: rgba(117,104,232,.07);
+}
+.guild-overview h3 { margin: 6px 0 0; font-size: 15px; }
+.overview-status { display: grid; gap: 5px; }
+.overview-status span { color: #9299ad; font-size: 10px; }
+.overview-status strong { color: #d9d6ff; font-size: 11px; }
+@media (max-width: 700px) {
+  .guild-overview { grid-template-columns: 1fr; }
+}
