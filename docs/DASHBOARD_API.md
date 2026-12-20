@@ -37,6 +37,8 @@ Routes:
 - `GET /api/v1/guilds/{guild_id}/audit?limit=50&before_id=...` — returns guild-scoped audit events only to users with Calypsa's `logs.view` permission; `limit` is capped at 100 and `before_id` is an ID cursor. Sensitive detail keys are recursively redacted and nested payloads are bounded.
 - `GET /api/v1/guilds/{guild_id}/security` — reads anti-raid, anti-nuke and honeypot configuration for users with `security.manage`.
 - `PATCH /api/v1/guilds/{guild_id}/security` — validates strict booleans, bounded thresholds/windows and channel snowflakes sent as decimal strings; persists changes with actor attribution and suppresses audit events for no-op updates.
+- `GET /api/v1/guilds/{guild_id}/automod` — reads AutoMod configuration only when the user has the server-computed `automod.manage` permission.
+- `PATCH /api/v1/guilds/{guild_id}/automod` — validates strict switches and bounded spam/mention/emoji/attachment thresholds, then records field-level changes with actor attribution and suppresses no-op audit events.
 - `POST /auth/logout` — revokes the server-side session and clears the cookie.
 
 No general privileged guild-management routes or permissive CORS are enabled; the single availability setting endpoint is narrowly permission-gated and audited. Add bot-membership checks and per-guild Calypsa RBAC before exposing administrative data. Deploy the API as a separate Railway service with its own start command; do not replace the Discord bot service's process command.
