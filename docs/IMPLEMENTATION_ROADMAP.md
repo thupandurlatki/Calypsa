@@ -291,3 +291,14 @@ Trade-off: notification delivery is best-effort and process-local; persisted aud
 - [x] Add tests for queue metrics, backlog threshold and dropped-notification warnings.
 
 Queue counters are process-local diagnostics. A non-zero dropped counter remains visible for the lifetime of the process and keeps health Degraded, making loss visible rather than silently clearing it. Queue metrics do not expose message content, member data or channel identifiers.
+
+
+## Phase 14 — Operational Observability (Part 19): Audit worker liveness and queue age
+
+- [x] Report the oldest pending audit notification age in the shared health snapshot.
+- [x] Report audit notification worker lifecycle state (starting, running, stopped).
+- [x] Degrade health when the worker stops or queued notifications remain pending for at least 60 seconds.
+- [x] Preserve the same prefix/slash status output, existing logs.view permission gate, and notification delivery semantics.
+- [x] Add tests for queue-age warnings and stopped-worker detection.
+
+Queue age is process-local and measured with a monotonic clock. It is diagnostic only; it does not retry uncertain Discord sends or change the best-effort notification delivery policy.
