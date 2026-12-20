@@ -18,7 +18,7 @@ from calypsa.moderation import ModerationError, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
-from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
@@ -1179,7 +1179,8 @@ class PrefixCommands(commands.Cog):
             f"Usage: {ctx.clean_prefix}security recovery list [limit], "
             f"{ctx.clean_prefix}security recovery preview <snapshot_id>, "
             f"{ctx.clean_prefix}security recovery request <snapshot_id>, "
-            f"or {ctx.clean_prefix}security recovery confirm <token>.",
+            f"{ctx.clean_prefix}security recovery confirm <token>, "
+            f"or {ctx.clean_prefix}security recovery resolve <snapshot_id> <release|recovered> [new_id] [confirmation].",
             mention_author=False,
         )
 
@@ -1423,6 +1424,35 @@ class PrefixCommands(commands.Cog):
             f"(old ID {preview['structure_id']}). No changes have been made.\n{warning_text}",
             mention_author=False,
         )
+
+    @security_recovery_prefix.command(name="resolve")
+    async def security_recovery_resolve_prefix(
+        self, ctx: commands.Context, snapshot_id: int, resolution: str,
+        new_structure_id: int | None = None, confirmation: str | None = None,
+    ) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        try:
+            async with database.session() as session:
+                service = StructureRecoveryService(session)
+                snapshot = await service.get_recovering_snapshot(guild.id, snapshot_id)
+                resolved_id = validate_recovery_resolution(
+                    guild, snapshot, resolution=resolution,
+                    new_structure_id=new_structure_id, confirmation=confirmation,
+                )
+                result = await service.resolve_recovery_state(
+                    guild.id, snapshot_id, actor.id, resolution=resolution,
+                    new_structure_id=resolved_id,
+                )
+        except StructureRecoveryError as exc:
+            await ctx.reply(f"Recovery state resolution rejected: {exc}", mention_author=False)
+            return
+        if result.status == "recovered":
+            await ctx.reply(f"Snapshot #{snapshot_id} marked recovered using resource ID {resolved_id}.", mention_author=False)
+        else:
+            await ctx.reply(f"Snapshot #{snapshot_id} released for a new recovery request.", mention_author=False)
 
     @security_recovery_prefix.command(name="confirm")
     async def security_recovery_confirm_prefix(self, ctx: commands.Context, token: str) -> None:
