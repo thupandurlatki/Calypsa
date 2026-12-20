@@ -110,6 +110,8 @@ class FakeDatabase:
                 for role in self.roles:
                     if getattr(role, "id", None) is None:
                         role.id = max((getattr(existing, "id", 0) or 0 for existing in self.roles), default=0) + 1
+                    if getattr(role, "is_system", None) is None:
+                        role.is_system = False
 
             async def delete(_self, item: object) -> None:
                 for collection in (self.roles, self.role_permissions, self.assignments, self.audit_events):
