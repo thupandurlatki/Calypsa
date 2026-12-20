@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, StrictBool
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -42,6 +42,33 @@ DISCORD_GUILDS_URL = "https://discord.com/api/users/@me/guilds"
 
 class GuildSettingsUpdate(BaseModel):
     enabled: StrictBool
+
+
+_SENSITIVE_AUDIT_KEYS = frozenset({
+    "access_token", "refresh_token", "token", "token_hash", "secret",
+    "password", "authorization", "client_secret", "session_id",
+})
+
+
+def _safe_audit_details(value: Any) -> dict[str, object]:
+    def clean(item: Any, key: str = "") -> Any:
+        if key.lower() in _SENSITIVE_AUDIT_KEYS:
+            return "[REDACTED]"
+        if isinstance(item, dict):
+            return {
+                str(child_key)[:100]: clean(child_value, str(child_key))
+                for child_key, child_value in list(item.items())[:30]
+            }
+        if isinstance(item, list):
+            return [clean(child) for child in item[:20]]
+        if isinstance(item, str):
+            return item[:500]
+        if item is None or isinstance(item, (bool, int, float)):
+            return item
+        return str(item)[:500]
+
+    cleaned = clean(value if isinstance(value, dict) else {})
+    return cleaned if isinstance(cleaned, dict) else {}
 
 
 async def _dashboard_session_cleanup_loop(store: DashboardSessionStore) -> None:
@@ -461,6 +488,71 @@ def create_app(
                 "enabled": bool(settings.is_enabled) if settings is not None else None,
             },
             "can_manage_settings": can_manage_settings,
+        }
+
+    @app.get("/api/v1/guilds/{guild_id}/audit", tags=["dashboard"])
+    async def guild_audit_events(
+        guild_id: int,
+        request: Request,
+        limit: int = Query(default=50, ge=1, le=100),
+        before_id: int | None = Query(default=None, ge=1),
+    ) -> dict[str, object]:
+        if guild_id <= 0:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        available = await current_user_guilds(request)
+        guild = next((item for item in available["guilds"] if item["id"] == str(guild_id)), None)
+        if guild is None:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard audit identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard audit storage is unavailable.")
+        try:
+            async with db.session() as session:
+                subject = Subject(
+                    guild_id=guild_id,
+                    user_id=int(identity.user_id),
+                    is_guild_owner=guild.get("is_owner") is True,
+                )
+                decision = await RBACService(session).check(subject, "logs.view")
+                if not decision.allowed:
+                    raise HTTPException(status_code=403, detail="Missing the logs.view permission in Calypsa.")
+                statement = select(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id)
+                if before_id is not None:
+                    statement = statement.where(AuditLogEntry.id < before_id)
+                result = await session.scalars(
+                    statement.order_by(AuditLogEntry.created_at.desc(), AuditLogEntry.id.desc())
+                    .limit(limit + 1)
+                )
+                rows = list(result.all())
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            log.exception("Dashboard audit event lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard audit history is unavailable.") from None
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+        events = [{
+            "id": row.id,
+            "event_type": str(row.event_type)[:100],
+            "actor_id": str(row.actor_id) if row.actor_id is not None else None,
+            "target_id": str(row.target_id) if row.target_id is not None else None,
+            "details": _safe_audit_details(row.details),
+            "created_at": row.created_at.isoformat() if row.created_at is not None else None,
+        } for row in rows]
+        return {
+            "events": events,
+            "next_cursor": rows[-1].id if has_more and rows else None,
         }
 
     @app.patch("/api/v1/guilds/{guild_id}/settings", tags=["dashboard"])
