@@ -651,6 +651,30 @@ describe("Calypsa dashboard", () => {
     });
   });
 
+  it("keeps the previous applied pagination filters when applying new filters fails", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ message: "temporarily unavailable" }, 503))
+      .mockResolvedValueOnce(jsonResponse({ events: [], next_cursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false"));
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "role_updated" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Audit filters could not be applied.");
+    expect(screen.getByLabelText("Filter by event type")).toHaveValue("role_updated");
+    expect(screen.getByText("member banned")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load more audit events" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5));
+    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/audit?limit=10&before_id=90", {
+      credentials: "same-origin"
+    });
+  });
+
   it("preserves audit filter drafts when clearing filters fails", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))

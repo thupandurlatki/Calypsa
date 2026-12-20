@@ -1460,3 +1460,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify that a successful clear request resets the applied filter snapshot.
 - [x] Verify that the next cursor page is requested without stale event, actor, target or date filters.
 - [x] Add end-to-end frontend regression coverage across apply, clear and paginate transitions.
+
+
+## Phase 14 — Dashboard (Part 154): Preserve applied filters after failed apply
+
+- [x] Verify failed filter requests do not replace the last successfully applied pagination query.
+- [x] Keep the draft values and currently displayed history intact after a server-side filter failure.
+- [x] Add regression coverage proving subsequent pagination continues with the previous applied filter set.
