@@ -238,3 +238,61 @@ async def test_failed_structure_recovery_releases_snapshot_for_new_authorization
             assert new_token != token
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_restore_structure_snapshot_recreates_role_with_saved_permissions_and_position():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.structure_recovery import restore_structure_snapshot
+
+    role = SimpleNamespace(id=5001, edit=AsyncMock())
+    guild = SimpleNamespace(
+        me=SimpleNamespace(top_role=SimpleNamespace(position=20)),
+        create_role=AsyncMock(return_value=role),
+    )
+    snapshot = SimpleNamespace(
+        structure_type="role",
+        payload={
+            "name": "Helpers", "permissions": 8, "colour": 123,
+            "hoist": True, "mentionable": False, "position": 4,
+        },
+    )
+    restored, warnings = await restore_structure_snapshot(guild, snapshot, reason="test recovery")
+    assert restored is role
+    assert warnings == []
+    guild.create_role.assert_awaited_once()
+    assert guild.create_role.await_args.kwargs["permissions"].value == 8
+    role.edit.assert_awaited_once_with(position=4, reason="test recovery")
+
+
+@pytest.mark.asyncio
+async def test_restore_structure_snapshot_skips_missing_channel_references_safely():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.structure_recovery import restore_structure_snapshot
+
+    guild = SimpleNamespace(
+        id=1030, default_role=object(), channels=[],
+        get_channel=lambda _channel_id: None,
+        get_role=lambda _role_id: None,
+        create_text_channel=AsyncMock(return_value=SimpleNamespace(id=6001, mention="#restored")),
+    )
+    snapshot = SimpleNamespace(
+        structure_type="channel",
+        payload={
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": 7001, "overwrites": [
+                {"role_id": 8001, "allow": 8, "deny": 0},
+            ],
+            "nsfw": False, "slowmode_delay": 5,
+        },
+    )
+    restored, warnings = await restore_structure_snapshot(guild, snapshot, reason="test recovery")
+    assert restored.id == 6001
+    assert len(warnings) == 2
+    guild.create_text_channel.assert_awaited_once()
+    kwargs = guild.create_text_channel.await_args.kwargs
+    assert kwargs["category"] is None
+    assert kwargs["overwrites"] == {}
+    assert kwargs["slowmode_delay"] == 5
