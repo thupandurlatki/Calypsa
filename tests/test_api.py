@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from calypsa.api import create_app
+from calypsa.api import _safe_csv_cell, create_app
 
 
 class FakeDatabase:
@@ -1585,3 +1585,16 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert "member_banned" in exported.text
         assert "role_updated" not in exported.text
         assert "123" in exported.text
+
+
+@pytest.mark.parametrize("value", [
+    "=1+1", "+1+1", "-1+1", "@SUM(A1:A2)", "\\t=1+1", "\\r=1+1",
+])
+def test_audit_csv_cells_neutralize_spreadsheet_formulas(value: str):
+    assert _safe_csv_cell(value) == "'" + value
+
+
+def test_audit_csv_cells_preserve_safe_values():
+    assert _safe_csv_cell("member_banned") == "member_banned"
+    assert _safe_csv_cell("123456789") == "123456789"
+    assert _safe_csv_cell(None) == ""

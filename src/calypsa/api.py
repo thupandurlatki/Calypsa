@@ -111,7 +111,7 @@ _SENSITIVE_AUDIT_KEY_FRAGMENTS = (
 def _safe_csv_cell(value: object) -> str:
     """Prevent spreadsheet formula execution in exported untrusted audit values."""
     text = "" if value is None else str(value)
-    if text.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+    if text.startswith(("=", "+", "-", "@", "\t", "\r")):
         return "'" + text
     return text
 
@@ -1247,7 +1247,7 @@ def create_app(
         guild_id: int,
         request: Request,
         event_type: str | None = Query(default=None, min_length=1, max_length=100),
-        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\\d{1,19}$"),
+        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
         from_at: datetime | None = Query(default=None, alias="from"),
         to_at: datetime | None = Query(default=None, alias="to"),
     ) -> Response:
