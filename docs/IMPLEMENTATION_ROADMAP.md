@@ -818,3 +818,14 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [x] Bind requests to a canonical snapshot checksum and preview fingerprint for later confirmation-time revalidation.
 - [x] Deliver prefix tokens by DM and cancel the request if DMs are unavailable; slash tokens are ephemeral.
 - [x] Keep preview/request operations non-destructive; actual structure recreation remains withheld until the confirmation/restore phase.
+
+
+### Phase 12 — Backup & Recovery (Part 6 / Part 74): Confirmed structure restoration
+
+- [x] Add a one-time, actor-bound confirmation flow for restoring supported deleted channels and roles.
+- [x] Revalidate token expiry, guild/actor binding, snapshot checksum, preview fingerprint, target absence, Discord permissions and role hierarchy before restoration.
+- [x] Atomically consume authorization and transition the snapshot into a recover-in-progress state before making Discord API changes.
+- [x] Prevent concurrent or repeated restoration attempts and preserve recoverable state after Discord-side failures.
+- [x] Record request, cancellation, authorization consumption, restoration and failure audit events.
+- [x] Keep cancellation non-destructive and ensure it never marks a snapshot as actively recovering.
+- [x] Preserve prefix/slash parity, ephemeral slash token handling, private prefix DM delivery, RBAC and recovery lifecycle tests.
