@@ -764,7 +764,7 @@ class PrefixCommands(commands.Cog):
     # Audit logging commands
     @commands.group(name="audit", invoke_without_command=True)
     async def audit_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/retention/recent/case/export/failed/retry/inspect/stats`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/retention/recent/case/resource/export/failed/retry/inspect/stats`")
 
     @audit_prefix.command(name="status")
     async def audit_status_prefix(self, ctx: commands.Context) -> None:
@@ -869,6 +869,34 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(f"No audit events are linked to moderation case #{case_number} in this server.", mention_author=False)
             return
         lines = [f"**Audit events for moderation case #{case_number}**"]
+        for item in entries:
+            actor_text = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
+            target_text = f" · target <@{item.target_id}>" if item.target_id else ""
+            channel_text = f" · channel <#{item.channel_id}>" if item.channel_id else ""
+            lines.append(f"**#{item.id} {item.event_type}** · {actor_text}{target_text}{channel_text}")
+        await ctx.reply("\n".join(lines)[:1900], mention_author=False)
+
+    @audit_prefix.command(name="resource")
+    async def audit_resource_prefix(
+        self, ctx: commands.Context, resource_type: str, resource_id: int, limit: int = 15,
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        kind = resource_type.strip().lower()
+        if kind not in {"discord_channel", "discord_role"}:
+            await ctx.reply("Resource type must be discord_channel or discord_role.", mention_author=False)
+            return
+        if resource_id <= 0 or not 1 <= limit <= 25:
+            await ctx.reply("Resource ID must be positive and limit must be between 1 and 25.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False)
+                return
+            entries = await AuditLogService(session).recent_for_resource(guild.id, kind, resource_id, limit)
+        if not entries:
+            await ctx.reply(f"No audit events are linked to {kind} {resource_id} in this server.", mention_author=False)
+            return
+        lines = [f"**Audit events for {kind} {resource_id}**"]
         for item in entries:
             actor_text = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
             target_text = f" · target <@{item.target_id}>" if item.target_id else ""
