@@ -522,7 +522,7 @@ describe("Calypsa dashboard", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
-    const auditPanel = screen.getByRole("region", { name: "Audit history" });
+    const auditPanel = await screen.findByRole("region", { name: "Audit history" });
     await waitFor(() => expect(auditPanel).toHaveAttribute("aria-busy", "false"));
 
     fireEvent.click(screen.getByRole("button", { name: "Refresh audit history" }));
