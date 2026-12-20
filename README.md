@@ -484,3 +484,8 @@ migration or additional dependency is required.
 ## Phase 14 — Operational Observability (Part 3): database response latency
 
 The staff-only `<prefix>status` and `/status` snapshot now measures the elapsed time of its lightweight PostgreSQL connectivity check and reports the result in milliseconds. The measurement is best-effort and appears as `n/a` when the database is not configured or unavailable. It is a point-in-time probe, not a database performance benchmark; it does not expose SQL, connection details, credentials, or exception text. Prefix and slash commands share the same helper and existing `logs.view` permission. No migration or dependency change is required.
+
+
+## Phase 14 — Operational Observability (Part 4): process memory telemetry
+
+The staff-only `<prefix>status` and `/status` snapshot now reports the bot process's resident memory usage in MiB when the host exposes Linux procfs. This is a point-in-time RSS measurement, not total container memory or a memory limit indicator. On hosts without the expected procfs field, the value safely falls back to `n/a`; the status command continues to return the remaining diagnostics. The value contains no user or message data, adds no dependency or database migration, and is shared by both command interfaces through the existing health snapshot and `logs.view` permission.
