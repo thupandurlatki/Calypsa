@@ -26,7 +26,7 @@ from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
 from calypsa.scheduled_worker import ScheduledJobWorker
-from calypsa.health import collect_health_snapshot, health_summary, monitor_event_loop_lag
+from calypsa.health import collect_health_snapshot, health_summary, monitor_event_loop_lag, record_command_latency
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +52,7 @@ class CalypsaBot(commands.Bot):
         self._community_worker_task: asyncio.Task | None = None
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
+        self._command_started_at: dict[int, float] = {}
         self.gateway_disconnects = 0
         self.gateway_resumes = 0
         self.event_loop_lag_ms: int | str = "n/a"
@@ -82,6 +83,32 @@ class CalypsaBot(commands.Bot):
         else:
             synced = await self.tree.sync()
             log.info("Synchronized %d global commands.", len(synced))
+
+    async def on_command(self, ctx: commands.Context) -> None:
+        self._command_started_at[ctx.message.id] = time.perf_counter()
+
+    async def on_command_completion(self, ctx: commands.Context) -> None:
+        started = self._command_started_at.pop(ctx.message.id, None)
+        if started is not None:
+            record_command_latency(self, (time.perf_counter() - started) * 1000)
+
+    async def on_interaction(self, interaction: discord.Interaction) -> None:
+        if interaction.type is discord.InteractionType.application_command:
+            self._command_started_at[interaction.id] = time.perf_counter()
+
+    async def on_app_command_completion(
+        self, interaction: discord.Interaction, command: app_commands.Command,
+    ) -> None:
+        started = self._command_started_at.pop(interaction.id, None)
+        if started is not None:
+            record_command_latency(self, (time.perf_counter() - started) * 1000)
+
+    async def on_app_command_error(
+        self, interaction: discord.Interaction, error: app_commands.AppCommandError,
+    ) -> None:
+        started = self._command_started_at.pop(interaction.id, None)
+        if started is not None:
+            record_command_latency(self, (time.perf_counter() - started) * 1000)
 
     async def on_disconnect(self) -> None:
         """Count gateway disconnect events for process-local diagnostics."""
@@ -669,6 +696,9 @@ class CalypsaBot(commands.Bot):
         )
 
     async def on_command_error(self, ctx: commands.Context[commands.Bot], error: commands.CommandError) -> None:
+        started = self._command_started_at.pop(ctx.message.id, None)
+        if started is not None:
+            record_command_latency(self, (time.perf_counter() - started) * 1000)
         error = getattr(error, "original", error)
         if isinstance(error, commands.CommandNotFound):
             # Unknown commands are not internal failures; keep the response quick and useful.
