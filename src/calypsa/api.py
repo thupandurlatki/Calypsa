@@ -16,9 +16,10 @@ from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
+from pydantic import BaseModel, StrictBool
 from sqlalchemy.exc import SQLAlchemyError
 
-from calypsa.models import GuildSettings
+from calypsa.models import AuditLogEntry, GuildSettings
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from starlette.responses import RedirectResponse
 
@@ -36,6 +37,10 @@ DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
 DISCORD_USER_URL = "https://discord.com/api/users/@me"
 DISCORD_GUILDS_URL = "https://discord.com/api/users/@me/guilds"
+
+
+class GuildSettingsUpdate(BaseModel):
+    enabled: StrictBool
 
 
 async def _dashboard_session_cleanup_loop(store: DashboardSessionStore) -> None:
@@ -427,6 +432,58 @@ def create_app(
                 "configured": settings is not None,
                 "enabled": bool(settings.is_enabled) if settings is not None else None,
             },
+        }
+
+    @app.patch("/api/v1/guilds/{guild_id}/settings", tags=["dashboard"])
+    async def update_guild_settings(
+        guild_id: int, payload: GuildSettingsUpdate, request: Request,
+    ) -> dict[str, object]:
+        overview = await guild_overview(guild_id, request)
+        guild = overview["guild"]
+        if not isinstance(guild, dict) or guild.get("is_owner") is not True:
+            raise HTTPException(
+                status_code=403,
+                detail="Only the Discord server owner can change core Calypsa availability.",
+            )
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard session identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                settings = await session.get(GuildSettings, guild_id)
+                previous = bool(settings.is_enabled) if settings is not None else None
+                changed = previous != payload.enabled
+                if changed:
+                    if settings is None:
+                        settings = GuildSettings(guild_id=guild_id, is_enabled=payload.enabled)
+                        session.add(settings)
+                    else:
+                        settings.is_enabled = payload.enabled
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id,
+                        event_type="dashboard_guild_settings_changed",
+                        actor_id=int(identity.user_id),
+                        details={"setting": "is_enabled", "previous": previous, "enabled": payload.enabled},
+                    ))
+                    await session.commit()
+        except SQLAlchemyError:
+            log.exception("Dashboard guild settings update failed.")
+            raise HTTPException(status_code=503, detail="Dashboard settings could not be saved.") from None
+        return {
+            "guild_id": str(guild_id),
+            "enabled": payload.enabled,
+            "changed": changed,
         }
 
     @app.post("/auth/logout", status_code=204, tags=["authentication"])
