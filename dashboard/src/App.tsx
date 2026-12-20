@@ -520,11 +520,6 @@ export default function App() {
     if (!selectedGuildId || !selectedOverview?.can_view_audit) return;
     const requestId = selectionRequestId.current;
     const guildId = selectedGuildId;
-    setAuditEventType("");
-    setAuditActorId("");
-    setAuditTargetId("");
-    setAuditFrom("");
-    setAuditTo("");
     setAuditLoading(true);
     setAuditError("");
     try {
@@ -535,6 +530,11 @@ export default function App() {
       if (!response.ok) throw new Error("Audit filters could not be cleared.");
       const payload = (await response.json()) as { events: DashboardAuditEvent[]; next_cursor: number | null };
       if (requestId !== selectionRequestId.current) return;
+      setAuditEventType("");
+      setAuditActorId("");
+      setAuditTargetId("");
+      setAuditFrom("");
+      setAuditTo("");
       setAuditEvents(payload.events);
       setAuditCursor(payload.next_cursor);
       setAuditAppliedFilters("");

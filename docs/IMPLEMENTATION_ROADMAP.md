@@ -1446,3 +1446,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Build subsequent cursor-page requests from the last successfully applied filter snapshot, not unsubmitted draft inputs.
 - [x] Reset the applied snapshot when filters are successfully cleared or a different server is selected.
 - [x] Extend pagination regression coverage to prove draft edits do not mix differently filtered pages.
+
+
+## Phase 14 — Dashboard (Part 152): Preserve audit drafts when clearing fails
+
+- [x] Clear filter input drafts only after the server confirms a successful unfiltered audit request.
+- [x] Preserve the prior visible history and applied-filter snapshot when the clear request fails.
+- [x] Add regression coverage for failed clear requests retaining the user's draft inputs.

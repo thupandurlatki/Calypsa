@@ -614,6 +614,24 @@ describe("Calypsa dashboard", () => {
   });
 
 
+  it("preserves audit filter drafts when clearing filters fails", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ message: "temporarily unavailable" }, 503));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false"));
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Audit filters could not be cleared.");
+    expect(screen.getByLabelText("Filter by event type")).toHaveValue("member_banned");
+    expect(screen.getByText("member banned")).toBeInTheDocument();
+  });
+
   it("prevents duplicate audit filter requests while a request is in flight", async () => {
     let resolveFilters!: (response: Response) => void;
     const filterResponse = new Promise<Response>((resolve) => { resolveFilters = resolve; });
