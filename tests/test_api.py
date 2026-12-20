@@ -1428,3 +1428,80 @@ async def test_dashboard_rbac_role_creation_denies_discord_managers_without_inte
             )
         assert response.status_code == 403
         assert "rbac.manage" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_role_assignment_verifies_private_bot_membership_and_allows_departed_member_revocation():
+    member_available = [True]
+    member_requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/oauth2/token"):
+            return httpx.Response(200, json={
+                "access_token": "rbac-access", "refresh_token": "rbac-refresh", "expires_in": 3600,
+            })
+        if path.endswith("/users/@me"):
+            return httpx.Response(200, json={"id": "123456789", "username": "rbac-owner"})
+        if path.endswith("/users/@me/guilds"):
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "RBAC Guild", "owner": True, "permissions": "0"},
+            ])
+        if path.endswith("/guilds/777/members/456"):
+            member_requests.append(request)
+            assert request.headers.get("Authorization") == "Bot private-test-token"
+            if member_available[0]:
+                return httpx.Response(200, json={"user": {"id": "456"}})
+            return httpx.Response(404, json={"message": "Unknown Member"})
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        db.roles = [
+            SimpleNamespace(id=51, guild_id=777, name="Helper", priority=10, is_system=False),
+        ]
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+        discord_bot_token="private-test-token",
+        discord_api_base_url="https://discord.example/api/v10",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get(
+                "/auth/discord/callback", params={"code": "code", "state": state},
+                follow_redirects=False,
+            )
+
+            assigned = await client.post("/api/v1/guilds/777/rbac/roles/51/members/456")
+            assert assigned.status_code == 204
+            assert len(databases[0].assignments) == 1
+            assert len(member_requests) == 1
+
+            member_available[0] = False
+            revoked = await client.delete("/api/v1/guilds/777/rbac/roles/51/members/456")
+            assert revoked.status_code == 204
+            assert databases[0].assignments == []
+            assert len(member_requests) == 1
+
+            rejected = await client.post("/api/v1/guilds/777/rbac/roles/51/members/456")
+            assert rejected.status_code == 404
+            assert databases[0].assignments == []
+            assert len(member_requests) == 2
+
+    assert [event.event_type for event in databases[0].audit_events] == [
+        "rbac_role_assign", "rbac_role_revoke",
+    ]
