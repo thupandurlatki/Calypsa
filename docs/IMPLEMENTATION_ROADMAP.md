@@ -231,3 +231,14 @@ Trade-off: Discord API side effects cannot be atomically committed with PostgreS
 - [x] Add tests for rolling-window expiry, success/error totals, success-rate calculation and status rendering.
 
 Outcome semantics: success means the Discord command framework completed the invocation; errors are invocations routed to the prefix or slash error handler. Business-level denials intentionally handled inside a command are counted as completed invocations, not framework errors.
+
+
+
+## Phase 14 — Operational Observability (Part 14): Per-command latency breakdown
+
+- [x] Tag rolling command latency samples with the registered prefix/slash command name.
+- [x] Preserve compatibility with existing two-field latency samples and existing aggregate count/average/maximum metrics.
+- [x] Expose the three slowest command averages (with sample count and maximum) in the existing shared status snapshot.
+- [x] Capture command names for both successful and failed prefix/slash invocations.
+- [x] Keep samples bounded and process-local; do not persist command arguments, message content, user IDs or guild IDs.
+- [x] Test grouping, ordering, rolling-window expiry, legacy sample compatibility and status rendering.
