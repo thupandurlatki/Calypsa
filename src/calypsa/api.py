@@ -1,25 +1,45 @@
-"""Minimal FastAPI health surface for the future Calypsa dashboard."""
+"""FastAPI health and Discord OAuth surface for the Calypsa dashboard."""
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import logging
 import os
+import secrets
 from contextlib import asynccontextmanager
-from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlencode
 
-from fastapi import FastAPI, HTTPException
+import httpx
+from fastapi import FastAPI, HTTPException, Request, Response
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from starlette.responses import RedirectResponse
+
 from calypsa.config import _database_url
 from calypsa.database import Database
 
 log = logging.getLogger(__name__)
+STATE_COOKIE = "calypsa_oauth_state"
+SESSION_COOKIE = "calypsa_session"
+SESSION_MAX_AGE = 3600
+STATE_MAX_AGE = 600
+DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
+DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
+DISCORD_USER_URL = "https://discord.com/api/users/@me"
 
 
 def create_app(
     *,
     database_url: str | None = None,
     database_factory: Any = Database,
+    oauth_client_id: str | None = None,
+    oauth_client_secret: str | None = None,
+    oauth_redirect_uri: str | None = None,
+    session_secret: str | None = None,
+    oauth_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
-    """Create an API application with an isolated database lifecycle."""
+    """Create an API application with isolated database and auth lifecycles."""
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         raw_url = (database_url if database_url is not None else os.getenv("DATABASE_URL", "")).strip()
@@ -38,6 +58,29 @@ def create_app(
         description="Health and operational API for the Calypsa Discord management platform.",
         lifespan=lifespan,
     )
+
+    def auth_config() -> tuple[str, str, str, str, bool]:
+        client_id = (oauth_client_id if oauth_client_id is not None else os.getenv("DISCORD_CLIENT_ID", "")).strip()
+        client_secret = (
+            oauth_client_secret if oauth_client_secret is not None
+            else os.getenv("DISCORD_CLIENT_SECRET", "")
+        ).strip()
+        redirect_uri = (
+            oauth_redirect_uri if oauth_redirect_uri is not None
+            else os.getenv("DASHBOARD_OAUTH_REDIRECT_URI", "")
+        ).strip()
+        secret = (
+            session_secret if session_secret is not None
+            else os.getenv("DASHBOARD_SESSION_SECRET", "")
+        ).strip()
+        if not all((client_id, client_secret, redirect_uri, secret)):
+            raise HTTPException(status_code=503, detail="Dashboard authentication is not configured.")
+        if not redirect_uri.startswith(("https://", "http://localhost", "http://127.0.0.1")):
+            raise HTTPException(status_code=503, detail="Dashboard OAuth redirect URI must use HTTPS.")
+        return client_id, client_secret, redirect_uri, secret, redirect_uri.startswith("https://")
+
+    def clear_state_cookie(response: Response, secure: bool) -> None:
+        response.delete_cookie(STATE_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
 
     @app.get("/health/live", tags=["health"])
     async def liveness() -> dict[str, str]:
@@ -61,32 +104,125 @@ def create_app(
             ) from None
         return {"status": "ready", "database": "connected"}
 
+    @app.get("/auth/discord/login", tags=["authentication"])
+    async def discord_login() -> RedirectResponse:
+        client_id, _, redirect_uri, secret, secure = auth_config()
+        verifier = secrets.token_urlsafe(48)
+        nonce = secrets.token_urlsafe(32)
+        state_payload = {"nonce": nonce, "verifier": verifier}
+        state = URLSafeTimedSerializer(secret, salt="calypsa-oauth-state").dumps(state_payload)
+        challenge = base64.urlsafe_b64encode(
+            hashlib.sha256(verifier.encode("ascii")).digest()
+        ).rstrip(b"=").decode("ascii")
+        query = urlencode({
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": "identify",
+            "state": state,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        })
+        response = RedirectResponse(f"{DISCORD_AUTHORIZE_URL}?{query}", status_code=302)
+        response.set_cookie(
+            STATE_COOKIE, state, max_age=STATE_MAX_AGE, httponly=True,
+            secure=secure, samesite="lax", path="/",
+        )
+        return response
+
+    @app.get("/auth/discord/callback", tags=["authentication"])
+    async def discord_callback(request: Request, code: str, state: str) -> RedirectResponse:
+        client_id, client_secret, redirect_uri, secret, secure = auth_config()
+        state_cookie = request.cookies.get(STATE_COOKIE, "")
+        if not state_cookie or not hmac.compare_digest(state_cookie, state):
+            response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+        try:
+            state_data = URLSafeTimedSerializer(secret, salt="calypsa-oauth-state").loads(
+                state, max_age=STATE_MAX_AGE,
+            )
+        except (BadSignature, SignatureExpired):
+            response = RedirectResponse("/?auth_error=expired_state", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+        verifier = state_data.get("verifier") if isinstance(state_data, dict) else None
+        if not isinstance(verifier, str) or not verifier:
+            response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+
+        try:
+            async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
+                token_response = await client.post(
+                    DISCORD_TOKEN_URL,
+                    data={
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                        "grant_type": "authorization_code",
+                        "code": code,
+                        "redirect_uri": redirect_uri,
+                        "code_verifier": verifier,
+                    },
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                token_response.raise_for_status()
+                token_data = token_response.json()
+                access_token = token_data.get("access_token")
+                if not isinstance(access_token, str) or not access_token:
+                    raise ValueError("Discord did not return an access token.")
+                user_response = await client.get(
+                    DISCORD_USER_URL,
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+                user_response.raise_for_status()
+                user_data = user_response.json()
+                user_id = user_data.get("id")
+                username = user_data.get("username")
+                if not isinstance(user_id, str) or not user_id.isdigit() or not isinstance(username, str):
+                    raise ValueError("Discord returned an invalid user profile.")
+        except (httpx.HTTPError, ValueError, TypeError):
+            log.exception("Discord OAuth callback failed.")
+            response = RedirectResponse("/?auth_error=oauth_failed", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+
+        session = URLSafeTimedSerializer(secret, salt="calypsa-dashboard-session").dumps({
+            "user_id": user_id,
+            "username": username[:100],
+        })
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(
+            SESSION_COOKIE, session, max_age=SESSION_MAX_AGE, httponly=True,
+            secure=secure, samesite="lax", path="/",
+        )
+        clear_state_cookie(response, secure)
+        return response
+
+    @app.get("/api/v1/me", tags=["authentication"])
+    async def current_user(request: Request) -> dict[str, str]:
+        _, _, _, secret, _ = auth_config()
+        token = request.cookies.get(SESSION_COOKIE, "")
+        if not token:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            data = URLSafeTimedSerializer(secret, salt="calypsa-dashboard-session").loads(
+                token, max_age=SESSION_MAX_AGE,
+            )
+        except (BadSignature, SignatureExpired):
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
+        if not isinstance(data, dict) or not isinstance(data.get("user_id"), str):
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        return {"user_id": data["user_id"], "username": str(data.get("username", ""))}
+
+    @app.post("/auth/logout", status_code=204, tags=["authentication"])
+    async def logout() -> Response:
+        _, _, _, _, secure = auth_config()
+        response = Response(status_code=204)
+        response.delete_cookie(SESSION_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
+        return response
+
     return app
-
-
-def api_runtime_settings(environ: Mapping[str, str] | None = None) -> tuple[str, int]:
-    """Resolve standalone API bind settings, preferring the platform-provided PORT."""
-    values = os.environ if environ is None else environ
-    host = (values.get("API_HOST") or "0.0.0.0").strip()
-    raw_port = values.get("PORT") or values.get("API_PORT") or "8000"
-    try:
-        port = int(raw_port)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("API port must be an integer between 1 and 65535.") from exc
-    if not host or not 1 <= port <= 65535:
-        raise ValueError("API host must be non-empty and port must be between 1 and 65535.")
-    return host, port
-
-
-def run() -> None:
-    """Launch the independent dashboard API process through Uvicorn."""
-    import uvicorn
-
-    host, port = api_runtime_settings()
-    uvicorn.run(
-        "calypsa.api:app", host=host, port=port,
-        log_level="info", access_log=True,
-    )
 
 
 app = create_app()
