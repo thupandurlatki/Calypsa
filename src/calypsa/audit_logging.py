@@ -644,6 +644,15 @@ class AuditLogService:
         settings.reliability_alert_claimed_at = None
         settings.reliability_alert_sent_at = None
         settings.updated_by = actor_id
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="audit_reliability_alerts_configured",
+            actor_id=actor_id,
+            details={
+                "enabled": bool(enabled),
+                "cooldown_seconds": int(cooldown_seconds),
+            },
+        ))
         await self.session.commit()
         return settings
 
