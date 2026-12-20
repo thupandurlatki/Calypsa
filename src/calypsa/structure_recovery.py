@@ -278,8 +278,6 @@ class StructureRecoveryService(StructureSnapshotService):
             return False
         now = datetime.now(UTC)
         request.consumed_at = now
-        snapshot.status = "recovering"
-        snapshot.recovery_started_at = now
         self.session.add(AuditLogEntry(
             guild_id=guild_id, event_type="structure_recovery_request_cancelled", actor_id=actor_id,
             details={"snapshot_id": request.snapshot_id, "request_id": request.request_id},
@@ -327,7 +325,10 @@ class StructureRecoveryService(StructureSnapshotService):
         ).with_for_update())
         if request is None:
             raise StructureRecoveryError("Recovery token is invalid, expired, or already used.")
-        request.consumed_at = datetime.now(UTC)
+        now = datetime.now(UTC)
+        request.consumed_at = now
+        snapshot.status = "recovering"
+        snapshot.recovery_started_at = now
         self.session.add(AuditLogEntry(
             guild_id=guild_id, event_type="structure_recovery_authorization_consumed",
             actor_id=actor_id, target_id=snapshot.structure_id,
