@@ -190,6 +190,10 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
 
     audit_dispatcher = getattr(bot, "_audit_notification_dispatcher", None)
     audit_queue_pending = max(0, int(getattr(audit_dispatcher, "pending", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_capacity = max(1, int(getattr(audit_dispatcher, "capacity", 500))) if audit_dispatcher is not None else "n/a"
+    audit_queue_enqueued = max(0, int(getattr(audit_dispatcher, "enqueued", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_peak_pending = max(0, int(getattr(audit_dispatcher, "peak_pending", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_utilization = round(audit_queue_pending / audit_queue_capacity * 100, 1) if isinstance(audit_queue_pending, int) and isinstance(audit_queue_capacity, int) else "n/a"
     audit_queue_delivered = max(0, int(getattr(audit_dispatcher, "delivered", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_failed = max(0, int(getattr(audit_dispatcher, "failed", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_dropped = max(0, int(getattr(audit_dispatcher, "dropped", 0))) if audit_dispatcher is not None else "n/a"
@@ -247,6 +251,10 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "pool_overflow": pool_overflow,
         "scheduler": scheduler_state,
         "audit_queue_pending": audit_queue_pending,
+        "audit_queue_capacity": audit_queue_capacity,
+        "audit_queue_utilization_percent": audit_queue_utilization,
+        "audit_queue_peak_pending": audit_queue_peak_pending,
+        "audit_queue_enqueued": audit_queue_enqueued,
         "audit_queue_delivered": audit_queue_delivered,
         "audit_queue_failed": audit_queue_failed,
         "audit_queue_dropped": audit_queue_dropped,
@@ -324,9 +332,18 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
         warnings.append(f"database pool overflow is in use ({overflow:.0f})")
 
     audit_pending = number("audit_queue_pending")
+    audit_capacity = number("audit_queue_capacity")
+    audit_utilization = number("audit_queue_utilization_percent")
     audit_dropped = number("audit_queue_dropped")
-    if audit_pending is not None and audit_pending >= 400:
-        warnings.append(f"audit notification queue is nearing capacity ({audit_pending:.0f}/500 pending)")
+    if audit_capacity is None or audit_capacity <= 0:
+        audit_capacity = 500.0
+    if audit_utilization is None and audit_pending is not None:
+        audit_utilization = audit_pending / audit_capacity * 100
+    if audit_pending is not None and audit_utilization is not None and audit_utilization >= 80:
+        warnings.append(
+            f"audit notification queue is nearing capacity "
+            f"({audit_pending:.0f}/{audit_capacity:.0f} pending; {audit_utilization:.1f}%)"
+        )
     if audit_dropped is not None and audit_dropped > 0:
         warnings.append(f"audit notifications have been dropped ({audit_dropped:.0f} total)")
     audit_age = number("audit_queue_oldest_age_seconds")
@@ -383,7 +400,11 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"DB pool checked out: {snapshot.get('pool_checked_out', 'n/a')}\n"
         f"DB pool overflow: {snapshot.get('pool_overflow', 'n/a')}\n"
         f"Scheduler worker: {scheduler}\n"
-        f"Audit notifications: {snapshot.get('audit_queue_pending', 'n/a')} pending · "
+        f"Audit notifications: {snapshot.get('audit_queue_pending', 'n/a')} pending/"
+        f"{snapshot.get('audit_queue_capacity', 500)} capacity "
+        f"({snapshot.get('audit_queue_utilization_percent', 'n/a')}%; "
+        f"peak {snapshot.get('audit_queue_peak_pending', 'n/a')}) · "
+        f"{snapshot.get('audit_queue_enqueued', 'n/a')} enqueued · "
         f"{snapshot.get('audit_queue_delivered', 'n/a')} delivered · "
         f"{snapshot.get('audit_queue_failed', 'n/a')} failed · "
         f"{snapshot.get('audit_queue_dropped', 'n/a')} dropped · "
