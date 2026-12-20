@@ -29,3 +29,43 @@ def test_health_alert_owner_id_is_optional_and_validated(monkeypatch: pytest.Mon
     monkeypatch.setenv("HEALTH_ALERT_OWNER_ID", "not-a-number")
     with pytest.raises(RuntimeError, match="HEALTH_ALERT_OWNER_ID"):
         Settings.from_env()
+
+
+def test_audit_outbox_retention_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("calypsa.config.load_dotenv", lambda: None)
+    monkeypatch.setenv("DISCORD_TOKEN", "test-token")
+    settings = Settings.from_env()
+    assert settings.audit_outbox_delivered_retention_days == 30
+    assert settings.audit_outbox_failed_retention_days == 90
+    assert settings.audit_outbox_cleanup_interval_seconds == 3600
+    assert settings.audit_outbox_cleanup_batch_size == 500
+
+    monkeypatch.setenv("AUDIT_OUTBOX_DELIVERED_RETENTION_DAYS", "14")
+    monkeypatch.setenv("AUDIT_OUTBOX_FAILED_RETENTION_DAYS", "60")
+    monkeypatch.setenv("AUDIT_OUTBOX_CLEANUP_INTERVAL_SECONDS", "7200")
+    monkeypatch.setenv("AUDIT_OUTBOX_CLEANUP_BATCH_SIZE", "1000")
+    settings = Settings.from_env()
+    assert settings.audit_outbox_delivered_retention_days == 14
+    assert settings.audit_outbox_failed_retention_days == 60
+    assert settings.audit_outbox_cleanup_interval_seconds == 7200
+    assert settings.audit_outbox_cleanup_batch_size == 1000
+
+
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("AUDIT_OUTBOX_DELIVERED_RETENTION_DAYS", "0"),
+        ("AUDIT_OUTBOX_FAILED_RETENTION_DAYS", "10"),
+        ("AUDIT_OUTBOX_CLEANUP_INTERVAL_SECONDS", "30"),
+        ("AUDIT_OUTBOX_CLEANUP_BATCH_SIZE", "5001"),
+        ("AUDIT_OUTBOX_CLEANUP_BATCH_SIZE", "invalid"),
+    ],
+)
+def test_audit_outbox_retention_settings_reject_unsafe_values(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setattr("calypsa.config.load_dotenv", lambda: None)
+    monkeypatch.setenv("DISCORD_TOKEN", "test-token")
+    monkeypatch.setenv(name, value)
+    with pytest.raises(RuntimeError, match="Audit outbox retention"):
+        Settings.from_env()
