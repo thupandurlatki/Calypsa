@@ -1558,3 +1558,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a consistent high-visibility `:focus-visible` outline for links, buttons, form controls, summaries and tabindex-enabled controls.
 - [x] Keep pointer-only interactions visually unchanged by relying on the browser's `:focus-visible` modality behavior.
 - [x] Use an offset outline so focus remains distinguishable from existing borders and component backgrounds.
+
+
+## Phase 14 — Dashboard (Part 167): Keyboard focus in forced-colors mode
+
+- [x] Preserve the dashboard's visible keyboard focus outline when Windows High Contrast / forced-colors mode is active.
+- [x] Use the system `Highlight` color rather than a hard-coded theme color in forced-colors mode.
+- [x] Keep the standard focus treatment unchanged for users outside forced-colors mode.
