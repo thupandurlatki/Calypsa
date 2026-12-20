@@ -61,7 +61,7 @@ def test_backup_slash_group_exposes_safe_snapshot_operations():
 
 def test_scheduler_slash_group_exposes_all_operations_including_health():
     assert _names(schedule_group) == {
-        "create", "list", "cancel", "health", "inspect", "resolve",
+        "create", "list", "cancel", "health", "inspect", "resolve", "retry",
         "requests", "approve", "reject",
     }
 
