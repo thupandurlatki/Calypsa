@@ -265,26 +265,25 @@ async def security_recovery_preview(interaction: discord.Interaction, snapshot_i
 @app_commands.describe(
     snapshot_id="Snapshot ID from security recovery list",
     resolution="Mark an existing resource recovered or release the snapshot",
-    new_structure_id="Existing channel/role ID when marking recovered",
-    confirmation="For release, type RELEASE-<snapshot_id> exactly",
+    value="For recovered, enter the new resource ID; for release, enter RELEASE-<snapshot_id>",
 )
 async def security_recovery_resolve(
     interaction: discord.Interaction,
     snapshot_id: app_commands.Range[int, 1, 2147483647],
     resolution: app_commands.Choice[str],
-    new_structure_id: str | None = None,
-    confirmation: str | None = None,
+    value: str,
 ):
     ctx = await _context(interaction, "security.manage")
     if ctx is None: return
     _, db, guild, actor = ctx
     await interaction.response.defer(ephemeral=True)
     try:
-        new_id = None
-        if new_structure_id is not None:
-            if not new_structure_id.isdigit() or int(new_structure_id) <= 0:
+        if resolution.value == "recovered":
+            if not value.isdigit() or int(value) <= 0:
                 raise StructureRecoveryError("New structure ID must be a positive numeric Discord ID.")
-            new_id = int(new_structure_id)
+            new_id, confirmation = int(value), None
+        else:
+            new_id, confirmation = None, value
         async with db.session() as session:
             service = StructureRecoveryService(session)
             snapshot = await service.get_recovering_snapshot(guild.id, snapshot_id)
