@@ -24,6 +24,7 @@ export default function App() {
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
+  const [settingsBusy, setSettingsBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -76,6 +77,34 @@ export default function App() {
       setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
     } finally {
       setOverviewLoading(false);
+    }
+  }
+
+  async function toggleCalypsaAvailability() {
+    if (!selectedOverview) return;
+    setSettingsBusy(true);
+    setError("");
+    try {
+      const enabled = !selectedOverview.configuration.enabled;
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(selectedOverview.guild.id)}/settings`,
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled })
+        }
+      );
+      if (!response.ok) throw new Error("The server setting could not be updated.");
+      const result = (await response.json()) as { enabled: boolean };
+      setSelectedOverview((current) => current ? {
+        ...current,
+        configuration: { ...current.configuration, configured: true, enabled: result.enabled }
+      } : current);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
+    } finally {
+      setSettingsBusy(false);
     }
   }
 
@@ -179,6 +208,20 @@ export default function App() {
                           : selectedOverview.configuration.enabled ? "Enabled" : "Disabled"}
                       </strong>
                     </div>
+                    {selectedOverview.guild.is_owner && selectedOverview.configuration.enabled !== null && (
+                      <button
+                        className="secondary-button settings-toggle"
+                        onClick={() => void toggleCalypsaAvailability()}
+                        disabled={settingsBusy}
+                      >
+                        {settingsBusy
+                          ? "Saving…"
+                          : selectedOverview.configuration.enabled ? "Disable Calypsa" : "Enable Calypsa"}
+                      </button>
+                    )}
+                    {!selectedOverview.guild.is_owner && (
+                      <p className="owner-note">Only the Discord server owner can change core Calypsa availability.</p>
+                    )}
                   </section>
                 )}
               </section>
