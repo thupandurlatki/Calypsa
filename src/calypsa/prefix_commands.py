@@ -577,14 +577,14 @@ class PrefixCommands(commands.Cog):
                     return
                 restored, failures = await ChannelManagementService(session).unlock_all(guild, actor)
             summary = (
-                f"**Full-server lockdown disabled**\\n"
-                f"Restored: {restored}\\n"
+                f"**Full-server lockdown disabled**\n"
+                f"Restored: {restored}\n"
                 f"Failed/skipped: {len(failures)}"
             )
             if failures:
-                summary += "\\n" + "\\n".join(failures[:10])
+                summary += "\n" + "\n".join(failures[:10])
                 if len(failures) > 10:
-                    summary += f"\\n…and {len(failures) - 10} more."
+                    summary += f"\n…and {len(failures) - 10} more."
             await ctx.send(summary)
             return
         if confirmation.upper() != "CONFIRM":
