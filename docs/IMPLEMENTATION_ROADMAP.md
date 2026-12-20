@@ -1082,3 +1082,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Bound limiter key growth and expire stale buckets at the exact window boundary.
 - [ ] Add unit and API tests for limits, isolation, cleanup and retry metadata.
 - [ ] Document that in-memory limits are per API replica; use one replica until a shared limiter is configured.
+
+
+## Phase 14 — Dashboard (Part 104): RBAC role visibility
+
+- [ ] Compute the server-side rbac.manage capability independently from security.manage, automod.manage and logs.view.
+- [ ] Include guild-scoped managed roles, permission grants and assignment counts in the aggregated workspace only when authorized.
+- [ ] Render a read-only role inventory with priority, system status, permissions and member counts.
+- [ ] Keep role visibility hidden for users without rbac.manage and test workspace serialization.
