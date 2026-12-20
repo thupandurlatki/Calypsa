@@ -1294,3 +1294,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify a target snowflake validation error clears as soon as the target ID is edited.
 - [x] Verify the target field exits its invalid state and drops the stale error description association.
 - [x] Preserve request suppression until the user explicitly reapplies the corrected filters.
+
+
+## Phase 14 — Dashboard (Part 131): Contextual audit copy controls
+
+- [x] Give each repeated audit-detail copy action an accessible name that identifies its event.
+- [x] Preserve the visible Copy JSON/Copied feedback and clipboard redaction boundary.
+- [x] Update frontend regression coverage to target the event-specific accessible control.
