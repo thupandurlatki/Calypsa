@@ -61,7 +61,7 @@ async def test_collect_health_snapshot_includes_pool_telemetry():
 
     bot = SimpleNamespace(
         started_at=0, latency=0.025, guilds=[1, 2], database=Database(),
-        _scheduled_worker_task=None,
+        _scheduled_worker_task=None, gateway_disconnects=2, gateway_resumes=1,
     )
     snapshot = await collect_health_snapshot(bot)
     assert snapshot["database"] == "connected"
@@ -71,6 +71,8 @@ async def test_collect_health_snapshot_includes_pool_telemetry():
     assert snapshot["active_threads"] >= 1
     assert isinstance(snapshot["active_asyncio_tasks"], int)
     assert snapshot["active_asyncio_tasks"] >= 1
+    assert snapshot["gateway_disconnects"] == 2
+    assert snapshot["gateway_resumes"] == 1
     assert snapshot["scheduler"] == "starting"
 
 
@@ -201,3 +203,15 @@ async def test_health_snapshot_includes_event_loop_lag():
     assert snapshot["event_loop_lag_ms"] == 7
     _, details = health_summary(snapshot)
     assert "Event loop lag: 7 ms" in details
+
+
+@pytest.mark.asyncio
+async def test_health_summary_includes_gateway_reconnect_counters():
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None, gateway_disconnects=4, gateway_resumes=3,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    _, details = health_summary(snapshot)
+    assert "Gateway disconnects: 4" in details
+    assert "Gateway resumes: 3" in details
