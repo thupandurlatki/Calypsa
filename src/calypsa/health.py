@@ -195,6 +195,9 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_queue_dropped = max(0, int(getattr(audit_dispatcher, "dropped", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_retries = max(0, int(getattr(audit_dispatcher, "retry_attempts", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_retry_exhausted = max(0, int(getattr(audit_dispatcher, "retry_exhausted", 0))) if audit_dispatcher is not None else "n/a"
+    audit_shutdown_drain_timeouts = max(0, int(getattr(audit_dispatcher, "shutdown_drain_timeouts", 0))) if audit_dispatcher is not None else "n/a"
+    audit_shutdown_abandoned_pending = max(0, int(getattr(audit_dispatcher, "shutdown_abandoned_pending", 0))) if audit_dispatcher is not None else "n/a"
+    audit_shutdown_interrupted_in_flight = max(0, int(getattr(audit_dispatcher, "shutdown_interrupted_in_flight", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_oldest_age = max(0, int(getattr(audit_dispatcher, "oldest_pending_age_seconds", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_in_flight = max(0, int(getattr(audit_dispatcher, "in_flight", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_in_flight_age = max(0, int(getattr(audit_dispatcher, "in_flight_age_seconds", 0))) if audit_dispatcher is not None else "n/a"
@@ -245,6 +248,9 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_queue_dropped": audit_queue_dropped,
         "audit_queue_retries": audit_queue_retries,
         "audit_queue_retry_exhausted": audit_queue_retry_exhausted,
+        "audit_shutdown_drain_timeouts": audit_shutdown_drain_timeouts,
+        "audit_shutdown_abandoned_pending": audit_shutdown_abandoned_pending,
+        "audit_shutdown_interrupted_in_flight": audit_shutdown_interrupted_in_flight,
         "audit_queue_in_flight": audit_queue_in_flight,
         "audit_queue_in_flight_age_seconds": audit_queue_in_flight_age,
         "audit_queue_oldest_age_seconds": audit_queue_oldest_age,
@@ -316,6 +322,8 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     audit_age = number("audit_queue_oldest_age_seconds")
     audit_in_flight = number("audit_queue_in_flight")
     audit_in_flight_age = number("audit_queue_in_flight_age_seconds")
+    audit_shutdown_abandoned = number("audit_shutdown_abandoned_pending")
+    audit_shutdown_interrupted = number("audit_shutdown_interrupted_in_flight")
     audit_worker = str(snapshot.get("audit_worker", "unknown"))
     if audit_worker == "stopped":
         warnings.append("audit notification worker is stopped")
@@ -323,6 +331,10 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
         warnings.append(f"oldest audit notification has been pending for {audit_age:.0f}s")
     if audit_in_flight is not None and audit_in_flight > 0 and audit_in_flight_age is not None and audit_in_flight_age >= 60:
         warnings.append(f"audit notification delivery has been in flight for {audit_in_flight_age:.0f}s")
+    if audit_shutdown_abandoned is not None and audit_shutdown_abandoned > 0:
+        warnings.append(f"audit notifications were abandoned during shutdown ({audit_shutdown_abandoned:.0f} queued)")
+    if audit_shutdown_interrupted is not None and audit_shutdown_interrupted > 0:
+        warnings.append(f"audit notification delivery was interrupted during shutdown ({audit_shutdown_interrupted:.0f} in flight; outcome unknown)")
 
     count = number("command_outcome_count_60s")
     errors = number("command_error_60s")
