@@ -247,6 +247,7 @@ export default function App() {
 
   async function deleteDashboardRole(role: DashboardRole) {
     if (!selectedGuildId || !selectedOverview?.can_manage_rbac || role.is_system) return;
+    if (!window.confirm(`Delete the ${role.name} role and its assignments?`)) return;
     const requestId = selectionRequestId.current;
     const guildId = selectedGuildId;
     setRbacBusy(true);
