@@ -1777,3 +1777,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Provide polite copied-state feedback and a visible error if clipboard access is unavailable.
 - [x] Add interaction coverage for the copied payload and confirmation state.
 - [ ] Verify dashboard, Python and PostgreSQL integration CI; verify Railway worker deployment.
+
+
+## Phase 14 — Dashboard (Part 193): Verify moderation history RBAC and workspace feedback isolation
+
+- [x] Clear copied-case confirmation state whenever a server workspace changes.
+- [x] Add a dashboard regression test proving the moderation history loader is hidden without logs.view.
+- [x] Keep the server-provided capability as the UI gate and the API RBAC check as the security boundary.
+- [x] Re-run dashboard interaction, Python API, PostgreSQL restore and container compatibility checks.
+- [ ] Verify this part's CI and Railway deployment.

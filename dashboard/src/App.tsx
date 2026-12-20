@@ -287,6 +287,7 @@ export default function App() {
     setModerationCursor(null);
     setModerationLoading(false);
     setModerationError("");
+    setCopiedModerationCaseId(null);
     setModerationActionFilter("");
     setModerationStatusFilter("");
     setModerationTargetFilter("");

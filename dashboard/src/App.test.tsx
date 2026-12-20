@@ -1392,6 +1392,18 @@ describe("Calypsa dashboard", () => {
   });
 
 
+it("hides moderation case history when logs.view is not granted", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace({ can_view_audit: false, audit: null })));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  expect(await screen.findByText("Moderation case history requires the logs.view permission in Calypsa.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Load / refresh cases" })).not.toBeInTheDocument();
+});
+
 it("loads, filters and paginates moderation case history", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
