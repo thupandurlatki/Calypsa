@@ -375,6 +375,7 @@ describe("Calypsa dashboard", () => {
     await screen.findByText("member banned");
     fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
     fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
+    fireEvent.change(screen.getByLabelText("Filter by target ID"), { target: { value: "456" } });
     fireEvent.change(screen.getByLabelText("Filter from date"), { target: { value: "2026-12-20T12:00" } });
     fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T14:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
@@ -382,13 +383,13 @@ describe("Calypsa dashboard", () => {
     const from = new Date("2026-12-20T12:00").toISOString();
     const to = new Date("2026-12-20T14:00").toISOString();
     const filterQuery = new URLSearchParams({
-      event_type: "member_banned", actor_id: "123", from, to
+      event_type: "member_banned", actor_id: "123", target_id: "456", from, to
     }).toString();
     expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute(
       "href", `/api/v1/guilds/10/audit/export?${filterQuery}`
     );
     const pageQuery = new URLSearchParams({
-      limit: "10", event_type: "member_banned", actor_id: "123", from, to
+      limit: "10", event_type: "member_banned", actor_id: "123", target_id: "456", from, to
     }).toString();
     expect(fetchMock).toHaveBeenNthCalledWith(4, `/api/v1/guilds/10/audit?${pageQuery}`, {
       credentials: "same-origin"
@@ -396,7 +397,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(await screen.findByText("Actor 123 · Target 457")).toBeInTheDocument();
     const nextPageQuery = new URLSearchParams({
-      limit: "10", before_id: "91", event_type: "member_banned", actor_id: "123", from, to
+      limit: "10", before_id: "91", event_type: "member_banned", actor_id: "123", target_id: "456", from, to
     }).toString();
     expect(fetchMock).toHaveBeenNthCalledWith(5, `/api/v1/guilds/10/audit?${nextPageQuery}`, {
       credentials: "same-origin"
@@ -405,6 +406,7 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByText("role created")).toBeInTheDocument();
     expect(screen.getByLabelText("Filter by event type")).toHaveValue("");
     expect(screen.getByLabelText("Filter by actor ID")).toHaveValue("");
+    expect(screen.getByLabelText("Filter by target ID")).toHaveValue("");
     expect(screen.getByLabelText("Filter from date")).toHaveValue("");
     expect(screen.getByLabelText("Filter to date")).toHaveValue("");
     expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute(

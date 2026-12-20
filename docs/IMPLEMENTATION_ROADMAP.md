@@ -1174,7 +1174,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 115): Audit export truncation safeguards
 
-- [ ] Enforce the 5,000-event export ceiling without unbounded database reads.
-- [ ] Return an explicit truncation header whenever matching events exceed the ceiling.
-- [ ] Add API regression coverage for exactly 5,000 exported records plus the CSV header.
-- [ ] Preserve filter scoping, recursive redaction and spreadsheet-safe cells on truncated exports.
+- [x] Enforce the 5,000-event export ceiling without unbounded database reads.
+- [x] Return an explicit truncation header whenever matching events exceed the ceiling.
+- [x] Add API regression coverage for exactly 5,000 exported records plus the CSV header.
+- [x] Preserve filter scoping, recursive redaction and spreadsheet-safe cells on truncated exports.
+
+## Phase 14 — Dashboard (Part 116): Audit target filtering
+
+- [ ] Add a bounded Discord target snowflake filter to the guild-scoped audit API.
+- [ ] Apply the target filter consistently to JSON pages and CSV exports.
+- [ ] Add a target ID input and preserve it through pagination, date filters, export and clear actions.
+- [ ] Validate positive signed-64-bit snowflakes and add API/frontend regression coverage.

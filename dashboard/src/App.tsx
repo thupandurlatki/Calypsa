@@ -91,6 +91,7 @@ export default function App() {
   const [auditError, setAuditError] = useState("");
   const [auditEventType, setAuditEventType] = useState("");
   const [auditActorId, setAuditActorId] = useState("");
+  const [auditTargetId, setAuditTargetId] = useState("");
   const [auditFrom, setAuditFrom] = useState("");
   const [auditTo, setAuditTo] = useState("");
   const [overviewLoading, setOverviewLoading] = useState(false);
@@ -169,6 +170,7 @@ export default function App() {
       setAuditError("");
       setAuditEventType("");
       setAuditActorId("");
+      setAuditTargetId("");
       setAuditFrom("");
       setAuditTo("");
       setSecurityDraft(workspace.can_manage_settings ? workspace.security ?? null : null);
@@ -444,6 +446,7 @@ export default function App() {
     const query = new URLSearchParams({ limit: "10" });
     if (auditEventType.trim()) query.set("event_type", auditEventType.trim());
     if (auditActorId.trim()) query.set("actor_id", auditActorId.trim());
+    if (auditTargetId.trim()) query.set("target_id", auditTargetId.trim());
     setAuditLoading(true);
     setAuditError("");
     try {
@@ -472,6 +475,7 @@ export default function App() {
     const guildId = selectedGuildId;
     setAuditEventType("");
     setAuditActorId("");
+    setAuditTargetId("");
     setAuditFrom("");
     setAuditTo("");
     setAuditLoading(true);
@@ -505,6 +509,7 @@ export default function App() {
       const query = new URLSearchParams({ limit: "10", before_id: String(auditCursor) });
       if (auditEventType.trim()) query.set("event_type", auditEventType.trim());
       if (auditActorId.trim()) query.set("actor_id", auditActorId.trim());
+      if (auditTargetId.trim()) query.set("target_id", auditTargetId.trim());
       if (!appendAuditTimeFilters(query)) return;
       const response = await fetch(
         `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?${query.toString()}`,
@@ -605,6 +610,7 @@ export default function App() {
   const auditExportParams = new URLSearchParams();
   if (auditEventType.trim()) auditExportParams.set("event_type", auditEventType.trim());
   if (auditActorId.trim()) auditExportParams.set("actor_id", auditActorId.trim());
+  if (auditTargetId.trim()) auditExportParams.set("target_id", auditTargetId.trim());
   if (auditFrom) auditExportParams.set("from", new Date(auditFrom).toISOString());
   if (auditTo) auditExportParams.set("to", new Date(auditTo).toISOString());
   const auditExportHref = selectedGuildId
@@ -971,6 +977,11 @@ export default function App() {
                             <span>Actor ID</span>
                             <input aria-label="Filter by actor ID" inputMode="numeric" value={auditActorId}
                               onChange={(event) => setAuditActorId(event.target.value)} />
+                          </label>
+                          <label>
+                            <span>Target ID</span>
+                            <input aria-label="Filter by target ID" inputMode="numeric" value={auditTargetId}
+                              onChange={(event) => setAuditTargetId(event.target.value)} />
                           </label>
                           <label>
                             <span>From</span>

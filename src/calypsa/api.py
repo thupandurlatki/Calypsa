@@ -1156,6 +1156,7 @@ def create_app(
         before_id: int | None = Query(default=None, ge=1),
         event_type: str | None = Query(default=None, min_length=1, max_length=100),
         actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
+        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
         from_at: datetime | None = Query(default=None, alias="from"),
         to_at: datetime | None = Query(default=None, alias="to"),
     ) -> dict[str, object]:
@@ -1192,8 +1193,11 @@ def create_app(
                 if event_type is not None and not normalized_event_type:
                     raise HTTPException(status_code=422, detail="Event type cannot be empty.")
                 actor_value = int(actor_id) if actor_id is not None else None
+                target_value = int(target_id) if target_id is not None else None
                 if actor_value is not None and not 1 <= actor_value <= 9_223_372_036_854_775_807:
                     raise HTTPException(status_code=422, detail="Actor ID is outside the Discord snowflake range.")
+                if target_value is not None and not 1 <= target_value <= 9_223_372_036_854_775_807:
+                    raise HTTPException(status_code=422, detail="Target ID is outside the Discord snowflake range.")
                 if from_at is not None and from_at.tzinfo is None:
                     from_at = from_at.replace(tzinfo=UTC)
                 if to_at is not None and to_at.tzinfo is None:
@@ -1204,6 +1208,8 @@ def create_app(
                     statement = statement.where(AuditLogEntry.event_type == normalized_event_type)
                 if actor_value is not None:
                     statement = statement.where(AuditLogEntry.actor_id == actor_value)
+                if target_value is not None:
+                    statement = statement.where(AuditLogEntry.target_id == target_value)
                 if from_at is not None:
                     statement = statement.where(AuditLogEntry.created_at >= from_at)
                 if to_at is not None:
@@ -1236,6 +1242,7 @@ def create_app(
             "filters": {
                 "event_type": event_type.strip().lower() if event_type else None,
                 "actor_id": actor_id,
+                "target_id": target_id,
                 "from": from_at.isoformat() if from_at is not None else None,
                 "to": to_at.isoformat() if to_at is not None else None,
             },
@@ -1248,13 +1255,14 @@ def create_app(
         request: Request,
         event_type: str | None = Query(default=None, min_length=1, max_length=100),
         actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
+        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
         from_at: datetime | None = Query(default=None, alias="from"),
         to_at: datetime | None = Query(default=None, alias="to"),
     ) -> Response:
         # Reuse the exact same guild-access, logs.view, filter and redaction path.
         audit = await guild_audit_events(
             guild_id, request, limit=5000, before_id=None,
-            event_type=event_type, actor_id=actor_id, from_at=from_at, to_at=to_at,
+            event_type=event_type, actor_id=actor_id, target_id=target_id, from_at=from_at, to_at=to_at,
         )
         output = io.StringIO(newline="")
         writer = csv.writer(output, lineterminator="\r\n")

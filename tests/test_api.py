@@ -1564,14 +1564,15 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             state = login.cookies["calypsa_oauth_state"]
             await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
             response = await client.get(
-                "/api/v1/guilds/777/audit?event_type=member_banned&actor_id=123&from=2026-12-20T00:00:00Z",
+                "/api/v1/guilds/777/audit?event_type=member_banned&actor_id=123&target_id=456&from=2026-12-20T00:00:00Z",
             )
             invalid = await client.get("/api/v1/guilds/777/audit?actor_id=not-a-number")
+            invalid_target = await client.get("/api/v1/guilds/777/audit?target_id=0")
             invalid_range = await client.get(
                 "/api/v1/guilds/777/audit?from=2026-12-21T00:00:00Z&to=2026-12-20T00:00:00Z",
             )
             exported = await client.get(
-                "/api/v1/guilds/777/audit/export?event_type=member_banned&actor_id=123&from=2026-12-20T00:00:00Z",
+                "/api/v1/guilds/777/audit/export?event_type=member_banned&actor_id=123&target_id=456&from=2026-12-20T00:00:00Z",
             )
             databases[0].audit_events = [
                 SimpleNamespace(
@@ -1586,7 +1587,9 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert [event["id"] for event in response.json()["events"]] == [30]
         assert response.json()["filters"]["event_type"] == "member_banned"
         assert response.json()["filters"]["actor_id"] == "123"
+        assert response.json()["filters"]["target_id"] == "456"
         assert invalid.status_code == 422
+        assert invalid_target.status_code == 422
         assert invalid_range.status_code == 422
         assert exported.status_code == 200
         assert exported.headers["content-type"].startswith("text/csv")
