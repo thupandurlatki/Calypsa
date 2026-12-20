@@ -1263,15 +1263,6 @@ async def role_revoke_command(
 @app_commands.guild_only()
 @app_commands.describe(role_id="Calypsa role ID", permission="Permission key such as moderation.warn", enabled="True to grant, false to remove")
 
-@role_permission_command.autocomplete("permission")
-async def role_permission_autocomplete(
-    interaction: discord.Interaction, current: str,
-) -> list[app_commands.Choice[str]]:
-    query = current.strip().lower()
-    matches = [key for key in RBAC_PERMISSION_CATALOG if query in key.lower()]
-    return [app_commands.Choice(name=key, value=key) for key in matches[:25]]
-
-
 async def role_permission_command(
     interaction: discord.Interaction, role_id: int, permission: str, enabled: bool
 ) -> None:
@@ -1297,6 +1288,16 @@ async def role_permission_command(
     except Exception:
         log.exception("Could not update managed role permission.")
         await interaction.followup.send("Could not update the role permission.", ephemeral=True)
+
+
+@role_permission_command.autocomplete("permission")
+async def role_permission_autocomplete(
+    interaction: discord.Interaction, current: str,
+) -> list[app_commands.Choice[str]]:
+    """Suggest known RBAC keys; Discord displays up to 25 per query."""
+    query = current.strip().lower()
+    matches = [key for key in RBAC_PERMISSION_CATALOG if query in key.lower()]
+    return [app_commands.Choice(name=key, value=key) for key in matches[:25]]
 
 
 async def _moderation_command(
