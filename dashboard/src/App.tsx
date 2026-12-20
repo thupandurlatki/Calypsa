@@ -251,7 +251,7 @@ export default function App() {
   async function assignDashboardRoleMember(role: DashboardRole) {
     if (!selectedGuildId || !selectedOverview?.can_manage_rbac) return;
     const userId = roleMemberDrafts[role.id]?.trim() ?? "";
-    if (!/^\\d{1,20}$/.test(userId) || BigInt(userId) <= 0n || BigInt(userId) > 9_223_372_036_854_775_807n) {
+    if (!/^\\d{1,19}$/.test(userId) || /^0+$/.test(userId) || (userId.length === 19 && userId > "9223372036854775807")) {
       setRbacError("Enter a valid Discord user ID.");
       return;
     }
