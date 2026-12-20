@@ -1804,3 +1804,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reset the loaded marker when changing guilds and set it only after a current-workspace response succeeds.
 - [x] Add an interaction regression test for the empty-result state.
 - [ ] Verify dashboard, Python, PostgreSQL integration and container CI; verify Railway worker deployment.
+
+
+## Phase 14 — Dashboard (Part 195 follow-up): Await asynchronous workspace initialization in the empty-state test
+
+- [x] Make the interaction test wait for the server workspace response before locating moderation history controls.
+- [x] Assert the initial not-yet-loaded message directly, then verify the successful empty-result message after loading.
+- [ ] Re-run the complete CI matrix and Railway deployment verification.

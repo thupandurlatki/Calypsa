@@ -1401,7 +1401,7 @@ it("distinguishes an empty moderation result from history not yet loaded", async
   vi.stubGlobal("fetch", fetchMock);
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
-  expect(screen.getByRole("status", { name: "" })).toBeTruthy();
+  expect(await screen.findByText("Load moderation cases to view this server’s history.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
   expect(await screen.findByText("No moderation cases match the selected filters.")).toBeInTheDocument();
   expect(screen.queryByText("Load moderation cases to view this server’s history.")).not.toBeInTheDocument();
