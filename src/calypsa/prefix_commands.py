@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -763,7 +764,7 @@ class PrefixCommands(commands.Cog):
     # Audit logging commands
     @commands.group(name="audit", invoke_without_command=True)
     async def audit_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/recent/case/failed/retry/inspect/stats`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/recent/case/export/failed/retry/inspect/stats`")
 
     @audit_prefix.command(name="status")
     async def audit_status_prefix(self, ctx: commands.Context) -> None:
@@ -872,6 +873,40 @@ class PrefixCommands(commands.Cog):
             channel_text = f" · channel <#{item.channel_id}>" if item.channel_id else ""
             lines.append(f"**#{item.id} {item.event_type}** · {actor_text}{target_text}{channel_text}")
         await ctx.reply("\n".join(lines)[:1900], mention_author=False)
+
+    @audit_prefix.command(name="export")
+    async def audit_export_prefix(
+        self, ctx: commands.Context, days: int = 30, limit: int = 1000,
+    ) -> None:
+        database, guild, actor = self._database(ctx)
+        if not 1 <= days <= 90:
+            await ctx.reply("Export window must be between 1 and 90 days.", mention_author=False)
+            return
+        if not 1 <= limit <= 1000:
+            await ctx.reply("Export limit must be between 1 and 1,000.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False)
+                return
+            payload, count, truncated = await AuditLogService(session).export_csv(
+                guild.id, days=days, limit=limit,
+            )
+        if count == 0:
+            await ctx.reply("No audit events were found in that time window.", mention_author=False)
+            return
+        filename = f"calypsa-audit-{guild.id}-{datetime.now(UTC):%Y%m%d}.csv"
+        note = f"Exported {count} audit events from the last {days} days."
+        if truncated:
+            note += " The requested row limit was reached; increase the limit or narrow the date window."
+        try:
+            await ctx.author.send(
+                note, file=discord.File(io.BytesIO(payload), filename=filename),
+            )
+        except discord.Forbidden:
+            await ctx.reply("I could not send the audit export because your DMs are closed.", mention_author=False)
+            return
+        await ctx.reply("Your audit export was sent to your DMs.", mention_author=False)
 
     @audit_prefix.command(name="failed")
     async def audit_failed_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
