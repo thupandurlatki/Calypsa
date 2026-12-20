@@ -856,7 +856,7 @@ class ChannelLockdownConfirmView(discord.ui.View):
 
     def __init__(
         self, bot: CalypsaBot, guild: discord.Guild, actor: discord.Member,
-        channels: list[discord.TextChannel],
+        channels: list[discord.abc.GuildChannel],
     ) -> None:
         super().__init__(timeout=60)
         self.bot = bot
@@ -1050,15 +1050,12 @@ async def slowmode_command(
 @app_commands.guild_only()
 async def panic_command(interaction: discord.Interaction) -> None:
     """Emergency alias for a full-server lockdown, retaining all safeguards."""
-    await lockdown_command.callback(interaction, None)
+    await lockdown_command.callback(interaction)
 
 
-@app_commands.command(name="lockdown", description="Prepare a confirmed lockdown of up to 25 text channels.")
+@app_commands.command(name="lockdown", description="Prepare a confirmed lockdown of every server channel.")
 @app_commands.guild_only()
-@app_commands.describe(category="Limit lockdown to a category; omit to target all text channels")
-async def lockdown_command(
-    interaction: discord.Interaction, category: discord.CategoryChannel | None = None
-) -> None:
+async def lockdown_command(interaction: discord.Interaction) -> None:
     if interaction.guild is None or not isinstance(interaction.user, discord.Member):
         await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
         return
@@ -1097,27 +1094,23 @@ async def lockdown_command(
         log.exception("Could not authorize lockdown request.")
         await interaction.response.send_message("Could not authorize lockdown.", ephemeral=True)
         return
-    channels = (
-        list(category.text_channels)
-        if category is not None
-        else list(interaction.guild.text_channels)
-    )
-    channels = [item for item in channels if item.id != interaction.channel_id]
+    # Include categories and every guild channel type. Threads inherit their
+    # parent's permissions and are therefore covered by the parent overwrite.
+    channels = list(interaction.guild.channels)
     if not channels:
-        await interaction.response.send_message("No eligible text channels found.", ephemeral=True)
+        await interaction.response.send_message("No server channels were found.", ephemeral=True)
         return
-    if len(channels) > 25:
-        await interaction.response.send_message(
-            f"This request targets {len(channels)} channels. Narrow it to a category with 25 or fewer text channels.",
-            ephemeral=True,
-        )
-        return
-    preview = "\\n".join(channel.mention for channel in channels)
+    type_counts: dict[str, int] = {}
+    for item in channels:
+        label = type(item).__name__.replace("Channel", "").lower()
+        type_counts[label] = type_counts.get(label, 0) + 1
+    summary = ", ".join(f"{name}: {count}" for name, count in sorted(type_counts.items()))
     view = ChannelLockdownConfirmView(client, interaction.guild, actor, channels)
     await interaction.response.send_message(
-        f"**Confirm lockdown of {len(channels)} channel(s)?**\\n{preview}\\n"
-        "The original @everyone permission overwrites will be saved for later restoration. "
-        "This confirmation expires in 60 seconds.",
+        f"**Confirm full-server lockdown of all {len(channels)} channels?**\\n"
+        f"Included channel types: {summary}.\\n"
+        "Threads inherit their parent channel permissions. Original @everyone overwrites "
+        "will be saved for restoration. Confirmation expires in 60 seconds.",
         view=view,
         ephemeral=True,
     )
