@@ -1028,3 +1028,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add CI image builds for both containers; the corrected Dockerfile-path workflow builds both images successfully.
 - [x] Document private API networking, required secrets, health checks and Discord OAuth callback setup.
 - [x] Keep the API private and avoid duplicate migration execution against the shared database.
+
+
+## Phase 14 — Dashboard (Part 98): Security configuration API
+
+- [ ] Add RBAC-protected read/update endpoints for anti-raid, anti-nuke and honeypot settings.
+- [ ] Enforce strict booleans, bounded thresholds/windows and positive Discord snowflake channel IDs.
+- [ ] Record changed fields, actor and previous/new values in audit history; suppress no-op audit events.
+- [ ] Keep reads and writes behind Discord guild access plus Calypsa security.manage.
+- [ ] Add tests for defaults, validation, persistence and audit attribution.
