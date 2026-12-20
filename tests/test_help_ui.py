@@ -90,3 +90,24 @@ def test_role_permission_command_is_discoverable_in_slash_help():
     rendered = "\\n".join(field.value for page in pages for field in page.fields)
     assert "`/role permission`" in rendered
 
+
+
+def test_runtime_status_is_discoverable_in_dynamic_prefix_and_slash_help():
+    from types import SimpleNamespace
+    from calypsa.bot import status_command
+    from calypsa.help_ui import prefix_help_pages, slash_help_pages
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.command_parity import register_parity_commands
+
+    prefix_bot = SimpleNamespace(commands=[PrefixCommands.status_prefix])
+    prefix_pages = prefix_help_pages(prefix_bot, ";")
+    prefix_rendered = "\\n".join(field.value for page in prefix_pages for field in page.fields)
+    assert "`;status`" in prefix_rendered
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    tree.add_command(status_command)
+    register_parity_commands(tree)
+    slash_pages = slash_help_pages(tree, ";")
+    slash_rendered = "\\n".join(field.value for page in slash_pages for field in page.fields)
+    assert "`/status`" in slash_rendered
