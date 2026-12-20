@@ -22,11 +22,13 @@ def serialize_deleted_channel(channel: discord.abc.GuildChannel) -> dict[str, ob
     if channel_type not in SUPPORTED_CHANNEL_TYPES:
         return None
     overwrites: list[dict[str, int]] = []
+    member_overwrites_omitted = 0
     guild_id = channel.guild.id
     for target, overwrite in getattr(channel, "overwrites", {}).items():
         # Preserve only role-level permission overwrites; member-specific entries
         # are intentionally omitted from recovery snapshots.
         if not isinstance(target, discord.Role) and getattr(target, "id", None) != guild_id:
+            member_overwrites_omitted += 1
             continue
         allow, deny = overwrite.pair()
         overwrites.append({
@@ -40,9 +42,11 @@ def serialize_deleted_channel(channel: discord.abc.GuildChannel) -> dict[str, ob
         "position": max(0, int(getattr(channel, "position", 0))),
         "category_id": getattr(channel, "category_id", None),
         "overwrites": overwrites[:100],
+        "member_overwrites_omitted": member_overwrites_omitted,
     }
     if channel_type == "text":
         payload.update({
+            "topic_omitted": True,
             "nsfw": bool(getattr(channel, "nsfw", False)),
             "slowmode_delay": max(0, min(21600, int(getattr(channel, "slowmode_delay", 0)))),
         })
@@ -164,6 +168,11 @@ def validate_recovery_preconditions(guild, actor, preview: dict[str, object]) ->
         raise StructureRecoveryError("This structure type is not supported for recovery.")
     warnings: list[str] = []
     if structure_type == "channel":
+        omitted_members = int(payload.get("member_overwrites_omitted", 0))
+        if omitted_members:
+            warnings.append(f"{omitted_members} member-specific permission overwrite(s) were intentionally not stored.")
+        if payload.get("topic_omitted"):
+            warnings.append("The original channel topic was intentionally not stored and will not be restored.")
         category_id = payload.get("category_id")
         if category_id and guild.get_channel(int(category_id)) is None:
             warnings.append("The original category no longer exists; the channel will be restored without a category.")
