@@ -201,6 +201,10 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_queue_oldest_age = max(0, int(getattr(audit_dispatcher, "oldest_pending_age_seconds", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_in_flight = max(0, int(getattr(audit_dispatcher, "in_flight", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_in_flight_age = max(0, int(getattr(audit_dispatcher, "in_flight_age_seconds", 0))) if audit_dispatcher is not None else "n/a"
+    queue_wait_metrics = getattr(audit_dispatcher, "queue_wait_metrics", (0, "n/a", "n/a"))
+    delivery_duration_metrics = getattr(audit_dispatcher, "delivery_duration_metrics", (0, "n/a", "n/a"))
+    audit_queue_wait_count, audit_queue_wait_avg_ms, audit_queue_wait_max_ms = queue_wait_metrics
+    audit_delivery_count, audit_delivery_avg_ms, audit_delivery_max_ms = delivery_duration_metrics
     audit_worker_task = getattr(bot, "_audit_notification_task", None)
     audit_worker_state = ("running" if audit_worker_task is not None and not audit_worker_task.done()
                           else "stopped" if audit_worker_task is not None else "starting")
@@ -253,6 +257,12 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_shutdown_interrupted_in_flight": audit_shutdown_interrupted_in_flight,
         "audit_queue_in_flight": audit_queue_in_flight,
         "audit_queue_in_flight_age_seconds": audit_queue_in_flight_age,
+        "audit_queue_wait_sample_count": audit_queue_wait_count,
+        "audit_queue_wait_avg_ms": audit_queue_wait_avg_ms,
+        "audit_queue_wait_max_ms": audit_queue_wait_max_ms,
+        "audit_delivery_sample_count": audit_delivery_count,
+        "audit_delivery_avg_ms": audit_delivery_avg_ms,
+        "audit_delivery_max_ms": audit_delivery_max_ms,
         "audit_queue_oldest_age_seconds": audit_queue_oldest_age,
         "audit_worker": audit_worker_state,
     }
@@ -381,6 +391,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_queue_retry_exhausted', 'n/a')} retry-exhausted · "
         f"{snapshot.get('audit_queue_in_flight', 'n/a')} in-flight "
         f"({snapshot.get('audit_queue_in_flight_age_seconds', 'n/a')}s) · "
+        f"queue wait avg/max {snapshot.get('audit_queue_wait_avg_ms', 'n/a')}/{snapshot.get('audit_queue_wait_max_ms', 'n/a')} ms · "
+        f"delivery avg/max {snapshot.get('audit_delivery_avg_ms', 'n/a')}/{snapshot.get('audit_delivery_max_ms', 'n/a')} ms · "
         f"shutdown timeouts {snapshot.get('audit_shutdown_drain_timeouts', 'n/a')} "
         f"(abandoned {snapshot.get('audit_shutdown_abandoned_pending', 'n/a')}, "
         f"interrupted {snapshot.get('audit_shutdown_interrupted_in_flight', 'n/a')}) · "
