@@ -827,3 +827,47 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
         assert denied.status_code == 403
         assert invalid_limit.status_code == 422
     assert databases[0].audit_events[0].guild_id == 777
+
+
+@pytest.mark.asyncio
+async def test_dashboard_core_availability_noop_update_does_not_emit_audit_event():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "noop-access", "refresh_token": "noop-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "server-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Owned Guild", "owner": True, "permissions": "0"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        db.guild_settings[777] = SimpleNamespace(guild_id=777, is_enabled=True)
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            response = await client.patch("/api/v1/guilds/777/settings", json={"enabled": True})
+        assert response.status_code == 200
+        assert response.json() == {"guild_id": "777", "enabled": True, "changed": False}
+        assert databases[0].audit_events == []
