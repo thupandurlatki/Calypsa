@@ -28,6 +28,8 @@ class AuditNotificationDispatcher:
         self.failed = 0
         self.retry_attempts = 0
         self.retry_exhausted = 0
+        self.in_flight = 0
+        self.in_flight_started_at: float | None = None
         self._pending_enqueued_at: deque[float] = deque()
         self.max_delivery_attempts = 3
         self.retry_base_seconds = 1.0
@@ -44,6 +46,13 @@ class AuditNotificationDispatcher:
             return 0
         oldest = self._pending_enqueued_at[0]
         return max(0, int(time.monotonic() - oldest))
+
+    @property
+    def in_flight_age_seconds(self) -> int:
+        """Return the age of the currently delivering notification, or zero."""
+        if self.in_flight_started_at is None:
+            return 0
+        return max(0, int(time.monotonic() - self.in_flight_started_at))
 
     def enqueue(self, channel: discord.TextChannel, embed: discord.Embed) -> bool:
         try:
@@ -67,6 +76,8 @@ class AuditNotificationDispatcher:
             channel, embed = await self._queue.get()
             if self._pending_enqueued_at:
                 self._pending_enqueued_at.popleft()
+            self.in_flight = 1
+            self.in_flight_started_at = time.monotonic()
             try:
                 for attempt in range(1, self.max_delivery_attempts + 1):
                     try:
@@ -109,6 +120,8 @@ class AuditNotificationDispatcher:
                         log.exception("Unexpected audit notification delivery failure for channel %s.", channel.id)
                         break
             finally:
+                self.in_flight = 0
+                self.in_flight_started_at = None
                 self._queue.task_done()
             if self.min_interval:
                 await asyncio.sleep(self.min_interval)
