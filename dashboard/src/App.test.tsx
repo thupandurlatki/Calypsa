@@ -893,3 +893,27 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByLabelText(invalidLabel)).toHaveAttribute("aria-describedby", "audit-filter-error");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+
+  it.each([
+    ["actor", "Filter by actor ID", "not-a-number", "Filter by actor ID", "123"],
+    ["target", "Filter by target ID", "0", "Filter by target ID", "456"],
+    ["date", "Filter from date", "2026-12-21T12:00", "Filter to date", "2026-12-22T12:00"]
+  ])("keeps audit CSV export disabled for invalid %s filters and restores it after correction", async (_kind, invalidLabel, invalidValue, correctionLabel, correctedValue) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText(invalidLabel), { target: { value: invalidValue } });
+    if (invalidLabel === "Filter from date") {
+      fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T12:00" } });
+    }
+    expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.change(screen.getByLabelText(correctionLabel), { target: { value: correctedValue } });
+    expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute("aria-disabled", "false");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
