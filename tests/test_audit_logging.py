@@ -67,3 +67,69 @@ async def test_audit_dispatcher_continues_after_channel_send_failure() -> None:
 
     assert dispatcher.failed == 1
     assert dispatcher.pending == 0
+
+
+
+@pytest.mark.asyncio
+async def test_audit_dispatcher_retries_transient_server_errors() -> None:
+    class TransientHTTPError(discord.HTTPException):
+        def __init__(self) -> None:
+            self.status = 503
+            self.retry_after = None
+
+    class FlakyChannel(FakeAuditChannel):
+        def __init__(self) -> None:
+            super().__init__()
+            self.attempts = 0
+
+        async def send(self, *, embed: discord.Embed, allowed_mentions: discord.AllowedMentions) -> None:
+            self.attempts += 1
+            if self.attempts == 1:
+                raise TransientHTTPError()
+            self.sent.append(embed)
+
+    dispatcher = AuditNotificationDispatcher(max_queue_size=2, min_interval=0)
+    dispatcher.retry_base_seconds = 0
+    channel = FlakyChannel()
+    assert dispatcher.enqueue(channel, discord.Embed(title="Recovered"))
+    task = asyncio.create_task(dispatcher.run())
+    try:
+        await dispatcher.drain(timeout=1)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert channel.attempts == 2
+    assert [embed.title for embed in channel.sent] == ["Recovered"]
+    assert dispatcher.delivered == 1
+    assert dispatcher.failed == 0
+
+
+@pytest.mark.asyncio
+async def test_audit_dispatcher_does_not_retry_client_errors() -> None:
+    class ClientHTTPError(discord.HTTPException):
+        def __init__(self) -> None:
+            self.status = 400
+
+    class InvalidChannel(FakeAuditChannel):
+        def __init__(self) -> None:
+            super().__init__()
+            self.attempts = 0
+
+        async def send(self, *, embed: discord.Embed, allowed_mentions: discord.AllowedMentions) -> None:
+            self.attempts += 1
+            raise ClientHTTPError()
+
+    dispatcher = AuditNotificationDispatcher(max_queue_size=2, min_interval=0)
+    channel = InvalidChannel()
+    assert dispatcher.enqueue(channel, discord.Embed(title="Invalid"))
+    task = asyncio.create_task(dispatcher.run())
+    try:
+        await dispatcher.drain(timeout=1)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert channel.attempts == 1
+    assert dispatcher.failed == 1
+    assert dispatcher.pending == 0
