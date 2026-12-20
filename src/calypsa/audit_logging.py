@@ -34,6 +34,8 @@ class AuditNotificationDispatcher:
         self.in_flight = 0
         self.in_flight_started_at: float | None = None
         self._pending_enqueued_at: deque[float] = deque()
+        self._queue_wait_samples: deque[tuple[float, float]] = deque(maxlen=100)
+        self._delivery_duration_samples: deque[tuple[float, float]] = deque(maxlen=100)
         self.max_delivery_attempts = 3
         self.retry_base_seconds = 1.0
         self.retry_max_seconds = 10.0
@@ -56,6 +58,24 @@ class AuditNotificationDispatcher:
         if self.in_flight_started_at is None:
             return 0
         return max(0, int(time.monotonic() - self.in_flight_started_at))
+
+    @staticmethod
+    def _latency_metrics(samples: deque[tuple[float, float]]) -> tuple[int, float | str, float | str]:
+        cutoff = time.monotonic() - 60.0
+        recent = [duration for timestamp, duration in samples if timestamp >= cutoff]
+        if not recent:
+            return 0, "n/a", "n/a"
+        return len(recent), round(sum(recent) / len(recent), 2), round(max(recent), 2)
+
+    @property
+    def queue_wait_metrics(self) -> tuple[int, float | str, float | str]:
+        """Return recent queue-wait sample count, average and maximum in milliseconds."""
+        return self._latency_metrics(self._queue_wait_samples)
+
+    @property
+    def delivery_duration_metrics(self) -> tuple[int, float | str, float | str]:
+        """Return recent delivery-duration sample count, average and maximum in milliseconds."""
+        return self._latency_metrics(self._delivery_duration_samples)
 
     def enqueue(self, channel: discord.TextChannel, embed: discord.Embed) -> bool:
         try:
@@ -86,10 +106,11 @@ class AuditNotificationDispatcher:
     async def run(self) -> None:
         while True:
             channel, embed = await self._queue.get()
-            if self._pending_enqueued_at:
-                self._pending_enqueued_at.popleft()
+            started_at = time.monotonic()
+            enqueued_at = self._pending_enqueued_at.popleft() if self._pending_enqueued_at else started_at
+            self._queue_wait_samples.append((started_at, max(0.0, started_at - enqueued_at) * 1000))
             self.in_flight = 1
-            self.in_flight_started_at = time.monotonic()
+            self.in_flight_started_at = started_at
             try:
                 for attempt in range(1, self.max_delivery_attempts + 1):
                     try:
@@ -132,6 +153,10 @@ class AuditNotificationDispatcher:
                         log.exception("Unexpected audit notification delivery failure for channel %s.", channel.id)
                         break
             finally:
+                finished_at = time.monotonic()
+                self._delivery_duration_samples.append(
+                    (finished_at, max(0.0, finished_at - started_at) * 1000)
+                )
                 self.in_flight = 0
                 self.in_flight_started_at = None
                 self._queue.task_done()
