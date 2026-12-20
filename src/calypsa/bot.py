@@ -18,6 +18,7 @@ from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
+from calypsa.structure_recovery import StructureSnapshotService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
@@ -349,28 +350,41 @@ class CalypsaBot(commands.Bot):
             log.exception("Honeypot processing failed for message %s.", message.id)
             return False
 
-    async def _security_nuke_action(
-        self, guild: discord.Guild, action: str, target_id: int
-    ) -> None:
-        if self.database is None or not guild.me or not guild.me.guild_permissions.view_audit_log:
-            return
+    async def _security_audit_actor(
+        self, guild: discord.Guild, action: str, target_id: int,
+    ) -> int | None:
+        if not guild.me or not guild.me.guild_permissions.view_audit_log:
+            return None
+        audit_action = {
+            "channel_create": discord.AuditLogAction.channel_create,
+            "channel_delete": discord.AuditLogAction.channel_delete,
+            "channel_update": discord.AuditLogAction.channel_update,
+            "role_create": discord.AuditLogAction.role_create,
+            "role_delete": discord.AuditLogAction.role_delete,
+            "role_update": discord.AuditLogAction.role_update,
+        }.get(action)
+        if audit_action is None:
+            return None
         try:
-            audit_action = {
-                "channel_delete": discord.AuditLogAction.channel_delete,
-                "role_delete": discord.AuditLogAction.role_delete,
-                "role_update": discord.AuditLogAction.role_update,
-            }.get(action)
-            if audit_action is None:
-                return
-            actor_id = None
             async for entry in guild.audit_logs(limit=6, action=audit_action):
                 if getattr(entry.target, "id", None) == target_id:
                     age = (discord.utils.utcnow() - entry.created_at).total_seconds()
                     if 0 <= age <= 15:
-                        actor_id = entry.user.id if entry.user else None
-                        break
-            if actor_id is None or actor_id == guild.owner_id or actor_id == self.user.id:
-                return
+                        return entry.user.id if entry.user else None
+        except (discord.Forbidden, discord.HTTPException):
+            log.warning("Could not attribute Discord structure action %s in guild %s.", action, guild.id)
+        return None
+
+    async def _security_nuke_action(
+        self, guild: discord.Guild, action: str, target_id: int, *, actor_id: int | None = None,
+    ) -> None:
+        if self.database is None:
+            return
+        if actor_id is None:
+            actor_id = await self._security_audit_actor(guild, action, target_id)
+        if actor_id is None or actor_id == guild.owner_id or (self.user is not None and actor_id == self.user.id):
+            return
+        try:
             async with self.database.session() as session:
                 service = SecurityService(session)
                 settings = await service.get_settings(guild.id)
@@ -704,13 +718,29 @@ class CalypsaBot(commands.Bot):
         )
 
     async def on_guild_channel_create(self, channel: discord.abc.GuildChannel) -> None:
-        await self._audit_event(channel.guild, "channel_create", target_id=channel.id,
-                                details={"name": channel.name, "type": str(channel.type)})
+        actor_id = await self._security_audit_actor(channel.guild, "channel_create", channel.id)
+        await self._audit_event(
+            channel.guild, "channel_create", actor_id=actor_id, target_id=channel.id,
+            resource_type="discord_channel", resource_id=channel.id,
+            details={"name": channel.name, "type": str(channel.type)},
+        )
 
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
-        await self._audit_event(channel.guild, "channel_delete", target_id=channel.id,
-                                details={"name": channel.name, "type": str(channel.type)})
-        await self._security_nuke_action(channel.guild, "channel_delete", channel.id)
+        actor_id = await self._security_audit_actor(channel.guild, "channel_delete", channel.id)
+        snapshot_id = None
+        if self.database is not None:
+            try:
+                async with self.database.session() as session:
+                    snapshot = await StructureSnapshotService(session).capture_channel_delete(channel, actor_id)
+                    snapshot_id = snapshot.id if snapshot is not None else None
+            except Exception:
+                log.exception("Could not snapshot deleted channel %s in guild %s.", channel.id, channel.guild.id)
+        await self._audit_event(
+            channel.guild, "channel_delete", actor_id=actor_id, target_id=channel.id,
+            resource_type="discord_channel", resource_id=channel.id,
+            details={"name": channel.name, "type": str(channel.type), "snapshot_id": snapshot_id},
+        )
+        await self._security_nuke_action(channel.guild, "channel_delete", channel.id, actor_id=actor_id)
 
     async def on_guild_channel_update(
         self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel
@@ -729,16 +759,36 @@ class CalypsaBot(commands.Bot):
                 details["slowmode_before"] = before.slowmode_delay
                 details["slowmode_after"] = after.slowmode_delay
         if details:
-            await self._audit_event(after.guild, "channel_update", target_id=after.id, details=details)
+            actor_id = await self._security_audit_actor(after.guild, "channel_update", after.id)
+            await self._audit_event(
+                after.guild, "channel_update", actor_id=actor_id, target_id=after.id,
+                resource_type="discord_channel", resource_id=after.id, details=details,
+            )
 
     async def on_guild_role_create(self, role: discord.Role) -> None:
-        await self._audit_event(role.guild, "role_create", target_id=role.id,
-                                details={"name": role.name, "position": role.position})
+        actor_id = await self._security_audit_actor(role.guild, "role_create", role.id)
+        await self._audit_event(
+            role.guild, "role_create", actor_id=actor_id, target_id=role.id,
+            resource_type="discord_role", resource_id=role.id,
+            details={"name": role.name, "position": role.position},
+        )
 
     async def on_guild_role_delete(self, role: discord.Role) -> None:
-        await self._audit_event(role.guild, "role_delete", target_id=role.id,
-                                details={"name": role.name})
-        await self._security_nuke_action(role.guild, "role_delete", role.id)
+        actor_id = await self._security_audit_actor(role.guild, "role_delete", role.id)
+        snapshot_id = None
+        if self.database is not None:
+            try:
+                async with self.database.session() as session:
+                    snapshot = await StructureSnapshotService(session).capture_role_delete(role, actor_id)
+                    snapshot_id = snapshot.id if snapshot is not None else None
+            except Exception:
+                log.exception("Could not snapshot deleted role %s in guild %s.", role.id, role.guild.id)
+        await self._audit_event(
+            role.guild, "role_delete", actor_id=actor_id, target_id=role.id,
+            resource_type="discord_role", resource_id=role.id,
+            details={"name": role.name, "snapshot_id": snapshot_id},
+        )
+        await self._security_nuke_action(role.guild, "role_delete", role.id, actor_id=actor_id)
 
     async def on_guild_role_update(self, before: discord.Role, after: discord.Role) -> None:
         details: dict[str, object] = {}
@@ -751,10 +801,14 @@ class CalypsaBot(commands.Bot):
         if before.position != after.position:
             details["position_before"] = before.position
             details["position_after"] = after.position
+        actor_id = await self._security_audit_actor(after.guild, "role_update", after.id) if details else None
         if details:
-            await self._audit_event(after.guild, "role_update", target_id=after.id, details=details)
+            await self._audit_event(
+                after.guild, "role_update", actor_id=actor_id, target_id=after.id,
+                resource_type="discord_role", resource_id=after.id, details=details,
+            )
         if before.permissions.value != after.permissions.value:
-            await self._security_nuke_action(after.guild, "role_update", after.id)
+            await self._security_nuke_action(after.guild, "role_update", after.id, actor_id=actor_id)
 
     async def on_guild_update(self, before: discord.Guild, after: discord.Guild) -> None:
         details: dict[str, object] = {}
