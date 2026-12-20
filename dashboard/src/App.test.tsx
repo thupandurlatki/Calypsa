@@ -213,6 +213,23 @@ describe("Calypsa dashboard", () => {
     });
   });
 
+  it("renders Discord server icons with decorative alternative text", async () => {
+    const guildWithIcon = { ...guild, icon: "abc123hash" };
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guildWithIcon] })));
+    const { container } = render(<App />);
+
+    await screen.findByRole("button", { name: /managed server/i });
+    const icon = container.querySelector("img.guild-avatar-image");
+    expect(icon).toHaveAttribute(
+      "src",
+      "https://cdn.discordapp.com/icons/10/abc123hash.png?size=96"
+    );
+    expect(icon).toHaveAttribute("alt", "");
+    expect(icon).toHaveAttribute("loading", "lazy");
+  });
+
   it("filters managed servers locally and announces when no servers match", async () => {
     const secondGuild = { ...guild, id: "20", name: "Second Server" };
     const accentedGuild = { ...guild, id: "30", name: "Élite Guild" };

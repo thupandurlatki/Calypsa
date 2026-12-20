@@ -547,3 +547,6 @@ footer {
   .guild-tools { align-items: stretch; flex-direction: column; }
   .guild-search { width: 100%; }
 }
+
+ 
+.guild-avatar-image { object-fit: cover; }

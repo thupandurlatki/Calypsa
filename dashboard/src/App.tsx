@@ -776,7 +776,17 @@ export default function App() {
                         aria-busy={overviewLoading && selectedGuildId === guild.id}
                         onClick={() => void selectGuild(guild.id)}
                       >
-                        <span className="guild-avatar">{guild.name.slice(0, 1).toUpperCase()}</span>
+                        {guild.icon ? (
+                          <img
+                            className="guild-avatar guild-avatar-image"
+                            src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=96`}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <span className="guild-avatar" aria-hidden="true">{guild.name.slice(0, 1).toUpperCase()}</span>
+                        )}
                         <span className="guild-copy">
                           <strong>{guild.name}</strong>
                           <small>{guild.is_owner ? "Owner" : "Manage Server"}</small>

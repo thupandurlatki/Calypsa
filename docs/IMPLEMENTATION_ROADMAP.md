@@ -1621,3 +1621,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Normalize Unicode combining marks so accented names can be found with unaccented queries.
 - [x] Preserve case-insensitive matching, whitespace trimming, no-result announcements and zero-request local filtering.
 - [x] Add regression coverage for accent-insensitive names and numeric guild-ID lookup.
+
+ 
+## Phase 14 — Dashboard (Part 175): Display Discord server icons
+
+- [x] Render each available Discord guild icon from the official Discord CDN.
+- [x] Retain the existing initial-letter fallback when a guild has no icon.
+- [x] Mark icons decorative because the adjacent server name already labels each selection button.
+- [x] Lazy-load and asynchronously decode icons to avoid delaying dashboard content.
+- [x] Add regression coverage for the CDN URL, decorative alt text and lazy loading.
