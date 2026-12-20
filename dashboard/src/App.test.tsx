@@ -414,6 +414,8 @@ describe("Calypsa dashboard", () => {
     await screen.findByText("member banned");
     fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
     fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-invalid", "false");
     fireEvent.change(screen.getByLabelText("Filter by target ID"), { target: { value: "456" } });
     fireEvent.change(screen.getByLabelText("Filter from date"), { target: { value: "2026-12-20T12:00" } });
     fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T14:00" } });
@@ -475,6 +477,9 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The audit date range is invalid.");
     expect(screen.getByLabelText("Filter from date")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Filter to date")).toHaveAttribute("aria-describedby", "audit-filter-error");
+    fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-22T12:00" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Filter from date")).toHaveAttribute("aria-invalid", "false");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -497,6 +502,7 @@ describe("Calypsa dashboard", () => {
 
     fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
     fireEvent.change(screen.getByLabelText("Filter by target ID"), { target: { value: "0" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Target ID must be a valid Discord snowflake.");
     expect(screen.getByLabelText("Filter by target ID")).toHaveAttribute("aria-invalid", "true");

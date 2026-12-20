@@ -1271,3 +1271,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Clear the busy state after the initial audit request completes.
 - [x] Preserve existing live-region announcements, validation messaging, RBAC and pagination behavior.
 - [x] Add frontend regression coverage for the idle audit panel state.
+
+
+## Phase 14 — Dashboard (Part 128): Clear stale audit validation while editing
+
+- [x] Clear actor ID validation feedback as the actor field is edited.
+- [x] Clear target ID validation feedback as the target field is edited.
+- [x] Clear reversed/malformed date-range feedback when either date boundary changes.
+- [x] Preserve unrelated API errors and existing filter, export, RBAC and loading behavior.
+- [x] Add frontend regression coverage that stale field-level errors disappear immediately during correction.
