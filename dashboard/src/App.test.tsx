@@ -511,6 +511,26 @@ describe("Calypsa dashboard", () => {
   });
 
 
+  it("marks audit history busy during an in-flight refresh", async () => {
+    let resolveRefresh!: (response: Response) => void;
+    const pendingRefresh = new Promise<Response>((resolve) => { resolveRefresh = resolve; });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockReturnValueOnce(pendingRefresh);
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const auditPanel = screen.getByRole("region", { name: "Audit history" });
+    await waitFor(() => expect(auditPanel).toHaveAttribute("aria-busy", "false"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh audit history" }));
+    expect(auditPanel).toHaveAttribute("aria-busy", "true");
+    resolveRefresh(jsonResponse({ events: [], next_cursor: null }));
+    await waitFor(() => expect(auditPanel).toHaveAttribute("aria-busy", "false"));
+  });
+
   it("refreshes the first audit page while preserving active filters", async () => {
     const initialEvent = {
       id: 92, event_type: "member_banned", actor_id: "123", target_id: "456",

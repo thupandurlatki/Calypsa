@@ -1280,3 +1280,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Clear reversed/malformed date-range feedback when either date boundary changes.
 - [x] Preserve unrelated API errors and existing filter, export, RBAC and loading behavior.
 - [x] Add frontend regression coverage that stale field-level errors disappear immediately during correction.
+
+
+## Phase 14 — Dashboard (Part 129): Audit busy-state lifecycle regression coverage
+
+- [x] Verify the audit panel exposes `aria-busy="true"` while a refresh request remains unresolved.
+- [x] Verify the panel returns to `aria-busy="false"` after the refresh response completes.
+- [x] Keep the test deterministic with a controlled pending response and preserve existing refresh/filter behavior.
