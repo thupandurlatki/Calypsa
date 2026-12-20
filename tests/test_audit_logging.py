@@ -989,3 +989,47 @@ async def test_reliability_alert_reservation_diagnostics_reports_active_expired_
         "state": "not reserved", "age_seconds": None, "lease_seconds": 180,
     }
     assert AuditLogService.reliability_alert_reservation_diagnostics(None, now=now)["state"] == "not reserved"
+
+@pytest.mark.asyncio
+async def test_reliability_alert_cooldown_allows_changed_fingerprint_immediately(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(timezone.utc)
+    alert_sets = [["terminal_failures"]]
+
+    async def fake_statistics(self, guild_id):
+        return {"alerts": list(alert_sets[0]), "failure_rate_percent": 10.0}
+
+    monkeypatch.setattr(AuditLogService, "notification_statistics", fake_statistics)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=880, enabled=True, log_channel_id=456,
+                reliability_alerts_enabled=True,
+                reliability_alert_cooldown_seconds=900,
+                reliability_alert_fingerprint="terminal_failures",
+                reliability_alert_status="sent",
+                reliability_alert_sent_at=now - timedelta(seconds=30),
+            ))
+            await session.commit()
+
+        async with sessions() as session:
+            # Same active signal remains suppressed inside the configured cooldown.
+            assert await AuditLogService(session).claim_reliability_alert(880) is None
+
+        # A materially different signal fingerprint bypasses cooldown immediately.
+        alert_sets[0] = ["pending_backlog", "terminal_failures"]
+        async with sessions() as session:
+            alert = await AuditLogService(session).claim_reliability_alert(880)
+            assert alert is not None
+            assert set(alert["alerts"]) == {"pending_backlog", "terminal_failures"}
+            assert alert["claimed_at"] is not None
+    finally:
+        await engine.dispose()

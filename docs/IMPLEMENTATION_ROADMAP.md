@@ -574,3 +574,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify the worker waits for Discord readiness before polling and propagates cancellation during shutdown.
 - [x] Preserve sequential guild processing, the 60-second polling interval, database claim fencing and all existing delivery behavior.
 - [x] No user-facing commands or permissions changed; existing prefix/slash parity and audit RBAC remain unchanged.
+
+### Phase 14 — Part 43: Reliability alert cooldown regression coverage
+
+- [x] Verify an unchanged alert fingerprint remains suppressed during the configured cooldown.
+- [x] Verify a materially changed signal fingerprint can trigger a new alert immediately, without waiting for the previous cooldown.
+- [x] Preserve PostgreSQL row-lock reservation, lease recovery and ownership fencing behavior.
+- [x] No command surface, prefix/slash parity, RBAC, or audit event schema changes; existing diagnostics remain read-only.
