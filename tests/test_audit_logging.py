@@ -937,7 +937,11 @@ async def test_reliability_alert_claim_deduplicates_and_records_delivery_state()
         async with sessions() as session:
             settings = await session.get(GuildAuditSettings, 502)
             assert settings.reliability_alert_status == "sending"
-            assert settings.reliability_alert_claimed_at == second_claim
+            stored_claim = settings.reliability_alert_claimed_at
+            if stored_claim.tzinfo is None:
+                from datetime import timezone
+                stored_claim = stored_claim.replace(tzinfo=timezone.utc)
+            assert stored_claim == second_claim
             await AuditLogService(session).finish_reliability_alert(
                 502, delivered=False, expected_claimed_at=second_claim
             )
