@@ -485,3 +485,10 @@ footer {
   outline: 3px solid #aaa4f7;
   outline-offset: 3px;
 }
+
+
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+}
