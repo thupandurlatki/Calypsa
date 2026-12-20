@@ -1852,3 +1852,51 @@ async def test_reliability_alert_cooldown_expires_at_exact_boundary(monkeypatch)
             assert claim["alerts"] == ["terminal_failures"]
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_failed_reliability_alert_delivery_can_retry_without_cooldown(monkeypatch):
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    async def fake_statistics(_self, _guild_id):
+        return {"alerts": ["terminal_failures"]}
+
+    monkeypatch.setattr(AuditLogService, "notification_statistics", fake_statistics)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=912, enabled=True, log_channel_id=456,
+                reliability_alerts_enabled=True,
+                reliability_alert_cooldown_seconds=900,
+            ))
+            await session.commit()
+
+        async with sessions() as session:
+            service = AuditLogService(session)
+            first = await service.claim_reliability_alert(912)
+            assert first is not None
+            await service.finish_reliability_alert(
+                912, delivered=False, expected_claimed_at=first["claimed_at"]
+            )
+
+        async with sessions() as session:
+            settings = await session.get(GuildAuditSettings, 912)
+            assert settings is not None
+            assert settings.reliability_alert_status == "idle"
+            assert settings.reliability_alert_claimed_at is None
+            assert settings.reliability_alert_sent_at is None
+
+            # A failed delivery must not start the successful-send cooldown.
+            retry = await AuditLogService(session).claim_reliability_alert(912)
+            assert retry is not None
+            assert retry["alerts"] == ["terminal_failures"]
+            assert retry["claimed_at"] > first["claimed_at"]
+    finally:
+        await engine.dispose()
