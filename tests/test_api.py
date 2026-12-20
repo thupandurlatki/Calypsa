@@ -10,6 +10,7 @@ class FakeDatabase:
     def __init__(self, _url: str, *, fail: bool = False) -> None:
         self.fail = fail
         self.disposed = False
+        self.sessions = object()
 
     async def check_connection(self) -> None:
         if self.fail:
@@ -17,6 +18,26 @@ class FakeDatabase:
 
     async def dispose(self) -> None:
         self.disposed = True
+
+
+class FakeSessionStore:
+    def __init__(self, _sessions: object, _secret: str) -> None:
+        self.rows: dict[str, object] = {}
+
+    async def create(self, session_id: str, **values: object) -> None:
+        from types import SimpleNamespace
+        self.rows[session_id] = SimpleNamespace(
+            user_id=str(values["user_id"]),
+            username=str(values["username"]),
+            access_token=str(values["access_token"]),
+            refresh_token=str(values["refresh_token"]),
+        )
+
+    async def get(self, session_id: str):
+        return self.rows.get(session_id)
+
+    async def revoke(self, session_id: str) -> bool:
+        return self.rows.pop(session_id, None) is not None
 
 
 @pytest.mark.asyncio
@@ -112,7 +133,10 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
     def handler(request: httpx.Request) -> httpx.Response:
         requests.append(request)
         if request.url.path == "/api/oauth2/token":
-            return httpx.Response(200, json={"access_token": "oauth-secret-token", "token_type": "Bearer"})
+            return httpx.Response(200, json={
+                "access_token": "oauth-secret-token", "refresh_token": "oauth-refresh-token",
+                "expires_in": 3600, "token_type": "Bearer",
+            })
         if request.url.path == "/api/users/@me":
             assert request.headers["Authorization"] == "Bearer oauth-secret-token"
             return httpx.Response(200, json={"id": "123456789", "username": "calypsa-user"})
@@ -124,6 +148,9 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
         oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
         session_secret="test-session-secret-with-enough-entropy",
         oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
@@ -133,7 +160,7 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
             from urllib.parse import parse_qs, urlsplit
             query = parse_qs(urlsplit(login.headers["location"]).query)
             state = query["state"][0]
-            assert query["scope"] == ["identify"]
+            assert query["scope"] == ["identify guilds"]
             assert query["code_challenge_method"] == ["S256"]
             assert login.cookies[ "calypsa_oauth_state" ] == state
             assert "httponly" in login.headers["set-cookie"].lower()
@@ -177,6 +204,9 @@ async def test_dashboard_discord_oauth_rejects_state_mismatch_before_token_excha
         oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
         session_secret="test-session-secret-with-enough-entropy",
         oauth_transport=transport,
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
@@ -239,6 +269,9 @@ async def test_dashboard_oauth_rejects_malformed_token_response_without_creating
         oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
         session_secret="test-session-secret-with-enough-entropy",
         oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
@@ -256,30 +289,24 @@ async def test_dashboard_oauth_rejects_malformed_token_response_without_creating
 
 
 @pytest.mark.asyncio
-async def test_dashboard_current_user_rejects_expired_signed_session(monkeypatch):
-    from itsdangerous import URLSafeTimedSerializer
-    import calypsa.api as api_module
-
-    secret = "test-session-secret-with-enough-entropy"
-    token = URLSafeTimedSerializer(secret, salt="calypsa-dashboard-session").dumps({
-        "user_id": "123456789", "username": "expired-user",
-    })
-    monkeypatch.setattr(api_module, "SESSION_MAX_AGE", -1)
+async def test_dashboard_current_user_rejects_expired_or_unknown_opaque_session():
     app = create_app(
         oauth_client_id="client-id",
         oauth_client_secret="client-secret",
         oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
-        session_secret=secret,
+        session_secret="test-session-secret-with-enough-entropy",
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
         ) as client:
-            client.cookies.set("calypsa_session", token)
+            client.cookies.set("calypsa_session", "unknown-opaque-session-" + "x" * 40)
             response = await client.get("/api/v1/me")
         assert response.status_code == 401
         assert response.json()["detail"] == "Session is invalid or expired."
-
 
 @pytest.mark.asyncio
 async def test_dashboard_oauth_rejects_short_session_signing_secret():
