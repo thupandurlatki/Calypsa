@@ -5,31 +5,51 @@ type DashboardUser = {
   username: string;
 };
 
+type DashboardGuild = {
+  id: string;
+  name: string;
+  icon: string | null;
+  is_owner: boolean;
+  can_manage: boolean;
+};
+
 export default function App() {
   const [user, setUser] = useState<DashboardUser | null>(null);
+  const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
+  const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/v1/me", { credentials: "same-origin", signal: controller.signal })
-      .then(async (response) => {
-        if (response.status === 401) return null;
+    async function loadDashboard() {
+      try {
+        const response = await fetch("/api/v1/me", {
+          credentials: "same-origin",
+          signal: controller.signal
+        });
+        if (response.status === 401) return;
         if (!response.ok) throw new Error("The dashboard could not verify your session.");
-        return (await response.json()) as DashboardUser;
-      })
-      .then((profile) => {
-        if (profile) setUser(profile);
-      })
-      .catch((reason: unknown) => {
+        const profile = (await response.json()) as DashboardUser;
+        setUser(profile);
+
+        const guildResponse = await fetch("/api/v1/guilds", {
+          credentials: "same-origin",
+          signal: controller.signal
+        });
+        if (!guildResponse.ok) throw new Error("Your server list is temporarily unavailable.");
+        const guildPayload = (await guildResponse.json()) as { guilds?: DashboardGuild[] };
+        setGuilds(Array.isArray(guildPayload.guilds) ? guildPayload.guilds : []);
+      } catch (reason) {
         if (!controller.signal.aborted) {
           setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
         }
-      })
-      .finally(() => {
+      } finally {
         if (!controller.signal.aborted) setLoading(false);
-      });
+      }
+    }
+    void loadDashboard();
     return () => controller.abort();
   }, []);
 
@@ -43,12 +63,16 @@ export default function App() {
       });
       if (!response.ok) throw new Error("Sign out failed. Please try again.");
       setUser(null);
+      setGuilds([]);
+      setSelectedGuildId(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
     } finally {
       setBusy(false);
     }
   }
+
+  const selectedGuild = guilds.find((guild) => guild.id === selectedGuildId);
 
   return (
     <main className="shell">
@@ -69,18 +93,55 @@ export default function App() {
 
         <div className="panel">
           {loading ? (
-            <p role="status" className="muted">Checking your session…</p>
+            <p role="status" className="muted">Checking your session and servers…</p>
           ) : user ? (
-            <div className="signed-in">
-              <div>
-                <span className="panel-label">SIGNED IN AS</span>
-                <strong>{user.username}</strong>
-                <span className="user-id">Discord ID · {user.user_id}</span>
+            <>
+              <div className="signed-in">
+                <div>
+                  <span className="panel-label">SIGNED IN AS</span>
+                  <strong>{user.username}</strong>
+                  <span className="user-id">Discord ID · {user.user_id}</span>
+                </div>
+                <button className="secondary-button" onClick={logout} disabled={busy}>
+                  {busy ? "Signing out…" : "Sign out"}
+                </button>
               </div>
-              <button className="secondary-button" onClick={logout} disabled={busy}>
-                {busy ? "Signing out…" : "Sign out"}
-              </button>
-            </div>
+              <section className="guild-section" aria-labelledby="guild-heading">
+                <div className="guild-heading">
+                  <div>
+                    <span className="panel-label">SERVER ACCESS</span>
+                    <h2 id="guild-heading">Servers you manage</h2>
+                  </div>
+                  <span className="guild-count">{guilds.length} AVAILABLE</span>
+                </div>
+                {guilds.length ? (
+                  <div className="guild-grid">
+                    {guilds.map((guild) => (
+                      <button
+                        className="guild-card"
+                        key={guild.id}
+                        aria-pressed={selectedGuildId === guild.id}
+                        onClick={() => setSelectedGuildId(guild.id)}
+                      >
+                        <span className="guild-avatar">{guild.name.slice(0, 1).toUpperCase()}</span>
+                        <span className="guild-copy">
+                          <strong>{guild.name}</strong>
+                          <small>{guild.is_owner ? "Owner" : "Manage Server"}</small>
+                        </span>
+                        <span className="guild-arrow" aria-hidden="true">↗</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="empty-state">No servers with Manage Server or Administrator access were found.</p>
+                )}
+                {selectedGuild && (
+                  <p className="selected-server" role="status">
+                    Selected server: <strong>{selectedGuild.name}</strong>
+                  </p>
+                )}
+              </section>
+            </>
           ) : (
             <div className="sign-in">
               <div>
