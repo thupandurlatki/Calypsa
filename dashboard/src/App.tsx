@@ -117,15 +117,17 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const selectionRequestId = useRef(0);
+  const auditFromRef = useRef(auditFrom);
+  auditFromRef.current = auditFrom;
 
   useEffect(() => {
     const invalidInputId = auditError.startsWith("Actor ID") ? "audit-actor-id"
       : auditError.startsWith("Target ID") ? "audit-target-id"
       : auditError.startsWith("The audit date range")
-        ? (auditFrom && Number.isNaN(new Date(auditFrom).getTime()) ? "audit-from-date" : "audit-to-date")
+        ? (auditFromRef.current && Number.isNaN(new Date(auditFromRef.current).getTime()) ? "audit-from-date" : "audit-to-date")
         : null;
     if (invalidInputId) document.getElementById(invalidInputId)?.focus();
-  }, [auditError, auditFrom]);
+  }, [auditError]);
 
   useEffect(() => {
     const controller = new AbortController();
