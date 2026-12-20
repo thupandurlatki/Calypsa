@@ -2,7 +2,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from calypsa.health import collect_health_snapshot, format_uptime, health_summary, process_memory_rss_mb
+from calypsa.health import (
+    collect_health_snapshot,
+    format_uptime,
+    health_summary,
+    process_cpu_time_seconds,
+    process_memory_rss_mb,
+)
 
 
 def test_format_uptime_uses_compact_units():
@@ -121,3 +127,24 @@ def test_process_memory_rss_is_best_effort_when_procfs_is_unavailable(monkeypatc
 
     monkeypatch.setattr(Path, "read_text", unavailable)
     assert process_memory_rss_mb() == "n/a"
+
+
+
+def test_process_cpu_time_parses_proc_stat(monkeypatch):
+    from pathlib import Path
+
+    # Fields after the closing command-name parenthesis: state, ..., utime, stime.
+    fields = ["S"] + ["0"] * 10 + ["250", "150"]
+    monkeypatch.setattr(Path, "read_text", lambda self, **kwargs: "123 (calypsa worker) " + " ".join(fields))
+    monkeypatch.setattr("calypsa.health.os.sysconf", lambda key: 100)
+    assert process_cpu_time_seconds() == 4.0
+
+
+def test_process_cpu_time_is_best_effort_without_procfs(monkeypatch):
+    from pathlib import Path
+
+    def unavailable(self, **kwargs):
+        raise OSError("private system detail")
+
+    monkeypatch.setattr(Path, "read_text", unavailable)
+    assert process_cpu_time_seconds() == "n/a"
