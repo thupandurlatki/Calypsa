@@ -224,10 +224,14 @@ def validate_recovery_resolution(
             actual_type = getattr(getattr(resource, "type", None), "name", "")
             if actual_type != snapshot.payload.get("type"):
                 raise StructureRecoveryError("The channel type does not match the saved snapshot.")
+            if resource.name != snapshot.payload.get("name"):
+                raise StructureRecoveryError("The channel name does not match the saved snapshot.")
         else:
             resource = guild.get_role(int(new_structure_id))
             if resource is None:
                 raise StructureRecoveryError("That role ID does not exist in this server.")
+            if resource.name != snapshot.payload.get("name"):
+                raise StructureRecoveryError("The role name does not match the saved snapshot.")
         return int(new_structure_id)
     if kind != "release":
         raise StructureRecoveryError("Resolution must be release or recovered.")
@@ -452,7 +456,7 @@ class StructureRecoveryService(StructureSnapshotService):
             GuildStructureSnapshot.id == snapshot_id,
             GuildStructureSnapshot.guild_id == guild_id,
             GuildStructureSnapshot.status == "recovering",
-        ))
+        ).with_for_update())
         if snapshot is None:
             raise StructureRecoveryError("No in-progress recovery snapshot with that ID exists in this server.")
         return snapshot
