@@ -632,6 +632,22 @@ describe("Calypsa dashboard", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false"));
   });
 
+  it("keeps existing audit events visible when loading another page fails", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ message: "temporarily unavailable" }, 503));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load more audit events" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("More audit history is temporarily unavailable.");
+    expect(screen.getByText("member banned")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Audit events" })).toBeInTheDocument();
+  });
+
   it("announces when another audit page is loading", async () => {
     let resolvePage!: (response: Response) => void;
     const pageResponse = new Promise<Response>((resolve) => { resolvePage = resolve; });

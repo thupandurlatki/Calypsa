@@ -1387,3 +1387,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Ignore repeated filter-form submissions while an audit request is already in flight.
 - [x] Preserve the existing disabled controls, request cancellation guard and filter validation.
 - [x] Add regression coverage proving repeated Enter/form submissions do not issue duplicate requests.
+
+ 
+## Phase 14 — Dashboard (Part 144): Preserve audit history on pagination errors
+
+- [x] Keep already-loaded audit events visible while a page refreshes or when a subsequent page request fails.
+- [x] Show loading and error announcements independently from the existing event list.
+- [x] Show the empty state only when no events exist and no request or error is active.
+- [x] Add regression coverage for retaining the visible history after a pagination failure.
