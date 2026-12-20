@@ -904,7 +904,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 83): OAuth redirect URI allowlist validation
 
-- [ ] Parse and validate redirect URI scheme/host rather than trusting string prefixes.
-- [ ] Permit HTTPS in deployed environments and exact localhost/127.0.0.1 HTTP origins only for development.
-- [ ] Reject lookalike localhost domains, user-info URLs, missing hosts and fragments.
-- [ ] Add regression coverage for malicious localhost lookalikes and legitimate local development.
+- [x] Parse and validate redirect URI scheme/host rather than trusting string prefixes.
+- [x] Permit HTTPS in deployed environments and exact localhost/127.0.0.1 HTTP origins only for development.
+- [x] Reject lookalike localhost domains, user-info URLs, missing hosts and fragments.
+- [x] Add regression coverage for malicious localhost lookalikes and legitimate local development.
