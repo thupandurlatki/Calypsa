@@ -532,6 +532,8 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
     const emptyMessage = await screen.findByText("No audit events are available for this server.");
     expect(emptyMessage).toHaveAttribute("role", "status");
+    expect(screen.getByRole("list", { name: "Audit events" })).toHaveAttribute("id", "audit-event-list");
+    expect(screen.getByRole("form", { name: "Audit history filters" })).toHaveAttribute("aria-controls", "audit-event-list");
   });
 
   it("marks audit history busy during an in-flight refresh", async () => {

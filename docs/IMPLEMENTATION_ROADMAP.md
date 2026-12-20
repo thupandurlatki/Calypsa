@@ -1424,3 +1424,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify a successful refresh clears the audit alert and its filter-form association.
 - [x] Verify the pagination retry control also drops its stale error description after recovery.
 - [x] Extend the pagination failure regression test through a successful retry.
+
+
+## Phase 14 — Dashboard (Part 149): Keep audit list relationship mounted
+
+- [x] Keep the named audit event list mounted while loading, empty, or showing an error so filter and pagination controls always reference a real target.
+- [x] Keep the empty-state status separate from the list and show it only when no request or error is active.
+- [x] Add regression coverage for the stable list/form relationship in an empty history.

@@ -1065,8 +1065,7 @@ export default function App() {
                         {auditError && (
                           <p id="audit-filter-error" className="error" role="alert">{auditError}</p>
                         )}
-                        {!auditLoading && auditEvents.length ? (
-                          <ul id="audit-event-list" className="audit-list" aria-label="Audit events" aria-live="polite" aria-relevant="additions text">
+                        <ul id="audit-event-list" className="audit-list" aria-label="Audit events" aria-live="polite" aria-relevant="additions text">
                         {auditEvents.map((event) => (
                           <li key={event.id}>
                             <div>
@@ -1087,9 +1086,9 @@ export default function App() {
                           </li>
                         ))}
                       </ul>
-                        ) : !auditLoading && !auditError ? (
+                        {!auditLoading && !auditError && auditEvents.length === 0 && (
                           <p className="empty-state" role="status">No audit events are available for this server.</p>
-                        ) : null}
+                        )}
                       </>
                     )}
                     {auditCursor !== null && (
