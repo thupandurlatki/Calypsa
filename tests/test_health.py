@@ -8,6 +8,7 @@ from calypsa.health import (
     health_summary,
     process_cpu_time_seconds,
     process_memory_rss_mb,
+    process_open_fd_count,
 )
 
 
@@ -148,3 +149,21 @@ def test_process_cpu_time_is_best_effort_without_procfs(monkeypatch):
 
     monkeypatch.setattr(Path, "read_text", unavailable)
     assert process_cpu_time_seconds() == "n/a"
+
+
+
+def test_process_open_fd_count_reads_procfs(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setattr(Path, "iterdir", lambda self: iter([Path("0"), Path("1"), Path("2")]))
+    assert process_open_fd_count() == 3
+
+
+def test_process_open_fd_count_is_best_effort_without_procfs(monkeypatch):
+    from pathlib import Path
+
+    def unavailable(self):
+        raise OSError("private system detail")
+
+    monkeypatch.setattr(Path, "iterdir", unavailable)
+    assert process_open_fd_count() == "n/a"
