@@ -119,6 +119,15 @@ export default function App() {
   const selectionRequestId = useRef(0);
 
   useEffect(() => {
+    const invalidInputId = auditError.startsWith("Actor ID") ? "audit-actor-id"
+      : auditError.startsWith("Target ID") ? "audit-target-id"
+      : auditError.startsWith("The audit date range")
+        ? (auditFrom && Number.isNaN(new Date(auditFrom).getTime()) ? "audit-from-date" : "audit-to-date")
+        : null;
+    if (invalidInputId) document.getElementById(invalidInputId)?.focus();
+  }, [auditError, auditFrom]);
+
+  useEffect(() => {
     const controller = new AbortController();
     async function loadDashboard() {
       try {
@@ -449,12 +458,10 @@ export default function App() {
     const target = normalizeAuditSnowflake(auditTargetId);
     if (actor === null) {
       setAuditError("Actor ID must be a valid Discord snowflake.");
-      document.getElementById("audit-actor-id")?.focus();
       return false;
     }
     if (target === null) {
       setAuditError("Target ID must be a valid Discord snowflake.");
-      document.getElementById("audit-target-id")?.focus();
       return false;
     }
     if (actor) query.set("actor_id", actor);
@@ -468,9 +475,6 @@ export default function App() {
     if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) ||
         (from && to && from > to)) {
       setAuditError("The audit date range is invalid.");
-      const invalidDateInput = from && Number.isNaN(from.getTime())
-        ? "audit-from-date" : "audit-to-date";
-      document.getElementById(invalidDateInput)?.focus();
       return false;
     }
     if (from) query.set("from", from.toISOString());
