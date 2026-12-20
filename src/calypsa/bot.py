@@ -104,7 +104,8 @@ class CalypsaBot(commands.Bot):
             record_command_latency(self, (time.perf_counter() - started) * 1000)
 
     async def on_app_command_error(
-        self, interaction: discord.Interaction, error: app_commands.AppCommandError,
+        self, interaction: discord.Interaction, command: app_commands.Command,
+        error: app_commands.AppCommandError,
     ) -> None:
         started = self._command_started_at.pop(interaction.id, None)
         if started is not None:
