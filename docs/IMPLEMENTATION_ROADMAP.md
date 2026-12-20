@@ -768,3 +768,12 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Update prefix usage text and retain dynamically generated help and slash descriptions.
 - [x] Add SQLite regression coverage proving same-number cases in different guilds cannot leak audit entries and unlinked events are excluded.
 - [x] Extend command-parity tests to require both interfaces to expose the new subcommand.
+
+
+### Phase 6 — Part 69: Bounded, private audit CSV export
+
+- [x] Export guild-scoped audit metadata within a validated 1–90 day window and a hard maximum of 1,000 rows.
+- [x] Include actor/target/channel identifiers, relational moderation-case reference, structured details and timestamps; do not export message bodies or secrets.
+- [x] Add matching prefix and slash `audit export` commands protected by `logs.view`; slash delivery is ephemeral and prefix exports are sent by DM only.
+- [x] Report empty exports and row-limit truncation; preserve English help, usage text, command parity and existing audit-history behavior.
+- [x] Add SQLite regression coverage for guild isolation, time filtering, row caps and CSV metadata serialization.
