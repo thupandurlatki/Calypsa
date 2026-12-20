@@ -1439,6 +1439,27 @@ it("hides moderation case history when logs.view is not granted", async () => {
   expect(screen.queryByRole("button", { name: "Load / refresh cases" })).not.toBeInTheDocument();
 });
 
+it("reports clipboard failures when copying moderation case details", async () => {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: vi.fn().mockRejectedValue(new Error("clipboard unavailable")) },
+  });
+  const cases = [{ id: 9, case_number: 12, target_user_id: "123456789", moderator_user_id: "987654321", action: "ban", reason: "Repeated abuse", status: "completed", duration_seconds: null, created_at: "2026-12-20T10:00:00+00:00", expires_at: null, updated_at: "2026-12-20T10:00:00+00:00" }];
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace()))
+    .mockResolvedValueOnce(jsonResponse({ cases, next_cursor: null }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  expect(await screen.findByText("Load moderation cases to view this server’s history.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
+  expect(await screen.findByText(/#12 · BAN · completed/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Copy moderation case 12 details" }));
+  expect(await screen.findByText("Moderation case details could not be copied.")).toHaveAttribute("role", "alert");
+});
+
 it("loads, filters and paginates moderation case history", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });

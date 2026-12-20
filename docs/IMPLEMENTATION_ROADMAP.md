@@ -1869,4 +1869,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the CSV contains exactly 5,000 data rows plus its header.
 - [x] Verify the response advertises truncation with `X-Export-Truncated: true` when older cases remain.
 - [x] Record successful CI and Railway verification for the completed Parts 197–199.
-- [ ] Verify the new export-boundary test across the full CI matrix and Railway deployment.
+- [x] Verify the new export-boundary test across the full CI matrix and Railway deployment.
+
+
+## Phase 14 — Dashboard (Part 201): Clipboard failure feedback for moderation case export details
+
+- [x] Add a regression test for browsers or permission contexts where clipboard writes are rejected.
+- [x] Verify the dashboard reports a visible, accessible alert instead of silently failing.
+- [x] Preserve the existing copy-success feedback and user-initiated-only clipboard behavior.
+- [ ] Verify dashboard, Python, PostgreSQL and container CI; verify Railway worker deployment.
