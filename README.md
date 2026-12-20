@@ -430,3 +430,16 @@ requires `automation.manage`, and does not expose scheduled message payloads.
 The dynamic prefix and slash help categorize the entire schedule command group
 under Automation. Regression tests assert that both interfaces expose the same
 schedule operations and that the health command remains discoverable.
+
+## Phase 13 — Automation (Part 10): failed-job recovery
+
+Staff with `automation.manage` can inspect a failed job and manually re-queue it
+with `<prefix>schedule retry <job_id> I_CONFIRM_SAFE_RETRY [note]` or
+`/schedule retry`. The explicit confirmation is required because the operator
+must review the failure diagnostic and decide that another attempt is safe.
+Only jobs in the current server with terminal `failed` status can be retried;
+unknown delivery outcomes remain on the separate inspect-and-resolve workflow
+and cannot be retried through this command. A retry resets the attempt counter,
+clears the previous failure diagnostic, queues the job immediately, and records
+the actor and optional sanitized note in the audit log. The operation is
+transactional, guild-scoped, and single-use for each failed state.
