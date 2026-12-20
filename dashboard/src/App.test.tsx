@@ -1390,3 +1390,22 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByText("active-word")).toBeInTheDocument();
     expect(screen.queryByText("paused.example")).not.toBeInTheDocument();
   });
+
+
+it("loads, filters and paginates moderation case history", async () => {
+  const cases = [{ id: 9, case_number: 12, target_user_id: "123456789", moderator_user_id: "987654321", action: "ban", reason: "Repeated abuse", status: "completed", duration_seconds: null, created_at: "2026-12-20T10:00:00+00:00", expires_at: null, updated_at: "2026-12-20T10:00:00+00:00" }];
+  const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace()))
+    .mockResolvedValueOnce(jsonResponse({ cases, next_cursor: 9 }))
+    .mockResolvedValueOnce(jsonResponse({ cases: [{ ...cases[0], id: 8, case_number: 11 }], next_cursor: null }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  fireEvent.change(await screen.findByLabelText("Filter moderation cases by action"), { target: { value: "ban" } });
+  fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
+  expect(await screen.findByText(/#12 · BAN · completed/i)).toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/moderation/cases?action=ban"))).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Load more cases" }));
+  expect(await screen.findByText(/#11 · BAN · completed/i)).toBeInTheDocument();
+});

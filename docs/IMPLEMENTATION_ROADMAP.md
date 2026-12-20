@@ -1739,4 +1739,5 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add action, status and target-member filters with bounded cursor pagination.
 - [x] Prevent stale workspace responses from overwriting the currently selected server.
 - [x] Reuse accessible dashboard form, loading, error and empty-state patterns.
-- [ ] Add dedicated interaction tests and verify the complete dashboard flow in CI.
+- [x] Add interaction coverage for filtered loading and cursor pagination.
+- [ ] Verify the complete dashboard flow in CI.
