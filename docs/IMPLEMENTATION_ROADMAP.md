@@ -1046,3 +1046,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Submit changes to the validated API and update persisted UI state only after server confirmation.
 - [ ] Preserve channel IDs as strings to avoid JavaScript integer precision loss.
 - [ ] Add frontend tests for load, edit and save behavior.
+
+
+## Phase 14 — Dashboard (Part 100): AutoMod settings API
+
+- [ ] Add guild-scoped read/update endpoints for AutoMod enablement, spam, mention, emoji, attachment, link and invite controls.
+- [ ] Require the server-computed Calypsa automod.manage permission plus live Discord guild access.
+- [ ] Enforce strict booleans and bounded numeric thresholds; never trust client-supplied guild IDs or permissions.
+- [ ] Persist actor attribution and field-level changes in the audit log; suppress no-op events.
+- [ ] Add tests for defaults, permission capability, validation, persistence and audit attribution.
