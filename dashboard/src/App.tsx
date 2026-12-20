@@ -13,10 +13,17 @@ type DashboardGuild = {
   can_manage: boolean;
 };
 
+type DashboardGuildOverview = {
+  guild: DashboardGuild;
+  configuration: { configured: boolean; enabled: boolean | null };
+};
+
 export default function App() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
+  const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -53,6 +60,25 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  async function selectGuild(guildId: string) {
+    setSelectedGuildId(guildId);
+    setSelectedOverview(null);
+    setOverviewLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/v1/guilds/${encodeURIComponent(guildId)}`, {
+        credentials: "same-origin"
+      });
+      if (response.status === 404) throw new Error("You no longer have management access to this server.");
+      if (!response.ok) throw new Error("Server details are temporarily unavailable.");
+      setSelectedOverview((await response.json()) as DashboardGuildOverview);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
+    } finally {
+      setOverviewLoading(false);
+    }
+  }
+
   async function logout() {
     setBusy(true);
     setError("");
@@ -65,6 +91,7 @@ export default function App() {
       setUser(null);
       setGuilds([]);
       setSelectedGuildId(null);
+      setSelectedOverview(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
     } finally {
@@ -121,7 +148,7 @@ export default function App() {
                         className="guild-card"
                         key={guild.id}
                         aria-pressed={selectedGuildId === guild.id}
-                        onClick={() => setSelectedGuildId(guild.id)}
+                        onClick={() => void selectGuild(guild.id)}
                       >
                         <span className="guild-avatar">{guild.name.slice(0, 1).toUpperCase()}</span>
                         <span className="guild-copy">
@@ -135,10 +162,26 @@ export default function App() {
                 ) : (
                   <p className="empty-state">No servers with Manage Server or Administrator access were found.</p>
                 )}
-                {selectedGuild && (
-                  <p className="selected-server" role="status">
-                    Selected server: <strong>{selectedGuild.name}</strong>
-                  </p>
+                {overviewLoading && <p className="muted" role="status">Loading server details…</p>}
+                {selectedOverview && (
+                  <section className="guild-overview" aria-label="Server overview">
+                    <div>
+                      <span className="panel-label">SELECTED SERVER</span>
+                      <h3>{selectedOverview.guild.name}</h3>
+                    </div>
+                    <div className="overview-status">
+                      <span>Configuration</span>
+                      <strong>{selectedOverview.configuration.configured ? "Initialized" : "Not initialized"}</strong>
+                    </div>
+                    <div className="overview-status">
+                      <span>Server controls</span>
+                      <strong>
+                        {selectedOverview.configuration.enabled === null
+                          ? "Awaiting setup"
+                          : selectedOverview.configuration.enabled ? "Enabled" : "Disabled"}
+                      </strong>
+                    </div>
+                  </section>
                 )}
               </section>
             </>
