@@ -55,6 +55,8 @@ class CalypsaBot(commands.Bot):
         self.gateway_disconnects = 0
         self.gateway_resumes = 0
         self.event_loop_lag_ms: int | str = "n/a"
+        self.event_loop_lag_avg_ms: float | str = "n/a"
+        self.event_loop_lag_max_ms: int | str = "n/a"
         self._event_loop_lag_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
