@@ -380,3 +380,37 @@ footer {
   .role-create-form { grid-template-columns: 1fr; }
   .role-create-form button { width: 100%; }
 }
+
+
+.role-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+.role-member-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 6px;
+  color: #c6c9d7;
+  background: rgba(255,255,255,.025);
+}
+.role-member-item code { font-size: 9px; }
+.role-member-item button {
+  border: 0;
+  color: #e9a3a3;
+  background: transparent;
+  cursor: pointer;
+}
+.role-actions input {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 7px;
+  color: #f4f5fb;
+  background: #171a29;
+  font: inherit;
+}
