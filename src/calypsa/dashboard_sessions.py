@@ -18,6 +18,13 @@ class DashboardSessionError(RuntimeError):
 
 
 @dataclass(frozen=True, slots=True)
+class DashboardSessionIdentity:
+    user_id: str
+    username: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class DashboardSessionData:
     user_id: str
     username: str
@@ -114,6 +121,26 @@ class DashboardSessionStore:
             await session.commit()
             return data
 
+    async def get_identity(
+        self, session_id: str, *, now: datetime | None = None,
+    ) -> DashboardSessionIdentity | None:
+        """Load the browser-visible identity without decrypting OAuth credentials."""
+        current = now or datetime.now(UTC)
+        async with self.sessions() as session:
+            row = await session.scalar(select(DashboardSession).where(
+                DashboardSession.session_id_hash == self._session_hash(session_id),
+                DashboardSession.revoked_at.is_(None),
+                DashboardSession.expires_at > current,
+            ))
+            if row is None:
+                return None
+            row.last_seen_at = current
+            identity = DashboardSessionIdentity(
+                user_id=str(row.discord_user_id), username=row.username, expires_at=row.expires_at,
+            )
+            await session.commit()
+            return identity
+
     async def revoke(self, session_id: str, *, now: datetime | None = None) -> bool:
         current = now or datetime.now(UTC)
         async with self.sessions() as session:
@@ -127,16 +154,33 @@ class DashboardSessionStore:
             await session.commit()
             return True
 
-    async def prune(self, *, now: datetime | None = None, retention_days: int = 30) -> int:
+    async def prune(
+        self, *, now: datetime | None = None, retention_days: int = 30,
+        batch_size: int = 500,
+    ) -> int:
         if not 1 <= retention_days <= 365:
             raise ValueError("Dashboard session retention must be between 1 and 365 days.")
+        if not 1 <= batch_size <= 5000:
+            raise ValueError("Dashboard session prune batch must be between 1 and 5000.")
         cutoff = (now or datetime.now(UTC)) - timedelta(days=retention_days)
         async with self.sessions() as session:
-            result = await session.execute(delete(DashboardSession).where(
-                or_(
-                    DashboardSession.expires_at <= cutoff,
-                    DashboardSession.revoked_at <= cutoff,
-                )
-            ).execution_options(synchronize_session=False))
+            result = await session.scalars(
+                select(DashboardSession.session_id_hash).where(
+                    or_(
+                        DashboardSession.expires_at <= cutoff,
+                        DashboardSession.revoked_at <= cutoff,
+                    )
+                ).order_by(
+                    DashboardSession.expires_at.asc(), DashboardSession.session_id_hash.asc(),
+                ).limit(batch_size)
+            )
+            expired_ids = list(result.all())
+            if not expired_ids:
+                return 0
+            await session.execute(
+                delete(DashboardSession).where(
+                    DashboardSession.session_id_hash.in_(expired_ids),
+                ).execution_options(synchronize_session=False)
+            )
             await session.commit()
-            return int(result.rowcount or 0)
+            return len(expired_ids)
