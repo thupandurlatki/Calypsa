@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+
 import httpx
 import pytest
 
@@ -11,6 +14,14 @@ class FakeDatabase:
         self.fail = fail
         self.disposed = False
         self.sessions = object()
+        self.guild_settings: dict[int, object] = {}
+
+    @asynccontextmanager
+    async def session(self):
+        class FakeGuildSession:
+            async def get(_self, _model: object, guild_id: int):
+                return self.guild_settings.get(guild_id)
+        yield FakeGuildSession()
 
     async def check_connection(self) -> None:
         if self.fail:
@@ -563,3 +574,60 @@ async def test_dashboard_api_prunes_sessions_on_startup_and_stops_cleanup_worker
         assert store.prune_calls == 1
         assert task is not None and not task.done()
     assert task.cancelled()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_guild_overview_revalidates_manage_access_and_returns_safe_configuration():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "overview-access", "refresh_token": "overview-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "overview-admin"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Managed Guild", "owner": False, "permissions": "32"},
+                {"id": "778", "name": "Read Only Guild", "owner": False, "permissions": "0"},
+            ])
+        return httpx.Response(404)
+
+    database_instances: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        db.guild_settings[777] = SimpleNamespace(is_enabled=True)
+        database_instances.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            overview = await client.get("/api/v1/guilds/777")
+            denied = await client.get("/api/v1/guilds/778")
+        assert overview.status_code == 200
+        assert overview.json() == {
+            "guild": {
+                "id": "777", "name": "Managed Guild", "icon": None,
+                "is_owner": False, "can_manage": True,
+            },
+            "configuration": {"configured": True, "enabled": True},
+        }
+        assert denied.status_code == 404
+        assert denied.json()["detail"] == "Server not found."
+    assert database_instances[0].guild_settings[777].is_enabled is True
