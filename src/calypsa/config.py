@@ -30,6 +30,7 @@ class Settings:
     db_pool_size: int = 5
     db_max_overflow: int = 10
     db_pool_timeout: int = 30
+    health_alert_owner_id: int | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -41,12 +42,19 @@ class Settings:
         if not command_prefix or len(command_prefix) > 5 or any(char.isspace() for char in command_prefix):
             raise RuntimeError("COMMAND_PREFIX must contain 1–5 non-whitespace characters.")
         raw_guild_id = os.getenv("DEV_GUILD_ID", "").strip()
+        raw_health_owner_id = os.getenv("HEALTH_ALERT_OWNER_ID", "").strip()
         try:
             guild_id = int(raw_guild_id) if raw_guild_id else None
         except ValueError as exc:
             raise RuntimeError("DEV_GUILD_ID must be a numeric Discord server ID.") from exc
         if guild_id is not None and guild_id <= 0:
             raise RuntimeError("DEV_GUILD_ID must be a positive Discord server ID.")
+        try:
+            health_owner_id = int(raw_health_owner_id) if raw_health_owner_id else None
+        except ValueError as exc:
+            raise RuntimeError("HEALTH_ALERT_OWNER_ID must be a numeric Discord user ID.") from exc
+        if health_owner_id is not None and health_owner_id <= 0:
+            raise RuntimeError("HEALTH_ALERT_OWNER_ID must be a positive Discord user ID.")
         try:
             pool_size = int(os.getenv("DB_POOL_SIZE", "5"))
             max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "10"))
@@ -64,4 +72,5 @@ class Settings:
             db_pool_size=pool_size,
             db_max_overflow=max_overflow,
             db_pool_timeout=pool_timeout,
+            health_alert_owner_id=health_owner_id,
         )
