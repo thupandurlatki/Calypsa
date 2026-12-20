@@ -1315,3 +1315,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Expose the no-events audit result as a status message so assistive technology announces empty filtered histories.
 - [x] Preserve the existing live event list, loading status, RBAC visibility and filter behavior.
 - [x] Add frontend regression coverage for the empty-result announcement.
+
+
+## Phase 14 — Dashboard (Part 134): Audit pagination control relationship
+
+- [x] Give the audit event list a stable DOM ID.
+- [x] Associate the Load more control with the list it appends to using `aria-controls`.
+- [x] Preserve the existing cursor pagination, loading disablement and live-region announcement behavior.
+- [x] Add frontend regression coverage for the control/list relationship.

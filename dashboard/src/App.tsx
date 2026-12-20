@@ -1058,7 +1058,7 @@ export default function App() {
                         ) : auditError ? (
                       <p id="audit-filter-error" className="error" role="alert">{auditError}</p>
                     ) : auditEvents.length ? (
-                      <ul className="audit-list" aria-live="polite" aria-relevant="additions text">
+                      <ul id="audit-event-list" className="audit-list" aria-live="polite" aria-relevant="additions text">
                         {auditEvents.map((event) => (
                           <li key={event.id}>
                             <div>
@@ -1087,6 +1087,7 @@ export default function App() {
                     {auditCursor !== null && (
                       <button
                         className="secondary-button load-more-button"
+                        aria-controls="audit-event-list"
                         onClick={() => void loadMoreAuditEvents()}
                         disabled={auditLoading}
                       >
