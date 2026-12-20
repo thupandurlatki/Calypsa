@@ -24,8 +24,8 @@ def test_channel_snapshot_serialization_is_metadata_only_and_type_bounded():
     payload = serialize_deleted_channel(channel)
     assert payload == {
         "name": "rules", "type": "text", "position": 3,
-        "category_id": 3000, "overwrites": [], "nsfw": False,
-        "slowmode_delay": 5,
+        "category_id": 3000, "overwrites": [], "member_overwrites_omitted": 0,
+        "topic_omitted": True, "nsfw": False, "slowmode_delay": 5,
     }
     assert "topic" not in payload
     unsupported = SimpleNamespace(type=SimpleNamespace(name="stage_voice"))
