@@ -95,7 +95,7 @@ def test_role_permission_slash_command_has_permission_autocomplete_and_boolean_t
     assert command.parameters[1].name == "permission"
     assert command.parameters[2].name == "enabled"
     assert command.parameters[2].type is discord.AppCommandOptionType.boolean
-    assert command._params["permission"].autocomplete is True
+    assert callable(command._params["permission"].autocomplete)
 
 
 def test_role_permission_autocomplete_filters_known_permissions_and_caps_at_25():
