@@ -28,6 +28,9 @@ class AuditNotificationDispatcher:
         self.failed = 0
         self.retry_attempts = 0
         self.retry_exhausted = 0
+        self.shutdown_drain_timeouts = 0
+        self.shutdown_abandoned_pending = 0
+        self.shutdown_interrupted_in_flight = 0
         self.in_flight = 0
         self.in_flight_started_at: float | None = None
         self._pending_enqueued_at: deque[float] = deque()
@@ -66,6 +69,15 @@ class AuditNotificationDispatcher:
                 self.dropped,
             )
             return False
+
+    def record_shutdown_drain_timeout(self) -> tuple[int, int]:
+        """Record queued and active notifications left when graceful shutdown expires."""
+        pending = self.pending
+        in_flight = self.in_flight
+        self.shutdown_drain_timeouts += 1
+        self.shutdown_abandoned_pending += pending
+        self.shutdown_interrupted_in_flight += in_flight
+        return pending, in_flight
 
     async def drain(self, timeout: float = 5.0) -> None:
         """Wait briefly for pending notifications to finish during shutdown."""
