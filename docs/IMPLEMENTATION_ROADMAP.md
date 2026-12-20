@@ -716,3 +716,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify a failed delivery does not record a successful-send timestamp or start the cooldown.
 - [x] Verify the same active alert can be claimed again immediately after a failed delivery.
 - [x] Preserve ownership fencing, successful-send cooldown behavior, canonical fingerprints, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+
+### Phase 14 — Part 62: Reliability alert stale-worker ownership regression coverage
+
+- [x] Verify a worker holding an older claim timestamp cannot finalize a newer worker's active reservation.
+- [x] Verify stale completion cannot mark the newer reservation sent, clear its claim, or mutate its fingerprint.
+- [x] Preserve failed-delivery retry, cooldown, recovery re-arming, canonical fingerprints, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
