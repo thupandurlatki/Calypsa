@@ -246,3 +246,42 @@ footer {
 @media (max-width: 600px) {
   .audit-list li { align-items: start; flex-direction: column; gap: 6px; }
 }
+
+
+.security-settings-panel {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255,255,255,.09);
+}
+.security-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.security-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  color: #e4e5ef;
+  font-size: 11px;
+}
+.security-switch input { accent-color: #8d83f2; width: 16px; height: 16px; }
+.security-field { display: grid; gap: 7px; color: #9ca2b5; font-size: 10px; }
+.security-field input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  outline: none;
+  color: #f4f5fb;
+  background: rgba(255,255,255,.04);
+  font: inherit;
+}
+.security-field input:focus { border-color: #9288f4; }
+.security-save { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 600px) {
+  .security-form { grid-template-columns: 1fr; }
+  .security-save { width: 100%; }
+}
