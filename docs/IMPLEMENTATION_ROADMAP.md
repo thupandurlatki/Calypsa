@@ -724,3 +724,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify a worker holding an older claim timestamp cannot finalize a newer worker's active reservation.
 - [x] Verify stale completion cannot mark the newer reservation sent, clear its claim, or mutate its fingerprint.
 - [x] Preserve failed-delivery retry, cooldown, recovery re-arming, canonical fingerprints, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 63: Reliability alert lease-diagnostics boundary regression coverage
+
+- [x] Verify reservation diagnostics remain active immediately below the 180-second lease boundary, including fractional-second truncation.
+- [x] Verify diagnostics mark a reservation reclaim-eligible at exactly 180 seconds.
+- [x] Verify naive SQLite-style timestamps are interpreted as UTC consistently with reservation handling.
+- [x] Preserve ownership fencing, lease reclaim behavior, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
