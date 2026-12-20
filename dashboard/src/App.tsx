@@ -232,8 +232,8 @@ export default function App() {
         roles: (current.roles ?? []).map((item) => item.id !== role.id ? item : {
           ...item,
           permissions: enabled
-            ? [...new Set([...item.permissions, permission])].sort()
-            : item.permissions.filter((value) => value !== permission)
+            ? [...new Set([...(item.permissions ?? []), permission])].sort()
+            : (item.permissions ?? []).filter((value) => value !== permission)
         })
       } : current);
       if (enabled) {
