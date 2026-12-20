@@ -17,7 +17,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
 - Channel management: purge, permission-preserving lock/unlock, slowmode and
-  confirmation-gated full-server lockdown and permission-preserving restoration
+  confirmation-gated full-server lockdown, channel slowmode mode (`;lockdown slow [seconds]`), and permission-preserving restoration
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
@@ -33,7 +33,7 @@ Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
 - General: `help`, `ping`, `status`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
-- Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown`, `panic`
+- Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown slow [seconds]`, `lockdown disable`, `panic`
 - RBAC: `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
