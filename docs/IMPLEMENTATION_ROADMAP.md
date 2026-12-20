@@ -620,3 +620,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify the normal atomic claim path can reclaim a reservation at the exact 180-second lease boundary.
 - [x] Verify reclamation preserves the configured destination and active alert fingerprint while issuing a fresh sending reservation.
 - [x] Preserve Part39 ownership fencing, cooldown semantics, prefix/slash command parity, existing RBAC and supervised worker lifecycle; no command surface or schema changes.
+
+### Phase 14 — Part 49: Reliability signal threshold and guild-isolation regression coverage
+
+- [x] Verify pending backlog and stalled-processing alerts activate only after their configured age thresholds are crossed.
+- [x] Verify the elevated failure-rate alert activates at 5% when at least 20 notifications are present.
+- [x] Verify reliability signal aggregation remains isolated by guild and does not leak another guild's queue state.
+- [x] Preserve existing alert fingerprints, cooldown/recovery behavior, prefix/slash command parity, RBAC and worker lifecycle; no command or schema changes.

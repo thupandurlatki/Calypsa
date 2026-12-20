@@ -1286,3 +1286,82 @@ async def test_reliability_alert_claim_reclaims_at_exact_lease_boundary(monkeypa
             assert settings.reliability_alert_fingerprint == "terminal_failures"
     finally:
         await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_notification_reliability_signal_thresholds_are_guild_scoped():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(timezone.utc)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            async with session.begin():
+                # Guild 887 remains below both age thresholds.
+                pending_entry = AuditLogEntry(guild_id=887, event_type="pending_below", details={})
+                processing_entry = AuditLogEntry(guild_id=887, event_type="processing_below", details={})
+                session.add_all([pending_entry, processing_entry])
+                await session.flush()
+                session.add_all([
+                    AuditNotificationOutbox(
+                        audit_log_entry_id=pending_entry.id, guild_id=887, channel_id=456,
+                        payload={}, status="pending", created_at=now - timedelta(seconds=50),
+                    ),
+                    AuditNotificationOutbox(
+                        audit_log_entry_id=processing_entry.id, guild_id=887, channel_id=456,
+                        payload={}, status="processing", claimed_at=now - timedelta(seconds=110),
+                    ),
+                ])
+
+                # Guild 888 crosses both age thresholds.
+                pending_entry = AuditLogEntry(guild_id=888, event_type="pending_over", details={})
+                processing_entry = AuditLogEntry(guild_id=888, event_type="processing_over", details={})
+                session.add_all([pending_entry, processing_entry])
+                await session.flush()
+                session.add_all([
+                    AuditNotificationOutbox(
+                        audit_log_entry_id=pending_entry.id, guild_id=888, channel_id=456,
+                        payload={}, status="pending", created_at=now - timedelta(seconds=65),
+                    ),
+                    AuditNotificationOutbox(
+                        audit_log_entry_id=processing_entry.id, guild_id=888, channel_id=456,
+                        payload={}, status="processing", claimed_at=now - timedelta(seconds=125),
+                    ),
+                ])
+
+                # Exactly one terminal failure among twenty notifications is 5%.
+                for index in range(20):
+                    entry = AuditLogEntry(guild_id=889, event_type=f"rate_{index}", details={})
+                    session.add(entry)
+                    await session.flush()
+                    session.add(AuditNotificationOutbox(
+                        audit_log_entry_id=entry.id, guild_id=889, channel_id=456,
+                        payload={}, status="failed" if index == 0 else "delivered",
+                        last_failure_category="forbidden" if index == 0 else None,
+                    ))
+
+        async with sessions() as session:
+            service = AuditLogService(session)
+            below = await service.notification_statistics(887)
+            above = await service.notification_statistics(888)
+            rate = await service.notification_statistics(889)
+
+        assert "pending_backlog" not in below["alerts"]
+        assert "stalled_processing" not in below["alerts"]
+        assert "pending_backlog" in above["alerts"]
+        assert "stalled_processing" in above["alerts"]
+        assert above["total"] == 2
+        assert "pending_backlog" not in below["alerts"]
+        assert rate["total"] == 20
+        assert rate["failure_rate_percent"] == 5.0
+        assert "terminal_failures" in rate["alerts"]
+        assert "elevated_failure_rate" in rate["alerts"]
+        assert "elevated_failure_rate" not in below["alerts"]
+    finally:
+        await engine.dispose()
