@@ -276,6 +276,7 @@ def test_audit_prefix_and_slash_diagnostics_commands_have_parity():
               if command.qualified_name.startswith("audit ")}
     slash = {command.name for command in audit_group.commands}
     assert prefix == slash
-    assert {"inspect", "stats", "alerts", "case"} <= prefix
+    assert {"inspect", "stats", "alerts", "case", "export"} <= prefix
     assert "alerts" in slash
     assert "case" in slash
+    assert "export" in slash
