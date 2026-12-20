@@ -68,6 +68,8 @@ async def test_collect_health_snapshot_includes_pool_telemetry():
     assert snapshot["pool_overflow"] == 1
     assert isinstance(snapshot["active_threads"], int)
     assert snapshot["active_threads"] >= 1
+    assert isinstance(snapshot["active_asyncio_tasks"], int)
+    assert snapshot["active_asyncio_tasks"] >= 1
     assert snapshot["scheduler"] == "starting"
 
 
