@@ -17,6 +17,16 @@ type DashboardGuildOverview = {
   guild: DashboardGuild;
   configuration: { configured: boolean; enabled: boolean | null };
   can_manage_settings: boolean;
+  can_view_audit: boolean;
+};
+
+type DashboardAuditEvent = {
+  id: number;
+  event_type: string;
+  actor_id: string | null;
+  target_id: string | null;
+  details: Record<string, unknown>;
+  created_at: string | null;
 };
 
 export default function App() {
@@ -24,6 +34,9 @@ export default function App() {
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
+  const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState("");
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -73,7 +86,26 @@ export default function App() {
       });
       if (response.status === 404) throw new Error("You no longer have management access to this server.");
       if (!response.ok) throw new Error("Server details are temporarily unavailable.");
-      setSelectedOverview((await response.json()) as DashboardGuildOverview);
+      const overview = (await response.json()) as DashboardGuildOverview;
+      setSelectedOverview(overview);
+      setAuditEvents([]);
+      setAuditError("");
+      if (overview.can_view_audit) {
+        setAuditLoading(true);
+        try {
+          const auditResponse = await fetch(
+            `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?limit=10`,
+            { credentials: "same-origin" }
+          );
+          if (!auditResponse.ok) throw new Error("Audit history is temporarily unavailable.");
+          const auditPayload = (await auditResponse.json()) as { events?: DashboardAuditEvent[] };
+          setAuditEvents(Array.isArray(auditPayload.events) ? auditPayload.events : []);
+        } catch (reason) {
+          setAuditError(reason instanceof Error ? reason.message : "Audit history is temporarily unavailable.");
+        } finally {
+          setAuditLoading(false);
+        }
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
     } finally {
@@ -122,6 +154,8 @@ export default function App() {
       setGuilds([]);
       setSelectedGuildId(null);
       setSelectedOverview(null);
+      setAuditEvents([]);
+      setAuditError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
     } finally {
@@ -192,6 +226,7 @@ export default function App() {
                 )}
                 {overviewLoading && <p className="muted" role="status">Loading server details…</p>}
                 {selectedOverview && (
+                  <>
                   <section className="guild-overview" aria-label="Server overview">
                     <div>
                       <span className="panel-label">SELECTED SERVER</span>
@@ -224,6 +259,37 @@ export default function App() {
                       <p className="owner-note">Requires the security.manage permission in Calypsa.</p>
                     )}
                   </section>
+                  <section className="audit-panel" aria-label="Audit history">
+                    <div className="guild-heading">
+                      <div>
+                        <span className="panel-label">ACTIVITY</span>
+                        <h2>Recent audit events</h2>
+                      </div>
+                      <span className="guild-count">{selectedOverview.can_view_audit ? "RBAC PROTECTED" : "RESTRICTED"}</span>
+                    </div>
+                    {!selectedOverview.can_view_audit ? (
+                      <p className="owner-note">Audit history requires the logs.view permission in Calypsa.</p>
+                    ) : auditLoading ? (
+                      <p className="muted" role="status">Loading audit history…</p>
+                    ) : auditError ? (
+                      <p className="error" role="alert">{auditError}</p>
+                    ) : auditEvents.length ? (
+                      <ul className="audit-list">
+                        {auditEvents.map((event) => (
+                          <li key={event.id}>
+                            <div>
+                              <strong>{event.event_type.replaceAll("_", " ")}</strong>
+                              <span>Actor {event.actor_id ?? "System"} · Target {event.target_id ?? "—"}</span>
+                            </div>
+                            <time>{event.created_at ? new Date(event.created_at).toLocaleString() : "Unknown time"}</time>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="empty-state">No audit events are available for this server.</p>
+                    )}
+                  </section>
+                  </>
                 )}
               </section>
             </>
