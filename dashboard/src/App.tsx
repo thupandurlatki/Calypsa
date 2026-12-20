@@ -472,7 +472,7 @@ export default function App() {
   }
 
   async function applyAuditFilters() {
-    if (!selectedGuildId || !selectedOverview?.can_view_audit) return;
+    if (!selectedGuildId || !selectedOverview?.can_view_audit || auditLoading) return;
     const requestId = selectionRequestId.current;
     const guildId = selectedGuildId;
     const query = new URLSearchParams({ limit: "10" });

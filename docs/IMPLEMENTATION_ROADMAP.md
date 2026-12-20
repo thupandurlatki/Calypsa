@@ -1380,3 +1380,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Change the pagination button's accessible name while a cursor page is loading.
 - [x] Expose its in-flight state with `aria-busy` while retaining disabled-state protection.
 - [x] Add regression coverage for the loading announcement and completion transition.
+
+ 
+## Phase 14 — Dashboard (Part 143): Guard concurrent audit filter submissions
+
+- [x] Ignore repeated filter-form submissions while an audit request is already in flight.
+- [x] Preserve the existing disabled controls, request cancellation guard and filter validation.
+- [x] Add regression coverage proving repeated Enter/form submissions do not issue duplicate requests.

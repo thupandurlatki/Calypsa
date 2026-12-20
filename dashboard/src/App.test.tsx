@@ -609,6 +609,29 @@ describe("Calypsa dashboard", () => {
   });
 
 
+  it("prevents duplicate audit filter requests while a request is in flight", async () => {
+    let resolveFilters!: (response: Response) => void;
+    const filterResponse = new Promise<Response>((resolve) => { resolveFilters = resolve; });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockReturnValueOnce(filterResponse);
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const eventType = await screen.findByLabelText("Filter by event type");
+    fireEvent.change(eventType, { target: { value: "member_banned" } });
+    const form = eventType.closest("form");
+    expect(form).not.toBeNull();
+    fireEvent.submit(form!);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    fireEvent.submit(form!);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    resolveFilters(jsonResponse({ events: [], next_cursor: null }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false"));
+  });
+
   it("announces when another audit page is loading", async () => {
     let resolvePage!: (response: Response) => void;
     const pageResponse = new Promise<Response>((resolve) => { resolvePage = resolve; });
