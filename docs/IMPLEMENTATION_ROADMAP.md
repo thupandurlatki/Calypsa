@@ -1032,44 +1032,44 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 98): Security configuration API
 
-- [ ] Add RBAC-protected read/update endpoints for anti-raid, anti-nuke and honeypot settings.
-- [ ] Enforce strict booleans, bounded thresholds/windows and positive Discord snowflake channel IDs.
-- [ ] Record changed fields, actor and previous/new values in audit history; suppress no-op audit events.
-- [ ] Keep reads and writes behind Discord guild access plus Calypsa security.manage.
-- [ ] Add tests for defaults, validation, persistence and audit attribution.
+- [x] Add RBAC-protected read/update endpoints for anti-raid, anti-nuke and honeypot settings.
+- [x] Enforce strict booleans, bounded thresholds/windows and positive Discord snowflake channel IDs.
+- [x] Record changed fields, actor and previous/new values in audit history; suppress no-op audit events.
+- [x] Keep reads and writes behind Discord guild access plus Calypsa security.manage.
+- [x] Add tests for defaults, validation, persistence and audit attribution.
 
 
 ## Phase 14 — Dashboard (Part 99): Security settings editor UI
 
-- [ ] Load security settings only when the server-computed security.manage capability is present.
-- [ ] Provide accessible controls for raid/anti-nuke switches, thresholds, windows and channel snowflake IDs.
-- [ ] Submit changes to the validated API and update persisted UI state only after server confirmation.
-- [ ] Preserve channel IDs as strings to avoid JavaScript integer precision loss.
-- [ ] Add frontend tests for load, edit and save behavior.
+- [x] Load security settings only when the server-computed security.manage capability is present.
+- [x] Provide accessible controls for raid/anti-nuke switches, thresholds, windows and channel snowflake IDs.
+- [x] Submit changes to the validated API and update persisted UI state only after server confirmation.
+- [x] Preserve channel IDs as strings to avoid JavaScript integer precision loss.
+- [x] Add frontend tests for load, edit and save behavior.
 
 
 ## Phase 14 — Dashboard (Part 100): AutoMod settings API
 
-- [ ] Add guild-scoped read/update endpoints for AutoMod enablement, spam, mention, emoji, attachment, link and invite controls.
-- [ ] Require the server-computed Calypsa automod.manage permission plus live Discord guild access.
-- [ ] Enforce strict booleans and bounded numeric thresholds; never trust client-supplied guild IDs or permissions.
-- [ ] Persist actor attribution and field-level changes in the audit log; suppress no-op events.
-- [ ] Add tests for defaults, permission capability, validation, persistence and audit attribution.
+- [x] Add guild-scoped read/update endpoints for AutoMod enablement, spam, mention, emoji, attachment, link and invite controls.
+- [x] Require the server-computed Calypsa automod.manage permission plus live Discord guild access.
+- [x] Enforce strict booleans and bounded numeric thresholds; never trust client-supplied guild IDs or permissions.
+- [x] Persist actor attribution and field-level changes in the audit log; suppress no-op events.
+- [x] Add tests for defaults, permission capability, validation, persistence and audit attribution.
 
 
 ## Phase 14 — Dashboard (Part 101): AutoMod settings editor UI
 
-- [ ] Load AutoMod controls only when the server-computed automod.manage capability is present.
-- [ ] Provide accessible controls for enablement, spam windows, mention/emoji limits, attachments, links and invites.
-- [ ] Persist changes through the validated API and update the form only after server confirmation.
-- [ ] Keep AutoMod permissions independent from security.manage and logs.view.
-- [ ] Add frontend tests for capability-gated loading and save behavior.
+- [x] Load AutoMod controls only when the server-computed automod.manage capability is present.
+- [x] Provide accessible controls for enablement, spam windows, mention/emoji limits, attachments, links and invites.
+- [x] Persist changes through the validated API and update the form only after server confirmation.
+- [x] Keep AutoMod permissions independent from security.manage and logs.view.
+- [x] Add frontend tests for capability-gated loading and save behavior.
 
 
 ## Phase 14 — Dashboard (Part 102): Aggregated guild workspace bootstrap
 
-- [ ] Add a single guild-scoped workspace endpoint that revalidates Discord access once per dashboard selection.
-- [ ] Aggregate configuration, security, AutoMod, RBAC capabilities and the first audit page in one database session.
-- [ ] Return only data permitted by the server-computed capabilities and redact audit secrets before serialization.
-- [ ] Replace sequential frontend bootstrap calls with the aggregated response while retaining individual mutation/pagination endpoints.
-- [ ] Add API and frontend regression tests for the combined workspace contract.
+- [x] Add a single guild-scoped workspace endpoint that revalidates Discord access once per dashboard selection.
+- [x] Aggregate configuration, security, AutoMod, RBAC capabilities and the first audit page in one database session.
+- [x] Return only data permitted by the server-computed capabilities and redact audit secrets before serialization.
+- [x] Replace sequential frontend bootstrap calls with the aggregated response while retaining individual mutation/pagination endpoints.
+- [x] Add API and frontend regression tests for the combined workspace contract.
