@@ -42,21 +42,24 @@ class FakeDatabase:
                 entity = getattr(statement, "column_descriptions", [{}])[0].get("entity")
                 if getattr(entity, "__name__", "") == "AuditLogEntry":
                     rows = list(self.audit_events)
-                    guild_id = None
-                    before_id = None
+                    criteria = []
                     for criterion in getattr(statement, "_where_criteria", ()):
                         left = getattr(criterion, "left", None)
                         right = getattr(criterion, "right", None)
                         column_name = getattr(left, "name", None)
                         value = getattr(right, "value", None)
-                        if column_name == "guild_id":
-                            guild_id = value
-                        elif column_name == "id":
-                            before_id = value
-                    if guild_id is not None:
-                        rows = [row for row in rows if row.guild_id == guild_id]
-                    if before_id is not None:
-                        rows = [row for row in rows if row.id < before_id]
+                        operator_name = getattr(getattr(criterion, "operator", None), "__name__", "")
+                        if column_name:
+                            criteria.append((column_name, operator_name, value))
+                    for column_name, operator_name, value in criteria:
+                        if operator_name == "eq":
+                            rows = [row for row in rows if getattr(row, column_name, None) == value]
+                        elif operator_name == "lt":
+                            rows = [row for row in rows if getattr(row, column_name, None) < value]
+                        elif operator_name == "ge":
+                            rows = [row for row in rows if getattr(row, column_name, None) >= value]
+                        elif operator_name == "le":
+                            rows = [row for row in rows if getattr(row, column_name, None) <= value]
                     rows.sort(key=lambda row: row.id, reverse=True)
                     limit_clause = getattr(statement, "_limit_clause", None)
                     limit_value = getattr(limit_clause, "value", limit_clause)
@@ -1505,3 +1508,71 @@ async def test_dashboard_role_assignment_verifies_private_bot_membership_and_all
     assert [event.event_type for event in databases[0].audit_events] == [
         "rbac_role_assign", "rbac_role_revoke",
     ]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
+    from datetime import datetime, timezone
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "audit-filter-access", "refresh_token": "audit-filter-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "audit-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Audit Guild", "owner": True, "permissions": "0"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        db.audit_events = [
+            SimpleNamespace(
+                id=30, guild_id=777, event_type="member_banned", actor_id=123,
+                target_id=456, details={}, created_at=datetime(2026, 12, 20, 12, tzinfo=timezone.utc),
+            ),
+            SimpleNamespace(
+                id=29, guild_id=777, event_type="role_updated", actor_id=123,
+                target_id=789, details={}, created_at=datetime(2026, 12, 20, 10, tzinfo=timezone.utc),
+            ),
+            SimpleNamespace(
+                id=28, guild_id=777, event_type="member_banned", actor_id=999,
+                target_id=456, details={}, created_at=datetime(2026, 12, 19, 12, tzinfo=timezone.utc),
+            ),
+        ]
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            response = await client.get(
+                "/api/v1/guilds/777/audit?event_type=member_banned&actor_id=123&from=2026-12-20T00:00:00Z",
+            )
+            invalid = await client.get("/api/v1/guilds/777/audit?actor_id=not-a-number")
+            invalid_range = await client.get(
+                "/api/v1/guilds/777/audit?from=2026-12-21T00:00:00Z&to=2026-12-20T00:00:00Z",
+            )
+        assert response.status_code == 200
+        assert [event["id"] for event in response.json()["events"]] == [30]
+        assert response.json()["filters"]["event_type"] == "member_banned"
+        assert response.json()["filters"]["actor_id"] == "123"
+        assert invalid.status_code == 422
+        assert invalid_range.status_code == 422
