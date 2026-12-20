@@ -1546,3 +1546,45 @@ async def test_notification_statistics_reports_oldest_queue_ages_without_negativ
         assert future["processing_age_seconds"] == 0
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_elevated_failure_rate_requires_minimum_sample_and_five_percent():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                # 1/19 exceeds 5%, but must not alert below the 20-row sample minimum.
+                # 1/21 is below 5%, and 1/20 is exactly the inclusive threshold.
+                for guild_id, total, failed in ((897, 19, 1), (898, 21, 1), (899, 20, 1)):
+                    for index in range(total):
+                        entry = AuditLogEntry(
+                            guild_id=guild_id, event_type=f"delivery_{index}", details={}
+                        )
+                        session.add(entry)
+                        await session.flush()
+                        session.add(AuditNotificationOutbox(
+                            audit_log_entry_id=entry.id, guild_id=guild_id, channel_id=456,
+                            payload={}, status="failed" if index < failed else "delivered",
+                            last_failure_category="forbidden" if index < failed else None,
+                        ))
+        async with sessions() as session:
+            insufficient = await AuditLogService(session).notification_statistics(897)
+            below = await AuditLogService(session).notification_statistics(898)
+            boundary = await AuditLogService(session).notification_statistics(899)
+
+        assert insufficient["failure_rate_percent"] > 5.0
+        assert "elevated_failure_rate" not in insufficient["alerts"]
+        assert below["failure_rate_percent"] < 5.0
+        assert "elevated_failure_rate" not in below["alerts"]
+        assert boundary["failure_rate_percent"] == 5.0
+        assert "elevated_failure_rate" in boundary["alerts"]
+    finally:
+        await engine.dispose()

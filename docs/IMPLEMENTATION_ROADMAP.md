@@ -655,3 +655,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify pending and processing age diagnostics use the oldest matching queue records.
 - [x] Verify future-dated queue timestamps are clamped to zero rather than producing negative ages.
 - [x] Preserve guild isolation, configured alert thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 54: Reliability failure-rate alert boundary regression coverage
+
+- [x] Verify a failure rate above 5% does not alert until the minimum 20-notification sample is met.
+- [x] Verify a failure rate below 5% does not alert when the sample minimum is met.
+- [x] Verify the 5% threshold is inclusive at exactly 20 notifications.
+- [x] Preserve guild-scoped aggregation, existing signal thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
