@@ -534,3 +534,28 @@ async def test_health_snapshot_and_summary_include_audit_in_flight_delivery():
     assert "1 in-flight (75s)" in details
     from calypsa.health import health_warnings
     assert any("in flight for 75s" in warning for warning in health_warnings(snapshot))
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_warns_about_audit_notifications_lost_on_shutdown():
+    dispatcher = SimpleNamespace(
+        pending=0, delivered=0, failed=0, dropped=0, retry_attempts=0,
+        retry_exhausted=0, shutdown_drain_timeouts=1,
+        shutdown_abandoned_pending=3, shutdown_interrupted_in_flight=1,
+        oldest_pending_age_seconds=0, in_flight=0, in_flight_age_seconds=0,
+    )
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None, _audit_notification_dispatcher=dispatcher,
+        _audit_notification_task=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_shutdown_drain_timeouts"] == 1
+    assert snapshot["audit_shutdown_abandoned_pending"] == 3
+    assert snapshot["audit_shutdown_interrupted_in_flight"] == 1
+    from calypsa.health import health_warnings
+    warnings = health_warnings(snapshot)
+    assert any("abandoned during shutdown (3 queued)" in item for item in warnings)
+    assert any("outcome unknown" in item for item in warnings)
+    _, details = health_summary(snapshot)
+    assert "shutdown timeouts 1" in details
