@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 import os
 import threading
 import time
@@ -63,7 +64,15 @@ async def monitor_event_loop_lag(bot: Any, interval_seconds: float = 5.0) -> Non
     while True:
         await asyncio.sleep(max(0.0, deadline - loop.time()))
         now = loop.time()
-        bot.event_loop_lag_ms = max(0, round((now - deadline) * 1000))
+        lag_ms = max(0, round((now - deadline) * 1000))
+        bot.event_loop_lag_ms = lag_ms
+        samples = getattr(bot, "event_loop_lag_samples", None)
+        if samples is None:
+            samples = deque(maxlen=12)
+            bot.event_loop_lag_samples = samples
+        samples.append(lag_ms)
+        bot.event_loop_lag_avg_ms = round(sum(samples) / len(samples), 2)
+        bot.event_loop_lag_max_ms = max(samples)
         deadline += interval
         # Avoid a burst of immediate samples after a long event-loop stall.
         if deadline <= now:
@@ -122,6 +131,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "active_threads": threading.active_count(),
         "active_asyncio_tasks": active_asyncio_task_count(),
         "event_loop_lag_ms": getattr(bot, "event_loop_lag_ms", "n/a"),
+        "event_loop_lag_avg_ms": getattr(bot, "event_loop_lag_avg_ms", "n/a"),
+        "event_loop_lag_max_ms": getattr(bot, "event_loop_lag_max_ms", "n/a"),
         "gateway_disconnects": getattr(bot, "gateway_disconnects", 0),
         "gateway_resumes": getattr(bot, "gateway_resumes", 0),
         "guild_count": guild_count,
@@ -164,6 +175,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Active threads: {snapshot.get('active_threads', 'n/a')}\n"
         f"Active asyncio tasks: {snapshot.get('active_asyncio_tasks', 'n/a')}\n"
         f"Event loop lag: {snapshot.get('event_loop_lag_ms', 'n/a')} ms\n"
+        f"Event loop lag (60s avg/max): {snapshot.get('event_loop_lag_avg_ms', 'n/a')} / {snapshot.get('event_loop_lag_max_ms', 'n/a')} ms\n"
         f"Gateway disconnects: {snapshot.get('gateway_disconnects', 0)}\n"
         f"Gateway resumes: {snapshot.get('gateway_resumes', 0)}\n"
         f"Servers: {snapshot['guild_count']}\n"
