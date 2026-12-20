@@ -13,6 +13,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     guild_count = len(getattr(bot, "guilds", ()))
 
     database = getattr(bot, "database", None)
+    pool_checked_out: int | str = "n/a"
+    pool_overflow: int | str = "n/a"
     if database is None:
         database_state = "not configured"
     else:
@@ -21,6 +23,18 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
             database_state = "connected"
         except Exception:
             database_state = "unavailable"
+        try:
+            pool = database.engine.pool
+            checked_out = getattr(pool, "checkedout", None)
+            overflow = getattr(pool, "overflow", None)
+            if callable(checked_out):
+                pool_checked_out = max(0, int(checked_out()))
+            if callable(overflow):
+                pool_overflow = int(overflow())
+        except Exception:
+            # Pool telemetry is best-effort and must never break the status command.
+            pool_checked_out = "unavailable"
+            pool_overflow = "unavailable"
 
     worker_task = getattr(bot, "_scheduled_worker_task", None)
     if database is None:
@@ -37,6 +51,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
+        "pool_checked_out": pool_checked_out,
+        "pool_overflow": pool_overflow,
         "scheduler": scheduler_state,
     }
 
@@ -68,6 +84,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
+        f"DB pool checked out: {snapshot.get('pool_checked_out', 'n/a')}\n"
+        f"DB pool overflow: {snapshot.get('pool_overflow', 'n/a')}\n"
         f"Scheduler worker: {scheduler}"
     )
     return state, details
