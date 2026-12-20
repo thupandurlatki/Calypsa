@@ -1180,7 +1180,7 @@ class PrefixCommands(commands.Cog):
             f"{ctx.clean_prefix}security recovery preview <snapshot_id>, "
             f"{ctx.clean_prefix}security recovery request <snapshot_id>, "
             f"{ctx.clean_prefix}security recovery confirm <token>, "
-            f"or {ctx.clean_prefix}security recovery resolve <snapshot_id> <release|recovered> [new_id] [confirmation].",
+            f"or {ctx.clean_prefix}security recovery resolve <snapshot_id> <release|recovered> [new_id] [RELEASE-snapshot_id].",
             mention_author=False,
         )
 
