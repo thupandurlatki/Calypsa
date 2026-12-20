@@ -13,7 +13,7 @@ from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.moderation import ModerationService
 from calypsa.models import CommunityTicket
-from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
+from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -49,63 +49,6 @@ def _role_ok(guild: discord.Guild, role: discord.Role) -> str | None:
     if guild.me is None or role >= guild.me.top_role:
         return "The role must be below Calypsa's highest role."
     return None
-
-
-# Internal Calypsa RBAC management
-role_group = app_commands.Group(name="role", description="Manage Calypsa internal roles and permissions.")
-
-
-def role_permission_choices(current: str) -> list[app_commands.Choice[str]]:
-    """Return up to 25 matching known permissions for Discord autocomplete."""
-    query = current.strip().lower()
-    matches = [permission for permission in RBAC_PERMISSION_CATALOG if query in permission.lower()]
-    return [app_commands.Choice(name=permission, value=permission) for permission in matches[:25]]
-
-
-@role_group.command(name="permission", description="Grant or remove a permission on a Calypsa role.")
-@app_commands.describe(
-    role_id="Calypsa internal role ID (see ;role list)",
-    permission="Choose from the permission suggestions; type to filter all known keys",
-    enabled="Choose True to grant or False to remove the permission",
-)
-@app_commands.choices(
-    enabled=[
-        app_commands.Choice(name="True", value="true"),
-        app_commands.Choice(name="False", value="false"),
-    ],
-)
-async def role_permission_slash(
-    interaction: discord.Interaction,
-    role_id: app_commands.Range[int, 1, 2147483647],
-    permission: str,
-    enabled: str,
-):
-    ctx = await _context(interaction)
-    if ctx is None:
-        return
-    _, db, guild, actor = ctx
-    subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
-    try:
-        async with db.session() as session:
-            if not (await RBACService(session).check(subject, "rbac.manage")).allowed:
-                await interaction.response.send_message("Missing Calypsa permission: rbac.manage.", ephemeral=True)
-                return
-            grant = enabled == "true"
-            await RBACService(session).set_role_permission(role_id, permission, grant, subject)
-            await session.commit()
-        await interaction.response.send_message(
-            f"Permission `{permission}` {'granted' if grant else 'removed'} on Calypsa role `{role_id}`.",
-            ephemeral=True,
-        )
-    except (ValueError, PermissionError) as exc:
-        await interaction.response.send_message(f"Role permission update denied: {exc}", ephemeral=True)
-
-
-@role_permission_slash.autocomplete("permission")
-async def role_permission_autocomplete(
-    interaction: discord.Interaction, current: str,
-) -> list[app_commands.Choice[str]]:
-    return role_permission_choices(current)
 
 
 # Quarantine
