@@ -45,7 +45,6 @@ export default function App() {
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
-  const [securitySettings, setSecuritySettings] = useState<DashboardSecuritySettings | null>(null);
   const [securityDraft, setSecurityDraft] = useState<DashboardSecuritySettings | null>(null);
   const [securityLoading, setSecurityLoading] = useState(false);
   const [securitySaving, setSecuritySaving] = useState(false);
@@ -103,6 +102,8 @@ export default function App() {
     setSelectedOverview(null);
     setOverviewLoading(true);
     setSettingsBusy(false);
+    setSecurityLoading(false);
+    setSecuritySaving(false);
     setAuditLoading(false);
     setAuditCursor(null);
     setError("");
@@ -116,7 +117,6 @@ export default function App() {
       const overview = (await response.json()) as DashboardGuildOverview;
       if (requestId !== selectionRequestId.current) return;
       setSelectedOverview(overview);
-      setSecuritySettings(null);
       setSecurityDraft(null);
       setSecurityError("");
       setAuditEvents([]);
@@ -133,7 +133,6 @@ export default function App() {
           const securityPayload = (await securityResponse.json()) as { settings?: DashboardSecuritySettings };
           if (requestId !== selectionRequestId.current) return;
           if (securityPayload.settings) {
-            setSecuritySettings(securityPayload.settings);
             setSecurityDraft(securityPayload.settings);
           }
         } catch (reason) {
@@ -202,7 +201,6 @@ export default function App() {
       if (!response.ok) throw new Error("Security settings could not be saved.");
       const result = (await response.json()) as { settings: DashboardSecuritySettings };
       if (requestId !== selectionRequestId.current) return;
-      setSecuritySettings(result.settings);
       setSecurityDraft(result.settings);
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
@@ -280,6 +278,8 @@ export default function App() {
   async function logout() {
     selectionRequestId.current += 1;
     setSettingsBusy(false);
+    setSecurityLoading(false);
+    setSecuritySaving(false);
     setAuditLoading(false);
     setOverviewLoading(false);
     setBusy(true);
