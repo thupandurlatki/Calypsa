@@ -267,6 +267,7 @@ describe("Calypsa dashboard", () => {
 
 
   it("creates roles and grants, revokes and deletes permissions through RBAC APIs", async () => {
+    vi.stubGlobal("confirm", vi.fn(() => true));
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
