@@ -453,3 +453,32 @@ async def test_collect_health_snapshot_includes_audit_dispatcher_metrics():
     assert snapshot["audit_queue_delivered"] == 25
     assert snapshot["audit_queue_failed"] == 3
     assert snapshot["audit_queue_dropped"] == 2
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_reports_audit_worker_and_queue_age():
+    dispatcher = SimpleNamespace(
+        pending=2, delivered=8, failed=1, dropped=0,
+        oldest_pending_age_seconds=75,
+    )
+    worker = SimpleNamespace(done=lambda: False)
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None,
+        _audit_notification_dispatcher=dispatcher,
+        _audit_notification_task=worker,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_queue_oldest_age_seconds"] == 75
+    assert snapshot["audit_worker"] == "running"
+    warnings = health_warnings(snapshot)
+    assert any("pending for 75s" in warning for warning in warnings)
+
+
+def test_health_degrades_when_audit_worker_is_stopped():
+    warnings = health_warnings({
+        "database": "connected", "scheduler": "running",
+        "audit_queue_pending": 0, "audit_queue_dropped": 0,
+        "audit_queue_oldest_age_seconds": 0, "audit_worker": "stopped",
+    })
+    assert "audit notification worker is stopped" in warnings
