@@ -1365,3 +1365,70 @@ async def test_notification_reliability_signal_thresholds_are_guild_scoped():
         assert "elevated_failure_rate" not in below["alerts"]
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_notification_statistics_bound_failure_categories_and_scope_attempts():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            async with session.begin():
+                # Twelve failure categories with distinct counts make the top-ten
+                # ordering deterministic and prove the diagnostic result is bounded.
+                for category_index in range(12):
+                    for attempt_index in range(category_index + 1):
+                        entry = AuditLogEntry(
+                            guild_id=890, event_type=f"failure_{category_index}_{attempt_index}", details={}
+                        )
+                        session.add(entry)
+                        await session.flush()
+                        row = AuditNotificationOutbox(
+                            audit_log_entry_id=entry.id, guild_id=890, channel_id=456,
+                            payload={}, status="failed",
+                            last_failure_category=f"category_{category_index:02d}",
+                        )
+                        session.add(row)
+                        await session.flush()
+                        if attempt_index == 0:
+                            session.add(AuditNotificationAttempt(
+                                outbox_id=row.id, attempt_number=1, outcome="failed",
+                                failure_category=f"category_{category_index:02d}",
+                            ))
+
+                # Another guild's attempts must not leak into guild 890's totals.
+                other_entry = AuditLogEntry(guild_id=891, event_type="other_guild", details={})
+                session.add(other_entry)
+                await session.flush()
+                other_row = AuditNotificationOutbox(
+                    audit_log_entry_id=other_entry.id, guild_id=891, channel_id=456,
+                    payload={}, status="delivered",
+                )
+                session.add(other_row)
+                await session.flush()
+                session.add_all([
+                    AuditNotificationAttempt(
+                        outbox_id=other_row.id, attempt_number=index + 1, outcome="delivered"
+                    )
+                    for index in range(4)
+                ])
+
+        async with sessions() as session:
+            stats = await AuditLogService(session).notification_statistics(890)
+
+        assert stats["total"] == sum(range(1, 13))
+        assert len(stats["failures"]) == 10
+        assert list(stats["failures"].items()) == [
+            (f"category_{index:02d}", index + 1) for index in range(11, 1, -1)
+        ]
+        assert stats["attempts"] == {"failed": 12}
+    finally:
+        await engine.dispose()

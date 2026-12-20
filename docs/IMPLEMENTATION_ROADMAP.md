@@ -627,3 +627,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify the elevated failure-rate alert activates at 5% when at least 20 notifications are present.
 - [x] Verify reliability signal aggregation remains isolated by guild and does not leak another guild's queue state.
 - [x] Preserve existing alert fingerprints, cooldown/recovery behavior, prefix/slash command parity, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 50: Reliability statistics aggregation bounds and guild isolation
+
+- [x] Verify failure-category diagnostics return only the ten most frequent categories in descending count order.
+- [x] Verify attempt-outcome aggregation is scoped to the requested guild and excludes another guild's delivery history.
+- [x] Preserve existing notification totals, reliability thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
