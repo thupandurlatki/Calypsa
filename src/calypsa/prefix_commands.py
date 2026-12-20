@@ -561,7 +561,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.command(name="lockdown")
     async def lockdown_prefix(
-        self, ctx: commands.Context, mode: str, seconds: int | None = None,
+        self, ctx: commands.Context, mode: str, seconds: str | None = None,
     ) -> None:
         await self._lockdown(ctx, mode, seconds)
 
@@ -570,7 +570,7 @@ class PrefixCommands(commands.Cog):
         await self._lockdown(ctx, confirmation)
 
     async def _lockdown(
-        self, ctx: commands.Context, confirmation: str, seconds: int | None = None,
+        self, ctx: commands.Context, confirmation: str, seconds: str | None = None,
     ) -> None:
         database, guild, actor = self._database(ctx)
         mode = confirmation.strip().casefold()
@@ -578,7 +578,16 @@ class PrefixCommands(commands.Cog):
             if not isinstance(ctx.channel, discord.TextChannel):
                 await ctx.reply("Slowmode can only be configured in a text channel.", mention_author=False)
                 return
-            duration = 5 if seconds is None else seconds
+            if seconds is None:
+                duration = 5
+            elif seconds.strip().casefold() in {"disable", "off", "0"}:
+                duration = 0
+            else:
+                try:
+                    duration = int(seconds)
+                except ValueError:
+                    await ctx.reply("Use `;lockdown slow [seconds]` or `;lockdown slow disable`.", mention_author=False)
+                    return
             try:
                 async with database.session() as session:
                     await ChannelManagementService(session).slowmode(ctx.channel, actor, duration)
@@ -600,8 +609,8 @@ class PrefixCommands(commands.Cog):
                     return
                 restored, failures = await ChannelManagementService(session).unlock_all(guild, actor)
             summary = (
-                f"**Full-server lockdown disabled**\n"
-                f"Restored: {restored}\n"
+                f"✅ **Full-server lockdown successfully disabled.**\n"
+                f"Channels restored: {restored}\n"
                 f"Failed/skipped: {len(failures)}"
             )
             if failures:
