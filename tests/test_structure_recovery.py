@@ -88,3 +88,58 @@ async def test_structure_snapshot_service_persists_role_and_channel_metadata_wit
             assert {entry.actor_id for entry in entries} == {4001, 4002}
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_structure_recovery_preview_and_request_are_guild_scoped_actor_bound_and_single_pending():
+    import hashlib
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, GuildStructureRecoveryRequest
+    from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            snapshot = GuildStructureSnapshot(
+                guild_id=1010, structure_type="channel", structure_id=2020,
+                actor_id=3030, payload={"name": "rules", "type": "text"},
+            )
+            session.add(snapshot)
+            await session.commit()
+            snapshot_id = snapshot.id
+        async with sessions() as session:
+            service = StructureRecoveryService(session)
+            preview = await service.preview(1010, snapshot_id)
+            assert preview["structure_type"] == "channel"
+            assert preview["structure_id"] == 2020
+            with pytest.raises(StructureRecoveryError):
+                await service.preview(1011, snapshot_id)
+            token, expires_at = await service.create_request(1010, snapshot_id, 4040)
+            assert len(token) >= 40
+            assert expires_at > datetime.now(timezone.utc)
+            with pytest.raises(StructureRecoveryError):
+                await service.create_request(1010, snapshot_id, 4040)
+            request = await session.scalar(select(GuildStructureRecoveryRequest).where(
+                GuildStructureRecoveryRequest.snapshot_id == snapshot_id,
+            ))
+            assert request is not None
+            assert request.actor_id == 4040
+            assert request.token_hash == hashlib.sha256(token.encode("utf-8")).hexdigest()
+            assert request.token_hash != token
+            assert await service.cancel_request(1010, 4041, token) is False
+            assert await service.cancel_request(1010, 4040, token) is True
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 1010,
+                AuditLogEntry.event_type.in_((
+                    "structure_recovery_requested", "structure_recovery_request_cancelled",
+                )),
+            ))).all())
+            assert {item.event_type for item in events} == {
+                "structure_recovery_requested", "structure_recovery_request_cancelled",
+            }
+    finally:
+        await engine.dispose()
