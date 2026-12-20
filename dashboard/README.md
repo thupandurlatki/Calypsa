@@ -67,3 +67,8 @@ Both production containers run with reduced privileges: the API process uses a d
 ### OAuth rate limiting
 
 OAuth login and callback attempts use a bounded in-memory sliding-window limiter (10 login attempts and 20 callbacks per client IP per 60 seconds). The limiter is per API process; keep the API at one replica until a shared Redis/database limiter is configured for multi-replica deployments. The reverse proxy must set `X-Real-IP` to the connecting client address.
+
+
+### RBAC member assignment verification
+
+The dashboard API uses the private `DISCORD_BOT_TOKEN` to verify that a target user is currently a member of the selected server before granting a Calypsa role. Configure this variable on the private API service using a Railway shared-variable reference to the existing bot token; never copy the token into source control or expose it to the frontend. Role revocation remains available even after a member leaves the server so stale assignments can be cleaned up.
