@@ -13,13 +13,16 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     guild_count = len(getattr(bot, "guilds", ()))
 
     database = getattr(bot, "database", None)
+    database_latency_ms: int | str = "n/a"
     pool_checked_out: int | str = "n/a"
     pool_overflow: int | str = "n/a"
     if database is None:
         database_state = "not configured"
     else:
         try:
+            check_started = time.perf_counter()
             await database.check_connection()
+            database_latency_ms = max(0, round((time.perf_counter() - check_started) * 1000))
             database_state = "connected"
         except Exception:
             database_state = "unavailable"
@@ -51,6 +54,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
+        "database_latency_ms": database_latency_ms,
         "pool_checked_out": pool_checked_out,
         "pool_overflow": pool_overflow,
         "scheduler": scheduler_state,
@@ -84,6 +88,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
+        f"Database response: {snapshot.get('database_latency_ms', 'n/a')} ms\n"
         f"DB pool checked out: {snapshot.get('pool_checked_out', 'n/a')}\n"
         f"DB pool overflow: {snapshot.get('pool_overflow', 'n/a')}\n"
         f"Scheduler worker: {scheduler}"
