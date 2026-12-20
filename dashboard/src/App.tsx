@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type DashboardUser = {
   user_id: string;
@@ -43,6 +43,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const selectionRequestId = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,18 +77,27 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => () => {
+    selectionRequestId.current += 1;
+  }, []);
+
   async function selectGuild(guildId: string) {
+    const requestId = ++selectionRequestId.current;
     setSelectedGuildId(guildId);
     setSelectedOverview(null);
     setOverviewLoading(true);
+    setAuditLoading(false);
+    setAuditCursor(null);
     setError("");
     try {
       const response = await fetch(`/api/v1/guilds/${encodeURIComponent(guildId)}`, {
         credentials: "same-origin"
       });
+      if (requestId !== selectionRequestId.current) return;
       if (response.status === 404) throw new Error("You no longer have management access to this server.");
       if (!response.ok) throw new Error("Server details are temporarily unavailable.");
       const overview = (await response.json()) as DashboardGuildOverview;
+      if (requestId !== selectionRequestId.current) return;
       setSelectedOverview(overview);
       setAuditEvents([]);
       setAuditCursor(null);
@@ -100,53 +110,66 @@ export default function App() {
             { credentials: "same-origin" }
           );
           if (!auditResponse.ok) throw new Error("Audit history is temporarily unavailable.");
+          if (requestId !== selectionRequestId.current) return;
           const auditPayload = (await auditResponse.json()) as {
             events?: DashboardAuditEvent[];
             next_cursor?: number | null;
           };
+          if (requestId !== selectionRequestId.current) return;
           setAuditEvents(Array.isArray(auditPayload.events) ? auditPayload.events : []);
           setAuditCursor(typeof auditPayload.next_cursor === "number" ? auditPayload.next_cursor : null);
         } catch (reason) {
-          setAuditError(reason instanceof Error ? reason.message : "Audit history is temporarily unavailable.");
+          if (requestId === selectionRequestId.current) {
+            setAuditError(reason instanceof Error ? reason.message : "Audit history is temporarily unavailable.");
+          }
         } finally {
-          setAuditLoading(false);
+          if (requestId === selectionRequestId.current) setAuditLoading(false);
         }
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
+      if (requestId === selectionRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
+      }
     } finally {
-      setOverviewLoading(false);
+      if (requestId === selectionRequestId.current) setOverviewLoading(false);
     }
   }
 
   async function loadMoreAuditEvents() {
     if (!selectedGuildId || auditCursor === null || auditLoading) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
     setAuditLoading(true);
     setAuditError("");
     try {
       const response = await fetch(
-        `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit?limit=10&before_id=${auditCursor}`,
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?limit=10&before_id=${auditCursor}`,
         { credentials: "same-origin" }
       );
       if (!response.ok) throw new Error("More audit history is temporarily unavailable.");
+      if (requestId !== selectionRequestId.current) return;
       const payload = (await response.json()) as {
         events?: DashboardAuditEvent[];
         next_cursor?: number | null;
       };
+      if (requestId !== selectionRequestId.current) return;
       setAuditEvents((current) => [
         ...current,
         ...(Array.isArray(payload.events) ? payload.events : [])
       ]);
       setAuditCursor(typeof payload.next_cursor === "number" ? payload.next_cursor : null);
     } catch (reason) {
-      setAuditError(reason instanceof Error ? reason.message : "More audit history is temporarily unavailable.");
+      if (requestId === selectionRequestId.current) {
+        setAuditError(reason instanceof Error ? reason.message : "More audit history is temporarily unavailable.");
+      }
     } finally {
-      setAuditLoading(false);
+      if (requestId === selectionRequestId.current) setAuditLoading(false);
     }
   }
 
   async function toggleCalypsaAvailability() {
     if (!selectedOverview) return;
+    const requestId = selectionRequestId.current;
     setSettingsBusy(true);
     setError("");
     try {
@@ -162,18 +185,22 @@ export default function App() {
       );
       if (!response.ok) throw new Error("The server setting could not be updated.");
       const result = (await response.json()) as { enabled: boolean };
+      if (requestId !== selectionRequestId.current) return;
       setSelectedOverview((current) => current ? {
         ...current,
         configuration: { ...current.configuration, configured: true, enabled: result.enabled }
       } : current);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
+      if (requestId === selectionRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
+      }
     } finally {
-      setSettingsBusy(false);
+      if (requestId === selectionRequestId.current) setSettingsBusy(false);
     }
   }
 
   async function logout() {
+    selectionRequestId.current += 1;
     setBusy(true);
     setError("");
     try {
