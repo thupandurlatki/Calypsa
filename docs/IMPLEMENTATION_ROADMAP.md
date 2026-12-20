@@ -242,3 +242,15 @@ Outcome semantics: success means the Discord command framework completed the inv
 - [x] Capture command names for both successful and failed prefix/slash invocations.
 - [x] Keep samples bounded and process-local; do not persist command arguments, message content, user IDs or guild IDs.
 - [x] Test grouping, ordering, rolling-window expiry, legacy sample compatibility and status rendering.
+
+
+## Phase 14 — Operational Observability (Part 15): Actionable health assessment
+
+- [x] Derive the shared status state from required-service health and conservative runtime warning thresholds.
+- [x] Flag severe gateway/database latency, event-loop scheduling delays, database pool overflow, and sustained command framework error rates.
+- [x] Require at least five command outcomes before an elevated error-rate warning can affect health state, avoiding misleading alerts from sparse samples.
+- [x] Keep health assessment read-only and compatible with older snapshots that omit newer telemetry.
+- [x] Surface concise warning reasons in the existing shared prefix/slash status output.
+- [x] Add tests for each degradation signal, healthy/legacy snapshots, sparse command errors, and unavailable optional metrics.
+
+Thresholds: gateway and database latency >1,000 ms; event-loop current/average lag >250 ms or 60-second peak >1,000 ms; any database pool overflow; command error rate >=20% after at least five observations. These are conservative status indicators, not paging alerts or automatic remediation.
