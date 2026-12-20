@@ -1133,3 +1133,72 @@ async def test_dashboard_automod_settings_require_automod_manage_and_audit_chang
         assert event.event_type == "dashboard_automod_settings_changed"
         assert event.actor_id == 123456789
         assert event.details["changes"]["enabled"] == {"from": False, "to": True}
+
+
+@pytest.mark.asyncio
+async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_access_check():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "workspace-access", "refresh_token": "workspace-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "workspace-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Workspace Guild", "owner": True, "permissions": "0"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        db.guild_settings[777] = SimpleNamespace(is_enabled=True)
+        db.security_settings[777] = SimpleNamespace(
+            raid_enabled=True, raid_join_threshold=9, raid_window_seconds=12,
+            anti_nuke_enabled=False, nuke_action_threshold=3, nuke_window_seconds=10,
+            honeypot_channel_id=123456789012345678, alert_channel_id=None,
+        )
+        db.automod_settings[777] = SimpleNamespace(
+            enabled=True, spam_threshold=6, spam_window_seconds=8,
+            mention_limit=5, emoji_limit=10, max_attachments=4,
+            block_links=True, block_invites=True,
+        )
+        db.audit_events = [SimpleNamespace(
+            id=99, guild_id=777, event_type="guild_updated", actor_id=123,
+            target_id=None, details={"token": "never-return-this"},
+            created_at=__import__("datetime").datetime(2026, 12, 20, tzinfo=__import__("datetime").timezone.utc),
+        )]
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            response = await client.get("/api/v1/guilds/777/workspace")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["guild"]["name"] == "Workspace Guild"
+        assert payload["configuration"] == {"configured": True, "enabled": True}
+        assert payload["can_manage_settings"] is True
+        assert payload["can_view_audit"] is True
+        assert payload["can_manage_automod"] is True
+        assert payload["security"]["honeypot_channel_id"] == "123456789012345678"
+        assert payload["automod"]["spam_threshold"] == 6
+        assert payload["audit"]["events"][0]["event_type"] == "guild_updated"
+        assert payload["audit"]["events"][0]["details"]["token"] == "[REDACTED]"
+        assert "never-return-this" not in response.text
+    assert len(databases) == 1
