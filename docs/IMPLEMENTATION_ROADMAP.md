@@ -1526,3 +1526,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Move invalid-filter focus from validation handlers into a React effect after the error state renders.
 - [x] Ensure the focused field already references the visible validation alert through aria-describedby.
 - [x] Preserve request-level error behavior and existing field-specific focus targets.
+
+
+## Phase 14 — Dashboard (Part 163): Verify audit validation focus handoff
+
+- [x] Verify actor, target and date validation alerts are mounted before focus moves to the invalid field.
+- [x] Verify each focused invalid field references the visible alert through `aria-describedby` and exposes `aria-invalid`.
+- [x] Verify request-level API errors do not steal keyboard focus from the filter action or redirect it to an unrelated field.
+- [x] Preserve the existing validation messages, request suppression and filter behavior.
