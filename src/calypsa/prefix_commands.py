@@ -23,6 +23,7 @@ from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 from calypsa.help_ui import HelpPaginator, prefix_help_pages
+from calypsa.health import collect_health_snapshot, health_summary
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +52,22 @@ class PrefixCommands(commands.Cog):
     @commands.command(name="ping")
     async def ping_prefix(self, ctx: commands.Context) -> None:
         await ctx.reply(f"Pong! Gateway latency: **{round(self.bot.latency * 1000)} ms**", mention_author=False)
+
+    @commands.command(name="status")
+    async def status_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False)
+                return
+        snapshot = await collect_health_snapshot(self.bot)
+        state, details = health_summary(snapshot)
+        embed = discord.Embed(
+            title=f"Calypsa Status · {state}",
+            description=details,
+            color=discord.Color.green() if state == "Operational" else discord.Color.orange(),
+        )
+        await ctx.reply(embed=embed, mention_author=False)
 
     @commands.command(name="warn")
     async def warn_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str) -> None:
