@@ -1,6 +1,7 @@
 """FastAPI health and Discord OAuth surface for the Calypsa dashboard."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -8,7 +9,7 @@ import logging
 import os
 import secrets
 from collections.abc import Mapping
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -26,9 +27,21 @@ STATE_COOKIE = "calypsa_oauth_state"
 SESSION_COOKIE = "calypsa_session"
 SESSION_MAX_AGE = 30 * 24 * 60 * 60
 STATE_MAX_AGE = 600
+SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
 DISCORD_USER_URL = "https://discord.com/api/users/@me"
+
+
+async def _dashboard_session_cleanup_loop(store: DashboardSessionStore) -> None:
+    while True:
+        await asyncio.sleep(SESSION_CLEANUP_INTERVAL_SECONDS)
+        try:
+            await store.prune(batch_size=500)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Dashboard session retention cleanup failed; it will retry next interval.")
 
 
 def create_app(
@@ -57,9 +70,24 @@ def create_app(
             session_store_factory(db.sessions, configured_secret)
             if db is not None and len(configured_secret) >= 32 else None
         )
+        cleanup_task = None
+        if app.state.dashboard_session_store is not None:
+            try:
+                await app.state.dashboard_session_store.prune(batch_size=500)
+            except Exception:
+                log.exception("Initial dashboard session retention cleanup failed; background cleanup will retry.")
+            cleanup_task = asyncio.create_task(
+                _dashboard_session_cleanup_loop(app.state.dashboard_session_store),
+                name="calypsa-dashboard-session-retention",
+            )
+        app.state.dashboard_session_cleanup_task = cleanup_task
         try:
             yield
         finally:
+            if cleanup_task is not None:
+                cleanup_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await cleanup_task
             if db is not None:
                 await db.dispose()
 
@@ -261,7 +289,7 @@ def create_app(
         if store is None:
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.")
         try:
-            data = await store.get(token)
+            data = await store.get_identity(token)
         except DashboardSessionError:
             log.exception("Dashboard session validation failed.")
             raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
