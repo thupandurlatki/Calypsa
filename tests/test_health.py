@@ -723,3 +723,20 @@ def test_health_summary_reports_durable_audit_outbox_backlog_and_failures():
     assert "durable audit outbox has pending work" in details
     assert "durable audit outbox has failed deliveries (2 total)" in details
     assert "4 pending / 1 processing / 2 failed" in details
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_reports_pruned_audit_history_count():
+    worker = SimpleNamespace(
+        total_deleted_delivered=2, total_deleted_failed=3, total_deleted_history=17,
+        last_run_at="2026-12-20T12:00:00+00:00", last_error_at=None,
+    )
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None, _audit_outbox_retention_worker=worker,
+        _audit_outbox_retention_task=SimpleNamespace(done=lambda: False),
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_retention_deleted_history"] == 17
+    _, details = health_summary(snapshot)
+    assert "17 history events" in details
