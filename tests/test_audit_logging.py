@@ -1937,7 +1937,7 @@ async def test_stale_reliability_alert_worker_cannot_finish_newer_claim():
             settings = await session.get(GuildAuditSettings, 913)
             assert settings is not None
             assert settings.reliability_alert_status == "sending"
-            assert settings.reliability_alert_claimed_at == newer_claim
+            assert settings.reliability_alert_claimed_at == newer_claim.replace(tzinfo=None)
             assert settings.reliability_alert_sent_at is None
             assert settings.reliability_alert_fingerprint == "terminal_failures"
     finally:
