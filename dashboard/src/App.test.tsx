@@ -552,10 +552,13 @@ describe("Calypsa dashboard", () => {
     const auditPanel = await screen.findByRole("region", { name: "Audit history" });
     await waitFor(() => expect(auditPanel).toHaveAttribute("aria-busy", "false"));
 
+    const eventTypeFilter = screen.getByLabelText("Filter by event type");
     fireEvent.click(screen.getByRole("button", { name: "Refresh audit history" }));
     expect(auditPanel).toHaveAttribute("aria-busy", "true");
+    expect(eventTypeFilter).toBeDisabled();
     resolveRefresh(jsonResponse({ events: [], next_cursor: null }));
     await waitFor(() => expect(auditPanel).toHaveAttribute("aria-busy", "false"));
+    expect(eventTypeFilter).toBeEnabled();
   });
 
   it("refreshes the first audit page while preserving active filters", async () => {

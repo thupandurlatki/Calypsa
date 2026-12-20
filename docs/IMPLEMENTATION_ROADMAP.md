@@ -1467,3 +1467,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify failed filter requests do not replace the last successfully applied pagination query.
 - [x] Keep the draft values and currently displayed history intact after a server-side filter failure.
 - [x] Add regression coverage proving subsequent pagination continues with the previous applied filter set.
+
+
+## Phase 14 — Dashboard (Part 155): Lock audit filter drafts during requests
+
+- [x] Disable all five audit filter inputs while an audit request is in flight.
+- [x] Prevent draft edits from being overwritten by a successful clear request or diverging during an active submission.
+- [x] Add regression coverage for disabling and re-enabling filters around a refresh.
