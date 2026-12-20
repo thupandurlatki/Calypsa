@@ -122,6 +122,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "active_threads": threading.active_count(),
         "active_asyncio_tasks": active_asyncio_task_count(),
         "event_loop_lag_ms": getattr(bot, "event_loop_lag_ms", "n/a"),
+        "gateway_disconnects": getattr(bot, "gateway_disconnects", 0),
+        "gateway_resumes": getattr(bot, "gateway_resumes", 0),
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
