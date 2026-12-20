@@ -213,6 +213,33 @@ describe("Calypsa dashboard", () => {
     });
   });
 
+  it("filters managed servers locally and announces when no servers match", async () => {
+    const secondGuild = { ...guild, id: "20", name: "Second Server" };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild, secondGuild] }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    const search = await screen.findByRole("searchbox", { name: "Search managed servers" });
+    expect(screen.getByRole("button", { name: /managed server/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /second server/i })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "SECOND" } });
+    expect(screen.queryByRole("button", { name: /managed server/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /second server/i })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "not present" } });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "No managed servers match “not present”. Clear the search to see all servers."
+    );
+
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getByRole("button", { name: /managed server/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /second server/i })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("shows an empty state when the user has no manageable servers", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))

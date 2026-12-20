@@ -1598,3 +1598,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Expose security, RBAC and AutoMod saves as busy states on their corresponding regions.
 - [x] Add regression coverage proving the security region enters and exits its busy state around an in-flight save.
 - [x] Keep the audit region's independent loading state, permission-gated rendering and existing save controls intact.
+
+ 
+## Phase 14 — Dashboard (Part 172): Search managed servers
+
+- [x] Add a case-insensitive, whitespace-tolerant local search across manageable server names.
+- [x] Announce the number of matching servers and provide a status message when no server matches.
+- [x] Keep filtering client-side so search does not issue additional API requests or alter selected-server permissions.
+- [x] Add regression coverage for matching, no-results and clearing the search.

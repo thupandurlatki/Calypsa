@@ -86,6 +86,7 @@ function getAuditTimestamp(value: string | null): { label: string; dateTime?: st
 export default function App() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
+  const [guildSearch, setGuildSearch] = useState("");
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
   const [securityDraft, setSecurityDraft] = useState<DashboardSecuritySettings | null>(null);
@@ -699,6 +700,9 @@ export default function App() {
     ? `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit/export?${auditExportParams.toString()}`
     : "#";
 
+  const normalizedGuildSearch = guildSearch.trim().toLocaleLowerCase();
+  const filteredGuilds = guilds.filter((guild) => guild.name.toLocaleLowerCase().includes(normalizedGuildSearch));
+
   return (
     <main className="shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -741,8 +745,23 @@ export default function App() {
                   <span className="guild-count">{guilds.length} AVAILABLE</span>
                 </div>
                 {guilds.length ? (
-                  <div className="guild-grid">
-                    {guilds.map((guild) => (
+                  <>
+                    <div className="guild-tools">
+                      <label className="guild-search">
+                        <span className="sr-only">Search managed servers</span>
+                        <input
+                          type="search"
+                          aria-label="Search managed servers"
+                          placeholder="Search servers…"
+                          value={guildSearch}
+                          onChange={(event) => setGuildSearch(event.target.value)}
+                        />
+                      </label>
+                      <span className="guild-count" aria-live="polite">{filteredGuilds.length} MATCHING</span>
+                    </div>
+                    {filteredGuilds.length ? (
+                      <div className="guild-grid">
+                        {filteredGuilds.map((guild) => (
                       <button
                         className="guild-card"
                         key={guild.id}
@@ -757,8 +776,14 @@ export default function App() {
                         </span>
                         <span className="guild-arrow" aria-hidden="true">↗</span>
                       </button>
-                    ))}
-                  </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="empty-state" role="status">
+                        No managed servers match “{guildSearch.trim()}”. Clear the search to see all servers.
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <p className="empty-state" role="status">No servers with Manage Server or Administrator access were found.</p>
                 )}

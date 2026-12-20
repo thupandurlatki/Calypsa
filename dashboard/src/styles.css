@@ -510,3 +510,40 @@ footer {
 }
 .skip-link:focus-visible { transform: translateY(0); }
 #main-content:focus { outline: none; }
+
+
+.guild-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.guild-search { display: block; width: min(100%, 340px); }
+.guild-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  color: #f4f5fb;
+  background: #171a29;
+  font: inherit;
+  font-size: 12px;
+}
+.guild-search input::placeholder { color: #777f96; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 600px) {
+  .guild-tools { align-items: stretch; flex-direction: column; }
+  .guild-search { width: 100%; }
+}
