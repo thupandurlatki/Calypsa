@@ -98,6 +98,26 @@ def command_latency_metrics(bot: Any) -> tuple[int, float | str, float | str]:
         return 0, "n/a", "n/a"
     return len(recent), round(sum(recent) / len(recent), 2), round(max(recent), 2)
 
+def record_command_outcome(bot: Any, succeeded: bool) -> None:
+    """Record a framework-level command outcome in a bounded rolling sample."""
+    samples = getattr(bot, "command_outcome_samples", None)
+    if samples is None:
+        samples = deque(maxlen=500)
+        bot.command_outcome_samples = samples
+    samples.append((time.monotonic(), bool(succeeded)))
+
+
+def command_outcome_metrics(bot: Any) -> tuple[int, int, int, float | str]:
+    """Return rolling 60-second totals for completed, successful and failed commands."""
+    now = time.monotonic()
+    samples = getattr(bot, "command_outcome_samples", ())
+    recent = [success for timestamp, success in samples if now - timestamp <= 60.0]
+    if not recent:
+        return 0, 0, 0, "n/a"
+    successes = sum(recent)
+    failures = len(recent) - successes
+    return len(recent), successes, failures, round(successes / len(recent) * 100, 2)
+
 
 async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     """Collect bounded, non-sensitive runtime diagnostics without exposing exceptions."""
@@ -107,6 +127,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     guild_count = len(getattr(bot, "guilds", ()))
 
     command_count, command_avg_ms, command_max_ms = command_latency_metrics(bot)
+    outcome_count, command_successes, command_errors, command_success_rate = command_outcome_metrics(bot)
 
     database = getattr(bot, "database", None)
     database_latency_ms: int | str = "n/a"
@@ -150,6 +171,10 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "command_count_60s": command_count,
         "command_avg_ms_60s": command_avg_ms,
         "command_max_ms_60s": command_max_ms,
+        "command_outcome_count_60s": outcome_count,
+        "command_success_60s": command_successes,
+        "command_error_60s": command_errors,
+        "command_success_rate_60s": command_success_rate,
         "process_memory_mb": process_memory_rss_mb(),
         "process_cpu_seconds": process_cpu_time_seconds(),
         "open_file_descriptors": process_open_fd_count(),
@@ -195,6 +220,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
     details = (
         f"Gateway latency: {snapshot['latency_ms']} ms\n"
         f"Commands (60s): {snapshot.get('command_count_60s', 0)} · avg/max {snapshot.get('command_avg_ms_60s', 'n/a')} / {snapshot.get('command_max_ms_60s', 'n/a')} ms\n"
+        f"Command outcomes (60s): {snapshot.get('command_success_60s', 0)} success · {snapshot.get('command_error_60s', 0)} errors · {snapshot.get('command_success_rate_60s', 'n/a')}% success\n"
         f"Process memory: {snapshot.get('process_memory_mb', 'n/a')} MiB\n"
         f"Process CPU time: {snapshot.get('process_cpu_seconds', 'n/a')} s\n"
         f"Open file descriptors: {snapshot.get('open_file_descriptors', 'n/a')}\n"
