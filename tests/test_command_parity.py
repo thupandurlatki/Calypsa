@@ -15,6 +15,8 @@ from calypsa.command_parity import (
     ticket_group,
     warnings_group,
     schedule_group,
+    role_group,
+    role_permission_choices,
     case_note_command,
     case_notes_command,
 )
@@ -86,3 +88,32 @@ def test_scheduler_group_is_registered_in_slash_command_tree():
         "create", "list", "cancel", "health", "inspect", "resolve", "retry",
         "requests", "approve", "reject",
     }
+
+def test_role_permission_slash_command_has_permission_autocomplete_and_boolean_toggle():
+    command = next(item for item in role_group.commands if item.name == "permission")
+    assert command.parameters[0].name == "role_id"
+    assert command.parameters[1].name == "permission"
+    assert command.parameters[2].name == "enabled"
+    assert command.parameters[2].type is discord.AppCommandOptionType.boolean
+    assert command._params["permission"].autocomplete is True
+
+
+def test_role_permission_autocomplete_filters_known_permissions_and_caps_at_25():
+    all_choices = role_permission_choices("")
+    assert all(choice.value for choice in all_choices)
+    assert len(all_choices) <= 25
+    filtered = role_permission_choices("moderation.")
+    assert filtered
+    assert all(choice.value.startswith("moderation.") for choice in filtered)
+    assert role_permission_choices("not-a-permission") == []
+
+
+def test_role_permission_group_is_registered_in_slash_command_tree():
+    from calypsa.command_parity import register_parity_commands
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_parity_commands(tree)
+    role = next(command for command in tree.get_commands() if command.name == "role")
+    assert _names(role) == {"permission"}
+
