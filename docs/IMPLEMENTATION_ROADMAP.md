@@ -648,3 +648,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify a guild with no notification history receives a complete zeroed statistics snapshot.
 - [x] Verify another guild's failed outbox row and attempt history do not create false totals, failure rates, or alerts.
 - [x] Preserve bounded deterministic failure-category ordering, threshold behavior, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 53: Reliability queue-age aggregation regression coverage
+
+- [x] Verify pending and processing age diagnostics use the oldest matching queue records.
+- [x] Verify future-dated queue timestamps are clamped to zero rather than producing negative ages.
+- [x] Preserve guild isolation, configured alert thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.

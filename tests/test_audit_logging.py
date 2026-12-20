@@ -1499,3 +1499,50 @@ async def test_notification_statistics_returns_zeroed_snapshot_for_empty_guild()
         }
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_notification_statistics_reports_oldest_queue_ages_without_negative_values():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(timezone.utc)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                for guild_id, pending_ages, processing_ages in (
+                    (895, (75, 20), (135, 30)),
+                    (896, (-30,), (-45,)),
+                ):
+                    for index, age in enumerate(pending_ages):
+                        entry = AuditLogEntry(guild_id=guild_id, event_type=f"pending_{index}", details={})
+                        session.add(entry)
+                        await session.flush()
+                        session.add(AuditNotificationOutbox(
+                            audit_log_entry_id=entry.id, guild_id=guild_id, channel_id=456,
+                            payload={}, status="pending", created_at=now - timedelta(seconds=age),
+                        ))
+                    for index, age in enumerate(processing_ages):
+                        entry = AuditLogEntry(guild_id=guild_id, event_type=f"processing_{index}", details={})
+                        session.add(entry)
+                        await session.flush()
+                        session.add(AuditNotificationOutbox(
+                            audit_log_entry_id=entry.id, guild_id=guild_id, channel_id=456,
+                            payload={}, status="processing", claimed_at=now - timedelta(seconds=age),
+                        ))
+        async with sessions() as session:
+            older = await AuditLogService(session).notification_statistics(895)
+            future = await AuditLogService(session).notification_statistics(896)
+
+        assert older["pending_age_seconds"] >= 75
+        assert older["processing_age_seconds"] >= 135
+        assert future["pending_age_seconds"] == 0
+        assert future["processing_age_seconds"] == 0
+    finally:
+        await engine.dispose()
