@@ -1854,3 +1854,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the dashboard export link becomes non-focusable and non-activatable for malformed target IDs.
 - [x] Preserve server-side permission enforcement as the authoritative control for direct export requests.
 - [ ] Verify full CI matrix and Railway worker deployment.
+
+
+## Phase 14 — Dashboard (Part 198 follow-up): Correct the test fixture's guild identifier
+
+- [x] Align the expected export URL with the managed-guild fixture's actual Discord ID.
+- [x] Keep the filter-order assertion intact; production export URL construction was correct.
+- [ ] Re-run dashboard tests and full CI matrix.

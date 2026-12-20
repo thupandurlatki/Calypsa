@@ -1454,7 +1454,7 @@ it("loads, filters and paginates moderation case history", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
   fireEvent.change(await screen.findByLabelText("Filter moderation cases by action"), { target: { value: "ban" } });
   fireEvent.change(screen.getByLabelText("Filter moderation cases by target ID"), { target: { value: "123456789" } });
-  expect(screen.getByRole("link", { name: "Export cases CSV" })).toHaveAttribute("href", "/api/v1/guilds/777/moderation/cases/export?target_id=123456789&action=ban");
+  expect(screen.getByRole("link", { name: "Export cases CSV" })).toHaveAttribute("href", "/api/v1/guilds/10/moderation/cases/export?target_id=123456789&action=ban");
   fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
   expect(await screen.findByText(/#12 · BAN · completed/i)).toBeInTheDocument();
   expect(screen.getByText(/Duration: Not timed · Expires: No expiry/i)).toBeInTheDocument();
