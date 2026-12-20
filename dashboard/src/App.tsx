@@ -416,6 +416,34 @@ export default function App() {
     }
   }
 
+  async function applyAuditFilters() {
+    if (!selectedGuildId || !selectedOverview?.can_view_audit) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    const query = new URLSearchParams({ limit: "10" });
+    if (auditEventType.trim()) query.set("event_type", auditEventType.trim());
+    if (auditActorId.trim()) query.set("actor_id", auditActorId.trim());
+    setAuditLoading(true);
+    setAuditError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?${query.toString()}`,
+        { credentials: "same-origin" }
+      );
+      if (!response.ok) throw new Error("Audit filters could not be applied.");
+      const payload = (await response.json()) as { events: DashboardAuditEvent[]; next_cursor: number | null };
+      if (requestId !== selectionRequestId.current) return;
+      setAuditEvents(payload.events);
+      setAuditCursor(payload.next_cursor);
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setAuditError(reason instanceof Error ? reason.message : "Audit filters could not be applied.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setAuditLoading(false);
+    }
+  }
+
   async function loadMoreAuditEvents() {
     if (!selectedGuildId || auditCursor === null || auditLoading) return;
     const requestId = selectionRequestId.current;
@@ -867,9 +895,25 @@ export default function App() {
                     </div>
                     {!selectedOverview.can_view_audit ? (
                       <p className="owner-note">Audit history requires the logs.view permission in Calypsa.</p>
-                    ) : auditLoading ? (
-                      <p className="muted" role="status">Loading audit history…</p>
-                    ) : auditError ? (
+                    ) : (
+                      <>
+                        <div className="audit-filters">
+                          <label>
+                            <span>Event type</span>
+                            <input aria-label="Filter by event type" value={auditEventType}
+                              onChange={(event) => setAuditEventType(event.target.value)} />
+                          </label>
+                          <label>
+                            <span>Actor ID</span>
+                            <input aria-label="Filter by actor ID" inputMode="numeric" value={auditActorId}
+                              onChange={(event) => setAuditActorId(event.target.value)} />
+                          </label>
+                          <button className="secondary-button" disabled={auditLoading}
+                            onClick={() => void applyAuditFilters()}>Apply filters</button>
+                        </div>
+                        {auditLoading ? (
+                          <p className="muted" role="status">Loading audit history…</p>
+                        ) : auditError ? (
                       <p className="error" role="alert">{auditError}</p>
                     ) : auditEvents.length ? (
                       <ul className="audit-list">
@@ -883,8 +927,10 @@ export default function App() {
                           </li>
                         ))}
                       </ul>
-                    ) : (
-                      <p className="empty-state">No audit events are available for this server.</p>
+                        ) : (
+                          <p className="empty-state">No audit events are available for this server.</p>
+                        )}
+                      </>
                     )}
                     {auditCursor !== null && (
                       <button
