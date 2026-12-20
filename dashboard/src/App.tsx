@@ -92,6 +92,25 @@ function getAuditTimestamp(value: string | null): { label: string; dateTime?: st
   return { label: date.toLocaleString(), dateTime: date.toISOString() };
 }
 
+function formatModerationDuration(seconds: number | null): string {
+  if (seconds === null) return "Not timed";
+  if (!Number.isFinite(seconds) || seconds < 0) return "Unknown";
+  if (seconds < 60) return `${Math.floor(seconds)}s`;
+  const units: Array<[number, string]> = [[86400, "d"], [3600, "h"], [60, "m"]];
+  let remaining = Math.floor(seconds);
+  const parts: string[] = [];
+  for (const [size, label] of units) {
+    const count = Math.floor(remaining / size);
+    if (count > 0) {
+      parts.push(`${count}${label}`);
+      remaining %= size;
+    }
+    if (parts.length === 2) break;
+  }
+  if (!parts.length && remaining > 0) parts.push(`${remaining}s`);
+  return parts.join(" ");
+}
+
 function GuildAvatar({ guild }: { guild: DashboardGuild }) {
   const [imageFailed, setImageFailed] = useState(false);
   if (!guild.icon || imageFailed) {
@@ -1342,7 +1361,7 @@ export default function App() {
                         <label><span>Target ID</span><input aria-label="Filter moderation cases by target ID" inputMode="numeric" value={moderationTargetFilter} onChange={event => setModerationTargetFilter(event.target.value)} /></label>
                         <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button><button type="button" className="secondary-button" disabled={moderationLoading} onClick={() => void clearModerationFilters()}>Clear case filters</button>
                       </form>
-                      <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><p>{item.reason}</p></div><time>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
+                      <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {getAuditTimestamp(item.expires_at).label === "Unknown time" ? "No expiry" : getAuditTimestamp(item.expires_at).label}</span><p>{item.reason}</p></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
                       {moderationError && <p className="error" role="alert">{moderationError}</p>}
                       {!moderationCases.length && <p className="empty-state" role="status">No moderation cases loaded yet.</p>}
                       <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(false)}>Load / refresh cases</button>

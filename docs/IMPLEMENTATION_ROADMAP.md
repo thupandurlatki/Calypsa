@@ -1730,7 +1730,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Serialize Discord snowflakes as strings and bound untrusted reason text.
 - [x] Reject unsupported filter values and preserve cross-guild isolation.
 - [x] Document the endpoint and extend fake-database query coverage for moderation cases.
-- [ ] Integrate the case history into the dashboard UI in the next part.
+- [x] Integrate the case history into the dashboard UI in Part 188.
 
 
 ## Phase 14 — Dashboard (Part 188): Moderation case history UI
@@ -1749,4 +1749,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Clear moderation case records, pagination, errors and filter drafts immediately when switching workspaces.
 - [x] Preserve request-generation checks so late responses cannot repopulate another server's case history.
 - [x] Add regression coverage for clearing filters and verifying the unfiltered request.
-- [ ] Verify dashboard tests and production worker deployment in CI/Railway.
+- [x] Verify dashboard tests and production worker deployment in CI/Railway.
+
+
+## Phase 14 — Dashboard (Part 190): Show moderation case timing metadata
+
+- [x] Present the recorded duration and expiry alongside each moderation case.
+- [x] Format finite durations compactly and distinguish untimed cases from expired/invalid metadata.
+- [x] Add semantic datetime metadata to case creation timestamps for assistive technology and browser tooling.
+- [x] Add regression coverage for untimed and non-expiring cases.
+- [ ] Verify dashboard tests, container builds and worker deployment in CI/Railway.

@@ -1406,6 +1406,7 @@ it("loads, filters and paginates moderation case history", async () => {
   fireEvent.change(await screen.findByLabelText("Filter moderation cases by action"), { target: { value: "ban" } });
   fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
   expect(await screen.findByText(/#12 · BAN · completed/i)).toBeInTheDocument();
+  expect(screen.getByText(/Duration: Not timed · Expires: No expiry/i)).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/moderation/cases") && new URL(String(call[0]), "http://localhost").searchParams.get("action") === "ban")).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Load more cases" }));
   expect(await screen.findByText(/#11 · BAN · completed/i)).toBeInTheDocument();
