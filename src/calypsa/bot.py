@@ -26,7 +26,7 @@ from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
 from calypsa.scheduled_worker import ScheduledJobWorker
-from calypsa.health import collect_health_snapshot, health_summary, monitor_event_loop_lag, record_command_latency, record_command_outcome
+from calypsa.health import HealthAlertTracker, collect_health_snapshot, health_summary, monitor_event_loop_lag, record_command_latency, record_command_outcome
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +59,8 @@ class CalypsaBot(commands.Bot):
         self.event_loop_lag_avg_ms: float | str = "n/a"
         self.event_loop_lag_max_ms: int | str = "n/a"
         self._event_loop_lag_task: asyncio.Task | None = None
+        self._health_alert_task: asyncio.Task | None = None
+        self._health_alert_tracker = HealthAlertTracker(cooldown_seconds=900)
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -151,6 +153,12 @@ class CalypsaBot(commands.Bot):
                 monitor_event_loop_lag(self),
                 name="calypsa-event-loop-lag-monitor",
             )
+        if self.settings.health_alert_owner_id is not None and (
+            self._health_alert_task is None or self._health_alert_task.done()
+        ):
+            self._health_alert_task = asyncio.create_task(
+                self._health_alert_loop(), name="calypsa-health-alerts"
+            )
         if self._role_expiry_task is None or self._role_expiry_task.done():
             self._role_expiry_task = asyncio.create_task(self._temporary_role_expiry_loop())
         if self._community_worker_task is None or self._community_worker_task.done():
@@ -173,6 +181,37 @@ class CalypsaBot(commands.Bot):
                     log.exception("Could not initialize built-in Calypsa roles for guild %s.", guild.id)
 
 
+
+    async def _health_alert_loop(self) -> None:
+        """Send opt-in owner DMs only when health changes state."""
+        owner_id = self.settings.health_alert_owner_id
+        if owner_id is None:
+            return
+        while not self.is_closed():
+            await asyncio.sleep(60)
+            try:
+                snapshot = await collect_health_snapshot(self)
+                state, details = health_summary(snapshot)
+                if not self._health_alert_tracker.should_notify(state):
+                    continue
+                owner = self.get_user(owner_id) or await self.fetch_user(owner_id)
+                if state == "Degraded":
+                    message = "⚠️ **Calypsa health: Degraded**\\n" + details
+                else:
+                    message = "✅ **Calypsa health: Recovered**\\nAll monitored services are operational."
+                await owner.send(
+                    message[:1900],
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                self._health_alert_tracker.mark_notified(state)
+            except asyncio.CancelledError:
+                raise
+            except (discord.Forbidden, discord.NotFound):
+                log.warning("Health alert DM could not be delivered to the configured owner.")
+            except discord.HTTPException:
+                log.warning("Discord rejected a health alert DM; it will be retried on a later health transition.")
+            except Exception:
+                log.exception("Health alert monitoring failed.")
 
     async def _audit_event(
         self, guild: discord.Guild | None, event_type: str, **kwargs: object
@@ -741,6 +780,10 @@ class CalypsaBot(commands.Bot):
         log.info("Closing Calypsa services.")
         if self._scheduled_worker is not None:
             self._scheduled_worker.stop()
+        if self._health_alert_task is not None:
+            self._health_alert_task.cancel()
+            await asyncio.gather(self._health_alert_task, return_exceptions=True)
+            self._health_alert_task = None
         if self._event_loop_lag_task is not None:
             self._event_loop_lag_task.cancel()
             await asyncio.gather(self._event_loop_lag_task, return_exceptions=True)
