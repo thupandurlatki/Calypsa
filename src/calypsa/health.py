@@ -193,6 +193,10 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_queue_delivered = max(0, int(getattr(audit_dispatcher, "delivered", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_failed = max(0, int(getattr(audit_dispatcher, "failed", 0))) if audit_dispatcher is not None else "n/a"
     audit_queue_dropped = max(0, int(getattr(audit_dispatcher, "dropped", 0))) if audit_dispatcher is not None else "n/a"
+    audit_queue_oldest_age = max(0, int(getattr(audit_dispatcher, "oldest_pending_age_seconds", 0))) if audit_dispatcher is not None else "n/a"
+    audit_worker_task = getattr(bot, "_audit_notification_task", None)
+    audit_worker_state = ("running" if audit_worker_task is not None and not audit_worker_task.done()
+                          else "stopped" if audit_worker_task is not None else "starting")
 
     worker_task = getattr(bot, "_scheduled_worker_task", None)
     if database is None:
@@ -235,6 +239,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_queue_delivered": audit_queue_delivered,
         "audit_queue_failed": audit_queue_failed,
         "audit_queue_dropped": audit_queue_dropped,
+        "audit_queue_oldest_age_seconds": audit_queue_oldest_age,
+        "audit_worker": audit_worker_state,
     }
 
 
@@ -299,6 +305,12 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
         warnings.append(f"audit notification queue is nearing capacity ({audit_pending:.0f}/500 pending)")
     if audit_dropped is not None and audit_dropped > 0:
         warnings.append(f"audit notifications have been dropped ({audit_dropped:.0f} total)")
+    audit_age = number("audit_queue_oldest_age_seconds")
+    audit_worker = str(snapshot.get("audit_worker", "unknown"))
+    if audit_worker == "stopped":
+        warnings.append("audit notification worker is stopped")
+    if audit_pending is not None and audit_pending > 0 and audit_age is not None and audit_age >= 60:
+        warnings.append(f"oldest audit notification has been pending for {audit_age:.0f}s")
 
     count = number("command_outcome_count_60s")
     errors = number("command_error_60s")
@@ -340,7 +352,9 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Audit notifications: {snapshot.get('audit_queue_pending', 'n/a')} pending · "
         f"{snapshot.get('audit_queue_delivered', 'n/a')} delivered · "
         f"{snapshot.get('audit_queue_failed', 'n/a')} failed · "
-        f"{snapshot.get('audit_queue_dropped', 'n/a')} dropped"
+        f"{snapshot.get('audit_queue_dropped', 'n/a')} dropped · "
+        f"oldest {snapshot.get('audit_queue_oldest_age_seconds', 'n/a')}s · "
+        f"worker {snapshot.get('audit_worker', 'n/a')}"
     )
     return state, details
 
