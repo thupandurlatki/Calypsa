@@ -548,3 +548,16 @@ existing per-channel lock state remains the source of truth for restoration.
 
 ### Full-server lockdown restoration
 Use `;lockdown disable` and `;lockdown slow disable` to restore the original saved `@everyone` permission overwrites for every channel locked by Calypsa. The equivalent slash command is `/unlock-all`. Failed or deleted-channel restorations are reported, and saved state is retained whenever restoration fails.
+
+
+### Phase 14 — Operational Observability (Part 12): command execution latency
+
+The staff-only `<prefix>status` and `/status` snapshot now includes a rolling
+60-second count, average duration, and maximum duration for completed prefix
+and slash commands. Measurements include command callback execution and
+completion handling, are kept in a bounded process-local buffer, and reset on
+restart. Failed commands are measured as well. No command arguments, message
+content, interaction payloads, user identifiers, or guild identifiers are
+stored in the metrics. The telemetry is read-only and uses the existing
+`logs.view` permission and shared health snapshot; no migration or dependency
+is required.
