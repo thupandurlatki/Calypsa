@@ -25,7 +25,7 @@ from starlette.responses import RedirectResponse
 from calypsa.config import _database_url
 from calypsa.database import Database
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
-from calypsa.models import AuditLogEntry, GuildSecuritySettings, GuildSettings
+from calypsa.models import AuditLogEntry, GuildAutoModSettings, GuildSecuritySettings, GuildSettings
 from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
@@ -42,6 +42,19 @@ DISCORD_GUILDS_URL = "https://discord.com/api/users/@me/guilds"
 
 class GuildSettingsUpdate(BaseModel):
     enabled: StrictBool
+
+
+class AutoModSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: StrictBool
+    spam_threshold: StrictInt = Field(ge=2, le=20)
+    spam_window_seconds: StrictInt = Field(ge=1, le=60)
+    mention_limit: StrictInt = Field(ge=1, le=50)
+    emoji_limit: StrictInt = Field(ge=1, le=50)
+    max_attachments: StrictInt = Field(ge=0, le=20)
+    block_links: StrictBool
+    block_invites: StrictBool
 
 
 class SecuritySettingsUpdate(BaseModel):
@@ -505,6 +518,10 @@ def create_app(
                     session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
                     "logs.view",
                 )
+                can_manage_automod = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "automod.manage",
+                )
         except SQLAlchemyError:
             log.exception("Dashboard guild configuration lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.") from None
@@ -516,7 +533,93 @@ def create_app(
             },
             "can_manage_settings": can_manage_settings,
             "can_view_audit": can_view_audit,
+            "can_manage_automod": can_manage_automod,
         }
+
+    @app.get("/api/v1/guilds/{guild_id}/automod", tags=["dashboard"])
+    async def get_guild_automod_settings(guild_id: int, request: Request) -> dict[str, object]:
+        overview = await guild_overview(guild_id, request)
+        if overview.get("can_manage_automod") is not True:
+            raise HTTPException(status_code=403, detail="Missing the automod.manage permission in Calypsa.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        try:
+            async with db.session() as session:
+                settings = await session.get(GuildAutoModSettings, guild_id)
+                values = {
+                    "enabled": bool(settings.enabled) if settings is not None else False,
+                    "spam_threshold": int(settings.spam_threshold) if settings is not None else 5,
+                    "spam_window_seconds": int(settings.spam_window_seconds) if settings is not None else 8,
+                    "mention_limit": int(settings.mention_limit) if settings is not None else 5,
+                    "emoji_limit": int(settings.emoji_limit) if settings is not None else 10,
+                    "max_attachments": int(settings.max_attachments) if settings is not None else 5,
+                    "block_links": bool(settings.block_links) if settings is not None else False,
+                    "block_invites": bool(settings.block_invites) if settings is not None else True,
+                }
+        except SQLAlchemyError:
+            log.exception("Dashboard AutoMod settings lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard AutoMod settings are unavailable.") from None
+        return {"guild_id": str(guild_id), "settings": values}
+
+    @app.patch("/api/v1/guilds/{guild_id}/automod", tags=["dashboard"])
+    async def update_guild_automod_settings(
+        guild_id: int, payload: AutoModSettingsUpdate, request: Request,
+    ) -> dict[str, object]:
+        overview = await guild_overview(guild_id, request)
+        if overview.get("can_manage_automod") is not True:
+            raise HTTPException(status_code=403, detail="Missing the automod.manage permission in Calypsa.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard AutoMod identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        values = payload.model_dump()
+        try:
+            async with db.session() as session:
+                settings = await session.get(GuildAutoModSettings, guild_id)
+                defaults = {
+                    "enabled": False, "spam_threshold": 5, "spam_window_seconds": 8,
+                    "mention_limit": 5, "emoji_limit": 10, "max_attachments": 5,
+                    "block_links": False, "block_invites": True,
+                }
+                previous = {
+                    key: getattr(settings, key) if settings is not None else default
+                    for key, default in defaults.items()
+                }
+                changes = {
+                    key: {"from": previous[key], "to": value}
+                    for key, value in values.items()
+                    if previous[key] != value
+                }
+                if changes:
+                    if settings is None:
+                        settings = GuildAutoModSettings(guild_id=guild_id, **values, updated_by=int(identity.user_id))
+                        session.add(settings)
+                    else:
+                        for key, value in values.items():
+                            setattr(settings, key, value)
+                        settings.updated_by = int(identity.user_id)
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id,
+                        event_type="dashboard_automod_settings_changed",
+                        actor_id=int(identity.user_id),
+                        details={"changes": changes},
+                    ))
+                    await session.commit()
+        except SQLAlchemyError:
+            log.exception("Dashboard AutoMod settings update failed.")
+            raise HTTPException(status_code=503, detail="Dashboard AutoMod settings could not be saved.") from None
+        return {"guild_id": str(guild_id), "settings": values, "changed": bool(changes)}
 
     @app.get("/api/v1/guilds/{guild_id}/security", tags=["dashboard"])
     async def get_guild_security_settings(guild_id: int, request: Request) -> dict[str, object]:
