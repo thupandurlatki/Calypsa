@@ -1,6 +1,7 @@
 """Read-only operational health snapshots for Calypsa."""
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,22 @@ def process_memory_rss_mb(status_path: str = "/proc/self/status") -> int | str:
     except (OSError, ValueError, IndexError):
         return "n/a"
     return "n/a"
+
+
+def process_cpu_time_seconds(stat_path: str = "/proc/self/stat") -> float | str:
+    """Return cumulative user+system CPU time for this process when procfs is available."""
+    try:
+        stat = Path(stat_path).read_text(encoding="utf-8")
+        # The command name is parenthesized and may itself contain spaces or parentheses.
+        fields = stat[stat.rfind(")") + 2 :].split()
+        ticks_per_second = int(os.sysconf("SC_CLK_TCK"))
+        if len(fields) <= 12 or ticks_per_second <= 0:
+            return "n/a"
+        user_ticks = int(fields[11])
+        system_ticks = int(fields[12])
+        return round((user_ticks + system_ticks) / ticks_per_second, 2)
+    except (OSError, ValueError, TypeError, IndexError, AttributeError):
+        return "n/a"
 
 
 async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
@@ -67,6 +84,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     return {
         "latency_ms": latency_ms,
         "process_memory_mb": process_memory_rss_mb(),
+        "process_cpu_seconds": process_cpu_time_seconds(),
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
@@ -102,6 +120,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
     details = (
         f"Gateway latency: {snapshot['latency_ms']} ms\n"
         f"Process memory: {snapshot.get('process_memory_mb', 'n/a')} MiB\n"
+        f"Process CPU time: {snapshot.get('process_cpu_seconds', 'n/a')} s\n"
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
