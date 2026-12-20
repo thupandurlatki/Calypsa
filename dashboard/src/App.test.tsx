@@ -276,8 +276,10 @@ describe("Calypsa dashboard", () => {
         security: null, automod: null, audit: null, roles: [], permission_catalog: ["community.suggest", "moderation.warn"]
       })))
       .mockResolvedValueOnce(jsonResponse({ id: 51, name: "Helper", priority: 10, is_system: false }, 201))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(jsonResponse({ guild_id: "10", role_id: 51, permission: "community.suggest", enabled: true }))
       .mockResolvedValueOnce(jsonResponse({ guild_id: "10", role_id: 51, permission: "community.suggest", enabled: false }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
@@ -287,10 +289,17 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create role" }));
     expect(await screen.findByText("Helper")).toBeInTheDocument();
 
+    fireEvent.change(screen.getByLabelText("Discord member ID to add to Helper"), { target: { value: "456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Assign Helper to member" }));
+    expect(await screen.findByText("456")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/rbac/roles/51/members/456", {
+      method: "POST", credentials: "same-origin"
+    });
+
     fireEvent.change(screen.getByLabelText("Permission to add to Helper"), { target: { value: "community.suggest" } });
     fireEvent.click(screen.getByRole("button", { name: "Add permission to Helper" }));
     expect(await screen.findByText("community.suggest")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/rbac/roles/51/permissions", {
+    expect(fetchMock).toHaveBeenNthCalledWith(6, "/api/v1/guilds/10/rbac/roles/51/permissions", {
       method: "PATCH",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -301,9 +310,15 @@ describe("Calypsa dashboard", () => {
     await waitFor(() => expect(screen.queryByRole("button", {
       name: "Remove community.suggest from Helper"
     })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Remove Helper from member 456" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Helper from member 456" })).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenNthCalledWith(8, "/api/v1/guilds/10/rbac/roles/51/members/456", {
+      method: "DELETE", credentials: "same-origin"
+    });
+
     fireEvent.click(screen.getByRole("button", { name: "Delete Helper role" }));
     await waitFor(() => expect(screen.queryByText("Helper")).not.toBeInTheDocument());
-    expect(fetchMock).toHaveBeenNthCalledWith(7, "/api/v1/guilds/10/rbac/roles/51", {
+    expect(fetchMock).toHaveBeenNthCalledWith(9, "/api/v1/guilds/10/rbac/roles/51", {
       method: "DELETE", credentials: "same-origin"
     });
   });
