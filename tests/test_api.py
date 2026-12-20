@@ -1226,6 +1226,16 @@ async def test_dashboard_oauth_login_rate_limit_returns_retry_after():
                 for _ in range(10)
             ]
             limited = await client.get("/auth/discord/login", follow_redirects=False)
+            callbacks = [
+                await client.get("/auth/discord/callback", params={"code": "x", "state": "y"}, follow_redirects=False)
+                for _ in range(20)
+            ]
+            callback_limited = await client.get(
+                "/auth/discord/callback", params={"code": "x", "state": "y"}, follow_redirects=False,
+            )
         assert all(response.status_code == 302 for response in responses)
         assert limited.status_code == 429
         assert limited.headers["Retry-After"] == "60"
+        assert all(response.status_code == 303 for response in callbacks)
+        assert callback_limited.status_code == 429
+        assert callback_limited.headers["Retry-After"] == "60"
