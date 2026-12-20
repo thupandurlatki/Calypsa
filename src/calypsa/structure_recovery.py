@@ -6,7 +6,7 @@ import hashlib
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, GuildStructureRecoveryRequest, GuildStructureSnapshot
@@ -15,6 +15,7 @@ from calypsa.backups import payload_checksum, preview_state_fingerprint
 
 SUPPORTED_CHANNEL_TYPES = frozenset({"text", "voice", "category"})
 MAX_STRUCTURE_SNAPSHOTS_PER_GUILD = 500
+RECOVERY_REQUEST_RETENTION_DAYS = 30
 
 
 def serialize_deleted_channel(channel: discord.abc.GuildChannel) -> dict[str, object] | None:
@@ -259,6 +260,19 @@ def validate_recovery_resolution(
 
 
 class StructureRecoveryService(StructureSnapshotService):
+    async def _prune_recovery_requests(self, guild_id: int, *, now: datetime | None = None) -> int:
+        """Remove expired or consumed authorization records after a bounded audit window."""
+        current = now or datetime.now(UTC)
+        cutoff = current - timedelta(days=RECOVERY_REQUEST_RETENTION_DAYS)
+        result = await self.session.execute(delete(GuildStructureRecoveryRequest).where(
+            GuildStructureRecoveryRequest.guild_id == guild_id,
+            or_(
+                GuildStructureRecoveryRequest.expires_at <= cutoff,
+                GuildStructureRecoveryRequest.consumed_at <= cutoff,
+            ),
+        ))
+        return int(result.rowcount or 0)
+
     def _fingerprint(self, snapshot: GuildStructureSnapshot) -> tuple[str, str]:
         checksum = payload_checksum(snapshot.payload)
         preview = {
@@ -319,6 +333,7 @@ class StructureRecoveryService(StructureSnapshotService):
         if snapshot is None:
             raise StructureRecoveryError("No available structure snapshot with that ID exists in this server.")
         now = datetime.now(UTC)
+        await self._prune_recovery_requests(guild_id, now=now)
         pending = await self.session.scalar(select(GuildStructureRecoveryRequest.id).where(
             GuildStructureRecoveryRequest.guild_id == guild_id,
             GuildStructureRecoveryRequest.snapshot_id == snapshot_id,
