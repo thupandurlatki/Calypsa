@@ -386,3 +386,26 @@ def test_health_warnings_ignore_non_numeric_optional_values():
         "command_outcome_count_60s": "n/a", "command_error_60s": "n/a",
     }
     assert health_warnings(snapshot) == []
+
+
+def test_health_alert_tracker_notifies_transitions_and_suppresses_repeats():
+    from calypsa.health import HealthAlertTracker
+
+    tracker = HealthAlertTracker(cooldown_seconds=900)
+    assert not tracker.should_notify("Operational", now=1000)
+    assert tracker.should_notify("Degraded", now=1000)
+    tracker.mark_notified("Degraded", now=1000)
+    assert not tracker.should_notify("Degraded", now=2000)
+    assert tracker.should_notify("Operational", now=1001)
+    tracker.mark_notified("Operational", now=1001)
+    assert not tracker.should_notify("Operational", now=5000)
+
+
+def test_health_alert_tracker_retries_degraded_after_cooldown():
+    from calypsa.health import HealthAlertTracker
+
+    tracker = HealthAlertTracker(cooldown_seconds=900)
+    assert tracker.should_notify("Degraded", now=10)
+    tracker.mark_notified("Degraded", now=10)
+    assert not tracker.should_notify("Degraded", now=909)
+    assert tracker.should_notify("Degraded", now=910)
