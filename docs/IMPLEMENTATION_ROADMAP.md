@@ -1352,3 +1352,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Associate the audit filter form with the event list it updates using `aria-controls`.
 - [x] Keep the same form submission, validation, refresh, clear, export and pagination semantics.
 - [x] Add frontend regression coverage for the form/list relationship.
+
+
+## Phase 14 — Dashboard (Part 139): Named audit filter form
+
+- [x] Give the audit filter form an explicit accessible name describing its purpose.
+- [x] Preserve its existing relationship with the audit event list and all filter actions.
+- [x] Add frontend regression coverage for the form accessible name.
