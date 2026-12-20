@@ -17,6 +17,7 @@ from calypsa.bot import (
     panic_command,
     ping,
     role_group,
+    security_group,
     softban_command,
     timeout_command,
     warn_command,
@@ -155,3 +156,8 @@ async def test_audit_reliability_alert_loop_continues_after_guild_failure(monkey
 
     assert processed == [101, 202]
     fake_bot.wait_until_ready.assert_awaited_once()
+
+
+def test_security_recovery_slash_subcommands_are_registered() -> None:
+    recovery = next(command for command in security_group.commands if command.name == "recovery")
+    assert {command.name for command in recovery.commands} == {"list", "preview", "request"}
