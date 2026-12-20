@@ -1,0 +1,142 @@
+"""Encrypted, revocable server-side Discord OAuth sessions."""
+from __future__ import annotations
+
+import base64
+import hashlib
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy import delete, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from calypsa.models import DashboardSession
+
+
+class DashboardSessionError(RuntimeError):
+    """Raised when a dashboard session cannot be safely stored or decrypted."""
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardSessionData:
+    user_id: str
+    username: str
+    access_token: str
+    refresh_token: str
+    access_token_expires_at: datetime
+    expires_at: datetime
+
+
+class DashboardSessionStore:
+    """Persists only hashed session IDs and encrypted OAuth credentials."""
+
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], secret: str) -> None:
+        if len(secret) < 32:
+            raise ValueError("Dashboard session secret must contain at least 32 characters.")
+        key = base64.urlsafe_b64encode(hashlib.sha256(secret.encode("utf-8")).digest())
+        self.sessions = sessions
+        self.fernet = Fernet(key)
+
+    @staticmethod
+    def _session_hash(session_id: str) -> str:
+        if not session_id or len(session_id) < 32:
+            raise DashboardSessionError("Invalid dashboard session identifier.")
+        return hashlib.sha256(session_id.encode("utf-8")).hexdigest()
+
+    def _encrypt(self, value: str) -> str:
+        return self.fernet.encrypt(value.encode("utf-8")).decode("ascii")
+
+    def _decrypt(self, value: str) -> str:
+        try:
+            return self.fernet.decrypt(value.encode("ascii")).decode("utf-8")
+        except (InvalidToken, UnicodeError, ValueError) as exc:
+            raise DashboardSessionError("Stored dashboard credentials could not be decrypted.") from exc
+
+    async def create(
+        self,
+        session_id: str,
+        *,
+        user_id: str,
+        username: str,
+        access_token: str,
+        refresh_token: str,
+        expires_in: int,
+        now: datetime | None = None,
+    ) -> DashboardSessionData:
+        if not user_id.isdigit() or not username or not access_token or not refresh_token:
+            raise DashboardSessionError("Discord OAuth session data is incomplete.")
+        if not 1 <= expires_in <= 31_536_000:
+            raise DashboardSessionError("Discord access-token lifetime is outside the accepted range.")
+        current = now or datetime.now(UTC)
+        access_expires = current + timedelta(seconds=expires_in)
+        session_expires = current + timedelta(days=30)
+        row = DashboardSession(
+            session_id_hash=self._session_hash(session_id),
+            discord_user_id=int(user_id),
+            username=username[:100],
+            access_token_ciphertext=self._encrypt(access_token),
+            refresh_token_ciphertext=self._encrypt(refresh_token),
+            access_token_expires_at=access_expires,
+            expires_at=session_expires,
+            last_seen_at=current,
+        )
+        async with self.sessions() as session:
+            session.add(row)
+            await session.commit()
+        return DashboardSessionData(
+            user_id=user_id,
+            username=username[:100],
+            access_token=access_token,
+            refresh_token=refresh_token,
+            access_token_expires_at=access_expires,
+            expires_at=session_expires,
+        )
+
+    async def get(self, session_id: str, *, now: datetime | None = None) -> DashboardSessionData | None:
+        current = now or datetime.now(UTC)
+        async with self.sessions() as session:
+            row = await session.scalar(select(DashboardSession).where(
+                DashboardSession.session_id_hash == self._session_hash(session_id),
+                DashboardSession.revoked_at.is_(None),
+                DashboardSession.expires_at > current,
+            ))
+            if row is None:
+                return None
+            row.last_seen_at = current
+            data = DashboardSessionData(
+                user_id=str(row.discord_user_id),
+                username=row.username,
+                access_token=self._decrypt(row.access_token_ciphertext),
+                refresh_token=self._decrypt(row.refresh_token_ciphertext),
+                access_token_expires_at=row.access_token_expires_at,
+                expires_at=row.expires_at,
+            )
+            await session.commit()
+            return data
+
+    async def revoke(self, session_id: str, *, now: datetime | None = None) -> bool:
+        current = now or datetime.now(UTC)
+        async with self.sessions() as session:
+            row = await session.scalar(select(DashboardSession).where(
+                DashboardSession.session_id_hash == self._session_hash(session_id),
+                DashboardSession.revoked_at.is_(None),
+            ))
+            if row is None:
+                return False
+            row.revoked_at = current
+            await session.commit()
+            return True
+
+    async def prune(self, *, now: datetime | None = None, retention_days: int = 30) -> int:
+        if not 1 <= retention_days <= 365:
+            raise ValueError("Dashboard session retention must be between 1 and 365 days.")
+        cutoff = (now or datetime.now(UTC)) - timedelta(days=retention_days)
+        async with self.sessions() as session:
+            result = await session.execute(delete(DashboardSession).where(
+                or_(
+                    DashboardSession.expires_at <= cutoff,
+                    DashboardSession.revoked_at <= cutoff,
+                )
+            ).execution_options(synchronize_session=False))
+            await session.commit()
+            return int(result.rowcount or 0)
