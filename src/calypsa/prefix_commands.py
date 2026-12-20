@@ -1397,7 +1397,7 @@ class PrefixCommands(commands.Cog):
             actor = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
             lines.append(
                 f"**Snapshot #{item.id}** · {item.structure_type} · {name} "
-                f"(old ID {item.structure_id}) · deleted by {actor} · "
+                f"(old ID {item.structure_id}) · status {item.status} · deleted by {actor} · "
                 f"{discord.utils.format_dt(item.created_at, style='R')}"
             )
         await ctx.reply("\n".join(lines)[:1900], mention_author=False)
@@ -1443,7 +1443,7 @@ class PrefixCommands(commands.Cog):
         reason = f"Calypsa structure recovery snapshot #{snapshot.id} requested by {actor.id}"
         try:
             restored, restore_warnings = await restore_structure_snapshot(guild, snapshot, reason=reason)
-        except (discord.Forbidden, discord.HTTPException, StructureRecoveryError) as exc:
+        except Exception as exc:
             async with database.session() as session:
                 await StructureRecoveryService(session).record_failure(guild.id, snapshot.id, actor.id, str(exc))
             await ctx.reply(f"Discord rejected structure recovery; the snapshot remains available for a new request. {exc}", mention_author=False)
