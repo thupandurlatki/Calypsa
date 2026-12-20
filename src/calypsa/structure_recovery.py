@@ -208,6 +208,52 @@ def validate_recovery_preconditions(guild, actor, preview: dict[str, object]) ->
     return warnings
 
 
+def validate_recovery_resolution(
+    guild: discord.Guild, snapshot: GuildStructureSnapshot, *,
+    resolution: str, new_structure_id: int | None = None, confirmation: str | None = None,
+) -> int | None:
+    """Require an explicit manual assertion before releasing a stuck recovery."""
+    kind = str(resolution).strip().lower()
+    if kind == "recovered":
+        if new_structure_id is None or int(new_structure_id) <= 0:
+            raise StructureRecoveryError("Provide the ID of the structure that was recreated.")
+        if snapshot.structure_type == "channel":
+            resource = guild.get_channel(int(new_structure_id))
+            if resource is None:
+                raise StructureRecoveryError("That channel ID does not exist in this server.")
+            actual_type = getattr(getattr(resource, "type", None), "name", "")
+            if actual_type != snapshot.payload.get("type"):
+                raise StructureRecoveryError("The channel type does not match the saved snapshot.")
+        else:
+            resource = guild.get_role(int(new_structure_id))
+            if resource is None:
+                raise StructureRecoveryError("That role ID does not exist in this server.")
+        return int(new_structure_id)
+    if kind != "release":
+        raise StructureRecoveryError("Resolution must be release or recovered.")
+    if new_structure_id is not None:
+        raise StructureRecoveryError("Do not provide a new structure ID when releasing a snapshot.")
+    if confirmation != f"RELEASE {snapshot.id}":
+        raise StructureRecoveryError(f"Type RELEASE {snapshot.id} exactly to release this stuck snapshot.")
+    if snapshot.structure_type == "channel":
+        if guild.get_channel(snapshot.structure_id) is not None:
+            raise StructureRecoveryError("The original channel ID is present; this snapshot cannot be released.")
+        name = str(snapshot.payload.get("name", ""))
+        expected_type = str(snapshot.payload.get("type", ""))
+        candidates = [
+            channel for channel in guild.channels
+            if channel.name == name and getattr(getattr(channel, "type", None), "name", "") == expected_type
+        ]
+    else:
+        if guild.get_role(snapshot.structure_id) is not None:
+            raise StructureRecoveryError("The original role ID is present; this snapshot cannot be released.")
+        name = str(snapshot.payload.get("name", ""))
+        candidates = [role for role in guild.roles if role.name == name]
+    if candidates:
+        raise StructureRecoveryError("A resource with the saved name already exists; use recovered with its new ID instead.")
+    return None
+
+
 class StructureRecoveryService(StructureSnapshotService):
     def _fingerprint(self, snapshot: GuildStructureSnapshot) -> tuple[str, str]:
         checksum = payload_checksum(snapshot.payload)
