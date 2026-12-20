@@ -23,6 +23,12 @@ class FakeDatabase:
             async def get(_self, _model: object, guild_id: int):
                 return self.guild_settings.get(guild_id)
 
+            async def scalars(_self, _statement: object):
+                class EmptyResult:
+                    def all(self) -> list[object]:
+                        return []
+                return EmptyResult()
+
             def add(_self, item: object) -> None:
                 if hasattr(item, "guild_id") and hasattr(item, "is_enabled"):
                     self.guild_settings[item.guild_id] = item
@@ -637,6 +643,7 @@ async def test_dashboard_guild_overview_revalidates_manage_access_and_returns_sa
                 "is_owner": False, "can_manage": True,
             },
             "configuration": {"configured": True, "enabled": True},
+            "can_manage_settings": False,
         }
         assert denied.status_code == 404
         assert denied.json()["detail"] == "Server not found."
@@ -711,3 +718,46 @@ async def test_dashboard_core_availability_update_rejects_non_boolean_values():
         ) as client:
             response = await client.patch("/api/v1/guilds/777/settings", json={"enabled": "false"})
         assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rbac_manager_can_change_settings_with_discord_manage_access():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "rbac-access", "refresh_token": "rbac-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "rbac-manager"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "778", "name": "Managed Guild", "owner": False, "permissions": "32"},
+            ])
+        return httpx.Response(404)
+
+    async def rbac_checker(_session: object, guild_id: int, user_id: int, is_owner: bool) -> bool:
+        return guild_id == 778 and user_id == 123456789 and not is_owner
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+        rbac_checker=rbac_checker,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            overview = await client.get("/api/v1/guilds/778")
+            updated = await client.patch("/api/v1/guilds/778/settings", json={"enabled": False})
+        assert overview.status_code == 200
+        assert overview.json()["can_manage_settings"] is True
+        assert updated.status_code == 200
+        assert updated.json()["changed"] is True
