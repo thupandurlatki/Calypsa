@@ -447,8 +447,8 @@ transactional, guild-scoped, and single-use for each failed state.
 ### Role permission command picker
 
 Use `/role permission` to update a Calypsa internal role. The `permission`
-option provides filtered autocomplete suggestions from the application's
-permission catalog; type part of a permission key to narrow the list. The
-following `enabled` option is a native Discord Boolean selector with **True**
-and **False** values (True grants, False removes). Prefix users can continue to
+option opens autocomplete suggestions from the application's permission
+catalog (the first 25 are shown initially, and typing filters the full catalog).
+The following `enabled` option is an explicit dropdown with **True** and
+**False** choices (True grants, False removes). Prefix users can continue to
 use `<prefix>role permission <role_id> <permission> <true|false>`.
