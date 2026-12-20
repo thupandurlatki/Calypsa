@@ -18,7 +18,7 @@ from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
-from calypsa.structure_recovery import StructureSnapshotService
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, StructureSnapshotService, validate_recovery_preconditions
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
@@ -1898,6 +1898,9 @@ async def help_command(interaction: discord.Interaction) -> None:
 
 
 audit_group = app_commands.Group(name="audit", description="View and configure persistent server audit logs.")
+security_group = app_commands.Group(name="security", description="Configure security monitoring and review structure recovery.")
+security_recovery_group = app_commands.Group(name="recovery", description="Preview and request safe recovery of deleted server structures.")
+security_group.add_command(security_recovery_group)
 
 
 def _audit_context(interaction: discord.Interaction) -> tuple[CalypsaBot, discord.Member, Subject] | None:
@@ -1910,6 +1913,100 @@ def _audit_context(interaction: discord.Interaction) -> tuple[CalypsaBot, discor
     return client, actor, Subject(
         guild_id=interaction.guild.id, user_id=actor.id,
         is_guild_owner=(actor.id == interaction.guild.owner_id),
+    )
+
+
+
+
+@security_recovery_group.command(name="list", description="List recent deleted channel and role snapshots.")
+@app_commands.guild_only()
+@app_commands.describe(limit="Number of snapshots to show (1–25)")
+async def security_recovery_list_command(
+    interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10,
+) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "security.manage")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: security.manage.", ephemeral=True)
+            return
+        snapshots = await StructureRecoveryService(session).recent(interaction.guild.id, limit)
+    if not snapshots:
+        await interaction.followup.send("No recoverable deleted-structure snapshots are available.", ephemeral=True)
+        return
+    lines = []
+    for item in snapshots:
+        name = str(item.payload.get("name", "unnamed"))
+        actor = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
+        stamp = discord.utils.format_dt(item.created_at, style="R") if item.created_at else "unknown time"
+        lines.append(f"**Snapshot #{item.id}** · {item.structure_type} · {name} (old ID {item.structure_id}) · {actor} · {stamp}")
+    await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
+
+
+@security_recovery_group.command(name="preview", description="Preview a deleted structure snapshot without changing the server.")
+@app_commands.guild_only()
+@app_commands.describe(snapshot_id="Snapshot ID from security recovery list")
+async def security_recovery_preview_command(
+    interaction: discord.Interaction, snapshot_id: app_commands.Range[int, 1, 2147483647],
+) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            if not (await RBACService(session).check(subject, "security.manage")).allowed:
+                await interaction.followup.send("Missing Calypsa permission: security.manage.", ephemeral=True)
+                return
+            preview = await StructureRecoveryService(session).preview(interaction.guild.id, snapshot_id)
+        warnings = validate_recovery_preconditions(interaction.guild, actor, preview)
+    except StructureRecoveryError as exc:
+        await interaction.followup.send(f"Recovery preview rejected: {exc}", ephemeral=True)
+        return
+    payload = preview["payload"]
+    warning_text = "\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
+    await interaction.followup.send(
+        f"**Recovery preview #{snapshot_id}** · {preview['structure_type']} · {payload.get('name', 'unnamed')} "
+        f"(old ID {preview['structure_id']}). No changes have been made.\n{warning_text}",
+        ephemeral=True,
+    )
+
+
+@security_recovery_group.command(name="request", description="Create a short-lived, actor-bound recovery authorization.")
+@app_commands.guild_only()
+@app_commands.describe(snapshot_id="Snapshot ID from security recovery list")
+async def security_recovery_request_command(
+    interaction: discord.Interaction, snapshot_id: app_commands.Range[int, 1, 2147483647],
+) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            if not (await RBACService(session).check(subject, "security.manage")).allowed:
+                await interaction.followup.send("Missing Calypsa permission: security.manage.", ephemeral=True)
+                return
+            service = StructureRecoveryService(session)
+            preview = await service.preview(interaction.guild.id, snapshot_id)
+            warnings = validate_recovery_preconditions(interaction.guild, actor, preview)
+            token, expires_at = await service.create_request(interaction.guild.id, snapshot_id, actor.id)
+    except StructureRecoveryError as exc:
+        await interaction.followup.send(f"Recovery request rejected: {exc}", ephemeral=True)
+        return
+    warning_text = "\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
+    await interaction.followup.send(
+        f"One-time recovery authorization for snapshot #{snapshot_id}: {token}\n"
+        f"Expires {discord.utils.format_dt(expires_at, style='R')}. No server changes have been made.\n{warning_text}",
+        ephemeral=True,
     )
 
 
@@ -2668,6 +2765,7 @@ def register_core_commands(bot: CalypsaBot) -> None:
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
+    bot.tree.add_command(security_group)
     bot.tree.add_command(automod_group)
     register_parity_commands(bot.tree)
     for command in (purge_command, lock_command, unlock_command, unlock_all_command, slowmode_command, lockdown_command, panic_command):
