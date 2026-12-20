@@ -219,3 +219,15 @@ Validation: service-level tests cover self-approval rejection, cross-guild rejec
 Implemented: delivery-start marker committed before the Discord API call; persisted Discord message ID and delivery timestamp on success; terminal `delivery_unknown` state when a started send loses its lease or returns an ambiguous network/server error; audit events; no automatic retry of uncertain message sends; prefix/slash job lists expose receipts and uncertainty. Migration: `0019_schedule_delivery_state`.
 
 Trade-off: Discord API side effects cannot be atomically committed with PostgreSQL. To avoid duplicate announcements, ambiguous sends are not retried automatically; operators must inspect the destination channel before recreating them. Generic registered handlers retain bounded at-least-once retries.
+
+
+
+## Phase 14 — Operational Observability (Part 13): Command outcome metrics
+
+- [x] Track prefix and slash command success/error outcomes in a bounded in-memory rolling 60-second window.
+- [x] Expose total successful commands, framework-level errors and success rate through the existing `status` prefix and slash commands.
+- [x] Keep command outcome metrics process-local and non-persistent; restarting the bot resets the window without adding database load or migrations.
+- [x] Preserve existing command latency metrics, status permission checks (`logs.view`), dynamic help discovery and prefix/slash status parity.
+- [x] Add tests for rolling-window expiry, success/error totals, success-rate calculation and status rendering.
+
+Outcome semantics: success means the Discord command framework completed the invocation; errors are invocations routed to the prefix or slash error handler. Business-level denials intentionally handled inside a command are counted as completed invocations, not framework errors.
