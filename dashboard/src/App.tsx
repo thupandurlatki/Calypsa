@@ -20,6 +20,17 @@ type DashboardGuildOverview = {
   can_view_audit: boolean;
 };
 
+type DashboardSecuritySettings = {
+  raid_enabled: boolean;
+  raid_join_threshold: number;
+  raid_window_seconds: number;
+  anti_nuke_enabled: boolean;
+  nuke_action_threshold: number;
+  nuke_window_seconds: number;
+  honeypot_channel_id: string | null;
+  alert_channel_id: string | null;
+};
+
 type DashboardAuditEvent = {
   id: number;
   event_type: string;
@@ -34,6 +45,11 @@ export default function App() {
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
+  const [securitySettings, setSecuritySettings] = useState<DashboardSecuritySettings | null>(null);
+  const [securityDraft, setSecurityDraft] = useState<DashboardSecuritySettings | null>(null);
+  const [securityLoading, setSecurityLoading] = useState(false);
+  const [securitySaving, setSecuritySaving] = useState(false);
+  const [securityError, setSecurityError] = useState("");
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -100,9 +116,34 @@ export default function App() {
       const overview = (await response.json()) as DashboardGuildOverview;
       if (requestId !== selectionRequestId.current) return;
       setSelectedOverview(overview);
+      setSecuritySettings(null);
+      setSecurityDraft(null);
+      setSecurityError("");
       setAuditEvents([]);
       setAuditCursor(null);
       setAuditError("");
+      if (overview.can_manage_settings) {
+        setSecurityLoading(true);
+        try {
+          const securityResponse = await fetch(
+            `/api/v1/guilds/${encodeURIComponent(guildId)}/security`,
+            { credentials: "same-origin" }
+          );
+          if (!securityResponse.ok) throw new Error("Security settings are temporarily unavailable.");
+          const securityPayload = (await securityResponse.json()) as { settings?: DashboardSecuritySettings };
+          if (requestId !== selectionRequestId.current) return;
+          if (securityPayload.settings) {
+            setSecuritySettings(securityPayload.settings);
+            setSecurityDraft(securityPayload.settings);
+          }
+        } catch (reason) {
+          if (requestId === selectionRequestId.current) {
+            setSecurityError(reason instanceof Error ? reason.message : "Security settings are temporarily unavailable.");
+          }
+        } finally {
+          if (requestId === selectionRequestId.current) setSecurityLoading(false);
+        }
+      }
       if (overview.can_view_audit) {
         setAuditLoading(true);
         try {
@@ -133,6 +174,42 @@ export default function App() {
       }
     } finally {
       if (requestId === selectionRequestId.current) setOverviewLoading(false);
+    }
+  }
+
+  function updateSecurityDraft<K extends keyof DashboardSecuritySettings>(
+    key: K, value: DashboardSecuritySettings[K],
+  ) {
+    setSecurityDraft((current) => current ? { ...current, [key]: value } : current);
+  }
+
+  async function saveSecuritySettings() {
+    if (!selectedGuildId || !securityDraft) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    setSecuritySaving(true);
+    setSecurityError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/security`,
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(securityDraft)
+        }
+      );
+      if (!response.ok) throw new Error("Security settings could not be saved.");
+      const result = (await response.json()) as { settings: DashboardSecuritySettings };
+      if (requestId !== selectionRequestId.current) return;
+      setSecuritySettings(result.settings);
+      setSecurityDraft(result.settings);
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setSecurityError(reason instanceof Error ? reason.message : "Security settings could not be saved.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setSecuritySaving(false);
     }
   }
 
@@ -217,6 +294,9 @@ export default function App() {
       setGuilds([]);
       setSelectedGuildId(null);
       setSelectedOverview(null);
+      setSecuritySettings(null);
+      setSecurityDraft(null);
+      setSecurityError("");
       setAuditEvents([]);
       setAuditCursor(null);
       setAuditError("");
@@ -323,6 +403,75 @@ export default function App() {
                       <p className="owner-note">Requires the security.manage permission in Calypsa.</p>
                     )}
                   </section>
+                  {selectedOverview.can_manage_settings && (
+                    <section className="security-settings-panel" aria-label="Security settings">
+                      <div className="guild-heading">
+                        <div>
+                          <span className="panel-label">PROTECTION</span>
+                          <h2>Security settings</h2>
+                        </div>
+                        <span className="guild-count">SECURITY.MANAGE</span>
+                      </div>
+                      {securityLoading ? (
+                        <p className="muted" role="status">Loading security settings…</p>
+                      ) : securityDraft ? (
+                        <div className="security-form">
+                          <label className="security-switch">
+                            <input
+                              type="checkbox"
+                              checked={securityDraft.raid_enabled}
+                              onChange={(event) => updateSecurityDraft("raid_enabled", event.target.checked)}
+                            />
+                            <span>Enable raid protection</span>
+                          </label>
+                          <label className="security-field">
+                            <span>Raid join threshold</span>
+                            <input type="number" min="2" max="50" value={securityDraft.raid_join_threshold}
+                              onChange={(event) => updateSecurityDraft("raid_join_threshold", Number(event.target.value))} />
+                          </label>
+                          <label className="security-field">
+                            <span>Raid window (seconds)</span>
+                            <input type="number" min="5" max="120" value={securityDraft.raid_window_seconds}
+                              onChange={(event) => updateSecurityDraft("raid_window_seconds", Number(event.target.value))} />
+                          </label>
+                          <label className="security-switch">
+                            <input
+                              type="checkbox"
+                              checked={securityDraft.anti_nuke_enabled}
+                              onChange={(event) => updateSecurityDraft("anti_nuke_enabled", event.target.checked)}
+                            />
+                            <span>Enable anti-nuke protection</span>
+                          </label>
+                          <label className="security-field">
+                            <span>Nuke action threshold</span>
+                            <input type="number" min="2" max="20" value={securityDraft.nuke_action_threshold}
+                              onChange={(event) => updateSecurityDraft("nuke_action_threshold", Number(event.target.value))} />
+                          </label>
+                          <label className="security-field">
+                            <span>Nuke window (seconds)</span>
+                            <input type="number" min="5" max="120" value={securityDraft.nuke_window_seconds}
+                              onChange={(event) => updateSecurityDraft("nuke_window_seconds", Number(event.target.value))} />
+                          </label>
+                          <label className="security-field">
+                            <span>Honeypot channel ID</span>
+                            <input type="text" inputMode="numeric" value={securityDraft.honeypot_channel_id ?? ""}
+                              onChange={(event) => updateSecurityDraft("honeypot_channel_id", event.target.value || null)} />
+                          </label>
+                          <label className="security-field">
+                            <span>Alert channel ID</span>
+                            <input type="text" inputMode="numeric" value={securityDraft.alert_channel_id ?? ""}
+                              onChange={(event) => updateSecurityDraft("alert_channel_id", event.target.value || null)} />
+                          </label>
+                          <button className="secondary-button security-save" onClick={() => void saveSecuritySettings()} disabled={securitySaving}>
+                            {securitySaving ? "Saving…" : "Save security settings"}
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="empty-state">Security settings could not be loaded.</p>
+                      )}
+                      {securityError && <p className="error" role="alert">{securityError}</p>}
+                    </section>
+                  )}
                   <section className="audit-panel" aria-label="Audit history">
                     <div className="guild-heading">
                       <div>
