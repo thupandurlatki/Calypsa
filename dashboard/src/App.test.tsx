@@ -50,12 +50,12 @@ describe("Calypsa dashboard", () => {
       .mockResolvedValueOnce(new Response(
         JSON.stringify({ events: [
           { id: 1, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" }
-        ], next_cursor: 1 }),
+        ], next_cursor: 90 }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
       .mockResolvedValueOnce(new Response(
         JSON.stringify({ events: [
-          { id: 0, event_type: "role_updated", actor_id: "123", target_id: "789", details: {}, created_at: "2026-12-20T11:00:00Z" }
+          { id: 90, event_type: "role_updated", actor_id: "123", target_id: "789", details: {}, created_at: "2026-12-20T11:00:00Z" }
         ], next_cursor: null }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
@@ -82,7 +82,7 @@ describe("Calypsa dashboard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(await screen.findByText("role updated")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/audit?limit=10&before_id=1", {
+    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/audit?limit=10&before_id=90", {
       credentials: "same-origin"
     });
     expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/v1/guilds/10", {
