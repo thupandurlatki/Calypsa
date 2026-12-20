@@ -1396,7 +1396,7 @@ class PrefixCommands(commands.Cog):
                 f"(old ID {item.structure_id}) · deleted by {actor} · "
                 f"{discord.utils.format_dt(item.created_at, style='R')}"
             )
-        await ctx.reply("\\n".join(lines)[:1900], mention_author=False)
+        await ctx.reply("\n".join(lines)[:1900], mention_author=False)
 
     @security_recovery_prefix.command(name="preview")
     async def security_recovery_preview_prefix(self, ctx: commands.Context, snapshot_id: int) -> None:
@@ -1413,10 +1413,10 @@ class PrefixCommands(commands.Cog):
             return
         payload = preview["payload"]
         name = payload.get("name", "unnamed")
-        warning_text = "\\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
+        warning_text = "\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
         await ctx.reply(
             f"**Recovery preview #{snapshot_id}** · {preview['structure_type']} · {name} "
-            f"(old ID {preview['structure_id']}). No changes have been made.\\n{warning_text}",
+            f"(old ID {preview['structure_id']}). No changes have been made.\n{warning_text}",
             mention_author=False,
         )
 
@@ -1432,12 +1432,12 @@ class PrefixCommands(commands.Cog):
                 preview = await service.preview(guild.id, snapshot_id)
                 warnings = validate_recovery_preconditions(guild, actor, preview)
                 token, expires_at = await service.create_request(guild.id, snapshot_id, actor.id)
-            warning_text = "\\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
+            warning_text = "\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
             try:
                 await actor.send(
-                    f"Structure recovery authorization for snapshot #{snapshot_id}.\\n"
-                    f"Token: {token}\\nExpires: {discord.utils.format_dt(expires_at, style='R')}.\\n"
-                    f"Run {ctx.clean_prefix}security recovery confirm {token} after reviewing the preview.\\n"
+                    f"Structure recovery authorization for snapshot #{snapshot_id}.\n"
+                    f"Token: {token}\nExpires: {discord.utils.format_dt(expires_at, style='R')}.\n"
+                    f"Run {ctx.clean_prefix}security recovery confirm {token} after reviewing the preview.\n"
                     f"{warning_text}"
                 )
             except discord.Forbidden:
