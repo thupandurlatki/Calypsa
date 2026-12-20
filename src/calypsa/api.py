@@ -44,23 +44,26 @@ class GuildSettingsUpdate(BaseModel):
     enabled: StrictBool
 
 
-_SENSITIVE_AUDIT_KEYS = frozenset({
-    "access_token", "refresh_token", "token", "token_hash", "secret",
-    "password", "authorization", "client_secret", "session_id",
-})
+_SENSITIVE_AUDIT_KEY_FRAGMENTS = (
+    "token", "secret", "password", "authorization", "session",
+    "cookie", "credential", "apikey", "privatekey",
+)
 
 
 def _safe_audit_details(value: Any) -> dict[str, object]:
-    def clean(item: Any, key: str = "") -> Any:
-        if key.lower() in _SENSITIVE_AUDIT_KEYS:
+    def clean(item: Any, key: str = "", depth: int = 0) -> Any:
+        normalized_key = "".join(character for character in key.casefold() if character.isalnum())
+        if any(fragment in normalized_key for fragment in _SENSITIVE_AUDIT_KEY_FRAGMENTS):
             return "[REDACTED]"
+        if isinstance(item, (dict, list)) and depth >= 6:
+            return "[TRUNCATED]"
         if isinstance(item, dict):
             return {
-                str(child_key)[:100]: clean(child_value, str(child_key))
+                str(child_key)[:100]: clean(child_value, str(child_key), depth + 1)
                 for child_key, child_value in list(item.items())[:30]
             }
         if isinstance(item, list):
-            return [clean(child) for child in item[:20]]
+            return [clean(child, depth=depth + 1) for child in item[:20]]
         if isinstance(item, str):
             return item[:500]
         if item is None or isinstance(item, (bool, int, float)):
@@ -522,11 +525,6 @@ def create_app(
             raise HTTPException(status_code=503, detail="Dashboard audit storage is unavailable.")
         try:
             async with db.session() as session:
-                subject = Subject(
-                    guild_id=guild_id,
-                    user_id=int(identity.user_id),
-                    is_guild_owner=guild.get("is_owner") is True,
-                )
                 allowed = await check_dashboard_permission(
                     session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
                     "logs.view",
@@ -537,7 +535,7 @@ def create_app(
                 if before_id is not None:
                     statement = statement.where(AuditLogEntry.id < before_id)
                 result = await session.scalars(
-                    statement.order_by(AuditLogEntry.created_at.desc(), AuditLogEntry.id.desc())
+                    statement.order_by(AuditLogEntry.id.desc())
                     .limit(limit + 1)
                 )
                 rows = list(result.all())
