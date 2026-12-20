@@ -278,3 +278,17 @@ def test_audit_prefix_and_slash_diagnostics_commands_have_parity():
     assert prefix == slash
     assert {"inspect", "stats", "alerts", "case", "resource", "export", "retention"} <= prefix
     assert {"alerts", "case", "resource", "export", "retention"} <= slash
+
+
+def test_security_recovery_prefix_and_slash_commands_have_parity():
+    from calypsa.bot import security_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = {
+        command.qualified_name.rsplit(" ", 1)[-1]
+        for command in PrefixCommands.__cog_commands__
+        if command.qualified_name.startswith("security recovery ")
+    }
+    recovery = next(command for command in security_group.commands if command.name == "recovery")
+    slash = {command.name for command in recovery.commands}
+    assert prefix == slash == {"list", "preview", "request"}
