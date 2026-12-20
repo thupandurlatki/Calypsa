@@ -649,6 +649,7 @@ async def test_dashboard_guild_overview_revalidates_manage_access_and_returns_sa
             },
             "configuration": {"configured": True, "enabled": True},
             "can_manage_settings": False,
+            "can_view_audit": False,
         }
         assert denied.status_code == 404
         assert denied.json()["detail"] == "Server not found."
@@ -740,8 +741,10 @@ async def test_dashboard_rbac_manager_can_change_settings_with_discord_manage_ac
             ])
         return httpx.Response(404)
 
-    async def rbac_checker(_session: object, guild_id: int, user_id: int, is_owner: bool) -> bool:
-        return guild_id == 778 and user_id == 123456789 and not is_owner
+    async def rbac_checker(
+        _session: object, guild_id: int, user_id: int, is_owner: bool, permission: str,
+    ) -> bool:
+        return guild_id == 778 and user_id == 123456789 and not is_owner and permission == "security.manage"
 
     app = create_app(
         oauth_client_id="client-id", oauth_client_secret="client-secret",
