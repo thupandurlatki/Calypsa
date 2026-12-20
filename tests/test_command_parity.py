@@ -183,3 +183,11 @@ def test_full_server_unlock_slash_command_is_registered():
     from calypsa.bot import unlock_all_command
 
     assert unlock_all_command.name == "unlock-all"
+
+
+
+def test_lockdown_prefix_exposes_slowmode_mode_and_optional_duration():
+    from calypsa.prefix_commands import PrefixCommands
+
+    command = next(item for item in PrefixCommands.__cog_commands__ if item.name == "lockdown")
+    assert command.signature == "mode [seconds]"
