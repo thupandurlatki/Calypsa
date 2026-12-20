@@ -337,3 +337,52 @@ async def test_health_snapshot_and_summary_include_slowest_commands():
     assert "status: 1 runs, avg 80.00 ms" in snapshot["command_slowest_60s"]
     _, details = health_summary(snapshot)
     assert "Slowest commands (60s):" in details
+
+
+def test_health_summary_degrades_on_severe_runtime_signals():
+    from calypsa.health import health_warnings
+
+    snapshot = {
+        "latency_ms": 1400, "guild_count": 1, "uptime_seconds": 10,
+        "database": "connected", "pool_checked_out": 2, "pool_overflow": 1,
+        "database_latency_ms": 1200, "scheduler": "running",
+        "event_loop_lag_ms": 300, "event_loop_lag_avg_ms": 280,
+        "event_loop_lag_max_ms": 1250,
+        "command_outcome_count_60s": 10, "command_error_60s": 3,
+    }
+    warnings = health_warnings(snapshot)
+    assert any("gateway latency" in warning for warning in warnings)
+    assert any("event loop" in warning for warning in warnings)
+    assert any("database response" in warning for warning in warnings)
+    assert any("pool overflow" in warning for warning in warnings)
+    assert any("command error rate" in warning for warning in warnings)
+    state, details = health_summary(snapshot)
+    assert state == "Degraded"
+    assert "Health warnings:" in details
+
+
+def test_health_summary_does_not_degrade_for_sparse_command_errors_or_missing_metrics():
+    from calypsa.health import health_warnings
+
+    snapshot = {
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        "database": "connected", "scheduler": "running",
+        "command_outcome_count_60s": 2, "command_error_60s": 1,
+    }
+    assert health_warnings(snapshot) == []
+    state, details = health_summary(snapshot)
+    assert state == "Operational"
+    assert "Health warnings: none" in details
+
+
+def test_health_warnings_ignore_non_numeric_optional_values():
+    from calypsa.health import health_warnings
+
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "latency_ms": "n/a", "event_loop_lag_ms": "n/a",
+        "event_loop_lag_avg_ms": "n/a", "event_loop_lag_max_ms": "n/a",
+        "database_latency_ms": "n/a", "pool_overflow": "unavailable",
+        "command_outcome_count_60s": "n/a", "command_error_60s": "n/a",
+    }
+    assert health_warnings(snapshot) == []
