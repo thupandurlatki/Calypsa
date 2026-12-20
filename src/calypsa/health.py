@@ -37,6 +37,14 @@ def process_cpu_time_seconds(stat_path: str = "/proc/self/stat") -> float | str:
         return "n/a"
 
 
+def process_open_fd_count(fd_path: str = "/proc/self/fd") -> int | str:
+    """Count process file descriptors when the host exposes Linux procfs."""
+    try:
+        return len(tuple(Path(fd_path).iterdir()))
+    except OSError:
+        return "n/a"
+
+
 async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     """Collect bounded, non-sensitive runtime diagnostics without exposing exceptions."""
     started_at = float(getattr(bot, "started_at", 0.0))
@@ -85,6 +93,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "latency_ms": latency_ms,
         "process_memory_mb": process_memory_rss_mb(),
         "process_cpu_seconds": process_cpu_time_seconds(),
+        "open_file_descriptors": process_open_fd_count(),
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
@@ -121,6 +130,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Gateway latency: {snapshot['latency_ms']} ms\n"
         f"Process memory: {snapshot.get('process_memory_mb', 'n/a')} MiB\n"
         f"Process CPU time: {snapshot.get('process_cpu_seconds', 'n/a')} s\n"
+        f"Open file descriptors: {snapshot.get('open_file_descriptors', 'n/a')}\n"
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
