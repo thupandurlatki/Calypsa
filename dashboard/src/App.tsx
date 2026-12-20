@@ -1022,7 +1022,7 @@ export default function App() {
                         }}>
                           <label>
                             <span>Event type</span>
-                            <input aria-label="Filter by event type" value={auditEventType}
+                            <input aria-label="Filter by event type" type="search" value={auditEventType}
                               onChange={(event) => setAuditEventType(event.target.value)} />
                           </label>
                           <label>

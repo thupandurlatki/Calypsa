@@ -415,6 +415,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
     await screen.findByText("member banned");
     fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
+    expect(screen.getByLabelText("Filter by event type")).toHaveAttribute("type", "search");
     fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-invalid", "false");

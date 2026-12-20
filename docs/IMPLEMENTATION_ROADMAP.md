@@ -1338,3 +1338,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Give the audit pagination control a contextual accessible name identifying that it loads more audit events.
 - [x] Preserve the existing `aria-controls` relationship, cursor behavior, loading disablement and visible label.
 - [x] Add frontend regression coverage for the contextual accessible name.
+
+
+## Phase 14 — Dashboard (Part 136): Native audit event search input
+
+- [x] Use the browser-native search input semantics for the event-type audit filter.
+- [x] Preserve the existing label, filtering query, Enter submission, clear and refresh behavior.
+- [x] Add frontend regression coverage for the search input type.
