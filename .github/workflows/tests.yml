@@ -92,4 +92,4 @@ jobs:
       - name: Build standalone dashboard API image
         run: docker build -f Dockerfile.api -t calypsa-api:test .
       - name: Build dashboard frontend image
-        run: docker build -f Dockerfile -t calypsa-dashboard:test dashboard/
+        run: docker build -f dashboard/Dockerfile -t calypsa-dashboard:test dashboard/
