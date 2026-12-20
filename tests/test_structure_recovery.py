@@ -156,3 +156,85 @@ async def test_structure_recovery_preview_and_request_are_guild_scoped_actor_bou
             }
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_structure_recovery_confirmation_is_single_use_and_finalizes_snapshot():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, GuildStructureRecoveryRequest
+    from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            snapshot = GuildStructureSnapshot(
+                guild_id=1020, structure_type="channel", structure_id=2021,
+                payload={"name": "rules", "type": "text"},
+            )
+            session.add(snapshot)
+            await session.commit()
+            snapshot_id = snapshot.id
+        async with sessions() as session:
+            service = StructureRecoveryService(session)
+            token, _ = await service.create_request(1020, snapshot_id, 4042)
+            consumed = await service.consume_request(1020, 4042, token)
+            assert consumed.status == "recovering"
+            assert consumed.recovery_started_at is not None
+            with pytest.raises(StructureRecoveryError):
+                await service.consume_request(1020, 4042, token)
+            with pytest.raises(StructureRecoveryError):
+                await service.create_request(1020, snapshot_id, 4042)
+            recovered = await service.mark_recovered(1020, snapshot_id, 4042, 3031)
+            assert recovered.status == "recovered"
+            assert recovered.recovered_by == 4042
+            assert recovered.recovered_at is not None
+            assert recovered.recovery_started_at is None
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 1020,
+                AuditLogEntry.event_type.in_((
+                    "structure_recovery_authorization_consumed", "structure_recovered",
+                )),
+            ))).all())
+            assert {item.event_type for item in events} == {
+                "structure_recovery_authorization_consumed", "structure_recovered",
+            }
+            request = await session.scalar(select(GuildStructureRecoveryRequest).where(
+                GuildStructureRecoveryRequest.snapshot_id == snapshot_id,
+            ))
+            assert request.consumed_at is not None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_failed_structure_recovery_releases_snapshot_for_new_authorization():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.structure_recovery import StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            snapshot = GuildStructureSnapshot(
+                guild_id=1021, structure_type="role", structure_id=2022,
+                payload={"name": "Helper", "permissions": 0},
+            )
+            session.add(snapshot)
+            await session.commit()
+            snapshot_id = snapshot.id
+        async with sessions() as session:
+            service = StructureRecoveryService(session)
+            token, _ = await service.create_request(1021, snapshot_id, 4043)
+            await service.consume_request(1021, 4043, token)
+            await service.record_failure(1021, snapshot_id, 4043, "Discord rejected create_role")
+            assert (await session.get(GuildStructureSnapshot, snapshot_id)).status == "available"
+            new_token, _ = await service.create_request(1021, snapshot_id, 4043)
+            assert new_token != token
+    finally:
+        await engine.dispose()
