@@ -1512,3 +1512,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify invalid actor, target and date filters disable CSV export.
 - [x] Verify correcting the corresponding invalid field re-enables export immediately.
 - [x] Confirm local validation recovery does not issue an unnecessary audit request.
+
+
+## Phase 14 — Dashboard (Part 161): Focus the first invalid audit filter
+
+- [x] Move keyboard focus to the invalid actor or target ID field after filter validation fails.
+- [x] Move focus to the relevant date field when the date range is invalid.
+- [x] Add regression assertions for focus behavior while preserving existing error announcements and ARIA associations.
