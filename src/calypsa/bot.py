@@ -9,7 +9,7 @@ from sqlalchemy import select
 from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
-from calypsa.audit_logging import AuditLogService
+from calypsa.audit_logging import AuditLogService, AuditNotificationDispatcher
 from calypsa.automod import AutoModService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
@@ -61,6 +61,8 @@ class CalypsaBot(commands.Bot):
         self._event_loop_lag_task: asyncio.Task | None = None
         self._health_alert_task: asyncio.Task | None = None
         self._health_alert_tracker = HealthAlertTracker(cooldown_seconds=900)
+        self._audit_notification_dispatcher = AuditNotificationDispatcher(max_queue_size=500, min_interval=1.0)
+        self._audit_notification_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -148,6 +150,10 @@ class CalypsaBot(commands.Bot):
             return
         log.info("Logged in as %s (ID: %s).", self.user, self.user.id)
         log.info("Connected to %d guild(s).", len(self.guilds))
+        if self._audit_notification_task is None or self._audit_notification_task.done():
+            self._audit_notification_task = asyncio.create_task(
+                self._audit_notification_dispatcher.run(), name="calypsa-audit-notification-worker"
+            )
         if self._event_loop_lag_task is None or self._event_loop_lag_task.done():
             self._event_loop_lag_task = asyncio.create_task(
                 monitor_event_loop_lag(self),
@@ -220,7 +226,11 @@ class CalypsaBot(commands.Bot):
             return
         try:
             async with self.database.session() as session:
-                await AuditLogService(session).emit(guild, event_type, **kwargs)
+                await AuditLogService(session).emit(
+                    guild, event_type,
+                    notification_dispatcher=self._audit_notification_dispatcher,
+                    **kwargs,
+                )
         except Exception:
             log.exception("Could not persist audit event %s for guild %s.", event_type, guild.id)
 
@@ -780,6 +790,18 @@ class CalypsaBot(commands.Bot):
         log.info("Closing Calypsa services.")
         if self._scheduled_worker is not None:
             self._scheduled_worker.stop()
+        if self._audit_notification_task is not None:
+            # Give queued audit notifications a short graceful-drain window before shutdown.
+            try:
+                await asyncio.wait_for(self._audit_notification_dispatcher._queue.join(), timeout=5.0)
+            except asyncio.TimeoutError:
+                log.warning(
+                    "Audit notification queue did not drain before shutdown (%d pending).",
+                    self._audit_notification_dispatcher.pending,
+                )
+            self._audit_notification_task.cancel()
+            await asyncio.gather(self._audit_notification_task, return_exceptions=True)
+            self._audit_notification_task = None
         if self._health_alert_task is not None:
             self._health_alert_task.cancel()
             await asyncio.gather(self._health_alert_task, return_exceptions=True)
