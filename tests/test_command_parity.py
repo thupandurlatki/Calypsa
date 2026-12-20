@@ -136,6 +136,18 @@ def test_runtime_status_is_available_through_prefix_and_slash_interfaces():
     assert status_command.name == "status"
     assert PrefixCommands.status_prefix.name == "status"
 
+    # Both command surfaces feed the same bounded health telemetry.
+    from calypsa.bot import CalypsaBot
+    from calypsa.health import command_latency_metrics, record_command_latency
+
+    assert hasattr(CalypsaBot, "on_command")
+    assert hasattr(CalypsaBot, "on_command_completion")
+    assert hasattr(CalypsaBot, "on_interaction")
+    assert hasattr(CalypsaBot, "on_app_command_completion")
+    assert hasattr(CalypsaBot, "on_app_command_error")
+    assert callable(command_latency_metrics)
+    assert callable(record_command_latency)
+
 
 def test_complete_registered_prefix_inventory_has_slash_counterparts():
     """Guard the full command picker inventory, not only selected feature groups."""
