@@ -1462,3 +1462,40 @@ async def test_notification_statistics_failure_category_ties_are_deterministic()
         ]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_notification_statistics_returns_zeroed_snapshot_for_empty_guild():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox, AuditNotificationAttempt
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        # Populate a different guild to prove an empty guild never inherits global totals.
+        async with sessions() as session:
+            async with session.begin():
+                entry = AuditLogEntry(guild_id=894, event_type="other_guild", details={})
+                session.add(entry)
+                await session.flush()
+                row = AuditNotificationOutbox(
+                    audit_log_entry_id=entry.id, guild_id=894, channel_id=456,
+                    payload={}, status="failed", last_failure_category="forbidden",
+                )
+                session.add(row)
+                await session.flush()
+                session.add(AuditNotificationAttempt(
+                    outbox_id=row.id, attempt_number=1, outcome="failed", failure_category="forbidden",
+                ))
+        async with sessions() as session:
+            stats = await AuditLogService(session).notification_statistics(893)
+        assert stats == {
+            "statuses": {}, "failures": {}, "attempts": {}, "total": 0,
+            "failure_rate_percent": 0.0, "pending_age_seconds": None,
+            "processing_age_seconds": None, "alerts": [],
+        }
+    finally:
+        await engine.dispose()

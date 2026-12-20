@@ -641,3 +641,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Add a stable alphabetical secondary sort for failure categories with equal counts.
 - [x] Add regression coverage proving tied category counts return in deterministic order.
 - [x] Preserve the ten-category bound, descending frequency order, guild scoping, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 52: Empty-guild reliability statistics regression coverage
+
+- [x] Verify a guild with no notification history receives a complete zeroed statistics snapshot.
+- [x] Verify another guild's failed outbox row and attempt history do not create false totals, failure rates, or alerts.
+- [x] Preserve bounded deterministic failure-category ordering, threshold behavior, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
