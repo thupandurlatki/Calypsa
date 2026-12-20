@@ -370,7 +370,7 @@ export default function App() {
       setGuilds([]);
       setSelectedGuildId(null);
       setSelectedOverview(null);
-      setSecuritySettings(null);
+      setSecurityDraft(null);
       setSecurityDraft(null);
       setSecurityError("");
       setAutomodDraft(null);
