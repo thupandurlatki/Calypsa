@@ -127,6 +127,22 @@ class FakeDatabase:
                     if item in collection:
                         collection.remove(item)
 
+            async def execute(_self, statement: object) -> None:
+                table = getattr(statement, "table", None)
+                if getattr(table, "name", "") == "member_role_assignments":
+                    criteria = {}
+                    for criterion in getattr(statement, "_where_criteria", ()):
+                        left = getattr(criterion, "left", None)
+                        right = getattr(criterion, "right", None)
+                        name = getattr(left, "name", None)
+                        value = getattr(right, "value", None)
+                        if name:
+                            criteria[name] = value
+                    self.assignments[:] = [
+                        row for row in self.assignments
+                        if not all(getattr(row, key, None) == value for key, value in criteria.items())
+                    ]
+
             async def commit(_self) -> None:
                 return None
         yield FakeGuildSession()
