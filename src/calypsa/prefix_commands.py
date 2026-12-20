@@ -786,7 +786,7 @@ class PrefixCommands(commands.Cog):
         )
         await ctx.reply(
             "Audit history is stored in PostgreSQL. "
-            f"{destination}.\\n"
+            f"{destination}.\n"
             f"Automatic reliability alerts: **{'Enabled' if alert_enabled else 'Disabled'}** "
             f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · last sent **{last_sent}**.",
             mention_author=False,
