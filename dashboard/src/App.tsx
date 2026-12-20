@@ -1097,6 +1097,7 @@ export default function App() {
                         className="secondary-button load-more-button"
                         aria-label={auditLoading ? "Loading more audit events" : "Load more audit events"}
                         aria-busy={auditLoading}
+                        aria-describedby={auditError ? "audit-filter-error" : undefined}
                         aria-controls="audit-event-list"
                         onClick={() => void loadMoreAuditEvents()}
                         disabled={auditLoading}

@@ -1410,3 +1410,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep field-level associations for actor, target and date validation errors.
 - [x] Remove the association automatically when the error clears.
 - [x] Add regression coverage for server-side pagination errors.
+
+
+## Phase 14 — Dashboard (Part 147): Associate pagination errors with retry control
+
+- [x] Associate active audit error feedback with the Load more control using aria-describedby.
+- [x] Keep the relationship conditional so stale error IDs are not referenced after recovery.
+- [x] Add regression coverage for the retry control's error description.

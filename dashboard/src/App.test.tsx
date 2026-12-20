@@ -663,6 +663,7 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByText("member banned")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Audit events" })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Audit history filters" })).toHaveAttribute("aria-describedby", "audit-filter-error");
+    expect(screen.getByRole("button", { name: "Load more audit events" })).toHaveAttribute("aria-describedby", "audit-filter-error");
   });
 
   it("announces when another audit page is loading", async () => {
