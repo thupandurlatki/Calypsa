@@ -994,3 +994,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Redact token, secret, password, authorization and session identifiers recursively from event details.
 - [ ] Bound page size and detail field/list lengths; handle database failures with safe responses.
 - [ ] Test owner access, missing RBAC access, cursor limits and sensitive-field redaction.
+
+
+## Phase 14 — Dashboard (Part 94): Audit history viewer
+
+- [ ] Return a server-computed logs.view capability alongside security.manage.
+- [ ] Fetch the first page of guild audit events only when the user has logs.view.
+- [ ] Render recent events with actor, target and timestamp while never rendering sensitive details or credentials.
+- [ ] Show restricted, empty, loading and error states.
+- [ ] Add frontend tests for authorized audit history rendering.
