@@ -507,6 +507,9 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Actor ID must be a valid Discord snowflake.");
     expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-describedby", "audit-filter-error");
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Actor ID must be a valid Discord snowflake.");
+    expect(screen.getByLabelText("Filter by actor ID")).toHaveAttribute("aria-invalid", "true");
     expect(fetchMock).toHaveBeenCalledTimes(3);
 
     fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });

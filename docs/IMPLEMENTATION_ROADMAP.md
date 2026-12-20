@@ -1482,3 +1482,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve unrelated actor, target or date validation errors until their corresponding field is corrected.
 - [x] Keep form and retry-control error descriptions synchronized with the active alert.
 - [x] Add regression coverage for request-error recovery through editing.
+
+
+## Phase 14 — Dashboard (Part 157): Preserve unrelated field validation errors
+
+- [x] Verify editing the event-type draft does not clear an outstanding actor-ID validation error.
+- [x] Preserve the invalid field's aria-invalid and aria-describedby state until that field is corrected.
+- [x] Add regression coverage for cross-field error persistence.
