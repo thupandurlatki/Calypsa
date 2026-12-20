@@ -1606,3 +1606,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Announce the number of matching servers and provide a status message when no server matches.
 - [x] Keep filtering client-side so search does not issue additional API requests or alter selected-server permissions.
 - [x] Add regression coverage for matching, no-results and clearing the search.
+
+ 
+## Phase 14 — Dashboard (Part 173): Stabilize empty-state announcement tests
+
+- [x] Wait for the exact empty-state copy instead of matching the first generic live status region.
+- [x] Assert the intended empty-state element itself exposes `role="status"`.
+- [x] Remove timing ambiguity from session and workspace loading announcements without changing production behavior.
