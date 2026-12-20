@@ -1903,14 +1903,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a dedicated PostgreSQL CI preflight that applies every Alembic migration from an empty database.
 - [x] Run Alembic's schema drift check against current SQLAlchemy metadata after upgrade.
 - [x] Keep production data untouched; migration execution is isolated to the ephemeral CI PostgreSQL service.
-- [ ] Verify migration upgrade, schema check, restore integration, Python matrix and container/dashboard builds.
+- [x] Verify migration upgrade, schema check, restore integration, Python matrix and container/dashboard builds.
 
 
 ## Phase 15 — Production readiness (Part 204 follow-up): Supply the migration runner's database URL in CI
 
 - [x] Preserve TEST_DATABASE_URL for the backup restore integration tests.
 - [x] Also provide DATABASE_URL to Alembic's existing environment configuration, pointing only at the ephemeral PostgreSQL service.
-- [ ] Re-run the migration upgrade and schema drift check to expose any actual migration/schema discrepancies.
+- [x] Re-run the migration upgrade and schema drift check; both now pass against the fresh PostgreSQL CI database.
 
 
 ## Phase 15 — Production readiness (Part 204 follow-up 2): Reconcile model indexes with the applied migration history
@@ -1918,7 +1918,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the temporary-role expiry index already created by migration 0009 in SQLAlchemy metadata.
 - [x] Remove the redundant implicit dashboard-session expiry index from metadata while retaining the explicit migration-backed expiry index.
 - [x] Leave historical migrations unchanged so existing deployments do not receive altered migration semantics.
-- [ ] Re-run Alembic upgrade/check and PostgreSQL restore integration to confirm zero schema drift.
+- [x] Re-run Alembic upgrade/check and PostgreSQL restore integration; zero schema drift remains.
 
 
 ## Phase 15 — Production readiness (Part 204 follow-up 4): Match structure recovery expiry index metadata
@@ -1926,4 +1926,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Retain the standalone expiry index created by migration 0028 in SQLAlchemy metadata.
 - [x] Keep the composite guild/actor/expiry index and the standalone expiry index both represented.
 - [x] Remove only the duplicate implicit dashboard-session expiry index, preserving migration 0030's explicit index.
-- [ ] Re-run the PostgreSQL migration/schema check and restore integration suite.
+- [x] Re-run the PostgreSQL migration/schema check and restore integration suite.
+
+
+## Phase 15 — Production readiness (Part 204 verification): Migration chain is clean on fresh PostgreSQL
+
+- [x] Apply all 30 Alembic revisions from an empty PostgreSQL 16 database through head 0030.
+- [x] Confirm Alembic reports the expected current revision and no autogenerate schema drift.
+- [x] Confirm PostgreSQL backup/restore integration tests pass after migrations.
+- [x] Keep the production Railway database untouched; this verification ran only against ephemeral CI PostgreSQL.
