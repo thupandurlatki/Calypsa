@@ -213,3 +213,31 @@ def test_audit_dispatcher_records_shutdown_drain_timeout_accounting():
     assert dispatcher.shutdown_abandoned_pending == 2
     assert dispatcher.shutdown_interrupted_in_flight == 1
     assert dispatcher.pending == 2
+
+
+
+@pytest.mark.asyncio
+async def test_audit_dispatcher_records_queue_wait_and_delivery_duration():
+    class ImmediateChannel(FakeAuditChannel):
+        async def send(self, *, embed: discord.Embed, allowed_mentions: discord.AllowedMentions) -> None:
+            await asyncio.sleep(0)
+            self.sent.append(embed)
+
+    dispatcher = AuditNotificationDispatcher(max_queue_size=2, min_interval=0)
+    channel = ImmediateChannel()
+    assert dispatcher.enqueue(channel, discord.Embed(title="Measured"))
+    task = asyncio.create_task(dispatcher.run())
+    try:
+        await dispatcher.drain(timeout=1)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    wait_count, wait_avg, wait_max = dispatcher.queue_wait_metrics
+    delivery_count, delivery_avg, delivery_max = dispatcher.delivery_duration_metrics
+    assert wait_count == 1
+    assert isinstance(wait_avg, float) and wait_avg >= 0
+    assert isinstance(wait_max, float) and wait_max >= wait_avg
+    assert delivery_count == 1
+    assert isinstance(delivery_avg, float) and delivery_avg >= 0
+    assert isinstance(delivery_max, float) and delivery_max >= delivery_avg
