@@ -1068,7 +1068,7 @@ export default function App() {
                             <time dateTime={getAuditTimestamp(event.created_at).dateTime}>{getAuditTimestamp(event.created_at).label}</time>
                             {Object.keys(event.details ?? {}).length > 0 && (
                               <details className="audit-details">
-                                <summary>View redacted details</summary>
+                                <summary aria-label={`View redacted details for ${event.event_type.replaceAll("_", " ")} event`}>View redacted details</summary>
                                 <button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy redacted details for audit event ${event.id}`}
                                   onClick={() => void copyAuditEventDetails(event)}>
                                   {copiedAuditEventId === event.id ? "Copied" : "Copy JSON"}

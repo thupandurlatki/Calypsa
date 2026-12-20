@@ -1323,3 +1323,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Associate the Load more control with the list it appends to using `aria-controls`.
 - [x] Preserve the existing cursor pagination, loading disablement and live-region announcement behavior.
 - [x] Add frontend regression coverage for the control/list relationship.
+
+
+## Phase 14 — Dashboard (Part 135): Contextual audit detail disclosures
+
+- [x] Give each repeated redacted-detail disclosure a contextual accessible name derived from its audit event type.
+- [x] Preserve the visible summary wording and native disclosure behavior.
+- [x] Keep the detail payload on the existing server-redacted response path.
+- [x] Add frontend regression coverage for the event-specific disclosure label.
