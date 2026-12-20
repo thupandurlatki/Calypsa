@@ -426,7 +426,33 @@ def test_health_summary_includes_audit_queue_counters():
     assert "100 delivered" in details
     assert "2 failed" in details
     assert "1 dropped" in details
-    assert any("notifications have been dropped" in warning for warning in health_warnings(snapshot))
+    warnings = health_warnings(snapshot)
+    assert any("notification deliveries have failed (2 total)" in warning for warning in warnings)
+    assert any("notifications have been dropped" in warning for warning in warnings)
+
+
+def test_audit_delivery_failures_degrade_health_without_queue_drops():
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "audit_queue_pending": 0, "audit_queue_failed": 1,
+        "audit_queue_dropped": 0,
+    }
+    warnings = health_warnings(snapshot)
+    assert warnings == ["audit notification deliveries have failed (1 total)"]
+    state, _ = health_summary({
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        "database": "connected", "scheduler": "running",
+        **snapshot,
+    })
+    assert state == "Degraded"
+
+
+def test_zero_or_legacy_audit_failure_metrics_do_not_add_warnings():
+    from calypsa.health import health_warnings
+
+    base = {"database": "connected", "scheduler": "running", "audit_queue_failed": 0}
+    assert health_warnings(base) == []
+    assert health_warnings({"database": "connected", "scheduler": "running"}) == []
 
 
 def test_audit_queue_backlog_degrades_health_at_capacity_warning_threshold():

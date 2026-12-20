@@ -335,6 +335,7 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     audit_capacity = number("audit_queue_capacity")
     audit_utilization = number("audit_queue_utilization_percent")
     audit_dropped = number("audit_queue_dropped")
+    audit_failed = number("audit_queue_failed")
     if audit_capacity is None or audit_capacity <= 0:
         audit_capacity = 500.0
     if audit_utilization is None and audit_pending is not None:
@@ -344,6 +345,8 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
             f"audit notification queue is nearing capacity "
             f"({audit_pending:.0f}/{audit_capacity:.0f} pending; {audit_utilization:.1f}%)"
         )
+    if audit_failed is not None and audit_failed > 0:
+        warnings.append(f"audit notification deliveries have failed ({audit_failed:.0f} total)")
     if audit_dropped is not None and audit_dropped > 0:
         warnings.append(f"audit notifications have been dropped ({audit_dropped:.0f} total)")
     audit_age = number("audit_queue_oldest_age_seconds")

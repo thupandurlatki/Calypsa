@@ -374,3 +374,14 @@ Latency metrics use monotonic time and bounded process-local samples. Queue wait
 - [x] Add dispatcher, health snapshot and threshold regression tests.
 
 Capacity and high-water metrics are process-local. The high-water mark is diagnostic and does not reset when the queue drains; current utilization is calculated from the live pending count and configured capacity.
+
+
+### Phase 6 — Part 26: Audit delivery failure health assessment
+
+- [x] Treat failed Discord audit-notification deliveries as an actionable health warning, not merely an informational counter.
+- [x] Include the process-lifetime failed-delivery count in the existing shared health assessment so prefix and slash `status` remain identical.
+- [x] Keep transient retry attempts informational; only a final failed delivery degrades health.
+- [x] Preserve compatibility with older snapshots that omit audit failure telemetry and with healthy snapshots reporting zero failures.
+- [x] Add regression tests for failed delivery, queue-drop independence, zero failures and legacy snapshots.
+
+A final failed delivery indicates that the Discord notification was not delivered even though its durable audit record remains stored. The process-lifetime counter intentionally keeps health Degraded until the process restarts; inspect the configured audit destination and bot channel permissions before clearing the condition. Retry attempts that later succeed do not increment the failed counter.
