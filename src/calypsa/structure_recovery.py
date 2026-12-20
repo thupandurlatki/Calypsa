@@ -399,6 +399,54 @@ class StructureRecoveryService(StructureSnapshotService):
         await self.session.commit()
         return snapshot
 
+    async def get_recovering_snapshot(
+        self, guild_id: int, snapshot_id: int,
+    ) -> GuildStructureSnapshot:
+        snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
+            GuildStructureSnapshot.id == snapshot_id,
+            GuildStructureSnapshot.guild_id == guild_id,
+            GuildStructureSnapshot.status == "recovering",
+        ))
+        if snapshot is None:
+            raise StructureRecoveryError("No in-progress recovery snapshot with that ID exists in this server.")
+        return snapshot
+
+    async def resolve_recovery_state(
+        self, guild_id: int, snapshot_id: int, actor_id: int, *,
+        resolution: str, new_structure_id: int | None = None,
+    ) -> GuildStructureSnapshot:
+        snapshot = await self.get_recovering_snapshot(guild_id, snapshot_id)
+        now = datetime.now(UTC)
+        kind = str(resolution).strip().lower()
+        if kind == "release":
+            if new_structure_id is not None:
+                raise StructureRecoveryError("Do not provide a new structure ID when releasing a snapshot.")
+            snapshot.status = "available"
+            snapshot.recovery_started_at = None
+        elif kind == "recovered":
+            if new_structure_id is None or int(new_structure_id) <= 0:
+                raise StructureRecoveryError("A valid new structure ID is required to mark recovery complete.")
+            snapshot.status = "recovered"
+            snapshot.recovery_started_at = None
+            snapshot.recovered_by = actor_id
+            snapshot.recovered_at = now
+        else:
+            raise StructureRecoveryError("Resolution must be release or recovered.")
+        resource_type = "discord_channel" if snapshot.structure_type == "channel" else "discord_role"
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="structure_recovery_reconciled", actor_id=actor_id,
+            target_id=int(new_structure_id) if new_structure_id is not None else snapshot.structure_id,
+            resource_type=resource_type,
+            resource_id=int(new_structure_id) if new_structure_id is not None else snapshot.structure_id,
+            details={
+                "snapshot_id": snapshot.id, "resolution": kind,
+                "old_structure_id": snapshot.structure_id,
+                "new_structure_id": new_structure_id,
+            },
+        ))
+        await self.session.commit()
+        return snapshot
+
     async def record_failure(
         self, guild_id: int, snapshot_id: int, actor_id: int, reason: str,
     ) -> None:
