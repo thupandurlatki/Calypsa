@@ -750,3 +750,12 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify a UTC-07:00 claim timestamp representing 179.999 seconds remains active after absolute-time comparison.
 - [x] Verify fractional-second truncation is consistent across positive and negative UTC offsets.
 - [x] Preserve exact-boundary expiry, future-timestamp clamping, naive timestamp UTC normalization, ownership fencing, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 6 — Part 67: Relational moderation-to-audit correlation
+
+- [x] Add a nullable, indexed foreign key from audit entries to moderation cases; preserve unrelated gateway audit events with a null reference.
+- [x] Link completed, failed, partial softban and automatic warning-escalation audit events to their durable moderation case rows.
+- [x] Use `ON DELETE SET NULL` so deleting a case cannot erase its independent audit history.
+- [x] Add model-level regression coverage for nullable linkage, foreign-key target and lookup index.
+- [x] Preserve existing case-number metadata, audit history permission gates, notification outbox behavior, RBAC and prefix/slash command parity.
