@@ -1294,3 +1294,39 @@ describe("Calypsa dashboard", () => {
     expect(editedField).toHaveFocus();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+
+  it("lists, adds and deletes AutoMod keyword and domain rules", async () => {
+    const existing = [{ id: 4, rule_type: "domain", value: "bad.example", enabled: true }];
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({ automod_rules: existing })))
+      .mockResolvedValueOnce(jsonResponse({ rule: { id: 5, rule_type: "keyword", value: "spam", enabled: true } }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("bad.example")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Keyword"), { target: { value: " SPAM " } });
+    fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
+    expect(await screen.findByText("spam")).toBeInTheDocument();
+    const createCall = fetchMock.mock.calls.find(call => call[1]?.method === "POST");
+    expect(createCall?.[0]).toBe("/api/v1/guilds/10/automod/rules");
+    expect(JSON.parse(String(createCall?.[1]?.body))).toEqual({ rule_type: "keyword", value: " SPAM " });
+    fireEvent.click(screen.getByRole("button", { name: "Delete AutoMod rule bad.example" }));
+    await waitFor(() => expect(screen.queryByText("bad.example")).not.toBeInTheDocument());
+    expect(fetchMock.mock.calls.some(call => call[0] === "/api/v1/guilds/10/automod/rules/4" && call[1]?.method === "DELETE")).toBe(true);
+  });
+
+  it("shows AutoMod rule conflict feedback", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ detail: "duplicate" }, 409)));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText("Keyword"), { target: { value: "spam" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That AutoMod rule already exists.");
+  });
+});
