@@ -1497,3 +1497,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify editing the event-type draft does not clear an outstanding date-range validation error.
 - [x] Preserve each invalid field's aria-invalid and aria-describedby associations until its own field is corrected.
 - [x] Add regression coverage proving unrelated edits do not trigger extra audit requests.
+
+
+## Phase 14 — Dashboard (Part 159): Cross-field audit validation regression matrix
+
+- [x] Verify actor-ID errors survive edits to target and date drafts.
+- [x] Verify target-ID errors survive edits to actor and date drafts.
+- [x] Verify date-range errors survive edits to actor and target drafts.
+- [x] Assert invalid-field accessibility associations remain intact and no extra requests are issued.
