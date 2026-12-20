@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections import deque
 
 import discord
 from sqlalchemy import select
@@ -25,7 +26,10 @@ class AuditNotificationDispatcher:
         self.dropped = 0
         self.delivered = 0
         self.failed = 0
-        self._enqueued_at: asyncio.Queue[float] = asyncio.Queue(maxsize=max(1, int(max_queue_size)))
+        self._pending_enqueued_at: deque[float] = deque()
+        self.max_delivery_attempts = 3
+        self.retry_base_seconds = 1.0
+        self.retry_max_seconds = 10.0
 
     @property
     def pending(self) -> int:
@@ -34,16 +38,15 @@ class AuditNotificationDispatcher:
     @property
     def oldest_pending_age_seconds(self) -> int:
         """Return the age of the oldest queued notification, or zero when empty."""
-        try:
-            oldest = self._enqueued_at._queue[0]
-        except IndexError:
+        if not self._pending_enqueued_at:
             return 0
+        oldest = self._pending_enqueued_at[0]
         return max(0, int(time.monotonic() - oldest))
 
     def enqueue(self, channel: discord.TextChannel, embed: discord.Embed) -> bool:
         try:
             self._queue.put_nowait((channel, embed))
-            self._enqueued_at.put_nowait(time.monotonic())
+            self._pending_enqueued_at.append(time.monotonic())
             return True
         except asyncio.QueueFull:
             self.dropped += 1
@@ -60,23 +63,51 @@ class AuditNotificationDispatcher:
     async def run(self) -> None:
         while True:
             channel, embed = await self._queue.get()
+            if self._pending_enqueued_at:
+                self._pending_enqueued_at.popleft()
             try:
-                self._enqueued_at.get_nowait()
-                self._enqueued_at.task_done()
-            except asyncio.QueueEmpty:
-                pass
-            try:
-                await channel.send(
-                    embed=embed,
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
-                self.delivered += 1
-            except (discord.Forbidden, discord.NotFound, discord.HTTPException):
-                self.failed += 1
-                log.warning("Audit notification delivery failed for channel %s.", channel.id)
-            except Exception:
-                self.failed += 1
-                log.exception("Unexpected audit notification delivery failure for channel %s.", channel.id)
+                delivered = False
+                for attempt in range(1, self.max_delivery_attempts + 1):
+                    try:
+                        await channel.send(
+                            embed=embed,
+                            allowed_mentions=discord.AllowedMentions.none(),
+                        )
+                        self.delivered += 1
+                        delivered = True
+                        break
+                    except (discord.Forbidden, discord.NotFound):
+                        self.failed += 1
+                        log.warning("Audit notification delivery was rejected for channel %s.", channel.id)
+                        break
+                    except discord.HTTPException as exc:
+                        status = int(getattr(exc, "status", 0) or 0)
+                        retryable = status == 429 or status >= 500
+                        if not retryable or attempt >= self.max_delivery_attempts:
+                            self.failed += 1
+                            log.warning(
+                                "Audit notification delivery failed for channel %s (HTTP %s, attempt %d).",
+                                channel.id, status or "unknown", attempt,
+                            )
+                            break
+                        retry_after = getattr(exc, "retry_after", None) if status == 429 else None
+                        delay = min(
+                            self.retry_max_seconds,
+                            max(0.0, float(retry_after)) if retry_after is not None
+                            else self.retry_base_seconds * (2 ** (attempt - 1)),
+                        )
+                        log.warning(
+                            "Transient audit notification failure for channel %s (HTTP %s); retrying in %.2fs.",
+                            channel.id, status, delay,
+                        )
+                        await asyncio.sleep(delay)
+                    except Exception:
+                        self.failed += 1
+                        log.exception("Unexpected audit notification delivery failure for channel %s.", channel.id)
+                        break
+                if not delivered and self.failed == 0:
+                    # Defensive fallback if a future branch exits without recording an outcome.
+                    self.failed += 1
             finally:
                 self._queue.task_done()
             if self.min_interval:
