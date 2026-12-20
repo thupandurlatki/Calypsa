@@ -747,6 +747,7 @@ export default function App() {
                         className="guild-card"
                         key={guild.id}
                         aria-pressed={selectedGuildId === guild.id}
+                        aria-busy={overviewLoading && selectedGuildId === guild.id}
                         onClick={() => void selectGuild(guild.id)}
                       >
                         <span className="guild-avatar">{guild.name.slice(0, 1).toUpperCase()}</span>

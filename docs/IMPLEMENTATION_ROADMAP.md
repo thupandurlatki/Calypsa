@@ -1574,3 +1574,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep the skip link visually hidden until keyboard focus and ensure its focus treatment remains visible.
 - [x] Add regression coverage for the link destination and accessible target.
 - [x] Preserve existing session, guild selection, permissions and audit workflows; no API or command behavior changes.
+
+ 
+## Phase 14 — Dashboard (Part 169): Announce active server selection
+
+- [x] Expose the in-flight workspace request with `aria-busy` on the selected server card.
+- [x] Keep other server cards available so users can change selection while a request is pending.
+- [x] Verify that switching servers transfers the busy state and stale responses cannot overwrite the latest selection.
+- [x] Preserve existing workspace permissions, loading announcements, API behavior and audit workflows.

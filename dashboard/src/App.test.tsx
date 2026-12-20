@@ -61,6 +61,38 @@ describe("Calypsa dashboard", () => {
   });
 
 
+  it("announces the active guild selection and ignores stale workspace responses", async () => {
+    const secondGuild = { ...guild, id: "20", name: "Second Server" };
+    let resolveFirstWorkspace!: (response: Response) => void;
+    const firstWorkspace = new Promise<Response>((resolve) => {
+      resolveFirstWorkspace = resolve;
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild, secondGuild] }))
+      .mockReturnValueOnce(firstWorkspace)
+      .mockResolvedValueOnce(jsonResponse(workspace({ guild: secondGuild })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    const firstButton = await screen.findByRole("button", { name: /managed server/i });
+    const secondButton = screen.getByRole("button", { name: /second server/i });
+    fireEvent.click(firstButton);
+
+    expect(firstButton).toHaveAttribute("aria-busy", "true");
+    expect(secondButton).toHaveAttribute("aria-busy", "false");
+
+    fireEvent.click(secondButton);
+    expect(firstButton).toHaveAttribute("aria-busy", "false");
+    expect(secondButton).toHaveAttribute("aria-busy", "true");
+    expect(await screen.findByRole("heading", { name: "Second Server" })).toBeInTheDocument();
+
+    resolveFirstWorkspace(jsonResponse(workspace()));
+    await waitFor(() => expect(secondButton).toHaveAttribute("aria-busy", "false"));
+    expect(screen.getByRole("heading", { name: "Second Server" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Managed Server" })).not.toBeInTheDocument();
+  });
+
   it("renders safe fallback labels for missing and invalid audit timestamps", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
