@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from calypsa.health import collect_health_snapshot, format_uptime, health_summary
+from calypsa.health import collect_health_snapshot, format_uptime, health_summary, process_memory_rss_mb
 
 
 def test_format_uptime_uses_compact_units():
@@ -103,3 +103,21 @@ async def test_collect_health_snapshot_measures_database_response_time():
     assert snapshot["database_latency_ms"] >= 0
     _, details = health_summary(snapshot)
     assert "Database response:" in details
+
+
+
+def test_process_memory_rss_reads_linux_proc_status(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setattr(Path, "read_text", lambda self, **kwargs: "Name:\tpython\nVmRSS:\t12345 kB\n")
+    assert process_memory_rss_mb() == 12
+
+
+def test_process_memory_rss_is_best_effort_when_procfs_is_unavailable(monkeypatch):
+    from pathlib import Path
+
+    def unavailable(self, **kwargs):
+        raise OSError("private system detail")
+
+    monkeypatch.setattr(Path, "read_text", unavailable)
+    assert process_memory_rss_mb() == "n/a"
