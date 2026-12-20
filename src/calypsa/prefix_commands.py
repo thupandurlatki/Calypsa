@@ -1180,7 +1180,7 @@ class PrefixCommands(commands.Cog):
             f"{ctx.clean_prefix}security recovery preview <snapshot_id>, "
             f"{ctx.clean_prefix}security recovery request <snapshot_id>, "
             f"{ctx.clean_prefix}security recovery confirm <token>, "
-            f"or {ctx.clean_prefix}security recovery resolve <snapshot_id> <release|recovered> [new_id] [RELEASE-snapshot_id].",
+            f"or {ctx.clean_prefix}security recovery resolve <snapshot_id> <release|recovered> <RELEASE-snapshot_id|new_id>.",
             mention_author=False,
         )
 
@@ -1427,8 +1427,7 @@ class PrefixCommands(commands.Cog):
 
     @security_recovery_prefix.command(name="resolve")
     async def security_recovery_resolve_prefix(
-        self, ctx: commands.Context, snapshot_id: int, resolution: str,
-        new_structure_id: int | None = None, confirmation: str | None = None,
+        self, ctx: commands.Context, snapshot_id: int, resolution: str, value: str,
     ) -> None:
         auth = await self._security_permission(ctx)
         if auth is None:
@@ -1438,6 +1437,12 @@ class PrefixCommands(commands.Cog):
             async with database.session() as session:
                 service = StructureRecoveryService(session)
                 snapshot = await service.get_recovering_snapshot(guild.id, snapshot_id)
+                if resolution.strip().lower() == "recovered":
+                    if not value.isdigit() or int(value) <= 0:
+                        raise StructureRecoveryError("Provide the new resource ID when marking recovered.")
+                    new_structure_id, confirmation = int(value), None
+                else:
+                    new_structure_id, confirmation = None, value
                 resolved_id = validate_recovery_resolution(
                     guild, snapshot, resolution=resolution,
                     new_structure_id=new_structure_id, confirmation=confirmation,
