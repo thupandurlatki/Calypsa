@@ -19,6 +19,9 @@ type DashboardGuildOverview = {
   can_manage_settings: boolean;
   can_view_audit: boolean;
   can_manage_automod: boolean;
+  security?: DashboardSecuritySettings | null;
+  automod?: DashboardAutoModSettings | null;
+  audit?: { events: DashboardAuditEvent[]; next_cursor: number | null } | null;
 };
 
 type DashboardAutoModSettings = {
@@ -58,11 +61,9 @@ export default function App() {
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
   const [securityDraft, setSecurityDraft] = useState<DashboardSecuritySettings | null>(null);
-  const [securityLoading, setSecurityLoading] = useState(false);
   const [securitySaving, setSecuritySaving] = useState(false);
   const [securityError, setSecurityError] = useState("");
   const [automodDraft, setAutomodDraft] = useState<DashboardAutoModSettings | null>(null);
-  const [automodLoading, setAutomodLoading] = useState(false);
   const [automodSaving, setAutomodSaving] = useState(false);
   const [automodError, setAutomodError] = useState("");
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
@@ -118,94 +119,29 @@ export default function App() {
     setSelectedOverview(null);
     setOverviewLoading(true);
     setSettingsBusy(false);
-    setSecurityLoading(false);
     setSecuritySaving(false);
-    setAutomodLoading(false);
     setAutomodSaving(false);
     setAuditLoading(false);
     setAuditCursor(null);
     setError("");
     try {
-      const response = await fetch(`/api/v1/guilds/${encodeURIComponent(guildId)}`, {
-        credentials: "same-origin"
-      });
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/workspace`,
+        { credentials: "same-origin" }
+      );
       if (requestId !== selectionRequestId.current) return;
       if (response.status === 404) throw new Error("You no longer have management access to this server.");
-      if (!response.ok) throw new Error("Server details are temporarily unavailable.");
-      const overview = (await response.json()) as DashboardGuildOverview;
+      if (!response.ok) throw new Error("Server workspace is temporarily unavailable.");
+      const workspace = (await response.json()) as DashboardGuildOverview;
       if (requestId !== selectionRequestId.current) return;
-      setSelectedOverview(overview);
-      setSecurityDraft(null);
+      setSelectedOverview(workspace);
       setSecurityError("");
-      setAutomodDraft(null);
       setAutomodError("");
-      setAuditEvents([]);
-      setAuditCursor(null);
       setAuditError("");
-      if (overview.can_manage_settings) {
-        setSecurityLoading(true);
-        try {
-          const securityResponse = await fetch(
-            `/api/v1/guilds/${encodeURIComponent(guildId)}/security`,
-            { credentials: "same-origin" }
-          );
-          if (!securityResponse.ok) throw new Error("Security settings are temporarily unavailable.");
-          const securityPayload = (await securityResponse.json()) as { settings?: DashboardSecuritySettings };
-          if (requestId !== selectionRequestId.current) return;
-          if (securityPayload.settings) {
-            setSecurityDraft(securityPayload.settings);
-          }
-        } catch (reason) {
-          if (requestId === selectionRequestId.current) {
-            setSecurityError(reason instanceof Error ? reason.message : "Security settings are temporarily unavailable.");
-          }
-        } finally {
-          if (requestId === selectionRequestId.current) setSecurityLoading(false);
-        }
-      }
-      if (overview.can_manage_automod) {
-        setAutomodLoading(true);
-        try {
-          const automodResponse = await fetch(
-            `/api/v1/guilds/${encodeURIComponent(guildId)}/automod`,
-            { credentials: "same-origin" }
-          );
-          if (!automodResponse.ok) throw new Error("AutoMod settings are temporarily unavailable.");
-          const automodPayload = (await automodResponse.json()) as { settings?: DashboardAutoModSettings };
-          if (requestId !== selectionRequestId.current) return;
-          if (automodPayload.settings) setAutomodDraft(automodPayload.settings);
-        } catch (reason) {
-          if (requestId === selectionRequestId.current) {
-            setAutomodError(reason instanceof Error ? reason.message : "AutoMod settings are temporarily unavailable.");
-          }
-        } finally {
-          if (requestId === selectionRequestId.current) setAutomodLoading(false);
-        }
-      }
-      if (overview.can_view_audit) {
-        setAuditLoading(true);
-        try {
-          const auditResponse = await fetch(
-            `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?limit=10`,
-            { credentials: "same-origin" }
-          );
-          if (!auditResponse.ok) throw new Error("Audit history is temporarily unavailable.");
-          if (requestId !== selectionRequestId.current) return;
-          const auditPayload = (await auditResponse.json()) as {
-            events?: DashboardAuditEvent[];
-            next_cursor?: number | null;
-          };
-          if (requestId !== selectionRequestId.current) return;
-          setAuditEvents(Array.isArray(auditPayload.events) ? auditPayload.events : []);
-          setAuditCursor(typeof auditPayload.next_cursor === "number" ? auditPayload.next_cursor : null);
-        } catch (reason) {
-          if (requestId === selectionRequestId.current) {
-            setAuditError(reason instanceof Error ? reason.message : "Audit history is temporarily unavailable.");
-          }
-        } finally {
-          if (requestId === selectionRequestId.current) setAuditLoading(false);
-        }
-      }
+      setSecurityDraft(workspace.can_manage_settings ? workspace.security ?? null : null);
+      setAutomodDraft(workspace.can_manage_automod ? workspace.automod ?? null : null);
+      setAuditEvents(workspace.can_view_audit ? workspace.audit?.events ?? [] : []);
+      setAuditCursor(workspace.can_view_audit ? workspace.audit?.next_cursor ?? null : null);
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
@@ -352,9 +288,7 @@ export default function App() {
   async function logout() {
     selectionRequestId.current += 1;
     setSettingsBusy(false);
-    setSecurityLoading(false);
     setSecuritySaving(false);
-    setAutomodLoading(false);
     setAutomodSaving(false);
     setAuditLoading(false);
     setOverviewLoading(false);
@@ -370,7 +304,6 @@ export default function App() {
       setGuilds([]);
       setSelectedGuildId(null);
       setSelectedOverview(null);
-      setSecurityDraft(null);
       setSecurityDraft(null);
       setSecurityError("");
       setAutomodDraft(null);
@@ -490,9 +423,7 @@ export default function App() {
                         </div>
                         <span className="guild-count">SECURITY.MANAGE</span>
                       </div>
-                      {securityLoading ? (
-                        <p className="muted" role="status">Loading security settings…</p>
-                      ) : securityDraft ? (
+                      {securityDraft ? (
                         <div className="security-form">
                           <label className="security-switch">
                             <input
@@ -559,9 +490,7 @@ export default function App() {
                         </div>
                         <span className="guild-count">AUTOMOD.MANAGE</span>
                       </div>
-                      {automodLoading ? (
-                        <p className="muted" role="status">Loading AutoMod settings…</p>
-                      ) : automodDraft ? (
+                      {automodDraft ? (
                         <div className="automod-form">
                           <label className="security-switch">
                             <input type="checkbox" checked={automodDraft.enabled}
