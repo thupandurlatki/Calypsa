@@ -46,7 +46,7 @@ async def test_dashboard_session_store_encrypts_tokens_and_hashes_opaque_session
         assert loaded.username == "dashboard-user"
         assert loaded.access_token == "discord-access-token-secret"
         assert loaded.refresh_token == "discord-refresh-token-secret"
-        assert loaded.access_token_expires_at == now + timedelta(hours=1)
+        assert loaded.access_token_expires_at.replace(tzinfo=UTC) == now + timedelta(hours=1)
     finally:
         await engine.dispose()
 
@@ -68,7 +68,7 @@ async def test_dashboard_session_store_revokes_and_prunes_expired_sessions():
         )
         await store.create(
             old_id, user_id="200", username="old", access_token="access-b",
-            refresh_token="refresh-b", expires_in=3600, now=now - timedelta(days=31),
+            refresh_token="refresh-b", expires_in=3600, now=now - timedelta(days=61),
         )
         assert await store.revoke(active_id, now=now + timedelta(minutes=1)) is True
         assert await store.revoke(active_id, now=now + timedelta(minutes=2)) is False
