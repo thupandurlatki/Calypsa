@@ -300,6 +300,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
     state = "Degraded" if warnings else "Operational"
     details = (
         f"Gateway latency: {snapshot['latency_ms']} ms\n"
+        f"Health warnings: {'; '.join(warnings) if warnings else 'none'}\n"
         f"Commands (60s): {snapshot.get('command_count_60s', 0)} · avg/max {snapshot.get('command_avg_ms_60s', 'n/a')} / {snapshot.get('command_max_ms_60s', 'n/a')} ms\n"
         f"Slowest commands (60s): {snapshot.get('command_slowest_60s', 'n/a')}\n"
         f"Command outcomes (60s): {snapshot.get('command_success_60s', 0)} success · {snapshot.get('command_error_60s', 0)} errors · {snapshot.get('command_success_rate_60s', 'n/a')}% success\n"
