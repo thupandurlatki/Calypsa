@@ -662,6 +662,7 @@ def create_app(
             "can_manage_automod": can_manage_automod,
             "can_manage_rbac": can_manage_rbac,
             "roles": roles,
+            "permission_catalog": list(RBAC_PERMISSION_CATALOG) if can_manage_rbac else [],
             "security": security,
             "automod": automod,
             "audit": audit,
