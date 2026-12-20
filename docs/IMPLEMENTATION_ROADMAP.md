@@ -445,13 +445,3 @@ This part establishes the durable storage contract only. The existing in-memory 
 - [x] Add regression tests for atomic persistence and expired-lease recovery.
 
 Discord delivery cannot be transactionally committed with PostgreSQL. A crash after Discord accepts a send but before the delivered state commits leaves a narrow at-least-once replay window after lease expiry. Ambiguous in-process timeouts are terminal and are not automatically retried.
-
-
-### Phase 14 — Part 32: Durable outbox delivery regression coverage
-
-- [x] Verify a claimed pending row is delivered and persisted as delivered.
-- [x] Verify Discord sends suppress mentions.
-- [x] Verify HTTP 429 is rescheduled with bounded retry delay.
-- [x] Verify permanent Forbidden responses are terminal and recorded diagnostically.
-- [x] Verify delivery timeouts are terminal to avoid ambiguous duplicate sends.
-- [x] Verify a worker started after process restart can claim and complete a persisted pending row.

@@ -459,7 +459,12 @@ async def test_durable_worker_marks_successful_delivery_and_suppresses_mentions(
             assert row.delivered_at is not None
             assert row.claimed_at is None
         assert len(channel.sent) == 1
-        assert channel.allowed_mentions_seen == discord.AllowedMentions.none()
+        mentions = channel.allowed_mentions_seen
+        assert mentions is not None
+        assert mentions.everyone is False
+        assert mentions.users is False
+        assert mentions.roles is False
+        assert mentions.replied_user is False
         assert worker.delivered == 1
     finally:
         await client.close()
