@@ -26,7 +26,7 @@ from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
 from calypsa.scheduled_worker import ScheduledJobWorker
-from calypsa.health import collect_health_snapshot, health_summary
+from calypsa.health import collect_health_snapshot, health_summary, monitor_event_loop_lag
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +52,8 @@ class CalypsaBot(commands.Bot):
         self._community_worker_task: asyncio.Task | None = None
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
+        self.event_loop_lag_ms: int | str = "n/a"
+        self._event_loop_lag_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -83,6 +85,11 @@ class CalypsaBot(commands.Bot):
             return
         log.info("Logged in as %s (ID: %s).", self.user, self.user.id)
         log.info("Connected to %d guild(s).", len(self.guilds))
+        if self._event_loop_lag_task is None or self._event_loop_lag_task.done():
+            self._event_loop_lag_task = asyncio.create_task(
+                monitor_event_loop_lag(self),
+                name="calypsa-event-loop-lag-monitor",
+            )
         if self._role_expiry_task is None or self._role_expiry_task.done():
             self._role_expiry_task = asyncio.create_task(self._temporary_role_expiry_loop())
         if self._community_worker_task is None or self._community_worker_task.done():
@@ -669,6 +676,10 @@ class CalypsaBot(commands.Bot):
         log.info("Closing Calypsa services.")
         if self._scheduled_worker is not None:
             self._scheduled_worker.stop()
+        if self._event_loop_lag_task is not None:
+            self._event_loop_lag_task.cancel()
+            await asyncio.gather(self._event_loop_lag_task, return_exceptions=True)
+            self._event_loop_lag_task = None
         if self._scheduled_worker_task is not None:
             self._scheduled_worker_task.cancel()
             await asyncio.gather(self._scheduled_worker_task, return_exceptions=True)
