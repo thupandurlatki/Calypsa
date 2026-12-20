@@ -1257,7 +1257,7 @@ def create_app(
             event_type=event_type, actor_id=actor_id, from_at=from_at, to_at=to_at,
         )
         output = io.StringIO(newline="")
-        writer = csv.writer(output, lineterminator="\\r\\n")
+        writer = csv.writer(output, lineterminator="\r\n")
         writer.writerow(("id", "created_at", "event_type", "actor_id", "target_id", "details"))
         for event in audit["events"]:
             writer.writerow((
