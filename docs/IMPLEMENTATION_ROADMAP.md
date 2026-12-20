@@ -935,3 +935,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Refresh expiring access tokens server-side and atomically rotate encrypted access/refresh credentials.
 - [ ] Handle malformed guild records and Discord/network failures without exposing OAuth credentials.
 - [ ] Add regression tests for guild filtering, token refresh/rotation and token non-disclosure.
+
+
+## Phase 14 — Dashboard (Part 87): Manageable server selection UI
+
+- [ ] Fetch the authenticated user's server list through the protected API.
+- [ ] Display only servers where the user has owner, Manage Server or Administrator access.
+- [ ] Add responsive server cards, selection state and a clear empty state.
+- [ ] Cover authenticated selection, sign-out and empty server-list behavior in frontend tests.
