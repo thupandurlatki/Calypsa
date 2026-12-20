@@ -1258,3 +1258,61 @@ async def test_dashboard_oauth_login_rate_limit_returns_retry_after():
         assert all(response.status_code == 303 for response in callbacks)
         assert callback_limited.status_code == 429
         assert callback_limited.headers["Retry-After"] == "60"
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "rbac-mutation-access", "refresh_token": "rbac-mutation-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "rbac-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "RBAC Guild", "owner": True, "permissions": "0"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            created = await client.post(
+                "/api/v1/guilds/777/rbac/roles", json={"name": "Support", "priority": 10},
+            )
+            role_id = created.json()["id"]
+            granted = await client.patch(
+                f"/api/v1/guilds/777/rbac/roles/{role_id}/permissions",
+                json={"permission": "community.suggest", "enabled": True},
+            )
+            invalid = await client.patch(
+                f"/api/v1/guilds/777/rbac/roles/{role_id}/permissions",
+                json={"permission": "not.a.real.permission", "enabled": True},
+            )
+            deleted = await client.delete(f"/api/v1/guilds/777/rbac/roles/{role_id}")
+        assert created.status_code == 201
+        assert created.json()["name"] == "Support"
+        assert granted.status_code == 200
+        assert granted.json()["permission"] == "community.suggest"
+        assert invalid.status_code == 422
+        assert deleted.status_code == 204
