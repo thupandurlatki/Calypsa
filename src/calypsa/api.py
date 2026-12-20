@@ -75,6 +75,8 @@ def create_app(
         ).strip()
         if not all((client_id, client_secret, redirect_uri, secret)):
             raise HTTPException(status_code=503, detail="Dashboard authentication is not configured.")
+        if len(secret) < 32:
+            raise HTTPException(status_code=503, detail="Dashboard session secret must contain at least 32 characters.")
         if not redirect_uri.startswith(("https://", "http://localhost", "http://127.0.0.1")):
             raise HTTPException(status_code=503, detail="Dashboard OAuth redirect URI must use HTTPS.")
         return client_id, client_secret, redirect_uri, secret, redirect_uri.startswith("https://")
@@ -168,6 +170,8 @@ def create_app(
                 )
                 token_response.raise_for_status()
                 token_data = token_response.json()
+                if not isinstance(token_data, dict):
+                    raise ValueError("Discord returned an invalid token response.")
                 access_token = token_data.get("access_token")
                 if not isinstance(access_token, str) or not access_token:
                     raise ValueError("Discord did not return an access token.")
@@ -177,6 +181,8 @@ def create_app(
                 )
                 user_response.raise_for_status()
                 user_data = user_response.json()
+                if not isinstance(user_data, dict):
+                    raise ValueError("Discord returned an invalid user profile.")
                 user_id = user_data.get("id")
                 username = user_data.get("username")
                 if not isinstance(user_id, str) or not user_id.isdigit() or not isinstance(username, str):
