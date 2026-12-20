@@ -519,7 +519,7 @@ async def test_structure_recovery_state_reconciliation_is_audited_and_guild_scop
 
 @pytest.mark.asyncio
 async def test_recovery_request_retention_prunes_only_old_records_in_the_current_guild():
-    from datetime import timedelta
+    from datetime import datetime, timedelta, timezone
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.models import GuildStructureRecoveryRequest
