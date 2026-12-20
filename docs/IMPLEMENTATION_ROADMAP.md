@@ -912,11 +912,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 84): Encrypted server-side OAuth session store
 
-- [ ] Add a PostgreSQL-backed session record with hashed opaque session IDs and encrypted access/refresh tokens.
-- [ ] Derive an authenticated-encryption key from the high-entropy dashboard session secret; never store plaintext OAuth credentials.
-- [ ] Enforce 30-day absolute session expiry, explicit revocation and bounded cleanup of old records.
-- [ ] Add migration 0030 and regression tests for encryption-at-rest, retrieval, expiry, revocation and pruning.
-- [ ] Keep token access server-side only; browser cookies contain only opaque session identifiers.
+- [x] Add a PostgreSQL-backed session record with hashed opaque session IDs and encrypted access/refresh tokens.
+- [x] Derive an authenticated-encryption key from the high-entropy dashboard session secret; never store plaintext OAuth credentials.
+- [x] Enforce 30-day absolute session expiry, explicit revocation and bounded cleanup of old records.
+- [x] Add migration 0030 and regression tests for encryption-at-rest, retrieval, expiry, revocation and pruning.
+- [x] Keep token access server-side only; browser cookies contain only opaque session identifiers.
 
 
 ## Phase 14 — Dashboard (Part 85): API integration with opaque database-backed sessions
