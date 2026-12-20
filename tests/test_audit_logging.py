@@ -1083,3 +1083,57 @@ async def test_reliability_alert_rearms_after_all_signals_clear(monkeypatch):
             assert alert["claimed_at"] is not None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_alert_reconfiguration_resets_delivery_state_and_disables_claims(monkeypatch):
+    from datetime import datetime, timezone
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def unexpected_statistics(self, guild_id):
+        raise AssertionError("Disabled reliability alerts must not calculate statistics")
+
+    monkeypatch.setattr(AuditLogService, "notification_statistics", unexpected_statistics)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=882, enabled=True, log_channel_id=456,
+                reliability_alerts_enabled=True,
+                reliability_alert_cooldown_seconds=900,
+                reliability_alert_fingerprint="terminal_failures",
+                reliability_alert_status="sending",
+                reliability_alert_claimed_at=datetime.now(timezone.utc),
+                reliability_alert_sent_at=datetime.now(timezone.utc),
+            ))
+            await session.commit()
+
+        async with sessions() as session:
+            settings = await AuditLogService(session).configure_reliability_alerts(
+                882, 9002, False, 300
+            )
+            assert settings.reliability_alerts_enabled is False
+            assert settings.reliability_alert_cooldown_seconds == 300
+            assert settings.reliability_alert_fingerprint is None
+            assert settings.reliability_alert_status == "idle"
+            assert settings.reliability_alert_claimed_at is None
+            assert settings.reliability_alert_sent_at is None
+
+        async with sessions() as session:
+            assert await AuditLogService(session).claim_reliability_alert(882) is None
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 882,
+                AuditLogEntry.event_type == "audit_reliability_alerts_configured",
+            ).order_by(AuditLogEntry.id.desc()))
+            assert event is not None
+            assert event.actor_id == 9002
+            assert event.details == {"enabled": False, "cooldown_seconds": 300}
+    finally:
+        await engine.dispose()

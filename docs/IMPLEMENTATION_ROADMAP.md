@@ -589,3 +589,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify that the same signal can trigger a fresh alert if it reappears inside the previous cooldown after a fully recovered interval.
 - [x] Preserve the existing cooldown for continuously active fingerprints, changed-fingerprint behavior, row-lock reservation and ownership fencing.
 - [x] No command surface, prefix/slash parity, RBAC, or audit event schema changes; existing diagnostics remain read-only.
+
+
+### Phase 14 — Part 45: Reliability alert reconfiguration regression coverage
+
+- [x] Verify disabling automatic reliability alerts clears the fingerprint, active reservation, and prior successful-send timestamp.
+- [x] Verify disabled alerts short-circuit before statistics calculation or delivery reservation.
+- [x] Verify reconfiguration remains attributable through the immutable audit event and persists the selected cooldown.
+- [x] Preserve prefix/slash audit alerts parity, logs.manage authorization, status diagnostics and existing worker lifecycle behavior.
