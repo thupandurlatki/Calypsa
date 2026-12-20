@@ -19,11 +19,12 @@ from starlette.responses import RedirectResponse
 
 from calypsa.config import _database_url
 from calypsa.database import Database
+from calypsa.dashboard_sessions import DashboardSessionStore
 
 log = logging.getLogger(__name__)
 STATE_COOKIE = "calypsa_oauth_state"
 SESSION_COOKIE = "calypsa_session"
-SESSION_MAX_AGE = 3600
+SESSION_MAX_AGE = 30 * 24 * 60 * 60
 STATE_MAX_AGE = 600
 DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
@@ -39,6 +40,7 @@ def create_app(
     oauth_redirect_uri: str | None = None,
     session_secret: str | None = None,
     oauth_transport: httpx.AsyncBaseTransport | None = None,
+    session_store_factory: Any = DashboardSessionStore,
 ) -> FastAPI:
     """Create an API application with isolated database and auth lifecycles."""
     @asynccontextmanager
@@ -47,6 +49,14 @@ def create_app(
         normalized_url = _database_url(raw_url) if raw_url else None
         db = database_factory(normalized_url) if normalized_url else None
         app.state.database = db
+        configured_secret = (
+            session_secret if session_secret is not None
+            else os.getenv("DASHBOARD_SESSION_SECRET", "")
+        ).strip()
+        app.state.dashboard_session_store = (
+            session_store_factory(db.sessions, configured_secret)
+            if db is not None and configured_secret else None
+        )
         try:
             yield
         finally:
@@ -132,7 +142,7 @@ def create_app(
             "client_id": client_id,
             "redirect_uri": redirect_uri,
             "response_type": "code",
-            "scope": "identify",
+            "scope": "identify guilds",
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
@@ -163,6 +173,12 @@ def create_app(
         verifier = state_data.get("verifier") if isinstance(state_data, dict) else None
         if not isinstance(verifier, str) or not verifier:
             response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+
+        session_store = getattr(app.state, "dashboard_session_store", None)
+        if session_store is None:
+            response = RedirectResponse("/?auth_error=session_store_unavailable", status_code=303)
             clear_state_cookie(response, secure)
             return response
 
@@ -197,21 +213,39 @@ def create_app(
                     raise ValueError("Discord returned an invalid user profile.")
                 user_id = user_data.get("id")
                 username = user_data.get("username")
-                if not isinstance(user_id, str) or not user_id.isdigit() or not isinstance(username, str):
-                    raise ValueError("Discord returned an invalid user profile.")
+                refresh_token = token_data.get("refresh_token")
+                expires_in = token_data.get("expires_in")
+                if (
+                    not isinstance(user_id, str) or not user_id.isdigit()
+                    or not isinstance(username, str)
+                    or not isinstance(refresh_token, str) or not refresh_token
+                    or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+                ):
+                    raise ValueError("Discord returned an invalid OAuth profile or token response.")
         except (httpx.HTTPError, ValueError, TypeError):
             log.exception("Discord OAuth callback failed.")
             response = RedirectResponse("/?auth_error=oauth_failed", status_code=303)
             clear_state_cookie(response, secure)
             return response
 
-        session = URLSafeTimedSerializer(secret, salt="calypsa-dashboard-session").dumps({
-            "user_id": user_id,
-            "username": username[:100],
-        })
+        session_id = secrets.token_urlsafe(32)
+        try:
+            await session_store.create(
+                session_id,
+                user_id=user_id,
+                username=username,
+                access_token=access_token,
+                refresh_token=refresh_token,
+                expires_in=expires_in,
+            )
+        except Exception:
+            log.exception("Dashboard OAuth session could not be persisted.")
+            response = RedirectResponse("/?auth_error=session_store_unavailable", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
         response = RedirectResponse("/", status_code=303)
         response.set_cookie(
-            SESSION_COOKIE, session, max_age=SESSION_MAX_AGE, httponly=True,
+            SESSION_COOKIE, session_id, max_age=SESSION_MAX_AGE, httponly=True,
             secure=secure, samesite="lax", path="/",
         )
         clear_state_cookie(response, secure)
@@ -219,23 +253,25 @@ def create_app(
 
     @app.get("/api/v1/me", tags=["authentication"])
     async def current_user(request: Request) -> dict[str, str]:
-        _, _, _, secret, _ = auth_config()
+        auth_config()
         token = request.cookies.get(SESSION_COOKIE, "")
         if not token:
             raise HTTPException(status_code=401, detail="Authentication required.")
-        try:
-            data = URLSafeTimedSerializer(secret, salt="calypsa-dashboard-session").loads(
-                token, max_age=SESSION_MAX_AGE,
-            )
-        except (BadSignature, SignatureExpired):
-            raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
-        if not isinstance(data, dict) or not isinstance(data.get("user_id"), str):
+        store = getattr(app.state, "dashboard_session_store", None)
+        if store is None:
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.")
+        data = await store.get(token)
+        if data is None:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
-        return {"user_id": data["user_id"], "username": str(data.get("username", ""))}
+        return {"user_id": data.user_id, "username": data.username}
 
     @app.post("/auth/logout", status_code=204, tags=["authentication"])
-    async def logout() -> Response:
+    async def logout(request: Request) -> Response:
         _, _, _, _, secure = auth_config()
+        token = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if token and store is not None:
+            await store.revoke(token)
         response = Response(status_code=204)
         response.delete_cookie(SESSION_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
         return response
