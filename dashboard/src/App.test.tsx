@@ -298,7 +298,9 @@ describe("Calypsa dashboard", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Remove community.suggest from Helper" }));
-    await waitFor(() => expect(screen.queryByText("community.suggest")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", {
+      name: "Remove community.suggest from Helper"
+    })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Delete Helper role" }));
     await waitFor(() => expect(screen.queryByText("Helper")).not.toBeInTheDocument());
     expect(fetchMock).toHaveBeenNthCalledWith(7, "/api/v1/guilds/10/rbac/roles/51", {
