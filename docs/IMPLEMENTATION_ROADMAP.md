@@ -917,3 +917,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Enforce 30-day absolute session expiry, explicit revocation and bounded cleanup of old records.
 - [ ] Add migration 0030 and regression tests for encryption-at-rest, retrieval, expiry, revocation and pruning.
 - [ ] Keep token access server-side only; browser cookies contain only opaque session identifiers.
+
+
+## Phase 14 — Dashboard (Part 85): API integration with opaque database-backed sessions
+
+- [ ] Replace signed identity payload cookies with random opaque session identifiers.
+- [ ] Persist encrypted Discord access/refresh tokens through the session store and request the `guilds` OAuth scope.
+- [ ] Resolve current-user identity through the server-side session store and revoke sessions on logout.
+- [ ] Fail closed when database-backed session storage is unavailable; never fall back to client-side token or identity payloads.
+- [ ] Update OAuth/API tests for opaque cookies, token-free browser state, logout revocation and unavailable storage.
