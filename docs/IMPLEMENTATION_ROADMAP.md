@@ -1090,3 +1090,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Include guild-scoped managed roles, permission grants and assignment counts in the aggregated workspace only when authorized.
 - [ ] Render a read-only role inventory with priority, system status, permissions and member counts.
 - [ ] Keep role visibility hidden for users without rbac.manage and test workspace serialization.
+
+
+## Phase 14 — Dashboard (Part 105): RBAC role mutation API
+
+- [ ] Add owner/RBAC-authorized role creation, permission grant/revoke and role deletion endpoints.
+- [ ] Validate role names, priority bounds and permission keys against the centralized catalog.
+- [ ] Delegate hierarchy enforcement and audit events to RBACService; do not duplicate policy in the API.
+- [ ] Prevent system-role deletion and reject cross-guild or above-actor-priority changes.
+- [ ] Add API tests for create, permission updates, invalid keys and deletion.
