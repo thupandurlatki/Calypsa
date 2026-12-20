@@ -1149,7 +1149,7 @@ async def panic_command(interaction: discord.Interaction) -> None:
     await lockdown_command.callback(interaction)
 
 
-@app_commands.command(name="lockdown", description="Prepare a confirmed lockdown of every server channel.")
+@app_commands.command(name="lockdown", description="Lock every server channel immediately.")
 @app_commands.guild_only()
 async def lockdown_command(interaction: discord.Interaction) -> None:
     if interaction.guild is None or not isinstance(interaction.user, discord.Member):
@@ -1196,20 +1196,26 @@ async def lockdown_command(interaction: discord.Interaction) -> None:
     if not channels:
         await interaction.response.send_message("No server channels were found.", ephemeral=True)
         return
-    type_counts: dict[str, int] = {}
-    for item in channels:
-        label = type(item).__name__.replace("Channel", "").lower()
-        type_counts[label] = type_counts.get(label, 0) + 1
-    summary = ", ".join(f"{name}: {count}" for name, count in sorted(type_counts.items()))
-    view = ChannelLockdownConfirmView(client, interaction.guild, actor, channels)
-    await interaction.response.send_message(
-        f"**Confirm full-server lockdown of all {len(channels)} channels?**\\n"
-        f"Included channel types: {summary}.\\n"
-        "Threads inherit their parent channel permissions. Original @everyone overwrites "
-        "will be saved for restoration. Confirmation expires in 60 seconds.",
-        view=view,
-        ephemeral=True,
-    )
+    await interaction.response.defer(ephemeral=True)
+    locked_count = 0
+    failures: list[str] = []
+    for channel in channels:
+        try:
+            async with client.database.session() as session:
+                await ChannelManagementService(session).lock(channel, actor)
+            locked_count += 1
+        except ChannelManagementError as exc:
+            failures.append(f"{channel.name}: {exc}")
+        except Exception:
+            log.exception("Slash lockdown failed for channel ID %s.", channel.id)
+            failures.append(f"{channel.name}: unexpected internal error")
+    if failures:
+        await interaction.followup.send(
+            f"Full-server lockdown partially completed: {locked_count}/{len(channels)} channels locked; {len(failures)} failed.",
+            ephemeral=True,
+        )
+        return
+    await interaction.followup.send("✅ Full-server lockdown successful.", ephemeral=True)
 
 
 role_group = app_commands.Group(name="role", description="Manage Calypsa's internal permission roles.")
