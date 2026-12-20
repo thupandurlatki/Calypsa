@@ -1453,3 +1453,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Clear filter input drafts only after the server confirms a successful unfiltered audit request.
 - [x] Preserve the prior visible history and applied-filter snapshot when the clear request fails.
 - [x] Add regression coverage for failed clear requests retaining the user's draft inputs.
+
+
+## Phase 14 — Dashboard (Part 153): Verify cleared pagination filter snapshot
+
+- [x] Verify that a successful clear request resets the applied filter snapshot.
+- [x] Verify that the next cursor page is requested without stale event, actor, target or date filters.
+- [x] Add end-to-end frontend regression coverage across apply, clear and paginate transitions.

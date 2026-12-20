@@ -614,6 +614,43 @@ describe("Calypsa dashboard", () => {
   });
 
 
+  it("uses an unfiltered cursor after clearing audit filters", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({
+        events: [
+          { id: 92, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" }
+        ],
+        next_cursor: 91
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        events: [
+          { id: 90, event_type: "role_created", actor_id: "123", target_id: "50", details: {}, created_at: "2026-12-20T11:00:00Z" }
+        ],
+        next_cursor: 89
+      }))
+      .mockResolvedValueOnce(jsonResponse({ events: [], next_cursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    await screen.findByText("member banned");
+    await waitFor(() => expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false"));
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
+    fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("role created")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load more audit events" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
+    expect(fetchMock).toHaveBeenNthCalledWith(6, "/api/v1/guilds/10/audit?limit=10&before_id=89", {
+      credentials: "same-origin"
+    });
+  });
+
   it("preserves audit filter drafts when clearing filters fails", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
