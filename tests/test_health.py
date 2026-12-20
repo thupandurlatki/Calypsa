@@ -1,4 +1,8 @@
-from calypsa.health import format_uptime, health_summary
+from types import SimpleNamespace
+
+import pytest
+
+from calypsa.health import collect_health_snapshot, format_uptime, health_summary
 
 
 def test_format_uptime_uses_compact_units():
@@ -9,25 +13,73 @@ def test_format_uptime_uses_compact_units():
 
 def test_health_summary_reports_degraded_database_without_exposing_errors():
     state, details = health_summary({
-        "latency_ms": 42,
-        "guild_count": 3,
-        "uptime_seconds": 65,
-        "database": "unavailable",
-        "scheduler": "stopped",
+        "latency_ms": 42, "guild_count": 3, "uptime_seconds": 65,
+        "database": "unavailable", "pool_checked_out": 1,
+        "pool_overflow": 0, "scheduler": "stopped",
     })
     assert state == "Degraded"
     assert "Gateway latency: 42 ms" in details
     assert "Database: unavailable" in details
+    assert "DB pool checked out: 1" in details
     assert "Traceback" not in details
 
 
 def test_health_summary_reports_operational_when_required_services_are_healthy():
     state, details = health_summary({
-        "latency_ms": 18,
-        "guild_count": 1,
-        "uptime_seconds": 12,
-        "database": "connected",
-        "scheduler": "running",
+        "latency_ms": 18, "guild_count": 1, "uptime_seconds": 12,
+        "database": "connected", "pool_checked_out": 2,
+        "pool_overflow": 0, "scheduler": "running",
     })
     assert state == "Operational"
     assert "Scheduler worker: running" in details
+    assert "DB pool overflow: 0" in details
+
+
+@pytest.mark.asyncio
+async def test_collect_health_snapshot_includes_pool_telemetry():
+    class Pool:
+        def checkedout(self):
+            return 3
+
+        def overflow(self):
+            return 1
+
+    class Database:
+        engine = SimpleNamespace(pool=Pool())
+
+        async def check_connection(self):
+            return None
+
+    bot = SimpleNamespace(
+        started_at=0, latency=0.025, guilds=[1, 2], database=Database(),
+        _scheduled_worker_task=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["database"] == "connected"
+    assert snapshot["pool_checked_out"] == 3
+    assert snapshot["pool_overflow"] == 1
+    assert snapshot["scheduler"] == "starting"
+
+
+@pytest.mark.asyncio
+async def test_pool_telemetry_failure_does_not_break_status():
+    class BrokenPool:
+        def checkedout(self):
+            raise RuntimeError("internal details")
+
+        def overflow(self):
+            return 0
+
+    class Database:
+        engine = SimpleNamespace(pool=BrokenPool())
+
+        async def check_connection(self):
+            return None
+
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=Database(),
+        _scheduled_worker_task=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["database"] == "connected"
+    assert snapshot["pool_checked_out"] == "unavailable"
