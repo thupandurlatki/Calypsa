@@ -324,3 +324,15 @@ Transient retries happen inside the single dispatcher worker, so they intentiona
 - [x] Include retry and retry-exhausted counters in the shared health snapshot and status summary, used by prefix and slash status commands.
 - [x] Add dispatcher and health-summary regression tests.
 - [x] Preserve existing health warning thresholds: retry activity alone is informational; exhausted retries are already represented in the failed counter.
+
+
+### Phase 6 — Part 22: Audit delivery in-flight observability
+
+- [x] Track whether the serialized audit dispatcher is actively delivering a notification.
+- [x] Measure the age of the active delivery separately from queued notification age.
+- [x] Include in-flight count and age in the shared health snapshot and status output used by prefix and slash commands.
+- [x] Mark health Degraded when one delivery remains in flight for at least 60 seconds.
+- [x] Clear in-flight state in a finally block on success, failure or cancellation.
+- [x] Add dispatcher lifecycle and health-summary regression tests.
+
+In-flight telemetry distinguishes an empty queue from an active network send. It is process-local and diagnostic; it does not cancel, duplicate or automatically retry a send whose outcome is uncertain.
