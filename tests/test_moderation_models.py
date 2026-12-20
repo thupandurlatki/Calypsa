@@ -30,3 +30,13 @@ def test_automod_action_policy_table_is_registered() -> None:
     assert "automod_action_policies" in Base.metadata.tables
     assert AutoModActionPolicy.__tablename__ == "automod_action_policies"
     assert AutoModActionPolicy.timeout_seconds.nullable is True
+
+
+
+def test_audit_log_entries_can_reference_moderation_cases() -> None:
+    from calypsa.models import AuditLogEntry
+
+    column = AuditLogEntry.__table__.c.moderation_case_id
+    assert column.nullable is True
+    assert any(fk.target_fullname == "moderation_cases.id" for fk in column.foreign_keys)
+    assert any(index.name == "ix_audit_log_entries_moderation_case_id" for index in AuditLogEntry.__table__.indexes)
