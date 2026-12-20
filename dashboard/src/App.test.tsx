@@ -427,6 +427,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.change(screen.getByLabelText("Filter from date"), { target: { value: "2026-12-20T12:00" } });
     fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T14:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
     expect(await screen.findByText("member banned")).toBeInTheDocument();
     const from = new Date("2026-12-20T12:00").toISOString();
     const to = new Date("2026-12-20T14:00").toISOString();
