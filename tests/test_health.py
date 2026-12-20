@@ -10,6 +10,8 @@ from calypsa.health import (
     process_memory_rss_mb,
     process_open_fd_count,
     monitor_event_loop_lag,
+    record_command_latency,
+    command_latency_metrics,
 )
 
 
@@ -222,3 +224,38 @@ async def test_health_summary_includes_gateway_reconnect_counters():
     _, details = health_summary(snapshot)
     assert "Gateway disconnects: 4" in details
     assert "Gateway resumes: 3" in details
+
+def test_command_latency_metrics_use_rolling_window_and_bounded_samples(monkeypatch):
+    import time
+    from collections import deque
+
+    now = time.monotonic()
+    monkeypatch.setattr("calypsa.health.time.monotonic", lambda: now)
+    bot = SimpleNamespace(command_latency_samples=deque([
+        (now - 10, 100.0), (now - 30, 300.0), (now - 61, 900.0),
+    ], maxlen=500))
+    assert command_latency_metrics(bot) == (2, 200.0, 300.0)
+    record_command_latency(bot, 50)
+    count, average, maximum = command_latency_metrics(bot)
+    assert count == 3
+    assert average == 150.0
+    assert maximum == 300.0
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_and_summary_include_command_latency():
+    from collections import deque
+    import time
+
+    now = time.monotonic()
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None,
+        command_latency_samples=deque([(now - 2, 40.0), (now - 1, 80.0)], maxlen=500),
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["command_count_60s"] == 2
+    assert snapshot["command_avg_ms_60s"] == 60.0
+    assert snapshot["command_max_ms_60s"] == 80.0
+    _, details = health_summary(snapshot)
+    assert "Commands (60s): 2 · avg/max 60.0 / 80.0 ms" in details
