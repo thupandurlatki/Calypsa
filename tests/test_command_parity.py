@@ -199,7 +199,7 @@ def test_lockdown_prefix_accepts_text_duration_for_disable_alias():
 
     command = next(item for item in PrefixCommands.__cog_commands__ if item.name == "lockdown")
     assert command.signature == "<mode> [seconds]"
-    assert command.params["seconds"].annotation is str
+    assert command.params["seconds"].annotation == (str | None)
 
 
 def test_lockdown_slowmode_targets_all_guild_text_channels():
