@@ -738,3 +738,9 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify a future-dated reservation timestamp is clamped to zero age rather than producing a negative duration.
 - [x] Verify a sending status without a claim timestamp is reported as not reserved.
 - [x] Preserve lease-boundary inclusivity, naive timestamp UTC normalization, ownership fencing, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+### Phase 14 — Part 65: Reliability alert timezone-offset diagnostics regression coverage
+
+- [x] Verify offset-aware claim timestamps are compared by absolute instant against UTC, not by their displayed wall-clock values.
+- [x] Verify a UTC+05:00 timestamp representing the exact 180-second lease boundary is reclaim-eligible.
+- [x] Preserve future-timestamp clamping, naive timestamp UTC normalization, ownership fencing, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
