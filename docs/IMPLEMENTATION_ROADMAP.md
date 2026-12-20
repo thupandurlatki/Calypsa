@@ -1551,3 +1551,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify actor and target errors remain visible without stealing focus from an edited date field.
 - [x] Verify date-range errors remain visible while focus stays on an unrelated field being edited.
 - [x] Preserve local validation and request suppression behavior.
+
+
+## Phase 14 — Dashboard (Part 166): Consistent keyboard focus indicators
+
+- [x] Add a consistent high-visibility `:focus-visible` outline for links, buttons, form controls, summaries and tabindex-enabled controls.
+- [x] Keep pointer-only interactions visually unchanged by relying on the browser's `:focus-visible` modality behavior.
+- [x] Use an offset outline so focus remains distinguishable from existing borders and component backgrounds.
