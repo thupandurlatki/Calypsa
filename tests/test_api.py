@@ -23,6 +23,7 @@ class FakeDatabase:
 class FakeSessionStore:
     def __init__(self, _sessions: object, _secret: str) -> None:
         self.rows: dict[str, object] = {}
+        self.prune_calls = 0
 
     async def create(self, session_id: str, **values: object) -> None:
         from types import SimpleNamespace
@@ -37,6 +38,17 @@ class FakeSessionStore:
 
     async def get(self, session_id: str):
         return self.rows.get(session_id)
+    async def get_identity(self, session_id: str):
+        row = self.rows.get(session_id)
+        if row is None:
+            return None
+        from types import SimpleNamespace
+        return SimpleNamespace(user_id=row.user_id, username=row.username)
+
+    async def prune(self, **_kwargs: object) -> int:
+        self.prune_calls += 1
+        return 0
+
 
     async def update_tokens(self, session_id: str, **values: object) -> bool:
         row = self.rows.get(session_id)
@@ -535,3 +547,19 @@ async def test_dashboard_guilds_refreshes_expired_access_token_and_rotates_crede
         assert stores[0].rows[session_id].access_token == "rotated-access"
         assert stores[0].rows[session_id].refresh_token == "rotated-refresh"
     assert [request.url.path for request in requests].count("/api/oauth2/token") == 2
+
+
+@pytest.mark.asyncio
+async def test_dashboard_api_prunes_sessions_on_startup_and_stops_cleanup_worker():
+    app = create_app(
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+        session_secret="a-dashboard-session-secret-with-sufficient-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        store = app.state.dashboard_session_store
+        task = app.state.dashboard_session_cleanup_task
+        assert store.prune_calls == 1
+        assert task is not None and not task.done()
+    assert task.cancelled()
