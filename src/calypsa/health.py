@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -94,6 +95,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "process_memory_mb": process_memory_rss_mb(),
         "process_cpu_seconds": process_cpu_time_seconds(),
         "open_file_descriptors": process_open_fd_count(),
+        "active_threads": threading.active_count(),
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
@@ -131,6 +133,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Process memory: {snapshot.get('process_memory_mb', 'n/a')} MiB\n"
         f"Process CPU time: {snapshot.get('process_cpu_seconds', 'n/a')} s\n"
         f"Open file descriptors: {snapshot.get('open_file_descriptors', 'n/a')}\n"
+        f"Active threads: {snapshot.get('active_threads', 'n/a')}\n"
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
