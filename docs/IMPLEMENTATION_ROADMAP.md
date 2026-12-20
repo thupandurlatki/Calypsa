@@ -1731,3 +1731,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reject unsupported filter values and preserve cross-guild isolation.
 - [x] Document the endpoint and extend fake-database query coverage for moderation cases.
 - [ ] Integrate the case history into the dashboard UI in the next part.
+
+
+## Phase 14 — Dashboard (Part 188): Moderation case history UI
+
+- [x] Add a permission-gated moderation case history panel using the Part 187 API.
+- [x] Add action, status and target-member filters with bounded cursor pagination.
+- [x] Prevent stale workspace responses from overwriting the currently selected server.
+- [x] Reuse accessible dashboard form, loading, error and empty-state patterns.
+- [ ] Add dedicated interaction tests and verify the complete dashboard flow in CI.

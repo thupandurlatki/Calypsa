@@ -70,6 +70,8 @@ function normalizeAuditSnowflake(value: string): string | null {
   return normalized;
 }
 
+type DashboardModerationCase = { id: number; case_number: number; target_user_id: string; moderator_user_id: string; action: string; reason: string; status: string; duration_seconds: number | null; created_at: string | null; expires_at: string | null; updated_at: string | null; };
+
 type DashboardAuditEvent = {
   id: number;
   event_type: string;
@@ -136,6 +138,13 @@ export default function App() {
   const [rolePermissionDrafts, setRolePermissionDrafts] = useState<Record<number, string>>({});
   const [roleMemberDrafts, setRoleMemberDrafts] = useState<Record<number, string>>({});
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
+  const [moderationCases, setModerationCases] = useState<DashboardModerationCase[]>([]);
+  const [moderationCursor, setModerationCursor] = useState<number | null>(null);
+  const [moderationLoading, setModerationLoading] = useState(false);
+  const [moderationError, setModerationError] = useState("");
+  const [moderationActionFilter, setModerationActionFilter] = useState("");
+  const [moderationStatusFilter, setModerationStatusFilter] = useState("");
+  const [moderationTargetFilter, setModerationTargetFilter] = useState("");
   const [auditAppliedFilters, setAuditAppliedFilters] = useState("");
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -667,6 +676,27 @@ export default function App() {
     } finally {
       if (requestId === selectionRequestId.current) setAuditLoading(false);
     }
+  }
+
+  async function loadModerationCases(append = false) {
+    if (!selectedGuildId || !selectedOverview?.can_view_audit || moderationLoading) return;
+    const requestId = selectionRequestId.current;
+    const query = new URLSearchParams({ limit: "10" });
+    if (append && moderationCursor !== null) query.set("before_id", String(moderationCursor));
+    if (moderationActionFilter) query.set("action", moderationActionFilter);
+    if (moderationStatusFilter) query.set("status", moderationStatusFilter);
+    const target = normalizeAuditSnowflake(moderationTargetFilter);
+    if (moderationTargetFilter.trim() && target === null) { setModerationError("Target ID must be a valid Discord snowflake."); return; }
+    if (target) query.set("target_id", target);
+    setModerationLoading(true); setModerationError("");
+    try {
+      const response = await fetch("/api/v1/guilds/" + encodeURIComponent(selectedGuildId) + "/moderation/cases?" + query.toString(), { credentials: "same-origin" });
+      if (!response.ok) throw new Error("Moderation case history could not be loaded.");
+      const payload = await response.json() as { cases: DashboardModerationCase[]; next_cursor: number | null };
+      if (requestId !== selectionRequestId.current) return;
+      setModerationCases(current => append ? [...current, ...payload.cases] : payload.cases); setModerationCursor(payload.next_cursor);
+    } catch (reason) { if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case history could not be loaded."); }
+    finally { if (requestId === selectionRequestId.current) setModerationLoading(false); }
   }
 
   async function copyAuditEventDetails(event: DashboardAuditEvent) {
@@ -1273,6 +1303,22 @@ export default function App() {
 
                     </section>
                   )}
+                  <section className="audit-panel" aria-label="Moderation case history" aria-busy={moderationLoading}>
+                    <div className="guild-heading"><div><span className="panel-label">MODERATION</span><h2>Moderation case history</h2></div><span className="guild-count">{selectedOverview.can_view_audit ? "RBAC PROTECTED" : "RESTRICTED"}</span></div>
+                    {selectedOverview.can_view_audit ? <>
+                      <form className="audit-filters" aria-label="Moderation case filters" onSubmit={event => { event.preventDefault(); void loadModerationCases(false); }}>
+                        <label><span>Action</span><select aria-label="Filter moderation cases by action" value={moderationActionFilter} onChange={event => setModerationActionFilter(event.target.value)}><option value="">All actions</option>{["warn","timeout","mute","kick","ban","softban"].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+                        <label><span>Status</span><select aria-label="Filter moderation cases by status" value={moderationStatusFilter} onChange={event => setModerationStatusFilter(event.target.value)}><option value="">All statuses</option>{["pending","completed","failed"].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+                        <label><span>Target ID</span><input aria-label="Filter moderation cases by target ID" inputMode="numeric" value={moderationTargetFilter} onChange={event => setModerationTargetFilter(event.target.value)} /></label>
+                        <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button>
+                      </form>
+                      <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><p>{item.reason}</p></div><time>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
+                      {moderationError && <p className="error" role="alert">{moderationError}</p>}
+                      {!moderationCases.length && <p className="empty-state" role="status">No moderation cases loaded yet.</p>}
+                      <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(false)}>Load / refresh cases</button>
+                      {moderationCursor !== null && <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(true)}>Load more cases</button>}
+                    </> : <p className="owner-note">Moderation case history requires the logs.view permission in Calypsa.</p>}
+                  </section>
                   <section className="audit-panel" aria-label="Audit history" aria-busy={auditLoading}>
                     <div className="guild-heading">
                       <div>
