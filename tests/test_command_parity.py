@@ -291,4 +291,4 @@ def test_security_recovery_prefix_and_slash_commands_have_parity():
     }
     recovery = next(command for command in security_group.commands if command.name == "recovery")
     slash = {command.name for command in recovery.commands}
-    assert prefix == slash == {"list", "preview", "request"}
+    assert prefix == slash == {"list", "preview", "request", "confirm"}
