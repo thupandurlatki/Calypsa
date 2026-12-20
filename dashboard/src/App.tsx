@@ -16,6 +16,7 @@ type DashboardGuild = {
 type DashboardGuildOverview = {
   guild: DashboardGuild;
   configuration: { configured: boolean; enabled: boolean | null };
+  can_manage_settings: boolean;
 };
 
 export default function App() {
@@ -208,7 +209,7 @@ export default function App() {
                           : selectedOverview.configuration.enabled ? "Enabled" : "Disabled"}
                       </strong>
                     </div>
-                    {selectedOverview.guild.is_owner && selectedOverview.configuration.enabled !== null && (
+                    {selectedOverview.can_manage_settings && selectedOverview.configuration.enabled !== null && (
                       <button
                         className="secondary-button settings-toggle"
                         onClick={() => void toggleCalypsaAvailability()}
@@ -219,8 +220,8 @@ export default function App() {
                           : selectedOverview.configuration.enabled ? "Disable Calypsa" : "Enable Calypsa"}
                       </button>
                     )}
-                    {!selectedOverview.guild.is_owner && (
-                      <p className="owner-note">Only the Discord server owner can change core Calypsa availability.</p>
+                    {!selectedOverview.can_manage_settings && (
+                      <p className="owner-note">Requires the security.manage permission in Calypsa.</p>
                     )}
                   </section>
                 )}
