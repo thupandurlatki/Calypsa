@@ -1,4 +1,4 @@
-from calypsa.bot import (
+import pytest\n\nfrom calypsa.bot import (
     ban_command,
     audit_group,
     automod_group,
@@ -80,3 +80,43 @@ def test_automod_commands_are_registered() -> None:
         "keyword-remove", "domain-add", "domain-remove", "rules", "incidents",
         "action-set", "actions",
     }
+
+
+@pytest.mark.asyncio
+async def test_audit_reliability_alert_worker_survives_reservation_finalize_failure(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.bot import CalypsaBot
+
+    claim = {"channel_id": 44, "alerts": ["terminal_failures"],
+             "stats": {"failure_rate_percent": 12.5},
+             "claimed_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc)}
+    finish_calls = []
+
+    async def fake_claim(self, guild_id):
+        return claim
+
+    async def fake_finish(self, guild_id, *, delivered, expected_claimed_at):
+        finish_calls.append((guild_id, delivered, expected_claimed_at))
+        raise RuntimeError("temporary database failure")
+
+    monkeypatch.setattr(AuditLogService, "claim_reliability_alert", fake_claim)
+    monkeypatch.setattr(AuditLogService, "finish_reliability_alert", fake_finish)
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    channel = SimpleNamespace(send=AsyncMock())
+    guild = SimpleNamespace(id=123, get_channel=lambda channel_id: channel)
+    fake_bot = SimpleNamespace(database=Database(), fetch_channel=AsyncMock())
+
+    await CalypsaBot._process_audit_reliability_alert_guild(fake_bot, guild)
+
+    channel.send.assert_awaited_once()
+    assert len(finish_calls) == 1
+    assert finish_calls[0][0:2] == (123, True)

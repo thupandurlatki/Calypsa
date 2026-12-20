@@ -557,3 +557,13 @@ This fencing prevents stale workers from mutating a newer reservation's persiste
 - [x] Preserve the `logs.view` permission gate and avoid exposing alert payloads or internal exception details.
 
 An expired reservation is eligible for reclamation on the next normal worker claim. Status inspection does not mutate reservations or race the Part39 ownership-fencing mechanism.
+
+
+### Phase 14 — Part 41: Reliability alert worker failure isolation
+
+- [x] Isolate processing and reservation finalization per guild.
+- [x] Prevent a transient database failure while finalizing an alert from terminating the periodic worker.
+- [x] Preserve cancellation propagation and Part39 ownership fencing.
+- [x] Leave an unfinalized reservation to expire naturally so the existing atomic claim path can reclaim it.
+- [x] Add a regression test proving successful delivery plus failed finalization does not escape the guild processor.
+- [x] Keep prefix/slash command parity and existing `logs.view` / `logs.manage` permission boundaries unchanged.

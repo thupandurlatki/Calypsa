@@ -809,40 +809,63 @@ class CalypsaBot(commands.Bot):
         log.exception("Prefix command failed", exc_info=(type(error), error, error.__traceback__))
         await ctx.send("An internal error occurred. The error has been logged; please try again later.")
 
+    async def _process_audit_reliability_alert_guild(self, guild: discord.Guild) -> None:
+        """Process one guild without allowing a persistence failure to kill the worker."""
+        alert = None
+        delivered = False
+        try:
+            async with self.database.session() as session:
+                alert = await AuditLogService(session).claim_reliability_alert(guild.id)
+            if alert is None:
+                return
+            channel = guild.get_channel(alert["channel_id"])
+            if channel is None:
+                channel = await self.fetch_channel(alert["channel_id"])
+            stats = alert["stats"]
+            labels = ", ".join(x.replace("_", " ").title() for x in alert["alerts"])
+            message = (
+                f"⚠️ **Audit notification reliability alert**\\nSignals: **{labels}**\\n"
+                f"Failure rate: **{stats['failure_rate_percent']:.2f}%**\\n"
+                "Use `audit stats` to inspect delivery health."
+            )
+            await channel.send(message, allowed_mentions=discord.AllowedMentions.none())
+            delivered = True
+        except asyncio.CancelledError:
+            raise
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            log.warning("Could not deliver audit reliability alert for guild %s.", guild.id)
+        except Exception:
+            log.exception("Audit reliability alert processing failed for guild %s.", guild.id)
+        finally:
+            if alert is not None and self.database is not None:
+                try:
+                    async with self.database.session() as session:
+                        await AuditLogService(session).finish_reliability_alert(
+                            guild.id, delivered=delivered, expected_claimed_at=alert["claimed_at"]
+                        )
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    # Leave the reservation fenced and let its 180-second lease expire.
+                    # The next normal claim can reclaim it without stale workers overwriting it.
+                    log.exception(
+                        "Could not finalize audit reliability alert reservation for guild %s; "
+                        "the lease will expire and be reclaimed.",
+                        guild.id,
+                    )
+
     async def _audit_reliability_alert_loop(self) -> None:
         await self.wait_until_ready()
         while not self.is_closed():
             if self.database is not None:
                 for guild in list(self.guilds):
-                    delivered = False
                     try:
-                        async with self.database.session() as session:
-                            alert = await AuditLogService(session).claim_reliability_alert(guild.id)
-                        if alert is None:
-                            continue
-                        channel = guild.get_channel(alert["channel_id"])
-                        if channel is None:
-                            channel = await self.fetch_channel(alert["channel_id"])
-                        stats = alert["stats"]
-                        labels = ", ".join(x.replace("_", " ").title() for x in alert["alerts"])
-                        message = (f"⚠️ **Audit notification reliability alert**\\nSignals: **{labels}**\\n"
-                            f"Failure rate: **{stats['failure_rate_percent']:.2f}%**\\n"
-                            "Use `audit stats` to inspect delivery health.")
-                        await channel.send(message, allowed_mentions=discord.AllowedMentions.none())
-                        delivered = True
+                        await self._process_audit_reliability_alert_guild(guild)
                     except asyncio.CancelledError:
                         raise
-                    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                        log.warning("Could not deliver audit reliability alert for guild %s.", guild.id)
                     except Exception:
-                        log.exception("Audit reliability alert evaluation failed for guild %s.", guild.id)
-                    finally:
-                        if self.database is not None and 'alert' in locals() and alert is not None:
-                            async with self.database.session() as session:
-                                await AuditLogService(session).finish_reliability_alert(
-                                    guild.id, delivered=delivered, expected_claimed_at=alert["claimed_at"]
-                                )
-                            alert = None
+                        # Isolate unexpected guild-level failures; other guilds still get checked.
+                        log.exception("Audit reliability alert worker failed for guild %s.", guild.id)
             await asyncio.sleep(60)
 
     async def close(self) -> None:
