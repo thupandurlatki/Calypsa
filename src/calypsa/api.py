@@ -32,7 +32,7 @@ from calypsa.database import Database
 from calypsa.dashboard_rate_limits import DashboardRateLimiter
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
 from calypsa.models import (
-    AuditLogEntry, AutoModRule, GuildAutoModSettings, GuildRole, GuildSecuritySettings,
+    AuditLogEntry, AutoModRule, GuildAutoModSettings, GuildRole, GuildSecuritySettings, ModerationCase,
     GuildSettings, MemberRoleAssignment, RolePermission,
 )
 from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
@@ -1340,6 +1340,85 @@ def create_app(
             "guild_id": str(guild_id),
             "settings": response_values,
             "changed": bool(changes),
+        }
+
+
+    @app.get("/api/v1/guilds/{guild_id}/moderation/cases", tags=["dashboard"])
+    async def guild_moderation_cases(
+        guild_id: int, request: Request,
+        limit: int = Query(default=50, ge=1, le=100),
+        before_id: int | None = Query(default=None, ge=1),
+        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\\d{1,19}$"),
+        action: str | None = Query(default=None, min_length=1, max_length=20),
+        status: str | None = Query(default=None, min_length=1, max_length=20),
+    ) -> dict[str, object]:
+        if guild_id <= 0:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        available = await current_user_guilds(request)
+        guild = next((item for item in available["guilds"] if item["id"] == str(guild_id)), None)
+        if guild is None:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        try:
+            identity = await store.get_identity(session_id)
+        except SQLAlchemyError:
+            log.exception("Dashboard moderation identity lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard moderation storage is unavailable.")
+        normalized_action = action.strip().lower() if action is not None else None
+        normalized_status = status.strip().lower() if status is not None else None
+        if action is not None and (not normalized_action or normalized_action not in {"warn", "timeout", "mute", "kick", "ban", "softban"}):
+            raise HTTPException(status_code=422, detail="Unsupported moderation action.")
+        if status is not None and (not normalized_status or normalized_status not in {"pending", "completed", "failed"}):
+            raise HTTPException(status_code=422, detail="Unsupported moderation case status.")
+        target_value = int(target_id) if target_id is not None else None
+        if target_value is not None and not 1 <= target_value <= 9_223_372_036_854_775_807:
+            raise HTTPException(status_code=422, detail="Target ID is outside the Discord snowflake range.")
+        try:
+            async with db.session() as session:
+                allowed = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True, "logs.view",
+                )
+                if not allowed:
+                    raise HTTPException(status_code=403, detail="Missing the logs.view permission in Calypsa.")
+                statement = select(ModerationCase).where(ModerationCase.guild_id == guild_id)
+                if target_value is not None:
+                    statement = statement.where(ModerationCase.target_user_id == target_value)
+                if normalized_action is not None:
+                    statement = statement.where(ModerationCase.action == normalized_action)
+                if normalized_status is not None:
+                    statement = statement.where(ModerationCase.status == normalized_status)
+                if before_id is not None:
+                    statement = statement.where(ModerationCase.id < before_id)
+                result = await session.scalars(statement.order_by(ModerationCase.id.desc()).limit(limit + 1))
+                rows = list(result.all())
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            log.exception("Dashboard moderation case lookup failed.")
+            raise HTTPException(status_code=503, detail="Moderation case history is unavailable.") from None
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+        return {
+            "cases": [{
+                "id": row.id, "case_number": row.case_number,
+                "target_user_id": str(row.target_user_id),
+                "moderator_user_id": str(row.moderator_user_id),
+                "action": str(row.action), "reason": str(row.reason)[:1000],
+                "status": str(row.status), "duration_seconds": row.duration_seconds,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+                "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            } for row in rows],
+            "next_cursor": rows[-1].id if has_more and rows else None,
+            "filters": {"target_id": target_id, "action": normalized_action, "status": normalized_status},
         }
 
     @app.get("/api/v1/guilds/{guild_id}/audit", tags=["dashboard"])

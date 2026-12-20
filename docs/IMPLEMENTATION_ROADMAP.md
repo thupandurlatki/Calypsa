@@ -1721,3 +1721,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Combine filters consistently without changing the underlying rule collection.
 - [x] Reset all filter dimensions when switching guild workspaces.
 - [x] Add regression coverage for both enabled and disabled views.
+
+
+## Phase 14 — Dashboard (Part 187): Moderation case history API
+
+- [x] Add a guild-scoped, read-only moderation case endpoint protected by the existing `logs.view` capability.
+- [x] Support bounded cursor pagination and target, action and lifecycle-status filters.
+- [x] Serialize Discord snowflakes as strings and bound untrusted reason text.
+- [x] Reject unsupported filter values and preserve cross-guild isolation.
+- [x] Document the endpoint and extend fake-database query coverage for moderation cases.
+- [ ] Integrate the case history into the dashboard UI in the next part.

@@ -18,6 +18,7 @@ class FakeDatabase:
         self.security_settings: dict[int, object] = {}
         self.automod_settings: dict[int, object] = {}
         self.automod_rules: list[object] = []
+        self.moderation_cases: list[object] = []
         self.roles: list[object] = []
         self.role_permissions: list[object] = []
         self.assignments: list[object] = []
@@ -52,6 +53,16 @@ class FakeDatabase:
                             rows = [row for row in rows if getattr(row, name, None) == value]
                     rows.sort(key=lambda row: (row.rule_type, row.value))
                     return Result(rows)
+                if getattr(entity, "__name__", "") == "ModerationCase":
+                    rows = [row for row in self.moderation_cases if row.guild_id == next((getattr(c.right, "value", None) for c in getattr(statement, "_where_criteria", ()) if getattr(getattr(c, "left", None), "name", None) == "guild_id"), row.guild_id)]
+                    for criterion in getattr(statement, "_where_criteria", ()):
+                        left, right = getattr(criterion, "left", None), getattr(criterion, "right", None)
+                        name, value = getattr(left, "name", None), getattr(right, "value", None)
+                        if name and name != "guild_id": rows = [row for row in rows if getattr(row, name, None) == value]
+                    rows.sort(key=lambda row: row.id, reverse=True)
+                    limit_clause = getattr(statement, "_limit_clause", None)
+                    limit_value = getattr(limit_clause, "value", limit_clause)
+                    return Result(rows[:limit_value] if isinstance(limit_value, int) else rows)
                 if getattr(entity, "__name__", "") == "AuditLogEntry":
                     rows = list(self.audit_events)
                     criteria = []
