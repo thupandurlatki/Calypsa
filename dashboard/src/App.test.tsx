@@ -8,6 +8,16 @@ afterEach(() => {
 });
 
 describe("Calypsa dashboard", () => {
+  it("shows an accessible loading state while checking the session", async () => {
+    let resolveSession!: (response: Response) => void;
+    const pendingSession = new Promise<Response>((resolve) => { resolveSession = resolve; });
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(pendingSession));
+    render(<App />);
+    expect(screen.getByRole("status")).toHaveTextContent("Checking your session and servers");
+    resolveSession(new Response(null, { status: 401 }));
+    expect(await screen.findByRole("link", { name: /continue with discord/i })).toBeInTheDocument();
+  });
+
   it("shows Discord sign-in when no session exists", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
     render(<App />);
