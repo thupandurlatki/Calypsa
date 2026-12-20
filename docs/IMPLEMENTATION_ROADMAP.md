@@ -1308,3 +1308,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Mark the event-specific copy control as a polite live region so its Copied feedback is announced by assistive technology.
 - [x] Preserve its stable contextual accessible name and visible short-lived feedback.
 - [x] Add frontend regression coverage for the live announcement contract.
+
+
+## Phase 14 — Dashboard (Part 133): Announced empty audit results
+
+- [x] Expose the no-events audit result as a status message so assistive technology announces empty filtered histories.
+- [x] Preserve the existing live event list, loading status, RBAC visibility and filter behavior.
+- [x] Add frontend regression coverage for the empty-result announcement.

@@ -1080,7 +1080,7 @@ export default function App() {
                         ))}
                       </ul>
                         ) : (
-                          <p className="empty-state">No audit events are available for this server.</p>
+                          <p className="empty-state" role="status">No audit events are available for this server.</p>
                         )}
                       </>
                     )}

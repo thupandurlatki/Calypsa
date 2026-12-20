@@ -516,6 +516,17 @@ describe("Calypsa dashboard", () => {
   });
 
 
+  it("announces an empty audit history result", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({ audit: { events: [], next_cursor: null } })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByRole("status")).toHaveTextContent("No audit events are available for this server.");
+  });
+
   it("marks audit history busy during an in-flight refresh", async () => {
     let resolveRefresh!: (response: Response) => void;
     const pendingRefresh = new Promise<Response>((resolve) => { resolveRefresh = resolve; });
