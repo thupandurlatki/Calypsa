@@ -1374,6 +1374,9 @@ class PrefixCommands(commands.Cog):
 
     @security_recovery_prefix.command(name="list")
     async def security_recovery_list_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
+        if not 1 <= limit <= 25:
+            await ctx.reply("Limit must be between 1 and 25.", mention_author=False)
+            return
         auth = await self._security_permission(ctx)
         if auth is None:
             return
