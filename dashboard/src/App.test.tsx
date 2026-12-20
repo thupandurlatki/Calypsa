@@ -51,6 +51,16 @@ const workspace = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("Calypsa dashboard", () => {
+  it("provides a keyboard skip link to the main dashboard content", () => {
+    render(<App />);
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skipLink).toHaveAttribute("href", "#main-content");
+    const target = document.getElementById("main-content");
+    expect(target).toHaveAttribute("tabindex", "-1");
+    expect(target).toHaveAttribute("aria-labelledby", "page-title");
+  });
+
+
   it("renders safe fallback labels for missing and invalid audit timestamps", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
