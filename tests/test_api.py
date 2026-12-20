@@ -147,7 +147,10 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
             assert callback.headers["location"] == "/"
             callback_cookies = callback.headers.get_list("set-cookie")
             assert any("calypsa_oauth_state" in value for value in callback_cookies)
-            assert any("calypsa_session" in value for value in callback_cookies)
+            session_cookie = next(value for value in callback_cookies if "calypsa_session" in value)
+            assert "httponly" in session_cookie.lower()
+            assert "secure" in session_cookie.lower()
+            assert "samesite=lax" in session_cookie.lower()
 
             me = await client.get("/api/v1/me")
             assert me.status_code == 200
@@ -327,3 +330,32 @@ async def test_dashboard_oauth_allows_exact_localhost_http_for_development():
             response = await client.get("/auth/discord/login", follow_redirects=False)
         assert response.status_code == 302
         assert "secure" not in response.headers["set-cookie"].lower()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_rejects_malformed_user_profile_without_creating_session():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "short-lived-token"})
+        return httpx.Response(200, json={"id": ["not", "a", "snowflake"], "username": None})
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "code", "state": state},
+                follow_redirects=False,
+            )
+        assert callback.status_code == 303
+        assert callback.headers["location"] == "/?auth_error=oauth_failed"
+        assert not any("calypsa_session=" in value for value in callback.headers.get_list("set-cookie"))
