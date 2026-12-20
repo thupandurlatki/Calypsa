@@ -18,6 +18,18 @@ type DashboardGuildOverview = {
   configuration: { configured: boolean; enabled: boolean | null };
   can_manage_settings: boolean;
   can_view_audit: boolean;
+  can_manage_automod: boolean;
+};
+
+type DashboardAutoModSettings = {
+  enabled: boolean;
+  spam_threshold: number;
+  spam_window_seconds: number;
+  mention_limit: number;
+  emoji_limit: number;
+  max_attachments: number;
+  block_links: boolean;
+  block_invites: boolean;
 };
 
 type DashboardSecuritySettings = {
@@ -49,6 +61,10 @@ export default function App() {
   const [securityLoading, setSecurityLoading] = useState(false);
   const [securitySaving, setSecuritySaving] = useState(false);
   const [securityError, setSecurityError] = useState("");
+  const [automodDraft, setAutomodDraft] = useState<DashboardAutoModSettings | null>(null);
+  const [automodLoading, setAutomodLoading] = useState(false);
+  const [automodSaving, setAutomodSaving] = useState(false);
+  const [automodError, setAutomodError] = useState("");
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -104,6 +120,8 @@ export default function App() {
     setSettingsBusy(false);
     setSecurityLoading(false);
     setSecuritySaving(false);
+    setAutomodLoading(false);
+    setAutomodSaving(false);
     setAuditLoading(false);
     setAuditCursor(null);
     setError("");
@@ -119,6 +137,8 @@ export default function App() {
       setSelectedOverview(overview);
       setSecurityDraft(null);
       setSecurityError("");
+      setAutomodDraft(null);
+      setAutomodError("");
       setAuditEvents([]);
       setAuditCursor(null);
       setAuditError("");
@@ -141,6 +161,25 @@ export default function App() {
           }
         } finally {
           if (requestId === selectionRequestId.current) setSecurityLoading(false);
+        }
+      }
+      if (overview.can_manage_automod) {
+        setAutomodLoading(true);
+        try {
+          const automodResponse = await fetch(
+            `/api/v1/guilds/${encodeURIComponent(guildId)}/automod`,
+            { credentials: "same-origin" }
+          );
+          if (!automodResponse.ok) throw new Error("AutoMod settings are temporarily unavailable.");
+          const automodPayload = (await automodResponse.json()) as { settings?: DashboardAutoModSettings };
+          if (requestId !== selectionRequestId.current) return;
+          if (automodPayload.settings) setAutomodDraft(automodPayload.settings);
+        } catch (reason) {
+          if (requestId === selectionRequestId.current) {
+            setAutomodError(reason instanceof Error ? reason.message : "AutoMod settings are temporarily unavailable.");
+          }
+        } finally {
+          if (requestId === selectionRequestId.current) setAutomodLoading(false);
         }
       }
       if (overview.can_view_audit) {
@@ -173,6 +212,41 @@ export default function App() {
       }
     } finally {
       if (requestId === selectionRequestId.current) setOverviewLoading(false);
+    }
+  }
+
+  function updateAutoModDraft<K extends keyof DashboardAutoModSettings>(
+    key: K, value: DashboardAutoModSettings[K],
+  ) {
+    setAutomodDraft((current) => current ? { ...current, [key]: value } : current);
+  }
+
+  async function saveAutoModSettings() {
+    if (!selectedGuildId || !automodDraft) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    setAutomodSaving(true);
+    setAutomodError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/automod`,
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(automodDraft)
+        }
+      );
+      if (!response.ok) throw new Error("AutoMod settings could not be saved.");
+      const result = (await response.json()) as { settings: DashboardAutoModSettings };
+      if (requestId !== selectionRequestId.current) return;
+      setAutomodDraft(result.settings);
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setAutomodError(reason instanceof Error ? reason.message : "AutoMod settings could not be saved.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setAutomodSaving(false);
     }
   }
 
@@ -280,6 +354,8 @@ export default function App() {
     setSettingsBusy(false);
     setSecurityLoading(false);
     setSecuritySaving(false);
+    setAutomodLoading(false);
+    setAutomodSaving(false);
     setAuditLoading(false);
     setOverviewLoading(false);
     setBusy(true);
@@ -297,6 +373,8 @@ export default function App() {
       setSecuritySettings(null);
       setSecurityDraft(null);
       setSecurityError("");
+      setAutomodDraft(null);
+      setAutomodError("");
       setAuditEvents([]);
       setAuditCursor(null);
       setAuditError("");
@@ -470,6 +548,69 @@ export default function App() {
                         <p className="empty-state">Security settings could not be loaded.</p>
                       )}
                       {securityError && <p className="error" role="alert">{securityError}</p>}
+                    </section>
+                  )}
+                  {selectedOverview.can_manage_automod && (
+                    <section className="automod-panel" aria-label="AutoMod settings">
+                      <div className="guild-heading">
+                        <div>
+                          <span className="panel-label">AUTOMATED MODERATION</span>
+                          <h2>AutoMod settings</h2>
+                        </div>
+                        <span className="guild-count">AUTOMOD.MANAGE</span>
+                      </div>
+                      {automodLoading ? (
+                        <p className="muted" role="status">Loading AutoMod settings…</p>
+                      ) : automodDraft ? (
+                        <div className="automod-form">
+                          <label className="security-switch">
+                            <input type="checkbox" checked={automodDraft.enabled}
+                              onChange={(event) => updateAutoModDraft("enabled", event.target.checked)} />
+                            <span>Enable AutoMod</span>
+                          </label>
+                          <label className="security-field">
+                            <span>Spam threshold</span>
+                            <input type="number" min="2" max="20" value={automodDraft.spam_threshold}
+                              onChange={(event) => updateAutoModDraft("spam_threshold", Number(event.target.value))} />
+                          </label>
+                          <label className="security-field">
+                            <span>Spam window (seconds)</span>
+                            <input type="number" min="1" max="60" value={automodDraft.spam_window_seconds}
+                              onChange={(event) => updateAutoModDraft("spam_window_seconds", Number(event.target.value))} />
+                          </label>
+                          <label className="security-field">
+                            <span>Mention limit</span>
+                            <input type="number" min="1" max="50" value={automodDraft.mention_limit}
+                              onChange={(event) => updateAutoModDraft("mention_limit", Number(event.target.value))} />
+                          </label>
+                          <label className="security-field">
+                            <span>Emoji limit</span>
+                            <input type="number" min="1" max="50" value={automodDraft.emoji_limit}
+                              onChange={(event) => updateAutoModDraft("emoji_limit", Number(event.target.value))} />
+                          </label>
+                          <label className="security-field">
+                            <span>Maximum attachments</span>
+                            <input type="number" min="0" max="20" value={automodDraft.max_attachments}
+                              onChange={(event) => updateAutoModDraft("max_attachments", Number(event.target.value))} />
+                          </label>
+                          <label className="security-switch">
+                            <input type="checkbox" checked={automodDraft.block_links}
+                              onChange={(event) => updateAutoModDraft("block_links", event.target.checked)} />
+                            <span>Block links</span>
+                          </label>
+                          <label className="security-switch">
+                            <input type="checkbox" checked={automodDraft.block_invites}
+                              onChange={(event) => updateAutoModDraft("block_invites", event.target.checked)} />
+                            <span>Block Discord invites</span>
+                          </label>
+                          <button className="secondary-button security-save" onClick={() => void saveAutoModSettings()} disabled={automodSaving}>
+                            {automodSaving ? "Saving…" : "Save AutoMod settings"}
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="empty-state">AutoMod settings could not be loaded.</p>
+                      )}
+                      {automodError && <p className="error" role="alert">{automodError}</p>}
                     </section>
                   )}
                   <section className="audit-panel" aria-label="Audit history">
