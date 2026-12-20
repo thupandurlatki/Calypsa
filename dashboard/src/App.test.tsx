@@ -90,6 +90,7 @@ describe("Calypsa dashboard", () => {
     expect(overview).toHaveTextContent("Initialized");
     expect(overview).toHaveTextContent("Enabled");
     expect(await screen.findByText("member banned")).toBeInTheDocument();
+    expect(screen.getByText("member banned").closest("ul")).toHaveAttribute("aria-live", "polite");
     const details = screen.getByText("View redacted details");
     const detailContent = screen.getByText((_, element) => element?.tagName === "PRE");
     expect(detailContent).not.toBeVisible();

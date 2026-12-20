@@ -1051,7 +1051,7 @@ export default function App() {
                         ) : auditError ? (
                       <p className="error" role="alert">{auditError}</p>
                     ) : auditEvents.length ? (
-                      <ul className="audit-list">
+                      <ul className="audit-list" aria-live="polite" aria-relevant="additions text">
                         {auditEvents.map((event) => (
                           <li key={event.id}>
                             <div>

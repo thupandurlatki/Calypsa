@@ -1231,3 +1231,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep clear and refresh actions as non-submit buttons so they cannot accidentally submit the form.
 - [x] Preserve the existing filter validation, RBAC checks, loading state, pagination and export behavior.
 - [x] Add frontend regression coverage for form submission and button semantics.
+
+
+## Phase 14 — Dashboard (Part 123): Announced audit history updates
+
+- [x] Mark the audit event list as a polite live region so assistive technology is notified when refreshed or filtered results replace the list.
+- [x] Limit live announcements to meaningful additions and text changes while preserving paginated append behavior.
+- [x] Keep audit event content, redaction, RBAC visibility, loading and error handling unchanged.
+- [x] Add frontend regression coverage for the live-region accessibility contract.
