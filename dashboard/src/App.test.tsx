@@ -38,6 +38,13 @@ describe("Calypsa dashboard", () => {
         ] }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({
+          guild: { id: "10", name: "Managed Server", icon: null, is_owner: false, can_manage: true },
+          configuration: { configured: true, enabled: true }
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
@@ -47,7 +54,13 @@ describe("Calypsa dashboard", () => {
     const server = await screen.findByRole("button", { name: /managed server/i });
     fireEvent.click(server);
     expect(server).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("status")).toHaveTextContent("Selected server: Managed Server");
+    const overview = await screen.findByRole("region", { name: "Server overview" });
+    expect(overview).toHaveTextContent("Managed Server");
+    expect(overview).toHaveTextContent("Initialized");
+    expect(overview).toHaveTextContent("Enabled");
+    expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/v1/guilds/10", {
+      credentials: "same-origin"
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(screen.getByRole("link", { name: /continue with discord/i })).toBeInTheDocument());
@@ -76,3 +89,22 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("network unavailable");
   });
 });
+
+
+  it("shows a safe message when selected server details cannot be loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ user_id: "12345", username: "admin" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ guilds: [
+          { id: "10", name: "Managed Server", icon: null, is_owner: false, can_manage: true }
+        ] }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(null, { status: 503 })));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server details are temporarily unavailable.");
+  });
