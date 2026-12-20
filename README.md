@@ -499,3 +499,13 @@ The staff-only `<prefix>status` and `/status` snapshot now reports cumulative CP
 ## Phase 14 — Operational Observability (Part 6): open file descriptor count
 
 The staff-only `<prefix>status` and `/status` snapshot now reports the number of file descriptors currently open by the bot process when Linux procfs is available. This can help identify descriptor leaks or unexpectedly growing socket/file usage. The count is process-scoped, is not a container-wide limit or utilization percentage, and falls back to `n/a` when the host does not expose the required procfs path. It adds no dependency or database migration and uses the shared health snapshot and existing `logs.view` permission for both command interfaces.
+
+
+## Phase 14 — Operational Observability (Part 7): active thread count
+
+The staff-only `<prefix>status` and `/status` snapshot now reports the number
+of currently active Python threads in the bot process. This process-wide count
+can help identify unexpected thread growth, but does not identify individual
+threads or measure CPU usage. It uses Python's standard library, works across
+supported platforms, adds no dependency or database migration, and is exposed
+through the existing shared health snapshot and `logs.view` permission.
