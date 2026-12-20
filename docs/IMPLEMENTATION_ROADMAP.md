@@ -808,3 +808,13 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Add bounded snapshot listing service and SQLite regression coverage for supported types, privacy boundaries and audit links.
 
 Anti-nuke recovery remains manual and alert-only until the separate preview/confirmation restore workflow is implemented.
+
+
+### Phase 12 — Backup & Recovery (Part 5 / Part 73): Recovery preview and authorization requests
+
+- [x] Add matching prefix and slash commands to list available snapshots, preview a deleted structure and request recovery authorization.
+- [x] Require the security.manage permission and re-check bot/member Discord permissions, target absence, role hierarchy and Administrator-role ownership restrictions.
+- [x] Bind short-lived (five-minute), single-pending authorization tokens to the requesting actor and guild; persist only SHA-256 token hashes.
+- [x] Bind requests to a canonical snapshot checksum and preview fingerprint for later confirmation-time revalidation.
+- [x] Deliver prefix tokens by DM and cancel the request if DMs are unavailable; slash tokens are ephemeral.
+- [x] Keep preview/request operations non-destructive; actual structure recreation remains withheld until the confirmation/restore phase.
