@@ -605,14 +605,14 @@ class PrefixCommands(commands.Cog):
                     failures.append(f"#{channel.name}: unexpected error")
             action = "disabled" if duration == 0 else f"set to {duration}s"
             result = (
-                f"Server-wide slowmode {action}.\\n"
-                f"Updated: {updated}/{len(targets)} text channels.\\n"
+                f"Server-wide slowmode {action}.\n"
+                f"Updated: {updated}/{len(targets)} text channels.\n"
                 f"Failed: {len(failures)}"
             )
             if failures:
-                result += "\\n" + "\\n".join(failures[:10])
+                result += "\n" + "\n".join(failures[:10])
                 if len(failures) > 10:
-                    result += f"\\n…and {len(failures) - 10} more."
+                    result += f"\n…and {len(failures) - 10} more."
             await ctx.send(result)
             return
         if mode in {"disable", "off", "restore"}:
