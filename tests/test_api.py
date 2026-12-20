@@ -76,3 +76,32 @@ async def test_dashboard_api_hides_database_exception_details_from_readiness_res
             "status": "not_ready", "database": "unavailable",
         }
         assert "private connection detail" not in response.text
+
+
+
+def test_dashboard_api_runtime_settings_prefer_platform_port_and_validate_bounds():
+    from calypsa.api import api_runtime_settings
+
+    assert api_runtime_settings({"PORT": "9000", "API_PORT": "8000", "API_HOST": "127.0.0.1"}) == (
+        "127.0.0.1", 9000,
+    )
+    assert api_runtime_settings({"API_PORT": "8081"}) == ("0.0.0.0", 8081)
+    assert api_runtime_settings({}) == ("0.0.0.0", 8000)
+    with pytest.raises(ValueError):
+        api_runtime_settings({"PORT": "not-a-port"})
+    with pytest.raises(ValueError):
+        api_runtime_settings({"PORT": "65536"})
+
+
+def test_dashboard_api_entrypoint_runs_uvicorn_without_discord_credentials(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import calypsa.api as api_module
+
+    calls = []
+    monkeypatch.setattr(api_module, "api_runtime_settings", lambda: ("0.0.0.0", 8123))
+    monkeypatch.setitem(sys.modules, "uvicorn", SimpleNamespace(run=lambda *args, **kwargs: calls.append((args, kwargs))))
+    api_module.run()
+    assert calls == [(("calypsa.api:app",), {
+        "host": "0.0.0.0", "port": 8123, "log_level": "info", "access_log": True,
+    })]
