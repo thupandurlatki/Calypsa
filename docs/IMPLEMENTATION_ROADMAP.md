@@ -960,3 +960,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Display whether Calypsa configuration is initialized and enabled without exposing internal database details.
 - [ ] Handle lost permissions, unavailable storage and transient API failures with safe user-facing messages.
 - [ ] Add frontend tests for server overview display and failed detail loading.
+
+
+## Phase 14 — Dashboard (Part 90): Owner-only core availability control
+
+- [ ] Add a strict boolean endpoint to enable/disable Calypsa for a guild.
+- [ ] Require live Discord server-owner status; external Manage Server permission alone cannot bypass Calypsa's internal RBAC.
+- [ ] Record actor, previous state and new state in the audit log; avoid emitting audit noise for no-op updates.
+- [ ] Return safe errors for expired sessions and database failures.
+- [ ] Add tests for owner success, non-owner denial, strict input validation and audit attribution.
