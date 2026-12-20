@@ -45,6 +45,10 @@ describe("Calypsa dashboard", () => {
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ guild_id: "10", enabled: false, changed: true }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
@@ -60,6 +64,14 @@ describe("Calypsa dashboard", () => {
     expect(overview).toHaveTextContent("Enabled");
     expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/v1/guilds/10", {
       credentials: "same-origin"
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Disable Calypsa" }));
+    await waitFor(() => expect(overview).toHaveTextContent("Disabled"));
+    expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/settings", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: false })
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
