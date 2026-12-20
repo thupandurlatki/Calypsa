@@ -299,6 +299,13 @@ describe("Calypsa dashboard", () => {
     fireEvent.change(screen.getByLabelText("Permission to add to Helper"), { target: { value: "community.suggest" } });
     await waitFor(() => expect(screen.getByRole("button", { name: "Add permission to Helper" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Add permission to Helper" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
+    expect(fetchMock).toHaveBeenNthCalledWith(6, "/api/v1/guilds/10/rbac/roles/51/permissions", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ permission: "community.suggest", enabled: true })
+    });
     expect(await screen.findByText("community.suggest")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(6, "/api/v1/guilds/10/rbac/roles/51/permissions", {
       method: "PATCH",
