@@ -2,7 +2,22 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any
+
+
+def process_memory_rss_mb(status_path: str = "/proc/self/status") -> int | str:
+    """Return process resident memory in MiB when the OS exposes procfs."""
+    try:
+        for line in Path(status_path).read_text(encoding="utf-8").splitlines():
+            if line.startswith("VmRSS:"):
+                fields = line.split()
+                if len(fields) >= 2 and fields[2].lower() == "kb":
+                    return max(0, round(int(fields[1]) / 1024))
+                return "n/a"
+    except (OSError, ValueError, IndexError):
+        return "n/a"
+    return "n/a"
 
 
 async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
@@ -51,6 +66,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
 
     return {
         "latency_ms": latency_ms,
+        "process_memory_mb": process_memory_rss_mb(),
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
@@ -85,6 +101,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
     state = "Operational" if healthy else "Degraded"
     details = (
         f"Gateway latency: {snapshot['latency_ms']} ms\n"
+        f"Process memory: {snapshot.get('process_memory_mb', 'n/a')} MiB\n"
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
