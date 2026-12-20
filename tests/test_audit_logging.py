@@ -2143,6 +2143,8 @@ async def test_audit_csv_export_is_guild_scoped_time_bounded_and_row_limited():
             assert {int(row["guild_id"]) for row in rows} == {922}
             assert [row["event_type"] for row in rows] == ["moderation_action", "member_join"]
             assert rows[0]["moderation_case_id"] == "7"
+            assert rows[0]["resource_type"] == ""
+            assert rows[0]["resource_id"] == ""
             assert json.loads(rows[0]["details"]) == {"action": "timeout", "case_number": 7}
             with pytest.raises(ValueError):
                 await AuditLogService(session).export_csv(922, days=0)
