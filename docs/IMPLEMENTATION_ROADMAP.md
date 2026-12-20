@@ -1904,3 +1904,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Run Alembic's schema drift check against current SQLAlchemy metadata after upgrade.
 - [x] Keep production data untouched; migration execution is isolated to the ephemeral CI PostgreSQL service.
 - [ ] Verify migration upgrade, schema check, restore integration, Python matrix and container/dashboard builds.
+
+
+## Phase 15 — Production readiness (Part 204 follow-up): Supply the migration runner's database URL in CI
+
+- [x] Preserve TEST_DATABASE_URL for the backup restore integration tests.
+- [x] Also provide DATABASE_URL to Alembic's existing environment configuration, pointing only at the ephemeral PostgreSQL service.
+- [ ] Re-run the migration upgrade and schema drift check to expose any actual migration/schema discrepancies.
