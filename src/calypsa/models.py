@@ -134,6 +134,9 @@ class AuditLogEntry(Base):
     actor_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     target_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    moderation_case_id: Mapped[int | None] = mapped_column(
+        ForeignKey("moderation_cases.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     details: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
