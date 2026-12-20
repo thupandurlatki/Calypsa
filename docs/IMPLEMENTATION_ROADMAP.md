@@ -866,3 +866,11 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [x] Allow an administrator to mark a structure recovered only with a validated existing Discord resource ID.
 - [x] Audit both release and recovered resolutions; keep guild scoping and active recovery state checks.
 - [x] Extend prefix/slash parity tests to include the resolve subcommand and cover audited service state transitions.
+
+
+### Phase 12 — Backup & Recovery (Part 10 / Part 78): Bounded recovery authorization retention
+
+- [x] Retain consumed/expired recovery authorization records for a bounded 30-day audit window.
+- [x] Prune old authorization rows when a new request is created, scoped to the current guild.
+- [x] Preserve recent expired requests and every other guild's records; active requests are never eligible for pruning.
+- [x] Add deterministic regression coverage for consumed, expired and cross-guild records.
