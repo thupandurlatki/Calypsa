@@ -267,3 +267,16 @@ Thresholds: gateway and database latency >1,000 ms; event-loop current/average l
 - [x] Validate the optional recipient ID and cover state transitions, cooldown and configuration with tests.
 
 Automatic health DMs are disabled unless an administrator explicitly sets `HEALTH_ALERT_OWNER_ID` to the intended Discord user ID in the deployment environment. Discord DM privacy settings may prevent delivery; failures are logged and do not affect bot operation. Prefix/slash status continues to use the same health calculation and remains permission-gated by `logs.view`.
+
+
+## Phase 14 — Operational Observability (Part 17): Queued audit notification delivery
+
+- [x] Persist audit events first, then enqueue their Discord notification instead of awaiting a network send inside the event handler.
+- [x] Deliver notifications through one serialized worker with a conservative one-second minimum interval to reduce bursts and Discord rate-limit pressure.
+- [x] Bound the in-memory queue to 500 pending notifications; count and log overflow drops while retaining the persistent audit record.
+- [x] Continue processing after individual channel delivery failures and track delivered, failed, dropped and pending counts in the dispatcher.
+- [x] Start the dispatcher once per ready lifecycle and allow a five-second graceful drain during shutdown.
+- [x] Preserve the existing audit settings, database history, event payloads, allowed-mentions protections and prefix/slash audit command behavior.
+- [x] Add tests for FIFO delivery, bounded-queue overflow and worker resilience after a send failure.
+
+Trade-off: notification delivery is best-effort and process-local; persisted audit history remains the durable source of truth. A process crash can lose queued-but-not-yet-sent notifications, and queue overflow drops only the Discord notification—not the database audit record. The worker intentionally favors a steady send rate over immediate delivery during event bursts.
