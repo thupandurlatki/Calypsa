@@ -34,6 +34,7 @@ type DashboardRole = {
   is_system: boolean;
   permissions: string[];
   member_count: number;
+  members: string[];
 };
 
 type DashboardAutoModSettings = {
@@ -83,6 +84,7 @@ export default function App() {
   const [newRoleName, setNewRoleName] = useState("");
   const [newRolePriority, setNewRolePriority] = useState(10);
   const [rolePermissionDrafts, setRolePermissionDrafts] = useState<Record<number, string>>({});
+  const [roleMemberDrafts, setRoleMemberDrafts] = useState<Record<number, string>>({});
   const [auditEvents, setAuditEvents] = useState<DashboardAuditEvent[]>([]);
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -159,6 +161,7 @@ export default function App() {
       setNewRoleName("");
       setNewRolePriority(10);
       setRolePermissionDrafts({});
+      setRoleMemberDrafts({});
       setAuditError("");
       setSecurityDraft(workspace.can_manage_settings ? workspace.security ?? null : null);
       setAutomodDraft(workspace.can_manage_automod ? workspace.automod ?? null : null);
@@ -194,7 +197,7 @@ export default function App() {
       if (requestId !== selectionRequestId.current) return;
       setSelectedOverview((current) => current ? {
         ...current,
-        roles: [...(current.roles ?? []), { ...role, permissions: [], member_count: 0 }]
+        roles: [...(current.roles ?? []), { ...role, permissions: [], member_count: 0, members: [] }]
       } : current);
       setNewRoleName("");
     } catch (reason) {
@@ -239,6 +242,73 @@ export default function App() {
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setRbacError(reason instanceof Error ? reason.message : "The role permission could not be updated.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setRbacBusy(false);
+    }
+  }
+
+  async function assignDashboardRoleMember(role: DashboardRole) {
+    if (!selectedGuildId || !selectedOverview?.can_manage_rbac) return;
+    const userId = roleMemberDrafts[role.id]?.trim() ?? "";
+    if (!/^\\d{1,20}$/.test(userId) || BigInt(userId) <= 0n || BigInt(userId) > 9_223_372_036_854_775_807n) {
+      setRbacError("Enter a valid Discord user ID.");
+      return;
+    }
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    setRbacBusy(true);
+    setRbacError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/rbac/roles/${role.id}/members/${userId}`,
+        { method: "POST", credentials: "same-origin" }
+      );
+      if (!response.ok) throw new Error("The member could not be assigned to this role.");
+      if (requestId !== selectionRequestId.current) return;
+      setSelectedOverview((current) => current ? {
+        ...current,
+        roles: (current.roles ?? []).map((item) => item.id !== role.id ? item : {
+          ...item,
+          members: [...new Set([...item.members, userId])].sort(),
+          member_count: new Set([...item.members, userId]).size
+        })
+      } : current);
+      setRoleMemberDrafts((current) => ({ ...current, [role.id]: "" }));
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setRbacError(reason instanceof Error ? reason.message : "The member could not be assigned to this role.");
+      }
+    } finally {
+      if (requestId === selectionRequestId.current) setRbacBusy(false);
+    }
+  }
+
+  async function revokeDashboardRoleMember(role: DashboardRole, userId: string) {
+    if (!selectedGuildId || !selectedOverview?.can_manage_rbac) return;
+    if (!window.confirm(`Remove member ${userId} from the ${role.name} role?`)) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    setRbacBusy(true);
+    setRbacError("");
+    try {
+      const response = await fetch(
+        `/api/v1/guilds/${encodeURIComponent(guildId)}/rbac/roles/${role.id}/members/${userId}`,
+        { method: "DELETE", credentials: "same-origin" }
+      );
+      if (!response.ok) throw new Error("The member role could not be removed.");
+      if (requestId !== selectionRequestId.current) return;
+      setSelectedOverview((current) => current ? {
+        ...current,
+        roles: (current.roles ?? []).map((item) => item.id !== role.id ? item : {
+          ...item,
+          members: item.members.filter((memberId) => memberId !== userId),
+          member_count: Math.max(0, item.member_count - (item.members.includes(userId) ? 1 : 0))
+        })
+      } : current);
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) {
+        setRbacError(reason instanceof Error ? reason.message : "The member role could not be removed.");
       }
     } finally {
       if (requestId === selectionRequestId.current) setRbacBusy(false);
@@ -438,6 +508,7 @@ export default function App() {
       setNewRoleName("");
       setNewRolePriority(10);
       setRolePermissionDrafts({});
+      setRoleMemberDrafts({});
       setAuditEvents([]);
       setAuditCursor(null);
       setAuditError("");
@@ -656,7 +727,36 @@ export default function App() {
                                   </span>
                                 ))}
                               </div>
+                              <div className="role-members">
+                                {role.members.map((memberId) => (
+                                  <span className="role-member-item" key={memberId}>
+                                    <code>{memberId}</code>
+                                    <button
+                                      aria-label={`Remove ${role.name} from member ${memberId}`}
+                                      disabled={rbacBusy}
+                                      onClick={() => void revokeDashboardRoleMember(role, memberId)}
+                                    >×</button>
+                                  </span>
+                                ))}
+                              </div>
                               <div className="role-actions">
+                                <label>
+                                  <span className="sr-only">Discord member ID to add to {role.name}</span>
+                                  <input
+                                    aria-label={`Discord member ID to add to ${role.name}`}
+                                    inputMode="numeric"
+                                    value={roleMemberDrafts[role.id] ?? ""}
+                                    onChange={(event) => setRoleMemberDrafts((current) => ({
+                                      ...current, [role.id]: event.target.value
+                                    }))}
+                                  />
+                                </label>
+                                <button
+                                  className="secondary-button"
+                                  aria-label={`Assign ${role.name} to member`}
+                                  disabled={rbacBusy || !roleMemberDrafts[role.id]?.trim()}
+                                  onClick={() => void assignDashboardRoleMember(role)}
+                                >Assign member</button>
                                 <label>
                                   <span className="sr-only">Permission to add to {role.name}</span>
                                   <select
