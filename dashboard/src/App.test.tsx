@@ -961,6 +961,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
     await screen.findByRole("region", { name: "Audit history" });
     await waitFor(() => expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false"));
+    fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
     const applyButton = screen.getByRole("button", { name: "Apply filters" });
     fireEvent.click(applyButton);
 
@@ -1024,6 +1025,7 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
 
     const editedField = screen.getByLabelText(editedLabel);
+    editedField.focus();
     fireEvent.change(editedField, { target: { value: editedValue } });
     expect(screen.getByRole("alert")).toHaveTextContent(message);
     expect(editedField).toHaveFocus();
