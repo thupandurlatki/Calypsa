@@ -597,3 +597,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify disabled alerts short-circuit before statistics calculation or delivery reservation.
 - [x] Verify reconfiguration remains attributable through the immutable audit event and persists the selected cooldown.
 - [x] Preserve prefix/slash audit alerts parity, logs.manage authorization, status diagnostics and existing worker lifecycle behavior.
+
+
+### Phase 14 — Part 46: Reliability alert reconfiguration stale-worker regression coverage
+
+- [x] Verify a worker completing after alerts are disabled cannot restore a stale sent state.
+- [x] Verify the late completion cannot repopulate the cleared fingerprint, claim timestamp, or last-sent timestamp.
+- [x] Preserve Part39 ownership fencing and the existing atomic claim/finalization lifecycle.
+- [x] No command surface, prefix/slash parity, RBAC, or audit event schema changes; existing configuration audit logging remains intact.

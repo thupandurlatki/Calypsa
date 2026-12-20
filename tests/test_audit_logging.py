@@ -1137,3 +1137,50 @@ async def test_reliability_alert_reconfiguration_resets_delivery_state_and_disab
             assert event.details == {"enabled": False, "cooldown_seconds": 300}
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_late_reliability_alert_worker_cannot_finish_after_reconfiguration():
+    from datetime import datetime, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    old_claim = datetime.now(timezone.utc)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=883, enabled=True, log_channel_id=456,
+                reliability_alerts_enabled=True,
+                reliability_alert_cooldown_seconds=900,
+                reliability_alert_fingerprint="terminal_failures",
+                reliability_alert_status="sending",
+                reliability_alert_claimed_at=old_claim,
+            ))
+            await session.commit()
+
+        async with sessions() as session:
+            await AuditLogService(session).configure_reliability_alerts(
+                883, 9003, False, 600
+            )
+
+        # A Discord send that completes after the operator disables alerts is stale.
+        async with sessions() as session:
+            await AuditLogService(session).finish_reliability_alert(
+                883, delivered=True, expected_claimed_at=old_claim
+            )
+
+        async with sessions() as session:
+            settings = await session.get(GuildAuditSettings, 883)
+            assert settings.reliability_alerts_enabled is False
+            assert settings.reliability_alert_cooldown_seconds == 600
+            assert settings.reliability_alert_fingerprint is None
+            assert settings.reliability_alert_status == "idle"
+            assert settings.reliability_alert_claimed_at is None
+            assert settings.reliability_alert_sent_at is None
+    finally:
+        await engine.dispose()
