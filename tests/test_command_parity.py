@@ -126,3 +126,11 @@ def test_role_permission_group_is_registered_in_slash_command_tree():
     assert "permission" in _names(role)
     assert {"list", "create", "delete", "assign", "revoke", "permission"} <= _names(role)
 
+
+
+def test_runtime_status_is_available_through_prefix_and_slash_interfaces():
+    from calypsa.bot import status_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    assert status_command.name == "status"
+    assert PrefixCommands.status_prefix.name == "status"
