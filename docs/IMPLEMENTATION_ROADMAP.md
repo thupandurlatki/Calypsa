@@ -939,10 +939,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 87): Manageable server selection UI
 
-- [ ] Fetch the authenticated user's server list through the protected API.
-- [ ] Display only servers where the user has owner, Manage Server or Administrator access.
-- [ ] Add responsive server cards, selection state and a clear empty state.
-- [ ] Cover authenticated selection, sign-out and empty server-list behavior in frontend tests.
+- [x] Fetch the authenticated user's server list through the protected API.
+- [x] Display only servers where the user has owner, Manage Server or Administrator access.
+- [x] Add responsive server cards, selection state and a clear empty state.
+- [x] Cover loading, authenticated selection, sign-out and empty server-list behavior in frontend tests.
 
 
 ## Phase 14 — Dashboard (Part 88): Guild overview and access revalidation
