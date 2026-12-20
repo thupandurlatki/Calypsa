@@ -107,7 +107,7 @@ class CalypsaBot(commands.Bot):
         record_command_outcome(self, True)
         started = self._command_started_at.pop(ctx.message.id, None)
         if started is not None:
-            record_command_latency(self, (time.perf_counter() - started) * 1000)
+            record_command_latency(self, (time.perf_counter() - started) * 1000, ctx.command.qualified_name if ctx.command else "unknown")
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         if interaction.type is discord.InteractionType.application_command:
@@ -119,7 +119,7 @@ class CalypsaBot(commands.Bot):
         record_command_outcome(self, True)
         started = self._command_started_at.pop(interaction.id, None)
         if started is not None:
-            record_command_latency(self, (time.perf_counter() - started) * 1000)
+            record_command_latency(self, (time.perf_counter() - started) * 1000, command.qualified_name)
 
     async def on_app_command_error(
         self, interaction: discord.Interaction, command: app_commands.Command,
@@ -128,7 +128,7 @@ class CalypsaBot(commands.Bot):
         record_command_outcome(self, False)
         started = self._command_started_at.pop(interaction.id, None)
         if started is not None:
-            record_command_latency(self, (time.perf_counter() - started) * 1000)
+            record_command_latency(self, (time.perf_counter() - started) * 1000, command.qualified_name)
 
     async def on_disconnect(self) -> None:
         """Count gateway disconnect events for process-local diagnostics."""
@@ -719,7 +719,7 @@ class CalypsaBot(commands.Bot):
         record_command_outcome(self, False)
         started = self._command_started_at.pop(ctx.message.id, None)
         if started is not None:
-            record_command_latency(self, (time.perf_counter() - started) * 1000)
+            record_command_latency(self, (time.perf_counter() - started) * 1000, ctx.command.qualified_name if ctx.command else "unknown")
         error = getattr(error, "original", error)
         if isinstance(error, commands.CommandNotFound):
             # Unknown commands are not internal failures; keep the response quick and useful.
