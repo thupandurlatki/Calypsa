@@ -17,7 +17,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
 - Channel management: purge, permission-preserving lock/unlock, slowmode and
-  confirmation-gated full-server lockdown, channel slowmode mode (`;lockdown slow [seconds]`), and permission-preserving restoration
+  confirmation-gated full-server lockdown, server-wide text-channel slowmode mode (`;lockdown slow [seconds|disable]`), and permission-preserving restoration; regular `;slowmode` and `;unlock` remain channel-scoped
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
