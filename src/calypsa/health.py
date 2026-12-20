@@ -55,6 +55,21 @@ def active_asyncio_task_count() -> int | str:
         return "n/a"
 
 
+async def monitor_event_loop_lag(bot: Any, interval_seconds: float = 5.0) -> None:
+    """Continuously sample event-loop scheduling delay until the task is cancelled."""
+    loop = asyncio.get_running_loop()
+    interval = max(0.05, float(interval_seconds))
+    deadline = loop.time() + interval
+    while True:
+        await asyncio.sleep(max(0.0, deadline - loop.time()))
+        now = loop.time()
+        bot.event_loop_lag_ms = max(0, round((now - deadline) * 1000))
+        deadline += interval
+        # Avoid a burst of immediate samples after a long event-loop stall.
+        if deadline <= now:
+            deadline = now + interval
+
+
 async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     """Collect bounded, non-sensitive runtime diagnostics without exposing exceptions."""
     started_at = float(getattr(bot, "started_at", 0.0))
@@ -106,6 +121,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "open_file_descriptors": process_open_fd_count(),
         "active_threads": threading.active_count(),
         "active_asyncio_tasks": active_asyncio_task_count(),
+        "event_loop_lag_ms": getattr(bot, "event_loop_lag_ms", "n/a"),
         "guild_count": guild_count,
         "uptime_seconds": uptime_seconds,
         "database": database_state,
@@ -145,6 +161,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Open file descriptors: {snapshot.get('open_file_descriptors', 'n/a')}\n"
         f"Active threads: {snapshot.get('active_threads', 'n/a')}\n"
         f"Active asyncio tasks: {snapshot.get('active_asyncio_tasks', 'n/a')}\n"
+        f"Event loop lag: {snapshot.get('event_loop_lag_ms', 'n/a')} ms\n"
         f"Servers: {snapshot['guild_count']}\n"
         f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
         f"Database: {database}\n"
