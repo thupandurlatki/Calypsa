@@ -764,7 +764,7 @@ class PrefixCommands(commands.Cog):
     # Audit logging commands
     @commands.group(name="audit", invoke_without_command=True)
     async def audit_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/recent/case/export/failed/retry/inspect/stats`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/retention/recent/case/export/failed/retry/inspect/stats`")
 
     @audit_prefix.command(name="status")
     async def audit_status_prefix(self, ctx: commands.Context) -> None:
@@ -783,6 +783,8 @@ class PrefixCommands(commands.Cog):
         alert_enabled = bool(settings and settings.reliability_alerts_enabled)
         cooldown = int(settings.reliability_alert_cooldown_seconds) if settings else 900
         alert_state = settings.reliability_alert_status if settings else "idle"
+        retention_days = int(settings.audit_history_retention_days) if settings else 365
+        history_retention = "disabled" if retention_days == 0 else f"{retention_days} days"
         last_sent = (
             discord.utils.format_dt(settings.reliability_alert_sent_at, style="R")
             if settings and settings.reliability_alert_sent_at else "never"
@@ -791,7 +793,7 @@ class PrefixCommands(commands.Cog):
         reservation_age = f"{reservation['age_seconds']}s" if reservation["age_seconds"] is not None else "n/a"
         await ctx.reply(
             "Audit history is stored in PostgreSQL. "
-            f"{destination}.\n"
+            f"{destination}. History retention: **{history_retention}**.\n"
             f"Automatic reliability alerts: **{'Enabled' if alert_enabled else 'Disabled'}** "
             f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · reservation **{reservation_state}**"
             f" · lease age **{reservation_age} / {reservation['lease_seconds']}s** · last sent **{last_sent}**.",
@@ -982,6 +984,20 @@ class PrefixCommands(commands.Cog):
             await ctx.reply("Configure an enabled audit channel with audit channel first.", mention_author=False)
         else:
             await ctx.reply(f"Automatic audit reliability alerts {'enabled' if enabled else 'disabled'}; cooldown {cooldown_seconds}s.", mention_author=False)
+
+    @audit_prefix.command(name="retention")
+    async def audit_retention_prefix(self, ctx: commands.Context, days: int) -> None:
+        database, guild, actor = self._database(ctx)
+        if days != 0 and not 30 <= days <= 3650:
+            await ctx.reply("Retention must be 0 (disabled) or between 30 and 3,650 days.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.manage"):
+                await ctx.reply("Missing Calypsa permission: logs.manage.", mention_author=False)
+                return
+            await AuditLogService(session).configure_history_retention(guild.id, actor.id, days)
+        state = "disabled" if days == 0 else f"{days} days"
+        await ctx.reply(f"Audit history retention set to **{state}**.", mention_author=False)
 
     @audit_prefix.command(name="stats")
     async def audit_stats_prefix(self, ctx: commands.Context) -> None:
