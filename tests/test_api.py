@@ -1259,7 +1259,7 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
         assert "community.suggest" in payload["permission_catalog"]
         assert payload["roles"] == [{
             "id": 50, "name": "Moderator", "priority": 50, "is_system": True,
-            "permissions": ["moderation.warn"], "member_count": 1,
+            "permissions": ["moderation.warn"], "member_count": 1, "members": ["456"],
         }]
         assert payload["security"]["honeypot_channel_id"] == "123456789012345678"
         assert payload["automod"]["spam_threshold"] == 6
