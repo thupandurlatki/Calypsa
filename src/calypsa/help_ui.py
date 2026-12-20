@@ -16,7 +16,7 @@ CATEGORY_LABELS = {
     "warnings": "Moderation", "case-note": "Moderation", "case-notes": "Moderation",
     "case": "Moderation", "modstats": "Moderation", "blacklist": "Moderation",
     "purge": "Channel Management", "lock": "Channel Management",
-    "unlock": "Channel Management", "slowmode": "Channel Management",
+    "unlock": "Channel Management", "unlock-all": "Channel Management", "slowmode": "Channel Management",
     "lockdown": "Channel Management", "panic": "Channel Management",
     "role": "Role & Permission Management", "roles": "Role & Permission Management",
     "audit": "Audit Logging", "automod": "Auto Moderation",
