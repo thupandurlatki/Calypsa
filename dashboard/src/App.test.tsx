@@ -101,6 +101,63 @@ describe("Calypsa dashboard", () => {
     render(<App />);
     expect(await screen.findByRole("alert")).toHaveTextContent("network unavailable");
   });
+
+
+  it("hides the availability toggle when Calypsa RBAC denies settings access", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ user_id: "12345", username: "manager" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ guilds: [
+          { id: "10", name: "Managed Server", icon: null, is_owner: false, can_manage: true }
+        ] }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({
+          guild: { id: "10", name: "Managed Server", icon: null, is_owner: false, can_manage: true },
+          configuration: { configured: true, enabled: true },
+          can_manage_settings: false
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText(/requires the security.manage permission/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /disable calypsa/i })).not.toBeInTheDocument();
+  });
+
+  it("does not optimistically change availability when the save request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ user_id: "12345", username: "owner" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ guilds: [
+          { id: "10", name: "Managed Server", icon: null, is_owner: true, can_manage: true }
+        ] }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({
+          guild: { id: "10", name: "Managed Server", icon: null, is_owner: true, can_manage: true },
+          configuration: { configured: true, enabled: true },
+          can_manage_settings: true
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(null, { status: 503 })));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const overview = await screen.findByRole("region", { name: "Server overview" });
+    fireEvent.click(await screen.findByRole("button", { name: "Disable Calypsa" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server setting could not be updated.");
+    expect(overview).toHaveTextContent("Enabled");
+    expect(screen.getByRole("button", { name: "Disable Calypsa" })).toBeInTheDocument();
+  });
 });
 
 
