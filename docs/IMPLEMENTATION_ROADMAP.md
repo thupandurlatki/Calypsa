@@ -1395,3 +1395,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Show loading and error announcements independently from the existing event list.
 - [x] Show the empty state only when no events exist and no request or error is active.
 - [x] Add regression coverage for retaining the visible history after a pagination failure.
+
+ 
+## Phase 14 — Dashboard (Part 145): Stop repeated audit cursors
+
+- [x] Stop exposing another-page pagination when the server returns the same cursor as the page just requested.
+- [x] Preserve normal numeric cursor progression and null-cursor completion behavior.
+- [x] Add regression coverage for a repeated cursor response to prevent an endless pagination loop.

@@ -633,6 +633,21 @@ describe("Calypsa dashboard", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false"));
   });
 
+  it("stops audit pagination when the server repeats the current cursor", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ events: [], next_cursor: 90 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const loadMore = await screen.findByRole("button", { name: "Load more audit events" });
+    fireEvent.click(loadMore);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Load more audit events" })).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it("keeps existing audit events visible when loading another page fails", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
