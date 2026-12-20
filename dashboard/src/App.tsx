@@ -1064,7 +1064,7 @@ export default function App() {
                         {auditError && (
                           <p id="audit-filter-error" className="error" role="alert">{auditError}</p>
                         )}
-                        {auditEvents.length ? (
+                        {!auditLoading && auditEvents.length ? (
                           <ul id="audit-event-list" className="audit-list" aria-label="Audit events" aria-live="polite" aria-relevant="additions text">
                         {auditEvents.map((event) => (
                           <li key={event.id}>
