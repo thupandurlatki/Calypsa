@@ -670,3 +670,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify pending backlog alerts remain inactive below 60 seconds and activate above the configured threshold.
 - [x] Verify stalled-processing alerts remain inactive below 120 seconds and activate above the configured threshold.
 - [x] Preserve oldest-record aggregation, future timestamp clamping, guild isolation, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 56: Reliability queue-age exact-threshold regression coverage
+
+- [x] Freeze the statistics clock to make exact queue-age boundary checks deterministic.
+- [x] Verify pending backlog activates at exactly 60 seconds.
+- [x] Verify stalled processing activates at exactly 120 seconds.
+- [x] Preserve queue-age truncation, guild isolation, existing alert thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
