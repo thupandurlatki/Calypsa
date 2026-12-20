@@ -478,3 +478,10 @@ footer {
   font-size: 9px;
   cursor: pointer;
 }
+
+
+/* Keep keyboard navigation visible across dashboard controls. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #aaa4f7;
+  outline-offset: 3px;
+}
