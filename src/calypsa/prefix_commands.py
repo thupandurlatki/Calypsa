@@ -570,14 +570,13 @@ class PrefixCommands(commands.Cog):
     async def _lockdown(self, ctx: commands.Context, confirmation: str) -> None:
         database, guild, actor = self._database(ctx)
         if confirmation.upper() != "CONFIRM":
-            await ctx.reply("To confirm server lockdown, use `lockdown CONFIRM` (maximum 25 channels).", mention_author=False)
+            await ctx.reply("To confirm a full-server lockdown across all channel types, use `lockdown CONFIRM`.", mention_author=False)
             return
-        channels = [channel for channel in guild.text_channels if channel.id != ctx.channel.id]
+        # Cover all guild channel types, including categories. Threads inherit
+        # the permissions of their parent channel and are covered by that lock.
+        channels = list(guild.channels)
         if not channels:
-            await ctx.reply("No eligible channels are available for lockdown.", mention_author=False)
-            return
-        if len(channels) > 25:
-            await ctx.reply(f"This server has {len(channels)} text channels; the limit is 25. Use the slash command to select a category or a smaller target scope.", mention_author=False)
+            await ctx.reply("No server channels are available for lockdown.", mention_author=False)
             return
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         async with database.session() as session:
@@ -585,7 +584,7 @@ class PrefixCommands(commands.Cog):
             if not (await rbac.check(subject, "channels.lockdown")).allowed or not (await rbac.check(subject, "channels.lock")).allowed:
                 await ctx.reply("Missing Calypsa permission: channels.lockdown / channels.lock.", mention_author=False)
                 return
-        await ctx.reply(f"Lockdown confirmed for {len(channels)} channels. Processing…", mention_author=False)
+        await ctx.reply(f"Full-server lockdown confirmed for all {len(channels)} channels (all channel types). Processing…", mention_author=False)
         results = []
         for channel in channels:
             try:
