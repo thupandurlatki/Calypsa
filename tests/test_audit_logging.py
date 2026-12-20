@@ -1991,3 +1991,21 @@ async def test_reliability_alert_reservation_diagnostics_clamps_future_claim_age
     assert AuditLogService.reliability_alert_reservation_diagnostics(missing_claim, now=now) == {
         "state": "not reserved", "age_seconds": None, "lease_seconds": 180,
     }
+
+@pytest.mark.asyncio
+async def test_reliability_alert_reservation_diagnostics_compares_offset_aware_timestamps_by_instant():
+    from datetime import datetime, timedelta, timezone
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import GuildAuditSettings
+
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    # 17:00 at UTC+05:00 is the same instant as 12:00 UTC.
+    claimed_at = (now - timedelta(seconds=180)).astimezone(timezone(timedelta(hours=5)))
+    reservation = GuildAuditSettings(
+        guild_id=918, reliability_alert_status="sending",
+        reliability_alert_claimed_at=claimed_at,
+    )
+
+    assert AuditLogService.reliability_alert_reservation_diagnostics(reservation, now=now) == {
+        "state": "expired — reclaim eligible", "age_seconds": 180, "lease_seconds": 180,
+    }
