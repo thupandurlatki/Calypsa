@@ -707,3 +707,12 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify an unchanged alert fingerprint remains suppressed before the configured cooldown expires.
 - [x] Verify a new claim is allowed at the exact cooldown boundary (inclusive comparison).
 - [x] Preserve changed-fingerprint bypass, canonical signal ordering, recovery re-arming, ownership fencing, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+
+### Phase 14 — Part 61: Reliability alert failed-delivery retry regression coverage
+
+- [x] Verify a failed alert delivery returns the reservation to the idle state and clears its claim timestamp.
+- [x] Verify a failed delivery does not record a successful-send timestamp or start the cooldown.
+- [x] Verify the same active alert can be claimed again immediately after a failed delivery.
+- [x] Preserve ownership fencing, successful-send cooldown behavior, canonical fingerprints, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
