@@ -98,6 +98,7 @@ describe("Calypsa dashboard", () => {
       .mockResolvedValueOnce(jsonResponse(workspace()))
       .mockResolvedValueOnce(jsonResponse({
         events: [
+          { id: 91, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" },
           { id: 90, event_type: "role_updated", actor_id: "123", target_id: "789", details: {}, created_at: "2026-12-20T11:00:00Z" }
         ],
         next_cursor: null
@@ -148,6 +149,8 @@ describe("Calypsa dashboard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Load more audit events" }));
     expect(await screen.findByText("role updated")).toBeInTheDocument();
+    expect(screen.getAllByText("member banned")).toHaveLength(1);
+    expect(screen.getByRole("list", { name: "Audit events" }).querySelectorAll("li")).toHaveLength(2);
     expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/audit?limit=10&before_id=90", {
       credentials: "same-origin"
     });

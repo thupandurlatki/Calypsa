@@ -1366,3 +1366,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Give the audit event list a descriptive accessible name so it can be distinguished from other lists by assistive technology.
 - [x] Preserve its stable ID, live announcements and pagination relationship.
 - [x] Add frontend regression coverage for the named list.
+
+ 
+## Phase 14 — Dashboard (Part 141): De-duplicate paginated audit events
+
+- [x] Ignore audit event IDs already present when appending a cursor page.
+- [x] De-duplicate repeated IDs within the incoming page while preserving the server order of new events.
+- [x] Add regression coverage for an overlapping page response without changing cursor handling.

@@ -562,10 +562,15 @@ export default function App() {
         next_cursor?: number | null;
       };
       if (requestId !== selectionRequestId.current) return;
-      setAuditEvents((current) => [
-        ...current,
-        ...(Array.isArray(payload.events) ? payload.events : [])
-      ]);
+      setAuditEvents((current) => {
+        const seenIds = new Set(current.map((event) => event.id));
+        const uniqueEvents = (Array.isArray(payload.events) ? payload.events : []).filter((event) => {
+          if (seenIds.has(event.id)) return false;
+          seenIds.add(event.id);
+          return true;
+        });
+        return [...current, ...uniqueEvents];
+      });
       setAuditCursor(typeof payload.next_cursor === "number" ? payload.next_cursor : null);
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
