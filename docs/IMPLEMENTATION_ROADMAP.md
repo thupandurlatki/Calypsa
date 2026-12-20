@@ -1345,3 +1345,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Use the browser-native search input semantics for the event-type audit filter.
 - [x] Preserve the existing label, filtering query, Enter submission, clear and refresh behavior.
 - [x] Add frontend regression coverage for the search input type.
+
+
+## Phase 14 — Dashboard (Part 137): Audit filter/list relationship
+
+- [x] Associate the audit filter form with the event list it updates using `aria-controls`.
+- [x] Keep the same form submission, validation, refresh, clear, export and pagination semantics.
+- [x] Add frontend regression coverage for the form/list relationship.

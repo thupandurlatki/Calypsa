@@ -618,6 +618,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.change(eventType, { target: { value: "member_banned" } });
     const form = eventType.closest("form");
     expect(form).not.toBeNull();
+    expect(form).toHaveAttribute("aria-controls", "audit-event-list");
     fireEvent.submit(form!);
     await waitFor(() => expect(fetchMock).toHaveBeenNthCalledWith(4,
       "/api/v1/guilds/10/audit?limit=10&event_type=member_banned",
