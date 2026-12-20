@@ -1741,3 +1741,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reuse accessible dashboard form, loading, error and empty-state patterns.
 - [x] Add interaction coverage for filtered loading and cursor pagination.
 - [x] Verify the complete dashboard flow in CI, including filter query serialization and cursor pagination.
+
+
+## Phase 14 — Dashboard (Part 189): Reset moderation case filters and workspace state
+
+- [x] Add a server-confirmed clear-filters action that reloads the unfiltered first page.
+- [x] Clear moderation case records, pagination, errors and filter drafts immediately when switching workspaces.
+- [x] Preserve request-generation checks so late responses cannot repopulate another server's case history.
+- [x] Add regression coverage for clearing filters and verifying the unfiltered request.
+- [ ] Verify dashboard tests and production worker deployment in CI/Railway.

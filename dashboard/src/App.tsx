@@ -263,6 +263,13 @@ export default function App() {
     setAutomodSaving(false);
     setRbacBusy(false);
     setAuditLoading(false);
+    setModerationCases([]);
+    setModerationCursor(null);
+    setModerationLoading(false);
+    setModerationError("");
+    setModerationActionFilter("");
+    setModerationStatusFilter("");
+    setModerationTargetFilter("");
     setAuditAppliedFilters("");
     setAuditCursor(null);
     setError("");
@@ -697,6 +704,29 @@ export default function App() {
       setModerationCases(current => append ? [...current, ...payload.cases] : payload.cases); setModerationCursor(payload.next_cursor);
     } catch (reason) { if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case history could not be loaded."); }
     finally { if (requestId === selectionRequestId.current) setModerationLoading(false); }
+  }
+
+  async function clearModerationFilters() {
+    if (!selectedGuildId || !selectedOverview?.can_view_audit || moderationLoading) return;
+    const requestId = selectionRequestId.current;
+    const guildId = selectedGuildId;
+    setModerationLoading(true);
+    setModerationError("");
+    try {
+      const response = await fetch(`/api/v1/guilds/${encodeURIComponent(guildId)}/moderation/cases?limit=10`, { credentials: "same-origin" });
+      if (!response.ok) throw new Error("Moderation case filters could not be cleared.");
+      const payload = await response.json() as { cases: DashboardModerationCase[]; next_cursor: number | null };
+      if (requestId !== selectionRequestId.current) return;
+      setModerationActionFilter("");
+      setModerationStatusFilter("");
+      setModerationTargetFilter("");
+      setModerationCases(payload.cases);
+      setModerationCursor(payload.next_cursor);
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case filters could not be cleared.");
+    } finally {
+      if (requestId === selectionRequestId.current) setModerationLoading(false);
+    }
   }
 
   async function copyAuditEventDetails(event: DashboardAuditEvent) {
@@ -1310,7 +1340,7 @@ export default function App() {
                         <label><span>Action</span><select aria-label="Filter moderation cases by action" value={moderationActionFilter} onChange={event => setModerationActionFilter(event.target.value)}><option value="">All actions</option>{["warn","timeout","mute","kick","ban","softban"].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
                         <label><span>Status</span><select aria-label="Filter moderation cases by status" value={moderationStatusFilter} onChange={event => setModerationStatusFilter(event.target.value)}><option value="">All statuses</option>{["pending","completed","failed"].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
                         <label><span>Target ID</span><input aria-label="Filter moderation cases by target ID" inputMode="numeric" value={moderationTargetFilter} onChange={event => setModerationTargetFilter(event.target.value)} /></label>
-                        <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button>
+                        <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button><button type="button" className="secondary-button" disabled={moderationLoading} onClick={() => void clearModerationFilters()}>Clear case filters</button>
                       </form>
                       <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><p>{item.reason}</p></div><time>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
                       {moderationError && <p className="error" role="alert">{moderationError}</p>}

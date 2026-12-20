@@ -1398,7 +1398,8 @@ it("loads, filters and paginates moderation case history", async () => {
     .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
     .mockResolvedValueOnce(jsonResponse(workspace()))
     .mockResolvedValueOnce(jsonResponse({ cases, next_cursor: 9 }))
-    .mockResolvedValueOnce(jsonResponse({ cases: [{ ...cases[0], id: 8, case_number: 11 }], next_cursor: null }));
+    .mockResolvedValueOnce(jsonResponse({ cases: [{ ...cases[0], id: 8, case_number: 11 }], next_cursor: null }))
+    .mockResolvedValueOnce(jsonResponse({ cases, next_cursor: 9 }));
   vi.stubGlobal("fetch", fetchMock);
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
@@ -1408,4 +1409,7 @@ it("loads, filters and paginates moderation case history", async () => {
   expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/moderation/cases") && new URL(String(call[0]), "http://localhost").searchParams.get("action") === "ban")).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Load more cases" }));
   expect(await screen.findByText(/#11 · BAN · completed/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Clear case filters" }));
+  await waitFor(() => expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/moderation/cases?limit=10"))).toBe(true));
+  expect(screen.getByLabelText("Filter moderation cases by action")).toHaveValue("");
 });
