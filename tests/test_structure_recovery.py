@@ -384,3 +384,70 @@ async def test_structure_snapshot_retention_is_guild_scoped_and_preserves_active
             )) is not None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_recovery_state_reconciliation_releases_or_finalizes_stuck_snapshot():
+    from datetime import datetime, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.structure_recovery import StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            release_snapshot = GuildStructureSnapshot(
+                guild_id=1040, structure_type="channel", structure_id=2040,
+                payload={"name": "rules", "type": "text"}, status="recovering",
+                recovery_started_at=datetime.now(timezone.utc),
+            )
+            recovered_snapshot = GuildStructureSnapshot(
+                guild_id=1040, structure_type="role", structure_id=2041,
+                payload={"name": "Helpers", "permissions": 0}, status="recovering",
+                recovery_started_at=datetime.now(timezone.utc),
+            )
+            session.add_all([release_snapshot, recovered_snapshot])
+            await session.commit()
+            release_id, recovered_id = release_snapshot.id, recovered_snapshot.id
+        async with sessions() as session:
+            service = StructureRecoveryService(session)
+            released = await service.resolve_recovery_state(
+                1040, release_id, 5050, resolution="release",
+            )
+            assert released.status == "available"
+            assert released.recovery_started_at is None
+            recovered = await service.resolve_recovery_state(
+                1040, recovered_id, 5050, resolution="recovered", new_structure_id=3041,
+            )
+            assert recovered.status == "recovered"
+            assert recovered.recovered_by == 5050
+            assert recovered.recovered_at is not None
+    finally:
+        await engine.dispose()
+
+
+def test_recovery_state_resolution_requires_explicit_confirmation_and_existing_resource():
+    from types import SimpleNamespace
+    from calypsa.structure_recovery import StructureRecoveryError, validate_recovery_resolution
+
+    snapshot = SimpleNamespace(
+        id=55, structure_type="channel", structure_id=2055,
+        payload={"name": "rules", "type": "text"},
+    )
+    guild = SimpleNamespace(
+        get_channel=lambda channel_id: None,
+        channels=[],
+    )
+    with pytest.raises(StructureRecoveryError):
+        validate_recovery_resolution(guild, snapshot, resolution="release", confirmation="wrong")
+    assert validate_recovery_resolution(
+        guild, snapshot, resolution="release", confirmation="RELEASE 55",
+    ) is None
+    guild.get_channel = lambda channel_id: SimpleNamespace(type=SimpleNamespace(name="text")) if channel_id == 3055 else None
+    assert validate_recovery_resolution(
+        guild, snapshot, resolution="recovered", new_structure_id=3055,
+    ) == 3055
+    with pytest.raises(StructureRecoveryError):
+        validate_recovery_resolution(guild, snapshot, resolution="recovered", new_structure_id=9999)
