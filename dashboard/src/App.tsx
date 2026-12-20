@@ -572,7 +572,7 @@ export default function App() {
         return [...current, ...uniqueEvents];
       });
       const nextCursor = typeof payload.next_cursor === "number" ? payload.next_cursor : null;
-      setAuditCursor(nextCursor === auditCursor ? null : nextCursor);
+      setAuditCursor(nextCursor !== null && nextCursor >= auditCursor ? null : nextCursor);
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setAuditError(reason instanceof Error ? reason.message : "More audit history is temporarily unavailable.");

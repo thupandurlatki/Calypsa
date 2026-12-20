@@ -1431,3 +1431,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep the named audit event list mounted while loading, empty, or showing an error so filter and pagination controls always reference a real target.
 - [x] Keep the empty-state status separate from the list and show it only when no request or error is active.
 - [x] Add regression coverage for the stable list/form relationship in an empty history.
+
+
+## Phase 14 — Dashboard (Part 150): Require monotonic audit cursors
+
+- [x] Stop pagination when the next cursor is equal to or greater than the current cursor, matching descending audit ID order.
+- [x] Preserve normal decreasing cursor progression and null-cursor completion.
+- [x] Parameterize regression coverage for both repeated and backwards-moving cursors.
