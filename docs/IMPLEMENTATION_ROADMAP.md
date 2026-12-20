@@ -1417,3 +1417,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Associate active audit error feedback with the Load more control using aria-describedby.
 - [x] Keep the relationship conditional so stale error IDs are not referenced after recovery.
 - [x] Add regression coverage for the retry control's error description.
+
+
+## Phase 14 — Dashboard (Part 148): Verify audit error recovery associations
+
+- [x] Verify a successful refresh clears the audit alert and its filter-form association.
+- [x] Verify the pagination retry control also drops its stale error description after recovery.
+- [x] Extend the pagination failure regression test through a successful retry.

@@ -653,7 +653,13 @@ describe("Calypsa dashboard", () => {
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
       .mockResolvedValueOnce(jsonResponse(workspace()))
-      .mockResolvedValueOnce(jsonResponse({ message: "temporarily unavailable" }, 503));
+      .mockResolvedValueOnce(jsonResponse({ message: "temporarily unavailable" }, 503))
+      .mockResolvedValueOnce(jsonResponse({
+        events: [
+          { id: 91, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" }
+        ],
+        next_cursor: 89
+      }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
@@ -664,6 +670,10 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByRole("list", { name: "Audit events" })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Audit history filters" })).toHaveAttribute("aria-describedby", "audit-filter-error");
     expect(screen.getByRole("button", { name: "Load more audit events" })).toHaveAttribute("aria-describedby", "audit-filter-error");
+    fireEvent.click(screen.getByRole("button", { name: "Refresh audit history" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.getByRole("form", { name: "Audit history filters" })).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByRole("button", { name: "Load more audit events" })).not.toHaveAttribute("aria-describedby");
   });
 
   it("announces when another audit page is loading", async () => {
