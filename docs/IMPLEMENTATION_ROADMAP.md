@@ -1064,3 +1064,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Persist changes through the validated API and update the form only after server confirmation.
 - [ ] Keep AutoMod permissions independent from security.manage and logs.view.
 - [ ] Add frontend tests for capability-gated loading and save behavior.
+
+
+## Phase 14 — Dashboard (Part 102): Aggregated guild workspace bootstrap
+
+- [ ] Add a single guild-scoped workspace endpoint that revalidates Discord access once per dashboard selection.
+- [ ] Aggregate configuration, security, AutoMod, RBAC capabilities and the first audit page in one database session.
+- [ ] Return only data permitted by the server-computed capabilities and redact audit secrets before serialization.
+- [ ] Replace sequential frontend bootstrap calls with the aggregated response while retaining individual mutation/pagination endpoints.
+- [ ] Add API and frontend regression tests for the combined workspace contract.
