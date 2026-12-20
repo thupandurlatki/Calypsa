@@ -577,7 +577,7 @@ describe("Calypsa dashboard", () => {
     ));
     expect(await screen.findByText("Actor 123 · Target 456")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Load more" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Load more" })).toHaveAttribute("aria-controls", "audit-event-list");
+    expect(screen.getByRole("button", { name: "Load more audit events" })).toHaveAttribute("aria-controls", "audit-event-list");
   });
 
 

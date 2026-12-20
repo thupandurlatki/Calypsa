@@ -1331,3 +1331,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the visible summary wording and native disclosure behavior.
 - [x] Keep the detail payload on the existing server-redacted response path.
 - [x] Add frontend regression coverage for the event-specific disclosure label.
+
+
+## Phase 14 — Dashboard (Part 136): Contextual audit pagination naming
+
+- [x] Give the audit pagination control a contextual accessible name identifying that it loads more audit events.
+- [x] Preserve the existing `aria-controls` relationship, cursor behavior, loading disablement and visible label.
+- [x] Add frontend regression coverage for the contextual accessible name.
