@@ -968,3 +968,32 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByLabelText("Filter from date")).not.toHaveFocus();
     expect(screen.getByLabelText("Filter to date")).not.toHaveFocus();
   });
+
+
+  it.each([
+    ["actor", "Filter by actor ID", "not-a-number", "Filter by actor ID", "123"],
+    ["target", "Filter by target ID", "0", "Filter by target ID", "456"],
+    ["date", "Filter from date", "2026-12-21T12:00", "Filter to date", "2026-12-22T12:00"]
+  ])("keeps keyboard focus on the %s field when its validation is corrected", async (_kind, invalidLabel, invalidValue, correctionLabel, correctedValue) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.change(await screen.findByLabelText(invalidLabel), { target: { value: invalidValue } });
+    if (invalidLabel === "Filter from date") {
+      fireEvent.change(screen.getByLabelText("Filter to date"), { target: { value: "2026-12-20T12:00" } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    const correctionField = screen.getByLabelText(correctionLabel);
+    fireEvent.change(correctionField, { target: { value: correctedValue } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(correctionField).toHaveFocus();
+    expect(correctionField).not.toHaveAttribute("aria-invalid", "true");
+    expect(correctionField).not.toHaveAttribute("aria-describedby", "audit-filter-error");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
