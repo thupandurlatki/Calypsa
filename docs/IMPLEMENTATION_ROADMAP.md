@@ -947,11 +947,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 88): Guild overview and access revalidation
 
-- [ ] Add a guild overview endpoint that revalidates current Manage Server/Administrator access against Discord before returning data.
-- [ ] Return only safe server metadata and the existing Calypsa guild-configuration state.
-- [ ] Hide guilds the user cannot manage with a non-enumerating not-found response.
-- [ ] Handle unavailable database state without exposing internal details.
-- [ ] Add regression coverage for authorized, unauthorized and configured guild states.
+- [x] Add a guild overview endpoint that revalidates current Manage Server/Administrator access against Discord before returning data.
+- [x] Return only safe server metadata and the existing Calypsa guild-configuration state.
+- [x] Hide guilds the user cannot manage with a non-enumerating not-found response.
+- [x] Handle unavailable database state without exposing internal details.
+- [x] Add regression coverage for authorized, unauthorized and configured guild states.
 
 
 ## Phase 14 — Dashboard (Part 89): Selected server overview
