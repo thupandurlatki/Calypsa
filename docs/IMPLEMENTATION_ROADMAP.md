@@ -348,3 +348,16 @@ In-flight telemetry distinguishes an empty queue from an active network send. It
 - [x] Add dispatcher and health regression tests; preserve durable database audit records as the source of truth.
 
 Shutdown delivery counters are process-local diagnostics. Queued notifications counted as abandoned were not sent; an interrupted in-flight send has an unknown remote outcome and is never automatically replayed, avoiding accidental duplicate messages.
+
+
+
+### Phase 6 — Part 24: Audit notification latency observability
+
+- [x] Measure time spent waiting in the serialized notification queue separately from active delivery duration.
+- [x] Keep rolling latency samples bounded to the most recent 100 observations and report only samples from the last 60 seconds.
+- [x] Expose sample count, average and maximum queue-wait and delivery duration through the shared health snapshot.
+- [x] Display the same latency metrics in prefix and slash status output without changing command permissions or response behavior.
+- [x] Keep latency telemetry process-local and informational; it does not automatically alter retry, cancellation or delivery policy.
+- [x] Add dispatcher and health-summary regression tests.
+
+Latency metrics use monotonic time and bounded process-local samples. Queue wait ends when the worker begins processing an item; delivery duration includes the complete attempt sequence, including bounded retries and backoff. No message content, member identifiers or channel identifiers are retained in the metrics.
