@@ -1004,7 +1004,7 @@ export default function App() {
                       {automodError && <p className="error" role="alert">{automodError}</p>}
                     </section>
                   )}
-                  <section className="audit-panel" aria-label="Audit history">
+                  <section className="audit-panel" aria-label="Audit history" aria-busy={auditLoading}>
                     <div className="guild-heading">
                       <div>
                         <span className="panel-label">ACTIVITY</span>

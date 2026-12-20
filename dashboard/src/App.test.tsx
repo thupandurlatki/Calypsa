@@ -523,6 +523,7 @@ describe("Calypsa dashboard", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
     expect(await screen.findByText("member banned")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Audit history" })).toHaveAttribute("aria-busy", "false");
     fireEvent.change(screen.getByLabelText("Filter by event type"), { target: { value: "member_banned" } });
     fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "123" } });
     fireEvent.click(screen.getByRole("button", { name: "Refresh audit history" }));

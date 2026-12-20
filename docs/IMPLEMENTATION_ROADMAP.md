@@ -1263,3 +1263,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Mark both date/time inputs invalid when the audit date range is malformed or reversed.
 - [x] Associate invalid controls with the existing alert using `aria-describedby` without changing request validation.
 - [x] Add frontend regression coverage for field-level invalid state and error association.
+
+
+## Phase 14 — Dashboard (Part 127): Audit loading state semantics
+
+- [x] Expose the audit panel request lifecycle through `aria-busy` while audit history is loading.
+- [x] Clear the busy state after the initial audit request completes.
+- [x] Preserve existing live-region announcements, validation messaging, RBAC and pagination behavior.
+- [x] Add frontend regression coverage for the idle audit panel state.
