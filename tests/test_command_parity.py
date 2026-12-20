@@ -156,7 +156,7 @@ def test_complete_registered_prefix_inventory_has_slash_counterparts():
     slash_roots = {command.name for command in tree.get_commands()}
 
     # "mute" is a deliberate slash alias for the prefix command's "timeout".
-    assert slash_roots == prefix_roots | {"mute"}
+    assert slash_roots == prefix_roots | {"mute", "unlock-all"}
 
     def flatten(commands, parent=""):
         result = set()
@@ -175,3 +175,10 @@ def test_complete_registered_prefix_inventory_has_slash_counterparts():
     slash_paths = flatten(tree.get_commands())
     # Prefix timeout exposes mute as an alias, while slash publishes it explicitly.
     assert slash_paths == prefix_paths | {"mute"}
+
+
+
+def test_full_server_unlock_slash_command_is_registered():
+    from calypsa.bot import unlock_all_command
+
+    assert unlock_all_command.name == "unlock-all"
