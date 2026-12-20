@@ -1755,7 +1755,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 ## Phase 14 — Dashboard (Part 190): Show moderation case timing metadata
 
 - [x] Present the recorded duration and expiry alongside each moderation case.
-- [x] Format finite durations compactly and distinguish untimed cases from expired/invalid metadata.
+- [x] Format finite durations compactly; distinguish no expiry from malformed expiry timestamps.
 - [x] Add semantic datetime metadata to case creation timestamps for assistive technology and browser tooling.
 - [x] Add regression coverage for untimed and non-expiring cases.
 - [ ] Verify dashboard tests, container builds and worker deployment in CI/Railway.
@@ -1786,3 +1786,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep the server-provided capability as the UI gate and the API RBAC check as the security boundary.
 - [x] Re-run dashboard interaction, Python API, PostgreSQL restore and container compatibility checks.
 - [ ] Verify this part's CI and Railway deployment.
+
+
+## Phase 14 — Dashboard (Part 194): Distinguish missing and malformed moderation expiry values
+
+- [x] Display "No expiry" only when the API explicitly returns a null expiry.
+- [x] Display "Unknown" for malformed or unparseable expiry timestamps instead of misrepresenting them as non-expiring.
+- [x] Preserve localized timestamps for valid expiry values and the existing null-duration behavior.
+- [x] Add regression coverage for null and malformed expiry metadata.
+- [ ] Verify dashboard, Python, PostgreSQL integration and container CI; verify Railway worker deployment.

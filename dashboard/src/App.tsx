@@ -92,6 +92,12 @@ function getAuditTimestamp(value: string | null): { label: string; dateTime?: st
   return { label: date.toLocaleString(), dateTime: date.toISOString() };
 }
 
+function formatModerationExpiry(value: string | null): string {
+  if (value === null) return "No expiry";
+  const timestamp = getAuditTimestamp(value);
+  return timestamp.dateTime ? timestamp.label : "Unknown";
+}
+
 function formatModerationDuration(seconds: number | null): string {
   if (seconds === null) return "Not timed";
   if (!Number.isFinite(seconds) || seconds < 0) return "Unknown";
@@ -1387,7 +1393,7 @@ export default function App() {
                         <label><span>Target ID</span><input aria-label="Filter moderation cases by target ID" inputMode="numeric" value={moderationTargetFilter} onChange={event => setModerationTargetFilter(event.target.value)} /></label>
                         <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button><button type="button" className="secondary-button" disabled={moderationLoading} onClick={() => void clearModerationFilters()}>Clear case filters</button>
                       </form>
-                      <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {getAuditTimestamp(item.expires_at).label === "Unknown time" ? "No expiry" : getAuditTimestamp(item.expires_at).label}</span><p>{item.reason}</p><button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy moderation case ${item.case_number} details`} onClick={() => void copyModerationCaseDetails(item)}>{copiedModerationCaseId === item.id ? "Copied" : "Copy case JSON"}</button></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
+                      <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {formatModerationExpiry(item.expires_at)}</span><p>{item.reason}</p><button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy moderation case ${item.case_number} details`} onClick={() => void copyModerationCaseDetails(item)}>{copiedModerationCaseId === item.id ? "Copied" : "Copy case JSON"}</button></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
                       {moderationError && <p className="error" role="alert">{moderationError}</p>}
                       {!moderationCases.length && <p className="empty-state" role="status">No moderation cases loaded yet.</p>}
                       <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(false)}>Load / refresh cases</button>

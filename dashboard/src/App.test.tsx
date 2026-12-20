@@ -1407,7 +1407,7 @@ it("hides moderation case history when logs.view is not granted", async () => {
 it("loads, filters and paginates moderation case history", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-  const cases = [{ id: 9, case_number: 12, target_user_id: "123456789", moderator_user_id: "987654321", action: "ban", reason: "Repeated abuse", status: "completed", duration_seconds: null, created_at: "2026-12-20T10:00:00+00:00", expires_at: null, updated_at: "2026-12-20T10:00:00+00:00" }];
+  const cases = [{ id: 9, case_number: 12, target_user_id: "123456789", moderator_user_id: "987654321", action: "ban", reason: "Repeated abuse", status: "completed", duration_seconds: null, created_at: "2026-12-20T10:00:00+00:00", expires_at: null, updated_at: "2026-12-20T10:00:00+00:00" }, { id: 10, case_number: 13, target_user_id: "123456789", moderator_user_id: "987654321", action: "timeout", reason: "Malformed expiry fixture", status: "completed", duration_seconds: 3600, created_at: "2026-12-20T10:00:00+00:00", expires_at: "not-a-date", updated_at: "2026-12-20T10:00:00+00:00" }];
   const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(profile))
     .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
     .mockResolvedValueOnce(jsonResponse(workspace()))
@@ -1421,6 +1421,7 @@ it("loads, filters and paginates moderation case history", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
   expect(await screen.findByText(/#12 · BAN · completed/i)).toBeInTheDocument();
   expect(screen.getByText(/Duration: Not timed · Expires: No expiry/i)).toBeInTheDocument();
+  expect(screen.getByText(/Duration: 1h · Expires: Unknown/i)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Copy moderation case 12 details" }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"target_user_id": "123456789"')));
   expect(screen.getByRole("button", { name: "Copy moderation case 12 details" })).toHaveTextContent("Copied");
