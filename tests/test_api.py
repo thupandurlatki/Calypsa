@@ -1252,6 +1252,7 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
         assert payload["can_view_audit"] is True
         assert payload["can_manage_automod"] is True
         assert payload["can_manage_rbac"] is True
+        assert "community.suggest" in payload["permission_catalog"]
         assert payload["roles"] == [{
             "id": 50, "name": "Moderator", "priority": 50, "is_system": True,
             "permissions": ["moderation.warn"], "member_count": 1,
@@ -1357,3 +1358,45 @@ async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
         assert granted.json()["permission"] == "community.suggest"
         assert invalid.status_code == 422
         assert deleted.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rbac_role_creation_denies_discord_managers_without_internal_rbac():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "rbac-deny-access", "refresh_token": "rbac-deny-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "discord-manager"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Managed Guild", "owner": False, "permissions": "32"},
+            ])
+        return httpx.Response(404)
+
+    async def rbac_checker(_session: object, _guild_id: int, _user_id: int, _owner: bool, permission: str) -> bool:
+        return permission != "rbac.manage"
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+        rbac_checker=rbac_checker,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            response = await client.post(
+                "/api/v1/guilds/777/rbac/roles", json={"name": "Escalated", "priority": 900},
+            )
+        assert response.status_code == 403
+        assert "rbac.manage" in response.json()["detail"]
