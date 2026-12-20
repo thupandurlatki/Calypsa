@@ -84,8 +84,24 @@ class CalypsaBot(commands.Bot):
             synced = await self.tree.sync()
             log.info("Synchronized %d global commands.", len(synced))
 
+    def _start_command_timer(self, identifier: int) -> None:
+        now = time.perf_counter()
+        # Expire abandoned timers and cap the map if an interaction never
+        # reaches a completion/error callback.
+        if len(self._command_started_at) >= 1000:
+            cutoff = now - 300.0
+            self._command_started_at = {
+                key: started for key, started in self._command_started_at.items()
+                if started >= cutoff
+            }
+            if len(self._command_started_at) >= 2000:
+                oldest = sorted(self._command_started_at, key=self._command_started_at.get)
+                for key in oldest[:500]:
+                    self._command_started_at.pop(key, None)
+        self._command_started_at[identifier] = now
+
     async def on_command(self, ctx: commands.Context) -> None:
-        self._command_started_at[ctx.message.id] = time.perf_counter()
+        self._start_command_timer(ctx.message.id)
 
     async def on_command_completion(self, ctx: commands.Context) -> None:
         started = self._command_started_at.pop(ctx.message.id, None)
@@ -94,7 +110,7 @@ class CalypsaBot(commands.Bot):
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         if interaction.type is discord.InteractionType.application_command:
-            self._command_started_at[interaction.id] = time.perf_counter()
+            self._start_command_timer(interaction.id)
 
     async def on_app_command_completion(
         self, interaction: discord.Interaction, command: app_commands.Command,
