@@ -1142,6 +1142,10 @@ def create_app(
         request: Request,
         limit: int = Query(default=50, ge=1, le=100),
         before_id: int | None = Query(default=None, ge=1),
+        event_type: str | None = Query(default=None, min_length=1, max_length=100),
+        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\\d{1,19}$"),
+        from_at: datetime | None = Query(default=None, alias="from"),
+        to_at: datetime | None = Query(default=None, alias="to"),
     ) -> dict[str, object]:
         if guild_id <= 0:
             raise HTTPException(status_code=404, detail="Server not found.")
@@ -1172,6 +1176,26 @@ def create_app(
                 if not allowed:
                     raise HTTPException(status_code=403, detail="Missing the logs.view permission in Calypsa.")
                 statement = select(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id)
+                normalized_event_type = event_type.strip().lower() if event_type is not None else None
+                if event_type is not None and not normalized_event_type:
+                    raise HTTPException(status_code=422, detail="Event type cannot be empty.")
+                actor_value = int(actor_id) if actor_id is not None else None
+                if actor_value is not None and not 1 <= actor_value <= 9_223_372_036_854_775_807:
+                    raise HTTPException(status_code=422, detail="Actor ID is outside the Discord snowflake range.")
+                if from_at is not None and from_at.tzinfo is None:
+                    from_at = from_at.replace(tzinfo=UTC)
+                if to_at is not None and to_at.tzinfo is None:
+                    to_at = to_at.replace(tzinfo=UTC)
+                if from_at is not None and to_at is not None and from_at > to_at:
+                    raise HTTPException(status_code=422, detail="The audit date range is invalid.")
+                if normalized_event_type is not None:
+                    statement = statement.where(AuditLogEntry.event_type == normalized_event_type)
+                if actor_value is not None:
+                    statement = statement.where(AuditLogEntry.actor_id == actor_value)
+                if from_at is not None:
+                    statement = statement.where(AuditLogEntry.created_at >= from_at)
+                if to_at is not None:
+                    statement = statement.where(AuditLogEntry.created_at <= to_at)
                 if before_id is not None:
                     statement = statement.where(AuditLogEntry.id < before_id)
                 result = await session.scalars(
@@ -1197,6 +1221,12 @@ def create_app(
         return {
             "events": events,
             "next_cursor": rows[-1].id if has_more and rows else None,
+            "filters": {
+                "event_type": event_type.strip().lower() if event_type else None,
+                "actor_id": actor_id,
+                "from": from_at.isoformat() if from_at is not None else None,
+                "to": to_at.isoformat() if to_at is not None else None,
+            },
         }
 
     @app.patch("/api/v1/guilds/{guild_id}/settings", tags=["dashboard"])
