@@ -146,7 +146,7 @@ describe("Calypsa dashboard", () => {
       credentials: "same-origin"
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load more audit events" }));
     expect(await screen.findByText("role updated")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/audit?limit=10&before_id=90", {
       credentials: "same-origin"
@@ -438,7 +438,7 @@ describe("Calypsa dashboard", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(4, `/api/v1/guilds/10/audit?${pageQuery}`, {
       credentials: "same-origin"
     });
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load more audit events" }));
     expect(await screen.findByText("Actor 123 · Target 457")).toBeInTheDocument();
     const nextPageQuery = new URLSearchParams({
       limit: "10", before_id: "91", event_type: "member_banned", actor_id: "123", target_id: "456", from, to
@@ -577,7 +577,7 @@ describe("Calypsa dashboard", () => {
       { credentials: "same-origin" }
     ));
     expect(await screen.findByText("Actor 123 · Target 456")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Load more" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load more audit events" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Load more audit events" })).toHaveAttribute("aria-controls", "audit-event-list");
   });
 
