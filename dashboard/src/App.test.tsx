@@ -1392,6 +1392,24 @@ describe("Calypsa dashboard", () => {
   });
 
 
+it("focuses the target filter and avoids a request for an invalid snowflake", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace()));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  expect(await screen.findByText("Load moderation cases to view this server’s history.")).toBeInTheDocument();
+  const targetInput = screen.getByLabelText("Filter moderation cases by target ID");
+  fireEvent.change(targetInput, { target: { value: "not-a-snowflake" } });
+  fireEvent.click(screen.getByRole("button", { name: "Apply case filters" }));
+  expect(await screen.findByText("Target ID must be a valid Discord snowflake.")).toBeInTheDocument();
+  expect(targetInput).toHaveFocus();
+  expect(targetInput).toHaveAttribute("aria-invalid", "true");
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
 it("distinguishes an empty moderation result from history not yet loaded", async () => {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(jsonResponse(profile))

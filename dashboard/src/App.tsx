@@ -192,6 +192,12 @@ export default function App() {
   auditFromRef.current = auditFrom;
 
   useEffect(() => {
+    if (moderationError.startsWith("Target ID")) {
+      document.getElementById("moderation-target-id")?.focus();
+    }
+  }, [moderationError]);
+
+  useEffect(() => {
     const invalidInputId = auditError.startsWith("Actor ID") ? "audit-actor-id"
       : auditError.startsWith("Target ID") ? "audit-target-id"
       : auditError.startsWith("The audit date range")
@@ -1390,14 +1396,14 @@ export default function App() {
                   <section className="audit-panel" aria-label="Moderation case history" aria-busy={moderationLoading}>
                     <div className="guild-heading"><div><span className="panel-label">MODERATION</span><h2>Moderation case history</h2></div><span className="guild-count">{selectedOverview.can_view_audit ? "RBAC PROTECTED" : "RESTRICTED"}</span></div>
                     {selectedOverview.can_view_audit ? <>
-                      <form className="audit-filters" aria-label="Moderation case filters" onSubmit={event => { event.preventDefault(); void loadModerationCases(false); }}>
+                      <form className="audit-filters" aria-label="Moderation case filters" aria-describedby={moderationError.startsWith("Target ID") ? "moderation-filter-error" : undefined} aria-controls="moderation-case-list" onSubmit={event => { event.preventDefault(); void loadModerationCases(false); }}>
                         <label><span>Action</span><select aria-label="Filter moderation cases by action" value={moderationActionFilter} onChange={event => setModerationActionFilter(event.target.value)}><option value="">All actions</option>{["warn","timeout","mute","kick","ban","softban"].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
                         <label><span>Status</span><select aria-label="Filter moderation cases by status" value={moderationStatusFilter} onChange={event => setModerationStatusFilter(event.target.value)}><option value="">All statuses</option>{["pending","completed","failed"].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-                        <label><span>Target ID</span><input aria-label="Filter moderation cases by target ID" inputMode="numeric" value={moderationTargetFilter} onChange={event => setModerationTargetFilter(event.target.value)} /></label>
+                        <label><span>Target ID</span><input id="moderation-target-id" aria-label="Filter moderation cases by target ID" inputMode="numeric" disabled={moderationLoading} aria-invalid={moderationError.startsWith("Target ID")} aria-describedby={moderationError.startsWith("Target ID") ? "moderation-filter-error" : undefined} value={moderationTargetFilter} onChange={event => setModerationTargetFilter(event.target.value)} /></label>
                         <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button><button type="button" className="secondary-button" disabled={moderationLoading} onClick={() => void clearModerationFilters()}>Clear case filters</button>
                       </form>
-                      <ul className="audit-list" aria-label="Moderation cases">{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {formatModerationExpiry(item.expires_at)}</span><p>{item.reason}</p><button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy moderation case ${item.case_number} details`} onClick={() => void copyModerationCaseDetails(item)}>{copiedModerationCaseId === item.id ? "Copied" : "Copy case JSON"}</button></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
-                      {moderationError && <p className="error" role="alert">{moderationError}</p>}
+                      <ul id="moderation-case-list" className="audit-list" aria-label="Moderation cases" aria-busy={moderationLoading}>{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {formatModerationExpiry(item.expires_at)}</span><p>{item.reason}</p><button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy moderation case ${item.case_number} details`} onClick={() => void copyModerationCaseDetails(item)}>{copiedModerationCaseId === item.id ? "Copied" : "Copy case JSON"}</button></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
+                      {moderationError && <p id="moderation-filter-error" className="error" role="alert">{moderationError}</p>}
                       {!moderationCases.length && <p className="empty-state" role="status">{moderationHasLoaded ? "No moderation cases match the selected filters." : "Load moderation cases to view this server’s history."}</p>}
                       <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(false)}>Load / refresh cases</button>
                       {moderationCursor !== null && <button className="secondary-button" disabled={moderationLoading} onClick={() => void loadModerationCases(true)}>Load more cases</button>}

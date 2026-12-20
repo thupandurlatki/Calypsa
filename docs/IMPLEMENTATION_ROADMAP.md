@@ -1758,7 +1758,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Format finite durations compactly; distinguish no expiry from malformed expiry timestamps.
 - [x] Add semantic datetime metadata to case creation timestamps for assistive technology and browser tooling.
 - [x] Add regression coverage for untimed and non-expiring cases.
-- [ ] Verify dashboard tests, container builds and worker deployment in CI/Railway.
+- [x] Verify dashboard tests, container builds and worker deployment in CI/Railway.
 
 
 ## Phase 14 — Dashboard (Part 191): Moderation case API validation and isolation hardening
@@ -1767,7 +1767,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Extend the fake query adapter to exercise descending cursor pagination with strict less-than semantics.
 - [x] Add API integration coverage for numeric target filtering, action/status normalization, pagination, invalid/out-of-range IDs and guild isolation.
 - [x] Add explicit regression coverage proving the endpoint enforces the internal logs.view RBAC capability.
-- [ ] Verify Python matrix, PostgreSQL restore integration, dashboard build and container builds in CI; verify the worker deployment in Railway.
+- [x] Verify Python matrix, PostgreSQL restore integration, dashboard build and container builds in CI; verify the worker deployment in Railway.
 
 
 ## Phase 14 — Dashboard (Part 192): Copy complete moderation case details
@@ -1776,7 +1776,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Include case number, action/status, target/moderator IDs, reason, duration and lifecycle timestamps.
 - [x] Provide polite copied-state feedback and a visible error if clipboard access is unavailable.
 - [x] Add interaction coverage for the copied payload and confirmation state.
-- [ ] Verify dashboard, Python and PostgreSQL integration CI; verify Railway worker deployment.
+- [x] Verify dashboard, Python and PostgreSQL integration CI; verify Railway worker deployment.
 
 
 ## Phase 14 — Dashboard (Part 193): Verify moderation history RBAC and workspace feedback isolation
@@ -1785,7 +1785,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a dashboard regression test proving the moderation history loader is hidden without logs.view.
 - [x] Keep the server-provided capability as the UI gate and the API RBAC check as the security boundary.
 - [x] Re-run dashboard interaction, Python API, PostgreSQL restore and container compatibility checks.
-- [ ] Verify this part's CI and Railway deployment.
+- [x] Verify this part's CI and Railway deployment.
 
 
 ## Phase 14 — Dashboard (Part 194): Distinguish missing and malformed moderation expiry values
@@ -1794,7 +1794,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Display "Unknown" for malformed or unparseable expiry timestamps instead of misrepresenting them as non-expiring.
 - [x] Preserve localized timestamps for valid expiry values and the existing null-duration behavior.
 - [x] Add regression coverage for null and malformed expiry metadata.
-- [ ] Verify dashboard, Python, PostgreSQL integration and container CI; verify Railway worker deployment.
+- [x] Verify dashboard, Python, PostgreSQL integration and container CI; verify Railway worker deployment.
 
 
 ## Phase 14 — Dashboard (Part 195): Accurate moderation history empty states
@@ -1803,11 +1803,20 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Distinguish the initial not-yet-loaded state from a successful empty result or filters with no matches.
 - [x] Reset the loaded marker when changing guilds and set it only after a current-workspace response succeeds.
 - [x] Add an interaction regression test for the empty-result state.
-- [ ] Verify dashboard, Python, PostgreSQL integration and container CI; verify Railway worker deployment.
+- [x] Verify dashboard, Python, PostgreSQL integration and container CI; verify Railway worker deployment.
 
 
 ## Phase 14 — Dashboard (Part 195 follow-up): Await asynchronous workspace initialization in the empty-state test
 
 - [x] Make the interaction test wait for the server workspace response before locating moderation history controls.
 - [x] Assert the initial not-yet-loaded message directly, then verify the successful empty-result message after loading.
-- [ ] Re-run the complete CI matrix and Railway deployment verification.
+- [x] Re-run the complete CI matrix and Railway deployment verification.
+
+
+## Phase 14 — Dashboard (Part 196): Accessible moderation target-filter validation
+
+- [x] Associate the target-ID field with inline validation feedback and expose invalid state to assistive technology.
+- [x] Move keyboard focus to the invalid field after rejecting a malformed Discord snowflake.
+- [x] Expose the case list as the form's controlled region and announce loading state.
+- [x] Add regression coverage proving invalid values do not trigger API requests.
+- [ ] Verify full CI matrix and Railway worker deployment.
