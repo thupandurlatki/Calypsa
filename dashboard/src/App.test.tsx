@@ -39,7 +39,11 @@ const workspace = (overrides: Record<string, unknown> = {}) => ({
   automod,
   audit: {
     events: [
-      { id: 91, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" }
+      {
+        id: 91, event_type: "member_banned", actor_id: "123", target_id: "456",
+        details: { changes: { enabled: { before: false, after: true } } },
+        created_at: "2026-12-20T12:00:00Z"
+      }
     ],
     next_cursor: 90
   },
@@ -86,6 +90,13 @@ describe("Calypsa dashboard", () => {
     expect(overview).toHaveTextContent("Initialized");
     expect(overview).toHaveTextContent("Enabled");
     expect(await screen.findByText("member banned")).toBeInTheDocument();
+    const details = screen.getByText("View redacted details");
+    const detailContent = screen.getByText((_, element) => element?.tagName === "PRE");
+    expect(detailContent).not.toBeVisible();
+    fireEvent.click(details);
+    expect(detailContent).toBeVisible();
+    expect(detailContent).toHaveTextContent('"before": false');
+    expect(detailContent).toHaveTextContent('"after": true');
     expect(screen.getByRole("checkbox", { name: "Enable raid protection" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Enable AutoMod" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "RBAC roles" })).toHaveTextContent("Moderator");

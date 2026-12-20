@@ -1146,7 +1146,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 111): Filter-preserving audit CSV export
 
-- [ ] Add a bounded, guild-scoped CSV export that reuses the existing Discord access and internal logs.view authorization path.
-- [ ] Preserve event type, actor and time filters; cap exports at 5,000 rows and explicitly mark truncated exports.
-- [ ] Reuse recursive audit-detail redaction and neutralize spreadsheet formula-leading cells.
-- [ ] Add a dashboard export action that preserves active filters and API/frontend regression tests.
+- [x] Add a bounded, guild-scoped CSV export that reuses the existing Discord access and internal logs.view authorization path.
+- [x] Preserve event type, actor and time filters; cap exports at 5,000 rows and explicitly mark truncated exports.
+- [x] Reuse recursive audit-detail redaction and neutralize spreadsheet formula-leading cells.
+- [x] Add a dashboard export action that preserves active filters and API/frontend regression tests.
+
+## Phase 14 — Dashboard (Part 112): Safe audit event detail viewer
+
+- [ ] Render sanitized audit details in an accessible, collapsed-by-default disclosure for each event.
+- [ ] Keep details as escaped text rather than HTML and preserve bounded payloads from the API.
+- [ ] Add frontend regression coverage for disclosure behavior and readable structured details.
+- [ ] Keep audit visibility gated by the server-computed logs.view capability.

@@ -939,6 +939,12 @@ export default function App() {
                               <span>Actor {event.actor_id ?? "System"} · Target {event.target_id ?? "—"}</span>
                             </div>
                             <time>{event.created_at ? new Date(event.created_at).toLocaleString() : "Unknown time"}</time>
+                            {Object.keys(event.details ?? {}).length > 0 && (
+                              <details className="audit-details">
+                                <summary>View redacted details</summary>
+                                <pre>{JSON.stringify(event.details, null, 2)}</pre>
+                              </details>
+                            )}
                           </li>
                         ))}
                       </ul>
