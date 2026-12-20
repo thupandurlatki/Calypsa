@@ -662,6 +662,7 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("More audit history is temporarily unavailable.");
     expect(screen.getByText("member banned")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Audit events" })).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Audit history filters" })).toHaveAttribute("aria-describedby", "audit-filter-error");
   });
 
   it("announces when another audit page is loading", async () => {

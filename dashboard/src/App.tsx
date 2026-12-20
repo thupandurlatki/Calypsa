@@ -1022,7 +1022,7 @@ export default function App() {
                       <p className="owner-note">Audit history requires the logs.view permission in Calypsa.</p>
                     ) : (
                       <>
-                        <form className="audit-filters" aria-label="Audit history filters" aria-controls="audit-event-list" onSubmit={(event) => {
+                        <form className="audit-filters" aria-label="Audit history filters" aria-describedby={auditError ? "audit-filter-error" : undefined} aria-controls="audit-event-list" onSubmit={(event) => {
                           event.preventDefault();
                           void applyAuditFilters();
                         }}>

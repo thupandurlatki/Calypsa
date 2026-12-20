@@ -1402,3 +1402,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Stop exposing another-page pagination when the server returns the same cursor as the page just requested.
 - [x] Preserve normal numeric cursor progression and null-cursor completion behavior.
 - [x] Add regression coverage for a repeated cursor response to prevent an endless pagination loop.
+
+
+## Phase 14 — Dashboard (Part 146): Associate audit errors with filter form
+
+- [x] Associate active audit error feedback with the named filter form using aria-describedby.
+- [x] Keep field-level associations for actor, target and date validation errors.
+- [x] Remove the association automatically when the error clears.
+- [x] Add regression coverage for server-side pagination errors.
