@@ -468,3 +468,18 @@ Discord delivery cannot be transactionally committed with PostgreSQL. A crash af
 - [x] Add regression tests for retention boundaries, active-claim protection and batch-size behavior.
 
 Configuration: `AUDIT_OUTBOX_DELIVERED_RETENTION_DAYS=30`, `AUDIT_OUTBOX_FAILED_RETENTION_DAYS=90`, `AUDIT_OUTBOX_CLEANUP_INTERVAL_SECONDS=3600`, and `AUDIT_OUTBOX_CLEANUP_BATCH_SIZE=500`. Failed rows are retained longer for operator review. Cleanup never alters the parent audit-history table; deleting an outbox row is limited to its notification payload lifecycle.
+
+
+
+### Phase 14 — Part 34: Controlled audit outbox manual recovery
+
+- [x] Add a guild-scoped failed-notification listing that exposes metadata only and never returns serialized payload content.
+- [x] Add single-item manual retry for failed, unclaimed notifications; reset the attempt counter and make the item immediately eligible for the durable worker.
+- [x] Lock the target row during recovery and reject pending, processing, claimed, unknown and cross-guild outbox IDs.
+- [x] Append an immutable `audit_outbox_manual_retry` audit event in the same database transaction, recording actor, outbox ID, previous failure category and previous attempt count.
+- [x] Expose matching prefix and slash commands: `audit failed [limit]` and `audit retry <outbox_id>`.
+- [x] Gate listing with `logs.view` and recovery with `logs.manage`; preserve guild-owner and RBAC policy behavior.
+- [x] Update command usage, dynamic help discovery and registration/parity tests.
+- [x] Add service regression coverage for successful recovery, audit trail, guild isolation and ineligible row refusal.
+
+Recovery is deliberately single-item and operator-initiated. It does not bulk-retry failures, bypass the existing delivery retry budget, alter the original audit event, or retry uncertain rows unless they are explicitly marked terminal `failed`.

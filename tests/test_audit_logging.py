@@ -658,3 +658,84 @@ async def test_audit_outbox_retention_does_not_delete_active_or_unexpired_rows()
         assert await worker.cleanup_once() == (0, 0)
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_failed_outbox_can_be_listed_and_manually_retried_with_audit_trail():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                ids = []
+                for guild_id, status in [(10, "failed"), (10, "pending"), (20, "failed")]:
+                    event = AuditLogEntry(guild_id=guild_id, event_type="delivery_test", details={})
+                    session.add(event)
+                    await session.flush()
+                    row = AuditNotificationOutbox(
+                        audit_log_entry_id=event.id, guild_id=guild_id, channel_id=777,
+                        payload={"title": "private"}, status=status, attempts=3,
+                        last_failure_category="forbidden" if status == "failed" else None,
+                    )
+                    session.add(row)
+                    await session.flush()
+                    ids.append(row.id)
+        async with sessions() as session:
+            service = AuditLogService(session)
+            assert [r.id for r in await service.failed_notifications(10, 10)] == [ids[0]]
+            result = await service.retry_failed_notification(10, ids[0], 999)
+            assert result == {"outbox_id": ids[0], "channel_id": 777,
+                              "previous_failure": "forbidden", "previous_attempts": 3}
+        async with sessions() as session:
+            row = await session.get(AuditNotificationOutbox, ids[0])
+            assert row.status == "pending" and row.attempts == 0
+            assert row.last_failure_category == "manual_retry"
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.event_type == "audit_outbox_manual_retry"))
+            assert event is not None and event.guild_id == 10 and event.actor_id == 999
+            assert event.details["outbox_id"] == ids[0]
+            assert await session.get(AuditNotificationOutbox, ids[2]) is not None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_manual_retry_refuses_non_failed_claimed_or_cross_guild_rows():
+    from datetime import datetime, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                ids = []
+                for guild_id, status, claimed in [(10, "pending", None),
+                        (10, "failed", datetime.now(timezone.utc)), (20, "failed", None)]:
+                    event = AuditLogEntry(guild_id=guild_id, event_type="delivery_test", details={})
+                    session.add(event)
+                    await session.flush()
+                    row = AuditNotificationOutbox(audit_log_entry_id=event.id, guild_id=guild_id,
+                        channel_id=777, payload={}, status=status, claimed_at=claimed)
+                    session.add(row)
+                    await session.flush()
+                    ids.append(row.id)
+        async with sessions() as session:
+            service = AuditLogService(session)
+            assert await service.retry_failed_notification(10, ids[0], 999) is None
+            assert await service.retry_failed_notification(10, ids[1], 999) is None
+            assert await service.retry_failed_notification(10, ids[2], 999) is None
+    finally:
+        await engine.dispose()

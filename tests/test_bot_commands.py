@@ -69,7 +69,7 @@ def test_channel_management_commands_are_defined() -> None:
 
 def test_audit_commands_are_registered() -> None:
     assert {command.name for command in audit_group.commands} == {
-        "status", "channel", "disable", "recent"
+        "status", "channel", "disable", "recent", "failed", "retry"
     }
 
 

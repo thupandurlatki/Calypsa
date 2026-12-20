@@ -763,7 +763,7 @@ class PrefixCommands(commands.Cog):
     # Audit logging commands
     @commands.group(name="audit", invoke_without_command=True)
     async def audit_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/recent`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/recent/failed/retry`")
 
     @audit_prefix.command(name="status")
     async def audit_status_prefix(self, ctx: commands.Context) -> None:
@@ -826,6 +826,45 @@ class PrefixCommands(commands.Cog):
             channel_text = f" · channel <#{item.channel_id}>" if item.channel_id else ""
             lines.append(f"**#{item.id} {item.event_type}** · {actor_text}{target_text}{channel_text}")
         await ctx.reply("\n".join(lines), mention_author=False)
+
+    @audit_prefix.command(name="failed")
+    async def audit_failed_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
+        database, guild, actor = self._database(ctx)
+        if not 1 <= limit <= 25:
+            await ctx.reply("Limit must be between 1 and 25.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.view"):
+                await ctx.reply("Missing Calypsa permission: logs.view.", mention_author=False)
+                return
+            rows = await AuditLogService(session).failed_notifications(guild.id, limit)
+        if not rows:
+            await ctx.reply("No failed audit notifications are eligible for recovery.", mention_author=False)
+            return
+        lines = []
+        for row in rows:
+            stamp = discord.utils.format_dt(row.created_at, style="R") if row.created_at else "unknown time"
+            lines.append(f"**Outbox #{row.id}** · channel <#{row.channel_id}> · failure: `{row.last_failure_category or 'unknown'}` · attempts: {row.attempts} · {stamp}")
+        await ctx.reply("\n".join(lines), mention_author=False)
+
+    @audit_prefix.command(name="retry")
+    async def audit_retry_prefix(self, ctx: commands.Context, outbox_id: int) -> None:
+        database, guild, actor = self._database(ctx)
+        if outbox_id < 1:
+            await ctx.reply("Outbox ID must be a positive integer.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.manage"):
+                await ctx.reply("Missing Calypsa permission: logs.manage.", mention_author=False)
+                return
+            result = await AuditLogService(session).retry_failed_notification(guild.id, outbox_id, actor.id)
+        if result is None:
+            await ctx.reply("That outbox item is not failed, is already claimed, or does not belong to this server.", mention_author=False)
+            return
+        await ctx.reply(
+            f"Audit notification **#{outbox_id}** was requeued. Previous failure: `{result['previous_failure'] or 'unknown'}`. The action was recorded in audit history.",
+            mention_author=False,
+        )
 
     # Full AutoMod prefix management parity
     @automod_prefix.command(name="configure")

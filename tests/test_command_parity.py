@@ -251,3 +251,16 @@ def test_full_lockdown_commands_execute_without_confirmation_ui():
     assert "ChannelLockdownConfirmView(client, interaction.guild, actor, channels)" not in bot
     assert "Full-server lockdown successful." in prefix
     assert "Full-server lockdown successful." in bot
+
+
+
+def test_audit_prefix_and_slash_recovery_commands_have_parity():
+    from calypsa.bot import audit_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = {command.qualified_name.split(" ", 1)[1]
+              for command in PrefixCommands.__cog_commands__
+              if command.qualified_name.startswith("audit ")}
+    slash = {command.name for command in audit_group.commands}
+    assert prefix == slash
+    assert {"failed", "retry"} <= prefix

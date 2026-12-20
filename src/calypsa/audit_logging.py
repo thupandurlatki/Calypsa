@@ -549,6 +549,48 @@ class AuditLogService:
     async def get_settings(self, guild_id: int) -> GuildAuditSettings | None:
         return await self.session.get(GuildAuditSettings, guild_id)
 
+    async def failed_notifications(self, guild_id: int, limit: int = 10) -> list[AuditNotificationOutbox]:
+        """Return failed notification metadata without exposing serialized payloads."""
+        if not 1 <= limit <= 25:
+            raise ValueError("Failed notification limit must be between 1 and 25.")
+        result = await self.session.scalars(
+            select(AuditNotificationOutbox).where(
+                AuditNotificationOutbox.guild_id == guild_id,
+                AuditNotificationOutbox.status == "failed",
+                AuditNotificationOutbox.claimed_at.is_(None),
+            ).order_by(AuditNotificationOutbox.created_at.desc(), AuditNotificationOutbox.id.desc()).limit(limit)
+        )
+        return list(result.all())
+
+    async def retry_failed_notification(self, guild_id: int, outbox_id: int, actor_id: int) -> dict[str, object] | None:
+        """Requeue one failed row and append its operator audit event atomically."""
+        if outbox_id < 1 or actor_id < 1:
+            raise ValueError("Outbox and actor IDs must be positive.")
+        row = await self.session.scalar(
+            select(AuditNotificationOutbox).where(
+                AuditNotificationOutbox.id == outbox_id,
+                AuditNotificationOutbox.guild_id == guild_id,
+                AuditNotificationOutbox.status == "failed",
+                AuditNotificationOutbox.claimed_at.is_(None),
+            ).with_for_update()
+        )
+        if row is None:
+            return None
+        previous_failure, previous_attempts = row.last_failure_category, int(row.attempts or 0)
+        row.status, row.attempts = "pending", 0
+        row.available_at = datetime.now(timezone.utc)
+        row.claimed_at = row.delivered_at = None
+        row.last_failure_category = "manual_retry"
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="audit_outbox_manual_retry",
+            actor_id=actor_id, channel_id=row.channel_id,
+            details={"outbox_id": outbox_id, "previous_failure": previous_failure,
+                     "previous_attempts": previous_attempts},
+        ))
+        await self.session.commit()
+        return {"outbox_id": outbox_id, "channel_id": int(row.channel_id),
+                "previous_failure": previous_failure, "previous_attempts": previous_attempts}
+
     async def recent(self, guild_id: int, limit: int = 15) -> list[AuditLogEntry]:
         if not 1 <= limit <= 50:
             raise ValueError("Audit history limit must be between 1 and 50.")

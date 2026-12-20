@@ -1881,6 +1881,55 @@ async def audit_recent_command(
     await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 
+@audit_group.command(name="failed", description="List failed audit notifications eligible for manual recovery.")
+@app_commands.guild_only()
+@app_commands.describe(limit="Number of failed notifications to show (1–25)")
+async def audit_failed_command(interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.view")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
+            return
+        rows = await AuditLogService(session).failed_notifications(interaction.guild.id, limit)
+    if not rows:
+        await interaction.followup.send("No failed audit notifications are eligible for recovery.", ephemeral=True)
+        return
+    lines = []
+    for row in rows:
+        stamp = discord.utils.format_dt(row.created_at, style="R") if row.created_at else "unknown time"
+        lines.append(f"**Outbox #{row.id}** · channel <#{row.channel_id}> · failure: `{row.last_failure_category or 'unknown'}` · attempts: {row.attempts} · {stamp}")
+    await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+
+@audit_group.command(name="retry", description="Manually requeue one failed audit notification.")
+@app_commands.guild_only()
+@app_commands.describe(outbox_id="Outbox ID shown by /audit failed")
+async def audit_retry_command(interaction: discord.Interaction, outbox_id: app_commands.Range[int, 1, 2147483647]) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.manage")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.manage.", ephemeral=True)
+            return
+        result = await AuditLogService(session).retry_failed_notification(interaction.guild.id, outbox_id, actor.id)
+    if result is None:
+        await interaction.followup.send("That outbox item is not failed, is already claimed, or does not belong to this server.", ephemeral=True)
+        return
+    await interaction.followup.send(
+        f"Audit notification **#{outbox_id}** was requeued. Previous failure: `{result['previous_failure'] or 'unknown'}`. The action was recorded in audit history.",
+        ephemeral=True,
+    )
+
+
 
 automod_group = app_commands.Group(
     name="automod", description="Configure and review Calypsa automatic moderation."
