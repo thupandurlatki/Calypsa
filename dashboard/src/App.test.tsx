@@ -97,6 +97,15 @@ describe("Calypsa dashboard", () => {
     expect(detailContent).toBeVisible();
     expect(detailContent).toHaveTextContent('"before": false');
     expect(detailContent).toHaveTextContent('"after": true');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true, value: { writeText }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Copy JSON" }));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(JSON.stringify(
+      { changes: { enabled: { before: false, after: true } } }, null, 2
+    ));
     expect(screen.getByRole("checkbox", { name: "Enable raid protection" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Enable AutoMod" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "RBAC roles" })).toHaveTextContent("Moderator");

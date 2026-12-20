@@ -1194,7 +1194,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 118): Audit snowflake input validation
 
-- [ ] Validate actor and target IDs as positive signed-64-bit Discord snowflakes before querying.
-- [ ] Normalize leading zeroes consistently and reject malformed or out-of-range IDs.
-- [ ] Disable CSV export while an actor or target filter is invalid.
-- [ ] Add frontend regression coverage for invalid actor/target filters and request suppression.
+- [x] Validate actor and target IDs as positive signed-64-bit Discord snowflakes before querying.
+- [x] Normalize leading zeroes consistently and reject malformed or out-of-range IDs.
+- [x] Disable CSV export while an actor or target filter is invalid.
+- [x] Add frontend regression coverage for invalid actor/target filters and request suppression.
+
+## Phase 14 — Dashboard (Part 119): Copy redacted audit details
+
+- [ ] Add a copy-to-clipboard action for the already-redacted event detail payload.
+- [ ] Provide short-lived success feedback and a safe failure message.
+- [ ] Never copy raw database details or bypass the server-side redaction path.
+- [ ] Add frontend regression coverage for clipboard content and success feedback.

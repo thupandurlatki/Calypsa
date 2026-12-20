@@ -97,6 +97,7 @@ export default function App() {
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState("");
+  const [copiedAuditEventId, setCopiedAuditEventId] = useState<number | null>(null);
   const [auditEventType, setAuditEventType] = useState("");
   const [auditActorId, setAuditActorId] = useState("");
   const [auditTargetId, setAuditTargetId] = useState("");
@@ -488,6 +489,18 @@ export default function App() {
       }
     } finally {
       if (requestId === selectionRequestId.current) setAuditLoading(false);
+    }
+  }
+
+  async function copyAuditEventDetails(event: DashboardAuditEvent) {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(event.details, null, 2));
+      setCopiedAuditEventId(event.id);
+      window.setTimeout(() => {
+        setCopiedAuditEventId((current) => current === event.id ? null : current);
+      }, 1800);
+    } catch {
+      setAuditError("Audit details could not be copied.");
     }
   }
 
@@ -1039,6 +1052,10 @@ export default function App() {
                             {Object.keys(event.details ?? {}).length > 0 && (
                               <details className="audit-details">
                                 <summary>View redacted details</summary>
+                                <button type="button" className="copy-audit-details"
+                                  onClick={() => void copyAuditEventDetails(event)}>
+                                  {copiedAuditEventId === event.id ? "Copied" : "Copy JSON"}
+                                </button>
                                 <pre>{JSON.stringify(event.details, null, 2)}</pre>
                               </details>
                             )}

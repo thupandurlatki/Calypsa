@@ -464,3 +464,17 @@ footer {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+
+.copy-audit-details {
+  display: inline-flex;
+  margin: 8px 0 0 10px;
+  padding: 4px 8px;
+  border: 1px solid rgba(117,104,232,.28);
+  border-radius: 5px;
+  color: #bcb6ff;
+  background: rgba(117,104,232,.08);
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
