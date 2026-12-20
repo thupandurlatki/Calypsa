@@ -34,6 +34,7 @@ Routes:
 - `GET /api/v1/guilds` — returns only servers the user owns or where they have Manage Server/Administrator permissions; refreshes expiring OAuth credentials server-side.
 - `GET /api/v1/guilds/{guild_id}` — revalidates the user's current access with Discord and returns only safe configuration flags; unauthorized servers return the same not-found response.
 - `PATCH /api/v1/guilds/{guild_id}/settings` — accepts only a strict boolean `enabled` value; requires current Discord Manage Server access plus the owner exception or Calypsa's `security.manage` RBAC permission, and records changes in the audit log.
+- `GET /api/v1/guilds/{guild_id}/audit?limit=50&before_id=...` — returns guild-scoped audit events only to users with Calypsa's `logs.view` permission; `limit` is capped at 100 and `before_id` is an ID cursor. Sensitive detail keys are recursively redacted and nested payloads are bounded.
 - `POST /auth/logout` — revokes the server-side session and clears the cookie.
 
 No general privileged guild-management routes or permissive CORS are enabled; the single availability setting endpoint is narrowly permission-gated and audited. Add bot-membership checks and per-guild Calypsa RBAC before exposing administrative data. Deploy the API as a separate Railway service with its own start command; do not replace the Discord bot service's process command.
