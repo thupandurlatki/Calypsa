@@ -179,8 +179,17 @@ describe("Calypsa dashboard", () => {
         JSON.stringify({
           guild: { id: "10", name: "Managed Server", icon: null, is_owner: true, can_manage: true },
           configuration: { configured: true, enabled: true },
-          can_manage_settings: true
+          can_manage_settings: true,
+          can_view_audit: false
         }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ settings: {
+          raid_enabled: false, raid_join_threshold: 8, raid_window_seconds: 10,
+          anti_nuke_enabled: false, nuke_action_threshold: 3, nuke_window_seconds: 10,
+          honeypot_channel_id: null, alert_channel_id: null
+        } }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
       .mockResolvedValueOnce(new Response(null, { status: 503 })));
