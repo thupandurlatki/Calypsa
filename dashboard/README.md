@@ -62,3 +62,8 @@ The Nginx frontend proxies `/auth`, `/api` and `/health` to the private API, kee
 
 
 Both production containers run with reduced privileges: the API process uses a dedicated non-root UID, and the frontend uses the unprivileged Nginx image. The container-builds CI job builds both images on every push.
+
+
+### OAuth rate limiting
+
+OAuth login and callback attempts use a bounded in-memory sliding-window limiter (10 login attempts and 20 callbacks per client IP per 60 seconds). The limiter is per API process; keep the API at one replica until a shared Redis/database limiter is configured for multi-replica deployments. The reverse proxy must set `X-Real-IP` to the connecting client address.
