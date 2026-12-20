@@ -1027,5 +1027,5 @@ describe("Calypsa dashboard", () => {
     fireEvent.change(editedField, { target: { value: editedValue } });
     expect(screen.getByRole("alert")).toHaveTextContent(message);
     expect(editedField).toHaveFocus();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
