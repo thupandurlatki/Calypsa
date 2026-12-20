@@ -443,6 +443,53 @@ class SchedulerService:
             )
         )
 
+    async def retry_failed(
+        self, *, guild_id: int, job_id: int, actor_id: int,
+        confirmation: str, note: str = "", now: datetime | None = None,
+    ) -> bool:
+        """Requeue a terminal failed job only after an operator confirms it is safe."""
+        if confirmation != "I_CONFIRM_SAFE_RETRY":
+            raise SchedulerError("Explicit confirmation required: I_CONFIRM_SAFE_RETRY.")
+        clean_note = (note or "").strip() or None
+        if clean_note:
+            clean_note = _safe_error(clean_note)
+        if clean_note and len(clean_note) > 500:
+            raise SchedulerError("Retry notes must be 500 characters or fewer.")
+        current = _utc(now or datetime.now(UTC))
+        job = await self.session.scalar(
+            select(ScheduledJob).where(
+                ScheduledJob.guild_id == guild_id,
+                ScheduledJob.id == job_id,
+                ScheduledJob.status == "failed",
+                ScheduledJob.delivery_started_at.is_(None),
+            ).with_for_update()
+        )
+        if job is None:
+            return False
+        job.status = "queued"
+        job.attempts = 0
+        job.run_at = current
+        job.lease_token = None
+        job.lease_expires_at = None
+        job.delivery_started_at = None
+        job.delivered_message_id = None
+        job.delivered_at = None
+        job.last_error = None
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="scheduled_job_manually_retried",
+            actor_id=actor_id,
+            channel_id=job.payload.get("channel_id") if isinstance(job.payload.get("channel_id"), int) else None,
+            details={
+                "job_id": job.id,
+                "job_type": job.job_type,
+                "note": clean_note,
+                "confirmation": "I_CONFIRM_SAFE_RETRY",
+            },
+        ))
+        await self.session.flush()
+        return True
+
     async def resolve_delivery_unknown(
         self, *, guild_id: int, job_id: int, actor_id: int,
         action: str, confirmation: str, note: str = "",
