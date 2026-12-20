@@ -129,6 +129,12 @@ class GuildAuditSettings(Base):
 class AuditLogEntry(Base):
     """Append-only metadata record for a supported Discord gateway event."""
     __tablename__ = "audit_log_entries"
+    __table_args__ = (
+        Index(
+            "ix_audit_log_entries_guild_resource_created",
+            "guild_id", "resource_type", "resource_id", "created_at",
+        ),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
