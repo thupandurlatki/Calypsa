@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
+import json
 import logging
 import time
 from datetime import datetime, timedelta, timezone
@@ -799,6 +802,50 @@ class AuditLogService:
             .limit(limit)
         )
         return list(result.all())
+
+    async def export_csv(
+        self, guild_id: int, *, days: int = 30, limit: int = 1000,
+    ) -> tuple[bytes, int, bool]:
+        """Export bounded, metadata-only audit history for one guild as UTF-8 CSV."""
+        if not 1 <= days <= 90:
+            raise ValueError("Audit export window must be between 1 and 90 days.")
+        if not 1 <= limit <= 1000:
+            raise ValueError("Audit export limit must be between 1 and 1,000.")
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        result = await self.session.scalars(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.created_at >= cutoff,
+            ).order_by(AuditLogEntry.created_at.desc(), AuditLogEntry.id.desc()).limit(limit + 1)
+        )
+        rows = list(result.all())
+        truncated = len(rows) > limit
+        rows = rows[:limit]
+        output = io.StringIO(newline="")
+        fields = (
+            "id", "guild_id", "event_type", "actor_id", "target_id",
+            "channel_id", "moderation_case_id", "details", "created_at",
+        )
+        writer = csv.DictWriter(output, fieldnames=fields)
+        writer.writeheader()
+        for entry in rows:
+            details = json.dumps(
+                entry.details or {}, sort_keys=True, separators=(",", ":"), default=str,
+            )
+            if len(details) > 4000:
+                details = details[:3997] + "..."
+            writer.writerow({
+                "id": entry.id,
+                "guild_id": entry.guild_id,
+                "event_type": entry.event_type,
+                "actor_id": entry.actor_id,
+                "target_id": entry.target_id,
+                "channel_id": entry.channel_id,
+                "moderation_case_id": entry.moderation_case_id,
+                "details": details,
+                "created_at": entry.created_at.isoformat() if entry.created_at else "",
+            })
+        return output.getvalue().encode("utf-8"), len(rows), truncated
 
     async def emit(
         self, guild: discord.Guild, event_type: str, *, actor_id: int | None = None,
