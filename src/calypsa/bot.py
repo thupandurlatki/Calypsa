@@ -65,6 +65,7 @@ class CalypsaBot(commands.Bot):
         self._audit_notification_task: asyncio.Task | None = None
         self._audit_outbox_retention_worker: AuditOutboxRetentionWorker | None = None
         self._audit_outbox_retention_task: asyncio.Task | None = None
+        self._audit_reliability_alert_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
@@ -165,6 +166,10 @@ class CalypsaBot(commands.Bot):
         if self._audit_notification_task is None or self._audit_notification_task.done():
             self._audit_notification_task = asyncio.create_task(
                 self._audit_notification_dispatcher.run_supervised(), name="calypsa-audit-notification-worker"
+            )
+        if self.database is not None and (self._audit_reliability_alert_task is None or self._audit_reliability_alert_task.done()):
+            self._audit_reliability_alert_task = asyncio.create_task(
+                self._audit_reliability_alert_loop(), name="calypsa-audit-reliability-alerts"
             )
         if self._audit_outbox_retention_worker is not None and (
             self._audit_outbox_retention_task is None or self._audit_outbox_retention_task.done()
@@ -804,8 +809,46 @@ class CalypsaBot(commands.Bot):
         log.exception("Prefix command failed", exc_info=(type(error), error, error.__traceback__))
         await ctx.send("An internal error occurred. The error has been logged; please try again later.")
 
+    async def _audit_reliability_alert_loop(self) -> None:
+        await self.wait_until_ready()
+        while not self.is_closed():
+            if self.database is not None:
+                for guild in list(self.guilds):
+                    delivered = False
+                    try:
+                        async with self.database.session() as session:
+                            alert = await AuditLogService(session).claim_reliability_alert(guild.id)
+                        if alert is None:
+                            continue
+                        channel = guild.get_channel(alert["channel_id"])
+                        if channel is None:
+                            channel = await self.fetch_channel(alert["channel_id"])
+                        stats = alert["stats"]
+                        labels = ", ".join(x.replace("_", " ").title() for x in alert["alerts"])
+                        message = (f"⚠️ **Audit notification reliability alert**\\nSignals: **{labels}**\\n"
+                            f"Failure rate: **{stats['failure_rate_percent']:.2f}%**\\n"
+                            "Use `audit stats` to inspect delivery health.")
+                        await channel.send(message, allowed_mentions=discord.AllowedMentions.none())
+                        delivered = True
+                    except asyncio.CancelledError:
+                        raise
+                    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                        log.warning("Could not deliver audit reliability alert for guild %s.", guild.id)
+                    except Exception:
+                        log.exception("Audit reliability alert evaluation failed for guild %s.", guild.id)
+                    finally:
+                        if self.database is not None and 'alert' in locals() and alert is not None:
+                            async with self.database.session() as session:
+                                await AuditLogService(session).finish_reliability_alert(guild.id, delivered=delivered)
+                            alert = None
+            await asyncio.sleep(60)
+
     async def close(self) -> None:
         log.info("Closing Calypsa services.")
+        if self._audit_reliability_alert_task is not None:
+            self._audit_reliability_alert_task.cancel()
+            await asyncio.gather(self._audit_reliability_alert_task, return_exceptions=True)
+            self._audit_reliability_alert_task = None
         if self._scheduled_worker is not None:
             self._scheduled_worker.stop()
         if self._audit_notification_task is not None:
@@ -1959,6 +2002,25 @@ async def audit_inspect_command(interaction: discord.Interaction, outbox_id: app
         retry = f" · retry delay {attempt.retry_delay_seconds:.2f}s" if attempt.retry_delay_seconds is not None else ""
         lines.append(f"#{attempt.id} · attempt {attempt.attempt_number} · **{attempt.outcome}** · {attempt.failure_category or 'no error'} · {finished}{retry}")
     await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
+
+
+@audit_group.command(name="alerts", description="Configure automatic audit reliability alerts.")
+@app_commands.guild_only()
+@app_commands.describe(enabled="Enable automatic reliability alerts", cooldown_seconds="Cooldown in seconds (60–86400)")
+async def audit_alerts_command(interaction: discord.Interaction, enabled: bool, cooldown_seconds: app_commands.Range[int, 60, 86400] = 900) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.manage")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.manage.", ephemeral=True); return
+        settings = await AuditLogService(session).configure_reliability_alerts(interaction.guild.id, actor.id, enabled, cooldown_seconds)
+    if enabled and (not settings.enabled or settings.log_channel_id is None):
+        await interaction.followup.send("Configure an enabled audit channel with /audit channel first.", ephemeral=True)
+    else:
+        await interaction.followup.send(f"Automatic audit reliability alerts {'enabled' if enabled else 'disabled'}; cooldown {cooldown_seconds}s.", ephemeral=True)
 
 
 @audit_group.command(name="stats", description="Show audit notification delivery totals and failure categories.")

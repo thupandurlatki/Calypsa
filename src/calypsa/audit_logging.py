@@ -630,6 +630,67 @@ class AuditLogService:
                 "created_at": row.created_at, "available_at": row.available_at,
                 "delivered_at": row.delivered_at, "history": attempts}
 
+    async def configure_reliability_alerts(self, guild_id: int, actor_id: int, enabled: bool, cooldown_seconds: int = 900) -> GuildAuditSettings:
+        if not 60 <= int(cooldown_seconds) <= 86400:
+            raise ValueError("Alert cooldown must be between 60 and 86400 seconds.")
+        settings = await self.session.get(GuildAuditSettings, guild_id)
+        if settings is None:
+            settings = GuildAuditSettings(guild_id=guild_id, enabled=False, updated_by=actor_id)
+            self.session.add(settings)
+        settings.reliability_alerts_enabled = bool(enabled)
+        settings.reliability_alert_cooldown_seconds = int(cooldown_seconds)
+        settings.reliability_alert_fingerprint = None
+        settings.reliability_alert_status = "idle"
+        settings.reliability_alert_claimed_at = None
+        settings.reliability_alert_sent_at = None
+        settings.updated_by = actor_id
+        await self.session.commit()
+        return settings
+
+    async def claim_reliability_alert(self, guild_id: int) -> dict[str, object] | None:
+        """Atomically reserve a guild alert; row locking prevents concurrent replicas claiming it."""
+        settings = await self.session.scalar(select(GuildAuditSettings).where(
+            GuildAuditSettings.guild_id == guild_id).with_for_update())
+        if settings is None or not settings.reliability_alerts_enabled or not settings.enabled or settings.log_channel_id is None:
+            return None
+        stats = await self.notification_statistics(guild_id)
+        fingerprint = "|".join(sorted(stats["alerts"]))
+        if not fingerprint:
+            settings.reliability_alert_fingerprint = None
+            settings.reliability_alert_status = "idle"
+            settings.reliability_alert_claimed_at = None
+            await self.session.commit()
+            return None
+        now = datetime.now(timezone.utc)
+        claimed = settings.reliability_alert_claimed_at
+        if claimed is not None and claimed.tzinfo is None:
+            claimed = claimed.replace(tzinfo=timezone.utc)
+        if settings.reliability_alert_status == "sending" and claimed and (now - claimed).total_seconds() < 180:
+            return None
+        sent = settings.reliability_alert_sent_at
+        if sent is not None and sent.tzinfo is None:
+            sent = sent.replace(tzinfo=timezone.utc)
+        changed = fingerprint != settings.reliability_alert_fingerprint
+        elapsed = sent is None or (now - sent).total_seconds() >= settings.reliability_alert_cooldown_seconds
+        if not changed and not elapsed:
+            return None
+        settings.reliability_alert_fingerprint = fingerprint
+        settings.reliability_alert_status = "sending"
+        settings.reliability_alert_claimed_at = now
+        await self.session.commit()
+        return {"channel_id": int(settings.log_channel_id), "alerts": list(stats["alerts"]), "stats": stats}
+
+    async def finish_reliability_alert(self, guild_id: int, *, delivered: bool) -> None:
+        settings = await self.session.scalar(select(GuildAuditSettings).where(
+            GuildAuditSettings.guild_id == guild_id).with_for_update())
+        if settings is None or settings.reliability_alert_status != "sending":
+            return
+        settings.reliability_alert_status = "sent" if delivered else "idle"
+        settings.reliability_alert_claimed_at = None
+        if delivered:
+            settings.reliability_alert_sent_at = datetime.now(timezone.utc)
+        await self.session.commit()
+
     async def notification_statistics(self, guild_id: int) -> dict[str, object]:
         status_rows = await self.session.execute(
             select(AuditNotificationOutbox.status, func.count())

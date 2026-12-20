@@ -763,7 +763,7 @@ class PrefixCommands(commands.Cog):
     # Audit logging commands
     @commands.group(name="audit", invoke_without_command=True)
     async def audit_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/recent/failed/retry/inspect/stats`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}audit status/channel/disable/alerts/recent/failed/retry/inspect/stats`")
 
     @audit_prefix.command(name="status")
     async def audit_status_prefix(self, ctx: commands.Context) -> None:
@@ -887,6 +887,20 @@ class PrefixCommands(commands.Cog):
             retry = f" · retry delay {attempt.retry_delay_seconds:.2f}s" if attempt.retry_delay_seconds is not None else ""
             lines.append(f"#{attempt.id} · attempt {attempt.attempt_number} · **{attempt.outcome}** · {attempt.failure_category or 'no error'} · {finished}{retry}")
         await ctx.reply("\n".join(lines)[:1900], mention_author=False)
+
+    @audit_prefix.command(name="alerts")
+    async def audit_alerts_prefix(self, ctx: commands.Context, enabled: bool, cooldown_seconds: int = 900) -> None:
+        database, guild, actor = self._database(ctx)
+        if not 60 <= cooldown_seconds <= 86400:
+            await ctx.reply("Cooldown must be between 60 and 86400 seconds.", mention_author=False); return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "logs.manage"):
+                await ctx.reply("Missing Calypsa permission: logs.manage.", mention_author=False); return
+            settings = await AuditLogService(session).configure_reliability_alerts(guild.id, actor.id, enabled, cooldown_seconds)
+        if enabled and (not settings.enabled or settings.log_channel_id is None):
+            await ctx.reply("Configure an enabled audit channel with audit channel first.", mention_author=False)
+        else:
+            await ctx.reply(f"Automatic audit reliability alerts {'enabled' if enabled else 'disabled'}; cooldown {cooldown_seconds}s.", mention_author=False)
 
     @audit_prefix.command(name="stats")
     async def audit_stats_prefix(self, ctx: commands.Context) -> None:
