@@ -772,7 +772,7 @@ def create_app(
     async def assign_dashboard_role_member(
         guild_id: int, role_id: int, user_id: int, request: Request,
     ) -> Response:
-        if role_id <= 0 or user_id <= 0:
+        if role_id <= 0 or user_id <= 0 or user_id > 9223372036854775807:
             raise HTTPException(status_code=404, detail="Role or member not found.")
         workspace = await guild_workspace(guild_id, request)
         if workspace.get("can_manage_rbac") is not True:
@@ -813,7 +813,7 @@ def create_app(
     async def revoke_dashboard_role_member(
         guild_id: int, role_id: int, user_id: int, request: Request,
     ) -> Response:
-        if role_id <= 0 or user_id <= 0:
+        if role_id <= 0 or user_id <= 0 or user_id > 9223372036854775807:
             raise HTTPException(status_code=404, detail="Role or member not found.")
         workspace = await guild_workspace(guild_id, request)
         if workspace.get("can_manage_rbac") is not True:
