@@ -1505,3 +1505,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify target-ID errors survive edits to actor and date drafts.
 - [x] Verify date-range errors survive edits to actor and target drafts.
 - [x] Assert invalid-field accessibility associations remain intact and no extra requests are issued.
+
+
+## Phase 14 — Dashboard (Part 160): Recover audit CSV export after filter correction
+
+- [x] Verify invalid actor, target and date filters disable CSV export.
+- [x] Verify correcting the corresponding invalid field re-enables export immediately.
+- [x] Confirm local validation recovery does not issue an unnecessary audit request.
