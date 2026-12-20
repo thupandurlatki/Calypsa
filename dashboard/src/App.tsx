@@ -108,6 +108,7 @@ export default function App() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
   const [guildSearch, setGuildSearch] = useState("");
+  const [guildsRefreshing, setGuildsRefreshing] = useState(false);
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [selectedOverview, setSelectedOverview] = useState<DashboardGuildOverview | null>(null);
   const [securityDraft, setSecurityDraft] = useState<DashboardSecuritySettings | null>(null);
@@ -186,6 +187,39 @@ export default function App() {
   useEffect(() => () => {
     selectionRequestId.current += 1;
   }, []);
+
+  async function refreshGuilds() {
+    setGuildsRefreshing(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/guilds", { credentials: "same-origin" });
+      if (response.status === 401) {
+        selectionRequestId.current += 1;
+        setUser(null);
+        setGuilds([]);
+        setSelectedGuildId(null);
+        setSelectedOverview(null);
+        setOverviewLoading(false);
+        return;
+      }
+      if (!response.ok) throw new Error("Your server list is temporarily unavailable.");
+      const payload = (await response.json()) as { guilds?: DashboardGuild[] };
+      const nextGuilds = Array.isArray(payload.guilds) ? payload.guilds : [];
+      setGuilds(nextGuilds);
+      if (selectedGuildId && nextGuilds.some((guild) => guild.id === selectedGuildId)) {
+        await selectGuild(selectedGuildId);
+      } else if (selectedGuildId) {
+        selectionRequestId.current += 1;
+        setSelectedGuildId(null);
+        setSelectedOverview(null);
+        setOverviewLoading(false);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
+    } finally {
+      setGuildsRefreshing(false);
+    }
+  }
 
   async function selectGuild(guildId: string) {
     const requestId = ++selectionRequestId.current;
@@ -760,7 +794,7 @@ export default function App() {
                   {busy ? "Signing out…" : "Sign out"}
                 </button>
               </div>
-              <section className="guild-section" aria-labelledby="guild-heading">
+              <section className="guild-section" aria-labelledby="guild-heading" aria-busy={guildsRefreshing}>
                 <div className="guild-heading">
                   <div>
                     <span className="panel-label">SERVER ACCESS</span>
@@ -781,7 +815,17 @@ export default function App() {
                           onChange={(event) => setGuildSearch(event.target.value)}
                         />
                       </label>
-                      <span className="guild-count" aria-live="polite">{filteredGuilds.length} MATCHING</span>
+                      <div className="guild-tools-actions">
+                        <span className="guild-count" aria-live="polite">{filteredGuilds.length} MATCHING</span>
+                        <button
+                          type="button"
+                          className="secondary-button refresh-servers"
+                          onClick={() => void refreshGuilds()}
+                          disabled={guildsRefreshing}
+                        >
+                          {guildsRefreshing ? "Refreshing…" : "Refresh servers"}
+                        </button>
+                      </div>
                     </div>
                     {filteredGuilds.length ? (
                       <div className="guild-grid">

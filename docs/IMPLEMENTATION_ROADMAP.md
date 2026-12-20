@@ -1644,3 +1644,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Install the mocked session and guild responses before rendering the dashboard.
 - [x] Keep the image-error regression test deterministic under React effect timing.
 - [x] Preserve the production icon fallback implementation unchanged.
+
+ 
+## Phase 14 — Dashboard (Part 178): Refresh managed server access
+
+- [x] Add an explicit refresh action for the current user's manageable Discord servers.
+- [x] Reload the selected server workspace after refreshing so configuration and RBAC capabilities stay current.
+- [x] Clear a selected workspace when the refreshed server list no longer grants management access.
+- [x] Handle expired dashboard sessions by clearing user and server state.
+- [x] Expose the refresh operation with a busy state and prevent duplicate refresh requests.
+- [x] Add regression coverage for refreshed server discovery, selected-workspace reload and access revocation.

@@ -550,3 +550,14 @@ footer {
 
  
 .guild-avatar-image { object-fit: cover; }
+
+ 
+.guild-tools-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.refresh-servers { min-height: 40px; padding: 0 13px; }
+@media (max-width: 600px) {
+  .guild-tools-actions { justify-content: space-between; }
+}

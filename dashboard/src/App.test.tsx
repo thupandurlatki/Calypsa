@@ -280,6 +280,48 @@ describe("Calypsa dashboard", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("refreshes the managed server list and reloads the selected workspace", async () => {
+    const secondGuild = { ...guild, id: "20", name: "Second Server" };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild, secondGuild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({
+        configuration: { configured: true, enabled: false }
+      })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const refreshButton = await screen.findByRole("button", { name: "Refresh servers" });
+    fireEvent.click(refreshButton);
+
+    expect(await screen.findByRole("button", { name: /second server/i })).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/workspace", {
+      credentials: "same-origin"
+    }));
+    expect(screen.getByRole("heading", { name: "Managed Server" })).toBeInTheDocument();
+    expect(screen.getByText("Disabled")).toBeInTheDocument();
+    expect(refreshButton).toHaveTextContent("Refresh servers");
+    expect(screen.getByRole("region", { name: "Servers you manage" })).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("clears a selected workspace when a refresh revokes server access", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh servers" }));
+
+    expect(await screen.findByText(/no servers with manage server or administrator access/i)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Server overview" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Managed Server" })).not.toBeInTheDocument();
+  });
+
   it("shows an empty state when the user has no manageable servers", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
