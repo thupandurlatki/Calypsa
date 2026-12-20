@@ -1829,7 +1829,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Escape spreadsheet formula prefixes in every exported cell.
 - [x] Add API integration coverage for filtered export, CSV response headers and formula-injection protection.
 - [x] Document the export contract and permission requirements.
-- [ ] Verify Python matrix, PostgreSQL restore integration, dashboard build and container builds; verify Railway worker deployment.
+- [x] Verify Python matrix, PostgreSQL restore integration, dashboard build and container builds; verify Railway worker deployment.
 
 
 ## Phase 14 — Dashboard (Part 197 follow-up): Preserve the moderation case listing API documentation
@@ -1837,3 +1837,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep both the read-only paginated case-list endpoint and the CSV export endpoint documented.
 - [x] Preserve the case list's target/action/status filters, cursor contract and string snowflake serialization in the reference.
 - [ ] Verify the export endpoint and full CI matrix.
+
+
+## Phase 14 — Dashboard (Part 198): Filter-aware moderation case CSV export
+
+- [x] Add an export action to the moderation case panel using the Part 197 API.
+- [x] Carry the current target, action and status filters into the export URL.
+- [x] Disable keyboard navigation and prevent activation when the target snowflake is invalid or a case request is loading.
+- [x] Add interaction coverage for the exact filter-preserving export URL.
+- [ ] Verify dashboard tests, Python matrix, PostgreSQL integration and container builds; verify Railway worker deployment.

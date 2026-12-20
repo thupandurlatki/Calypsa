@@ -962,6 +962,15 @@ export default function App() {
   const auditExportHref = selectedGuildId && auditExportValid
     ? `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit/export?${auditExportParams.toString()}`
     : "#";
+  const moderationExportParams = new URLSearchParams();
+  const moderationExportTarget = normalizeAuditSnowflake(moderationTargetFilter);
+  const moderationExportValid = !moderationTargetFilter.trim() || moderationExportTarget !== null;
+  if (moderationExportValid && moderationExportTarget) moderationExportParams.set("target_id", moderationExportTarget);
+  if (moderationActionFilter) moderationExportParams.set("action", moderationActionFilter);
+  if (moderationStatusFilter) moderationExportParams.set("status", moderationStatusFilter);
+  const moderationExportHref = selectedGuildId && selectedOverview?.can_view_audit && moderationExportValid
+    ? `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/moderation/cases/export?${moderationExportParams.toString()}`
+    : "#";
 
   const normalizedGuildSearch = normalizeGuildSearch(guildSearch);
   const filteredGuilds = guilds.filter((guild) =>
@@ -1400,7 +1409,7 @@ export default function App() {
                         <label><span>Action</span><select aria-label="Filter moderation cases by action" value={moderationActionFilter} onChange={event => setModerationActionFilter(event.target.value)}><option value="">All actions</option>{["warn","timeout","mute","kick","ban","softban"].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
                         <label><span>Status</span><select aria-label="Filter moderation cases by status" value={moderationStatusFilter} onChange={event => setModerationStatusFilter(event.target.value)}><option value="">All statuses</option>{["pending","completed","failed"].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
                         <label><span>Target ID</span><input id="moderation-target-id" aria-label="Filter moderation cases by target ID" inputMode="numeric" disabled={moderationLoading} aria-invalid={moderationError.startsWith("Target ID")} aria-describedby={moderationError.startsWith("Target ID") ? "moderation-filter-error" : undefined} value={moderationTargetFilter} onChange={event => setModerationTargetFilter(event.target.value)} /></label>
-                        <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button><button type="button" className="secondary-button" disabled={moderationLoading} onClick={() => void clearModerationFilters()}>Clear case filters</button>
+                        <button type="submit" className="secondary-button" disabled={moderationLoading}>{moderationLoading ? "Loading…" : "Apply case filters"}</button><button type="button" className="secondary-button" disabled={moderationLoading} onClick={() => void clearModerationFilters()}>Clear case filters</button><a className="secondary-button" href={moderationExportHref} aria-disabled={!moderationExportValid || moderationLoading} tabIndex={moderationExportValid && !moderationLoading ? 0 : -1} onClick={event => { if (!moderationExportValid || moderationLoading) event.preventDefault(); }}>Export cases CSV</a>
                       </form>
                       <ul id="moderation-case-list" className="audit-list" aria-label="Moderation cases" aria-busy={moderationLoading}>{moderationCases.map(item => <li key={item.id}><div><strong>#{item.case_number} · {item.action.toUpperCase()} · {item.status}</strong><span>Target {item.target_user_id} · Moderator {item.moderator_user_id}</span><span>Duration: {formatModerationDuration(item.duration_seconds)} · Expires: {formatModerationExpiry(item.expires_at)}</span><p>{item.reason}</p><button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy moderation case ${item.case_number} details`} onClick={() => void copyModerationCaseDetails(item)}>{copiedModerationCaseId === item.id ? "Copied" : "Copy case JSON"}</button></div><time dateTime={getAuditTimestamp(item.created_at).dateTime}>{getAuditTimestamp(item.created_at).label}</time></li>)}</ul>
                       {moderationError && <p id="moderation-filter-error" className="error" role="alert">{moderationError}</p>}
