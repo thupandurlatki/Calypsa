@@ -190,6 +190,18 @@ class StructureRecoveryService(StructureSnapshotService):
         )
         return checksum, fingerprint
 
+    async def recent(self, guild_id: int, limit: int = 10) -> list[GuildStructureSnapshot]:
+        if not 1 <= limit <= 25:
+            raise ValueError("Structure snapshot limit must be between 1 and 25.")
+        result = await self.session.scalars(
+            select(GuildStructureSnapshot).where(
+                GuildStructureSnapshot.guild_id == guild_id,
+                GuildStructureSnapshot.status.in_(("available", "recovering")),
+            ).order_by(GuildStructureSnapshot.created_at.desc(), GuildStructureSnapshot.id.desc())
+            .limit(limit)
+        )
+        return list(result.all())
+
     async def preview(self, guild_id: int, snapshot_id: int) -> dict[str, object]:
         snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
             GuildStructureSnapshot.id == snapshot_id,
@@ -264,7 +276,10 @@ class StructureRecoveryService(StructureSnapshotService):
         ).with_for_update())
         if request is None:
             return False
-        request.consumed_at = datetime.now(UTC)
+        now = datetime.now(UTC)
+        request.consumed_at = now
+        snapshot.status = "recovering"
+        snapshot.recovery_started_at = now
         self.session.add(AuditLogEntry(
             guild_id=guild_id, event_type="structure_recovery_request_cancelled", actor_id=actor_id,
             details={"snapshot_id": request.snapshot_id, "request_id": request.request_id},
@@ -330,11 +345,12 @@ class StructureRecoveryService(StructureSnapshotService):
         snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
             GuildStructureSnapshot.id == snapshot_id,
             GuildStructureSnapshot.guild_id == guild_id,
-            GuildStructureSnapshot.status == "available",
+            GuildStructureSnapshot.status == "recovering",
         ).with_for_update())
         if snapshot is None:
-            raise StructureRecoveryError("The structure snapshot is no longer available to finalize.")
+            raise StructureRecoveryError("The structure snapshot is not in a recovery attempt.")
         snapshot.status = "recovered"
+        snapshot.recovery_started_at = None
         snapshot.recovered_by = actor_id
         snapshot.recovered_at = datetime.now(UTC)
         resource_type = "discord_channel" if snapshot.structure_type == "channel" else "discord_role"
@@ -356,6 +372,9 @@ class StructureRecoveryService(StructureSnapshotService):
         snapshot = await self.session.get(GuildStructureSnapshot, snapshot_id)
         if snapshot is None or snapshot.guild_id != guild_id:
             return
+        if snapshot.status == "recovering":
+            snapshot.status = "available"
+            snapshot.recovery_started_at = None
         self.session.add(AuditLogEntry(
             guild_id=guild_id, event_type="structure_recovery_failed", actor_id=actor_id,
             target_id=snapshot.structure_id,
