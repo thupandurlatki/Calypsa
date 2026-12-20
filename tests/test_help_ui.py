@@ -82,6 +82,9 @@ def test_role_permission_command_is_discoverable_in_slash_help():
     assert CATEGORY_LABELS["role"] == "Role & Permission Management"
     client = discord.Client(intents=discord.Intents.none())
     tree = discord.app_commands.CommandTree(client)
+    from calypsa.bot import role_group as core_role_group
+
+    tree.add_command(core_role_group)
     register_parity_commands(tree)
     pages = slash_help_pages(tree, ";")
     rendered = "\\n".join(field.value for page in pages for field in page.fields)
