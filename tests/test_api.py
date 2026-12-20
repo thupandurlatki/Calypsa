@@ -111,9 +111,9 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
 
     def handler(request: httpx.Request) -> httpx.Response:
         requests.append(request)
-        if request.url == "https://discord.com/api/oauth2/token":
+        if request.url.path == "/api/oauth2/token":
             return httpx.Response(200, json={"access_token": "oauth-secret-token", "token_type": "Bearer"})
-        if request.url == "https://discord.com/api/users/@me":
+        if request.url.path == "/api/users/@me":
             assert request.headers["Authorization"] == "Bearer oauth-secret-token"
             return httpx.Response(200, json={"id": "123456789", "username": "calypsa-user"})
         return httpx.Response(404)
@@ -145,8 +145,9 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
             )
             assert callback.status_code == 303
             assert callback.headers["location"] == "/"
-            assert "calypsa_oauth_state" in callback.headers["set-cookie"]
-            assert "calypsa_session" in callback.headers["set-cookie"]
+            callback_cookies = callback.headers.get_list("set-cookie")
+            assert any("calypsa_oauth_state" in value for value in callback_cookies)
+            assert any("calypsa_session" in value for value in callback_cookies)
 
             me = await client.get("/api/v1/me")
             assert me.status_code == 200
