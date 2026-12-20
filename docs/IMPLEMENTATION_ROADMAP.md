@@ -891,3 +891,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Ensure callback cookies are HttpOnly, SameSite=Lax and Secure for HTTPS deployments.
 - [ ] Ensure only Discord user identity is stored in the signed session; never retain access tokens.
 - [ ] Test malformed OAuth responses, state mismatch, session expiry, logout and token non-disclosure.
+
+
+## Phase 14 — Dashboard (Part 82): React dashboard sign-in shell
+
+- [ ] Add a React and TypeScript frontend with accessible loading, signed-out and signed-in states.
+- [ ] Integrate the Discord OAuth login and logout endpoints without exposing tokens to browser JavaScript.
+- [ ] Add responsive styling and a documented same-origin reverse-proxy/static-host deployment model.
+- [ ] Add frontend unit tests for unauthenticated, authenticated, logout and API error states.
+- [ ] Add a dedicated CI job that runs frontend tests and a production TypeScript/Vite build.
