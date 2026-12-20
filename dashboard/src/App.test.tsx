@@ -320,6 +320,30 @@ describe("Calypsa dashboard", () => {
     expect(overview).not.toHaveTextContent("Managed Server");
   });
 
+  it("announces security settings while a save is in progress", async () => {
+    let resolveSave!: (response: Response) => void;
+    const pendingSave = new Promise<Response>((resolve) => {
+      resolveSave = resolve;
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({
+        can_view_audit: false, can_manage_automod: false, automod: null, audit: null
+      })))
+      .mockReturnValueOnce(pendingSave);
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const panel = await screen.findByRole("region", { name: "Security settings" });
+    expect(panel).toHaveAttribute("aria-busy", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save security settings" }));
+    expect(panel).toHaveAttribute("aria-busy", "true");
+    resolveSave(jsonResponse({ settings: security, changed: true }));
+    await waitFor(() => expect(panel).toHaveAttribute("aria-busy", "false"));
+  });
+
   it("loads and saves RBAC-protected security settings", async () => {
     const initial = { ...security };
     const updated = { ...initial, raid_enabled: true, raid_join_threshold: 12 };

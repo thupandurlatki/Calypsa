@@ -765,7 +765,7 @@ export default function App() {
                 {overviewLoading && <p className="muted" role="status">Loading server details…</p>}
                 {selectedOverview && (
                   <>
-                  <section className="guild-overview" aria-label="Server overview">
+                  <section className="guild-overview" aria-label="Server overview" aria-busy={settingsBusy}>
                     <div>
                       <span className="panel-label">SELECTED SERVER</span>
                       <h3>{selectedOverview.guild.name}</h3>
@@ -798,7 +798,7 @@ export default function App() {
                     )}
                   </section>
                   {selectedOverview.can_manage_settings && (
-                    <section className="security-settings-panel" aria-label="Security settings">
+                    <section className="security-settings-panel" aria-label="Security settings" aria-busy={securitySaving}>
                       <div className="guild-heading">
                         <div>
                           <span className="panel-label">PROTECTION</span>
@@ -865,7 +865,7 @@ export default function App() {
                     </section>
                   )}
                   {selectedOverview.can_manage_rbac && (
-                    <section className="rbac-panel" aria-label="RBAC roles">
+                    <section className="rbac-panel" aria-label="RBAC roles" aria-busy={rbacBusy}>
                       <div className="guild-heading">
                         <div>
                           <span className="panel-label">ACCESS CONTROL</span>
@@ -979,7 +979,7 @@ export default function App() {
                     </section>
                   )}
                   {selectedOverview.can_manage_automod && (
-                    <section className="automod-panel" aria-label="AutoMod settings">
+                    <section className="automod-panel" aria-label="AutoMod settings" aria-busy={automodSaving}>
                       <div className="guild-heading">
                         <div>
                           <span className="panel-label">AUTOMATED MODERATION</span>

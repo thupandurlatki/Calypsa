@@ -1590,3 +1590,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Announce an empty managed-role list when a server workspace is selected.
 - [x] Add regression coverage for both empty-state announcements.
 - [x] Preserve existing empty-state copy, role permissions, API behavior and audit status announcements.
+
+ 
+## Phase 14 — Dashboard (Part 171): Announce settings and RBAC operations
+
+- [x] Expose server availability changes as a busy state on the server overview region.
+- [x] Expose security, RBAC and AutoMod saves as busy states on their corresponding regions.
+- [x] Add regression coverage proving the security region enters and exits its busy state around an in-flight save.
+- [x] Keep the audit region's independent loading state, permission-gated rendering and existing save controls intact.
