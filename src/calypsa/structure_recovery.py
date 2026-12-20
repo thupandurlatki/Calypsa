@@ -2,10 +2,15 @@
 from __future__ import annotations
 
 import discord
+import hashlib
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AuditLogEntry, GuildStructureSnapshot
+from calypsa.models import AuditLogEntry, GuildStructureRecoveryRequest, GuildStructureSnapshot
+from calypsa.backups import payload_checksum, preview_state_fingerprint
 
 
 SUPPORTED_CHANNEL_TYPES = frozenset({"text", "voice", "category"})
@@ -120,3 +125,104 @@ class StructureSnapshotService:
             .limit(limit)
         )
         return list(result.all())
+
+
+class StructureRecoveryError(ValueError):
+    """Raised when a deleted Discord structure cannot be safely recovered."""
+
+
+class StructureRecoveryService(StructureSnapshotService):
+    def _fingerprint(self, snapshot: GuildStructureSnapshot) -> tuple[str, str]:
+        checksum = payload_checksum(snapshot.payload)
+        preview = {
+            "structure_type": snapshot.structure_type,
+            "structure_id": snapshot.structure_id,
+            "payload": snapshot.payload,
+        }
+        fingerprint = preview_state_fingerprint(
+            f"structure:{snapshot.id}", checksum, snapshot.guild_id,
+            {"snapshot": [preview]},
+        )
+        return checksum, fingerprint
+
+    async def preview(self, guild_id: int, snapshot_id: int) -> dict[str, object]:
+        snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
+            GuildStructureSnapshot.id == snapshot_id,
+            GuildStructureSnapshot.guild_id == guild_id,
+            GuildStructureSnapshot.status == "available",
+        ))
+        if snapshot is None:
+            raise StructureRecoveryError("No available structure snapshot with that ID exists in this server.")
+        if snapshot.structure_type not in {"channel", "role"}:
+            raise StructureRecoveryError("This structure type is not supported for recovery.")
+        checksum, fingerprint = self._fingerprint(snapshot)
+        return {
+            "snapshot_id": snapshot.id,
+            "structure_type": snapshot.structure_type,
+            "structure_id": snapshot.structure_id,
+            "actor_id": snapshot.actor_id,
+            "payload": dict(snapshot.payload),
+            "created_at": snapshot.created_at,
+            "checksum": checksum,
+            "preview_fingerprint": fingerprint,
+        }
+
+    async def create_request(
+        self, guild_id: int, snapshot_id: int, actor_id: int, *, expires_seconds: int = 300,
+    ) -> tuple[str, datetime]:
+        if not 60 <= expires_seconds <= 900:
+            raise StructureRecoveryError("Recovery authorization expiry must be between 60 and 900 seconds.")
+        snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
+            GuildStructureSnapshot.id == snapshot_id,
+            GuildStructureSnapshot.guild_id == guild_id,
+            GuildStructureSnapshot.status == "available",
+        ).with_for_update())
+        if snapshot is None:
+            raise StructureRecoveryError("No available structure snapshot with that ID exists in this server.")
+        now = datetime.now(UTC)
+        pending = await self.session.scalar(select(GuildStructureRecoveryRequest.id).where(
+            GuildStructureRecoveryRequest.guild_id == guild_id,
+            GuildStructureRecoveryRequest.snapshot_id == snapshot_id,
+            GuildStructureRecoveryRequest.actor_id == actor_id,
+            GuildStructureRecoveryRequest.consumed_at.is_(None),
+            GuildStructureRecoveryRequest.expires_at > now,
+        ).limit(1))
+        if pending is not None:
+            raise StructureRecoveryError("A recovery request for this snapshot is already pending for you.")
+        token = secrets.token_urlsafe(32)
+        checksum, fingerprint = self._fingerprint(snapshot)
+        expires_at = now + timedelta(seconds=expires_seconds)
+        request = GuildStructureRecoveryRequest(
+            request_id=str(uuid.uuid4()), guild_id=guild_id, snapshot_id=snapshot_id,
+            actor_id=actor_id, token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+            snapshot_checksum=checksum, preview_fingerprint=fingerprint, expires_at=expires_at,
+        )
+        self.session.add(request)
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="structure_recovery_requested", actor_id=actor_id,
+            target_id=snapshot.structure_id,
+            resource_type="discord_channel" if snapshot.structure_type == "channel" else "discord_role",
+            resource_id=snapshot.structure_id,
+            details={"snapshot_id": snapshot.id, "request_id": request.request_id,
+                     "expires_at": expires_at.isoformat()},
+        ))
+        await self.session.commit()
+        return token, expires_at
+
+    async def cancel_request(self, guild_id: int, actor_id: int, token: str) -> bool:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        request = await self.session.scalar(select(GuildStructureRecoveryRequest).where(
+            GuildStructureRecoveryRequest.guild_id == guild_id,
+            GuildStructureRecoveryRequest.actor_id == actor_id,
+            GuildStructureRecoveryRequest.token_hash == token_hash,
+            GuildStructureRecoveryRequest.consumed_at.is_(None),
+        ).with_for_update())
+        if request is None:
+            return False
+        request.consumed_at = datetime.now(UTC)
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="structure_recovery_request_cancelled", actor_id=actor_id,
+            details={"snapshot_id": request.snapshot_id, "request_id": request.request_id},
+        ))
+        await self.session.commit()
+        return True
