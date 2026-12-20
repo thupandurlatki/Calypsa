@@ -1205,3 +1205,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Provide short-lived success feedback and a safe failure message.
 - [x] Never copy raw database details or bypass the server-side redaction path.
 - [x] Add frontend regression coverage for clipboard content and success feedback.
+
+## Phase 14 — Dashboard (Part 120): Refreshable audit history
+
+- [x] Add an explicit refresh action to reload the first audit page without changing the selected server.
+- [x] Preserve all active event, actor, target and date/time filters during refresh.
+- [x] Reset pagination to the refreshed page's cursor so older pages cannot be mixed with stale results.
+- [x] Keep the existing RBAC-protected API path and loading/error behavior.
+- [x] Add frontend regression coverage for filter-preserving refresh and cursor availability.
