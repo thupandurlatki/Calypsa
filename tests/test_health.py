@@ -83,3 +83,23 @@ async def test_pool_telemetry_failure_does_not_break_status():
     snapshot = await collect_health_snapshot(bot)
     assert snapshot["database"] == "connected"
     assert snapshot["pool_checked_out"] == "unavailable"
+
+
+@pytest.mark.asyncio
+async def test_collect_health_snapshot_measures_database_response_time():
+    class Database:
+        engine = SimpleNamespace(pool=SimpleNamespace(checkedout=lambda: 0, overflow=lambda: 0))
+
+        async def check_connection(self):
+            return None
+
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=Database(),
+        _scheduled_worker_task=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["database"] == "connected"
+    assert isinstance(snapshot["database_latency_ms"], int)
+    assert snapshot["database_latency_ms"] >= 0
+    _, details = health_summary(snapshot)
+    assert "Database response:" in details
