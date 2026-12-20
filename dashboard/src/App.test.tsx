@@ -433,7 +433,7 @@ describe("Calypsa dashboard", () => {
     const from = new Date("2026-12-20T12:00").toISOString();
     const to = new Date("2026-12-20T14:00").toISOString();
     const filterQuery = new URLSearchParams({
-      event_type: "member_banned", actor_id: "123", target_id: "456", from, to
+      event_type: "member_banned", actor_id: "789", target_id: "456", from, to
     }).toString();
     expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute(
       "href", `/api/v1/guilds/10/audit/export?${filterQuery}`
