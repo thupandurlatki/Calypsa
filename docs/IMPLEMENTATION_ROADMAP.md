@@ -921,11 +921,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 85): API integration with opaque database-backed sessions
 
-- [ ] Replace signed identity payload cookies with random opaque session identifiers.
-- [ ] Persist encrypted Discord access/refresh tokens through the session store and request the `guilds` OAuth scope.
-- [ ] Resolve current-user identity through the server-side session store and revoke sessions on logout.
-- [ ] Fail closed when database-backed session storage is unavailable; never fall back to client-side token or identity payloads.
-- [ ] Update OAuth/API tests for opaque cookies, token-free browser state, logout revocation and unavailable storage.
+- [x] Replace signed identity payload cookies with random opaque session identifiers.
+- [x] Persist encrypted Discord access/refresh tokens through the session store and request the `guilds` OAuth scope.
+- [x] Resolve current-user identity through the server-side session store and revoke sessions on logout.
+- [x] Fail closed when database-backed session storage is unavailable; never fall back to client-side token or identity payloads.
+- [x] Update OAuth/API tests for opaque cookies, token-free browser state, logout revocation and unavailable storage.
 
 
 ## Phase 14 — Dashboard (Part 86): Discord guild discovery and token refresh
