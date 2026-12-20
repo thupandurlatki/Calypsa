@@ -2003,6 +2003,48 @@ async def audit_case_command(
     await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
 
 
+@audit_group.command(name="resource", description="View audit events linked to a Discord channel or role.")
+@app_commands.guild_only()
+@app_commands.choices(resource_type=[
+    app_commands.Choice(name="Discord channel", value="discord_channel"),
+    app_commands.Choice(name="Discord role", value="discord_role"),
+])
+@app_commands.describe(resource_type="Resource category", resource_id="Discord channel or role ID", limit="Number of linked events to show (1–25)")
+async def audit_resource_command(
+    interaction: discord.Interaction,
+    resource_type: app_commands.Choice[str],
+    resource_id: app_commands.Range[int, 1, 9223372036854775807],
+    limit: app_commands.Range[int, 1, 25] = 15,
+) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    client, _, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.view")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
+            return
+        entries = await AuditLogService(session).recent_for_resource(
+            interaction.guild.id, resource_type.value, resource_id, limit,
+        )
+    if not entries:
+        await interaction.followup.send(
+            f"No audit events are linked to {resource_type.value} {resource_id} in this server.",
+            ephemeral=True,
+        )
+        return
+    lines = [f"**Audit events for {resource_type.value} {resource_id}**"]
+    for entry in entries:
+        actor = f"<@{entry.actor_id}>" if entry.actor_id else "Unknown/system"
+        target = f" · target <@{entry.target_id}>" if entry.target_id else ""
+        channel = f" · channel <#{entry.channel_id}>" if entry.channel_id else ""
+        stamp = discord.utils.format_dt(entry.created_at, style="R") if entry.created_at else "unknown time"
+        lines.append(f"**#{entry.id} {entry.event_type}** · {actor}{target}{channel} · {stamp}")
+    await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
+
+
 @audit_group.command(name="export", description="Export a bounded metadata-only audit history CSV.")
 @app_commands.guild_only()
 @app_commands.describe(days="History window in days (1–90)", limit="Maximum rows to export (1–1,000)")
