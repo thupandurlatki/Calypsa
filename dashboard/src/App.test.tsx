@@ -42,8 +42,15 @@ describe("Calypsa dashboard", () => {
         JSON.stringify({
           guild: { id: "10", name: "Managed Server", icon: null, is_owner: true, can_manage: true },
           configuration: { configured: true, enabled: true },
-          can_manage_settings: true
+          can_manage_settings: true,
+          can_view_audit: true
         }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ events: [
+          { id: 1, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" }
+        ], next_cursor: null }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
       .mockResolvedValueOnce(new Response(
@@ -63,12 +70,16 @@ describe("Calypsa dashboard", () => {
     expect(overview).toHaveTextContent("Managed Server");
     expect(overview).toHaveTextContent("Initialized");
     expect(overview).toHaveTextContent("Enabled");
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/audit?limit=10", {
+      credentials: "same-origin"
+    });
     expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/v1/guilds/10", {
       credentials: "same-origin"
     });
     fireEvent.click(screen.getByRole("button", { name: "Disable Calypsa" }));
     await waitFor(() => expect(overview).toHaveTextContent("Disabled"));
-    expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/settings", {
+    expect(fetchMock).toHaveBeenNthCalledWith(5, "/api/v1/guilds/10/settings", {
       method: "PATCH",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
