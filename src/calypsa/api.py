@@ -181,6 +181,10 @@ def create_app(
         lifespan=lifespan,
     )
 
+    app.state.dashboard_rate_limiter = (
+        rate_limiter if rate_limiter is not None else DashboardRateLimiter()
+    )
+
     async def enforce_dashboard_rate_limit(
         request: Request, scope: str, *, limit: int, window_seconds: int,
     ) -> None:
