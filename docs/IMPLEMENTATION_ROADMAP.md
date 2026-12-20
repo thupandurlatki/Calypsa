@@ -777,3 +777,12 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Add matching prefix and slash `audit export` commands protected by `logs.view`; slash delivery is ephemeral and prefix exports are sent by DM only.
 - [x] Report empty exports and row-limit truncation; preserve English help, usage text, command parity and existing audit-history behavior.
 - [x] Add SQLite regression coverage for guild isolation, time filtering, row caps and CSV metadata serialization.
+
+
+### Phase 6 — Part 70: Per-guild audit history retention
+
+- [x] Add a per-guild retention policy (default 365 days; 30–3,650 days or 0 to disable) with an Alembic migration.
+- [x] Audit retention-policy changes and require `logs.manage` for matching prefix and slash `audit retention` commands.
+- [x] Extend the existing bounded retention worker to prune expired audit entries fairly across guilds.
+- [x] Preserve pending/processing notification delivery; remove terminal outbox rows and delivery-attempt records before their linked audit entry.
+- [x] Expose pruned history totals through operational health diagnostics and show the configured policy in audit status.
