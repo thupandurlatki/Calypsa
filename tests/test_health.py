@@ -513,3 +513,24 @@ async def test_collect_health_snapshot_includes_audit_retry_metrics():
     snapshot = await collect_health_snapshot(bot)
     assert snapshot["audit_queue_retries"] == 4
     assert snapshot["audit_queue_retry_exhausted"] == 1
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_and_summary_include_audit_in_flight_delivery():
+    dispatcher = SimpleNamespace(
+        pending=0, delivered=2, failed=0, dropped=0, retry_attempts=1,
+        retry_exhausted=0, oldest_pending_age_seconds=0, in_flight=1,
+        in_flight_age_seconds=75,
+    )
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None, _audit_notification_dispatcher=dispatcher,
+        _audit_notification_task=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["audit_queue_in_flight"] == 1
+    assert snapshot["audit_queue_in_flight_age_seconds"] == 75
+    _, details = health_summary(snapshot)
+    assert "1 in-flight (75s)" in details
+    from calypsa.health import health_warnings
+    assert any("in flight for 75s" in warning for warning in health_warnings(snapshot))
