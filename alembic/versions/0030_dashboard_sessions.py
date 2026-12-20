@@ -5,7 +5,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "0030_dashboard_sessions"
-down_revision = "0029_structure_recovery_started_at"
+down_revision = "0029_recovery_started_at"
 branch_labels = None
 depends_on = None
 
