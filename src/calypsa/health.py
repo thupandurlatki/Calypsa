@@ -1,0 +1,72 @@
+"""Read-only operational health snapshots for Calypsa."""
+from __future__ import annotations
+
+from typing import Any
+
+
+async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
+    """Collect bounded, non-sensitive runtime diagnostics without exposing exceptions."""
+    started_at = float(getattr(bot, "started_at", 0.0))
+    uptime_seconds = max(0, int(__import__("time").monotonic() - started_at)) if started_at else 0
+    latency_ms = round(float(getattr(bot, "latency", 0.0)) * 1000)
+    guild_count = len(getattr(bot, "guilds", ()))
+
+    database = getattr(bot, "database", None)
+    if database is None:
+        database_state = "not configured"
+    else:
+        try:
+            await database.check_connection()
+            database_state = "connected"
+        except Exception:
+            database_state = "unavailable"
+
+    worker_task = getattr(bot, "_scheduled_worker_task", None)
+    if database is None:
+        scheduler_state = "not configured"
+    elif worker_task is not None and not worker_task.done():
+        scheduler_state = "running"
+    elif worker_task is not None and worker_task.done():
+        scheduler_state = "stopped"
+    else:
+        scheduler_state = "starting"
+
+    return {
+        "latency_ms": latency_ms,
+        "guild_count": guild_count,
+        "uptime_seconds": uptime_seconds,
+        "database": database_state,
+        "scheduler": scheduler_state,
+    }
+
+
+def format_uptime(total_seconds: int) -> str:
+    """Render uptime as compact, human-readable units."""
+    days, remainder = divmod(max(0, total_seconds), 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    parts = []
+    if days:
+        parts.append(f"{days}d")
+    if hours or days:
+        parts.append(f"{hours}h")
+    if minutes or hours or days:
+        parts.append(f"{minutes}m")
+    parts.append(f"{seconds}s")
+    return " ".join(parts)
+
+
+def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
+    """Return an overall state and a safe, concise diagnostic summary."""
+    database = str(snapshot["database"])
+    scheduler = str(snapshot["scheduler"])
+    healthy = database == "connected" and scheduler in {"running", "not configured"}
+    state = "Operational" if healthy else "Degraded"
+    details = (
+        f"Gateway latency: {snapshot['latency_ms']} ms\n"
+        f"Servers: {snapshot['guild_count']}\n"
+        f"Uptime: {format_uptime(int(snapshot['uptime_seconds']))}\n"
+        f"Database: {database}\n"
+        f"Scheduler worker: {scheduler}"
+    )
+    return state, details
