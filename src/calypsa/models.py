@@ -357,7 +357,10 @@ class ReactionRole(Base):
 class TemporaryDiscordRole(Base):
     """Durable expiry record for a temporary Discord role assignment."""
     __tablename__ = "temporary_discord_roles"
-    __table_args__ = (UniqueConstraint("guild_id", "user_id", "role_id", name="uq_temporary_discord_role"),)
+    __table_args__ = (
+        UniqueConstraint("guild_id", "user_id", "role_id", name="uq_temporary_discord_role"),
+        Index("ix_temporary_discord_roles_expires_at", "expires_at"),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
@@ -554,7 +557,7 @@ class GuildStructureRecoveryRequest(Base):
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     snapshot_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
     preview_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 

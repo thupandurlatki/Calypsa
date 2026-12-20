@@ -1911,3 +1911,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve TEST_DATABASE_URL for the backup restore integration tests.
 - [x] Also provide DATABASE_URL to Alembic's existing environment configuration, pointing only at the ephemeral PostgreSQL service.
 - [ ] Re-run the migration upgrade and schema drift check to expose any actual migration/schema discrepancies.
+
+
+## Phase 15 — Production readiness (Part 204 follow-up 2): Reconcile model indexes with the applied migration history
+
+- [x] Preserve the temporary-role expiry index already created by migration 0009 in SQLAlchemy metadata.
+- [x] Remove the redundant implicit dashboard-session expiry index from metadata while retaining the explicit migration-backed expiry index.
+- [x] Leave historical migrations unchanged so existing deployments do not receive altered migration semantics.
+- [ ] Re-run Alembic upgrade/check and PostgreSQL restore integration to confirm zero schema drift.
