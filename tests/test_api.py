@@ -104,6 +104,11 @@ class FakeDatabase:
                 elif hasattr(item, "guild_id") and hasattr(item, "is_enabled"):
                     self.guild_settings[item.guild_id] = item
                 elif hasattr(item, "event_type"):
+                    if getattr(item, "id", None) is None:
+                        item.id = max(
+                            (getattr(existing, "id", 0) or 0 for existing in self.audit_events),
+                            default=0,
+                        ) + 1
                     self.audit_events.append(item)
 
             async def flush(_self) -> None:
