@@ -1696,3 +1696,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Prevent duplicate in-flight mutations and ignore responses from stale guild selections.
 - [x] Add responsive styling and regression tests for list/create/delete and conflict feedback.
 - [x] Preserve `automod.manage` gating, API audit logging, and workspace compatibility.
+
+
+## Phase 14 — Dashboard (Part 184): Toggle individual AutoMod rules
+
+- [x] Add a strict PATCH endpoint for enabling/disabling a guild-scoped AutoMod rule.
+- [x] Enforce automod.manage, authenticated actor attribution and guild isolation.
+- [x] Audit actual enabled-state changes and suppress no-op audit events.
+- [x] Add accessible pressed-state controls and update UI only after server confirmation.
+- [x] Test strict boolean validation, missing rules, no-op updates and audit event contents.

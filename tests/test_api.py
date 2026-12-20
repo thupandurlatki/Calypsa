@@ -1712,3 +1712,49 @@ async def test_dashboard_automod_rule_endpoints_require_automod_rbac():
             deletion = await client.delete("/api/v1/guilds/777/automod/rules/1")
     assert listing.status_code == creation.status_code == deletion.status_code == 403
 
+
+
+@pytest.mark.asyncio
+async def test_dashboard_automod_rule_toggle_audits_only_real_state_changes():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={"access_token": "toggle-access", "refresh_token": "toggle-refresh", "expires_in": 3600})
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "automod-toggle"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[{"id": "777", "name": "Toggle Guild", "owner": True, "permissions": "0"}])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler), database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory, session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com") as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            created = await client.post("/api/v1/guilds/777/automod/rules", json={"rule_type": "keyword", "value": "spam"})
+            disabled = await client.patch("/api/v1/guilds/777/automod/rules/1", json={"enabled": False})
+            unchanged = await client.patch("/api/v1/guilds/777/automod/rules/1", json={"enabled": False})
+            missing = await client.patch("/api/v1/guilds/777/automod/rules/999", json={"enabled": True})
+            invalid = await client.patch("/api/v1/guilds/777/automod/rules/1", json={"enabled": "false"})
+    assert created.status_code == 200
+    assert disabled.status_code == 200 and disabled.json()["rule"]["enabled"] is False
+    assert unchanged.status_code == 200 and unchanged.json()["rule"]["enabled"] is False
+    assert missing.status_code == 404
+    assert invalid.status_code == 422
+    assert [event.event_type for event in databases[0].audit_events] == [
+        "dashboard_automod_rule_created", "dashboard_automod_rule_updated",
+    ]
+    assert databases[0].automod_rules[0].enabled is False
+

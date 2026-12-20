@@ -1329,3 +1329,23 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That AutoMod rule already exists.");
   });
+
+
+  it("toggles an AutoMod rule and reflects the server-confirmed state", async () => {
+    const rule = { id: 8, rule_type: "keyword", value: "spam", enabled: true };
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({ automod_rules: [rule] })))
+      .mockResolvedValueOnce(jsonResponse({ rule: { ...rule, enabled: false } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const toggle = await screen.findByRole("button", { name: "Disable AutoMod rule spam" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(toggle);
+    const disabledToggle = await screen.findByRole("button", { name: "Enable AutoMod rule spam" });
+    expect(disabledToggle).toHaveTextContent("Disabled");
+    expect(disabledToggle).toHaveAttribute("aria-pressed", "false");
+    const updateCall = fetchMock.mock.calls.find(call => call[1]?.method === "PATCH" && String(call[0]).includes("/automod/rules/8"));
+    expect(JSON.parse(String(updateCall?.[1]?.body))).toEqual({ enabled: false });
+  });

@@ -538,6 +538,26 @@ export default function App() {
     } finally { if (requestId === selectionRequestId.current) setAutomodRulesBusy(false); }
   }
 
+
+  async function setAutoModRuleEnabled(rule: DashboardAutoModRule, enabled: boolean) {
+    if (!selectedGuildId || !selectedOverview?.can_manage_automod || automodRulesBusy || rule.enabled === enabled) return;
+    const requestId = selectionRequestId.current, guildId = selectedGuildId;
+    setAutomodRulesBusy(true); setAutomodRulesError("");
+    try {
+      const response = await fetch("/api/v1/guilds/" + encodeURIComponent(guildId) + "/automod/rules/" + rule.id, {
+        method: "PATCH", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled })
+      });
+      if (response.status === 404) throw new Error("That AutoMod rule no longer exists. Refresh the server workspace.");
+      if (!response.ok) throw new Error("The AutoMod rule could not be updated.");
+      const result = (await response.json()) as { rule: DashboardAutoModRule };
+      if (requestId !== selectionRequestId.current) return;
+      setAutomodRules(current => current.map(item => item.id === rule.id ? result.rule : item));
+    } catch (reason) {
+      if (requestId === selectionRequestId.current) setAutomodRulesError(reason instanceof Error ? reason.message : "The AutoMod rule could not be updated.");
+    } finally { if (requestId === selectionRequestId.current) setAutomodRulesBusy(false); }
+  }
+
   function updateSecurityDraft<K extends keyof DashboardSecuritySettings>(
     key: K, value: DashboardSecuritySettings[K],
   ) {
@@ -1217,7 +1237,11 @@ export default function App() {
                         </form>
                         {automodRules.length ? <ul className="automod-rule-list" aria-label="Configured AutoMod rules">
                           {automodRules.map(rule => <li key={rule.id}><span className="automod-rule-kind">{rule.rule_type === "keyword" ? "KEYWORD" : "DOMAIN"}</span>
-                            <code>{rule.value}</code><button type="button" className="danger-button" disabled={automodRulesBusy}
+                            <code>{rule.value}</code>
+                            <button type="button" className="rule-toggle-button" disabled={automodRulesBusy}
+                              aria-pressed={rule.enabled} aria-label={(rule.enabled ? "Disable" : "Enable") + " AutoMod rule " + rule.value}
+                              onClick={() => void setAutoModRuleEnabled(rule, !rule.enabled)}>{rule.enabled ? "Enabled" : "Disabled"}</button>
+                            <button type="button" className="danger-button" disabled={automodRulesBusy}
                               aria-label={"Delete AutoMod rule " + rule.value} onClick={() => void deleteAutoModRule(rule)}>Delete</button></li>)}
                         </ul> : <p className="empty-state" role="status">No blocked keywords or domains have been configured.</p>}
                         {automodRulesError && <p className="error" role="alert">{automodRulesError}</p>}

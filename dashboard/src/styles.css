@@ -591,3 +591,7 @@ footer {
 .automod-rule-list code { flex:1; min-width:0; overflow-wrap:anywhere; color:#e1e3ef; font-size:11px; }
 .automod-rule-list .danger-button { flex:0 0 auto; }
 @media (max-width:600px) { .automod-rule-form { grid-template-columns:1fr; } .automod-rule-form button { width:100%; } .automod-rule-list li { flex-wrap:wrap; } }
+
+.rule-toggle-button { min-height:30px; padding:0 9px; border:1px solid rgba(117,104,232,.3); border-radius:7px; color:#c5c0ff; background:rgba(117,104,232,.1); font:inherit; font-size:10px; cursor:pointer; }
+.rule-toggle-button[aria-pressed="false"] { border-color:rgba(255,255,255,.14); color:#aab0c2; background:rgba(255,255,255,.04); }
+.rule-toggle-button:disabled { opacity:.5; cursor:not-allowed; }

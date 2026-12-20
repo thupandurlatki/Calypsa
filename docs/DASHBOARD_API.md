@@ -43,6 +43,7 @@ Routes:
 - `PATCH /api/v1/guilds/{guild_id}/automod` — validates strict switches and bounded spam/mention/emoji/attachment thresholds, then records field-level changes with actor attribution and suppresses no-op audit events.
 - `GET /api/v1/guilds/{guild_id}/automod/rules` — lists guild-scoped keyword and blocked-domain rules for users with `automod.manage`.
 - `POST /api/v1/guilds/{guild_id}/automod/rules` — validates and normalizes keyword/domain values, rejects duplicates with `409`, creates enabled rules and records actor-attributed audit events.
+- `PATCH /api/v1/guilds/{guild_id}/automod/rules/{rule_id}` — strictly toggles a rule, returns the persisted state and audits only actual state changes.
 - `DELETE /api/v1/guilds/{guild_id}/automod/rules/{rule_id}` — deletes only the requested guild rule, returns `404` when absent and records deleted rule metadata in the audit log.
 - `POST /api/v1/guilds/{guild_id}/rbac/roles` — creates a guild-scoped Calypsa role; requires current Discord guild access and `rbac.manage`, validates name/priority, and delegates actor hierarchy plus audit logging to `RBACService`.
 - `PATCH /api/v1/guilds/{guild_id}/rbac/roles/{role_id}/permissions` — grants or revokes one permission from the centralized catalog; actor hierarchy and audit logging are enforced by `RBACService`.
