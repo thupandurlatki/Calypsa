@@ -581,3 +581,11 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify a materially changed signal fingerprint can trigger a new alert immediately, without waiting for the previous cooldown.
 - [x] Preserve PostgreSQL row-lock reservation, lease recovery and ownership fencing behavior.
 - [x] No command surface, prefix/slash parity, RBAC, or audit event schema changes; existing diagnostics remain read-only.
+
+
+### Phase 14 — Part 44: Reliability alert recovery re-arming regression coverage
+
+- [x] Verify that clearing every reliability signal resets the persisted alert fingerprint and reservation status.
+- [x] Verify that the same signal can trigger a fresh alert if it reappears inside the previous cooldown after a fully recovered interval.
+- [x] Preserve the existing cooldown for continuously active fingerprints, changed-fingerprint behavior, row-lock reservation and ownership fencing.
+- [x] No command surface, prefix/slash parity, RBAC, or audit event schema changes; existing diagnostics remain read-only.

@@ -1033,3 +1033,53 @@ async def test_reliability_alert_cooldown_allows_changed_fingerprint_immediately
             assert alert["claimed_at"] is not None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reliability_alert_rearms_after_all_signals_clear(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, GuildAuditSettings
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(timezone.utc)
+    alert_sets = [[]]
+
+    async def fake_statistics(self, guild_id):
+        return {"alerts": list(alert_sets[0]), "failure_rate_percent": 0.0}
+
+    monkeypatch.setattr(AuditLogService, "notification_statistics", fake_statistics)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(GuildAuditSettings(
+                guild_id=881, enabled=True, log_channel_id=456,
+                reliability_alerts_enabled=True,
+                reliability_alert_cooldown_seconds=900,
+                reliability_alert_fingerprint="terminal_failures",
+                reliability_alert_status="sent",
+                reliability_alert_sent_at=now - timedelta(seconds=30),
+            ))
+            await session.commit()
+
+        # A fully recovered signal set clears the old fingerprint and sent state.
+        async with sessions() as session:
+            assert await AuditLogService(session).claim_reliability_alert(881) is None
+        async with sessions() as session:
+            settings = await session.get(GuildAuditSettings, 881)
+            assert settings.reliability_alert_fingerprint is None
+            assert settings.reliability_alert_status == "idle"
+            assert settings.reliability_alert_claimed_at is None
+
+        # The same signal can notify again if it reappears inside the old cooldown.
+        alert_sets[0] = ["terminal_failures"]
+        async with sessions() as session:
+            alert = await AuditLogService(session).claim_reliability_alert(881)
+            assert alert is not None
+            assert alert["alerts"] == ["terminal_failures"]
+            assert alert["claimed_at"] is not None
+    finally:
+        await engine.dispose()
