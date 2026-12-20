@@ -1830,3 +1830,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add API integration coverage for filtered export, CSV response headers and formula-injection protection.
 - [x] Document the export contract and permission requirements.
 - [ ] Verify Python matrix, PostgreSQL restore integration, dashboard build and container builds; verify Railway worker deployment.
+
+
+## Phase 14 — Dashboard (Part 197 follow-up): Preserve the moderation case listing API documentation
+
+- [x] Keep both the read-only paginated case-list endpoint and the CSV export endpoint documented.
+- [x] Preserve the case list's target/action/status filters, cursor contract and string snowflake serialization in the reference.
+- [ ] Verify the export endpoint and full CI matrix.
