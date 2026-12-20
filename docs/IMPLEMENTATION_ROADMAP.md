@@ -420,3 +420,14 @@ A timeout cancels the local request coroutine but cannot prove whether Discord p
 - [x] Add dispatcher and health snapshot/status regression tests.
 
 The diagnostic is process-local and reports only the latest final failure. It intentionally excludes raw exception text and notification content; the cumulative failure counter remains the health signal.
+
+
+### Phase 6 — Part 30: Durable audit notification outbox schema
+
+- [x] Add a dedicated PostgreSQL-backed outbox model linked to its durable audit event.
+- [x] Store destination guild/channel, serialized notification payload, delivery state, attempt count, availability time, claim/delivery timestamps and bounded failure category.
+- [x] Add indexes for efficient pending-work scans and per-guild inspection.
+- [x] Add Alembic migration 0021 with a reversible downgrade.
+- [x] Add model metadata, foreign-key and index regression tests.
+
+This part establishes the durable storage contract only. The existing in-memory dispatcher remains the active sender until Part 31 wires atomic event/outbox writes, restart recovery, and delivery-state transitions into the worker; no notification behavior changes in this migration.
