@@ -883,3 +883,12 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [ ] Require explicit RELEASE-snapshot confirmation before releasing; refuse release when the original ID or a same-name/same-type resource exists.
 - [ ] Require the replacement resource to exist and match the saved channel/role type and name before marking recovered.
 - [ ] Audit every reconciliation and verify prefix/slash parity, RBAC, tests, CI and Railway deployment.
+
+
+## Phase 14 — Dashboard (Part 79): FastAPI health API foundation
+
+- [x] Add a FastAPI application factory with an isolated, explicit database lifecycle.
+- [x] Provide separate liveness and database-readiness endpoints with non-sensitive failure responses.
+- [x] Keep the API independent of the Discord bot token; no Discord credential is required to start the health surface.
+- [x] Add async API tests for healthy, unconfigured and unavailable database states and verify shutdown disposal.
+- [x] Add runtime and development dependencies; no privileged dashboard routes or permissive CORS are exposed.
