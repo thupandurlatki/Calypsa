@@ -17,6 +17,9 @@ class FakeDatabase:
         self.guild_settings: dict[int, object] = {}
         self.security_settings: dict[int, object] = {}
         self.automod_settings: dict[int, object] = {}
+        self.roles: list[object] = []
+        self.role_permissions: list[object] = []
+        self.assignments: list[object] = []
         self.audit_events: list[object] = []
 
     @asynccontextmanager
@@ -1164,6 +1167,9 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
             mention_limit=5, emoji_limit=10, max_attachments=4,
             block_links=True, block_invites=True,
         )
+        db.roles = [SimpleNamespace(id=50, guild_id=777, name="Moderator", priority=50, is_system=True)]
+        db.role_permissions = [SimpleNamespace(role_id=50, permission="moderation.warn")]
+        db.assignments = [SimpleNamespace(guild_id=777, role_id=50, user_id=456)]
         db.audit_events = [SimpleNamespace(
             id=99, guild_id=777, event_type="guild_updated", actor_id=123,
             target_id=None, details={"token": "never-return-this"},
@@ -1196,6 +1202,11 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
         assert payload["can_manage_settings"] is True
         assert payload["can_view_audit"] is True
         assert payload["can_manage_automod"] is True
+        assert payload["can_manage_rbac"] is True
+        assert payload["roles"] == [{
+            "id": 50, "name": "Moderator", "priority": 50, "is_system": True,
+            "permissions": ["moderation.warn"], "member_count": 1,
+        }]
         assert payload["security"]["honeypot_channel_id"] == "123456789012345678"
         assert payload["automod"]["spam_threshold"] == 6
         assert payload["audit"]["events"][0]["event_type"] == "guild_updated"
