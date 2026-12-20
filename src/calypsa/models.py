@@ -114,6 +114,7 @@ class GuildAuditSettings(Base):
     log_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    audit_history_retention_days: Mapped[int] = mapped_column(Integer, nullable=False, default=365, server_default="365")
     reliability_alerts_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     reliability_alert_cooldown_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=900, server_default="900")
     reliability_alert_fingerprint: Mapped[str | None] = mapped_column(String(200), nullable=True)
