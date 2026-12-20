@@ -446,7 +446,7 @@ describe("Calypsa dashboard", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
-    fireEvent.change(screen.getByLabelText("Filter by actor ID"), { target: { value: "not-a-number" } });
+    fireEvent.change(await screen.findByLabelText("Filter by actor ID"), { target: { value: "not-a-number" } });
     expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Actor ID must be a valid Discord snowflake.");
