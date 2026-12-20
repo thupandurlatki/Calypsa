@@ -1542,3 +1542,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep keyboard focus on the field being corrected instead of moving focus unexpectedly.
 - [x] Verify corrected controls drop stale `aria-invalid` and `aria-describedby` state.
 - [x] Confirm local validation recovery does not issue an API request.
+
+
+## Phase 14 — Dashboard (Part 165): Keep audit validation focus stable during unrelated edits
+
+- [x] Prevent the validation-focus effect from re-running when an unrelated date draft changes.
+- [x] Read the latest date draft through a ref while running focus handoff only when the validation error changes.
+- [x] Verify actor and target errors remain visible without stealing focus from an edited date field.
+- [x] Verify date-range errors remain visible while focus stays on an unrelated field being edited.
+- [x] Preserve local validation and request suppression behavior.
