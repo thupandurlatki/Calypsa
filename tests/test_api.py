@@ -31,10 +31,21 @@ class FakeSessionStore:
             username=str(values["username"]),
             access_token=str(values["access_token"]),
             refresh_token=str(values["refresh_token"]),
+            access_token_expires_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+                + __import__("datetime").timedelta(seconds=int(values["expires_in"])),
         )
 
     async def get(self, session_id: str):
         return self.rows.get(session_id)
+
+    async def update_tokens(self, session_id: str, **values: object) -> bool:
+        row = self.rows.get(session_id)
+        if row is None:
+            return False
+        row.access_token = str(values["access_token"])
+        row.refresh_token = str(values["refresh_token"])
+        row.access_token_expires_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc) + __import__("datetime").timedelta(seconds=int(values["expires_in"]))
+        return True
 
     async def revoke(self, session_id: str) -> bool:
         return self.rows.pop(session_id, None) is not None
@@ -417,3 +428,109 @@ async def test_dashboard_oauth_fails_closed_when_database_session_store_is_unava
         assert callback.status_code == 303
         assert callback.headers["location"] == "/?auth_error=session_store_unavailable"
     assert requests == []
+
+
+@pytest.mark.asyncio
+async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing_tokens():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "private-access-token", "refresh_token": "private-refresh-token",
+                "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "guild-admin"})
+        if request.url.path == "/api/users/@me/guilds":
+            assert request.headers["Authorization"] == "Bearer private-access-token"
+            return httpx.Response(200, json=[
+                {"id": "10", "name": "No Access", "owner": False, "permissions": "0"},
+                {"id": "11", "name": "Managed", "owner": False, "permissions": "32"},
+                {"id": "12", "name": "Owned", "owner": True, "permissions": "0"},
+                {"id": "13", "name": "Malformed", "owner": False, "permissions": "invalid"},
+            ])
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            response = await client.get("/api/v1/guilds")
+        assert response.status_code == 200
+        assert response.json() == {"guilds": [
+            {"id": "11", "name": "Managed", "icon": None, "is_owner": False, "can_manage": True},
+            {"id": "12", "name": "Owned", "icon": None, "is_owner": True, "can_manage": True},
+        ]}
+        assert "private-access-token" not in response.text
+        assert "private-refresh-token" not in response.text
+    assert requests[-1].url.path == "/api/users/@me/guilds"
+
+
+@pytest.mark.asyncio
+async def test_dashboard_guilds_refreshes_expired_access_token_and_rotates_credentials():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token" and request.content and b"grant_type=authorization_code" in request.content:
+            return httpx.Response(200, json={
+                "access_token": "initial-access", "refresh_token": "initial-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "refresh-user"})
+        if request.url.path == "/api/oauth2/token":
+            assert b"grant_type=refresh_token" in request.content
+            assert b"refresh_token=initial-refresh" in request.content
+            return httpx.Response(200, json={
+                "access_token": "rotated-access", "refresh_token": "rotated-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me/guilds":
+            assert request.headers["Authorization"] == "Bearer rotated-access"
+            return httpx.Response(200, json=[])
+        return httpx.Response(404)
+
+    stores: list[FakeSessionStore] = []
+    def store_factory(sessions: object, secret: str) -> FakeSessionStore:
+        store = FakeSessionStore(sessions, secret)
+        stores.append(store)
+        return store
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=store_factory,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            session_id = client.cookies.get("calypsa_session")
+            assert session_id is not None
+            stores[0].rows[session_id].access_token_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+            response = await client.get("/api/v1/guilds")
+        assert response.status_code == 200
+        assert response.json() == {"guilds": []}
+        assert stores[0].rows[session_id].access_token == "rotated-access"
+        assert stores[0].rows[session_id].refresh_token == "rotated-refresh"
+    assert [request.url.path for request in requests].count("/api/oauth2/token") == 2
