@@ -16,10 +16,16 @@ describe("Calypsa dashboard", () => {
     );
   });
 
-  it("shows the authenticated user and signs out", async () => {
+  it("loads manageable servers, selects one and signs out", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(
         JSON.stringify({ user_id: "12345", username: "calypsa-user" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ guilds: [
+          { id: "10", name: "Managed Server", icon: null, is_owner: false, can_manage: true }
+        ] }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       ))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
@@ -28,11 +34,30 @@ describe("Calypsa dashboard", () => {
 
     expect(await screen.findByText("calypsa-user")).toBeInTheDocument();
     expect(screen.getByText("Discord ID · 12345")).toBeInTheDocument();
+    const server = await screen.findByRole("button", { name: /managed server/i });
+    fireEvent.click(server);
+    expect(server).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Selected server: Managed Server");
+
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(screen.getByRole("link", { name: /continue with discord/i })).toBeInTheDocument());
     expect(fetchMock).toHaveBeenLastCalledWith("/auth/logout", {
       method: "POST", credentials: "same-origin"
     });
+  });
+
+  it("shows an empty state when the user has no manageable servers", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ user_id: "12345", username: "viewer" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ guilds: [] }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )));
+    render(<App />);
+    expect(await screen.findByText(/no servers with manage server or administrator access/i)).toBeInTheDocument();
   });
 
   it("shows a safe error when session lookup fails", async () => {
