@@ -15,12 +15,22 @@ class FakeDatabase:
         self.disposed = False
         self.sessions = object()
         self.guild_settings: dict[int, object] = {}
+        self.audit_events: list[object] = []
 
     @asynccontextmanager
     async def session(self):
         class FakeGuildSession:
             async def get(_self, _model: object, guild_id: int):
                 return self.guild_settings.get(guild_id)
+
+            def add(_self, item: object) -> None:
+                if hasattr(item, "guild_id") and hasattr(item, "is_enabled"):
+                    self.guild_settings[item.guild_id] = item
+                elif hasattr(item, "event_type"):
+                    self.audit_events.append(item)
+
+            async def commit(_self) -> None:
+                return None
         yield FakeGuildSession()
 
     async def check_connection(self) -> None:
@@ -631,3 +641,73 @@ async def test_dashboard_guild_overview_revalidates_manage_access_and_returns_sa
         assert denied.status_code == 404
         assert denied.json()["detail"] == "Server not found."
     assert database_instances[0].guild_settings[777].is_enabled is True
+
+
+@pytest.mark.asyncio
+async def test_dashboard_core_availability_update_is_owner_only_and_audited():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "settings-access", "refresh_token": "settings-refresh", "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "server-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Owned Guild", "owner": True, "permissions": "0"},
+                {"id": "778", "name": "Managed Guild", "owner": False, "permissions": "32"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        db = FakeDatabase(url)
+        db.guild_settings[777] = SimpleNamespace(guild_id=777, is_enabled=True)
+        databases.append(db)
+        return db
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
+            allowed = await client.patch("/api/v1/guilds/777/settings", json={"enabled": False})
+            denied = await client.patch("/api/v1/guilds/778/settings", json={"enabled": False})
+        assert allowed.status_code == 200
+        assert allowed.json() == {"guild_id": "777", "enabled": False, "changed": True}
+        assert denied.status_code == 403
+        assert databases[0].guild_settings[777].is_enabled is False
+        assert len(databases[0].audit_events) == 1
+        event = databases[0].audit_events[0]
+        assert event.event_type == "dashboard_guild_settings_changed"
+        assert event.actor_id == 123456789
+        assert event.details == {"setting": "is_enabled", "previous": True, "enabled": False}
+
+
+@pytest.mark.asyncio
+async def test_dashboard_core_availability_update_rejects_non_boolean_values():
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            response = await client.patch("/api/v1/guilds/777/settings", json={"enabled": "false"})
+        assert response.status_code == 422
