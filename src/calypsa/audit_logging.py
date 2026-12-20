@@ -603,13 +603,15 @@ class AuditLogService:
     async def record(
         self, guild_id: int, event_type: str, *, actor_id: int | None = None,
         target_id: int | None = None, channel_id: int | None = None,
+        resource_type: str | None = None, resource_id: int | None = None,
         details: dict[str, object] | None = None,
     ) -> AuditLogEntry:
         if not event_type or len(event_type) > 50:
             raise ValueError("Audit event type must contain 1–50 characters.")
         entry = AuditLogEntry(
             guild_id=guild_id, event_type=event_type, actor_id=actor_id,
-            target_id=target_id, channel_id=channel_id, details=details or {},
+            target_id=target_id, channel_id=channel_id,
+            resource_type=resource_type, resource_id=resource_id, details=details or {},
         )
         self.session.add(entry)
         await self.session.commit()
@@ -955,6 +957,7 @@ class AuditLogService:
     async def emit(
         self, guild: discord.Guild, event_type: str, *, actor_id: int | None = None,
         target_id: int | None = None, channel_id: int | None = None,
+        resource_type: str | None = None, resource_id: int | None = None,
         details: dict[str, object] | None = None,
         notification_dispatcher: AuditNotificationDispatcher | None = None,
     ) -> None:
@@ -963,7 +966,8 @@ class AuditLogService:
         settings = await self.get_settings(guild.id)
         entry = AuditLogEntry(
             guild_id=guild.id, event_type=event_type, actor_id=actor_id,
-            target_id=target_id, channel_id=channel_id, details=details or {},
+            target_id=target_id, channel_id=channel_id,
+            resource_type=resource_type, resource_id=resource_id, details=details or {},
         )
         self.session.add(entry)
         if settings is not None and settings.enabled and settings.log_channel_id is not None:
