@@ -93,6 +93,7 @@ async def test_structure_snapshot_service_persists_role_and_channel_metadata_wit
 @pytest.mark.asyncio
 async def test_structure_recovery_preview_and_request_are_guild_scoped_actor_bound_and_single_pending():
     import hashlib
+    from datetime import datetime, timezone
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.models import AuditLogEntry, GuildStructureRecoveryRequest
