@@ -9,6 +9,7 @@ from calypsa.health import (
     process_cpu_time_seconds,
     process_memory_rss_mb,
     process_open_fd_count,
+    monitor_event_loop_lag,
 )
 
 
@@ -172,3 +173,31 @@ def test_process_open_fd_count_is_best_effort_without_procfs(monkeypatch):
 
     monkeypatch.setattr(Path, "iterdir", unavailable)
     assert process_open_fd_count() == "n/a"
+
+
+@pytest.mark.asyncio
+async def test_event_loop_lag_monitor_records_non_negative_delay_and_cancels_cleanly():
+    import asyncio
+
+    bot = SimpleNamespace(event_loop_lag_ms="n/a")
+    task = asyncio.create_task(monitor_event_loop_lag(bot, interval_seconds=0.05))
+    try:
+        await asyncio.sleep(0.12)
+        assert isinstance(bot.event_loop_lag_ms, int)
+        assert bot.event_loop_lag_ms >= 0
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_includes_event_loop_lag():
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None, event_loop_lag_ms=7,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["event_loop_lag_ms"] == 7
+    _, details = health_summary(snapshot)
+    assert "Event loop lag: 7 ms" in details
