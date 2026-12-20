@@ -1069,7 +1069,7 @@ export default function App() {
                             {Object.keys(event.details ?? {}).length > 0 && (
                               <details className="audit-details">
                                 <summary>View redacted details</summary>
-                                <button type="button" className="copy-audit-details" aria-label={`Copy redacted details for audit event ${event.id}`}
+                                <button type="button" className="copy-audit-details" aria-live="polite" aria-label={`Copy redacted details for audit event ${event.id}`}
                                   onClick={() => void copyAuditEventDetails(event)}>
                                   {copiedAuditEventId === event.id ? "Copied" : "Copy JSON"}
                                 </button>

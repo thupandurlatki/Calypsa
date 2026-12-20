@@ -1301,3 +1301,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Give each repeated audit-detail copy action an accessible name that identifies its event.
 - [x] Preserve the visible Copy JSON/Copied feedback and clipboard redaction boundary.
 - [x] Update frontend regression coverage to target the event-specific accessible control.
+
+
+## Phase 14 — Dashboard (Part 132): Announced audit copy feedback
+
+- [x] Mark the event-specific copy control as a polite live region so its Copied feedback is announced by assistive technology.
+- [x] Preserve its stable contextual accessible name and visible short-lived feedback.
+- [x] Add frontend regression coverage for the live announcement contract.
