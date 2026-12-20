@@ -829,3 +829,11 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [x] Record request, cancellation, authorization consumption, restoration and failure audit events.
 - [x] Keep cancellation non-destructive and ensure it never marks a snapshot as actively recovering.
 - [x] Preserve prefix/slash parity, ephemeral slash token handling, private prefix DM delivery, RBAC and recovery lifecycle tests.
+
+
+### Phase 12 — Backup & Recovery (Part 7 / Part 75): Recovery authorization integrity regression coverage
+
+- [x] Verify a recovery token cannot be inspected by a different actor or from a different guild.
+- [x] Verify snapshot payload mutation after authorization invalidates the checksum/fingerprint-bound token.
+- [x] Verify rejected authorization leaves the snapshot available and does not start a recovery attempt.
+- [x] Preserve one-time consumption, cancellation, failed-attempt retry, audit events, prefix/slash parity and RBAC; no schema or command changes.
