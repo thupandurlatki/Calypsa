@@ -837,3 +837,14 @@ Anti-nuke recovery remains manual and alert-only until the separate preview/conf
 - [x] Verify snapshot payload mutation after authorization invalidates the checksum/fingerprint-bound token.
 - [x] Verify rejected authorization leaves the snapshot available and does not start a recovery attempt.
 - [x] Preserve one-time consumption, cancellation, failed-attempt retry, audit events, prefix/slash parity and RBAC; no schema or command changes.
+
+
+### Phase 12 — Backup & Recovery (Part 6 / Part 74): Confirmed structure restoration
+
+- [ ] Add prefix and slash confirmation commands that consume the actor-bound one-time token and revalidate the snapshot checksum/fingerprint.
+- [ ] Recreate supported text, voice, category and unmanaged role structures without deleting or overwriting existing resources.
+- [ ] Restore only saved role-level permission overwrites; warn about omitted member overwrites, channel topics, missing roles and categories.
+- [ ] Require Manage Channels/Manage Roles, bot permissions, role hierarchy and owner-only Administrator-role restoration.
+- [ ] Fence concurrent attempts with a persisted recovering state; audit authorization consumption, success and failure.
+- [ ] On Discord API failure, release the snapshot for a fresh authorization; if finalization fails after creation, leave it recovering to prevent duplicate restoration.
+- [ ] Verify prefix/slash parity, command help, RBAC, audit trail, migration, tests, CI and Railway deployment.
