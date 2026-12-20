@@ -977,3 +977,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Expose the toggle only to the verified Discord server owner; explain the restriction to other managers.
 - [ ] Submit strict PATCH requests and update the UI only after server confirmation.
 - [ ] Handle save failures without optimistic state changes and cover the toggle in frontend tests.
+
+
+## Phase 14 — Dashboard (Part 92): Calypsa RBAC enforcement for dashboard mutations
+
+- [ ] Require both live Discord Manage Server/Administrator access and Calypsa's internal `security.manage` permission for non-owners.
+- [ ] Preserve the RBAC guild-owner bypass while denying Discord managers without an internal grant.
+- [ ] Expose a server-computed `can_manage_settings` capability to the UI; never trust client-side role claims.
+- [ ] Add API tests for RBAC-granted managers and update frontend visibility to use the server capability.
