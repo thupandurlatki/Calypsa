@@ -1153,7 +1153,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 14 — Dashboard (Part 112): Safe audit event detail viewer
 
-- [ ] Render sanitized audit details in an accessible, collapsed-by-default disclosure for each event.
-- [ ] Keep details as escaped text rather than HTML and preserve bounded payloads from the API.
-- [ ] Add frontend regression coverage for disclosure behavior and readable structured details.
-- [ ] Keep audit visibility gated by the server-computed logs.view capability.
+- [x] Render sanitized audit details in an accessible, collapsed-by-default disclosure for each event.
+- [x] Keep details as escaped text rather than HTML and preserve bounded payloads from the API.
+- [x] Add frontend regression coverage for disclosure behavior and readable structured details.
+- [x] Keep audit visibility gated by the server-computed logs.view capability.
+
+## Phase 14 — Dashboard (Part 113): Audit date/time filter controls
+
+- [ ] Add accessible local date/time range inputs to the audit panel.
+- [ ] Convert browser-local values to ISO-8601 instants and reject invalid or reversed ranges before requests.
+- [ ] Preserve date/time filters when applying, paginating and exporting audit history.
+- [ ] Add frontend regression coverage for query serialization and filter preservation.

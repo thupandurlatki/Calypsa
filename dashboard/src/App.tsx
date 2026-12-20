@@ -91,6 +91,8 @@ export default function App() {
   const [auditError, setAuditError] = useState("");
   const [auditEventType, setAuditEventType] = useState("");
   const [auditActorId, setAuditActorId] = useState("");
+  const [auditFrom, setAuditFrom] = useState("");
+  const [auditTo, setAuditTo] = useState("");
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -167,6 +169,8 @@ export default function App() {
       setAuditError("");
       setAuditEventType("");
       setAuditActorId("");
+      setAuditFrom("");
+      setAuditTo("");
       setSecurityDraft(workspace.can_manage_settings ? workspace.security ?? null : null);
       setAutomodDraft(workspace.can_manage_automod ? workspace.automod ?? null : null);
       setAuditEvents(workspace.can_view_audit ? workspace.audit?.events ?? [] : []);
@@ -420,6 +424,19 @@ export default function App() {
     }
   }
 
+  function appendAuditTimeFilters(query: URLSearchParams): boolean {
+    const from = auditFrom ? new Date(auditFrom) : null;
+    const to = auditTo ? new Date(auditTo) : null;
+    if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) ||
+        (from && to && from > to)) {
+      setAuditError("The audit date range is invalid.");
+      return false;
+    }
+    if (from) query.set("from", from.toISOString());
+    if (to) query.set("to", to.toISOString());
+    return true;
+  }
+
   async function applyAuditFilters() {
     if (!selectedGuildId || !selectedOverview?.can_view_audit) return;
     const requestId = selectionRequestId.current;
@@ -430,6 +447,7 @@ export default function App() {
     setAuditLoading(true);
     setAuditError("");
     try {
+      if (!appendAuditTimeFilters(query)) return;
       const response = await fetch(
         `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?${query.toString()}`,
         { credentials: "same-origin" }
@@ -458,6 +476,7 @@ export default function App() {
       const query = new URLSearchParams({ limit: "10", before_id: String(auditCursor) });
       if (auditEventType.trim()) query.set("event_type", auditEventType.trim());
       if (auditActorId.trim()) query.set("actor_id", auditActorId.trim());
+      if (!appendAuditTimeFilters(query)) return;
       const response = await fetch(
         `/api/v1/guilds/${encodeURIComponent(guildId)}/audit?${query.toString()}`,
         { credentials: "same-origin" }
@@ -557,6 +576,8 @@ export default function App() {
   const auditExportParams = new URLSearchParams();
   if (auditEventType.trim()) auditExportParams.set("event_type", auditEventType.trim());
   if (auditActorId.trim()) auditExportParams.set("actor_id", auditActorId.trim());
+  if (auditFrom) auditExportParams.set("from", new Date(auditFrom).toISOString());
+  if (auditTo) auditExportParams.set("to", new Date(auditTo).toISOString());
   const auditExportHref = selectedGuildId
     ? `/api/v1/guilds/${encodeURIComponent(selectedGuildId)}/audit/export?${auditExportParams.toString()}`
     : "#";
@@ -921,6 +942,16 @@ export default function App() {
                             <span>Actor ID</span>
                             <input aria-label="Filter by actor ID" inputMode="numeric" value={auditActorId}
                               onChange={(event) => setAuditActorId(event.target.value)} />
+                          </label>
+                          <label>
+                            <span>From</span>
+                            <input aria-label="Filter from date" type="datetime-local" value={auditFrom}
+                              onChange={(event) => setAuditFrom(event.target.value)} />
+                          </label>
+                          <label>
+                            <span>To</span>
+                            <input aria-label="Filter to date" type="datetime-local" value={auditTo}
+                              onChange={(event) => setAuditTo(event.target.value)} />
                           </label>
                           <button className="secondary-button" disabled={auditLoading}
                             onClick={() => void applyAuditFilters()}>Apply filters</button>
