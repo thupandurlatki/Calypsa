@@ -1019,3 +1019,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Shorten revision 0029 to a stable identifier within the 32-character limit and update migration 0030's down-revision reference.
 - [x] Add a repository-wide regression test ensuring every migration revision identifier fits the database version column and every down-revision resolves.
 - [x] Preserve the existing migration chain and schema operations; no database reset or destructive data migration is required.
+
+
+## Phase 14 — Dashboard (Part 97): Separate Railway service packaging
+
+- [ ] Add an isolated API Dockerfile without changing the existing Discord bot service's build path.
+- [ ] Add a static frontend container with same-origin reverse proxying for OAuth, API and health routes.
+- [ ] Add CI image builds for both containers.
+- [ ] Document private API networking, required secrets, health checks and Discord OAuth callback setup.
+- [ ] Keep the API private and avoid duplicate migration execution against the shared database.
