@@ -132,7 +132,7 @@ describe("Calypsa dashboard", () => {
       configurable: true, value: { writeText }
     });
     fireEvent.click(screen.getByRole("button", { name: "Copy redacted details for audit event 91" }));
-    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Copy redacted details for audit event 91" })).toHaveTextContent("Copied");
     expect(writeText).toHaveBeenCalledWith(JSON.stringify(
       { changes: { enabled: { before: false, after: true } } }, null, 2
     ));
