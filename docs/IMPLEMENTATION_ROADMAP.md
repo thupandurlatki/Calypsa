@@ -1877,7 +1877,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a regression test for browsers or permission contexts where clipboard writes are rejected.
 - [x] Verify the dashboard reports a visible, accessible alert instead of silently failing.
 - [x] Preserve the existing copy-success feedback and user-initiated-only clipboard behavior.
-- [ ] Verify dashboard, Python, PostgreSQL and container CI; verify Railway worker deployment.
+- [x] Verify dashboard, Python, PostgreSQL and container CI; verify Railway worker deployment.
 
 
 ## Phase 14 — Dashboard (Part 202): Verify export control is absent without logs.view
@@ -1885,4 +1885,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Extend the dashboard permission-gating test to verify the CSV export link is not rendered without logs.view.
 - [x] Keep the API export endpoint independently protected against direct requests without the capability.
 - [x] Mark Parts 198 and 201 verification complete after their full CI matrices and Railway deployments succeeded.
-- [ ] Verify the updated dashboard regression suite and Railway worker deployment.
+- [x] Verify the updated dashboard regression suite and Railway worker deployment.
+
+
+## Phase 14 — Dashboard (Part 203): Cross-surface compatibility regression pass
+
+- [x] Confirm the full Python suite continues to cover prefix/slash command inventory parity, nested command registration and dynamic help discovery.
+- [x] Confirm shared status/health telemetry and command latency tests remain in the full regression run.
+- [x] Confirm RBAC, audit logging, moderation policy, backup/restore, scheduler and role-lifecycle suites remain included.
+- [x] Confirm dashboard tests/build, Python 3.11/3.12/3.13, PostgreSQL restore integration and both container builds pass together.
+- [x] Confirm the existing Railway Calypsa worker deployment succeeds without creating a duplicate bot service.
