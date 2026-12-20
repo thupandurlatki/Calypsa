@@ -701,6 +701,7 @@ export default function App() {
 
   return (
     <main className="shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
         <a className="brand" href="/" aria-label="Calypsa home">
           <span className="brand-mark">C</span>
@@ -709,7 +710,7 @@ export default function App() {
         <span className="topbar-label">SERVER MANAGEMENT</span>
       </header>
 
-      <section className="hero" aria-labelledby="page-title">
+      <section className="hero" id="main-content" tabIndex={-1} aria-labelledby="page-title">
         <div className="eyebrow"><span className="status-dot" /> CONTROL CENTER</div>
         <h1 id="page-title">Your servers.<br /><span>Under control.</span></h1>
         <p className="intro">
