@@ -69,7 +69,7 @@ def test_scheduler_slash_group_exposes_all_operations_including_health():
 def test_scheduler_prefix_group_exposes_all_operations_including_health():
     from calypsa.prefix_commands import PrefixCommands
     assert {command.name for command in PrefixCommands.schedule_prefix.commands} == {
-        "create", "list", "cancel", "health", "inspect", "resolve",
+        "create", "list", "cancel", "health", "inspect", "resolve", "retry",
         "requests", "approve", "reject",
     }
 
@@ -83,6 +83,6 @@ def test_scheduler_group_is_registered_in_slash_command_tree():
 
     schedule = next(command for command in tree.get_commands() if command.name == "schedule")
     assert _names(schedule) == {
-        "create", "list", "cancel", "health", "inspect", "resolve",
+        "create", "list", "cancel", "health", "inspect", "resolve", "retry",
         "requests", "approve", "reject",
     }
