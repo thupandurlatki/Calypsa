@@ -431,6 +431,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_queue_retry_exhausted', 'n/a')} retry-exhausted · "
         f"{snapshot.get('audit_worker_restarts', 'n/a')} worker restarts · "
         f"{snapshot.get('audit_delivery_timeouts', 'n/a')} delivery timeouts · "
+        f"last failure {snapshot.get('audit_last_failure_category', 'n/a')} "
+        f"(channel {snapshot.get('audit_last_failure_channel_id', 'n/a')} at {snapshot.get('audit_last_failure_at', 'n/a')}) · "
         f"{snapshot.get('audit_queue_in_flight', 'n/a')} in-flight "
         f"({snapshot.get('audit_queue_in_flight_age_seconds', 'n/a')}s) · "
         f"queue wait avg/max {snapshot.get('audit_queue_wait_avg_ms', 'n/a')}/{snapshot.get('audit_queue_wait_max_ms', 'n/a')} ms · "

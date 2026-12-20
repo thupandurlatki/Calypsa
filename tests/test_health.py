@@ -696,7 +696,7 @@ async def test_health_snapshot_exposes_latest_audit_delivery_failure() -> None:
     bot = SimpleNamespace(
         _audit_notification_dispatcher=dispatcher, _audit_notification_task=None,
         _scheduled_worker_task=None, database=None, guilds=[], latency=0.02,
-        uptime_started_at=None,
+        started_at=0,
     )
     snapshot = await collect_health_snapshot(bot)
     assert snapshot["audit_last_failure_category"] == "forbidden"
