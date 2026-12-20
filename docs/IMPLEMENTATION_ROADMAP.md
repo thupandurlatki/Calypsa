@@ -797,3 +797,14 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Record autorole, reaction-role and temporary-role lifecycle changes with actor/target attribution and Discord role IDs.
 - [x] Add guild-scoped resource audit lookup with matching prefix/slash commands and logs.view authorization.
 - [x] Include resource correlation fields in CSV exports and add role lifecycle/resource query regression tests.
+
+
+### Phase 12 — Backup & Recovery (Part 4 / Part 72): Deleted structure snapshot capture
+
+- [x] Persist metadata-only snapshots for deleted text, voice and category channels and unmanaged roles.
+- [x] Capture the Discord audit-log actor when available and correlate snapshot/audit records to the deleted channel or role ID.
+- [x] Preserve only role-level channel permission overwrites; omit member-specific overwrites, message bodies and channel topics.
+- [x] Skip unsupported channel types, managed roles and the @everyone role rather than creating incomplete recovery data.
+- [x] Add bounded snapshot listing service and SQLite regression coverage for supported types, privacy boundaries and audit links.
+
+Anti-nuke recovery remains manual and alert-only until the separate preview/confirmation restore workflow is implemented.
