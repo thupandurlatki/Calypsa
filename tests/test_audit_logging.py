@@ -915,15 +915,40 @@ async def test_reliability_alert_claim_deduplicates_and_records_delivery_state()
             assert alert is not None
             assert alert["channel_id"] == 456
             assert "terminal_failures" in alert["alerts"]
+            first_claim = alert["claimed_at"]
         async with sessions() as session:
             assert await AuditLogService(session).claim_reliability_alert(502) is None
+        # Simulate a worker whose 180-second lease expired and was reclaimed.
+        from datetime import timedelta
         async with sessions() as session:
-            await AuditLogService(session).finish_reliability_alert(502, delivered=False)
+            settings = await session.get(GuildAuditSettings, 502)
+            settings.reliability_alert_claimed_at = first_claim - timedelta(seconds=181)
+            await session.commit()
         async with sessions() as session:
             retry = await AuditLogService(session).claim_reliability_alert(502)
             assert retry is not None
+            second_claim = retry["claimed_at"]
+            assert second_claim != first_claim
+        # A late completion from the previous worker must not finish the new reservation.
         async with sessions() as session:
-            await AuditLogService(session).finish_reliability_alert(502, delivered=True)
+            await AuditLogService(session).finish_reliability_alert(
+                502, delivered=True, expected_claimed_at=first_claim
+            )
+        async with sessions() as session:
+            settings = await session.get(GuildAuditSettings, 502)
+            assert settings.reliability_alert_status == "sending"
+            assert settings.reliability_alert_claimed_at == second_claim
+            await AuditLogService(session).finish_reliability_alert(
+                502, delivered=False, expected_claimed_at=second_claim
+            )
+        async with sessions() as session:
+            retry_again = await AuditLogService(session).claim_reliability_alert(502)
+            assert retry_again is not None
+            final_claim = retry_again["claimed_at"]
+        async with sessions() as session:
+            await AuditLogService(session).finish_reliability_alert(
+                502, delivered=True, expected_claimed_at=final_claim
+            )
         async with sessions() as session:
             assert await AuditLogService(session).claim_reliability_alert(502) is None
             settings = await session.get(GuildAuditSettings, 502)

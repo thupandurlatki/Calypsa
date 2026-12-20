@@ -536,3 +536,14 @@ Delivery is not exactly-once: Discord and PostgreSQL do not share a transaction.
 - [x] Keep the output metadata-only; do not expose alert payloads, message content or internal exception text.
 
 The status view reports the persisted delivery state, not a guarantee that a Discord message was received exactly once. A stale `sending` state may be reclaimed after its reservation lease expires.
+
+
+### Phase 14 — Part 39: Reliability alert reservation ownership fencing
+
+- [x] Return the exact reservation timestamp from the atomic alert claim.
+- [x] Require the same reservation timestamp when completing a send, rejecting stale workers after lease reclamation or reconfiguration.
+- [x] Update the supervised delivery lifecycle to pass its claim ownership token.
+- [x] Add regression coverage proving an old worker cannot overwrite a newer worker's `sending` state.
+- [x] Preserve prefix/slash parity, existing RBAC, audit trail and status output; no new user-facing command is required.
+
+This fencing prevents stale workers from mutating a newer reservation's persisted state. It cannot retract a Discord message already accepted by Discord; the 30-second send timeout remains below the 180-second reservation lease.

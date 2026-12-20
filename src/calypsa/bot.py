@@ -839,7 +839,9 @@ class CalypsaBot(commands.Bot):
                     finally:
                         if self.database is not None and 'alert' in locals() and alert is not None:
                             async with self.database.session() as session:
-                                await AuditLogService(session).finish_reliability_alert(guild.id, delivered=delivered)
+                                await AuditLogService(session).finish_reliability_alert(
+                                    guild.id, delivered=delivered, expected_claimed_at=alert["claimed_at"]
+                                )
                             alert = None
             await asyncio.sleep(60)
 

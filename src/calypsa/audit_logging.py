@@ -687,12 +687,23 @@ class AuditLogService:
         settings.reliability_alert_status = "sending"
         settings.reliability_alert_claimed_at = now
         await self.session.commit()
-        return {"channel_id": int(settings.log_channel_id), "alerts": list(stats["alerts"]), "stats": stats}
+        return {"channel_id": int(settings.log_channel_id), "alerts": list(stats["alerts"]), "stats": stats, "claimed_at": now}
 
-    async def finish_reliability_alert(self, guild_id: int, *, delivered: bool) -> None:
+    async def finish_reliability_alert(
+        self, guild_id: int, *, delivered: bool, expected_claimed_at: datetime,
+    ) -> None:
+        """Finish only the reservation owned by this worker, fencing stale senders."""
         settings = await self.session.scalar(select(GuildAuditSettings).where(
             GuildAuditSettings.guild_id == guild_id).with_for_update())
         if settings is None or settings.reliability_alert_status != "sending":
+            return
+        current_claim = settings.reliability_alert_claimed_at
+        expected_claim = expected_claimed_at
+        if current_claim is not None and current_claim.tzinfo is None:
+            current_claim = current_claim.replace(tzinfo=timezone.utc)
+        if expected_claim.tzinfo is None:
+            expected_claim = expected_claim.replace(tzinfo=timezone.utc)
+        if current_claim != expected_claim:
             return
         settings.reliability_alert_status = "sent" if delivered else "idle"
         settings.reliability_alert_claimed_at = None
