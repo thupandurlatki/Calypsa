@@ -19,7 +19,7 @@ from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
-from calypsa.rbac import RBACService, Subject
+from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
@@ -1262,6 +1262,16 @@ async def role_revoke_command(
 @role_group.command(name="permission", description="Grant or remove a permission from a Calypsa role.")
 @app_commands.guild_only()
 @app_commands.describe(role_id="Calypsa role ID", permission="Permission key such as moderation.warn", enabled="True to grant, false to remove")
+
+@role_permission_command.autocomplete("permission")
+async def role_permission_autocomplete(
+    interaction: discord.Interaction, current: str,
+) -> list[app_commands.Choice[str]]:
+    query = current.strip().lower()
+    matches = [key for key in RBAC_PERMISSION_CATALOG if query in key.lower()]
+    return [app_commands.Choice(name=key, value=key) for key in matches[:25]]
+
+
 async def role_permission_command(
     interaction: discord.Interaction, role_id: int, permission: str, enabled: bool
 ) -> None:
