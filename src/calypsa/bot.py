@@ -1882,6 +1882,8 @@ async def audit_status_command(interaction: discord.Interaction) -> None:
     alert_enabled = bool(settings and settings.reliability_alerts_enabled)
     cooldown = int(settings.reliability_alert_cooldown_seconds) if settings else 900
     alert_state = settings.reliability_alert_status if settings else "idle"
+    retention_days = int(settings.audit_history_retention_days) if settings else 365
+    history_retention = "disabled" if retention_days == 0 else f"{retention_days} days"
     last_sent = (
         discord.utils.format_dt(settings.reliability_alert_sent_at, style="R")
         if settings and settings.reliability_alert_sent_at else "never"
@@ -1890,7 +1892,7 @@ async def audit_status_command(interaction: discord.Interaction) -> None:
     reservation_age = f"{reservation['age_seconds']}s" if reservation["age_seconds"] is not None else "n/a"
     await interaction.followup.send(
         "Audit history is stored in the database. "
-        f"{destination}.\n"
+        f"{destination}. History retention: **{history_retention}**.\n"
         f"Automatic reliability alerts: **{'Enabled' if alert_enabled else 'Disabled'}** "
         f"· cooldown **{cooldown}s** · delivery state **{alert_state}** · reservation **{reservation_state}**"
         f" · lease age **{reservation_age} / {reservation['lease_seconds']}s** · last sent **{last_sent}**.",
@@ -2131,6 +2133,30 @@ async def audit_alerts_command(interaction: discord.Interaction, enabled: bool, 
         await interaction.followup.send("Configure an enabled audit channel with /audit channel first.", ephemeral=True)
     else:
         await interaction.followup.send(f"Automatic audit reliability alerts {'enabled' if enabled else 'disabled'}; cooldown {cooldown_seconds}s.", ephemeral=True)
+
+
+@audit_group.command(name="retention", description="Configure how long this server's audit history is retained.")
+@app_commands.guild_only()
+@app_commands.describe(days="Retention in days (30–3,650), or 0 to disable automatic history pruning")
+async def audit_retention_command(
+    interaction: discord.Interaction, days: app_commands.Range[int, 0, 3650],
+) -> None:
+    context = _audit_context(interaction)
+    if context is None:
+        await interaction.response.send_message("Server database unavailable.", ephemeral=True)
+        return
+    if days != 0 and days < 30:
+        await interaction.response.send_message("Retention must be 0 (disabled) or between 30 and 3,650 days.", ephemeral=True)
+        return
+    client, actor, subject = context
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        if not (await RBACService(session).check(subject, "logs.manage")).allowed:
+            await interaction.followup.send("Missing Calypsa permission: logs.manage.", ephemeral=True)
+            return
+        await AuditLogService(session).configure_history_retention(interaction.guild.id, actor.id, days)
+    state = "disabled" if days == 0 else f"{days} days"
+    await interaction.followup.send(f"Audit history retention set to **{state}**.", ephemeral=True)
 
 
 @audit_group.command(name="stats", description="Show audit notification delivery totals and failure categories.")
