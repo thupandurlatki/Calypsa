@@ -445,6 +445,10 @@ def test_recovery_state_resolution_requires_explicit_confirmation_and_existing_r
     assert validate_recovery_resolution(
         guild, snapshot, resolution="release", confirmation="RELEASE-55",
     ) is None
+    guild.channels = [SimpleNamespace(name="rules", type=SimpleNamespace(name="text"))]
+    with pytest.raises(StructureRecoveryError):
+        validate_recovery_resolution(guild, snapshot, resolution="release", confirmation="RELEASE-55")
+    guild.channels = []
     guild.get_channel = lambda channel_id: SimpleNamespace(type=SimpleNamespace(name="text"), name="rules") if channel_id == 3055 else None
     assert validate_recovery_resolution(
         guild, snapshot, resolution="recovered", new_structure_id=3055,
