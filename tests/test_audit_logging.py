@@ -1432,3 +1432,33 @@ async def test_notification_statistics_bound_failure_categories_and_scope_attemp
         assert stats["attempts"] == {"failed": 12}
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_notification_statistics_failure_category_ties_are_deterministic():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                for category in ("zeta", "beta", "gamma", "alpha"):
+                    entry = AuditLogEntry(guild_id=892, event_type=category, details={})
+                    session.add(entry)
+                    await session.flush()
+                    session.add(AuditNotificationOutbox(
+                        audit_log_entry_id=entry.id, guild_id=892, channel_id=456,
+                        payload={}, status="failed", last_failure_category=category,
+                    ))
+        async with sessions() as session:
+            stats = await AuditLogService(session).notification_statistics(892)
+        assert list(stats["failures"].items()) == [
+            ("alpha", 1), ("beta", 1), ("gamma", 1), ("zeta", 1),
+        ]
+    finally:
+        await engine.dispose()

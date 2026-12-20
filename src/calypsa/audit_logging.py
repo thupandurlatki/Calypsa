@@ -739,7 +739,7 @@ class AuditLogService:
                    AuditNotificationOutbox.status == "failed",
                    AuditNotificationOutbox.last_failure_category.is_not(None))
             .group_by(AuditNotificationOutbox.last_failure_category)
-            .order_by(func.count().desc()).limit(10))
+            .order_by(func.count().desc(), AuditNotificationOutbox.last_failure_category.asc()).limit(10))
         statuses = {str(k): int(v) for k, v in status_rows.all()}
         failures = {str(k): int(v) for k, v in failure_rows.all()}
         pending_age = await self.session.scalar(select(func.min(AuditNotificationOutbox.created_at)).where(

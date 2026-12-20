@@ -634,3 +634,10 @@ An expired reservation is eligible for reclamation on the next normal worker cla
 - [x] Verify failure-category diagnostics return only the ten most frequent categories in descending count order.
 - [x] Verify attempt-outcome aggregation is scoped to the requested guild and excludes another guild's delivery history.
 - [x] Preserve existing notification totals, reliability thresholds, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
+
+
+### Phase 14 — Part 51: Deterministic reliability failure-category ordering
+
+- [x] Add a stable alphabetical secondary sort for failure categories with equal counts.
+- [x] Add regression coverage proving tied category counts return in deterministic order.
+- [x] Preserve the ten-category bound, descending frequency order, guild scoping, prefix/slash diagnostics, RBAC and worker lifecycle; no command or schema changes.
