@@ -52,6 +52,8 @@ class CalypsaBot(commands.Bot):
         self._community_worker_task: asyncio.Task | None = None
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
+        self.gateway_disconnects = 0
+        self.gateway_resumes = 0
         self.event_loop_lag_ms: int | str = "n/a"
         self._event_loop_lag_task: asyncio.Task | None = None
 
@@ -78,6 +80,16 @@ class CalypsaBot(commands.Bot):
         else:
             synced = await self.tree.sync()
             log.info("Synchronized %d global commands.", len(synced))
+
+    async def on_disconnect(self) -> None:
+        """Count gateway disconnect events for process-local diagnostics."""
+        self.gateway_disconnects += 1
+        log.warning("Discord gateway disconnected (total: %d).", self.gateway_disconnects)
+
+    async def on_resumed(self) -> None:
+        """Count successful gateway session resumptions."""
+        self.gateway_resumes += 1
+        log.info("Discord gateway session resumed (total: %d).", self.gateway_resumes)
 
     async def on_ready(self) -> None:
         if self.user is None:
