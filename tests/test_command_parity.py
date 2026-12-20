@@ -135,3 +135,41 @@ def test_runtime_status_is_available_through_prefix_and_slash_interfaces():
 
     assert status_command.name == "status"
     assert PrefixCommands.status_prefix.name == "status"
+
+
+def test_complete_registered_prefix_inventory_has_slash_counterparts():
+    """Guard the full command picker inventory, not only selected feature groups."""
+    from types import SimpleNamespace
+
+    from calypsa.bot import register_core_commands
+    from calypsa.prefix_commands import PrefixCommands
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_core_commands(SimpleNamespace(tree=tree))
+
+    prefix_roots = {
+        command.name
+        for command in PrefixCommands.__cog_commands__
+        if command.parent is None
+    }
+    slash_roots = {command.name for command in tree.get_commands()}
+
+    # "mute" is a deliberate slash alias for the prefix command's "timeout".
+    assert slash_roots == prefix_roots | {"mute"}
+
+    def flatten(commands, parent=""):
+        result = set()
+        for command in commands:
+            qualified = f"{parent} {command.name}".strip()
+            result.add(qualified)
+            if isinstance(command, discord.app_commands.Group):
+                result.update(flatten(command.commands, qualified))
+        return result
+
+    prefix_paths = flatten(
+        [command for command in PrefixCommands.__cog_commands__ if command.parent is None]
+    )
+    slash_paths = flatten(tree.get_commands())
+    # Prefix timeout exposes mute as an alias, while slash publishes it explicitly.
+    assert slash_paths == prefix_paths | {"mute"}
