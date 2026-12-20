@@ -881,21 +881,29 @@ class ChannelLockdownConfirmView(discord.ui.View):
         await interaction.response.defer(ephemeral=True)
         for child in self.children:
             child.disabled = True
-        results: list[str] = []
+        locked_count = 0
+        failures: list[str] = []
         for channel in self.channels:
             try:
                 async with self.bot.database.session() as session:
                     await ChannelManagementService(session).lock(channel, self.actor)
-                results.append(f"Locked · {channel.mention}")
+                locked_count += 1
             except ChannelManagementError as exc:
-                results.append(f"Skipped · {channel.mention} · {exc}")
+                failures.append(f"{channel.name}: {exc}")
             except Exception:
                 log.exception("Lockdown failed for channel ID %s.", channel.id)
-                results.append(f"Error · {channel.mention} · unexpected internal error")
+                failures.append(f"{channel.name}: unexpected internal error")
         self.stop()
-        await interaction.followup.send(
-            "**Lockdown results**\\n" + "\\n".join(results), ephemeral=True
+        failure_preview = "\\n".join(failures[:10])
+        more = f"\\n…and {len(failures) - 10} more." if len(failures) > 10 else ""
+        message = (
+            f"**Full-server lockdown finished**\\n"
+            f"Locked: {locked_count}/{len(self.channels)}\\n"
+            f"Failed/skipped: {len(failures)}"
         )
+        if failure_preview:
+            message += f"\\n{failure_preview}{more}"
+        await interaction.followup.send(message, ephemeral=True)
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
     async def cancel(
