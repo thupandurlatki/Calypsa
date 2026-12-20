@@ -991,6 +991,30 @@ async def test_reliability_alert_reservation_diagnostics_reports_active_expired_
     assert AuditLogService.reliability_alert_reservation_diagnostics(None, now=now)["state"] == "not reserved"
 
 @pytest.mark.asyncio
+async def test_reliability_alert_reservation_diagnostics_lease_boundary_and_naive_timestamp():
+    from datetime import datetime, timedelta, timezone
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import GuildAuditSettings
+
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    just_active = GuildAuditSettings(
+        guild_id=914, reliability_alert_status="sending",
+        reliability_alert_claimed_at=(now - timedelta(seconds=179, milliseconds=999)).replace(tzinfo=None),
+    )
+    exact_boundary = GuildAuditSettings(
+        guild_id=915, reliability_alert_status="sending",
+        reliability_alert_claimed_at=(now - timedelta(seconds=180)).replace(tzinfo=None),
+    )
+
+    assert AuditLogService.reliability_alert_reservation_diagnostics(just_active, now=now) == {
+        "state": "active", "age_seconds": 179, "lease_seconds": 180,
+    }
+    assert AuditLogService.reliability_alert_reservation_diagnostics(exact_boundary, now=now) == {
+        "state": "expired — reclaim eligible", "age_seconds": 180, "lease_seconds": 180,
+    }
+
+
+@pytest.mark.asyncio
 async def test_reliability_alert_cooldown_allows_changed_fingerprint_immediately(monkeypatch):
     from datetime import datetime, timedelta, timezone
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
