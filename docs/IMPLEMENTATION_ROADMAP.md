@@ -926,3 +926,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [ ] Resolve current-user identity through the server-side session store and revoke sessions on logout.
 - [ ] Fail closed when database-backed session storage is unavailable; never fall back to client-side token or identity payloads.
 - [ ] Update OAuth/API tests for opaque cookies, token-free browser state, logout revocation and unavailable storage.
+
+
+## Phase 14 — Dashboard (Part 86): Discord guild discovery and token refresh
+
+- [ ] Add an authenticated guild-list endpoint using the server-side OAuth access token.
+- [ ] Return only guilds where the user owns the server or has Manage Server/Administrator permissions.
+- [ ] Refresh expiring access tokens server-side and atomically rotate encrypted access/refresh credentials.
+- [ ] Handle malformed guild records and Discord/network failures without exposing OAuth credentials.
+- [ ] Add regression tests for guild filtering, token refresh/rotation and token non-disclosure.
