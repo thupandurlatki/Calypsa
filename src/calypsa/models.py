@@ -138,6 +138,8 @@ class AuditLogEntry(Base):
     moderation_case_id: Mapped[int | None] = mapped_column(
         ForeignKey("moderation_cases.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    resource_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    resource_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     details: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
