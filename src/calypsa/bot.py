@@ -26,7 +26,7 @@ from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
 from calypsa.scheduled_worker import ScheduledJobWorker
-from calypsa.health import collect_health_snapshot, health_summary, monitor_event_loop_lag, record_command_latency
+from calypsa.health import collect_health_snapshot, health_summary, monitor_event_loop_lag, record_command_latency, record_command_outcome
 
 log = logging.getLogger(__name__)
 
@@ -104,6 +104,7 @@ class CalypsaBot(commands.Bot):
         self._start_command_timer(ctx.message.id)
 
     async def on_command_completion(self, ctx: commands.Context) -> None:
+        record_command_outcome(self, True)
         started = self._command_started_at.pop(ctx.message.id, None)
         if started is not None:
             record_command_latency(self, (time.perf_counter() - started) * 1000)
@@ -115,6 +116,7 @@ class CalypsaBot(commands.Bot):
     async def on_app_command_completion(
         self, interaction: discord.Interaction, command: app_commands.Command,
     ) -> None:
+        record_command_outcome(self, True)
         started = self._command_started_at.pop(interaction.id, None)
         if started is not None:
             record_command_latency(self, (time.perf_counter() - started) * 1000)
@@ -123,6 +125,7 @@ class CalypsaBot(commands.Bot):
         self, interaction: discord.Interaction, command: app_commands.Command,
         error: app_commands.AppCommandError,
     ) -> None:
+        record_command_outcome(self, False)
         started = self._command_started_at.pop(interaction.id, None)
         if started is not None:
             record_command_latency(self, (time.perf_counter() - started) * 1000)
@@ -713,6 +716,7 @@ class CalypsaBot(commands.Bot):
         )
 
     async def on_command_error(self, ctx: commands.Context[commands.Bot], error: commands.CommandError) -> None:
+        record_command_outcome(self, False)
         started = self._command_started_at.pop(ctx.message.id, None)
         if started is not None:
             record_command_latency(self, (time.perf_counter() - started) * 1000)
