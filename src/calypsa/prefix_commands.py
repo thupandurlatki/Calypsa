@@ -18,6 +18,7 @@ from calypsa.moderation import ModerationError, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, validate_recovery_preconditions
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
@@ -1172,6 +1173,15 @@ class PrefixCommands(commands.Cog):
     async def security_prefix(self, ctx: commands.Context) -> None:
         await self.security_status_prefix(ctx)
 
+    @security_prefix.group(name="recovery", invoke_without_command=True)
+    async def security_recovery_prefix(self, ctx: commands.Context) -> None:
+        await ctx.reply(
+            f"Usage: {ctx.clean_prefix}security recovery list [limit], "
+            f"{ctx.clean_prefix}security recovery preview <snapshot_id>, "
+            f"or {ctx.clean_prefix}security recovery request <snapshot_id>.",
+            mention_author=False,
+        )
+
     async def _security_permission(self, ctx):
         database, guild, actor = self._database(ctx)
         async with database.session() as session:
@@ -1360,6 +1370,84 @@ class PrefixCommands(commands.Cog):
             target = f" · target <@{item.target_id}>" if item.target_id else ""
             lines.append(f"**#{item.id} {item.event_type}** · {actor}{target} · {discord.utils.format_dt(item.created_at, style='R')}")
         await ctx.reply("\n".join(lines), mention_author=False)
+
+
+    @security_recovery_prefix.command(name="list")
+    async def security_recovery_list_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, _ = auth
+        try:
+            async with database.session() as session:
+                snapshots = await StructureRecoveryService(session).recent(guild.id, limit)
+        except StructureRecoveryError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        if not snapshots:
+            await ctx.reply("No recoverable deleted-structure snapshots are available.", mention_author=False)
+            return
+        lines = []
+        for item in snapshots:
+            name = str(item.payload.get("name", "unnamed"))
+            actor = f"<@{item.actor_id}>" if item.actor_id else "Unknown/system"
+            lines.append(
+                f"**Snapshot #{item.id}** · {item.structure_type} · {name} "
+                f"(old ID {item.structure_id}) · deleted by {actor} · "
+                f"{discord.utils.format_dt(item.created_at, style='R')}"
+            )
+        await ctx.reply("\\n".join(lines)[:1900], mention_author=False)
+
+    @security_recovery_prefix.command(name="preview")
+    async def security_recovery_preview_prefix(self, ctx: commands.Context, snapshot_id: int) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        try:
+            async with database.session() as session:
+                preview = await StructureRecoveryService(session).preview(guild.id, snapshot_id)
+            warnings = validate_recovery_preconditions(guild, actor, preview)
+        except StructureRecoveryError as exc:
+            await ctx.reply(f"Recovery preview rejected: {exc}", mention_author=False)
+            return
+        payload = preview["payload"]
+        name = payload.get("name", "unnamed")
+        warning_text = "\\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
+        await ctx.reply(
+            f"**Recovery preview #{snapshot_id}** · {preview['structure_type']} · {name} "
+            f"(old ID {preview['structure_id']}). No changes have been made.\\n{warning_text}",
+            mention_author=False,
+        )
+
+    @security_recovery_prefix.command(name="request")
+    async def security_recovery_request_prefix(self, ctx: commands.Context, snapshot_id: int) -> None:
+        auth = await self._security_permission(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        try:
+            async with database.session() as session:
+                service = StructureRecoveryService(session)
+                preview = await service.preview(guild.id, snapshot_id)
+                warnings = validate_recovery_preconditions(guild, actor, preview)
+                token, expires_at = await service.create_request(guild.id, snapshot_id, actor.id)
+            warning_text = "\\n".join(f"• {item}" for item in warnings) if warnings else "No missing role/category references detected."
+            try:
+                await actor.send(
+                    f"Structure recovery authorization for snapshot #{snapshot_id}.\\n"
+                    f"Token: {token}\\nExpires: {discord.utils.format_dt(expires_at, style='R')}.\\n"
+                    f"Run {ctx.clean_prefix}security recovery confirm {token} after reviewing the preview.\\n"
+                    f"{warning_text}"
+                )
+            except discord.Forbidden:
+                async with database.session() as session:
+                    await StructureRecoveryService(session).cancel_request(guild.id, actor.id, token)
+                await ctx.reply("I could not DM you the authorization token; the request was cancelled.", mention_author=False)
+                return
+            await ctx.reply("A one-time recovery authorization was sent to your DMs. No server changes have been made.", mention_author=False)
+        except StructureRecoveryError as exc:
+            await ctx.reply(f"Recovery request rejected: {exc}", mention_author=False)
 
 
     # Discord role lifecycle management.
