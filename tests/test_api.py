@@ -1865,9 +1865,12 @@ async def test_dashboard_moderation_case_history_requires_logs_view_rbac():
             state = login.cookies["calypsa_oauth_state"]
             await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
             response = await client.get("/api/v1/guilds/777/moderation/cases")
+            export_response = await client.get("/api/v1/guilds/777/moderation/cases/export")
 
     assert response.status_code == 403
+    assert export_response.status_code == 403
     assert response.json()["detail"] == "Missing the logs.view permission in Calypsa."
+    assert export_response.json()["detail"] == "Missing the logs.view permission in Calypsa."
 
 
 

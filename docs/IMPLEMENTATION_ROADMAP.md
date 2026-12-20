@@ -1846,3 +1846,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Disable keyboard navigation and prevent activation when the target snowflake is invalid or a case request is loading.
 - [x] Add interaction coverage for the exact filter-preserving export URL.
 - [ ] Verify dashboard tests, Python matrix, PostgreSQL integration and container builds; verify Railway worker deployment.
+
+
+## Phase 14 — Dashboard (Part 199): Verify moderation export permission and invalid-filter gating
+
+- [x] Extend the logs.view RBAC integration test to cover the CSV export endpoint as well as the list endpoint.
+- [x] Verify the dashboard export link becomes non-focusable and non-activatable for malformed target IDs.
+- [x] Preserve server-side permission enforcement as the authoritative control for direct export requests.
+- [ ] Verify full CI matrix and Railway worker deployment.

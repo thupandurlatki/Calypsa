@@ -1407,6 +1407,8 @@ it("focuses the target filter and avoids a request for an invalid snowflake", as
   expect(await screen.findByText("Target ID must be a valid Discord snowflake.")).toBeInTheDocument();
   expect(targetInput).toHaveFocus();
   expect(targetInput).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("link", { name: "Export cases CSV" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByRole("link", { name: "Export cases CSV" })).toHaveAttribute("tabindex", "-1");
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
 
