@@ -72,8 +72,32 @@ class FakeDatabase:
                     return Result(list(self.assignments))
                 return Result([])
 
+            async def scalar(_self, statement: object):
+                entity = getattr(statement, "column_descriptions", [{}])[0].get("entity")
+                entity_name = getattr(entity, "__name__", "")
+                criteria = {}
+                for criterion in getattr(statement, "_where_criteria", ()):
+                    left = getattr(criterion, "left", None)
+                    right = getattr(criterion, "right", None)
+                    name = getattr(left, "name", None)
+                    value = getattr(right, "value", None)
+                    if name:
+                        criteria[name] = value
+                rows = self.roles if entity_name == "GuildRole" else self.role_permissions
+                return next((
+                    row for row in rows
+                    if all(getattr(row, key, None) == value for key, value in criteria.items())
+                ), None)
+
             def add(_self, item: object) -> None:
-                if hasattr(item, "guild_id") and hasattr(item, "spam_threshold"):
+                model_name = item.__class__.__name__
+                if model_name == "GuildRole":
+                    self.roles.append(item)
+                elif model_name == "RolePermission":
+                    self.role_permissions.append(item)
+                elif model_name == "MemberRoleAssignment":
+                    self.assignments.append(item)
+                elif hasattr(item, "guild_id") and hasattr(item, "spam_threshold"):
                     self.automod_settings[item.guild_id] = item
                 elif hasattr(item, "guild_id") and hasattr(item, "raid_enabled"):
                     self.security_settings[item.guild_id] = item
@@ -81,6 +105,16 @@ class FakeDatabase:
                     self.guild_settings[item.guild_id] = item
                 elif hasattr(item, "event_type"):
                     self.audit_events.append(item)
+
+            async def flush(_self) -> None:
+                for role in self.roles:
+                    if getattr(role, "id", None) is None:
+                        role.id = max((getattr(existing, "id", 0) or 0 for existing in self.roles), default=0) + 1
+
+            async def delete(_self, item: object) -> None:
+                for collection in (self.roles, self.role_permissions, self.assignments, self.audit_events):
+                    if item in collection:
+                        collection.remove(item)
 
             async def commit(_self) -> None:
                 return None
