@@ -353,7 +353,7 @@ class CalypsaBot(commands.Bot):
     async def _security_audit_actor(
         self, guild: discord.Guild, action: str, target_id: int,
     ) -> int | None:
-        if not guild.me or not guild.me.guild_permissions.view_audit_log:
+        if self.database is None or not guild.me or not guild.me.guild_permissions.view_audit_log:
             return None
         audit_action = {
             "channel_create": discord.AuditLogAction.channel_create,
@@ -373,15 +373,15 @@ class CalypsaBot(commands.Bot):
                         return entry.user.id if entry.user else None
         except (discord.Forbidden, discord.HTTPException):
             log.warning("Could not attribute Discord structure action %s in guild %s.", action, guild.id)
+        except Exception:
+            log.exception("Unexpected audit attribution failure for action %s in guild %s.", action, guild.id)
         return None
 
     async def _security_nuke_action(
-        self, guild: discord.Guild, action: str, target_id: int, *, actor_id: int | None = None,
+        self, guild: discord.Guild, action: str, target_id: int, *, actor_id: int | None,
     ) -> None:
         if self.database is None:
             return
-        if actor_id is None:
-            actor_id = await self._security_audit_actor(guild, action, target_id)
         if actor_id is None or actor_id == guild.owner_id or (self.user is not None and actor_id == self.user.id):
             return
         try:
