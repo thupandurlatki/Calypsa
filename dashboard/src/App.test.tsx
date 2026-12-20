@@ -232,10 +232,10 @@ describe("Calypsa dashboard", () => {
 
   it("falls back to the server initial when its Discord icon fails to load", async () => {
     const guildWithIcon = { ...guild, icon: "missing-icon" };
-    const { container } = render(<App />);
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [guildWithIcon] })));
+    const { container } = render(<App />);
     const card = await screen.findByRole("button", { name: /managed server/i });
     const icon = card.querySelector("img.guild-avatar-image");
     expect(icon).not.toBeNull();

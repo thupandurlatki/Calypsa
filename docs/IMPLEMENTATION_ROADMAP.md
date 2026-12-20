@@ -1637,3 +1637,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Fall back to the server's initial when a Discord CDN icon is missing or cannot be loaded.
 - [x] Keep the fallback decorative and preserve the server card's accessible name and selection behavior.
 - [x] Add regression coverage for image-load failure and fallback rendering.
+
+ 
+## Phase 14 — Dashboard (Part 177): Correct icon fallback test setup
+
+- [x] Install the mocked session and guild responses before rendering the dashboard.
+- [x] Keep the image-error regression test deterministic under React effect timing.
+- [x] Preserve the production icon fallback implementation unchanged.
