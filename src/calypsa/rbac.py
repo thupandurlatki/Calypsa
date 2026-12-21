@@ -37,6 +37,7 @@ RBAC_PERMISSION_CATALOG: tuple[str, ...] = (
     "moderation.case.view",
     "moderation.kick",
     "moderation.massban",
+    "moderation.mute_role.manage",
     "moderation.softban",
     "moderation.timeout",
     "moderation.warn",
@@ -50,7 +51,7 @@ RBAC_PERMISSION_CATALOG: tuple[str, ...] = (
 
 BUILTIN_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "Admin": frozenset({"*", "rbac.manage", "moderation.*", "channels.*", "automod.*", "security.*", "logs.*"}),
-    "Moderator": frozenset({"moderation.warn", "moderation.timeout", "moderation.kick", "moderation.ban", "moderation.softban", "moderation.case.view", "moderation.case.note", "channels.purge", "channels.lock", "channels.unlock", "channels.slowmode", "logs.view", "automod.bypass"}),
+    "Moderator": frozenset({"moderation.warn", "moderation.timeout", "moderation.mute_role.manage", "moderation.kick", "moderation.ban", "moderation.softban", "moderation.case.view", "moderation.case.note", "channels.purge", "channels.lock", "channels.unlock", "channels.slowmode", "logs.view", "automod.bypass"}),
     "Trusted": frozenset({"community.report", "community.suggest", "community.poll"}),
 }
 

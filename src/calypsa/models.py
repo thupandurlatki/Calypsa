@@ -497,6 +497,15 @@ class ModerationBlacklist(Base):
     added_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
+class GuildMuteRoleSettings(Base):
+    """Configured Discord role used for timed role-based moderation mutes."""
+    __tablename__ = "guild_mute_role_settings"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
 class GuildWarningPolicy(Base):
     """Per-guild warning escalation policy; disabled until explicitly configured."""
     __tablename__ = "guild_warning_policies"

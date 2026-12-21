@@ -14,6 +14,7 @@ from calypsa.command_parity import (
     afk_command,
     ticket_group,
     warnings_group,
+    mute_role_group,
     schedule_group,
     case_note_command,
     case_notes_command,
@@ -33,6 +34,7 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(ticket_group) == {"setup", "open", "close"}
     assert _names(blacklist_group) == {"add", "remove", "list"}
     assert _names(warnings_group) == {"status", "configure", "disable"}
+    assert _names(mute_role_group) == {"setup", "apply", "remove"}
 
 
 def test_slash_parity_registers_community_standalone_commands():

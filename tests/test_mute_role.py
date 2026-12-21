@@ -1,0 +1,75 @@
+from __future__ import annotations
+from datetime import timedelta
+from types import SimpleNamespace
+import discord
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from calypsa.models import AuditLogEntry, Base, GuildMuteRoleSettings
+from calypsa.moderation import ModerationError, ModerationService, validate_role_mute_duration
+
+class FakeRole:
+    def __init__(self, guild, role_id: int, position: int, permissions: discord.Permissions | None = None):
+        self.guild, self.id, self.position = guild, role_id, position
+        self.permissions = permissions or discord.Permissions.none()
+        self.managed = False
+    def is_default(self) -> bool:
+        return False
+    def __ge__(self, other) -> bool:
+        return self.position >= other.position
+
+class FakeMember:
+    def __init__(self, guild, user_id: int, position: int):
+        self.guild, self.id = guild, user_id
+        self.top_role = FakeRole(guild, user_id + 1000, position)
+        self.guild_permissions = discord.Permissions(manage_roles=True)
+
+def test_role_mute_duration_is_bounded() -> None:
+    validate_role_mute_duration(timedelta(minutes=1))
+    validate_role_mute_duration(timedelta(days=30))
+    with pytest.raises(ModerationError, match="at least one minute"):
+        validate_role_mute_duration(timedelta(seconds=30))
+    with pytest.raises(ModerationError, match="cannot exceed 30 days"):
+        validate_role_mute_duration(timedelta(days=31))
+    with pytest.raises(ModerationError, match="at least one minute"):
+        validate_role_mute_duration(None)
+
+@pytest.mark.asyncio
+async def test_mute_role_configuration_persists_and_audits() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=990, owner_id=991, me=None)
+        bot = FakeMember(guild, 992, 100)
+        guild.me = bot
+        actor = FakeMember(guild, 991, 110)
+        role = FakeRole(guild, 993, 50)
+        async with sessions() as session:
+            settings = await ModerationService(session).configure_mute_role(guild, actor, role)
+            assert settings.guild_id == guild.id and settings.role_id == role.id
+            stored = await session.get(GuildMuteRoleSettings, guild.id)
+            assert stored is not None and stored.updated_by == actor.id
+            events = list((await session.scalars(select(AuditLogEntry))).all())
+            assert len(events) == 1 and events[0].event_type == "moderation_mute_role_configured"
+    finally:
+        await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_mute_role_configuration_rejects_privileged_roles() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=994, owner_id=995, me=None)
+        bot = FakeMember(guild, 996, 100)
+        guild.me = bot
+        actor = FakeMember(guild, 995, 110)
+        role = FakeRole(guild, 997, 50, discord.Permissions(administrator=True))
+        async with sessions() as session:
+            with pytest.raises(ModerationError, match="must not grant administrative"):
+                await ModerationService(session).configure_mute_role(guild, actor, role)
+    finally:
+        await engine.dispose()

@@ -1400,9 +1400,9 @@ def create_app(
             raise HTTPException(status_code=503, detail="Dashboard moderation storage is unavailable.")
         normalized_action = action.strip().lower() if action is not None else None
         normalized_status = status.strip().lower() if status is not None else None
-        if action is not None and (not normalized_action or normalized_action not in {"warn", "timeout", "mute", "kick", "ban", "softban"}):
+        if action is not None and (not normalized_action or normalized_action not in {"warn", "timeout", "mute", "unmute", "kick", "ban", "softban"}):
             raise HTTPException(status_code=422, detail="Unsupported moderation action.")
-        if status is not None and (not normalized_status or normalized_status not in {"pending", "completed", "failed"}):
+        if status is not None and (not normalized_status or normalized_status not in {"pending", "completed", "failed", "partial"}):
             raise HTTPException(status_code=422, detail="Unsupported moderation case status.")
         target_value = int(target_id) if target_id is not None else None
         if target_value is not None and not 1 <= target_value <= 9_223_372_036_854_775_807:

@@ -8,7 +8,10 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import (AuditLogEntry, GuildCaseCounter, GuildWarningPolicy, MemberRoleAssignment, ModerationCase, ModerationCaseNote)
+from calypsa.models import (
+    AuditLogEntry, GuildCaseCounter, GuildMuteRoleSettings, GuildWarningPolicy,
+    MemberRoleAssignment, ModerationCase, ModerationCaseNote, TemporaryDiscordRole,
+)
 from calypsa.rbac import RBACService, Subject
 
 
@@ -22,6 +25,14 @@ def validate_timeout_duration(duration: timedelta | None) -> None:
         raise ModerationError("Timeout duration must be greater than zero.")
     if duration > timedelta(days=28):
         raise ModerationError("Discord timeouts cannot exceed 28 days.")
+
+
+def validate_role_mute_duration(duration: timedelta | None) -> None:
+    """Validate the bounded lifetime of a role-based mute."""
+    if duration is None or duration < timedelta(minutes=1):
+        raise ModerationError("Role mute duration must be at least one minute.")
+    if duration > timedelta(days=30):
+        raise ModerationError("Role mute duration cannot exceed 30 days.")
 
 
 class ModerationService:
@@ -209,6 +220,176 @@ class ModerationService:
         await self.session.commit()
         if action == "warn":
             await self._maybe_apply_warning_escalation(guild, actor, target)
+        return case
+
+    async def configure_mute_role(self, guild: discord.Guild, actor: discord.Member, role: discord.Role):
+        if actor.guild.id != guild.id or role.guild.id != guild.id:
+            raise ModerationError("The actor and mute role must belong to this server.")
+        bot_member = guild.me
+        if bot_member is None or not bot_member.guild_permissions.manage_roles:
+            raise ModerationError("Calypsa needs Manage Roles to configure a mute role.")
+        if actor.id != guild.owner_id and not actor.guild_permissions.manage_roles:
+            raise ModerationError("You need Discord Manage Roles to configure a mute role.")
+        if role.is_default() or role.managed:
+            raise ModerationError("Choose a normal, unmanaged server role.")
+        if role >= bot_member.top_role or (actor.id != guild.owner_id and role >= actor.top_role):
+            raise ModerationError("The mute role must be below your and Calypsa's highest roles.")
+        unsafe = ("administrator", "manage_guild", "manage_roles", "manage_channels", "manage_messages",
+                  "manage_webhooks", "kick_members", "ban_members", "moderate_members")
+        if any(getattr(role.permissions, name, False) for name in unsafe):
+            raise ModerationError("The mute role must not grant administrative or moderation permissions.")
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        if not (await self.rbac.check(subject, "moderation.mute_role.manage")).allowed:
+            raise ModerationError("Missing Calypsa permission: moderation.mute_role.manage.")
+        current = await self.session.get(GuildMuteRoleSettings, guild.id)
+        if current is not None and current.role_id != role.id:
+            active = await self.session.scalar(select(TemporaryDiscordRole.id).where(
+                TemporaryDiscordRole.guild_id == guild.id, TemporaryDiscordRole.role_id == current.role_id,
+            ).limit(1))
+            if active is not None:
+                raise ModerationError("The current mute role still has active assignments; remove or let them expire before changing it.")
+        if current is None:
+            current = GuildMuteRoleSettings(guild_id=guild.id, role_id=role.id, updated_by=actor.id)
+            self.session.add(current)
+        else:
+            current.role_id, current.updated_by = role.id, actor.id
+        self.session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="moderation_mute_role_configured", actor_id=actor.id,
+            resource_type="discord_role", resource_id=role.id, details={"role_id": role.id},
+        ))
+        await self.session.commit()
+        return current
+
+    async def _validate_mute_role_action(self, guild: discord.Guild, actor: discord.Member, target: discord.Member):
+        if actor.guild.id != guild.id or target.guild.id != guild.id:
+            raise ModerationError("Actor and target must belong to this server.")
+        bot_member = guild.me
+        if bot_member is None:
+            raise ModerationError("Calypsa's server member is unavailable.")
+        if target.id in {actor.id, guild.owner_id, bot_member.id}:
+            raise ModerationError("You cannot apply or remove a mute role for yourself, the server owner, or the bot.")
+        if actor.id != guild.owner_id and actor.top_role <= target.top_role:
+            raise ModerationError("Your highest Discord role must be above the target's.")
+        if bot_member.top_role <= target.top_role:
+            raise ModerationError("Calypsa's highest Discord role must be above the target's.")
+        if not bot_member.guild_permissions.manage_roles:
+            raise ModerationError("Calypsa is missing the Discord Manage Roles permission.")
+        if actor.id != guild.owner_id and not actor.guild_permissions.manage_roles:
+            raise ModerationError("You are missing the Discord Manage Roles permission.")
+        settings = await self.session.get(GuildMuteRoleSettings, guild.id)
+        if settings is None:
+            raise ModerationError("No mute role is configured. Run mute-role setup first.")
+        role = guild.get_role(settings.role_id)
+        if role is None or role.is_default() or role.managed:
+            raise ModerationError("The configured mute role no longer exists or cannot be assigned.")
+        if role >= bot_member.top_role or (actor.id != guild.owner_id and role >= actor.top_role):
+            raise ModerationError("The configured mute role must remain below your and Calypsa's highest roles.")
+        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
+        if not (await self.rbac.check(subject, "moderation.mute_role.manage")).allowed:
+            raise ModerationError("Missing Calypsa permission: moderation.mute_role.manage.")
+        assignments = (await self.session.scalars(select(MemberRoleAssignment.role_id).where(
+            MemberRoleAssignment.guild_id == guild.id, MemberRoleAssignment.user_id == target.id,
+            (MemberRoleAssignment.expires_at.is_(None)) | (MemberRoleAssignment.expires_at > datetime.now(UTC)),
+        ))).all()
+        if await self.rbac.is_exempt(guild.id, target.id, set(assignments), "moderation"):
+            raise ModerationError("This member is exempt from moderation.")
+        return role
+
+    async def apply_role_mute(self, guild: discord.Guild, actor: discord.Member, target: discord.Member, duration: timedelta, reason: str):
+        validate_role_mute_duration(duration)
+        clean_reason = reason.strip()
+        if not clean_reason or len(clean_reason) > 1000:
+            raise ModerationError("Reason must contain 1–1,000 characters.")
+        role = await self._validate_mute_role_action(guild, actor, target)
+        existing = await self.session.scalar(select(TemporaryDiscordRole).where(
+            TemporaryDiscordRole.guild_id == guild.id, TemporaryDiscordRole.user_id == target.id,
+            TemporaryDiscordRole.role_id == role.id,
+        ))
+        if role in target.roles and existing is None:
+            raise ModerationError("The member already has this role without a Calypsa expiry record; review or remove the manual role first.")
+        now = datetime.now(UTC)
+        expires_at = now + duration
+        case_number = await self._next_case_number(guild.id)
+        case = ModerationCase(
+            guild_id=guild.id, case_number=case_number, target_user_id=target.id,
+            moderator_user_id=actor.id, action="mute", reason=clean_reason, status="pending",
+            duration_seconds=int(duration.total_seconds()), expires_at=expires_at,
+        )
+        self.session.add(case)
+        if existing is None:
+            self.session.add(TemporaryDiscordRole(
+                guild_id=guild.id, user_id=target.id, role_id=role.id, granted_by=actor.id, expires_at=expires_at,
+            ))
+        else:
+            existing.granted_by, existing.expires_at = actor.id, expires_at
+        await self.session.commit()
+        try:
+            await target.add_roles(role, reason=f"Case #{case_number}: {clean_reason}")
+            case.status = "completed"
+        except (discord.Forbidden, discord.NotFound, discord.HTTPException) as exc:
+            case.status = "partial"
+            self.session.add(AuditLogEntry(
+                guild_id=guild.id, event_type="moderation_action", actor_id=actor.id,
+                target_id=target.id, moderation_case_id=case.id,
+                details={"case_number": case_number, "action": "mute", "status": case.status},
+            ))
+            await self.session.commit()
+            raise ModerationError(f"Discord could not confirm role mute case #{case_number}; its expiry record was retained for safe cleanup.") from exc
+        self.session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="moderation_action", actor_id=actor.id,
+            target_id=target.id, moderation_case_id=case.id,
+            details={"case_number": case_number, "action": "mute", "status": case.status,
+                     "role_id": role.id, "expires_at": expires_at.isoformat()},
+        ))
+        await self.session.commit()
+        return case
+
+    async def remove_role_mute(self, guild: discord.Guild, actor: discord.Member, target: discord.Member, reason: str = "Manual role unmute"):
+        clean_reason = reason.strip()
+        if not clean_reason or len(clean_reason) > 1000:
+            raise ModerationError("Reason must contain 1–1,000 characters.")
+        role = await self._validate_mute_role_action(guild, actor, target)
+        existing = await self.session.scalar(select(TemporaryDiscordRole).where(
+            TemporaryDiscordRole.guild_id == guild.id, TemporaryDiscordRole.user_id == target.id,
+            TemporaryDiscordRole.role_id == role.id,
+        ))
+        if role not in target.roles and existing is None:
+            raise ModerationError("This member does not have the configured mute role.")
+        case_number = await self._next_case_number(guild.id)
+        case = ModerationCase(
+            guild_id=guild.id, case_number=case_number, target_user_id=target.id,
+            moderator_user_id=actor.id, action="unmute", reason=clean_reason, status="pending",
+        )
+        self.session.add(case)
+        await self.session.commit()
+        try:
+            if role in target.roles:
+                await target.remove_roles(role, reason=f"Case #{case_number}: {clean_reason}")
+        except (discord.Forbidden, discord.NotFound, discord.HTTPException) as exc:
+            now = datetime.now(UTC)
+            if existing is None:
+                self.session.add(TemporaryDiscordRole(
+                    guild_id=guild.id, user_id=target.id, role_id=role.id, granted_by=actor.id, expires_at=now,
+                ))
+            else:
+                existing.expires_at = now
+            case.status = "partial"
+            self.session.add(AuditLogEntry(
+                guild_id=guild.id, event_type="moderation_action", actor_id=actor.id,
+                target_id=target.id, moderation_case_id=case.id,
+                details={"case_number": case_number, "action": "unmute", "status": case.status},
+            ))
+            await self.session.commit()
+            raise ModerationError(f"Discord could not remove the mute role for case #{case_number}; an immediate expiry retry was queued.") from exc
+        if existing is not None:
+            await self.session.delete(existing)
+        case.status = "completed"
+        self.session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="moderation_action", actor_id=actor.id,
+            target_id=target.id, moderation_case_id=case.id,
+            details={"case_number": case_number, "action": "unmute", "status": case.status, "role_id": role.id},
+        ))
+        await self.session.commit()
         return case
 
     async def get_warning_policy(self, guild_id: int) -> GuildWarningPolicy | None:

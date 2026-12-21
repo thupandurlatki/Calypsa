@@ -1,4 +1,4 @@
-from calypsa.models import Base, GuildCaseCounter, AutoModActionPolicy, GuildWarningPolicy, ModerationCase, ModerationCaseNote
+from calypsa.models import Base, GuildCaseCounter, AutoModActionPolicy, GuildMuteRoleSettings, GuildWarningPolicy, ModerationCase, ModerationCaseNote
 
 
 def test_moderation_tables_are_registered() -> None:
@@ -40,3 +40,10 @@ def test_audit_log_entries_can_reference_moderation_cases() -> None:
     assert column.nullable is True
     assert any(fk.target_fullname == "moderation_cases.id" for fk in column.foreign_keys)
     assert any(index.name == "ix_audit_log_entries_moderation_case_id" for index in AuditLogEntry.__table__.indexes)
+
+
+def test_mute_role_settings_table_is_registered() -> None:
+    assert "guild_mute_role_settings" in Base.metadata.tables
+    assert GuildMuteRoleSettings.__tablename__ == "guild_mute_role_settings"
+    assert GuildMuteRoleSettings.guild_id.primary_key is True
+    assert GuildMuteRoleSettings.role_id.nullable is False

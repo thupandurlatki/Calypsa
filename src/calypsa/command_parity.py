@@ -800,6 +800,56 @@ async def blacklist_list(interaction: discord.Interaction):
 
 
 
+# Configurable role-based moderation mute
+mute_role_group = app_commands.Group(name="mute-role", description="Configure and apply timed role-based moderation mutes.")
+
+
+@mute_role_group.command(name="setup", description="Choose the server's timed mute role.")
+async def mute_role_setup(interaction: discord.Interaction, role: discord.Role):
+    ctx = await _context(interaction, "moderation.mute_role.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            await ModerationService(session).configure_mute_role(guild, actor, role)
+        await interaction.response.send_message(f"Configured {role.mention} as the timed mute role. Ensure channel overwrites deny Send Messages, Send Messages in Threads, Add Reactions and Speak.", ephemeral=True)
+    except ModerationError as exc:
+        await interaction.response.send_message(f"Mute-role setup denied: {exc}", ephemeral=True)
+
+
+@mute_role_group.command(name="apply", description="Apply the configured mute role for a bounded duration.")
+@app_commands.describe(member="Member to mute", minutes="Duration (1–43,200 minutes)", reason="Moderation reason")
+async def mute_role_apply(interaction: discord.Interaction, member: discord.Member, minutes: app_commands.Range[int, 1, 43200], reason: str):
+    ctx = await _context(interaction, "moderation.mute_role.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with db.session() as session:
+            case = await ModerationService(session).apply_role_mute(guild, actor, member, timedelta(minutes=minutes), reason)
+        await interaction.followup.send(f"Applied the configured mute role to {member.mention} for {minutes} minute(s). Case **#{case.case_number}**.", ephemeral=True)
+    except ModerationError as exc:
+        await interaction.followup.send(f"Role mute denied: {exc}", ephemeral=True)
+
+
+@mute_role_group.command(name="remove", description="Remove the configured mute role from a member.")
+@app_commands.describe(member="Member to unmute", reason="Reason for removing the mute role")
+async def mute_role_remove(interaction: discord.Interaction, member: discord.Member, reason: str = "Manual role unmute"):
+    ctx = await _context(interaction, "moderation.mute_role.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with db.session() as session:
+            case = await ModerationService(session).remove_role_mute(guild, actor, member, reason)
+        await interaction.followup.send(f"Removed the configured mute role from {member.mention}. Case **#{case.case_number}**.", ephemeral=True)
+    except ModerationError as exc:
+        await interaction.followup.send(f"Role unmute denied: {exc}", ephemeral=True)
+
+
 # Advanced moderation: warning escalation and private case notes
 warnings_group = app_commands.Group(name="warnings", description="Configure automatic escalation for repeated warnings.")
 
@@ -1386,7 +1436,7 @@ async def backup_restore_confirm(interaction: discord.Interaction, request_id: s
 
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
-    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, schedule_group, backup_group):
+    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, mute_role_group, schedule_group, backup_group):
         tree.add_command(group)
     for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
         tree.add_command(command)

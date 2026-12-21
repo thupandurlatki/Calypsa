@@ -98,6 +98,40 @@ class PrefixCommands(commands.Cog):
         except ModerationError as exc:
             await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
+    @commands.group(name="mute-role", invoke_without_command=True)
+    async def mute_role_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}mute-role setup <role> | apply <member> <minutes> <reason> | remove <member> [reason]")
+
+    @mute_role_prefix.command(name="setup")
+    async def mute_role_setup_prefix(self, ctx: commands.Context, role: discord.Role) -> None:
+        database, guild, actor = self._database(ctx)
+        try:
+            async with database.session() as session:
+                await ModerationService(session).configure_mute_role(guild, actor, role)
+            await ctx.reply(f"Configured {role.mention} as the timed mute role. Ensure channel overwrites deny Send Messages, Send Messages in Threads, Add Reactions and Speak.", mention_author=False)
+        except ModerationError as exc:
+            await ctx.reply(f"Mute-role setup denied: {exc}", mention_author=False)
+
+    @mute_role_prefix.command(name="apply")
+    async def mute_role_apply_prefix(self, ctx: commands.Context, target: discord.Member, minutes: int, *, reason: str) -> None:
+        database, guild, actor = self._database(ctx)
+        try:
+            async with database.session() as session:
+                case = await ModerationService(session).apply_role_mute(guild, actor, target, timedelta(minutes=minutes), reason)
+            await ctx.reply(f"Applied the configured mute role to {target.mention} for {minutes} minute(s). Case **#{case.case_number}**.", mention_author=False)
+        except ModerationError as exc:
+            await ctx.reply(f"Role mute denied: {exc}", mention_author=False)
+
+    @mute_role_prefix.command(name="remove")
+    async def mute_role_remove_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str = "Manual role unmute") -> None:
+        database, guild, actor = self._database(ctx)
+        try:
+            async with database.session() as session:
+                case = await ModerationService(session).remove_role_mute(guild, actor, target, reason)
+            await ctx.reply(f"Removed the configured mute role from {target.mention}. Case **#{case.case_number}**.", mention_author=False)
+        except ModerationError as exc:
+            await ctx.reply(f"Role unmute denied: {exc}", mention_author=False)
+
     @commands.command(name="kick")
     async def kick_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str) -> None:
         await self._moderate(ctx, target, "kick", reason)
