@@ -3074,4 +3074,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add parameterized route tests proving invalid IDs are rejected before authentication or database access.
 - [x] Update README and dashboard API documentation.
 
-- [x] Final verification: GitHub Actions run #1529 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit e5ecc508e705a81bd66e29f47c213fadcc6cbcd4. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP is kept false there.
+- [x] Final verification: GitHub Actions run #1532 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit f8b6d3592b73fbfd93ec22497315829bbacac191. The run #1531 failure exposed one missing upper-bound check on DELETE role-member; that route was corrected and the full matrix rerun passed. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
