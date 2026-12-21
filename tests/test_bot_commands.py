@@ -1045,7 +1045,7 @@ async def test_ticket_transcript_includes_attachment_and_embed_metadata(monkeypa
     )
     channel = TicketChannel()
     ctx = SimpleNamespace(guild=guild, author=Member(), channel=channel, reply=AsyncMock())
-    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=AsyncMock()))
+    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=AsyncMock(), user=SimpleNamespace(id=999)))
     monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
     monkeypatch.setattr("calypsa.prefix_commands.discord.TextChannel", ArchiveChannel)
     monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
