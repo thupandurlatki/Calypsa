@@ -939,3 +939,6 @@ Public `/health/live` and `/health/ready` responses remain outside the private A
 
 
 The private-response middleware uses path-boundary matching for both `/api/v1` and `/auth`, including requests to the exact prefixes, without accidentally matching similarly named paths such as `/api/v10` or `/author`.
+
+
+Private-response middleware regression coverage also checks that lookalike paths (`/api/v10` and `/author`) do not inherit API/OAuth cache or security headers.
