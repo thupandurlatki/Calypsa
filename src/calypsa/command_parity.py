@@ -11,7 +11,7 @@ from sqlalchemy import select
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.moderation_blacklist import ModerationBlacklistService
-from calypsa.moderation import ModerationService
+from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import CommunityTicket
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService

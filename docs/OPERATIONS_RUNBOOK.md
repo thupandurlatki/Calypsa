@@ -123,3 +123,19 @@ long-lived sessions, and worker concurrency first. Pool limits multiply across
 processes, so do not raise them or add worker replicas without checking the
 PostgreSQL connection budget. Missing pool telemetry is non-fatal and appears
 as unavailable rather than being interpreted as zero usage.
+
+
+### Timed role-based mutes
+
+Configure one ordinary, unmanaged role per guild with `mute-role setup <role>`
+(or `/mute-role setup`). Ensure that role has channel-specific overwrites
+that deny Send Messages, Send Messages in Threads, Add Reactions and Speak as
+appropriate for the server. Calypsa validates the role hierarchy and rejects
+administrative/moderation permissions, but does not automatically edit every
+channel overwrite. Apply a timed mute with `mute-role apply <member> <minutes>
+<reason>`; durations are bounded from 1 minute to 30 days. Use
+`mute-role remove <member> [reason]` for early removal. Every operation creates
+a moderation case and audit record. Expiry is processed by the existing
+single-worker temporary-role lifecycle loop; do not add another expiry worker.
+If Discord rejects an add/remove operation, inspect the case and retained
+expiry record before manually changing the member's role.

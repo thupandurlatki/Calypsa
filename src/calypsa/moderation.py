@@ -35,6 +35,21 @@ def validate_role_mute_duration(duration: timedelta | None) -> None:
         raise ModerationError("Role mute duration cannot exceed 30 days.")
 
 
+_UNSAFE_MUTE_ROLE_PERMISSIONS = (
+    "administrator", "manage_guild", "manage_roles", "manage_channels",
+    "manage_messages", "manage_webhooks", "kick_members", "ban_members",
+    "moderate_members",
+)
+
+
+def _validate_mute_role_permissions(role: discord.Role) -> None:
+    """Reject a mute role that could grant privileged capabilities."""
+    if any(getattr(role.permissions, name, False) for name in _UNSAFE_MUTE_ROLE_PERMISSIONS):
+        raise ModerationError(
+            "The mute role must not grant administrative or moderation permissions."
+        )
+
+
 class ModerationService:
     """Executes one moderation action and records its lifecycle in PostgreSQL.
 
@@ -234,10 +249,7 @@ class ModerationService:
             raise ModerationError("Choose a normal, unmanaged server role.")
         if role >= bot_member.top_role or (actor.id != guild.owner_id and role >= actor.top_role):
             raise ModerationError("The mute role must be below your and Calypsa's highest roles.")
-        unsafe = ("administrator", "manage_guild", "manage_roles", "manage_channels", "manage_messages",
-                  "manage_webhooks", "kick_members", "ban_members", "moderate_members")
-        if any(getattr(role.permissions, name, False) for name in unsafe):
-            raise ModerationError("The mute role must not grant administrative or moderation permissions.")
+        _validate_mute_role_permissions(role)
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         if not (await self.rbac.check(subject, "moderation.mute_role.manage")).allowed:
             raise ModerationError("Missing Calypsa permission: moderation.mute_role.manage.")
@@ -284,6 +296,8 @@ class ModerationService:
             raise ModerationError("The configured mute role no longer exists or cannot be assigned.")
         if role >= bot_member.top_role or (actor.id != guild.owner_id and role >= actor.top_role):
             raise ModerationError("The configured mute role must remain below your and Calypsa's highest roles.")
+        # Role permissions can be edited after setup; revalidate on every use.
+        _validate_mute_role_permissions(role)
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         if not (await self.rbac.check(subject, "moderation.mute_role.manage")).allowed:
             raise ModerationError("Missing Calypsa permission: moderation.mute_role.manage.")

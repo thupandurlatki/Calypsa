@@ -577,3 +577,17 @@ so operators can spot connection pressure before requests begin timing out.
 Pool telemetry is best-effort, read-only, and unavailable values do not affect
 command execution. Prefix/slash parity and the existing `logs.view` gate remain
 unchanged; no schema migration is required.
+
+
+### Phase 15 — Production readiness (Part 219): configurable timed role-based mutes
+
+Calypsa supports a per-server mute role configured with `mute-role setup`,
+then applied with `mute-role apply` for 1 minute through 30 days and removed
+with `mute-role remove`. The equivalent slash command group is
+`/mute-role`. Each action creates a durable moderation case and audit event;
+PostgreSQL-backed temporary-role expiry is handled by the existing role-expiry
+worker after restarts. The configured role must sit below the bot and
+moderator roles and must not grant administrative or moderation permissions.
+Discord channel overwrites must explicitly deny the relevant send, thread,
+reaction and voice permissions for the role; setup does not silently rewrite
+all server channel permissions.

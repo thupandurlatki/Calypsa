@@ -73,3 +73,13 @@ async def test_mute_role_configuration_rejects_privileged_roles() -> None:
                 await ModerationService(session).configure_mute_role(guild, actor, role)
     finally:
         await engine.dispose()
+
+
+def test_mute_role_permissions_are_revalidated_after_configuration():
+    from calypsa.moderation import _validate_mute_role_permissions
+
+    role = FakeRole(SimpleNamespace(id=998), 999, 10)
+    _validate_mute_role_permissions(role)
+    role.permissions = discord.Permissions(manage_messages=True)
+    with pytest.raises(ModerationError, match="must not grant administrative or moderation permissions"):
+        _validate_mute_role_permissions(role)
