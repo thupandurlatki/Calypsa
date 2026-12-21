@@ -2218,4 +2218,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve row locking and the existing retry loop so the next cycle publishes the latest winner history.
 - [x] Add a regression test proving stale winner snapshots cannot mark a newer result as delivered.
 - [x] Preserve existing prefix command authorization, help and usage; no new command, permission or migration.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1222 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `44bd2a3`.
+
+
+## Phase 15 — Production readiness (Part 233): Audit giveaway rerolls
+
+- [x] Emit a durable giveaway_rerolled audit event after an authorized reroll succeeds.
+- [x] Record the actor, giveaway resource, prior winners, newly selected winners and full winner history.
+- [x] Route the event through the existing audit notification dispatcher and outbox when configured.
+- [x] Preserve the existing community.manage check, prefix usage, and durable original-message resynchronization.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

@@ -691,3 +691,8 @@ Completed giveaway rerolls now mark the original-message result as pending again
 ### Phase 15 — Production readiness (Part 232): Fence stale giveaway announcement completions
 
 The giveaway worker now records announcement completion only when the persisted winner list still matches the snapshot rendered to Discord. A concurrent reroll therefore cannot be accidentally marked as announced by an older in-flight edit; the latest result remains queued for the next worker cycle.
+
+
+### Phase 15 — Production readiness (Part 233): Audit giveaway rerolls
+
+Successful giveaway rerolls now emit a durable audit event with the acting moderator, giveaway resource, prior winners, newly selected winners and resulting winner history. Configured audit destinations receive the event through the existing outbox dispatcher.

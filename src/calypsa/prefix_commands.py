@@ -1981,10 +1981,25 @@ class PrefixCommands(commands.Cog):
             if item is None or item.ended_at is None:
                 await ctx.reply("Completed giveaway not found.", mention_author=False)
                 return
+            previous_winners = list(item.winners or [])
             winners = await service.draw(item, reroll=True)
+            winner_history = list(item.winners or [])
         if not winners:
             await ctx.reply("No eligible entrants remain for a reroll.", mention_author=False)
             return
+        audit_event = getattr(self.bot, "_audit_event", None)
+        if callable(audit_event):
+            await audit_event(
+                guild, "giveaway_rerolled", actor_id=actor.id,
+                channel_id=ctx.channel.id if ctx.channel is not None else None,
+                resource_type="community_giveaway", resource_id=giveaway_id,
+                details={
+                    "giveaway_id": giveaway_id,
+                    "previous_winners": previous_winners,
+                    "new_winners": winners,
+                    "winner_history": winner_history,
+                },
+            )
         await ctx.send(f"🎉 New winner(s) for giveaway **#{giveaway_id}**: " + ", ".join(f"<@{uid}>" for uid in winners),
                        allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False))
 

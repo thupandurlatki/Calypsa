@@ -511,3 +511,72 @@ async def test_giveaway_announcement_marker_rejects_stale_winner_snapshot():
         1, 2, expected_winners=[10, 20],
     )
     assert item.announcement_sent_at is not None
+
+
+@pytest.mark.asyncio
+async def test_giveaway_reroll_emits_audit_event_with_winner_history(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+
+    item = SimpleNamespace(
+        id=77, ended_at=datetime.now(UTC), channel_id=88, winners=[11, 22],
+    )
+
+    class Service:
+        def __init__(self, session):
+            pass
+        async def giveaway(self, guild_id, giveaway_id):
+            return item
+        async def draw(self, giveaway, *, reroll=False):
+            assert reroll is True
+            giveaway.winners = [11, 22, 33]
+            return [33]
+
+    class RBAC:
+        def __init__(self, session):
+            pass
+        async def check(self, subject, permission):
+            assert permission == "community.manage"
+            return SimpleNamespace(allowed=True)
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    guild = SimpleNamespace(id=1, owner_id=55)
+    actor = Member()
+    ctx = SimpleNamespace(
+        guild=guild, author=actor, channel=SimpleNamespace(id=88),
+        reply=AsyncMock(), send=AsyncMock(), clean_prefix="!",
+    )
+    audit = AsyncMock()
+    bot = SimpleNamespace(database=Database(), _audit_event=audit)
+    cog = PrefixCommands(bot)
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+    monkeypatch.setattr("calypsa.prefix_commands.RBACService", RBAC)
+
+    await cog.giveaway_reroll_prefix.callback(cog, ctx, 77)
+
+    audit.assert_awaited_once()
+    args, kwargs = audit.await_args
+    assert args == (guild, "giveaway_rerolled")
+    assert kwargs["actor_id"] == actor.id
+    assert kwargs["resource_type"] == "community_giveaway"
+    assert kwargs["resource_id"] == 77
+    assert kwargs["details"] == {
+        "giveaway_id": 77,
+        "previous_winners": [11, 22],
+        "new_winners": [33],
+        "winner_history": [11, 22, 33],
+    }
+    ctx.send.assert_awaited_once()

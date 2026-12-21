@@ -247,3 +247,8 @@ A successful reroll reopens the existing durable announcement marker. The commun
 ### Concurrent giveaway rerolls
 
 The worker compares the winner list it rendered with the current persisted winner list before clearing the pending-announcement state. If a reroll overlaps an edit, the stale completion is rejected and the next cycle republishes the latest result. Do not clear the marker manually.
+
+
+### Giveaway reroll audit trail
+
+Successful rerolls create a giveaway_rerolled audit event with the actor, giveaway ID, prior winner list, newly selected winners and resulting history. When the guild has audit notifications enabled, delivery uses the existing durable audit outbox. Inspect audit history before manually reconciling a reroll.
