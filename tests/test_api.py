@@ -1744,7 +1744,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert [event["id"] for event in actor_older.json()["events"]] == [29]
         assert target_only.status_code == target_older.status_code == 200
         assert [event["id"] for event in target_only.json()["events"]] == [30]
-        assert [event["id"] for event in target_older.json()["events"]] == [28]        assert actor_target_only.status_code == actor_target_older.status_code == 200
+        assert [event["id"] for event in target_older.json()["events"]] == [28]
+        assert actor_target_only.status_code == actor_target_older.status_code == 200
         assert [event["id"] for event in actor_target_only.json()["events"]] == [30]
         assert [event["id"] for event in actor_target_older.json()["events"]] == [27]
         assert response.json()["filters"]["event_type"] == "member_banned"
