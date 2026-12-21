@@ -1829,9 +1829,10 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert any(row.startswith("29,") for row in date_export_rows)
         assert not any(row.startswith("26,") for row in date_export_rows)
         assert json_date_boundary.status_code == 200
-        assert [event["id"] for event in json_date_boundary.json()["events"]] == [29]
-        assert any(row.startswith("29,") for row in date_export_rows)
-        assert not any(row.startswith("26,") for row in date_export_rows)
+        json_date_ids = [event["id"] for event in json_date_boundary.json()["events"]]
+        assert json_date_ids == [29]
+        csv_date_ids = [int(row.split(",", 1)[0]) for row in date_export_rows[1:]]
+        assert csv_date_ids == json_date_ids
         assert export_offset_boundary.status_code == 200
         offset_export_rows = export_offset_boundary.text.splitlines()
         assert any(row.startswith("29,") for row in offset_export_rows)
