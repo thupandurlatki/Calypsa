@@ -2539,3 +2539,22 @@ async def test_dashboard_identity_route_maps_database_errors_to_service_unavaila
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Dashboard session storage is unavailable."}
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_logout_remains_available_when_oauth_is_unconfigured():
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            response = await client.post("/auth/logout")
+
+    assert response.status_code == 204
+    cookie = response.headers.get("set-cookie", "").casefold()
+    assert "calypsa_session=" in cookie
+    assert "max-age=0" in cookie
+    assert "httponly" in cookie
+    assert "secure" in cookie

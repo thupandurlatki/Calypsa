@@ -340,6 +340,16 @@ def create_app(
         subject = Subject(guild_id=guild_id, user_id=user_id, is_guild_owner=is_owner)
         return (await RBACService(session).check(subject, permission)).allowed
 
+    def session_cookie_secure(request: Request) -> bool:
+        """Choose the cookie security flag without requiring OAuth to be configured."""
+        redirect_uri = (
+            oauth_redirect_uri if oauth_redirect_uri is not None
+            else os.getenv("DASHBOARD_OAUTH_REDIRECT_URI", "")
+        ).strip()
+        if redirect_uri:
+            return urlsplit(redirect_uri).scheme.casefold() == "https"
+        return request.url.scheme.casefold() == "https"
+
     def auth_config() -> tuple[str, str, str, str, bool]:
         client_id = (oauth_client_id if oauth_client_id is not None else os.getenv("DISCORD_CLIENT_ID", "")).strip()
         client_secret = (
@@ -1720,7 +1730,7 @@ def create_app(
 
     @app.post("/auth/logout", status_code=204, tags=["authentication"])
     async def logout(request: Request) -> Response:
-        _, _, _, _, secure = auth_config()
+        secure = session_cookie_secure(request)
         token = request.cookies.get(SESSION_COOKIE, "")
         store = getattr(app.state, "dashboard_session_store", None)
         if token and store is not None:
