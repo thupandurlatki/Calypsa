@@ -1994,3 +1994,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the literal Nginx `$host` variable through the CI shell layer with exactly one escape character.
 - [x] Match the quoted no-store cache directive without depending on shell-embedded quote escaping.
 - [ ] Re-run the rendered Nginx configuration check and full CI matrix.
+
+
+## Phase 15 — Production readiness (Part 211): Static quality and dependency vulnerability gates
+
+- [x] Add a dedicated CI job for Ruff checks across application source and tests.
+- [x] Add a strict Python dependency audit covering the resolved runtime and development dependency graph.
+- [x] Keep this job independent of Railway deployment and production credentials.
+- [ ] Resolve any existing lint or dependency findings and verify the full CI matrix.
