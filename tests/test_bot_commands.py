@@ -354,8 +354,11 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
         get_guild=lambda guild_id: guild,
     )
 
+    sleep_calls = 0
     async def stop_after_retry(seconds):
-        if calls["edits"] >= 2:
+        nonlocal sleep_calls
+        sleep_calls += 1
+        if calls["edits"] >= 2 or sleep_calls >= 4:
             raise asyncio.CancelledError
 
     monkeypatch.setattr("calypsa.bot.CommunityWorkflowService", Service)
@@ -440,8 +443,11 @@ async def test_giveaway_worker_keyset_pagination_skips_unavailable_early_records
         get_guild=lambda guild_id: guilds[guild_id],
     )
 
+    sleep_calls = 0
     async def stop_after_pages(seconds):
-        if len(page_calls) >= 3:
+        nonlocal sleep_calls
+        sleep_calls += 1
+        if len(page_calls) >= 3 or sleep_calls >= 4:
             raise asyncio.CancelledError
 
     monkeypatch.setattr("calypsa.bot.CommunityWorkflowService", Service)
