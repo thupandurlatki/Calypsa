@@ -573,3 +573,8 @@ The combined actor-target export regression uses two matching events with the sa
 ### Audit CSV schema compatibility
 
 The audit CSV header is a compatibility contract for downstream spreadsheet and ingestion workflows. Its exact ordered columns are `id,created_at,event_type,actor_id,target_id,details`; regression coverage asserts the header string so accidental renames or reordering are caught before release.
+
+
+### Audit CSV line-ending compatibility
+
+The export writer uses CRLF (`\r\n`) record terminators. Regression coverage verifies the response contains CRLF separators and no bare LF separators, protecting compatibility with common spreadsheet and CSV import tools.
