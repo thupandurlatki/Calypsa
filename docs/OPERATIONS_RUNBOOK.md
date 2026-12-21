@@ -663,3 +663,8 @@ Unknown descendants under `/api/v1/` and `/auth/` must return 404 while retainin
 ### Complete security headers on permission-denied exports
 
 A guild-scoped audit CSV export denied with HTTP 403 must retain all five private-response headers: no-store, no-cache, nosniff, no-referrer, and frame denial. This prevents authorization failures from weakening the API response policy.
+
+
+### Complete security headers on validation errors
+
+Invalid audit query parameters that return HTTP 422 must retain all five private-response headers. The regression checks no-store, no-cache, nosniff, no-referrer and frame denial together, rather than checking only a subset.

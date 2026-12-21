@@ -957,3 +957,6 @@ Nested unknown API and OAuth routes are regression-tested as 404 responses that 
 
 
 Authorization-denied audit CSV exports are checked for the complete five-header private-response policy, matching successful, validation-error and unauthenticated API responses.
+
+
+Dashboard API validation failures (HTTP 422) are verified against the complete five-header private-response policy, including no-cache, no-referrer and frame denial.

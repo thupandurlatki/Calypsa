@@ -2958,3 +2958,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve success, validation-error, unauthenticated, exact-prefix and nested-404 header coverage.
 - [x] Update README and Operations Runbook with the complete 403 header contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 313): Verify complete headers on validation errors
+
+- [x] Preserve the audit query's HTTP 422 validation response for an invalid limit.
+- [x] Assert all five private cache/security headers on the validation-error response.
+- [x] Preserve complete header coverage for 401, 403, 404, success, OAuth and public health routes.
+- [x] Update README and Operations Runbook with the complete 422 header contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
