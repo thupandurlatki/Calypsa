@@ -277,7 +277,8 @@ def create_app(
             origins = request.headers.getlist("origin")
             hosts = request.headers.getlist("host")
             origin = origins[0] if len(origins) == 1 else None
-            fetch_site = request.headers.get("sec-fetch-site", "").strip().casefold()
+            fetch_sites = request.headers.getlist("sec-fetch-site")
+            fetch_site = fetch_sites[0].strip().casefold() if len(fetch_sites) == 1 else ""
             # The API may sit behind a private reverse proxy that terminates
             # public HTTPS. Do not trust arbitrary forwarded headers from private
             # callers; use the configured OAuth callback origin as the canonical
@@ -334,7 +335,7 @@ def create_app(
                     origin_mismatch = True
 
             # Same-site sibling subdomains are not trusted as same-origin.
-            fetch_metadata_mismatch = fetch_site == "cross-site" or (
+            fetch_metadata_mismatch = len(fetch_sites) > 1 or fetch_site == "cross-site" or (
                 fetch_site == "same-site" and origin is None
             )
             if origin_mismatch or fetch_metadata_mismatch:

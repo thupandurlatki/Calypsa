@@ -2907,10 +2907,19 @@ async def test_dashboard_mutation_origin_parser_fails_closed_on_invalid_host_and
                 ("Origin", "https://dashboard.example.com"),
             ],
         )
+        duplicate_fetch_site = await client.post(
+            "/api/v1/test/origin-validation",
+            headers=[
+                ("Origin", "https://dashboard.example.com"),
+                ("Sec-Fetch-Site", "same-origin"),
+                ("Sec-Fetch-Site", "cross-site"),
+            ],
+        )
 
     assert invalid_host.status_code == 403
     assert duplicate_origin.status_code == 403
     assert duplicate_host.status_code == 403
+    assert duplicate_fetch_site.status_code == 403
     assert invalid_host.headers["cache-control"] == "no-store"
 
 

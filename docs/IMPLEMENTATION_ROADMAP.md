@@ -3233,3 +3233,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for duplicate Host headers alongside malformed Host and duplicate Origin cases.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1568 passed all 7 jobs; Railway deployment a4498b79-bbab-45d6-bdc5-2c5c3b9788f8 succeeded.
+
+
+## Phase 15 — Production Readiness (Part 346): Reject ambiguous Fetch Metadata on dashboard mutations
+
+- [x] Read Sec-Fetch-Site as a multi-value header and reject duplicate values rather than selecting one.
+- [x] Preserve cross-site rejection and same-site-without-Origin protection for browser mutations.
+- [x] Add regression coverage for conflicting duplicate same-origin/cross-site metadata.
+- [x] Preserve exact Host and Origin validation and non-browser clients that omit Fetch Metadata.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
