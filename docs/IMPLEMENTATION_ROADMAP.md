@@ -2763,4 +2763,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert both JSON listing and CSV export reject the range with HTTP 422.
 - [x] Preserve valid UTC and offset-aware inclusive date filtering.
 - [x] Update README and Operations Runbook with the invalid-range contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1374 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `c9d43ed`.
+
+
+## Phase 15 — Production Readiness (Part 292): Verify JSON and CSV audit date-filter parity
+
+- [x] Add a JSON audit request using the same exact UTC date range as CSV export.
+- [x] Parse CSV data-row IDs and compare them exactly with JSON event IDs.
+- [x] Preserve inclusive timestamp boundaries and offset-aware parsing.
+- [x] Update README and Operations Runbook with the shared date-filter contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
