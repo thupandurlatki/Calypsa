@@ -39,7 +39,9 @@ def test_audit_log_entries_can_reference_moderation_cases() -> None:
     column = AuditLogEntry.__table__.c.moderation_case_id
     assert column.nullable is True
     assert any(fk.target_fullname == "moderation_cases.id" for fk in column.foreign_keys)
-    assert any(index.name == "ix_audit_log_entries_moderation_case_id" for index in AuditLogEntry.__table__.indexes)
+    indexes = {index.name: list(index.columns.keys()) for index in AuditLogEntry.__table__.indexes}
+    assert indexes["ix_audit_log_entries_case_created"] == ["moderation_case_id", "created_at", "id"]
+    assert "ix_audit_log_entries_moderation_case_id" not in indexes
 
 
 def test_mute_role_settings_table_is_registered() -> None:

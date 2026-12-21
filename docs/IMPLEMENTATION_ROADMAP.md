@@ -2585,4 +2585,5 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve case-ID lookup, moderation-case join and deterministic history ordering through the composite index's leading column.
 - [x] Add reversible migration 0053 to drop/recreate only the redundant index.
 - [x] Add model metadata regression coverage that verifies the composite index and absence of the redundant single-column index.
+- [x] Update the existing moderation-model foreign-key regression to assert the composite replacement index rather than the removed standalone index.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
