@@ -3182,3 +3182,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve direct-origin fallback for local/test deployments without OAuth configuration.
 - [x] Add regression coverage for HTTPS browser requests forwarded over an internal HTTP hop.
 - [x] Update README, Dashboard API documentation, Operations Runbook and release checklist.
+- [x] Final verification: GitHub Actions run #1556 passed all 7 jobs for Parts 338–339; run #1557 passed all 7 jobs for Part 340 (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds). Railway deployment succeeded on commit 122ccc8064de72f77e8c8205faffc6e3c6e98bdc.
