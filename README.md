@@ -970,4 +970,4 @@ Dashboard rate limiting normally derives its client key from the ASGI peer addre
 
 
 
-Concurrent dashboard requests now serialize Discord OAuth refreshes with a PostgreSQL session-row lock. When a request waits behind another worker that has already rotated the single-use refresh token, it reuses the newly stored credentials rather than submitting the stale token again. The refresh operation is covered by session-store and concurrent API regression tests.
+Concurrent dashboard requests serialize Discord OAuth refreshes with a PostgreSQL session-row lock. A waiting worker re-reads the session after acquiring the lock and reuses the rotated credentials instead of submitting the same single-use refresh token again. SQLite unit tests cover token reuse, and a PostgreSQL integration test exercises the cross-worker row-lock behavior.
