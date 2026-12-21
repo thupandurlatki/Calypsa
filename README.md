@@ -882,3 +882,6 @@ Audit CSV export boundary tests cover exactly 5,000 matching events and 5,001 ma
 
 
 Audit CSV export uses the same permission and sensitive-detail redaction path as the JSON audit history. Regression coverage verifies secret-like values nested in audit details never appear in exported CSV and that users without `logs.view` cannot export another guild's audit history.
+
+
+The CSV export integration test includes an event type beginning with a spreadsheet formula marker and verifies the exported cell is prefixed with an apostrophe. This confirms formula neutralization is applied by the actual export route, not only by its helper unit test.
