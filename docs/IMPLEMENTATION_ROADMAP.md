@@ -2468,4 +2468,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add `(status, created_at, id)` for failed-notification retention and oldest-first batching.
 - [x] Add reversible migration 0041 with index-only changes; preserve active delivery and existing retention policy.
 - [x] Add model metadata regression coverage for both exact composite index definitions.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1260 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `01b616f`.
+
+
+## Phase 15 — Production Readiness (Part 260): Index audit history active-delivery guard
+
+- [x] Add `(audit_log_entry_id, status)` to support the retention worker's correlated pending/processing outbox existence check.
+- [x] Preserve the existing foreign-key index and all ready, stale-lease and terminal-retention indexes.
+- [x] Add reversible migration 0042 with an index-only change; preserve audit history and outbox records.
+- [x] Add model metadata regression coverage for the exact composite index columns.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

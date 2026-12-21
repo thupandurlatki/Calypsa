@@ -172,6 +172,7 @@ class AuditNotificationOutbox(Base):
         Index("ix_audit_outbox_status_claimed", "status", "claimed_at", "id"),
         Index("ix_audit_outbox_status_delivered", "status", "delivered_at", "id"),
         Index("ix_audit_outbox_status_created", "status", "created_at", "id"),
+        Index("ix_audit_outbox_entry_status", "audit_log_entry_id", "status"),
         Index("ix_audit_outbox_guild_created", "guild_id", "created_at"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

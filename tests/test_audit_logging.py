@@ -2482,3 +2482,14 @@ def test_audit_outbox_retention_indexes_cover_status_timestamp_ordering():
     }
     assert indexes["ix_audit_outbox_status_delivered"] == ["status", "delivered_at", "id"]
     assert indexes["ix_audit_outbox_status_created"] == ["status", "created_at", "id"]
+
+
+
+def test_audit_outbox_entry_status_index_covers_active_delivery_guard():
+    from calypsa.models import AuditNotificationOutbox
+
+    index = next(
+        item for item in AuditNotificationOutbox.__table__.indexes
+        if item.name == "ix_audit_outbox_entry_status"
+    )
+    assert list(index.columns.keys()) == ["audit_log_entry_id", "status"]

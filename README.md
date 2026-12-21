@@ -798,3 +798,6 @@ Per-guild audit-history retention uses a composite `(guild_id, created_at, id)` 
 
 
 Audit outbox retention scans have dedicated `(status, delivered_at, id)` and `(status, created_at, id)` indexes for bounded oldest-first pruning of delivered and failed notifications respectively.
+
+
+The audit-history retention worker's correlated active-delivery guard is backed by `(audit_log_entry_id, status)`, so pending/processing outbox checks remain efficient while preserving events with active deliveries.

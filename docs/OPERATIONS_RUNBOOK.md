@@ -366,3 +366,9 @@ Migration 0040 adds `ix_audit_log_entries_guild_created` on `(guild_id, created_
 ### Audit outbox retention indexes
 
 Migration 0041 adds separate composite indexes for the delivered and failed retention scans: `(status, delivered_at, id)` and `(status, created_at, id)`. These match each worker filter and oldest-first batch order. The indexes do not change retention windows, active-delivery protection or durable outbox contents.
+
+
+
+### Audit history active-delivery guard index
+
+Migration 0042 adds `ix_audit_outbox_entry_status` on `(audit_log_entry_id, status)` for the history-retention worker's correlated check that prevents deletion of events with pending or processing notifications. The existing foreign-key index and all delivery/retention indexes remain intact; no audit data is changed.
