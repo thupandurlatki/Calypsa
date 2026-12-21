@@ -1017,3 +1017,5 @@ Dashboard API and authentication request bodies are limited to 64 KiB at both th
 Dashboard API and authentication query strings are limited to 4 KiB; oversized requests receive HTTP 414 with private no-store/security headers. Nginx explicitly caps individual request-line/header buffers at 8 KiB, while the API applies the stricter query-string limit.
 
 Dashboard `/api/v1` and `/auth` requests are also bounded to 64 header fields and 16 KiB of aggregate header bytes at the API boundary. Oversized header sets return HTTP 431 with the private no-store/security headers; Nginx uses explicit 8 KiB client-header buffers as an outer limit.
+
+Dashboard private routes reject duplicate Content-Type or Content-Encoding fields, unsupported request content encodings (only identity is accepted), duplicate Transfer-Encoding fields, and requests that combine Transfer-Encoding with Content-Length. Invalid metadata returns HTTP 400; unsupported content encoding returns HTTP 415 with private no-store/security headers.

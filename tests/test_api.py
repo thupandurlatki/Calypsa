@@ -1629,6 +1629,75 @@ async def test_dashboard_private_query_string_size_is_bounded():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_content_metadata_rejects_duplicate_and_unsupported_values():
+    app = create_app()
+
+    @app.post("/api/v1/test/content-metadata", status_code=204)
+    async def content_metadata_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        duplicate_content_type = await client.post(
+            "/api/v1/test/content-metadata",
+            headers=[("Content-Type", "application/json"), ("Content-Type", "text/plain")],
+        )
+        duplicate_content_encoding = await client.post(
+            "/api/v1/test/content-metadata",
+            headers=[("Content-Encoding", "identity"), ("Content-Encoding", "gzip")],
+        )
+        unsupported_content_encoding = await client.post(
+            "/api/v1/test/content-metadata", headers={"Content-Encoding": "gzip"},
+        )
+        identity_content_encoding = await client.post(
+            "/api/v1/test/content-metadata", headers={"Content-Encoding": "identity"},
+        )
+
+    for response in (duplicate_content_type, duplicate_content_encoding):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Ambiguous request content metadata."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert unsupported_content_encoding.status_code == 415
+    assert unsupported_content_encoding.json() == {
+        "detail": "Request content encoding is not supported.",
+    }
+    assert unsupported_content_encoding.headers["cache-control"] == "no-store"
+    assert identity_content_encoding.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_dashboard_private_request_body_rejects_ambiguous_transfer_framing():
+    app = create_app()
+
+    @app.post("/api/v1/test/body-framing", status_code=204)
+    async def body_framing_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        content_length_and_transfer_encoding = await client.post(
+            "/api/v1/test/body-framing",
+            content=b"abc",
+            headers=[("Content-Length", "3"), ("Transfer-Encoding", "chunked")],
+        )
+        duplicate_transfer_encoding = await client.post(
+            "/api/v1/test/body-framing",
+            content=b"abc",
+            headers=[("Transfer-Encoding", "chunked"), ("Transfer-Encoding", "chunked")],
+        )
+
+    for response in (content_length_and_transfer_encoding, duplicate_transfer_encoding):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid request body framing."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_request_body_limit_enforces_streamed_and_declared_sizes():
     from calypsa.api import MAX_DASHBOARD_REQUEST_BODY_BYTES
 

@@ -119,11 +119,41 @@ class DashboardRequestLimitsMiddleware:
             await reject(414, "Request URI is too long.")
             return
 
-        content_lengths = [
-            value for name, value in scope.get("headers", ()) if name.lower() == b"content-length"
+        request_headers = scope.get("headers", ())
+        content_types = [
+            value for name, value in request_headers if name.lower() == b"content-type"
         ]
-        if len(content_lengths) > 1:
-            await reject(400, "Invalid request body length.")
+        content_encodings = [
+            value for name, value in request_headers if name.lower() == b"content-encoding"
+        ]
+        content_lengths = [
+            value for name, value in request_headers if name.lower() == b"content-length"
+        ]
+        transfer_encodings = [
+            value for name, value in request_headers if name.lower() == b"transfer-encoding"
+        ]
+
+        if len(content_types) > 1 or len(content_encodings) > 1:
+            await reject(400, "Ambiguous request content metadata.")
+            return
+        if content_encodings:
+            try:
+                encoding = content_encodings[0].decode("ascii").strip().casefold()
+            except UnicodeDecodeError:
+                await reject(400, "Invalid request content metadata.")
+                return
+            if not encoding:
+                await reject(400, "Invalid request content metadata.")
+                return
+            if encoding != "identity":
+                await reject(415, "Request content encoding is not supported.")
+                return
+
+        if len(content_lengths) > 1 or len(transfer_encodings) > 1:
+            await reject(400, "Invalid request body framing.")
+            return
+        if content_lengths and transfer_encodings:
+            await reject(400, "Invalid request body framing.")
             return
 
         declared_length: int | None = None

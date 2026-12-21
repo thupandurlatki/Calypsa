@@ -116,3 +116,5 @@ Requests to /api/v1 and /auth are limited to 64 KiB, enforced both by the API pr
 The API limits query strings on /api/v1 and /auth to 4 KiB. Requests above this limit return HTTP 414 with the private no-store/security headers before query parsing or route execution. The Nginx frontend explicitly sets 8 KiB large client header buffers as an outer request-line/header ceiling.
 
 The API accepts at most 64 request-header fields and 16 KiB of aggregate header bytes on `/api/v1` and `/auth`. Requests exceeding either boundary return HTTP 431 before query, cookie or route processing, with the private no-store/security headers. Nginx separately uses 8 KiB client-header buffers.
+
+For `/api/v1` and `/auth`, duplicate `Content-Type` or `Content-Encoding` fields are rejected with HTTP 400. Request compression is not supported: `Content-Encoding` may be absent or `identity`; other encodings return HTTP 415. Duplicate `Transfer-Encoding` fields and requests combining `Transfer-Encoding` with `Content-Length` are rejected with HTTP 400 before route parsing.

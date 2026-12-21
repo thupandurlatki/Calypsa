@@ -3352,3 +3352,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add exact-boundary and over-limit tests for both aggregate header bytes and field count.
 - [x] Extend container CI checks for the rendered Nginx header buffer policy.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+
+
+## Phase 15 — Production Readiness (Part 357): Reject ambiguous request content metadata
+
+- [x] Reject duplicate Content-Type and Content-Encoding fields before route/body parsing.
+- [x] Accept only absent or identity Content-Encoding; reject unsupported compressed request bodies with HTTP 415.
+- [x] Reject duplicate Transfer-Encoding fields and Transfer-Encoding combined with Content-Length.
+- [x] Preserve duplicate/malformed Content-Length checks and the bounded body/query/header middleware.
+- [x] Add regression coverage for duplicate metadata, identity encoding, unsupported compression and ambiguous transfer framing.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
