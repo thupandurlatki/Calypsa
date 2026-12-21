@@ -111,6 +111,8 @@ class RoleLifecycleService:
             ).returning(TemporaryDiscordRole.id)
             record_id = await self.session.scalar(statement)
             item = await self.session.get(TemporaryDiscordRole, record_id) if record_id is not None else None
+            if item is not None:
+                await self.session.refresh(item)
         else:
             item = await self.session.scalar(select(TemporaryDiscordRole).where(
                 TemporaryDiscordRole.guild_id == guild_id,
