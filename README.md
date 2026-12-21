@@ -810,3 +810,6 @@ The per-guild oldest-processing-age diagnostic uses `(guild_id, status, claimed_
 
 
 Guild-scoped audit notification failure-category breakdowns use `(guild_id, status, last_failure_category)`, matching the failed-row filter and category grouping used by reliability diagnostics.
+
+
+Audit outbox completion fencing has a composite `(outbox_id, attempt_number, finished_at)` index matching the exact unfinished attempt lookup, keeping delivery finalization aligned with its stale-worker safety check.

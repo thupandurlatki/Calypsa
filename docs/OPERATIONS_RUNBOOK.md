@@ -390,3 +390,9 @@ Migration 0044 adds `ix_audit_outbox_guild_status_claimed` on `(guild_id, status
 ### Guild-scoped audit failure-category diagnostics index
 
 Migration 0045 adds `ix_audit_outbox_guild_status_failure` on `(guild_id, status, last_failure_category)` for the failed-notification category breakdown. It complements the guild/status/age indexes without changing diagnostic limits, category normalization or alert thresholds.
+
+
+
+### Audit attempt completion-fence index
+
+Migration 0046 adds `ix_audit_attempt_outbox_number_finished` on `(outbox_id, attempt_number, finished_at)` for the worker's exact unfinished-attempt lookup during completion fencing. This does not change lease ownership rules or attempt outcomes; existing attempt history is preserved.

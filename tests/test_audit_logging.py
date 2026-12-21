@@ -2526,3 +2526,14 @@ def test_audit_outbox_guild_failure_index_covers_failure_category_breakdown():
         if item.name == "ix_audit_outbox_guild_status_failure"
     )
     assert list(index.columns.keys()) == ["guild_id", "status", "last_failure_category"]
+
+
+
+def test_audit_attempt_completion_fence_index_covers_exact_attempt_lookup():
+    from calypsa.models import AuditNotificationAttempt
+
+    index = next(
+        item for item in AuditNotificationAttempt.__table__.indexes
+        if item.name == "ix_audit_attempt_outbox_number_finished"
+    )
+    assert list(index.columns.keys()) == ["outbox_id", "attempt_number", "finished_at"]
