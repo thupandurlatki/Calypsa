@@ -7,14 +7,14 @@ Calypsa RBAC is guild-scoped application authorization. It does not replace Disc
 ## Built-in roles
 
 - **Admin**: broad Calypsa management permissions, including RBAC management.
-- **Moderator**: common moderation and channel-maintenance permissions.
+- **Moderator**: common moderation and channel-maintenance permissions, including the configured timed mute-role workflow.
 - **Trusted**: limited community utility permissions.
 
 Built-in roles are created through `RBACService.ensure_builtin_roles`. Existing built-in roles are not silently overwritten when this method runs again. Administrators can customize grants in the database.
 
 ## Permission keys
 
-Use stable dotted keys such as `moderation.warn`, `moderation.timeout`, `moderation.ban`, `channels.lock`, `security.antiraid.manage`, and `rbac.manage`. A trailing `.*` grants a namespace; `*` grants all Calypsa permissions.
+Use stable dotted keys such as `moderation.warn`, `moderation.timeout`, `moderation.mute_role.manage`, `moderation.ban`, `channels.lock`, `security.antiraid.manage`, and `rbac.manage`. A trailing `.*` grants a namespace; `*` grants all Calypsa permissions.
 
 ## Evaluation order
 

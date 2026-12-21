@@ -1873,6 +1873,7 @@ async def test_dashboard_moderation_cases_filters_paginates_and_scopes_guilds():
             SimpleNamespace(id=2, guild_id=777, case_number=12, target_user_id=123456789, moderator_user_id=987654321, action="ban", reason="matching oldest", status="completed", duration_seconds=60, created_at=created, expires_at=None, updated_at=created),
             SimpleNamespace(id=1, guild_id=777, case_number=11, target_user_id=222222222, moderator_user_id=987654321, action="warn", reason="different filters", status="failed", duration_seconds=None, created_at=created, expires_at=None, updated_at=created),
             SimpleNamespace(id=5, guild_id=778, case_number=1, target_user_id=123456789, moderator_user_id=987654321, action="ban", reason="must remain private to other guild", status="completed", duration_seconds=None, created_at=created, expires_at=None, updated_at=created),
+            SimpleNamespace(id=6, guild_id=777, case_number=15, target_user_id=123456789, moderator_user_id=987654321, action="mute", reason="role mute partial retry", status="partial", duration_seconds=3600, created_at=created, expires_at=created, updated_at=created),
         ]
         databases.append(db)
         return db
@@ -1894,6 +1895,7 @@ async def test_dashboard_moderation_cases_filters_paginates_and_scopes_guilds():
             invalid_target = await client.get("/api/v1/guilds/777/moderation/cases?target_id=not-a-snowflake")
             out_of_range = await client.get("/api/v1/guilds/777/moderation/cases?target_id=9223372036854775808")
             other_guild = await client.get("/api/v1/guilds/778/moderation/cases")
+            partial_case = await client.get("/api/v1/guilds/777/moderation/cases?action=mute&status=partial")
 
     assert first.status_code == 200
     assert [item["id"] for item in first.json()["cases"]] == [4]
@@ -1904,6 +1906,8 @@ async def test_dashboard_moderation_cases_filters_paginates_and_scopes_guilds():
     assert second.json()["next_cursor"] == 3
     assert invalid_target.status_code == 422
     assert out_of_range.status_code == 422
+    assert partial_case.status_code == 200
+    assert [(item["action"], item["status"]) for item in partial_case.json()["cases"]] == [("mute", "partial")]
     assert other_guild.status_code == 200
     assert [item["reason"] for item in other_guild.json()["cases"]] == ["must remain private to other guild"]
     assert all("must remain private to other guild" not in response.text for response in (first, second))

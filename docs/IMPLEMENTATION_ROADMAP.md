@@ -2106,4 +2106,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Fetch uncached members from Discord before attempting to remove an expired role.
 - [x] Retire an expiry record only when the member has departed or the role is no longer present; retain records after transient Discord API failures.
 - [x] Add regression tests for cached and uncached member resolution.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment; all seven CI jobs passed and the existing Railway worker reports SUCCESS.
