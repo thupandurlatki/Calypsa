@@ -858,3 +858,6 @@ Dashboard audit actor and target filters each have a guild-scoped composite inde
 
 
 Dashboard audit actor-only and target-only filters are separately regression-tested across `before_id` pages, ensuring either filter independently preserves guild scope and descending-ID pagination.
+
+
+Audit dashboard actor and target filters validate Discord snowflake boundaries consistently for both JSON history and CSV export. Regression tests cover non-numeric values, zero, values above the signed 64-bit snowflake ceiling, and values exceeding the accepted decimal length; invalid filters return HTTP 422 before audit data is queried.
