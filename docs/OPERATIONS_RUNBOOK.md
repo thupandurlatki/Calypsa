@@ -384,3 +384,9 @@ Migration 0043 adds `ix_audit_outbox_guild_status_created` on `(guild_id, status
 ### Guild-scoped processing-age diagnostics index
 
 Migration 0044 adds `ix_audit_outbox_guild_status_claimed` on `(guild_id, status, claimed_at)` for the minimum claimed-at lookup used by stalled-processing diagnostics. It is separate from the pending-age index and does not change alert thresholds or lease recovery behavior.
+
+
+
+### Guild-scoped audit failure-category diagnostics index
+
+Migration 0045 adds `ix_audit_outbox_guild_status_failure` on `(guild_id, status, last_failure_category)` for the failed-notification category breakdown. It complements the guild/status/age indexes without changing diagnostic limits, category normalization or alert thresholds.

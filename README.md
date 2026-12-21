@@ -807,3 +807,6 @@ Guild-scoped audit notification status summaries and pending-backlog age checks 
 
 
 The per-guild oldest-processing-age diagnostic uses `(guild_id, status, claimed_at)`, keeping stalled-delivery age lookups aligned with the guild/status filter and minimum claim timestamp.
+
+
+Guild-scoped audit notification failure-category breakdowns use `(guild_id, status, last_failure_category)`, matching the failed-row filter and category grouping used by reliability diagnostics.

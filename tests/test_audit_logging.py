@@ -2515,3 +2515,14 @@ def test_audit_outbox_guild_status_claimed_index_covers_processing_age():
         if item.name == "ix_audit_outbox_guild_status_claimed"
     )
     assert list(index.columns.keys()) == ["guild_id", "status", "claimed_at"]
+
+
+
+def test_audit_outbox_guild_failure_index_covers_failure_category_breakdown():
+    from calypsa.models import AuditNotificationOutbox
+
+    index = next(
+        item for item in AuditNotificationOutbox.__table__.indexes
+        if item.name == "ix_audit_outbox_guild_status_failure"
+    )
+    assert list(index.columns.keys()) == ["guild_id", "status", "last_failure_category"]
