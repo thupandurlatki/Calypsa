@@ -780,3 +780,6 @@ Durable audit outbox completion is now fenced by the exact attempt number and pr
 
 
 Expired audit outbox leases are now explicitly flushed before the worker selects a pending row, so lease recovery works with Calypsa’s shared SQLAlchemy session factory (`autoflush=False`) as well as normal sessions.
+
+
+The due-giveaway announcement query now has a composite index covering announcement status, expiry timestamp and ID tie-breaker, matching its keyset pagination order for large backlogs.

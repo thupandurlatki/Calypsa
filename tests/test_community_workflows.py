@@ -137,3 +137,14 @@ async def test_ticket_close_persists_transcript_larger_than_former_service_cap()
             assert len(stored.transcript) > 400000
     finally:
         await engine.dispose()
+
+
+
+def test_giveaway_due_index_covers_keyset_ordering():
+    from calypsa.models import CommunityGiveaway
+
+    index = next(
+        item for item in CommunityGiveaway.__table__.indexes
+        if item.name == "ix_community_giveaways_announcement_due"
+    )
+    assert list(index.columns.keys()) == ["announcement_sent_at", "ends_at", "id"]

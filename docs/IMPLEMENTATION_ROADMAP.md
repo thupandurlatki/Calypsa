@@ -2414,4 +2414,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the exact attempt-number fence so a stale worker cannot finalize a newer reclaimed attempt.
 - [x] Keep compatibility with the shared SQLAlchemy session factory configured with autoflush disabled.
 - [x] Add a dedicated regression test that expires a real lease, calls `_claim`, and verifies the next attempt is reclaimed.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1253 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `6e1af2f`.
+
+
+## Phase 15 — Production Readiness (Part 254): Index due giveaway keyset pagination
+
+- [x] Extend the due-announcement composite index with the giveaway primary key used as the stable pagination tie-breaker.
+- [x] Align the index order with the query filter and `(ends_at, id)` keyset ordering.
+- [x] Add migration 0036 with a reversible index replacement that preserves existing giveaway rows.
+- [x] Add model metadata regression coverage for the exact composite index columns.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

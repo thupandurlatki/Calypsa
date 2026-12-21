@@ -447,7 +447,7 @@ class MemberAFK(Base):
 class CommunityGiveaway(Base):
     """Persistent giveaway state; entrants are stored by Discord user ID."""
     __tablename__ = "community_giveaways"
-    __table_args__ = (Index("ix_community_giveaways_announcement_due", "announcement_sent_at", "ends_at"),)
+    __table_args__ = (Index("ix_community_giveaways_announcement_due", "announcement_sent_at", "ends_at", "id"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)

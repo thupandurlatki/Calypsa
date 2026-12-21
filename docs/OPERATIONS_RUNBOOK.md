@@ -336,3 +336,6 @@ Audit outbox finalization must match the row's current processing attempt number
 
 
 Calypsa uses `autoflush=False` for database sessions. The audit outbox worker explicitly flushes stale lease recovery before claiming a pending row; if a lease remains stuck, inspect `claimed_at`, row status and attempt history before changing data manually.
+
+
+Migration 0036 extends `ix_community_giveaways_announcement_due` to `(announcement_sent_at, ends_at, id)` so the existing due-announcement keyset query can filter and order using the same composite index. The migration changes only the index and preserves giveaway records.
