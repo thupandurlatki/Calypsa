@@ -275,6 +275,7 @@ def create_app(
 
         if is_cookie_authenticated_mutation:
             origins = request.headers.getlist("origin")
+            hosts = request.headers.getlist("host")
             origin = origins[0] if len(origins) == 1 else None
             fetch_site = request.headers.get("sec-fetch-site", "").strip().casefold()
             # The API may sit behind a private reverse proxy that terminates
@@ -308,7 +309,7 @@ def create_app(
                 expected = None
                 request_host_mismatch = True
 
-            origin_mismatch = len(origins) > 1 or expected is None or request_host_mismatch
+            origin_mismatch = len(origins) > 1 or len(hosts) != 1 or expected is None or request_host_mismatch
             if origin is not None:
                 try:
                     parsed_origin = urlsplit(origin)

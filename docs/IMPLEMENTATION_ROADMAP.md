@@ -3221,3 +3221,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a regression test proving duplicate X-Real-IP headers cannot select an attacker-controlled rate-limit identity.
 - [x] Preserve the disabled-by-default trust setting, existing single-header behavior and private-only worker configuration.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+
+
+## Phase 15 — Production Readiness (Part 345): Reject duplicate Host headers on dashboard mutations
+
+- [x] Require exactly one Host authority before accepting cookie-authenticated dashboard mutations or logout.
+- [x] Reject duplicate Host headers even when one value matches the configured public origin.
+- [x] Preserve exact Origin, effective-port, proxy-origin and Fetch Metadata checks.
+- [x] Add regression coverage for duplicate Host headers alongside malformed Host and duplicate Origin cases.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
