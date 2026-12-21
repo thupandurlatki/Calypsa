@@ -263,6 +263,66 @@ def create_app(
             path == prefix or path.startswith(f"{prefix}/")
             for prefix in ("/api/v1", "/auth")
         )
+        is_mutation = request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}
+        is_cookie_authenticated_mutation = (
+            is_mutation
+            and (
+                path == "/auth/logout"
+                or path == "/api/v1"
+                or path.startswith("/api/v1/")
+            )
+        )
+
+        if is_cookie_authenticated_mutation:
+            origin = request.headers.get("origin")
+            fetch_site = request.headers.get("sec-fetch-site", "").strip().casefold()
+            scheme = request.url.scheme.casefold()
+            host = request.url.hostname.casefold() if request.url.hostname else ""
+            port = request.url.port
+            if port == (443 if scheme == "https" else 80):
+                port = None
+            expected = (scheme, host, port)
+
+            origin_mismatch = False
+            if origin is not None:
+                try:
+                    parsed_origin = urlsplit(origin)
+                    if (
+                        parsed_origin.scheme.casefold() not in {"http", "https"}
+                        or not parsed_origin.hostname
+                        or parsed_origin.username is not None
+                        or parsed_origin.password is not None
+                        or parsed_origin.path not in {"", "/"}
+                        or parsed_origin.query
+                        or parsed_origin.fragment
+                    ):
+                        origin_mismatch = True
+                    else:
+                        origin_scheme = parsed_origin.scheme.casefold()
+                        origin_port = parsed_origin.port
+                        if origin_port == (443 if origin_scheme == "https" else 80):
+                            origin_port = None
+                        supplied = (origin_scheme, parsed_origin.hostname.casefold(), origin_port)
+                        origin_mismatch = supplied != expected
+                except ValueError:
+                    origin_mismatch = True
+
+            # Same-site sibling subdomains are not trusted as same-origin.
+            fetch_metadata_mismatch = fetch_site == "cross-site" or (
+                fetch_site == "same-site" and origin is None
+            )
+            if origin_mismatch or fetch_metadata_mismatch:
+                response = JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-origin request blocked."},
+                )
+                response.headers["Cache-Control"] = "no-store"
+                response.headers["Pragma"] = "no-cache"
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["X-Frame-Options"] = "DENY"
+                return response
+
         try:
             response = await call_next(request)
         except Exception:

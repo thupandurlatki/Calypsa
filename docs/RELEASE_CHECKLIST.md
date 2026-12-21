@@ -64,3 +64,6 @@ Use this checklist for every production release. CI success and production appro
 - The current Railway topology has the existing Discord worker and PostgreSQL. Dashboard API/frontend provisioning remains a separate, cost-bearing decision requiring OAuth credentials and a public frontend domain.
 - Production migrations run through the existing Railway worker's single `alembic upgrade head` pre-deploy command. The dashboard API does not run migrations; do not launch a parallel manual runner.
 - CI migration tests use an ephemeral PostgreSQL database and do not modify production data.
+
+
+- [ ] Verify dashboard mutation CSRF protections: same-origin write succeeds; cross-origin Origin, cross-site Fetch Metadata and sibling-subdomain requests are rejected with HTTP 403 and private security headers.

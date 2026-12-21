@@ -3153,3 +3153,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Update README and dashboard API documentation.
 
 - [x] Final verification: GitHub Actions run #1552 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 483bd8019045e5e9bc302e93e1cf8d6c06178477. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
+
+
+## Phase 15 — Production Readiness (Part 338): Reject cross-origin dashboard mutations
+
+- [x] Validate the exact Origin on unsafe API methods and logout, including scheme, host and effective port.
+- [x] Reject browser requests marked cross-site and reject same-site requests without an exact Origin so sibling subdomains are not trusted implicitly.
+- [x] Preserve same-origin dashboard writes and non-browser clients that omit browser security metadata.
+- [x] Return a generic HTTP 403 with the complete private no-store/security-header policy.
+- [x] Add regression coverage for same-origin, cross-origin, sibling-subdomain, Fetch Metadata and logout paths.
+- [x] Update README, Dashboard API documentation, Operations Runbook and release checklist.

@@ -79,3 +79,8 @@ The nested audit redaction filter also masks signatures, CSRF values, OTP/MFA co
 
 
 The frontend sign-in view maps oauth_denied, invalid_state, expired_state, session_store_unavailable and oauth_failed to safe accessible messages; unknown query values are ignored and provider-supplied error descriptions are never displayed.
+
+
+## Browser mutation protection
+
+Unsafe browser mutations (POST, PUT, PATCH, DELETE) under /api/v1 and POST /auth/logout validate the request Origin against the API's exact scheme, host and effective port. Requests explicitly marked Sec-Fetch-Site: cross-site are rejected; same-site without a matching Origin is also rejected so sibling subdomains are not implicitly trusted. Rejections return a generic HTTP 403 and retain the private no-store/security headers. Requests from non-browser clients that omit both headers remain supported. Keep the dashboard frontend and API same-origin through the documented reverse proxy; do not add permissive CORS rules for credentialed dashboard mutations.

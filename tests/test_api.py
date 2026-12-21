@@ -2780,3 +2780,56 @@ async def test_dashboard_oauth_rejects_tampered_pkce_verifier_cookie_as_invalid_
     assert any("calypsa_oauth_verifier" in value and "max-age=0" in value.lower()
                for value in callback.headers.get_list("set-cookie"))
     assert token_requests == []
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_mutations_reject_cross_origin_and_cross_site_requests():
+    app = create_app()
+
+    @app.post("/api/v1/test/csrf", status_code=204)
+    async def csrf_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://dashboard.example.com",
+    ) as client:
+        same_origin = await client.post(
+            "/api/v1/test/csrf",
+            headers={"Origin": "https://dashboard.example.com", "Sec-Fetch-Site": "same-origin"},
+        )
+        sibling_origin = await client.post(
+            "/api/v1/test/csrf",
+            headers={"Origin": "https://evil.dashboard.example.com", "Sec-Fetch-Site": "same-site"},
+        )
+        cross_site_without_origin = await client.post(
+            "/api/v1/test/csrf",
+            headers={"Sec-Fetch-Site": "cross-site"},
+        )
+        non_browser_client = await client.post("/api/v1/test/csrf")
+
+    assert same_origin.status_code == 204
+    assert sibling_origin.status_code == 403
+    assert sibling_origin.json() == {"detail": "Cross-origin request blocked."}
+    assert sibling_origin.headers["cache-control"] == "no-store"
+    assert sibling_origin.headers["x-frame-options"] == "DENY"
+    assert cross_site_without_origin.status_code == 403
+    assert non_browser_client.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_dashboard_logout_rejects_cross_origin_request_before_revocation():
+    app = create_app()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://dashboard.example.com",
+    ) as client:
+        response = await client.post(
+            "/auth/logout",
+            headers={"Origin": "https://attacker.example"},
+        )
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Cross-origin request blocked."}
+    assert response.headers["cache-control"] == "no-store"

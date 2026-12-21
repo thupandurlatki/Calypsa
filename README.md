@@ -994,3 +994,6 @@ The nested audit redaction filter also masks signatures, CSRF values, OTP/MFA co
 
 
 The dashboard sign-in screen maps known OAuth callback errors to accessible, generic messages; provider-supplied error descriptions are never reflected into the UI.
+
+
+Dashboard browser mutations are protected by exact Origin validation and Fetch Metadata checks on API write methods and logout. Cross-origin and cross-site browser requests are rejected with HTTP 403, including requests originating from sibling subdomains; the dashboard frontend should continue to proxy the API same-origin.
