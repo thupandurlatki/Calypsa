@@ -716,3 +716,8 @@ Successful ticket creation now emits a durable ticket_opened event with actor, o
 ### Phase 15 — Production readiness (Part 237): Audit ticket configuration changes
 
 Authorized ticket setup changes now emit a durable ticket_settings_configured event with the actor and configured category, staff-role and transcript-channel identifiers. The existing audit outbox handles optional delivery to configured audit channels.
+
+
+### Phase 15 — Production readiness (Part 238): Preserve tickets when transcript archival fails
+
+Ticket closure now archives the transcript before marking the ticket closed. If the archive channel is missing or Discord rejects history access/message delivery, the ticket remains open and the channel is preserved for retry. A stable ticket marker prevents duplicate archive messages across a retry after a successful send.

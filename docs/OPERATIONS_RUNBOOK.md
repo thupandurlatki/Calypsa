@@ -272,3 +272,8 @@ Successful ticket creation is recorded as ticket_opened with actor/opener, chann
 ### Ticket configuration audit trail
 
 Successful ticket setup changes are recorded as ticket_settings_configured with the administrator and category, staff-role and transcript-destination IDs. Review this event when investigating ticket visibility or archive-routing issues.
+
+
+### Ticket transcript archival failures
+
+Ticket closure is committed only after the transcript archive succeeds. If the configured destination is missing or Discord denies history/send access, the ticket stays open and the channel is not deleted. Restore the archive channel permissions and retry the normal ticket-close command. The worker checks for the stable ticket marker before sending again, avoiding duplicate transcripts after an interrupted database commit.

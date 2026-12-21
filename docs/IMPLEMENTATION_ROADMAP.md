@@ -2264,4 +2264,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Record the acting administrator and category, staff-role and transcript-destination IDs as structured resource metadata.
 - [x] Route the event through the existing audit outbox/notification dispatcher without duplicating audit persistence code.
 - [x] Preserve community.manage authorization, existing command usage and configured ticket behavior.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1230 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `821ee2c`.
+
+
+## Phase 15 — Production readiness (Part 238): Preserve tickets when transcript archival fails
+
+- [x] Archive the transcript before committing ticket closure; a missing destination or Discord permission/API failure leaves the ticket open for retry.
+- [x] Hold the open-ticket row lock through archive delivery and final closure to serialize concurrent close attempts.
+- [x] Add a stable ticket marker and inspect recent archive history before sending, preventing duplicate transcripts when delivery succeeded but the database commit did not.
+- [x] Emit ticket_closed audit only after archive and closure both succeed; retain the full transcript in PostgreSQL.
+- [x] Add a regression test proving archive failure does not close or delete the ticket channel.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

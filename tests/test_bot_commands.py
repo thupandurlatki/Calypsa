@@ -726,3 +726,86 @@ async def test_ticket_setup_emits_audit_event_for_configuration(monkeypatch):
         "category_id": 66, "staff_role_id": 77, "transcript_channel_id": 88,
     }
     ctx.reply.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_ticket_archive_failure_keeps_ticket_open_and_channel_intact(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import discord
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+        roles = []
+
+    class ArchiveChannel:
+        async def history(self, *, limit):
+            if False:
+                yield None
+        async def send(self, content):
+            raise discord.Forbidden(
+                SimpleNamespace(status=403, reason="Forbidden"), "archive unavailable"
+            )
+
+    class Author:
+        id = 55
+        def __str__(self):
+            return "Requester"
+
+    class TicketChannel:
+        id = 88
+        async def history(self, *, limit, oldest_first):
+            yield SimpleNamespace(
+                created_at=datetime.now(UTC), author=Author(),
+                content="Please help",
+            )
+        delete = AsyncMock()
+
+    ticket = SimpleNamespace(
+        id=99, opener_id=55, channel_id=88, status="open",
+    )
+    calls = {"close": 0}
+
+    class Service:
+        def __init__(self, session):
+            pass
+        async def ticket(self, channel_id):
+            return ticket
+        async def ticket_settings(self, guild_id):
+            return SimpleNamespace(staff_role_id=None, transcript_channel_id=77)
+        async def close_ticket(self, item, actor_id, transcript):
+            calls["close"] += 1
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    archive = ArchiveChannel()
+    guild = SimpleNamespace(
+        id=1, owner_id=999,
+        get_role=lambda role_id: None,
+        get_channel=lambda channel_id: archive,
+    )
+    ctx_channel = TicketChannel()
+    actor = Member()
+    ctx = SimpleNamespace(
+        guild=guild, author=actor, channel=ctx_channel, reply=AsyncMock(),
+    )
+    bot = SimpleNamespace(database=Database(), _audit_event=AsyncMock())
+    cog = PrefixCommands(bot)
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+    monkeypatch.setattr("calypsa.prefix_commands.discord.TextChannel", ArchiveChannel)
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+
+    await cog.ticket_close_prefix.callback(cog, ctx)
+
+    assert calls["close"] == 0
+    ctx_channel.delete.assert_not_awaited()
+    bot._audit_event.assert_not_awaited()
+    assert "remains open" in ctx.reply.await_args.args[0]

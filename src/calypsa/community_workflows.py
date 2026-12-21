@@ -141,7 +141,9 @@ class CommunityWorkflowService:
 
     async def ticket(self, channel_id: int) -> CommunityTicket | None:
         return await self.session.scalar(select(CommunityTicket).where(
-            CommunityTicket.channel_id == channel_id, CommunityTicket.status == "open"))
+            CommunityTicket.channel_id == channel_id,
+            CommunityTicket.status == "open",
+        ).with_for_update())
 
     async def close_ticket(self, item: CommunityTicket, actor_id: int, transcript: str) -> bool:
         current = await self.session.scalar(select(CommunityTicket).where(

@@ -2123,13 +2123,42 @@ class PrefixCommands(commands.Cog):
         messages = [message async for message in ctx.channel.history(limit=200, oldest_first=True)]
         transcript = "\n".join(
             f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): {discord.utils.escape_mentions(message.content)[:1500]}"
-            for message in messages)
-        async with database.session() as session:
-            item = await CommunityWorkflowService(session).ticket(ctx.channel.id)
-            if item is None:
-                await ctx.reply("This ticket has already been closed.", mention_author=False)
-                return
-            closed = await CommunityWorkflowService(session).close_ticket(item, actor.id, transcript)
+            for message in messages
+        )
+        try:
+            async with database.session() as session:
+                service = CommunityWorkflowService(session)
+                item = await service.ticket(ctx.channel.id)
+                if item is None:
+                    await ctx.reply("This ticket has already been closed.", mention_author=False)
+                    return
+                if settings and settings.transcript_channel_id:
+                    destination = guild.get_channel(settings.transcript_channel_id)
+                    if not isinstance(destination, discord.TextChannel):
+                        await ctx.reply(
+                            "The transcript archive channel is unavailable; this ticket remains open.",
+                            mention_author=False,
+                        )
+                        return
+                    marker = f"[Calypsa ticket transcript #{item.id}]"
+                    already_archived = False
+                    async for archived in destination.history(limit=100):
+                        if marker in archived.content:
+                            already_archived = True
+                            break
+                    if not already_archived:
+                        safe_excerpt = (transcript[:1800] or "No messages recorded.")
+                        await destination.send(
+                            f"{marker}\n**Ticket transcript · #{item.id}**\n{safe_excerpt}"
+                        )
+                closed = await service.close_ticket(item, actor.id, transcript)
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Ticket transcript archival failed for channel %s.", ctx.channel.id)
+            await ctx.reply(
+                "The transcript could not be archived, so the ticket remains open. Fix archive permissions and retry.",
+                mention_author=False,
+            )
+            return
         if not closed:
             await ctx.reply("This ticket has already been closed.", mention_author=False)
             return
@@ -2141,11 +2170,6 @@ class PrefixCommands(commands.Cog):
                 resource_id=item.id,
                 details={"ticket_id": item.id, "transcript_characters": len(transcript)},
             )
-        if settings and settings.transcript_channel_id:
-            destination = guild.get_channel(settings.transcript_channel_id)
-            if isinstance(destination, discord.TextChannel):
-                safe_excerpt = (transcript[:1800] or "No messages recorded.").replace("```", "''")
-                await destination.send(f"**Ticket transcript · #{item.id}**\n```text\n{safe_excerpt}\n```")
         await ctx.reply("Ticket closed. This channel will be removed in 10 seconds.", mention_author=False)
         await ctx.channel.delete(delay=10)
 
