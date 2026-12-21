@@ -1901,6 +1901,65 @@ async def test_dashboard_private_query_string_size_is_bounded():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_nonempty_bodies_require_utf8_json_content_type():
+    app = create_app()
+
+    @app.post("/api/v1/test/json-content-type", status_code=204)
+    async def json_content_type_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        valid_json = await client.post(
+            "/api/v1/test/json-content-type",
+            content=b"{}",
+            headers={"Content-Type": "application/json"},
+        )
+        valid_charset = await client.post(
+            "/api/v1/test/json-content-type",
+            content=b"{}",
+            headers={"Content-Type": "application/json; charset=UTF-8"},
+        )
+        valid_vendor_json = await client.post(
+            "/api/v1/test/json-content-type",
+            content=b"{}",
+            headers={"Content-Type": "application/vnd.calypsa+json"},
+        )
+        missing_type = await client.post("/api/v1/test/json-content-type", content=b"{}")
+        text_plain = await client.post(
+            "/api/v1/test/json-content-type",
+            content=b"{}",
+            headers={"Content-Type": "text/plain"},
+        )
+        invalid_charset = await client.post(
+            "/api/v1/test/json-content-type",
+            content=b"{}",
+            headers={"Content-Type": "application/json; charset=utf-16"},
+        )
+        duplicate_charset = await client.post(
+            "/api/v1/test/json-content-type",
+            content=b"{}",
+            headers={"Content-Type": "application/json; charset=utf-8; charset=utf-8"},
+        )
+        empty_no_type = await client.post("/api/v1/test/json-content-type")
+
+    assert valid_json.status_code == 204
+    assert valid_charset.status_code == 204
+    assert valid_vendor_json.status_code == 204
+    for response in (missing_type, text_plain):
+        assert response.status_code == 415
+        assert response.json() == {"detail": "Request body must use a JSON content type."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert invalid_charset.status_code == 415
+    assert invalid_charset.json() == {"detail": "Request body must use UTF-8 JSON."}
+    assert duplicate_charset.status_code == 400
+    assert duplicate_charset.json() == {"detail": "Invalid request content metadata."}
+    assert empty_no_type.status_code == 204
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_content_metadata_rejects_duplicate_and_unsupported_values():
     app = create_app()
 
@@ -1954,12 +2013,12 @@ async def test_dashboard_private_request_body_rejects_ambiguous_transfer_framing
         content_length_and_transfer_encoding = await client.post(
             "/api/v1/test/body-framing",
             content=b"abc",
-            headers=[("Content-Length", "3"), ("Transfer-Encoding", "chunked")],
+            headers=[("Content-Length", "3"), ("Transfer-Encoding", "chunked"), ("Content-Type", "application/json")],
         )
         duplicate_transfer_encoding = await client.post(
             "/api/v1/test/body-framing",
             content=b"abc",
-            headers=[("Transfer-Encoding", "chunked"), ("Transfer-Encoding", "chunked")],
+            headers=[("Transfer-Encoding", "chunked"), ("Transfer-Encoding", "chunked"), ("Content-Type", "application/json")],
         )
 
     for response in (content_length_and_transfer_encoding, duplicate_transfer_encoding):
@@ -1990,12 +2049,15 @@ async def test_dashboard_private_request_body_limit_enforces_streamed_and_declar
     ) as client:
         at_limit = await client.post(
             "/api/v1/test/body-size", content=b"x" * MAX_DASHBOARD_REQUEST_BODY_BYTES,
+            headers={"Content-Type": "application/json"},
         )
         oversized_api = await client.post(
             "/api/v1/test/body-size", content=b"x" * (MAX_DASHBOARD_REQUEST_BODY_BYTES + 1),
+            headers={"Content-Type": "application/json"},
         )
         oversized_auth = await client.post(
             "/auth/test/body-size", content=b"x" * (MAX_DASHBOARD_REQUEST_BODY_BYTES + 1),
+            headers={"Content-Type": "application/json"},
         )
 
         async def oversized_chunked_body():
@@ -2004,14 +2066,15 @@ async def test_dashboard_private_request_body_limit_enforces_streamed_and_declar
 
         oversized_chunked = await client.post(
             "/api/v1/test/body-size", content=oversized_chunked_body(),
+            headers={"Content-Type": "application/json"},
         )
         declared_length_mismatch = await client.post(
-            "/api/v1/test/body-size", content=b"abc", headers={"Content-Length": "2"},
+            "/api/v1/test/body-size", content=b"abc", headers={"Content-Length": "2", "Content-Type": "application/json"},
         )
         duplicate_content_length = await client.post(
             "/api/v1/test/body-size",
             content=b"abc",
-            headers=[("Content-Length", "3"), ("Content-Length", "3")],
+            headers=[("Content-Length", "3"), ("Content-Length", "3"), ("Content-Type", "application/json")],
         )
 
     assert at_limit.status_code == 200

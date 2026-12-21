@@ -284,6 +284,44 @@ class DashboardRequestLimitsMiddleware:
             await reject(400, "Invalid request body length.")
             return
 
+        if body:
+            if not content_types:
+                await reject(415, "Request body must use a JSON content type.")
+                return
+            try:
+                raw_content_type = content_types[0].decode("ascii")
+            except UnicodeDecodeError:
+                await reject(400, "Invalid request content metadata.")
+                return
+            content_type_parts = raw_content_type.split(";")
+            media_type = content_type_parts[0].strip().casefold()
+            is_json_media_type = (
+                media_type == "application/json"
+                or (
+                    media_type.startswith("application/")
+                    and media_type.endswith("+json")
+                )
+            )
+            if not is_json_media_type:
+                await reject(415, "Request body must use a JSON content type.")
+                return
+            seen_content_type_parameters: set[str] = set()
+            for parameter in content_type_parts[1:]:
+                name, separator, value = parameter.partition("=")
+                parameter_name = name.strip().casefold()
+                parameter_value = value.strip().strip('"').casefold()
+                if (
+                    not separator
+                    or parameter_name != "charset"
+                    or parameter_name in seen_content_type_parameters
+                ):
+                    await reject(400, "Invalid request content metadata.")
+                    return
+                if parameter_value != "utf-8":
+                    await reject(415, "Request body must use UTF-8 JSON.")
+                    return
+                seen_content_type_parameters.add(parameter_name)
+
         body_sent = False
 
         async def replay_receive() -> dict[str, Any]:

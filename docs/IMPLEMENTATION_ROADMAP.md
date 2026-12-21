@@ -3432,3 +3432,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve header-count/aggregate-byte limits and Host uniqueness/syntax validation.
 - [x] Add ASGI-level regression coverage for invalid names, CRLF, NUL and DEL bytes.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1594 passed all 7 jobs; Railway deployment 70dc1893-f0ad-422e-934b-6115d893d04a succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 364): Require UTF-8 JSON request bodies
+
+- [x] Require a declared JSON media type for non-empty private-route request bodies.
+- [x] Accept application/json and application/*+json with absent or one UTF-8 charset parameter.
+- [x] Reject missing/non-JSON Content-Type and non-UTF-8 charset with HTTP 415.
+- [x] Reject malformed or repeated charset parameters with HTTP 400.
+- [x] Preserve bodyless OAuth/logout operations and all existing body/framing/content-encoding limits.
+- [x] Add regression coverage for accepted JSON variants, missing type, text/plain, invalid charset and bodyless requests.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

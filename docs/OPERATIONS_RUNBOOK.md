@@ -711,3 +711,5 @@ A request with multiple Host fields is invalid and now returns HTTP 400 across a
 Private dashboard requests with malformed Host values return HTTP 400 `Invalid Host header.`. Check reverse-proxy Host forwarding for malformed ports, userinfo, appended paths or whitespace. Duplicate Host fields return `Ambiguous Host header.`. Never pass raw client-controlled Host text into redirects or choose among multiple values.
 
 HTTP 400 `Invalid request header.` indicates malformed raw ASGI header syntax: empty/non-token field names or control bytes in values (other than HTAB). Check any private proxy or custom middleware that constructs headers; do not fold additional header lines into a value.
+
+Dashboard API clients sending request bodies must declare JSON (`application/json` or an `application/*+json` type) with UTF-8 encoding. HTTP 415 indicates missing/non-JSON Content-Type or unsupported charset; HTTP 400 `Invalid request content metadata.` indicates malformed/repeated charset parameters. Bodyless endpoints remain valid without Content-Type. Check frontend fetch wrappers and custom integrations before changing this contract.

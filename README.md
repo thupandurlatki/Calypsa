@@ -1031,3 +1031,5 @@ All private `/api/v1` and `/auth` requests now reject duplicate Host fields with
 Private dashboard routes validate the single Host field's syntax as well as its uniqueness. Invalid ports, userinfo, commas, path/query/fragment suffixes, control/whitespace, percent-encoding and backslashes are rejected with HTTP 400 before route dispatch.
 
 The private API ASGI boundary validates raw header syntax before route dispatch: field names must use HTTP token characters, and values cannot contain control bytes other than horizontal tab. Malformed fields return HTTP 400 with private no-store/security headers.
+
+Non-empty `/api/v1` and `/auth` request bodies must declare `application/json` or an `application/*+json` media type and may use only UTF-8 charset. Missing or non-JSON content types and non-UTF-8 JSON return HTTP 415; malformed or repeated charset parameters return HTTP 400. Bodyless operations remain allowed without a Content-Type header.
