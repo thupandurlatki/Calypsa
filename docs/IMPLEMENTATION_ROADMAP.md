@@ -2027,3 +2027,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Validate that the upstream is an HTTP(S) URL with a restricted character set; fail startup if missing or malformed.
 - [x] Ensure the generated configuration directory is writable by the unprivileged UID 101.
 - [ ] Verify live-container startup, rendered proxy/security directives, fail-closed behavior and complete CI.
+
+
+## Phase 15 — Production readiness (Part 211 follow-up 5): Upgrade audited Python dependencies
+
+- [x] Raise cryptography to 50.0.0, the first non-vulnerable release identified by the CI advisory database.
+- [x] Raise the development pytest floor to 9.0.3, the first non-vulnerable release identified by the CI advisory database.
+- [x] Keep all package ranges bounded to the next major version and rerun the full Python compatibility matrix.
+- [ ] Confirm pip-audit reports no known vulnerabilities and regression suites pass.
