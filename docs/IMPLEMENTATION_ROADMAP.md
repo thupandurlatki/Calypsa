@@ -2595,4 +2595,5 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Remove the standalone outbox-to-audit-entry index covered by `(audit_log_entry_id, status)`.
 - [x] Add reversible migration 0054 to drop/recreate only those redundant indexes.
 - [x] Add model metadata regression coverage for retained composite lookup paths and absence of redundant indexes.
+- [x] Remove the standalone `guild_id` index declaration specifically from `AuditLogEntry`; retain unrelated guild indexes on other models.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

@@ -148,7 +148,7 @@ class AuditLogEntry(Base):
         Index("ix_audit_log_entries_case_created", "moderation_case_id", "created_at", "id"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     actor_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     target_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

@@ -453,3 +453,6 @@ The legacy moderation-model metadata regression also asserts that the composite 
 ### Remove redundant audit foreign-key and guild indexes
 
 Migration 0054 drops the standalone `ix_audit_log_entries_guild_id` and `ix_audit_notification_outbox_audit_log_entry_id` indexes. The existing `(guild_id, created_at, id)`, `(guild_id, resource_type, resource_id, created_at, id)`, and `(audit_log_entry_id, status)` indexes all retain the corresponding leading-column lookup paths. The migration changes indexes only; downgrade recreates both standalone indexes.
+
+
+The `AuditLogEntry.guild_id` model declaration no longer requests an implicit standalone index; guild-only lookups remain covered by the leading `guild_id` column of both retained audit composites. This keeps ORM metadata aligned with migration 0054.
