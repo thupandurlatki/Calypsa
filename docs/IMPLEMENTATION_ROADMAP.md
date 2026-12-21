@@ -2754,4 +2754,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] URL-encode the offset sign and verify the API receives a valid offset-aware timestamp.
 - [x] Assert UTC and offset-equivalent exports include the same boundary event and exclude the later event.
 - [x] Update README and Operations Runbook with the timezone-equivalence contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1367 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `6cdad3f`.
+
+
+## Phase 15 — Production Readiness (Part 291): Verify invalid audit CSV date-range parity
+
+- [x] Add a reversed `from`/`to` request to the CSV export regression test.
+- [x] Assert both JSON listing and CSV export reject the range with HTTP 422.
+- [x] Preserve valid UTC and offset-aware inclusive date filtering.
+- [x] Update README and Operations Runbook with the invalid-range contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

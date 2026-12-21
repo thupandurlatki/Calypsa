@@ -891,3 +891,6 @@ CSV audit exports also honor inclusive UTC date boundaries. Regression coverage 
 
 
 Audit CSV export date filtering accepts equivalent timezone-offset timestamps: a local-offset ISO-8601 range representing the same instant as UTC returns the same boundary event. Offset signs are URL-encoded in query strings so the timestamp reaches the API unchanged.
+
+
+Invalid date ranges are rejected consistently by both the JSON audit history and CSV export endpoints with HTTP 422. The export path does not silently ignore a reversed `from`/`to` range.
