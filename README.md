@@ -769,3 +769,6 @@ A regression test now verifies that ticket closure stores a transcript larger th
 
 
 The giveaway expiry worker now falls back to Discord channel fetch when an expired giveaway channel is missing from both guild and bot caches, preventing cache misses from leaving durable announcements pending indefinitely.
+
+
+The giveaway expiry worker isolates transient channel-fetch failures to the affected giveaway record and continues processing later due records in the same page; the failed record remains pending for a later retry.

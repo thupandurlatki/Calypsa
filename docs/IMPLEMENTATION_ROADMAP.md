@@ -2386,4 +2386,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Fall back to Discord channel fetch when the channel is not cached, rather than leaving the durable giveaway pending indefinitely.
 - [x] Preserve the existing channel type validation, per-record failure isolation, pagination and single-worker topology.
 - [x] Add regression coverage for a due giveaway whose guild/channel is absent from cache but whose channel can be fetched.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1248 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `f279525`.
+
+
+## Phase 15 — Production Readiness (Part 251): Isolate transient giveaway channel-fetch failures
+
+- [x] Add regression coverage where Discord channel fetch fails for an early due giveaway but succeeds for the next record in the same page.
+- [x] Verify per-record exception isolation preserves keyset cursor advancement and does not starve later giveaway announcements.
+- [x] Preserve retry-on-next-cycle behavior for the failed giveaway and the single existing worker.
+- [x] Verify only the later successfully fetched giveaway is announced and marked complete during the test cycle.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

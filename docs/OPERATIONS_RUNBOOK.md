@@ -325,3 +325,6 @@ The ticket service stores the full captured transcript in the TEXT column withou
 
 
 If a giveaway channel is not present in the guild or bot cache, the existing worker attempts a direct Discord channel fetch before deciding the channel is unavailable. Persistent permission/not-found failures remain logged and the giveaway record stays pending for a later retry.
+
+
+A transient Discord channel-fetch failure is isolated to that giveaway record. The worker continues through the current due page; inspect logs by giveaway ID and allow the next cycle to retry the retained record. Do not create a second worker.
