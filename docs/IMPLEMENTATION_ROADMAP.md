@@ -2818,4 +2818,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the target-only index exists and is selected for target-only pagination.
 - [x] Keep planner settings local to the PostgreSQL integration transaction.
 - [x] Update README and Operations Runbook with all three query-plan paths.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1413 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `196686a`.
+
+
+## Phase 15 — Production Readiness (Part 298): Verify unfiltered and event-type audit index plans
+
+- [x] Verify the unfiltered guild-scoped keyset query selects `ix_audit_log_entries_guild_id_order`.
+- [x] Verify the event-type-filtered keyset query selects `ix_audit_log_entries_guild_event_type_id`.
+- [x] Preserve the existing combined actor-target, actor-only and target-only plan checks.
+- [x] Keep all planner settings transaction-local and all plan checks PostgreSQL-only.
+- [x] Update README and Operations Runbook with the complete filter-shape coverage.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
