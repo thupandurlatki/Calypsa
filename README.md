@@ -906,3 +906,6 @@ The audit CSV export column contract is explicitly regression-tested as `id,crea
 
 
 Audit CSV rows use CRLF line endings. Regression coverage verifies the export contains CRLF separators and no bare LF separators, preserving compatibility with spreadsheet and CSV-import tools.
+
+
+The PostgreSQL integration suite verifies the combined audit actor-target composite index exists after migrations and is selected by an EXPLAIN plan for the guild/actor/target/keyset query path.
