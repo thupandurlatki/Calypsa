@@ -2002,3 +2002,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a strict Python dependency audit covering the resolved runtime and development dependency graph.
 - [x] Keep this job independent of Railway deployment and production credentials.
 - [ ] Resolve any existing lint or dependency findings and verify the full CI matrix.
+
+
+## Phase 15 — Production readiness (Part 211 follow-up 2): Audit installed dependencies and exercise the real Nginx entrypoint
+
+- [x] Exclude the local editable Calypsa package itself from PyPI vulnerability lookup while auditing all installed third-party dependencies.
+- [x] Restrict Nginx template substitution to CALYPSA_API_UPSTREAM so built-in Nginx variables cannot be accidentally expanded.
+- [x] Run the frontend container normally, allowing its official entrypoint to render templates before inspecting the resulting config with docker exec.
+- [ ] Verify dependency audit, correctness lint, rendered proxy/security directives and all CI jobs.
