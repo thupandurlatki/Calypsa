@@ -88,7 +88,7 @@ async def test_lock_due_temporary_role_rechecks_expiry_under_row_lock():
 
 @pytest.mark.asyncio
 async def test_temporary_role_cleanup_does_not_delete_a_concurrent_extension():
-    from datetime import UTC, timedelta
+    from datetime import timedelta
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.models import AuditLogEntry, Base, TemporaryDiscordRole
@@ -103,18 +103,20 @@ async def test_temporary_role_cleanup_does_not_delete_a_concurrent_extension():
             original = await service.grant_temporary_role(
                 952, 5003, 8003, 9003, timedelta(minutes=5),
             )
+            record_id = original.id
             original_expiry = original.expires_at
-            extended = await service.grant_temporary_role(
+            await service.grant_temporary_role(
                 952, 5003, 8003, 9004, timedelta(minutes=30),
             )
-            assert extended.expires_at > original_expiry
         async with sessions() as session:
+            extended = await session.get(TemporaryDiscordRole, record_id)
+            assert extended is not None and extended.expires_at > original_expiry
             service = RoleLifecycleService(session)
             deleted = await service.delete_temporary_role_record(
-                original.id, expected_expires_at=original_expiry,
+                record_id, expected_expires_at=original_expiry,
             )
             assert deleted is False
-            stored = await session.get(TemporaryDiscordRole, original.id)
+            stored = await session.get(TemporaryDiscordRole, record_id)
             assert stored is not None and stored.expires_at == extended.expires_at
             audit = list((await session.scalars(select(AuditLogEntry).where(
                 AuditLogEntry.event_type == "temporary_role_expired",
