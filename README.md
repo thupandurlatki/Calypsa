@@ -1029,3 +1029,5 @@ Dashboard `/api/v1` and `/auth` request paths are capped at 2 KiB of raw path by
 All private `/api/v1` and `/auth` requests now reject duplicate Host fields with HTTP 400 before route dispatch, including safe/read-only methods; mutation-specific Origin and Fetch Metadata checks remain in place.
 
 Private dashboard routes validate the single Host field's syntax as well as its uniqueness. Invalid ports, userinfo, commas, path/query/fragment suffixes, control/whitespace, percent-encoding and backslashes are rejected with HTTP 400 before route dispatch.
+
+The private API ASGI boundary validates raw header syntax before route dispatch: field names must use HTTP token characters, and values cannot contain control bytes other than horizontal tab. Malformed fields return HTTP 400 with private no-store/security headers.

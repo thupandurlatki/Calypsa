@@ -1533,6 +1533,60 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "malformed_headers",
+    [
+        [(b"x bad", b"value")],
+        [(b"x-bad", b"value\r\nInjected: yes")],
+        [(b"", b"value")],
+        [(b"x-bad", b"value\x00")],
+        [(b"x-bad", b"value\x7f")],
+    ],
+)
+async def test_dashboard_private_request_headers_reject_invalid_field_syntax(malformed_headers):
+    from calypsa.api import DashboardRequestLimitsMiddleware
+
+    entered_app = False
+    messages = []
+
+    async def downstream(_scope, _receive, _send):
+        nonlocal entered_app
+        entered_app = True
+
+    delivered = False
+
+    async def receive():
+        nonlocal delivered
+        if delivered:
+            return {"type": "http.disconnect"}
+        delivered = True
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        messages.append(message)
+
+    middleware = DashboardRequestLimitsMiddleware(downstream)
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/v1/test/header-syntax",
+        "raw_path": b"/api/v1/test/header-syntax",
+        "query_string": b"",
+        "headers": [(b"host", b"dashboard.example.com"), *malformed_headers],
+    }
+    await middleware(scope, receive, send)
+
+    assert entered_app is False
+    response_start = next(message for message in messages if message["type"] == "http.response.start")
+    response_body = next(message for message in messages if message["type"] == "http.response.body")
+    assert response_start["status"] == 400
+    assert response_body["body"] == b'{"detail":"Invalid request header."}'
+    response_headers = dict(response_start["headers"])
+    assert response_headers[b"cache-control"] == b"no-store"
+    assert response_headers[b"x-content-type-options"] == b"nosniff"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_body_read_deadline_returns_408_without_entering_route():
     from calypsa.api import DashboardRequestLimitsMiddleware
 

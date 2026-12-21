@@ -128,3 +128,5 @@ The raw request path for `/api/v1` and `/auth` is limited to 2 KiB before route 
 Duplicate `Host` fields are rejected with HTTP 400 on all `/api/v1` and `/auth` methods before route dispatch. The rule also applies to GET requests; Origin and Fetch Metadata checks continue to protect cookie-authenticated mutations.
 
 A single Host field must be syntactically valid: no invalid/out-of-range/zero port, userinfo, comma-joined host values, path, query, fragment, control/whitespace, percent-encoding or backslash. Invalid values return HTTP 400 before route dispatch; duplicate Host fields retain the distinct ambiguous-host rejection.
+
+Before route dispatch, private dashboard requests must have non-empty HTTP token field names and header values without control bytes (horizontal tab remains allowed). Invalid raw header syntax returns HTTP 400 `Invalid request header.` with private no-store/security headers.

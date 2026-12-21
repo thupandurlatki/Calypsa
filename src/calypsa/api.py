@@ -122,6 +122,16 @@ class DashboardRequestLimitsMiddleware:
         if len(headers) > self.max_header_count:
             await reject(431, "Request headers are too large.")
             return
+        allowed_name_bytes = frozenset(
+            b"!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+        )
+        for name, value in headers:
+            if not name or any(byte not in allowed_name_bytes for byte in name):
+                await reject(400, "Invalid request header.")
+                return
+            if any((byte < 32 and byte != 9) or byte == 127 for byte in value):
+                await reject(400, "Invalid request header.")
+                return
         host_headers = [
             value for name, value in headers if name.lower() == b"host"
         ]

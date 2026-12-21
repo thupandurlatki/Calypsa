@@ -709,3 +709,5 @@ The dashboard API rejects private-route raw paths longer than 2 KiB with HTTP 41
 A request with multiple Host fields is invalid and now returns HTTP 400 across all private dashboard methods, not only mutations. For HTTP 400 `Ambiguous Host header.`, inspect reverse-proxy configuration for duplicate Host forwarding; do not resolve the ambiguity by picking a first or last value.
 
 Private dashboard requests with malformed Host values return HTTP 400 `Invalid Host header.`. Check reverse-proxy Host forwarding for malformed ports, userinfo, appended paths or whitespace. Duplicate Host fields return `Ambiguous Host header.`. Never pass raw client-controlled Host text into redirects or choose among multiple values.
+
+HTTP 400 `Invalid request header.` indicates malformed raw ASGI header syntax: empty/non-token field names or control bytes in values (other than HTAB). Check any private proxy or custom middleware that constructs headers; do not fold additional header lines into a value.

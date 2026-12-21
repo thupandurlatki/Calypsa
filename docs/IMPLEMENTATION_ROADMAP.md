@@ -3421,3 +3421,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the separate duplicate-Host rejection and mutation-specific origin checks.
 - [x] Add GET-route regression cases for malformed, zero and out-of-range Host ports.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1593 passed all 7 jobs; Railway deployment 739a0195-b736-4da7-bd76-d490755f223f succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 363): Validate raw HTTP header syntax
+
+- [x] Validate non-empty HTTP token field names at the private API boundary.
+- [x] Reject control bytes in header values while retaining permitted horizontal tabs.
+- [x] Return HTTP 400 with private no-store/security headers before route dispatch.
+- [x] Preserve header-count/aggregate-byte limits and Host uniqueness/syntax validation.
+- [x] Add ASGI-level regression coverage for invalid names, CRLF, NUL and DEL bytes.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
