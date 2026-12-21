@@ -2803,7 +2803,13 @@ async def test_dashboard_oauth_rejects_tampered_pkce_verifier_cookie_as_invalid_
         ) as client:
             login = await client.get("/auth/discord/login", follow_redirects=False)
             state = login.cookies["calypsa_oauth_state"]
-            client.cookies.set("calypsa_oauth_verifier", "tampered-verifier-cookie")
+            client.cookies.delete(
+                "calypsa_oauth_verifier", domain="dashboard.example.com", path="/",
+            )
+            client.cookies.set(
+                "calypsa_oauth_verifier", "tampered-verifier-cookie",
+                domain="dashboard.example.com", path="/",
+            )
             callback = await client.get(
                 "/auth/discord/callback",
                 params={"code": "one-time-code", "state": state},
