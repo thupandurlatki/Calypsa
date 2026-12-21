@@ -3212,6 +3212,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the explicit create_app override and existing syntactic IP validation / private-network trust boundary.
 - [x] Keep the existing worker configuration unchanged; do not enable edge-header trust on the private-only worker.
 - [x] CI follow-up: treat an explicitly empty environment value as disabled (same safe behavior as unset), retaining rejection of all other unknown values; regression coverage runs on Python 3.11–3.13.
+- [x] Final verification: GitHub Actions run #1566 passed all 7 jobs; Railway deployment c83feb80-59a5-4eaf-a4f9-03e86f59ac6b succeeded.
 
 
 ## Phase 15 — Production Readiness (Part 344): Reject ambiguous Railway edge-IP headers
@@ -3230,3 +3231,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve exact Origin, effective-port, proxy-origin and Fetch Metadata checks.
 - [x] Add regression coverage for duplicate Host headers alongside malformed Host and duplicate Origin cases.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1568 passed all 7 jobs; Railway deployment a4498b79-bbab-45d6-bdc5-2c5c3b9788f8 succeeded.
