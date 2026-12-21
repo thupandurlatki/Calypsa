@@ -572,7 +572,7 @@ def create_app(
         if expiry.tzinfo is None:
             expiry = expiry.replace(tzinfo=UTC)
         if expiry <= datetime.now(UTC) + timedelta(seconds=60):
-            try:
+            async def refresh_discord_credentials() -> tuple[str, str, int]:
                 async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
                     refreshed = await client.post(
                         DISCORD_TOKEN_URL,
@@ -597,17 +597,19 @@ def create_app(
                     or isinstance(expires_in, bool) or not isinstance(expires_in, int)
                 ):
                     raise ValueError("Discord returned invalid refreshed credentials.")
-                if not await store.update_tokens(
-                    session_id, access_token=new_access, refresh_token=new_refresh,
-                    expires_in=expires_in,
-                ):
-                    raise HTTPException(status_code=401, detail="Session is invalid or expired.")
-                data = await store.get(session_id)
+                return new_access, new_refresh, expires_in
+
+            try:
+                data = await store.refresh_tokens(
+                    session_id,
+                    expected_refresh_token=data.refresh_token,
+                    refresh=refresh_discord_credentials,
+                )
                 if data is None:
                     raise HTTPException(status_code=401, detail="Session is invalid or expired.")
             except HTTPException:
                 raise
-            except (httpx.HTTPError, ValueError, TypeError, SQLAlchemyError):
+            except (httpx.HTTPError, ValueError, TypeError, SQLAlchemyError, DashboardSessionError):
                 log.exception("Discord dashboard token refresh failed.")
                 raise HTTPException(status_code=502, detail="Discord authentication could not be refreshed.") from None
 
