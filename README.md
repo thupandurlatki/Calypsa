@@ -960,3 +960,6 @@ Authorization-denied audit CSV exports are checked for the complete five-header 
 
 
 Dashboard API validation failures (HTTP 422) are verified against the complete five-header private-response policy, including no-cache, no-referrer and frame denial.
+
+
+Dashboard private-route unexpected internal errors are converted to a generic HTTP 500 response and retain the complete no-store and defensive security-header policy. Regression coverage verifies that implementation details are not exposed in the response body.
