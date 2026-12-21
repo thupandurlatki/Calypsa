@@ -861,3 +861,6 @@ Dashboard audit actor-only and target-only filters are separately regression-tes
 
 
 Audit dashboard actor and target filters validate Discord snowflake boundaries consistently for both JSON history and CSV export. Regression tests cover non-numeric values, zero, values above the signed 64-bit snowflake ceiling, and values exceeding the accepted decimal length; invalid filters return HTTP 422 before audit data is queried.
+
+
+The dashboard audit history cursor (`before_id`) is constrained to the positive signed 64-bit range used by PostgreSQL BIGINT IDs. Values outside that range are rejected as HTTP 422 before reaching the database; page size remains bounded to 1–100.
