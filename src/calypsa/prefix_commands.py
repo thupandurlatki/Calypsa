@@ -2189,7 +2189,11 @@ class PrefixCommands(commands.Cog):
                     marker = f"[Calypsa ticket transcript #{item.id}]"
                     already_archived = False
                     async for archived in destination.history(limit=100):
-                        if marker in archived.content:
+                        if (
+                            self.bot.user is not None
+                            and archived.author.id == self.bot.user.id
+                            and marker in archived.content
+                        ):
                             already_archived = True
                             break
                     if not already_archived:

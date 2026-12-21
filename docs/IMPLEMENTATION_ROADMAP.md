@@ -2350,4 +2350,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Ignore user-authored messages that imitate the visible marker so participants cannot suppress legitimate winner notifications.
 - [x] Preserve stable marker retries, user-only allowed mentions, expected-winner fencing and the single existing community worker.
 - [x] Extend regression coverage with a spoofed user marker followed by the bot-authored delivery marker.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1243 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `a3cd093`.
+
+
+## Phase 15 — Production Readiness (Part 247): Prevent spoofed ticket transcript markers
+
+- [x] Treat a ticket transcript marker as delivered only when it appears in a message authored by the current Calypsa bot user.
+- [x] Ignore user-authored messages that imitate the ticket marker so staff or participants cannot suppress required transcript archival.
+- [x] Preserve archive-before-close ordering, full transcript attachments, retry behavior and the existing ticket row lock.
+- [x] Extend transcript archive regression coverage with a spoofed marker authored by a non-bot user.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

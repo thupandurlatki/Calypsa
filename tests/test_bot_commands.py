@@ -960,7 +960,9 @@ async def test_ticket_archive_sends_complete_transcript_as_file(monkeypatch):
         guild=guild, author=Member(), channel=channel, reply=AsyncMock(),
     )
     audit = AsyncMock()
-    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=audit))
+    cog = PrefixCommands(SimpleNamespace(
+        database=Database(), _audit_event=audit, user=SimpleNamespace(id=999),
+    ))
     monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
     monkeypatch.setattr("calypsa.prefix_commands.discord.TextChannel", ArchiveChannel)
     monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
@@ -1012,7 +1014,10 @@ async def test_ticket_transcript_includes_attachment_and_embed_metadata(monkeypa
     class ArchiveChannel:
         def __init__(self): self.uploaded = None
         async def history(self, *, limit):
-            if False: yield None
+            yield SimpleNamespace(
+                content="[Calypsa ticket transcript #99]",
+                author=SimpleNamespace(id=123),
+            )
         async def send(self, content, *, file):
             self.uploaded = (content, file.filename, file.fp.read())
 

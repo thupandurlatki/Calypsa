@@ -753,3 +753,8 @@ If a ticket channel is created but ticket persistence fails and Discord also ref
 ### Phase 15 — Production Readiness (Part 246): Prevent spoofed giveaway notification markers
 
 Giveaway notification retry detection now accepts a result marker only when the message author is the Calypsa bot. A participant cannot suppress a winner notification by posting a message that imitates the marker.
+
+
+### Phase 15 — Production Readiness (Part 247): Prevent spoofed ticket transcript markers
+
+Ticket transcript retry detection now trusts a marker only when it appears in a message authored by the current Calypsa bot. A user-authored message cannot suppress a required transcript upload.

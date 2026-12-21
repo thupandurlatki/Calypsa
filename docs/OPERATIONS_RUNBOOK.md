@@ -309,3 +309,8 @@ If ticket creation fails after the Discord channel is created, Calypsa attempts 
 ### Giveaway notification marker integrity
 
 The worker trusts a giveaway result marker only in a message authored by the current Calypsa bot user. Ignore user-authored messages that imitate the marker; they do not count as successful delivery and cannot suppress a real notification.
+
+
+### Ticket transcript marker integrity
+
+The archive retry path trusts a ticket transcript marker only in a message authored by the current Calypsa bot user. User-authored messages that imitate the marker do not count as successful archival; the worker/close command will still deliver the transcript.
