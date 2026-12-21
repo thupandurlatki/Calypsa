@@ -179,3 +179,13 @@ Timed mute apply and manual unmute serialize per guild using the existing
 moderation case-counter row lock before inspecting the temporary-role record.
 If an operation is rejected after acquiring the lock, allow its database
 session to roll back normally; do not manually edit case-counter rows.
+
+
+### Timed mute expiry races
+
+The expiry worker rechecks the due timestamp under a PostgreSQL row lock and
+holds that lock through Discord role removal and record cleanup. Apply and
+manual unmute lock the same assignment row, so an extension cannot be silently
+removed by a stale expiry batch. Do not manually delete or edit temporary-role
+records to resolve a race; inspect the moderation case and let the serialized
+lifecycle complete.

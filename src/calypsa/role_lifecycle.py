@@ -115,6 +115,19 @@ class RoleLifecycleService:
             .order_by(TemporaryDiscordRole.expires_at).limit(100))
         return list(result.all())
 
+    async def lock_due_temporary_role(
+        self, record_id: int, now: datetime | None = None,
+    ) -> TemporaryDiscordRole | None:
+        """Lock and re-check one expiry row before its Discord role is removed."""
+        return await self.session.scalar(
+            select(TemporaryDiscordRole)
+            .where(
+                TemporaryDiscordRole.id == record_id,
+                TemporaryDiscordRole.expires_at <= (now or datetime.now(UTC)),
+            )
+            .with_for_update()
+        )
+
     async def delete_temporary_role_record(self, record_id: int) -> None:
         item = await self.session.get(TemporaryDiscordRole, record_id)
         if item is None:

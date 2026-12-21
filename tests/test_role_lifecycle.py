@@ -56,3 +56,31 @@ async def test_role_lifecycle_actions_are_correlated_to_discord_role_audit_histo
             assert entries[-1].actor_id is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_lock_due_temporary_role_rechecks_expiry_under_row_lock():
+    from datetime import UTC, datetime, timedelta
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base, TemporaryDiscordRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            record = TemporaryDiscordRole(
+                guild_id=951, user_id=5002, role_id=8002, granted_by=9002,
+                expires_at=datetime.now(UTC) - timedelta(minutes=1),
+            )
+            session.add(record)
+            await session.commit()
+            service = RoleLifecycleService(session)
+            locked = await service.lock_due_temporary_role(record.id)
+            assert locked is not None and locked.id == record.id
+            record.expires_at = datetime.now(UTC) + timedelta(minutes=30)
+            await session.commit()
+            assert await service.lock_due_temporary_role(record.id) is None
+    finally:
+        await engine.dispose()

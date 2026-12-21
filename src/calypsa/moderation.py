@@ -322,7 +322,7 @@ class ModerationService:
         existing = await self.session.scalar(select(TemporaryDiscordRole).where(
             TemporaryDiscordRole.guild_id == guild.id, TemporaryDiscordRole.user_id == target.id,
             TemporaryDiscordRole.role_id == role.id,
-        ))
+        ).with_for_update())
         if role in target.roles and existing is None:
             raise ModerationError("The member already has this role without a Calypsa expiry record; review or remove the manual role first.")
         now = datetime.now(UTC)

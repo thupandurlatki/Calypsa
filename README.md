@@ -626,3 +626,14 @@ moderation case-counter row lock before reading the temporary-role assignment.
 This serializes concurrent changes for the same guild through the transaction,
 preventing two simultaneous first-time mutes from both observing a missing
 expiry row and racing on its unique constraint.
+
+
+### Phase 15 — Production readiness (Part 224): protect timed mute extensions from expiry races
+
+The temporary-role expiry worker now rechecks and row-locks each due database
+record before calling Discord, holding that lock through role removal and
+record cleanup. Timed mute apply/unmute paths also lock the same assignment
+row. If a moderator extends a mute while the expiry worker is preparing to
+remove it, the operations serialize: either expiry finishes first and the new
+mute is applied afterward, or the extension commits first and the worker sees
+that the record is no longer due. No second worker or migration is required.

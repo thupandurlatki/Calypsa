@@ -609,18 +609,27 @@ class CalypsaBot(commands.Bot):
                             )
                             continue
                         role = guild.get_role(record.role_id)
-                        if member is not None and role is not None:
-                            me = guild.me
-                            if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
-                                continue
-                            try:
-                                if role in member.roles:
-                                    await member.remove_roles(role, reason="Calypsa temporary role expired")
-                            except (discord.Forbidden, discord.HTTPException):
-                                log.exception("Could not expire role %s for member %s.", record.role_id, record.user_id)
-                                continue
+                        # Hold the expiry row lock across the Discord mutation. A concurrent
+                        # timed-mute extension must wait, then create/update its own valid expiry.
                         async with self.database.session() as session:
-                            await RoleLifecycleService(session).delete_temporary_role_record(record.id)
+                            lifecycle = RoleLifecycleService(session)
+                            current = await lifecycle.lock_due_temporary_role(record.id)
+                            if current is None:
+                                continue
+                            if member is not None and role is not None:
+                                me = guild.me
+                                if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
+                                    continue
+                                try:
+                                    if role in member.roles:
+                                        await member.remove_roles(role, reason="Calypsa temporary role expired")
+                                except (discord.Forbidden, discord.HTTPException):
+                                    log.exception(
+                                        "Could not expire role %s for member %s; retaining the expiry record.",
+                                        record.role_id, record.user_id,
+                                    )
+                                    continue
+                            await lifecycle.delete_temporary_role_record(current.id)
                 except Exception:
                     log.exception("Temporary role expiry worker failed.")
             await asyncio.sleep(30)

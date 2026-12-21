@@ -2133,3 +2133,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Hold the lock through the existing transaction commit so concurrent timed mute operations cannot both observe an absent assignment.
 - [x] Add regression tests asserting lock-before-read ordering for apply and unmute.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1203 passed); verify the existing Railway worker deployment SUCCESS.
+
+
+## Phase 15 — Production readiness (Part 224): Protect timed mute extensions from expiry races
+
+- [x] Re-check each candidate expiry record under a PostgreSQL row lock immediately before Discord role removal.
+- [x] Hold the row lock across Discord removal and expiry-record cleanup so a concurrent extension cannot be lost.
+- [x] Lock the same assignment row during timed mute apply and manual unmute.
+- [x] Add regression coverage proving an expiry record extended into the future is no longer considered due.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment.
