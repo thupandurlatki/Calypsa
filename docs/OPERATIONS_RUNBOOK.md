@@ -499,12 +499,12 @@ The dashboard API regression suite verifies actor-only and target-only queries i
 
 ### Audit actor and target snowflake validation
 
-The dashboard audit JSON listing and CSV export share one filter-validation path. Actor and target IDs must be decimal Discord snowflakes within the signed 64-bit range; zero, non-numeric input, values above `9223372036854775807`, and strings longer than 19 digits are rejected with HTTP 422. Regression coverage exercises invalid actor and target values through both endpoints so export cannot silently diverge from the interactive listing. No schema or migration change is required.
+The dashboard audit JSON listing and CSV export share one filter-validation path. Actor and target IDs must be decimal Discord snowflakes within the signed 64-bit range; zero, non-numeric input, values above `2147483647`, and strings longer than 19 digits are rejected with HTTP 422. Regression coverage exercises invalid actor and target values through both endpoints so export cannot silently diverge from the interactive listing. No schema or migration change is required.
 
 
 ### Audit keyset cursor and page-size bounds
 
-The dashboard audit history accepts `before_id` only from 1 through `9223372036854775807`, matching the PostgreSQL BIGINT primary-key range. This upper bound prevents an oversized cursor from reaching the database and causing a driver-level integer overflow. Page size remains constrained to 1–100. Regression tests cover zero, negative and over-BIGINT cursors plus page sizes outside the supported range; FastAPI returns HTTP 422 for each invalid request.
+The dashboard audit history accepts `before_id` only from 1 through `2147483647`, matching the PostgreSQL INTEGER primary-key range. This upper bound prevents an oversized cursor from reaching the database and causing a driver-level integer overflow. Page size remains constrained to 1–100. Regression tests cover zero, negative and over-BIGINT cursors plus page sizes outside the supported range; FastAPI returns HTTP 422 for each invalid request.
 
 
 The BIGINT cursor ceiling applies specifically to the dashboard audit-history endpoint. The moderation-case listing retains its existing cursor contract; keep the route-specific constraints separate when changing dashboard pagination.
@@ -512,4 +512,9 @@ The BIGINT cursor ceiling applies specifically to the dashboard audit-history en
 
 ### Moderation-case keyset cursor bounds
 
-The moderation-case history endpoint applies the same PostgreSQL BIGINT cursor ceiling as audit history: `before_id` must be between 1 and `9223372036854775807`. This prevents oversized cursor values from reaching PostgreSQL while preserving valid maximum-range IDs. Regression coverage verifies the maximum value is accepted and the next integer is rejected with HTTP 422.
+The moderation-case history endpoint applies the same PostgreSQL BIGINT cursor ceiling as audit history: `before_id` must be between 1 and `2147483647`. This prevents oversized cursor values from reaching PostgreSQL while preserving valid maximum-range IDs. Regression coverage verifies the maximum value is accepted and the next integer is rejected with HTTP 422.
+
+
+### Combined actor-and-target audit filter index
+
+Migration 0059 adds `ix_audit_log_entries_guild_actor_target_id` on `(guild_id, actor_id, target_id, id)`. It supports the dashboard audit request when actor and target are both supplied: guild, actor and target are equality predicates, followed by the descending-ID keyset cursor. The independent actor-only and target-only composites remain unchanged because their shorter prefixes preserve efficient single-filter ordering. Downgrade drops only the new index; no audit rows or API response fields change.
