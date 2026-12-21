@@ -132,3 +132,5 @@ A single Host field must be syntactically valid: no invalid/out-of-range/zero po
 Before route dispatch, private dashboard requests must have non-empty HTTP token field names and header values without control bytes (horizontal tab remains allowed). Invalid raw header syntax returns HTTP 400 `Invalid request header.` with private no-store/security headers.
 
 Any non-empty request body on `/api/v1` or `/auth` must use `application/json` or an `application/*+json` media type. The only accepted media-type parameter is a single `charset=utf-8` (case-insensitive; quoted value accepted). Missing/non-JSON content types and other charsets return HTTP 415; malformed or repeated charset parameters return HTTP 400. Bodyless routes such as logout do not require Content-Type.
+
+`DASHBOARD_OAUTH_REDIRECT_URI` is validated as a canonical callback URI: HTTPS in production (or exact `http://localhost`/`http://127.0.0.1` for development), the exact `/auth/discord/callback` path, no query or fragment, no userinfo, and a valid non-zero port. Malformed, encoded or backslash-containing authorities return HTTP 503 before the OAuth flow begins.

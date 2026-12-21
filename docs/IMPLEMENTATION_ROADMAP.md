@@ -3444,3 +3444,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve bodyless OAuth/logout operations and all existing body/framing/content-encoding limits.
 - [x] Add regression coverage for accepted JSON variants, missing type, text/plain, invalid charset and bodyless requests.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1595 passed all 7 jobs; Railway deployment c3e646a3-4dc1-4228-91e9-62c12a6db61f succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 365): Canonicalize the Discord OAuth callback URI
+
+- [x] Require the exact /auth/discord/callback path and reject query/fragment components.
+- [x] Validate the redirect URI port and reject zero, malformed or out-of-range values.
+- [x] Reject userinfo, percent-encoded authority, backslashes, commas and whitespace/control characters.
+- [x] Preserve HTTPS-only production redirects and exact localhost/127.0.0.1 HTTP development support.
+- [x] Add regression coverage for non-canonical path, query, fragment, userinfo and malformed authority forms.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

@@ -657,6 +657,38 @@ async def test_dashboard_oauth_rejects_http_redirect_uri_with_lookalike_localhos
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "redirect_uri",
+    [
+        "https://dashboard.example.com/other",
+        "https://dashboard.example.com/auth/discord/callback/",
+        "https://dashboard.example.com/auth/discord/callback?next=/",
+        "https://dashboard.example.com/auth/discord/callback#fragment",
+        "https://user@dashboard.example.com/auth/discord/callback",
+        "https://dashboard.example.com:0/auth/discord/callback",
+        "https://dashboard.example.com:70000/auth/discord/callback",
+        "https://dashboard.example.com%2eattacker.example/auth/discord/callback",
+        "https://dashboard.example.com\\attacker/auth/discord/callback",
+    ],
+)
+async def test_dashboard_oauth_rejects_noncanonical_callback_redirect_uris(redirect_uri: str):
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri=redirect_uri,
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            response = await client.get("/auth/discord/login")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Dashboard OAuth redirect URI is invalid."}
+
+
+@pytest.mark.asyncio
 async def test_dashboard_oauth_allows_exact_localhost_http_for_development():
     app = create_app(
         oauth_client_id="client-id",

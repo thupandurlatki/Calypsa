@@ -852,20 +852,44 @@ def create_app(
             raise HTTPException(status_code=503, detail="Dashboard authentication is not configured.")
         if len(secret) < 32:
             raise HTTPException(status_code=503, detail="Dashboard session secret must contain at least 32 characters.")
-        parsed_redirect = urlsplit(redirect_uri)
-        local_http = (
-            parsed_redirect.scheme == "http"
-            and parsed_redirect.hostname in {"localhost", "127.0.0.1"}
-        )
-        if (
-            not parsed_redirect.hostname
+        try:
+            parsed_redirect = urlsplit(redirect_uri)
+            redirect_port = parsed_redirect.port
+        except ValueError:
+            raise HTTPException(
+                status_code=503, detail="Dashboard OAuth redirect URI is invalid.",
+            ) from None
+        scheme = parsed_redirect.scheme.casefold()
+        hostname = parsed_redirect.hostname.casefold() if parsed_redirect.hostname else ""
+        local_http = scheme == "http" and hostname in {"localhost", "127.0.0.1"}
+        if scheme != "https" and not local_http:
+            raise HTTPException(status_code=503, detail="Dashboard OAuth redirect URI must use HTTPS.")
+        try:
+            redirect_uri.encode("ascii")
+        except UnicodeEncodeError:
+            raise HTTPException(
+                status_code=503, detail="Dashboard OAuth redirect URI is invalid.",
+            ) from None
+        invalid_redirect = (
+            not hostname
             or parsed_redirect.username is not None
             or parsed_redirect.password is not None
-            or parsed_redirect.fragment
-            or (parsed_redirect.scheme != "https" and not local_http)
-        ):
-            raise HTTPException(status_code=503, detail="Dashboard OAuth redirect URI must use HTTPS.")
-        return client_id, client_secret, redirect_uri, secret, parsed_redirect.scheme == "https"
+            or parsed_redirect.path != "/auth/discord/callback"
+            or bool(parsed_redirect.query)
+            or bool(parsed_redirect.fragment)
+            or redirect_port == 0
+            or not parsed_redirect.netloc
+            or "%" in parsed_redirect.netloc
+            or "\\" in parsed_redirect.netloc
+            or "," in parsed_redirect.netloc
+            or any(character.isspace() or ord(character) < 33 or ord(character) == 127
+                   for character in redirect_uri)
+        )
+        if invalid_redirect:
+            raise HTTPException(
+                status_code=503, detail="Dashboard OAuth redirect URI is invalid.",
+            )
+        return client_id, client_secret, redirect_uri, secret, scheme == "https"
 
     def clear_state_cookie(response: Response, secure: bool) -> None:
         response.delete_cookie(STATE_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
