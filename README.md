@@ -936,3 +936,6 @@ OAuth state-mismatch redirects and authentication-not-configured (503) responses
 
 
 Public `/health/live` and `/health/ready` responses remain outside the private API/OAuth no-store and defensive-header middleware; regression coverage locks that route scope.
+
+
+The private-response middleware uses path-boundary matching for both `/api/v1` and `/auth`, including requests to the exact prefixes, without accidentally matching similarly named paths such as `/api/v10` or `/author`.
