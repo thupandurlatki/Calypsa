@@ -1953,3 +1953,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Return only generic failure categories; never expose credentials or session secrets.
 - [x] Add regression coverage for fully configured, missing OAuth and unavailable session-store states.
 - [x] Document the new probe for API operations; keep Railway worker topology unchanged.
+
+
+## Phase 15 — Production readiness (Part 207): Dashboard frontend security headers and cache policy
+
+- [x] Add a restrictive same-origin Content Security Policy while allowing only the dashboard's required Google Fonts and Discord CDN image origins.
+- [x] Add HSTS, nosniff, frame denial, referrer and permissions policies.
+- [x] Keep hashed build assets immutable and cacheable while making the HTML entrypoint revalidate on every navigation.
+- [x] Repeat security headers in locations that define their own cache headers to avoid Nginx add_header inheritance gaps.
+- [ ] Verify frontend container build and full CI matrix.
