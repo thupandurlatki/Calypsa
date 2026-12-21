@@ -508,3 +508,8 @@ The dashboard audit history accepts `before_id` only from 1 through `92233720368
 
 
 The BIGINT cursor ceiling applies specifically to the dashboard audit-history endpoint. The moderation-case listing retains its existing cursor contract; keep the route-specific constraints separate when changing dashboard pagination.
+
+
+### Moderation-case keyset cursor bounds
+
+The moderation-case history endpoint applies the same PostgreSQL BIGINT cursor ceiling as audit history: `before_id` must be between 1 and `9223372036854775807`. This prevents oversized cursor values from reaching PostgreSQL while preserving valid maximum-range IDs. Regression coverage verifies the maximum value is accepted and the next integer is rejected with HTTP 422.

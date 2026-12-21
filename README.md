@@ -864,3 +864,6 @@ Audit dashboard actor and target filters validate Discord snowflake boundaries c
 
 
 The dashboard audit history cursor (`before_id`) is constrained to the positive signed 64-bit range used by PostgreSQL BIGINT IDs. Values outside that range are rejected as HTTP 422 before reaching the database; page size remains bounded to 1–100.
+
+
+Dashboard moderation-case keyset cursors are also limited to the positive signed 64-bit range used by PostgreSQL BIGINT IDs. This keeps moderation-case history pagination from passing oversized cursor values into the database.

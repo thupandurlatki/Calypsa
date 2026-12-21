@@ -1950,6 +1950,12 @@ async def test_dashboard_moderation_cases_filters_paginates_and_scopes_guilds():
             second = await client.get(f"/api/v1/guilds/777/moderation/cases?limit=1&target_id=123456789&action=ban&status=completed&before_id={first.json().get('next_cursor')}")
             invalid_target = await client.get("/api/v1/guilds/777/moderation/cases?target_id=not-a-snowflake")
             out_of_range = await client.get("/api/v1/guilds/777/moderation/cases?target_id=9223372036854775808")
+            invalid_cursor = await client.get(
+                "/api/v1/guilds/777/moderation/cases?before_id=9223372036854775808",
+            )
+            max_cursor = await client.get(
+                "/api/v1/guilds/777/moderation/cases?before_id=9223372036854775807",
+            )
             other_guild = await client.get("/api/v1/guilds/778/moderation/cases")
             partial_case = await client.get("/api/v1/guilds/777/moderation/cases?action=mute&status=partial")
 
@@ -1962,6 +1968,8 @@ async def test_dashboard_moderation_cases_filters_paginates_and_scopes_guilds():
     assert second.json()["next_cursor"] == 3
     assert invalid_target.status_code == 422
     assert out_of_range.status_code == 422
+    assert invalid_cursor.status_code == 422
+    assert max_cursor.status_code == 200
     assert partial_case.status_code == 200
     assert [(item["action"], item["status"]) for item in partial_case.json()["cases"]] == [("mute", "partial")]
     assert other_guild.status_code == 200
