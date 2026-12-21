@@ -2292,4 +2292,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep the stable ticket marker in the archive message so retries can detect an already-delivered transcript.
 - [x] Preserve the archive-before-close transaction ordering and leave tickets open when file upload fails.
 - [x] Add regression coverage proving the attachment includes content beyond the former message excerpt limit.
+- [x] Preserve complete content for every captured message and persist the same transcript without truncation in PostgreSQL TEXT (Part 241 follow-up).
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1237 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `3308251`.
+
+
+## Phase 15 — Production Readiness (Part 241): Preserve full ticket transcript content in durable storage
+
+- [x] Remove the 1,500-character per-message clipping so the transcript attachment contains each captured message in full.
+- [x] Replace the fixed VARCHAR(50000) transcript column with TEXT and remove the 50,000-character persistence truncation.
+- [x] Add migration 0035 using a batch column alteration compatible with SQLite-based migration tests and PostgreSQL production.
+- [x] Add a persistence regression test for transcripts longer than 50,000 characters and preserve existing transcript rows during migration.
+- [x] Keep the existing 200-message history capture bound, stable archive marker, archive-before-close ordering, ticket authorization and audit behavior.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

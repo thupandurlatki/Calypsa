@@ -84,3 +84,28 @@ async def test_ticket_close_is_serialized_and_cannot_overwrite_first_transcript(
             assert stored.transcript == "first"
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_close_persists_transcript_longer_than_previous_column_limit():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    transcript = "complete transcript line\n" * 3000
+    try:
+        async with sessions() as session:
+            item = await CommunityWorkflowService(session).create_ticket(
+                guild_id=70, channel_id=700, opener_id=80,
+            )
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            current = await service.ticket(700)
+            assert current is not None
+            assert await service.close_ticket(current, actor_id=80, transcript=transcript) is True
+        async with sessions() as session:
+            stored = await session.get(CommunityTicket, item.id)
+            assert stored is not None
+            assert stored.transcript == transcript
+    finally:
+        await engine.dispose()

@@ -2122,7 +2122,7 @@ class PrefixCommands(commands.Cog):
             return
         messages = [message async for message in ctx.channel.history(limit=200, oldest_first=True)]
         transcript = "\n".join(
-            f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): {discord.utils.escape_mentions(message.content)[:1500]}"
+            f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): {discord.utils.escape_mentions(message.content)}"
             for message in messages
         )
         try:

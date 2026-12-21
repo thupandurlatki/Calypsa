@@ -287,3 +287,6 @@ If Discord rejects deletion after a ticket has been archived and closed, inspect
 ### Complete ticket transcript attachments
 
 Archived ticket transcripts are attached as UTF-8 text files named with the ticket ID. The message content retains the stable marker used for retry detection. If file upload fails, the ticket remains open and the channel is preserved until archival can be retried.
+
+
+Ticket transcript retention uses PostgreSQL TEXT and stores the full captured transcript without the previous 50,000-character cap. The history scan remains bounded to 200 messages. Migration 0035 widens the existing transcript column while preserving current records.

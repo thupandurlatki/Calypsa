@@ -731,3 +731,6 @@ If Discord rejects deletion of an already closed ticket channel, Calypsa now rec
 ### Phase 15 — Production Readiness (Part 240): Archive complete ticket transcripts
 
 Ticket transcript archival now uploads the complete UTF-8 transcript as a text attachment instead of truncating it to a short message excerpt. The stable ticket marker remains in the message content, so retry detection and archive-before-close behavior are preserved.
+
+
+Ticket transcript capture now preserves each message in full and stores the same complete captured history in PostgreSQL TEXT, without the former 1,500-character-per-message or 50,000-character database caps. History capture remains bounded to the latest 200 messages.

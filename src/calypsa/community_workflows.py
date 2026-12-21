@@ -153,6 +153,6 @@ class CommunityWorkflowService:
         if current is None:
             return False
         current.status, current.closed_by = "closed", actor_id
-        current.transcript, current.closed_at = transcript[:50000], datetime.now(UTC)
+        current.transcript, current.closed_at = transcript, datetime.now(UTC)
         await self.session.commit()
         return True

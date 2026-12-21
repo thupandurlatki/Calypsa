@@ -491,7 +491,7 @@ class CommunityTicket(Base):
     opener_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
     closed_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    transcript: Mapped[str | None] = mapped_column(String(50000), nullable=True)
+    transcript: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
