@@ -422,6 +422,10 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
             transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
         ) as client:
             login = await client.get("/auth/discord/login", follow_redirects=False)
+            assert login.headers["cache-control"] == "no-store"
+            assert login.headers["x-content-type-options"] == "nosniff"
+            assert login.headers["referrer-policy"] == "no-referrer"
+            assert login.headers["x-frame-options"] == "DENY"
             from urllib.parse import parse_qs, urlsplit
             query = parse_qs(urlsplit(login.headers["location"]).query)
             state = query["state"][0]
@@ -436,6 +440,10 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
                 follow_redirects=False,
             )
             assert callback.status_code == 303
+            assert callback.headers["cache-control"] == "no-store"
+            assert callback.headers["x-content-type-options"] == "nosniff"
+            assert callback.headers["referrer-policy"] == "no-referrer"
+            assert callback.headers["x-frame-options"] == "DENY"
             assert callback.headers["location"] == "/"
             callback_cookies = callback.headers.get_list("set-cookie")
             assert any("calypsa_oauth_state" in value for value in callback_cookies)

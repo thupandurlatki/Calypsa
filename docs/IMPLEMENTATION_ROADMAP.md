@@ -2857,4 +2857,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify HTTP 401 unauthenticated responses retain no-store, nosniff, no-referrer and frame-denial headers.
 - [x] Preserve the existing HTTP 403 permission-denied coverage.
 - [x] Update README and Operations Runbook with error-path header behavior.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1441 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `e015783`.
+
+
+## Phase 15 — Production Readiness (Part 302): Extend security headers to OAuth responses
+
+- [x] Apply the no-store and defensive header policy to `/auth/` routes as well as `/api/v1/`.
+- [x] Verify OAuth login redirects carry no-store, nosniff, no-referrer and frame-denial headers.
+- [x] Verify OAuth callback redirects carry the same headers.
+- [x] Preserve OAuth state, callback, cookie and redirect behavior.
+- [x] Update README and Operations Runbook with OAuth cache/security behavior.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
