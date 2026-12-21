@@ -1047,9 +1047,19 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
             events = await client.get("/api/v1/guilds/777/audit?limit=1")
             older = await client.get("/api/v1/guilds/777/audit?limit=1&before_id=91")
+            exported = await client.get("/api/v1/guilds/777/audit/export")
             denied = await client.get("/api/v1/guilds/778/audit")
+            denied_export = await client.get("/api/v1/guilds/778/audit/export")
             invalid_limit = await client.get("/api/v1/guilds/777/audit?limit=101")
         assert events.status_code == 200
+        assert exported.status_code == 200
+        assert "[REDACTED]" in exported.text
+        for sensitive_value in (
+            "must-not-leak", "session-must-not-leak", "bearer-must-not-leak",
+            "key-must-not-leak", "refresh-must-not-leak",
+        ):
+            assert sensitive_value not in exported.text
+        assert denied_export.status_code == 403
         event = events.json()["events"][0]
         assert event["event_type"] == "member_banned"
         assert event["details"] == {
