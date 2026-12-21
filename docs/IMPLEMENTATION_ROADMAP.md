@@ -2432,4 +2432,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Align the index with the worker filter and `(available_at, id)` ordering.
 - [x] Add migration 0037 with a reversible index replacement that preserves outbox and attempt rows.
 - [x] Add model metadata regression coverage for the exact composite index columns.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1256 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `2a20c8f`.
+
+
+## Phase 15 — Production Readiness (Part 256): Index audit outbox stale-lease recovery
+
+- [x] Add a dedicated composite index on `(status, claimed_at)` for the stale-processing lease recovery filter.
+- [x] Keep the ready-row claim index `(status, available_at, id)` separate so both worker query paths retain matching indexes.
+- [x] Add reversible migration 0038 without modifying durable outbox or attempt records.
+- [x] Add model metadata regression coverage for the exact stale-lease index columns.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

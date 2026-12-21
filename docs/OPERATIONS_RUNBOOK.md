@@ -342,3 +342,9 @@ Migration 0036 extends `ix_community_giveaways_announcement_due` to `(announceme
 
 
 Migration 0037 extends `ix_audit_outbox_status_available` to `(status, available_at, id)` to match the durable audit worker claim filter and ordering. It changes only the index; outbox records and attempt history are preserved.
+
+
+
+### Audit outbox stale-lease recovery index
+
+Migration 0038 adds `ix_audit_outbox_status_claimed` on `(status, claimed_at)` for the worker's expired-processing-lease scan. The ready-row claim query continues to use the separate `(status, available_at, id)` index. The migration changes indexes only and preserves outbox and attempt records.

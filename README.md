@@ -786,3 +786,6 @@ The due-giveaway announcement query now has a composite index covering announcem
 
 
 The durable audit outbox ready-row index now includes the outbox ID tie-breaker, matching the worker’s `(available_at, id)` claim order for large pending queues.
+
+
+The durable audit outbox also has a dedicated `(status, claimed_at)` index for bounded stale-lease recovery scans, separate from the ready-row claim-order index.
