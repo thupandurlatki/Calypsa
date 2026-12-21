@@ -55,6 +55,95 @@ AUTH_COOKIE_VALUE_LIMITS = {
 }
 SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_POSTGRES_INTEGER = 2_147_483_647
+MAX_DASHBOARD_REQUEST_BODY_BYTES = 64 * 1024
+
+
+class DashboardRequestBodyLimitMiddleware:
+    """Bound request bodies before FastAPI or JSON parsing can allocate them."""
+
+    def __init__(self, app: Any, *, max_body_bytes: int = MAX_DASHBOARD_REQUEST_BODY_BYTES) -> None:
+        if isinstance(max_body_bytes, bool) or not isinstance(max_body_bytes, int) or max_body_bytes < 1:
+            raise ValueError("Dashboard request body limit must be a positive integer.")
+        self.app = app
+        self.max_body_bytes = max_body_bytes
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        is_dashboard_private = (
+            path == "/auth" or path.startswith("/auth/")
+            or path == "/api/v1" or path.startswith("/api/v1/")
+        )
+        if not is_dashboard_private:
+            await self.app(scope, receive, send)
+            return
+
+        async def reject(status_code: int, detail: str) -> None:
+            response = JSONResponse(status_code=status_code, content={"detail": detail})
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["X-Frame-Options"] = "DENY"
+            await response(scope, receive, send)
+
+        content_lengths = [
+            value for name, value in scope.get("headers", ()) if name.lower() == b"content-length"
+        ]
+        if len(content_lengths) > 1:
+            await reject(400, "Invalid request body length.")
+            return
+
+        declared_length: int | None = None
+        if content_lengths:
+            try:
+                raw_length = content_lengths[0].decode("ascii").strip()
+            except UnicodeDecodeError:
+                await reject(400, "Invalid request body length.")
+                return
+            if not raw_length or not raw_length.isascii() or not raw_length.isdigit():
+                await reject(400, "Invalid request body length.")
+                return
+            normalized_length = raw_length.lstrip("0") or "0"
+            if len(normalized_length) > len(str(self.max_body_bytes)):
+                await reject(413, "Request body is too large.")
+                return
+            declared_length = int(normalized_length)
+            if declared_length > self.max_body_bytes:
+                await reject(413, "Request body is too large.")
+                return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > self.max_body_bytes:
+                await reject(413, "Request body is too large.")
+                return
+            body.extend(chunk)
+            if not message.get("more_body", False):
+                break
+
+        if declared_length is not None and declared_length != len(body):
+            await reject(400, "Invalid request body length.")
+            return
+
+        body_sent = False
+
+        async def replay_receive() -> dict[str, Any]:
+            nonlocal body_sent
+            if not body_sent:
+                body_sent = True
+                return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
 DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
 DISCORD_USER_URL = "https://discord.com/api/users/@me"
@@ -2016,6 +2105,7 @@ def create_app(
         response.delete_cookie(SESSION_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
         return response
 
+    app.add_middleware(DashboardRequestBodyLimitMiddleware)
     return app
 
 

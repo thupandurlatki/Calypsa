@@ -1011,3 +1011,5 @@ The server-side dashboard session store independently validates opaque session i
 All dashboard `/api/v1` requests now share a per-client-IP sliding-window limit of 120 requests per minute. Rate-limited responses retain the private no-store/security headers; liveness checks are excluded, and OAuth login/callback retain their stricter dedicated limits.
 
 The cookie-authenticated `/auth/logout` endpoint has its own per-client-IP limit of 10 requests per minute, separate from the stricter OAuth login/callback limits and the general dashboard API limit.
+
+Dashboard API and authentication request bodies are limited to 64 KiB at both the API ASGI boundary and the Nginx frontend. Duplicate or malformed Content-Length headers and declared/actual length mismatches are rejected; oversized bodies return HTTP 413 with private no-store/security headers.

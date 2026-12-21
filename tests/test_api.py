@@ -1532,6 +1532,55 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_request_body_limit_enforces_streamed_and_declared_sizes():
+    from fastapi import Request
+    from calypsa.api import MAX_DASHBOARD_REQUEST_BODY_BYTES
+
+    app = create_app()
+
+    @app.post("/api/v1/test/body-size")
+    async def api_body_size(request: Request):
+        body = await request.body()
+        return {"size": len(body)}
+
+    @app.post("/auth/test/body-size")
+    async def auth_body_size(request: Request):
+        body = await request.body()
+        return {"size": len(body)}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        at_limit = await client.post(
+            "/api/v1/test/body-size", content=b"x" * MAX_DASHBOARD_REQUEST_BODY_BYTES,
+        )
+        oversized_api = await client.post(
+            "/api/v1/test/body-size", content=b"x" * (MAX_DASHBOARD_REQUEST_BODY_BYTES + 1),
+        )
+        oversized_auth = await client.post(
+            "/auth/test/body-size", content=b"x" * (MAX_DASHBOARD_REQUEST_BODY_BYTES + 1),
+        )
+        duplicate_content_length = await client.post(
+            "/api/v1/test/body-size",
+            content=b"abc",
+            headers=[("Content-Length", "3"), ("Content-Length", "3")],
+        )
+
+    assert at_limit.status_code == 200
+    assert at_limit.json() == {"size": MAX_DASHBOARD_REQUEST_BODY_BYTES}
+    for response in (oversized_api, oversized_auth):
+        assert response.status_code == 413
+        assert response.json() == {"detail": "Request body is too large."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
+    assert duplicate_content_length.status_code == 400
+    assert duplicate_content_length.json() == {"detail": "Invalid request body length."}
+
+
+@pytest.mark.asyncio
 async def test_dashboard_logout_has_a_dedicated_rate_limit_and_private_rejection_headers():
     class RejectingLimiter:
         def __init__(self):

@@ -691,3 +691,5 @@ The dashboard session store rejects identifiers shorter than 32 or longer than 1
 Dashboard API traffic is limited to 120 requests per client IP per minute, in addition to the stricter OAuth login/callback buckets. HTTP 429 responses include `Retry-After`. The limiter is process-local (not distributed across multiple API replicas); retain a single API replica or introduce shared storage before horizontally scaling the dashboard API.
 
 Logout requests are limited to 10 per client IP per minute and use a separate bucket from dashboard API and OAuth login/callback requests. Repeated HTTP 429 responses on logout should be investigated alongside client retry loops or browser automation rather than by disabling the limiter.
+
+The dashboard API and Nginx frontend enforce a 64 KiB maximum request body for /api/v1 and /auth. HTTP 400 indicates duplicate, malformed or mismatched Content-Length metadata; HTTP 413 indicates the declared or streamed body exceeds the limit. Keep the API and Nginx limits synchronized when adjusting this boundary. Current endpoints send small JSON payloads and do not support file uploads.

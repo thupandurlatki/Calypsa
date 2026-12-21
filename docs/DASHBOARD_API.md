@@ -110,3 +110,5 @@ The server-side session store independently enforces the same 32–128-character
 All `/api/v1` endpoints share a per-client-IP limit of 120 requests per 60 seconds. Exceeding the limit returns HTTP 429 with `Retry-After` and the private no-store/security headers. `/health/live` and `/health/ready` are not included; OAuth login and callback also retain their stricter route-specific limits. The limiter is process-local and bounded.
 
 `POST /auth/logout` is limited to 10 requests per client IP per 60 seconds. Exceeding the limit returns HTTP 429 with `Retry-After` and the private no-store/security headers. This bucket is separate from the general `/api/v1` limit and the OAuth login/callback buckets.
+
+Requests to /api/v1 and /auth are limited to 64 KiB, enforced both by the API process (including chunked or missing-length bodies) and by Nginx. Duplicate/malformed Content-Length headers and declared-length mismatches return HTTP 400; bodies larger than the limit return HTTP 413. Both rejection responses include the private no-store/security headers.

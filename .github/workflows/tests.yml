@@ -135,6 +135,7 @@ jobs:
             expected="proxy_set_header Host \$http_host;"
             grep -Fq "$expected" "$conf"
             grep -Fq "proxy_set_header X-Real-IP \$http_x_real_ip;" "$conf"
+            grep -Fq "client_max_body_size 64k;" "$conf"
             grep -Fq "Content-Security-Policy" "$conf"
             grep -Fq "Strict-Transport-Security" "$conf"
             grep -Eq "Cache-Control.*no-store" "$conf"'

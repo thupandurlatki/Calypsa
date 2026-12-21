@@ -3314,3 +3314,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Return HTTP 429 with Retry-After and all private no-store/security headers.
 - [x] Add regression coverage for the dedicated bucket, rejected response and headers.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1580 passed all 7 jobs; Railway deployment 66bce5e9-e4c9-4626-a002-9b510362398a succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 354): Bound dashboard request-body size
+
+- [x] Enforce a 64 KiB limit in the API ASGI boundary for /api/v1 and /auth, including streamed bodies without Content-Length.
+- [x] Reject duplicate/malformed Content-Length metadata and declared/actual size mismatches.
+- [x] Return HTTP 400 for invalid length metadata and HTTP 413 for oversized bodies with private no-store/security headers.
+- [x] Apply the matching 64 KiB client_max_body_size limit in Nginx.
+- [x] Add regression coverage for exact-boundary, oversized API/auth requests and duplicate Content-Length headers.
+- [x] Extend the container CI check to validate the rendered Nginx body-size policy.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
