@@ -2511,3 +2511,31 @@ async def test_dashboard_logout_clears_malformed_session_cookie():
 
     assert response.status_code == 204
     assert "calypsa_session" in response.headers.get("set-cookie", "")
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_identity_route_maps_database_errors_to_service_unavailable():
+    from sqlalchemy.exc import SQLAlchemyError
+
+    class UnavailableSessionStore:
+        async def get_identity(self, _session_id: str):
+            raise SQLAlchemyError("database connection failed")
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        app.state.dashboard_session_store = UnavailableSessionStore()
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+            cookies={"calypsa_session": "valid-session-id-" + "x" * 40},
+        ) as client:
+            response = await client.get("/api/v1/me")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Dashboard session storage is unavailable."}

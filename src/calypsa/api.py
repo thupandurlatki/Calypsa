@@ -376,7 +376,7 @@ def create_app(
     def clear_state_cookie(response: Response, secure: bool) -> None:
         response.delete_cookie(STATE_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
 
-    async def require_dashboard_identity(store: Any, session_id: str):
+    async def require_dashboard_identity(store: Any, session_id: str) -> Any:
         """Map invalid cookies and storage outages to consistent HTTP responses."""
         try:
             identity = await store.get_identity(session_id)
@@ -573,13 +573,7 @@ def create_app(
         store = getattr(app.state, "dashboard_session_store", None)
         if store is None:
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.")
-        try:
-            data = await require_dashboard_identity(store, token)
-        except DashboardSessionError:
-            log.exception("Dashboard session validation failed.")
-            raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
-        if data is None:
-            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        data = await require_dashboard_identity(store, token)
         return {"user_id": data.user_id, "username": data.username}
 
     @app.get("/api/v1/guilds", tags=["dashboard"])
