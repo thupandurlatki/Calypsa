@@ -683,3 +683,5 @@ Dashboard authentication requests containing duplicate session, OAuth-state or P
 Requests with oversized dashboard credentials are rejected with HTTP 400: session and OAuth-state values are limited to 128 characters; signed PKCE-verifier values are limited to 1,024. Do not increase these limits without checking the token formats emitted by the OAuth flow and updating the boundary tests.
 
 OAuth callback requests with repeated `code`, `state` or `error` query parameters are treated as invalid state. The callback clears the temporary state and PKCE cookies and does not contact Discord's token endpoint. Do not configure an intermediary to merge or rewrite duplicate callback query parameters.
+
+The Discord OAuth callback allows `code` up to 2,048 characters and `state`/`error` up to 128 characters each. Oversized or duplicated values are treated as invalid state before any token exchange. Check upstream URL rewriting if valid Discord callbacks unexpectedly exceed these bounds.

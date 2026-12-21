@@ -1003,3 +1003,5 @@ Dashboard authentication rejects duplicate session, OAuth-state and PKCE-verifie
 Dashboard session and OAuth cookie values are size-bounded before route handling: 128 characters for the session and OAuth state cookies, and 1,024 for the signed PKCE verifier. Oversized credentials are rejected with HTTP 400.
 
 Discord OAuth callbacks reject duplicate code, state or error query parameters, return the generic invalid-state redirect, and clear temporary OAuth cookies without exchanging the authorization code.
+
+OAuth callback query values are bounded before processing: authorization codes may contain at most 2,048 characters, while state and provider error values are limited to 128 characters. Oversized or duplicate values are rejected through the generic invalid-state flow.

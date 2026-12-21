@@ -2881,28 +2881,36 @@ async def test_dashboard_logout_rejects_cross_origin_request_before_revocation()
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "query",
+    ("duplicate_name", "duplicate_values"),
     [
-        "code=one&code=two&state=oauth-state",
-        "code=one&state=first&state=second",
-        "error=access_denied&error=server_error&state=oauth-state",
+        ("code", ("one", "two")),
+        ("state", ("same", "same")),
+        ("error", ("access_denied", "server_error")),
     ],
 )
-async def test_dashboard_oauth_callback_rejects_duplicate_security_parameters(query: str):
+async def test_dashboard_oauth_callback_rejects_duplicate_security_parameters(
+    duplicate_name: str, duplicate_values: tuple[str, str],
+):
+    token_requests: list[httpx.Request] = []
     app = create_app(
         oauth_client_id="client-id",
         oauth_client_secret="client-secret",
         oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
         session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(
+            lambda request: token_requests.append(request) or httpx.Response(500),
+        ),
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
         base_url="https://dashboard.example.com",
     ) as client:
+        login = await client.get("/auth/discord/login", follow_redirects=False)
+        state = login.cookies["calypsa_oauth_state"]
+        params = [("state", state)]
+        params.extend((duplicate_name, value) for value in duplicate_values)
         response = await client.get(
-            f"/auth/discord/callback?{query}",
-            headers={"Cookie": "calypsa_oauth_state=oauth-state; calypsa_oauth_verifier=unused"},
-            follow_redirects=False,
+            "/auth/discord/callback", params=params, follow_redirects=False,
         )
 
     assert response.status_code == 303
@@ -2912,6 +2920,48 @@ async def test_dashboard_oauth_callback_rejects_duplicate_security_parameters(qu
     cleared_cookies = response.headers.get_list("set-cookie")
     assert any("calypsa_oauth_state" in value and "max-age=0" in value.lower() for value in cleared_cookies)
     assert any("calypsa_oauth_verifier" in value and "max-age=0" in value.lower() for value in cleared_cookies)
+    assert token_requests == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("parameter", "value"),
+    [
+        ("code", "c" * 2049),
+        ("state", "s" * 129),
+        ("error", "e" * 129),
+    ],
+)
+async def test_dashboard_oauth_callback_rejects_oversized_security_parameters(
+    parameter: str, value: str,
+):
+    token_requests: list[httpx.Request] = []
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(
+            lambda request: token_requests.append(request) or httpx.Response(500),
+        ),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://dashboard.example.com",
+    ) as client:
+        login = await client.get("/auth/discord/login", follow_redirects=False)
+        state = login.cookies["calypsa_oauth_state"]
+        params = [("state", state)] if parameter != "state" else [("state", value)]
+        if parameter != "state":
+            params.append((parameter, value))
+        response = await client.get(
+            "/auth/discord/callback", params=params, follow_redirects=False,
+        )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/?auth_error=invalid_state"
+    assert response.headers["cache-control"] == "no-store"
+    assert token_requests == []
 
 
 @pytest.mark.asyncio
@@ -2920,6 +2970,10 @@ async def test_dashboard_rejects_duplicate_authentication_cookies():
 
     @app.get("/api/v1/test/cookie-guard", status_code=204)
     async def cookie_guard_probe():
+        return None
+
+    @app.get("/auth/test/cookie-guard", status_code=204)
+    async def auth_cookie_guard_probe():
         return None
 
     async with httpx.AsyncClient(
@@ -2947,10 +3001,16 @@ async def test_dashboard_rejects_duplicate_authentication_cookies():
             "/auth/discord/callback", headers={"Cookie": "calypsa_oauth_state=" + "a" * 129},
         )
         oversized_pkce_verifier = await client.get(
-            "/auth/discord/callback", headers={"Cookie": "calypsa_oauth_verifier=" + "a" * 1025},
+            "/auth/test/cookie-guard", headers={"Cookie": "calypsa_oauth_verifier=" + "a" * 1025},
         )
         maximum_session_cookie = await client.get(
             "/api/v1/test/cookie-guard", headers={"Cookie": "calypsa_session=" + "a" * 128},
+        )
+        maximum_oauth_state_cookie = await client.get(
+            "/auth/test/cookie-guard", headers={"Cookie": "calypsa_oauth_state=" + "a" * 128},
+        )
+        maximum_pkce_verifier_cookie = await client.get(
+            "/auth/test/cookie-guard", headers={"Cookie": "calypsa_oauth_verifier=" + "a" * 1024},
         )
 
     for response in (duplicate_session, duplicate_split_headers, duplicate_oauth_state):
@@ -2965,6 +3025,8 @@ async def test_dashboard_rejects_duplicate_authentication_cookies():
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["x-content-type-options"] == "nosniff"
     assert maximum_session_cookie.status_code == 204
+    assert maximum_oauth_state_cookie.status_code == 204
+    assert maximum_pkce_verifier_cookie.status_code == 204
 
 
 @pytest.mark.asyncio

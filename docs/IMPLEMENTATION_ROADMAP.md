@@ -3272,3 +3272,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Clear the temporary OAuth state and PKCE verifier cookies on rejection.
 - [x] Add regression coverage for duplicate authorization code, state and provider error parameters.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1576 passed all 7 jobs; Railway deployment b1de008f-8db0-4d86-9eca-365723c650b7 succeeded. The Discord worker and Postgres remained online without pending deployment work. Dashboard API live verification remains unavailable because the current Railway service runs only the Discord worker, not the API HTTP process.
+
+
+## Phase 15 — Production Readiness (Part 350): Bound OAuth callback query values
+
+- [x] Limit OAuth authorization-code values to 2,048 characters and state/provider-error values to 128 characters.
+- [x] Reject oversized values before callback route execution and token exchange.
+- [x] Clear temporary OAuth cookies and return the generic invalid-state redirect for oversized values.
+- [x] Extend duplicate-parameter regression tests to prove no token exchange occurs with valid state/PKCE cookies.
+- [x] Add boundary tests for session, OAuth-state and PKCE-verifier cookie values.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

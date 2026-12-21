@@ -269,12 +269,17 @@ def create_app(
             for prefix in ("/api/v1", "/auth")
         )
         if path == "/auth/discord/callback":
-            callback_parameters = {"code", "state", "error"}
+            callback_parameter_limits = {"code": 2048, "state": 128, "error": 128}
             callback_counts: dict[str, int] = {}
-            for name, _value in request.query_params.multi_items():
-                if name in callback_parameters:
+            oversized_callback_parameter = False
+            for name, value in request.query_params.multi_items():
+                if name in callback_parameter_limits:
                     callback_counts[name] = callback_counts.get(name, 0) + 1
-            if any(count > 1 for count in callback_counts.values()):
+                    oversized_callback_parameter = oversized_callback_parameter or (
+                        len(value) > callback_parameter_limits[name]
+                    )
+            ambiguous_callback = any(count > 1 for count in callback_counts.values())
+            if ambiguous_callback or oversized_callback_parameter:
                 secure = session_cookie_secure(request)
                 response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
                 clear_state_cookie(response, secure)
