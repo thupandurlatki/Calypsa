@@ -2018,3 +2018,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep all third-party runtime and development packages installed for pip-audit scanning.
 - [x] Avoid relying on pip-audit's editable skip handling for locally installed distributions.
 - [ ] Verify dependency audit, Ruff correctness checks, Nginx entrypoint rendering and full CI.
+
+
+## Phase 15 — Production readiness (Part 214): Own dashboard Nginx template rendering explicitly
+
+- [x] Stop relying on implicit template processing in the Nginx Inc unprivileged image.
+- [x] Add an explicit envsubst entrypoint that renders only `CALYPSA_API_UPSTREAM` and preserves `$host`, `$scheme` and other Nginx variables.
+- [x] Validate that the upstream is an HTTP(S) URL with a restricted character set; fail startup if missing or malformed.
+- [x] Ensure the generated configuration directory is writable by the unprivileged UID 101.
+- [ ] Verify live-container startup, rendered proxy/security directives, fail-closed behavior and complete CI.

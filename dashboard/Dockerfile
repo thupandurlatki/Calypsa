@@ -8,10 +8,18 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine
 
-# Substitute only the configured API upstream; preserve Nginx runtime variables such as $host and $uri.
-ENV NGINX_ENVSUBST_FILTER=^CALYPSA_API_UPSTREAM$
+USER root
+RUN apk add --no-cache gettext-envsubst \
+    && mkdir -p /etc/nginx/templates \
+    && chown -R 101:101 /etc/nginx/conf.d /etc/nginx/templates
 
 COPY --from=build /dashboard/dist /usr/share/nginx/html
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY docker-entrypoint.sh /usr/local/bin/calypsa-dashboard-entrypoint
+RUN chmod 0755 /usr/local/bin/calypsa-dashboard-entrypoint
+
+USER 101
+ENTRYPOINT ["/usr/local/bin/calypsa-dashboard-entrypoint"]
+CMD ["nginx", "-g", "daemon off;"]
 
 EXPOSE 8080

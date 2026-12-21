@@ -102,7 +102,7 @@ Do not run migrations from both bot and API services. Do not use `alembic downgr
 - Rotate compromised Discord/OAuth/database credentials at their issuing provider, then update only the affected Railway variables.
 - Never print environment variables, access tokens, cookies, database URLs or decrypted OAuth credentials in diagnostics.
 - Restrict Railway/GitHub access to trusted maintainers; use least privilege.
-- Keep the API private and the frontend as the only public dashboard origin. The frontend Nginx layer applies a restrictive CSP, HSTS, frame denial, nosniff, referrer and permissions policies; its HTML entrypoint is no-store while fingerprinted assets are immutable. CI renders the Nginx template with a placeholder upstream, runs `nginx -t`, and checks that the proxy target, Nginx variables and security/cache headers survive substitution.
+- Keep the API private and the frontend as the only public dashboard origin. The frontend Nginx layer renders its private API upstream through an explicit entrypoint before starting Nginx and applies a restrictive CSP, HSTS, frame denial, nosniff, referrer and permissions policies; its HTML entrypoint is no-store while fingerprinted assets are immutable. CI renders the Nginx template with a placeholder upstream, runs `nginx -t`, and checks that the proxy target, Nginx variables and security/cache headers survive substitution.
 - For suspected moderation abuse or anti-nuke events, preserve audit evidence before changing permissions or restoring server structure.
 - Record incident time, deployment commit, affected service and non-sensitive symptoms.
 
