@@ -3201,4 +3201,5 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep API-side trust disabled by default; retain explicit environment opt-in and IP syntax validation.
 - [x] Document that only a dedicated public-edge API may enable trust after verifying all private callers are trusted.
 - [x] Keep DASHBOARD_TRUST_RAILWAY_X_REAL_IP=false on the existing private-only Discord worker.
+- [x] Final verification: run #1562 exposed a malformed workflow-step indentation after adding the Nginx X-Real-IP assertion; fixed in the follow-up commit and run #1563 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds). Railway's first attempt hit a transient VM-init timeout during pre-deploy; retry succeeded (deployment 03bf1c36-87b1-4427-a7df-f232b3cce9ee, SUCCESS) on commit df9dd3e2ecaf4aae0c120b30d3e45c4548338211.
 - [x] Extend the rendered Nginx configuration CI check and update README, Dashboard API docs, Operations Runbook and release checklist.
