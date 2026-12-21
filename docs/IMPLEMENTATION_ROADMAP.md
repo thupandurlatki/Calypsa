@@ -1962,3 +1962,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep hashed build assets immutable and cacheable while making the HTML entrypoint revalidate on every navigation.
 - [x] Repeat security headers in locations that define their own cache headers to avoid Nginx add_header inheritance gaps.
 - [ ] Verify frontend container build and full CI matrix.
+
+
+## Phase 15 — Production readiness (Part 208): Validate the rendered Nginx runtime configuration in CI
+
+- [x] Extend container CI beyond image build to execute the unprivileged Nginx entrypoint with a test API upstream.
+- [x] Run `nginx -t` after the official template substitution step to catch invalid directives and template/rendering errors.
+- [ ] Verify the expanded CI matrix and existing Railway worker deployment.
