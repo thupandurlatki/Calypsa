@@ -3212,3 +3212,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the explicit create_app override and existing syntactic IP validation / private-network trust boundary.
 - [x] Keep the existing worker configuration unchanged; do not enable edge-header trust on the private-only worker.
 - [x] CI follow-up: treat an explicitly empty environment value as disabled (same safe behavior as unset), retaining rejection of all other unknown values; regression coverage runs on Python 3.11–3.13.
+
+
+## Phase 15 — Production Readiness (Part 344): Reject ambiguous Railway edge-IP headers
+
+- [x] Read the Railway X-Real-IP header as a multi-value field rather than silently selecting one duplicate.
+- [x] Trust the edge address only when exactly one syntactically valid IP header is present; otherwise fall back to the ASGI peer address.
+- [x] Add a regression test proving duplicate X-Real-IP headers cannot select an attacker-controlled rate-limit identity.
+- [x] Preserve the disabled-by-default trust setting, existing single-header behavior and private-only worker configuration.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

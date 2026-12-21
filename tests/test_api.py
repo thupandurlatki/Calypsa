@@ -2391,6 +2391,43 @@ async def test_dashboard_rate_limit_ignores_client_supplied_real_ip_header():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_rate_limit_ignores_ambiguous_duplicate_railway_real_ip_headers():
+    class RecordingLimiter:
+        def __init__(self) -> None:
+            self.keys: list[str] = []
+
+        async def consume(self, key: str, *, limit: int, window_seconds: int):
+            self.keys.append(key)
+            return True, 0
+
+    limiter = RecordingLimiter()
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        rate_limiter=limiter,
+        trust_railway_real_ip=True,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            response = await client.get(
+                "/auth/discord/login",
+                headers=[
+                    ("X-Real-IP", "198.51.100.10"),
+                    ("X-Real-IP", "203.0.113.99"),
+                ],
+                follow_redirects=False,
+            )
+
+    assert response.status_code == 302
+    assert limiter.keys == ["oauth-login:127.0.0.1"]
+
+
+@pytest.mark.asyncio
 async def test_dashboard_concurrent_guild_requests_share_one_rotated_oauth_refresh():
     refresh_calls = 0
 

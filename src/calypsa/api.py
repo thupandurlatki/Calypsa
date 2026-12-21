@@ -421,7 +421,11 @@ def create_app(
             # Railway's public HTTP edge overwrites X-Real-IP. Private-network
             # callers bypass that edge, so enable this only when same-environment
             # services and any alternate ingress are within the trust boundary.
-            railway_client_ip = request.headers.get("x-real-ip", "").strip()
+            # A duplicated edge header is ambiguous: never choose one value.
+            # Fall back to the ASGI peer address unless exactly one valid IP
+            # value is present.
+            railway_ip_headers = request.headers.getlist("x-real-ip")
+            railway_client_ip = railway_ip_headers[0].strip() if len(railway_ip_headers) == 1 else ""
             try:
                 ipaddress.ip_address(railway_client_ip)
             except ValueError:

@@ -44,7 +44,7 @@ The Discord application must have the privileged intents required by enabled fea
 - `PORT=8000` — container listener; Railway may provide this automatically.
 - `DASHBOARD_TRUST_RAILWAY_X_REAL_IP` — optional boolean, default false; enable only when trusting the Railway public edge's overwritten X-Real-IP and all private-network callers in that Railway environment.
 
-Keep the API private/internal. Never expose OAuth client secrets, bot tokens, session secrets or database URLs to the frontend. Keep the API at one replica while its bounded OAuth limiter is process-local. Leave DASHBOARD_TRUST_RAILWAY_X_REAL_IP false unless requests pass through Railway's public edge and all services with private-network access are trusted; private callers can bypass the edge's header sanitization.
+Keep the API private/internal. Never expose OAuth client secrets, bot tokens, session secrets or database URLs to the frontend. Keep the API at one replica while its bounded OAuth limiter is process-local. Leave DASHBOARD_TRUST_RAILWAY_X_REAL_IP false unless requests pass through Railway's public edge and all services with private-network access are trusted; private callers can bypass the edge's header sanitization. Even when enabled, duplicate or malformed X-Real-IP headers fall back to the ASGI peer address.
 
 ### Dashboard frontend (only when separately deployed)
 
