@@ -2237,4 +2237,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Create the Discord channel and opening notice before database persistence; remove the channel if persistence loses a concurrent-open race or otherwise fails.
 - [x] Return a clear already-open response for the unique-conflict path and keep generic failure cleanup safe.
 - [x] Preserve existing ticket opener/staff authorization, command usage and channel overwrites; no new worker or RBAC permission.
-- [ ] Verify migration 0034, Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
+- [x] Verify migration 0034, Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1224 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `81be656`.
+
+
+## Phase 15 — Production readiness (Part 235): Serialize ticket closure
+
+- [x] Re-fetch and lock an open ticket row inside the close transaction before changing its status or transcript.
+- [x] Return a clear already-closed result when another close operation wins the race; never overwrite the first transcript or closer.
+- [x] Emit a durable ticket_closed audit event with actor, opener, channel, ticket resource and transcript size after a successful close.
+- [x] Preserve opener/staff authorization, transcript archival, channel deletion and existing command usage.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

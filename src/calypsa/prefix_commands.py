@@ -2109,7 +2109,18 @@ class PrefixCommands(commands.Cog):
             if item is None:
                 await ctx.reply("This ticket has already been closed.", mention_author=False)
                 return
-            await CommunityWorkflowService(session).close_ticket(item, actor.id, transcript)
+            closed = await CommunityWorkflowService(session).close_ticket(item, actor.id, transcript)
+        if not closed:
+            await ctx.reply("This ticket has already been closed.", mention_author=False)
+            return
+        audit_event = getattr(self.bot, "_audit_event", None)
+        if callable(audit_event):
+            await audit_event(
+                guild, "ticket_closed", actor_id=actor.id, target_id=item.opener_id,
+                channel_id=ctx.channel.id, resource_type="community_ticket",
+                resource_id=item.id,
+                details={"ticket_id": item.id, "transcript_characters": len(transcript)},
+            )
         if settings and settings.transcript_channel_id:
             destination = guild.get_channel(settings.transcript_channel_id)
             if isinstance(destination, discord.TextChannel):

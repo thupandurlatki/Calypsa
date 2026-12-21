@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.community_workflows import CommunityWorkflowService
-from calypsa.models import Base
+from calypsa.models import Base, CommunityTicket
 
 
 @pytest.mark.asyncio
@@ -49,5 +49,38 @@ async def test_only_one_open_ticket_per_guild_member_and_reopen_after_close():
             )
             assert other_guild.guild_id == 11
             assert other_member.opener_id == 21
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_close_is_serialized_and_cannot_overwrite_first_transcript():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    try:
+        async with sessions() as session:
+            item = await CommunityWorkflowService(session).create_ticket(
+                guild_id=30, channel_id=300, opener_id=40,
+            )
+
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            current = await service.ticket(item.channel_id)
+            assert current is not None
+            assert await service.close_ticket(current, actor_id=40, transcript="first") is True
+
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            assert await service.close_ticket(item, actor_id=50, transcript="stale second") is False
+
+        async with sessions() as session:
+            stored = await session.get(CommunityTicket, item.id)
+            assert stored is not None
+            assert stored.status == "closed"
+            assert stored.closed_by == 40
+            assert stored.transcript == "first"
     finally:
         await engine.dispose()

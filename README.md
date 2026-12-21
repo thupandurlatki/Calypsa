@@ -701,3 +701,8 @@ Successful giveaway rerolls now emit a durable audit event with the acting moder
 ### Phase 15 — Production readiness (Part 234): Prevent duplicate open tickets
 
 Open tickets are now protected by a database-level partial unique index on guild and opener, so simultaneous ticket-open requests cannot create multiple active tickets for one member. If a request loses that race or persistence fails, Calypsa removes the newly created Discord channel instead of leaving an orphan.
+
+
+### Phase 15 — Production readiness (Part 235): Serialize ticket closure
+
+Ticket closure now re-locks the open ticket row inside the final transaction. Concurrent close requests cannot overwrite the first closer or transcript; losing requests receive an already-closed response. Successful closures emit a durable ticket_closed audit event through the existing audit outbox.

@@ -257,3 +257,8 @@ Successful rerolls create a giveaway_rerolled audit event with the actor, giveaw
 ### Duplicate ticket-open requests
 
 The database now permits only one open ticket per guild/member pair. If two requests race, only one persists; the losing request removes its temporary Discord channel and receives an already-open response. A new ticket can be opened after the existing ticket has been closed.
+
+
+### Concurrent ticket closure
+
+The close operation locks and revalidates the open ticket record before persisting the transcript. If another close request has already completed, the later request exits without replacing the original transcript or closer. Successful closure is recorded in the audit log.
