@@ -2652,3 +2652,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve combined-filter behavior, guild scoping, permission checks and existing response contracts.
 - [x] Update README and Operations Runbook with the independent-filter coverage.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 280): Verify audit snowflake filter boundaries
+
+- [x] Cover actor and target filters with zero, non-numeric, over-64-bit and overlength inputs.
+- [x] Verify the CSV export endpoint shares the same invalid actor/target filter behavior as the JSON listing.
+- [x] Preserve valid independent/combined filtering, keyset pagination, guild scoping and response contracts; no schema change.
+- [x] Update README and Operations Runbook with the validation contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
