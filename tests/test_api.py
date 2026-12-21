@@ -1681,6 +1681,13 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             actor_older = await client.get("/api/v1/guilds/777/audit?actor_id=123&before_id=30&limit=1")
             target_only = await client.get("/api/v1/guilds/777/audit?target_id=456&limit=1")
             target_older = await client.get("/api/v1/guilds/777/audit?target_id=456&before_id=30&limit=1")
+            invalid_cursor_zero = await client.get("/api/v1/guilds/777/audit?before_id=0")
+            invalid_cursor_negative = await client.get("/api/v1/guilds/777/audit?before_id=-1")
+            invalid_cursor_overflow = await client.get(
+                "/api/v1/guilds/777/audit?before_id=9223372036854775808",
+            )
+            invalid_limit_zero = await client.get("/api/v1/guilds/777/audit?limit=0")
+            invalid_limit_overflow = await client.get("/api/v1/guilds/777/audit?limit=101")
             invalid = await client.get("/api/v1/guilds/777/audit?actor_id=not-a-number")
             invalid_target = await client.get("/api/v1/guilds/777/audit?target_id=0")
             invalid_actor_zero = await client.get("/api/v1/guilds/777/audit?actor_id=0")
@@ -1732,6 +1739,10 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert response.json()["filters"]["event_type"] == "member_banned"
         assert response.json()["filters"]["actor_id"] == "123"
         assert response.json()["filters"]["target_id"] == "456"
+        assert all(response.status_code == 422 for response in (
+            invalid_cursor_zero, invalid_cursor_negative, invalid_cursor_overflow,
+            invalid_limit_zero, invalid_limit_overflow,
+        ))
         assert invalid.status_code == 422
         assert invalid_target.status_code == 422
         assert all(response.status_code == 422 for response in (
