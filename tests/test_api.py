@@ -258,6 +258,75 @@ async def test_dashboard_api_liveness_and_database_readiness_lifecycle():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_auth_readiness_requires_oauth_configuration_and_session_store(monkeypatch):
+    monkeypatch.setattr("calypsa.api.os.getenv", lambda key, default="": {
+        "DISCORD_CLIENT_ID": "client-id",
+        "DISCORD_CLIENT_SECRET": "client-secret",
+        "DASHBOARD_OAUTH_REDIRECT_URI": "https://dashboard.example.com/auth/discord/callback",
+        "DASHBOARD_SESSION_SECRET": "s" * 48,
+    }.get(key, default))
+    app = create_app(
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="s" * 48,
+        session_store_factory=lambda _sessions, _secret: object(),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test",
+        ) as client:
+            response = await client.get("/health/auth-ready")
+        assert response.status_code == 200
+        assert response.json() == {
+            "status": "ready", "oauth": "configured", "session_store": "available",
+        }
+
+
+@pytest.mark.asyncio
+async def test_dashboard_auth_readiness_reports_missing_oauth_without_secret_details():
+    app = create_app(
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=lambda _sessions, _secret: object(),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test",
+        ) as client:
+            response = await client.get("/health/auth-ready")
+        assert response.status_code == 503
+        assert response.json() == {
+            "detail": {"status": "not_ready", "oauth": "misconfigured"},
+        }
+        assert "client-secret" not in response.text
+        assert "session" not in response.text.lower().replace("session_store", "")
+
+
+@pytest.mark.asyncio
+async def test_dashboard_auth_readiness_reports_unavailable_session_store():
+    app = create_app(
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_secret="short",
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test",
+        ) as client:
+            response = await client.get("/health/auth-ready")
+        assert response.status_code == 503
+        assert response.json() == {
+            "detail": {"status": "not_ready", "session_store": "unavailable"},
+        }
+
+
+@pytest.mark.asyncio
 async def test_dashboard_api_reports_unconfigured_database_without_blocking_liveness():
     app = create_app(database_url="", database_factory=FakeDatabase)
     async with app.router.lifespan_context(app):

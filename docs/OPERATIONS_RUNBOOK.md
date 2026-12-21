@@ -54,6 +54,7 @@ Keep the API private/internal. Never expose OAuth client secrets, bot tokens, se
 For the API service:
 - `GET /health/live` must return HTTP 200 and `{"status":"ok"}`.
 - `GET /health/ready` must return HTTP 200 only when PostgreSQL is reachable; otherwise it returns HTTP 503 with a generic state.
+- `GET /health/auth-ready` must return HTTP 200 only when OAuth settings and the encrypted session store are usable; otherwise it returns HTTP 503 without disclosing secret values.
 - Do not expose readiness details beyond their intended operational use.
 
 For the Discord worker:

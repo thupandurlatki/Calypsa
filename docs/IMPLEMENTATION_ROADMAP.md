@@ -1944,3 +1944,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a release checklist that separates CI verification from production-only approvals and checks.
 - [x] Document that the current Railway topology contains the existing Discord worker and PostgreSQL; dashboard API/frontend require separately approved services and OAuth credentials.
 - [x] Preserve the single-worker topology and avoid creating duplicate paid services or running concurrent migration jobs.
+
+
+## Phase 15 — Production readiness (Part 206): Dashboard authentication readiness probe
+
+- [x] Add a separate `/health/auth-ready` endpoint without changing liveness or database-readiness semantics.
+- [x] Require an initialized encrypted session store and valid OAuth client ID, client secret, HTTPS redirect URI and session secret.
+- [x] Return only generic failure categories; never expose credentials or session secrets.
+- [x] Add regression coverage for fully configured, missing OAuth and unavailable session-store states.
+- [x] Document the new probe for API operations; keep Railway worker topology unchanged.

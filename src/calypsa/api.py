@@ -354,6 +354,32 @@ def create_app(
             ) from None
         return {"status": "ready", "database": "connected"}
 
+    @app.get("/health/auth-ready", tags=["health"])
+    async def authentication_readiness() -> dict[str, str]:
+        """Report whether OAuth and the encrypted server-side session store are usable."""
+        if getattr(app.state, "database", None) is None:
+            raise HTTPException(
+                status_code=503,
+                detail={"status": "not_ready", "database": "not_configured"},
+            )
+        if getattr(app.state, "dashboard_session_store", None) is None:
+            raise HTTPException(
+                status_code=503,
+                detail={"status": "not_ready", "session_store": "unavailable"},
+            )
+        try:
+            auth_config()
+        except HTTPException:
+            raise HTTPException(
+                status_code=503,
+                detail={"status": "not_ready", "oauth": "misconfigured"},
+            ) from None
+        return {
+            "status": "ready",
+            "oauth": "configured",
+            "session_store": "available",
+        }
+
     @app.get("/auth/discord/login", tags=["authentication"])
     async def discord_login(request: Request) -> RedirectResponse:
         await enforce_dashboard_rate_limit(request, "oauth-login", limit=10, window_seconds=60)

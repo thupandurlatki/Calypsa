@@ -13,7 +13,8 @@ Install the project and run the `calypsa-api` console entrypoint. It launches Uv
 ## Health endpoints
 
 - `GET /health/live` — process liveness; independent of PostgreSQL.
-- `GET /health/ready` — database readiness; returns only generic configured/connected/unavailable state.
+- `GET /health/ready` — database connectivity readiness; returns only generic configured/connected/unavailable state.
+- `GET /health/auth-ready` — dashboard authentication readiness; returns ready only when the encrypted server-side session store is initialized and the Discord OAuth client ID, secret, HTTPS redirect URI and session secret pass validation. It never returns secret values.
 
 ## Discord OAuth and sessions
 
