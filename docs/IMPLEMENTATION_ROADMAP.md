@@ -3163,3 +3163,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Return a generic HTTP 403 with the complete private no-store/security-header policy.
 - [x] Add regression coverage for same-origin, cross-origin, sibling-subdomain, Fetch Metadata and logout paths.
 - [x] Update README, Dashboard API documentation, Operations Runbook and release checklist.
+
+
+## Phase 15 — Production Readiness (Part 339): Fail closed on ambiguous request origins
+
+- [x] Reject duplicate Origin headers rather than accepting an ambiguous first/last value.
+- [x] Handle malformed Host/port parsing as a forbidden request, not an unhandled middleware exception.
+- [x] Add regression coverage for invalid Host ports and duplicate Origin headers.
+- [x] Preserve the Part 338 same-origin, cross-origin and Fetch Metadata behavior.
+- [x] Update README, Dashboard API documentation, Operations Runbook and release checklist.

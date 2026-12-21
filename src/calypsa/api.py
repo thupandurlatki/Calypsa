@@ -274,16 +274,21 @@ def create_app(
         )
 
         if is_cookie_authenticated_mutation:
-            origin = request.headers.get("origin")
+            origins = request.headers.getlist("origin")
+            origin = origins[0] if len(origins) == 1 else None
             fetch_site = request.headers.get("sec-fetch-site", "").strip().casefold()
-            scheme = request.url.scheme.casefold()
-            host = request.url.hostname.casefold() if request.url.hostname else ""
-            port = request.url.port
-            if port == (443 if scheme == "https" else 80):
-                port = None
-            expected = (scheme, host, port)
+            try:
+                request_url = urlsplit(str(request.url))
+                scheme = request_url.scheme.casefold()
+                host = request_url.hostname.casefold() if request_url.hostname else ""
+                port = request_url.port
+                if port == (443 if scheme == "https" else 80):
+                    port = None
+                expected = (scheme, host, port) if scheme in {"http", "https"} and host else None
+            except ValueError:
+                expected = None
 
-            origin_mismatch = False
+            origin_mismatch = len(origins) > 1 or expected is None
             if origin is not None:
                 try:
                     parsed_origin = urlsplit(origin)
@@ -303,7 +308,7 @@ def create_app(
                         if origin_port == (443 if origin_scheme == "https" else 80):
                             origin_port = None
                         supplied = (origin_scheme, parsed_origin.hostname.casefold(), origin_port)
-                        origin_mismatch = supplied != expected
+                        origin_mismatch = origin_mismatch or supplied != expected
                 except ValueError:
                     origin_mismatch = True
 

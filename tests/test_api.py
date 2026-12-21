@@ -2833,3 +2833,36 @@ async def test_dashboard_logout_rejects_cross_origin_request_before_revocation()
     assert response.status_code == 403
     assert response.json() == {"detail": "Cross-origin request blocked."}
     assert response.headers["cache-control"] == "no-store"
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_mutation_origin_parser_fails_closed_on_invalid_host_and_duplicate_origin():
+    app = create_app()
+
+    @app.post("/api/v1/test/origin-validation", status_code=204)
+    async def origin_validation_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://dashboard.example.com",
+    ) as client:
+        invalid_host = await client.post(
+            "/api/v1/test/origin-validation",
+            headers={
+                "Origin": "https://dashboard.example.com",
+                "Host": "dashboard.example.com:invalid",
+            },
+        )
+        duplicate_origin = await client.post(
+            "/api/v1/test/origin-validation",
+            headers=[
+                ("Origin", "https://dashboard.example.com"),
+                ("Origin", "https://attacker.example"),
+            ],
+        )
+
+    assert invalid_host.status_code == 403
+    assert duplicate_origin.status_code == 403
+    assert invalid_host.headers["cache-control"] == "no-store"

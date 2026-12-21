@@ -84,3 +84,6 @@ The frontend sign-in view maps oauth_denied, invalid_state, expired_state, sessi
 ## Browser mutation protection
 
 Unsafe browser mutations (POST, PUT, PATCH, DELETE) under /api/v1 and POST /auth/logout validate the request Origin against the API's exact scheme, host and effective port. Requests explicitly marked Sec-Fetch-Site: cross-site are rejected; same-site without a matching Origin is also rejected so sibling subdomains are not implicitly trusted. Rejections return a generic HTTP 403 and retain the private no-store/security headers. Requests from non-browser clients that omit both headers remain supported. Keep the dashboard frontend and API same-origin through the documented reverse proxy; do not add permissive CORS rules for credentialed dashboard mutations.
+
+
+Origin parsing fails closed: malformed Host/port values and duplicate Origin headers are rejected instead of causing middleware exceptions or selecting one ambiguous value.
