@@ -3579,7 +3579,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve valid IPv4/IPv6 literals, localhost development traffic and normal hyphenated DNS hostnames.
 - [x] Add regression cases for malformed Host DNS labels and numeric hosts.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending: CI run #1608 exposed that Host validation had become stricter than the OAuth callback validator and rejected valid single-label internal hosts such as the existing test alias `test`. The correction in Part 378 restores this internal-host case without weakening OAuth callback validation.
+- [x] Final verification: GitHub Actions run #1609 passed all 7 jobs; Railway deployment e6313b5b-e771-4460-8f8f-3754ae0ba855 succeeded after allowing valid single-label internal Host aliases. Calypsa and Postgres are online with no pending deployment work.
 
 
 ## Phase 15 — Production Readiness (Part 378): Preserve valid single-label internal Host aliases
@@ -3588,5 +3588,16 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep the stricter OAuth callback policy requiring a multi-label DNS name, IP literal or the explicit localhost development exception.
 - [x] Preserve shared DNS label character/length checks and reject malformed Host values.
 - [x] Reuse existing API tests that exercise the internal `http://test` Host alias and add documentation clarifying the distinction.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1609 passed all 7 jobs; Railway deployment e6313b5b-e771-4460-8f8f-3754ae0ba855 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 379): Require Host on every private request
+
+- [x] Require exactly one Host header on every /api/v1 and /auth request before route dispatch.
+- [x] Preserve separate duplicate-Host and invalid-Host rejection details.
+- [x] Keep canonical DNS/IP syntax validation and the explicitly bounded single-label internal-host allowance.
+- [x] Update the direct ASGI body-timeout fixture to include the Host required by the private-route contract.
+- [x] Add direct middleware regression coverage for missing Host and all private response security headers.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

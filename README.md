@@ -1057,3 +1057,5 @@ If a private API request includes Transfer-Encoding, Calypsa accepts only the si
 Private-route Host headers now use the same canonical DNS/IP validator as Discord OAuth callback hosts. Empty DNS labels, invalid label boundaries, overlong labels, trailing-dot names, numeric final labels and malformed IPv4-like hosts are rejected before GET or mutation route handling.
 
 Private Host validation permits single-label internal aliases (for example, a private service hostname) while OAuth callback configuration still requires a canonical public DNS hostname or IP literal. Both share the same label-character and length rules.
+
+All private `/api/v1` and `/auth` requests must include exactly one Host header. Missing Host is rejected with HTTP 400 before route handling; duplicate and syntactically invalid Host values retain their existing fail-closed responses.

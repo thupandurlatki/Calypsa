@@ -210,6 +210,9 @@ class DashboardRequestLimitsMiddleware:
         if len(host_headers) > 1:
             await reject(400, "Ambiguous Host header.")
             return
+        if not host_headers:
+            await reject(400, "Host header is required.")
+            return
         if host_headers:
             try:
                 host_value = host_headers[0].decode("ascii")

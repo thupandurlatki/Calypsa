@@ -156,3 +156,5 @@ The private request-body boundary accepts only a single `Transfer-Encoding: chun
 Private-route `Host` values must be canonical IP literals or valid DNS hostnames using the same validator as `DASHBOARD_OAUTH_REDIRECT_URI`. Invalid DNS label syntax, empty labels, overlong labels, trailing dots, numeric final labels and malformed IPv4-like hosts return HTTP 400 before route dispatch.
 
 For request `Host` fields, the shared hostname validator also permits a syntactically valid single-label internal alias, since private services and test environments may use one. OAuth callback configuration remains stricter and requires a canonical DNS name with at least two labels (except the explicit `localhost` development exception) or an IP literal.
+
+Private `/api/v1` and `/auth` routes require exactly one valid `Host` header. Missing Host returns HTTP 400 (`Host header is required.`); duplicate Host fields remain rejected as ambiguous, and invalid authority or hostname syntax returns HTTP 400 before route dispatch.

@@ -737,3 +737,5 @@ When Transfer-Encoding is present on a private dashboard request, it must be exa
 Dashboard `Host` headers are checked for canonical DNS/IP syntax as well as authority/port framing. Requests using empty labels, leading/trailing hyphens, labels over 63 characters, trailing-dot names, numeric final labels or malformed IPv4-like values return HTTP 400. Correct the client Host header rather than normalizing it in an intermediary.
 
 A single-label Host such as an internal service alias is accepted when it is syntactically valid; this does not relax OAuth callback URI rules, which require a public-style DNS name or IP literal (with exact localhost development support). Invalid label characters, lengths or boundaries remain rejected.
+
+Dashboard API requests must include exactly one valid Host header. HTTP 400 with `Host header is required.` indicates the ingress or client omitted Host; HTTP 400 with an ambiguous/invalid Host detail indicates duplicate or malformed authority metadata. Confirm the reverse proxy forwards the original Host as one field.
