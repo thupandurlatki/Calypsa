@@ -593,3 +593,8 @@ The PostgreSQL integration plan test covers all three selective audit keyset pat
 ### Unfiltered and event-type audit PostgreSQL plan checks
 
 The PostgreSQL EXPLAIN suite additionally covers the unfiltered guild cursor through `ix_audit_log_entries_guild_id_order` and the event-type cursor through `ix_audit_log_entries_guild_event_type_id`. Together with the actor-only, target-only and combined actor-target plans, these checks cover every selective keyset filter shape currently exposed by the dashboard audit listing.
+
+
+### Dashboard API cache-control policy
+
+Every `/api/v1/` response receives `Cache-Control: no-store` and `Pragma: no-cache` after route handling. This applies to successful JSON responses, CSV attachments and authorization/validation errors, so session-bound dashboard data is not retained by browser or intermediary caches. The middleware intentionally does not change caching behavior for static assets or non-API health/documentation routes.
