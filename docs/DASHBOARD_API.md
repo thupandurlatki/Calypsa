@@ -25,6 +25,7 @@ Configure all of the following:
 - `DASHBOARD_OAUTH_REDIRECT_URI` (HTTPS in production; exact localhost/127.0.0.1 HTTP origins are allowed for development)
 - `DASHBOARD_SESSION_SECRET` (at least 32 characters of high-entropy random data)
 - `DISCORD_BOT_TOKEN` (private Railway variable reference to the existing bot service's token; used only for Discord guild-member verification)
+- `DASHBOARD_TRUST_RAILWAY_X_REAL_IP` (optional; defaults to false; enable only for a trusted Railway public-edge ingress boundary as described below)
 
 The OAuth flow requests identify and guild scopes, uses signed short-lived state and PKCE S256, and validates the redirect URI against the allowlist. Login is limited to 10 requests per client IP per 60 seconds and callback to 20 per IP per 60 seconds; throttled requests return HTTP 429 with Retry-After. The limiter is bounded and process-local, so run one API replica until a shared limiter is configured. By default, rate limiting ignores client-supplied X-Real-IP and uses the ASGI peer address. On Railway, set DASHBOARD_TRUST_RAILWAY_X_REAL_IP=true only when the API receives traffic through Railway's public edge and every workload with private-network access is trusted; private callers can bypass edge header sanitization. The setting defaults to false.
 
