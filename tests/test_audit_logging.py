@@ -2548,3 +2548,14 @@ def test_audit_attempt_recovery_index_covers_latest_unfinished_attempt():
         if item.name == "ix_audit_attempt_outbox_finished_id"
     )
     assert list(index.columns.keys()) == ["outbox_id", "finished_at", "id"]
+
+
+
+def test_audit_attempt_outbox_outcome_index_covers_guild_attempt_statistics():
+    from calypsa.models import AuditNotificationAttempt
+
+    index = next(
+        item for item in AuditNotificationAttempt.__table__.indexes
+        if item.name == "ix_audit_attempt_outbox_outcome"
+    )
+    assert list(index.columns.keys()) == ["outbox_id", "outcome"]

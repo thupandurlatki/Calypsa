@@ -206,6 +206,7 @@ class AuditNotificationAttempt(Base):
         Index("ix_audit_attempt_outbox_number_finished", "outbox_id", "attempt_number", "finished_at"),
         Index("ix_audit_attempt_outbox_finished_id", "outbox_id", "finished_at", "id"),
         Index("ix_audit_attempt_outcome_started", "outcome", "started_at"),
+        Index("ix_audit_attempt_outbox_outcome", "outbox_id", "outcome"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     outbox_id: Mapped[int] = mapped_column(ForeignKey("audit_notification_outbox.id", ondelete="CASCADE"), nullable=False)

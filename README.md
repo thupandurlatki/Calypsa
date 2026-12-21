@@ -816,3 +816,6 @@ Audit outbox completion fencing has a composite `(outbox_id, attempt_number, fin
 
 
 Stale audit lease recovery has a dedicated `(outbox_id, finished_at, id)` index for locating the latest unfinished attempt when reclaiming an expired outbox lease.
+
+
+Guild-scoped audit attempt outcome statistics are backed by `(outbox_id, outcome)`, matching the outbox join and grouped attempt-outcome count while retaining the separate outcome/time reporting index.
