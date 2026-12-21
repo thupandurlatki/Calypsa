@@ -930,3 +930,6 @@ The no-store and defensive security-header policy also covers OAuth login, callb
 
 
 OAuth logout responses are also checked for the no-store and defensive security headers, alongside login and callback redirects.
+
+
+OAuth state-mismatch redirects and authentication-not-configured (503) responses are also checked for the no-store and defensive response headers, covering OAuth error paths as well as normal login/callback/logout flows.
