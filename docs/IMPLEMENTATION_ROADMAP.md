@@ -2838,4 +2838,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the policy on audit JSON, CSV export and a 403 export response.
 - [x] Leave static assets and non-API health/documentation routes unchanged.
 - [x] Update README and Operations Runbook with the cache policy.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1426 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `af4eab4`.
+
+
+## Phase 15 — Production Readiness (Part 300): Add defensive dashboard API response headers
+
+- [x] Set `X-Content-Type-Options: nosniff` on every `/api/v1/` response.
+- [x] Set `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`.
+- [x] Verify the headers on audit JSON and CSV responses.
+- [x] Preserve the Part 299 no-store policy and leave non-API routes unchanged.
+- [x] Update README and Operations Runbook with the response-header contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
