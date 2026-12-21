@@ -296,9 +296,9 @@ def create_app(
     async def enforce_dashboard_rate_limit(
         request: Request, scope: str, *, limit: int, window_seconds: int,
     ) -> None:
-        candidate = request.headers.get("x-real-ip")
-        if not candidate and request.client is not None:
-            candidate = request.client.host
+        # Never trust a client-supplied X-Real-IP header. Uvicorn's trusted
+        # proxy-header handling populates request.client.host when configured.
+        candidate = request.client.host if request.client is not None else None
         try:
             client_ip = str(ipaddress.ip_address((candidate or "unknown").strip()))
         except ValueError:
