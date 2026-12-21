@@ -795,3 +795,6 @@ Stale audit outbox lease recovery processes the oldest claimed rows first, using
 
 
 Per-guild audit-history retention uses a composite `(guild_id, created_at, id)` index matching its bounded oldest-first cleanup query; existing resource-correlation indexes remain intact.
+
+
+Audit outbox retention scans have dedicated `(status, delivered_at, id)` and `(status, created_at, id)` indexes for bounded oldest-first pruning of delivered and failed notifications respectively.

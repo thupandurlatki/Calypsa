@@ -360,3 +360,9 @@ Expired audit outbox leases are recovered in stable `(claimed_at, id)` order, 10
 ### Audit history retention query index
 
 Migration 0040 adds `ix_audit_log_entries_guild_created` on `(guild_id, created_at, id)` to support the retention worker's per-guild oldest-first bounded scan. The existing resource-correlation index is preserved; this migration adds an index only and does not delete or rewrite audit history.
+
+
+
+### Audit outbox retention indexes
+
+Migration 0041 adds separate composite indexes for the delivered and failed retention scans: `(status, delivered_at, id)` and `(status, created_at, id)`. These match each worker filter and oldest-first batch order. The indexes do not change retention windows, active-delivery protection or durable outbox contents.

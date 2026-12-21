@@ -2459,4 +2459,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the existing audit resource-correlation index and individual lookup indexes.
 - [x] Add reversible migration 0040 that adds only the index and preserves all audit history.
 - [x] Add model metadata regression coverage for the exact composite index columns.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1259 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `149271d`.
+
+
+## Phase 15 — Production Readiness (Part 259): Index terminal audit outbox retention scans
+
+- [x] Add `(status, delivered_at, id)` for delivered-notification retention and oldest-first batching.
+- [x] Add `(status, created_at, id)` for failed-notification retention and oldest-first batching.
+- [x] Add reversible migration 0041 with index-only changes; preserve active delivery and existing retention policy.
+- [x] Add model metadata regression coverage for both exact composite index definitions.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

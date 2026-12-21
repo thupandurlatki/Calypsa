@@ -2470,3 +2470,15 @@ def test_audit_history_retention_index_covers_guild_created_order():
         if item.name == "ix_audit_log_entries_guild_created"
     )
     assert list(index.columns.keys()) == ["guild_id", "created_at", "id"]
+
+
+
+def test_audit_outbox_retention_indexes_cover_status_timestamp_ordering():
+    from calypsa.models import AuditNotificationOutbox
+
+    indexes = {
+        item.name: list(item.columns.keys())
+        for item in AuditNotificationOutbox.__table__.indexes
+    }
+    assert indexes["ix_audit_outbox_status_delivered"] == ["status", "delivered_at", "id"]
+    assert indexes["ix_audit_outbox_status_created"] == ["status", "created_at", "id"]
