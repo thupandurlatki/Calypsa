@@ -2727,4 +2727,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify a guild without `logs.view` receives HTTP 403 from CSV export.
 - [x] Preserve shared guild scoping, JSON/export redaction behavior and CSV response contracts.
 - [x] Update README and Operations Runbook with export security guarantees.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1346 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `563eb09`.
+
+
+## Phase 15 — Production Readiness (Part 288): Verify CSV formula neutralization end to end
+
+- [x] Add a formula-like event type to the audit CSV export integration fixture.
+- [x] Assert the exported cell is apostrophe-prefixed and no raw formula-leading CSV row is emitted.
+- [x] Preserve existing helper-level coverage for all dangerous formula prefixes.
+- [x] Update README and Operations Runbook with the route-level CSV safety guarantee.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

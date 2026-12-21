@@ -1023,6 +1023,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             ),
             SimpleNamespace(id=90, guild_id=777, event_type="member_join", actor_id=None,
                 target_id=789, details={"note": "older"}, created_at=created),
+            SimpleNamespace(id=88, guild_id=777, event_type="=1+1", actor_id=123,
+                target_id=456, details={}, created_at=created),
             SimpleNamespace(id=89, guild_id=778, event_type="other_guild", actor_id=None,
                 target_id=None, details={}, created_at=created),
         ]
@@ -1054,6 +1056,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
         assert events.status_code == 200
         assert exported.status_code == 200
         assert "[REDACTED]" in exported.text
+        assert "'=1+1" in exported.text
+        assert "\\r\\n=1+1" not in exported.text
         for sensitive_value in (
             "must-not-leak", "session-must-not-leak", "bearer-must-not-leak",
             "key-must-not-leak", "refresh-must-not-leak",
