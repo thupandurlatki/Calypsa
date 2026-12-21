@@ -2894,4 +2894,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify `/health/ready` retains its existing response without private API cache/security headers.
 - [x] Preserve the middleware scope on `/api/v1/` and `/auth/` only.
 - [x] Update README and Operations Runbook with the public health-route scope.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1468 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `d95f7f4`.
+
+
+## Phase 15 — Production Readiness (Part 306): Match private middleware paths on boundaries
+
+- [x] Match `/api/v1` and `/auth` exact prefixes as well as slash-delimited descendants.
+- [x] Verify exact-prefix 404 responses still carry `Cache-Control: no-store`.
+- [x] Avoid loose-prefix matches against unrelated paths such as `/api/v10` or `/author`.
+- [x] Update README and Operations Runbook with the route-boundary behavior.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
