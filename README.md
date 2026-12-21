@@ -661,3 +661,8 @@ failing, or the bot cannot currently manage the role no longer blocks later
 records from being examined. Each record is still re-locked and revalidated
 before the Discord mutation, preserving concurrent extension safety and the
 single existing worker.
+
+
+### Phase 15 — Production readiness (Part 227): isolate temporary-role expiry record failures
+
+Unexpected guild-cache, member-resolution, role-inspection or database errors are now isolated to the individual temporary-role expiry record being processed. The existing worker logs the record ID, retains its durable expiry row, and continues through the rest of the current page; the next cycle retries the retained row. Expected Discord permission/API failures keep their existing retry behavior. This does not add another worker or change expiry ordering.

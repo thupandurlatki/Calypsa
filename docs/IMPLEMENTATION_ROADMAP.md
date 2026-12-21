@@ -2161,3 +2161,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the per-record PostgreSQL row lock and expiry re-check across Discord role removal; preserve the existing single worker and retry-on-next-cycle behavior.
 - [x] Add regression tests for multi-page backlogs with identical expiry timestamps and invalid page-size rejection.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1206 passed); verify the existing Railway worker deployment SUCCESS.
+
+
+## Phase 15 — Production readiness (Part 227): Isolate temporary-role expiry record failures
+
+- [x] Catch unexpected per-record failures inside the existing expiry page loop rather than aborting the entire page.
+- [x] Retain the failed record in PostgreSQL for the next cycle and log its record ID without logging sensitive member or guild data.
+- [x] Continue processing later records in the same page; preserve keyset cursor advancement, row-lock revalidation and Discord permission checks.
+- [x] Add a worker-level regression test proving a failure on the first record does not prevent later records from being visited.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

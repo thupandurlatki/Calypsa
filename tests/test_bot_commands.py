@@ -200,3 +200,59 @@ async def test_temporary_role_expiry_skips_fetch_for_cached_members():
             raise AssertionError("cached member should not trigger an API request")
 
     assert await _fetch_temporary_role_member(Guild(), 12346) is expected
+
+
+@pytest.mark.asyncio
+async def test_temporary_role_expiry_worker_continues_after_record_specific_failure(monkeypatch):
+    import asyncio
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.bot import CalypsaBot
+
+    expiry = datetime.now(UTC)
+    records = [
+        SimpleNamespace(id=1, guild_id=101, user_id=201, role_id=301, expires_at=expiry),
+        SimpleNamespace(id=2, guild_id=102, user_id=202, role_id=302, expires_at=expiry),
+    ]
+    page_calls = []
+
+    class Lifecycle:
+        def __init__(self, session):
+            pass
+
+        async def due_temporary_roles(self, *, after=None, limit=100):
+            page_calls.append(after)
+            return records if after is None else []
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    guild_lookups = []
+
+    def get_guild(guild_id):
+        guild_lookups.append(guild_id)
+        if guild_id == 101:
+            raise RuntimeError("stale guild cache entry")
+        return None
+
+    async def stop_after_cycle(_seconds):
+        raise asyncio.CancelledError
+
+    fake_bot = SimpleNamespace(
+        wait_until_ready=AsyncMock(), is_closed=lambda: False,
+        database=Database(), get_guild=get_guild,
+    )
+    monkeypatch.setattr("calypsa.bot.RoleLifecycleService", Lifecycle)
+    monkeypatch.setattr("calypsa.bot.asyncio.sleep", stop_after_cycle)
+
+    with pytest.raises(asyncio.CancelledError):
+        await CalypsaBot._temporary_role_expiry_loop(fake_bot)
+
+    assert guild_lookups == [101, 102]
+    assert page_calls == [None, (expiry, 2)]
+    fake_bot.wait_until_ready.assert_awaited_once()

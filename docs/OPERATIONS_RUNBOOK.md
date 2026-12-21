@@ -209,3 +209,13 @@ again under its database row lock immediately before Discord mutation. Do not
 manually edit or delete stuck rows; investigate the guild availability,
 member state, role hierarchy and Discord API failure while allowing later pages
 to continue.
+
+
+### Temporary-role expiry per-record failures
+
+An unexpected failure while processing one expiry record is isolated to that
+record. The worker logs its record ID, leaves the durable PostgreSQL row intact,
+and continues with later records in the current page. Inspect repeated failures
+using the worker logs and the existing temporary-role backlog status; correct
+the underlying guild/member/role or database condition and let the next worker
+cycle retry. Do not manually delete the expiry row or start a second worker.
