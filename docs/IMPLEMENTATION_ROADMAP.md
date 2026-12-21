@@ -2009,7 +2009,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Exclude the local editable Calypsa package itself from PyPI vulnerability lookup while auditing all installed third-party dependencies.
 - [x] Restrict Nginx template substitution to CALYPSA_API_UPSTREAM so built-in Nginx variables cannot be accidentally expanded.
 - [x] Run the frontend container normally, allowing its official entrypoint to render templates before inspecting the resulting config with docker exec.
-- [ ] Verify dependency audit, correctness lint, rendered proxy/security directives and all CI jobs.
+- [x] Verify dependency audit, correctness lint, rendered proxy/security directives and all CI jobs.
 
 
 ## Phase 15 — Production readiness (Part 211 follow-up 3): Exclude the local editable package from the installed-environment audit
@@ -2017,7 +2017,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Remove only the repository's editable Calypsa distribution from the audit environment after its dependencies are installed.
 - [x] Keep all third-party runtime and development packages installed for pip-audit scanning.
 - [x] Avoid relying on pip-audit's editable skip handling for locally installed distributions.
-- [ ] Verify dependency audit, Ruff correctness checks, Nginx entrypoint rendering and full CI.
+- [x] Verify dependency audit, Ruff correctness checks, Nginx entrypoint rendering and full CI.
 
 
 ## Phase 15 — Production readiness (Part 214): Own dashboard Nginx template rendering explicitly
@@ -2026,7 +2026,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add an explicit envsubst entrypoint that renders only `CALYPSA_API_UPSTREAM` and preserves `$host`, `$scheme` and other Nginx variables.
 - [x] Validate that the upstream is an HTTP(S) URL with a restricted character set; fail startup if missing or malformed.
 - [x] Ensure the generated configuration directory is writable by the unprivileged UID 101.
-- [ ] Verify live-container startup, rendered proxy/security directives, fail-closed behavior and complete CI.
+- [x] Verify live-container startup, rendered proxy/security directives, fail-closed behavior and complete CI.
 
 
 ## Phase 15 — Production readiness (Part 211 follow-up 5): Upgrade audited Python dependencies
@@ -2034,11 +2034,19 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Raise cryptography to 50.0.0, the first non-vulnerable release identified by the CI advisory database.
 - [x] Raise the development pytest floor to 9.0.3, the first non-vulnerable release identified by the CI advisory database.
 - [x] Keep all package ranges bounded to the next major version and rerun the full Python compatibility matrix.
-- [ ] Confirm pip-audit reports no known vulnerabilities and regression suites pass.
+- [x] Confirm pip-audit reports no known vulnerabilities and regression suites pass.
 
 
 ## Phase 15 — Production readiness (Part 211 follow-up 6): Preserve warning-policy response data while clearing lint findings
 
 - [x] Restore the policy result assignment in the warning escalation configure command because its confirmation message displays the persisted threshold, window and timeout.
 - [x] Remove only the unused return assignment in the disable command, which intentionally sends a fixed confirmation.
-- [ ] Re-run Ruff F diagnostics and all command regression tests.
+- [x] Re-run Ruff F diagnostics and all command regression tests.
+
+
+## Phase 15 — Production readiness (Part 216): Audit resolved dashboard dependencies
+
+- [x] Add an npm audit gate after npm resolves the frontend dependency graph in CI.
+- [x] Fail the release gate on high and critical npm advisories.
+- [x] Keep the audit independent of Railway and production credentials.
+- [ ] Verify npm audit and the full test/build/container matrix.

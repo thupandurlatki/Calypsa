@@ -105,6 +105,8 @@ jobs:
           node-version: "22"
       - name: Install dashboard dependencies
         run: npm install --no-audit --no-fund
+      - name: Audit resolved dashboard dependencies
+        run: npm audit --audit-level=high
       - name: Run dashboard tests
         run: npm test
       - name: Build dashboard
