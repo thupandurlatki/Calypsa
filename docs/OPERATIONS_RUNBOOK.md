@@ -456,3 +456,6 @@ Migration 0054 drops the standalone `ix_audit_log_entries_guild_id` and `ix_audi
 
 
 The `AuditLogEntry.guild_id` model declaration no longer requests an implicit standalone index; guild-only lookups remain covered by the leading `guild_id` column of both retained audit composites. This keeps ORM metadata aligned with migration 0054.
+
+
+Compatibility note: the guild-role lookup index remains unchanged. The index cleanup is limited to `AuditLogEntry.guild_id`; PostgreSQL migration autogenerate checks guard against removing unrelated model indexes.
