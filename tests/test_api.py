@@ -1560,6 +1560,17 @@ async def test_dashboard_private_request_body_limit_enforces_streamed_and_declar
         oversized_auth = await client.post(
             "/auth/test/body-size", content=b"x" * (MAX_DASHBOARD_REQUEST_BODY_BYTES + 1),
         )
+
+        async def oversized_chunked_body():
+            yield b"x" * (MAX_DASHBOARD_REQUEST_BODY_BYTES // 2)
+            yield b"x" * (MAX_DASHBOARD_REQUEST_BODY_BYTES // 2 + 1)
+
+        oversized_chunked = await client.post(
+            "/api/v1/test/body-size", content=oversized_chunked_body(),
+        )
+        declared_length_mismatch = await client.post(
+            "/api/v1/test/body-size", content=b"abc", headers={"Content-Length": "2"},
+        )
         duplicate_content_length = await client.post(
             "/api/v1/test/body-size",
             content=b"abc",
@@ -1568,7 +1579,7 @@ async def test_dashboard_private_request_body_limit_enforces_streamed_and_declar
 
     assert at_limit.status_code == 200
     assert at_limit.json() == {"size": MAX_DASHBOARD_REQUEST_BODY_BYTES}
-    for response in (oversized_api, oversized_auth):
+    for response in (oversized_api, oversized_auth, oversized_chunked):
         assert response.status_code == 413
         assert response.json() == {"detail": "Request body is too large."}
         assert response.headers["cache-control"] == "no-store"
@@ -1578,6 +1589,8 @@ async def test_dashboard_private_request_body_limit_enforces_streamed_and_declar
         assert response.headers["x-frame-options"] == "DENY"
     assert duplicate_content_length.status_code == 400
     assert duplicate_content_length.json() == {"detail": "Invalid request body length."}
+    assert declared_length_mismatch.status_code == 400
+    assert declared_length_mismatch.json() == {"detail": "Invalid request body length."}
 
 
 @pytest.mark.asyncio
