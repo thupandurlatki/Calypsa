@@ -1957,6 +1957,7 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
 
 @pytest.mark.parametrize("value", [
     "=1+1", "+1+1", "-1+1", "@SUM(A1:A2)", chr(9) + "=1+1", chr(13) + "=1+1",
+    " =1+1", "  +1+1", "\\n=1+1", "\\u00a0=1+1", "\\ufeff=1+1", "\\u200b=1+1",
 ])
 def test_audit_csv_cells_neutralize_spreadsheet_formulas(value: str):
     assert _safe_csv_cell(value) == "'" + value
@@ -1964,6 +1965,7 @@ def test_audit_csv_cells_neutralize_spreadsheet_formulas(value: str):
 
 def test_audit_csv_cells_preserve_safe_values():
     assert _safe_csv_cell("member_banned") == "member_banned"
+    assert _safe_csv_cell("  member_banned") == "  member_banned"
     assert _safe_csv_cell("123456789") == "123456789"
     assert _safe_csv_cell(None) == ""
 

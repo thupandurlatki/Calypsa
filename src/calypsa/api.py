@@ -138,7 +138,21 @@ _SENSITIVE_AUDIT_KEY_FRAGMENTS = (
 def _safe_csv_cell(value: object) -> str:
     """Prevent spreadsheet formula execution in exported untrusted audit values."""
     text = "" if value is None else str(value)
-    if text.startswith(("=", "+", "-", "@", "\t", "\r")):
+    if not text:
+        return text
+    invisible_prefixes = {"\\ufeff", "\\u200b", "\\u200c", "\\u200d"}
+    index = 0
+    while index < len(text):
+        character = text[index]
+        if character.isspace() or ord(character) < 32 or ord(character) == 127 or character in invisible_prefixes:
+            index += 1
+            continue
+        break
+    if (
+        text[0] in {"\\t", "\\r", "\\n"}
+        or text[0] in invisible_prefixes
+        or (index < len(text) and text[index] in {"=", "+", "-", "@"})
+    ):
         return "'" + text
     return text
 

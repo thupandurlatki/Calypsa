@@ -40,6 +40,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify session refresh serialization, malformed-cookie handling, logout token erasure and database-outage responses.\n- [ ] Verify Discord invalid_grant refresh responses revoke the unusable session and require a fresh sign-in.
 - [ ] Verify the PKCE verifier is absent from the authorization URL and both short-lived state/verifier cookies have the expected HttpOnly, SameSite and Secure flags.
 - [ ] Verify oversized RBAC role and AutoMod rule path IDs are rejected before database access.
+- [ ] Verify audit and moderation CSV exports neutralize formulas preceded by whitespace, control characters and invisible Unicode.
 
 ## D. Rollback and closure
 

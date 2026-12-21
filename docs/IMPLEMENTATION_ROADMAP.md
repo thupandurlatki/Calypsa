@@ -3074,4 +3074,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add parameterized route tests proving invalid IDs are rejected before authentication or database access.
 - [x] Update README and dashboard API documentation.
 
+
+## Phase 15 — Production Readiness (Part 329): Close whitespace and Unicode CSV formula-injection bypasses
+
+- [x] Detect spreadsheet formula prefixes after leading whitespace, control characters and invisible Unicode prefixes.
+- [x] Preserve safe text values and neutralize dangerous values with a leading apostrophe.
+- [x] Extend parameterized regression coverage for spaces, newlines, non-breaking spaces, BOM and zero-width characters.
+- [x] Keep both moderation-case and audit CSV exports on the shared sanitizer.
+- [x] Update README and dashboard API documentation.
+
 - [x] Final verification: GitHub Actions run #1532 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit f8b6d3592b73fbfd93ec22497315829bbacac191. The run #1531 failure exposed one missing upper-bound check on DELETE role-member; that route was corrected and the full matrix rerun passed. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.

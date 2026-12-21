@@ -62,3 +62,6 @@ All administrative routes revalidate guild access, enforce the relevant Calypsa 
 
 
 RBAC role IDs and AutoMod rule IDs in path parameters are constrained to the positive PostgreSQL INTEGER range before workspace lookup or database access; oversized values return HTTP 404.
+
+
+CSV export formula protection examines the first non-whitespace/control character and neutralizes formula prefixes even when preceded by whitespace, line breaks, BOM or zero-width characters.

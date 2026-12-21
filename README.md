@@ -977,3 +977,6 @@ The Discord OAuth PKCE verifier is stored only in a separate signed HttpOnly coo
 
 
 Dashboard RBAC role IDs and AutoMod rule IDs are bounded to PostgreSQL INTEGER before any database lookup; oversized path IDs return the same not-found response rather than reaching the driver.
+
+
+Audit CSV export neutralizes spreadsheet formulas even when formula prefixes are preceded by whitespace, control characters, byte-order marks or zero-width characters.
