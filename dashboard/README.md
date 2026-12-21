@@ -47,7 +47,7 @@ Deploy the API and static dashboard as two additional Railway services; keep the
   (at least 32 characters).
 - Set the service health check path to `/health/live`.
 - Keep the API service private/internal. Do not expose its OAuth client secret or database URL to the browser.
-- Do not run a second migration command from this service; the existing bot deployment owns the shared database migration lifecycle.
+- Neither the Discord worker nor the dashboard API automatically applies migrations. Run the single, explicit Alembic migration step from a trusted environment with production database connectivity, following `docs/OPERATIONS_RUNBOOK.md`, before deploying code that requires a new schema. Do not start parallel migration runners.
 
 ### Dashboard frontend service
 

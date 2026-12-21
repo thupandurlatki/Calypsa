@@ -561,3 +561,8 @@ content, interaction payloads, user identifiers, or guild identifiers are
 stored in the metrics. The telemetry is read-only and uses the existing
 `logs.view` permission and shared health snapshot; no migration or dependency
 is required.
+
+
+## Operations and release
+
+Before changing production, follow [the operations runbook](docs/OPERATIONS_RUNBOOK.md) and [the release checklist](docs/RELEASE_CHECKLIST.md). Database migrations are deliberately not run automatically by the Discord worker or dashboard API; use the documented single-run release procedure.

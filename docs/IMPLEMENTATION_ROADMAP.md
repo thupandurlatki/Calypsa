@@ -1935,3 +1935,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Confirm Alembic reports the expected current revision and no autogenerate schema drift.
 - [x] Confirm PostgreSQL backup/restore integration tests pass after migrations.
 - [x] Keep the production Railway database untouched; this verification ran only against ephemeral CI PostgreSQL.
+
+
+## Phase 15 — Production readiness (Part 205): Operational runbook and safe release procedure
+
+- [x] Add an operations runbook covering environment variables, service topology, health checks, backups, migrations, deployment verification and rollback boundaries.
+- [x] Correct dashboard deployment documentation: neither the Discord worker nor API automatically applies Alembic migrations.
+- [x] Add a release checklist that separates CI verification from production-only approvals and checks.
+- [x] Document that the current Railway topology contains the existing Discord worker and PostgreSQL; dashboard API/frontend require separately approved services and OAuth credentials.
+- [x] Preserve the single-worker topology and avoid creating duplicate paid services or running concurrent migration jobs.
