@@ -103,12 +103,17 @@ class CommunityWorkflowService:
         await self.session.commit()
         return selected
 
-    async def mark_giveaway_announced(self, guild_id: int, giveaway_id: int) -> bool:
+    async def mark_giveaway_announced(
+        self, guild_id: int, giveaway_id: int, *, expected_winners: list[int],
+    ) -> bool:
         item = await self.session.scalar(select(CommunityGiveaway).where(
             CommunityGiveaway.guild_id == guild_id,
             CommunityGiveaway.id == giveaway_id,
         ).with_for_update())
-        if item is None or item.ended_at is None or item.announcement_sent_at is not None:
+        if (
+            item is None or item.ended_at is None or item.announcement_sent_at is not None
+            or list(item.winners or []) != expected_winners
+        ):
             return False
         item.announcement_sent_at = datetime.now(UTC)
         await self.session.commit()

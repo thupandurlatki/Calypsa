@@ -315,7 +315,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
         async def draw(self, item):
             calls["draws"] += 1
             return list(item.winners)
-        async def mark_giveaway_announced(self, guild_id, giveaway_id):
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
             calls["announced"] += 1
             return True
 
@@ -402,7 +402,7 @@ async def test_giveaway_worker_keyset_pagination_skips_unavailable_early_records
             return []
         async def giveaway(self, guild_id, giveaway_id):
             return next((record for record in records if record.id == giveaway_id), None)
-        async def mark_giveaway_announced(self, guild_id, giveaway_id):
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
             announced.append(giveaway_id)
             return True
 
@@ -484,3 +484,30 @@ async def test_giveaway_reroll_reopens_durable_original_message_announcement():
     assert item.winners == [1, 2]
     assert item.ended_at == ended_at
     assert item.announcement_sent_at is None
+
+
+@pytest.mark.asyncio
+async def test_giveaway_announcement_marker_rejects_stale_winner_snapshot():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from calypsa.community_workflows import CommunityWorkflowService
+
+    item = SimpleNamespace(
+        ended_at=datetime.now(UTC), winners=[10, 20], announcement_sent_at=None,
+    )
+
+    class Session:
+        async def scalar(self, statement):
+            return item
+        async def commit(self):
+            return None
+
+    service = CommunityWorkflowService(Session())
+    assert not await service.mark_giveaway_announced(
+        1, 2, expected_winners=[10],
+    )
+    assert item.announcement_sent_at is None
+    assert await service.mark_giveaway_announced(
+        1, 2, expected_winners=[10, 20],
+    )
+    assert item.announcement_sent_at is not None

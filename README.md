@@ -686,3 +686,8 @@ The existing giveaway worker now processes pending completion announcements with
 ### Phase 15 — Production readiness (Part 231): Keep rerolled winners synchronized
 
 Completed giveaway rerolls now mark the original-message result as pending again. The existing worker updates the result field with the full winner history while preserving prior winners and the completed timestamp. The same durable retry path is used; no new command, permission or worker is added.
+
+
+### Phase 15 — Production readiness (Part 232): Fence stale giveaway announcement completions
+
+The giveaway worker now records announcement completion only when the persisted winner list still matches the snapshot rendered to Discord. A concurrent reroll therefore cannot be accidentally marked as announced by an older in-flight edit; the latest result remains queued for the next worker cycle.

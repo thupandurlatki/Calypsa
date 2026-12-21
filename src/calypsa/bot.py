@@ -718,7 +718,7 @@ class CalypsaBot(commands.Bot):
                                 await message.edit(embed=embed)
                                 async with self.database.session() as session:
                                     await CommunityWorkflowService(session).mark_giveaway_announced(
-                                        giveaway.guild_id, giveaway.id
+                                        giveaway.guild_id, giveaway.id, expected_winners=winners,
                                     )
                             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                                 log.exception(

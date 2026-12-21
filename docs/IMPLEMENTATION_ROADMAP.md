@@ -2208,4 +2208,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reuse the idempotent result-field update and existing pending-announcement retry path; do not create another worker or duplicate result field.
 - [x] Add a regression test for winner selection, retained winner history, and announcement re-queueing.
 - [x] Preserve the existing community.manage authorization and prefix command usage; no new command or RBAC permission is introduced.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1221 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `b952152`.
+
+
+## Phase 15 — Production readiness (Part 232): Fence stale giveaway announcement completions
+
+- [x] Require the announcement completion update to match the exact winner snapshot rendered to Discord.
+- [x] Leave the announcement pending if a concurrent reroll changes winners while an older result edit is in flight.
+- [x] Preserve row locking and the existing retry loop so the next cycle publishes the latest winner history.
+- [x] Add a regression test proving stale winner snapshots cannot mark a newer result as delivered.
+- [x] Preserve existing prefix command authorization, help and usage; no new command, permission or migration.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

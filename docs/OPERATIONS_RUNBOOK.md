@@ -242,3 +242,8 @@ The existing community worker pages pending giveaway completions by expiry times
 ### Giveaway reroll recovery
 
 A successful reroll reopens the existing durable announcement marker. The community worker updates the original giveaway message with the expanded winner history and retries that edit if Discord or the database is temporarily unavailable. The reroll command's existing result message remains in place; do not manually create additional winner records.
+
+
+### Concurrent giveaway rerolls
+
+The worker compares the winner list it rendered with the current persisted winner list before clearing the pending-announcement state. If a reroll overlaps an edit, the stale completion is rejected and the next cycle republishes the latest result. Do not clear the marker manually.
