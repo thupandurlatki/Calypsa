@@ -2903,7 +2903,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify exact-prefix 404 responses still carry `Cache-Control: no-store`.
 - [x] Avoid loose-prefix matches against unrelated paths such as `/api/v10` or `/author`.
 - [x] Update README and Operations Runbook with the route-boundary behavior.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
 
 
 ## Phase 15 — Production Readiness (Part 307): Verify private middleware lookalike path exclusion
@@ -2912,7 +2912,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert unrelated paths do not receive any private cache or defensive security headers.
 - [x] Preserve exact-prefix no-store behavior and all existing API/OAuth response-header coverage.
 - [x] Update README and Operations Runbook with the lookalike-path regression contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
 
 
 ## Phase 15 — Production Readiness (Part 308): Verify complete health-route header exclusion
@@ -2921,7 +2921,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert both public health routes omit all five private API/OAuth cache and defensive security headers.
 - [x] Preserve the middleware's exact API/OAuth path boundaries and the lookalike-path exclusion regression.
 - [x] Update README and Operations Runbook with the complete health-route header exclusion contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
 
 
 ## Phase 15 — Production Readiness (Part 309): Verify complete headers on exact private prefixes
@@ -2930,7 +2930,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert all five private cache/security headers are present on both exact-prefix responses.
 - [x] Preserve descendant, unrelated-lookalike, OAuth, health-route and error-path header behavior.
 - [x] Update README and Operations Runbook with the exact-prefix complete-header contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
 
 
 ## Phase 15 — Production Readiness (Part 310): Cover sibling private-prefix lookalikes
@@ -2939,7 +2939,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert all four sibling/lookalike paths return 404 without any private-response headers.
 - [x] Preserve complete five-header policy on exact prefixes and private descendants.
 - [x] Update README and Operations Runbook with the expanded path-boundary matrix.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
 
 
 ## Phase 15 — Production Readiness (Part 311): Verify headers on nested private-route 404s
@@ -2948,7 +2948,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert all five private cache/security headers remain present on both nested 404 responses.
 - [x] Preserve exact-prefix, lookalike-prefix, successful API/OAuth, health and other error-path contracts.
 - [x] Update README and Operations Runbook with nested private-route 404 behavior.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
 
 
 ## Phase 15 — Production Readiness (Part 312): Verify complete headers on permission-denied exports
@@ -2957,7 +2957,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert all five private cache/security headers on the denied export response.
 - [x] Preserve success, validation-error, unauthenticated, exact-prefix and nested-404 header coverage.
 - [x] Update README and Operations Runbook with the complete 403 header contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
 
 
 ## Phase 15 — Production Readiness (Part 313): Verify complete headers on validation errors
@@ -2966,4 +2966,84 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert all five private cache/security headers on the validation-error response.
 - [x] Preserve complete header coverage for 401, 403, 404, success, OAuth and public health routes.
 - [x] Update README and Operations Runbook with the complete 422 header contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+## Phase 15 — Production Readiness (Part 314): Preserve private security headers on unexpected failures
+
+- [x] Convert unexpected exceptions under exact /api/v1 and /auth private paths to a generic HTTP 500 body.
+- [x] Preserve all five private cache/security headers on generated 500 responses.
+- [x] Add regression coverage proving implementation details are not returned to clients.
+- [x] Update README and dashboard security documentation.
+
+## Phase 15 — Production Readiness (Part 315): Prevent client-controlled rate-limit identity spoofing
+
+- [x] Derive rate-limit identity from the ASGI peer address instead of trusting arbitrary X-Real-IP values.
+- [x] Add regression coverage proving changing client-supplied headers cannot evade a per-client bucket.
+- [x] Document the trusted Railway edge-header option and its private-network trust boundary.
+
+## Phase 15 — Production Readiness (Part 316): Harden sliding-window limiter validation and concurrency
+
+- [x] Reject booleans, floats, empty keys and non-positive rate-limit settings.
+- [x] Keep concurrent consumption atomic and timestamp requests only after acquiring the limiter lock.
+- [x] Add regression coverage for concurrent requests, invalid configuration and lock-order timestamp correctness.
+- [x] Preserve bounded key growth and expired-bucket cleanup.
+
+## Phase 15 — Production Readiness (Part 317): Serialize concurrent Discord OAuth refreshes across workers
+
+- [x] Use a PostgreSQL session-row lock while rotating the single-use refresh token.
+- [x] Re-read credentials after lock acquisition so a waiting worker reuses the first worker's rotated tokens.
+- [x] Add SQLite unit coverage and a PostgreSQL integration test with two independent database sessions.
+- [x] Document the cross-worker guarantee and keep the existing session schema unchanged.
+
+## Phase 15 — Production Readiness (Part 318): Configure explicit Railway edge IP trust
+
+- [x] Add DASHBOARD_TRUST_RAILWAY_X_REAL_IP, defaulting to false and validating its boolean value.
+- [x] Use a syntactically valid Railway X-Real-IP only when the trust option is explicitly enabled.
+- [x] Document that private-network callers bypass the public edge and must remain inside the trusted environment boundary.
+- [x] Keep direct client-supplied IP headers ignored by default.
+
+## Phase 15 — Production Readiness (Part 319): Keep sliding-window timestamps ordered under contention
+
+- [x] Read the monotonic clock inside the limiter critical section.
+- [x] Add a deterministic regression test for a request delayed while waiting for the lock.
+- [x] Preserve existing sliding-window expiry and retry-after behavior.
+
+## Phase 15 — Production Readiness (Part 320): Normalize dashboard session identity failures
+
+- [x] Centralize session identity lookup and map malformed/expired cookies to HTTP 401.
+- [x] Map database lookup failures to HTTP 503 rather than an unhandled internal error.
+- [x] Ensure logout clears malformed cookies without treating them as server failures.
+- [x] Add malformed-cookie and database-outage route regression tests.
+
+## Phase 15 — Production Readiness (Part 321): Keep logout available without OAuth configuration
+
+- [x] Determine the cookie deletion security flag without requiring OAuth client credentials.
+- [x] Preserve Secure cookie deletion for HTTPS requests and configured HTTPS redirect URIs.
+- [x] Add a regression test for logout when OAuth is not configured.
+
+## Phase 15 — Production Readiness (Part 322): Strictly validate persisted Discord OAuth credentials
+
+- [x] Require string OAuth tokens, a non-empty username and an integer token lifetime.
+- [x] Reject booleans, floats and token lifetimes outside the accepted range in both creation and updates.
+- [x] Reject non-string and undersized session identifiers with a domain error rather than a Python type error.
+- [x] Add parameterized session-store regression tests.
+
+## Phase 15 — Production Readiness (Part 323): Erase OAuth credentials immediately on revocation
+
+- [x] Overwrite encrypted access and refresh token fields with encrypted empty values when a session is revoked.
+- [x] Expire the access token at the revocation time while retaining revoked metadata for bounded cleanup.
+- [x] Add a regression test proving the stored ciphertext no longer decrypts to usable credentials.
+
+## Phase 15 — Production Readiness (Part 324): Serialize concurrent session revocations
+
+- [x] Lock the session row during revocation so concurrent logout attempts have exactly one winner on PostgreSQL.
+- [x] Preserve immediate token erasure and bounded retention cleanup.
+- [x] Extend the PostgreSQL integration test to race two independent revocation calls.
+
+## Phase 15 — Production Readiness (Part 325): Enforce Discord snowflake bounds in session storage
+
+- [x] Reject zero, non-decimal, overlong and out-of-range Discord user IDs before database insertion.
+- [x] Align session identity storage with PostgreSQL signed BIGINT range.
+- [x] Add parameterized regression coverage.
+
+- [x] Final verification: GitHub Actions run #1523 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); the existing Railway Calypsa service deployment succeeded on commit f63530934ff4175e3e7805bd888665eb1d7f2db4.

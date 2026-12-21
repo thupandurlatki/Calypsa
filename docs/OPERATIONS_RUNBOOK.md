@@ -42,8 +42,9 @@ The Discord application must have the privileged intents required by enabled fea
 - `DASHBOARD_SESSION_SECRET` — high-entropy secret of at least 32 characters.
 - `DISCORD_BOT_TOKEN` — private shared-variable reference to the existing bot token, required for member verification during RBAC role assignment.
 - `PORT=8000` — container listener; Railway may provide this automatically.
+- `DASHBOARD_TRUST_RAILWAY_X_REAL_IP` — optional boolean, default false; enable only when trusting the Railway public edge's overwritten X-Real-IP and all private-network callers in that Railway environment.
 
-Keep the API private/internal. Never expose OAuth client secrets, bot tokens, session secrets or database URLs to the frontend. Keep the API at one replica while its OAuth limiter is process-local.
+Keep the API private/internal. Never expose OAuth client secrets, bot tokens, session secrets or database URLs to the frontend. Keep the API at one replica while its bounded OAuth limiter is process-local. Leave DASHBOARD_TRUST_RAILWAY_X_REAL_IP false unless requests pass through Railway's public edge and all services with private-network access are trusted; private callers can bypass the edge's header sanitization.
 
 ### Dashboard frontend (only when separately deployed)
 
@@ -668,3 +669,8 @@ A guild-scoped audit CSV export denied with HTTP 403 must retain all five privat
 ### Complete security headers on validation errors
 
 Invalid audit query parameters that return HTTP 422 must retain all five private-response headers. The regression checks no-store, no-cache, nosniff, no-referrer and frame denial together, rather than checking only a subset.
+
+
+### Dashboard OAuth session safeguards
+
+The dashboard session store hashes opaque browser session IDs and encrypts OAuth credentials. PostgreSQL row locks serialize refresh-token rotation and concurrent logout/revocation across API workers. Revocation immediately overwrites the encrypted access and refresh tokens; bounded cleanup later removes revoked metadata. Malformed/expired cookies are treated as unauthenticated, session database outages return HTTP 503, and logout remains available even if OAuth client configuration is unavailable. Keep these guarantees covered by the SQLite session tests and PostgreSQL cross-worker integration tests.
