@@ -1684,7 +1684,9 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             invalid_cursor_zero = await client.get("/api/v1/guilds/777/audit?before_id=0")
             invalid_cursor_negative = await client.get("/api/v1/guilds/777/audit?before_id=-1")
             invalid_cursor_overflow = await client.get(
-                "/api/v1/guilds/777/audit?before_id=9223372036854775808",
+                "/api/v1/guilds/777/audit?before_id=2147483648",
+            )            max_cursor = await client.get(
+                "/api/v1/guilds/777/audit?before_id=2147483647",
             )
             invalid_limit_zero = await client.get("/api/v1/guilds/777/audit?limit=0")
             invalid_limit_overflow = await client.get("/api/v1/guilds/777/audit?limit=101")
@@ -1743,6 +1745,7 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             invalid_cursor_zero, invalid_cursor_negative, invalid_cursor_overflow,
             invalid_limit_zero, invalid_limit_overflow,
         ))
+        assert max_cursor.status_code == 200
         assert invalid.status_code == 422
         assert invalid_target.status_code == 422
         assert all(response.status_code == 422 for response in (
@@ -1951,10 +1954,10 @@ async def test_dashboard_moderation_cases_filters_paginates_and_scopes_guilds():
             invalid_target = await client.get("/api/v1/guilds/777/moderation/cases?target_id=not-a-snowflake")
             out_of_range = await client.get("/api/v1/guilds/777/moderation/cases?target_id=9223372036854775808")
             invalid_cursor = await client.get(
-                "/api/v1/guilds/777/moderation/cases?before_id=9223372036854775808",
+                "/api/v1/guilds/777/moderation/cases?before_id=2147483648",
             )
             max_cursor = await client.get(
-                "/api/v1/guilds/777/moderation/cases?before_id=9223372036854775807",
+                "/api/v1/guilds/777/moderation/cases?before_id=2147483647",
             )
             other_guild = await client.get("/api/v1/guilds/778/moderation/cases")
             partial_case = await client.get("/api/v1/guilds/777/moderation/cases?action=mute&status=partial")
