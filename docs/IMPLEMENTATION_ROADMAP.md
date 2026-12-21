@@ -2798,4 +2798,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert no bare LF separators remain after removing CRLF sequences.
 - [x] Preserve the exact header, row order, redaction, escaping and truncation behavior.
 - [x] Update README and Operations Runbook with the CSV line-ending contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1401 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `6e07ed5`.
+
+
+## Phase 15 — Production Readiness (Part 296): Verify the combined audit index with PostgreSQL EXPLAIN
+
+- [x] Check migration 0059's composite index exists in PostgreSQL's catalog.
+- [x] Run EXPLAIN for guild, actor, target and descending-ID cursor predicates.
+- [x] Disable sequential/bitmap scans within a read-only transaction and assert the planner selects the combined index.
+- [x] Keep the PostgreSQL-only plan assertion skipped for SQLite fallback environments.
+- [x] Update README and Operations Runbook with the query-plan verification.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
