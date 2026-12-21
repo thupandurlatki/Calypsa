@@ -1823,7 +1823,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert "999" in export_target_only.text
         assert "role_updated" not in export_actor_target.text
         assert "999" not in export_actor_target.text
-        assert "789" not in export_actor_target.text        combined_export_ids = [
+        assert "789" not in export_actor_target.text
+        combined_export_ids = [
             int(row.split(",", 1)[0]) for row in export_actor_target.text.splitlines()[1:]
         ]
         assert combined_export_ids == [30, 27]
