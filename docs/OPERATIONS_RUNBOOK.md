@@ -301,3 +301,6 @@ The ticket transcript scan is bounded to the latest 200 Discord messages and rev
 ### Giveaway winner notification retries
 
 The community worker sends a winner notification with user-only mentions and records a stable giveaway-result marker. Before retrying, it checks recent channel history for that marker; if the notification already exists, it reuses it and only retries the durable database completion. Winner snapshots remain fenced against concurrent rerolls.
+
+
+If ticket creation fails after the Discord channel is created, Calypsa attempts to delete the temporary channel. If Discord rejects deletion, inspect the durable `ticket_channel_cleanup_failed` audit event (including channel ID, failure category and cleanup reason), then remove the orphan channel manually after confirming it is not the active ticket channel for another member.

@@ -2331,4 +2331,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a stable per-giveaway notification marker and check recent channel history before sending.
 - [x] Keep announcement completion fenced by the expected winner snapshot; a database failure after Discord delivery retries without duplicate notifications.
 - [x] Add regression coverage for the send-success/DB-failure/retry path and mention restrictions.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1241 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `a353793`.
+
+
+## Phase 15 — Production Readiness (Part 245): Audit orphan ticket channels when cleanup fails
+
+- [x] Detect Discord permission/API failures while deleting a newly created ticket channel after a database or duplicate-open failure.
+- [x] Emit a durable ticket_channel_cleanup_failed audit event with actor, orphan channel ID, cleanup reason and error category.
+- [x] Tell the requester when a temporary channel remains and requires manual staff cleanup.
+- [x] Preserve duplicate-open protection, existing ticket creation rollback behavior and the single-worker architecture.
+- [x] Add regression coverage for both database creation failures and unique-constraint race cleanup failures.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

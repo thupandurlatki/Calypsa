@@ -745,3 +745,6 @@ Ticket closure captures the latest 200 messages (rather than the oldest 200 on l
 ### Phase 15 — Production Readiness (Part 244): Restore idempotent giveaway winner notifications
 
 Expired giveaways notify winners with user-only mentions while the original giveaway message is updated with the result field. A stable result marker in recent channel history prevents duplicate notification messages if Discord accepts a send but the following database commit fails.
+
+
+If a ticket channel is created but ticket persistence fails and Discord also refuses the cleanup deletion, Calypsa records a durable `ticket_channel_cleanup_failed` audit event and tells the requester that staff must remove the orphan channel manually.

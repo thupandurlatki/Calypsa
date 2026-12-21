@@ -1114,3 +1114,93 @@ async def test_ticket_transcript_uses_latest_200_messages_in_chronological_order
     assert "message-49" not in transcript
     assert "message-250" not in transcript
     channel.delete.assert_awaited_once_with(delay=10)
+
+
+
+@pytest.mark.parametrize(
+    ("integrity_failure", "cleanup_reason"),
+    [(False, "ticket_creation_failure"), (True, "duplicate_open_race")],
+)
+@pytest.mark.asyncio
+async def test_ticket_open_audits_orphan_channel_when_cleanup_fails(
+    monkeypatch, integrity_failure, cleanup_reason,
+):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import discord
+    from sqlalchemy.exc import IntegrityError
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+        name = "Requester"
+        mention = "<@55>"
+
+    class Category:
+        id = 66
+
+    class StaffRole:
+        id = 77
+        mention = "<@&77>"
+
+    class Channel:
+        id = 88
+        mention = "<#88>"
+        send = AsyncMock()
+        delete = AsyncMock(side_effect=discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden"), "cannot delete orphan"
+        ))
+
+    channel = Channel()
+    category = Category()
+    staff_role = StaffRole()
+    guild = SimpleNamespace(
+        id=1, owner_id=999, default_role=object(), me=None,
+        get_channel=lambda channel_id: category,
+        get_role=lambda role_id: staff_role,
+        create_text_channel=AsyncMock(return_value=channel),
+    )
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+    monkeypatch.setattr("calypsa.prefix_commands.discord.CategoryChannel", Category)
+    monkeypatch.setattr(
+        "calypsa.prefix_commands.discord.PermissionOverwrite",
+        lambda **kwargs: SimpleNamespace(**kwargs),
+    )
+
+    class Service:
+        def __init__(self, session): pass
+        async def ticket_settings(self, guild_id):
+            return SimpleNamespace(category_id=66, staff_role_id=77)
+        async def create_ticket(self, guild_id, channel_id, opener_id):
+            if integrity_failure:
+                raise IntegrityError("insert ticket", {}, RuntimeError("unique constraint"))
+            raise RuntimeError("database unavailable")
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def scalar(self, statement): return None
+    class Database:
+        def session(self): return Session()
+
+    actor = Member()
+    ctx = SimpleNamespace(
+        guild=guild, author=actor, reply=AsyncMock(), channel=SimpleNamespace(id=89),
+    )
+    audit = AsyncMock()
+    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=audit))
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+
+    await cog.ticket_open_prefix.callback(cog, ctx, reason="Need support")
+
+    channel.delete.assert_awaited_once()
+    audit.assert_awaited_once()
+    args, kwargs = audit.await_args
+    assert args == (guild, "ticket_channel_cleanup_failed")
+    assert kwargs["actor_id"] == actor.id
+    assert kwargs["channel_id"] == channel.id
+    assert kwargs["resource_type"] == "discord_channel"
+    assert kwargs["resource_id"] == channel.id
+    assert kwargs["details"]["cleanup_reason"] == cleanup_reason
+    assert kwargs["details"]["error_type"] == "Forbidden"
+    assert "manually" in ctx.reply.await_args.args[0]

@@ -2081,21 +2081,53 @@ class PrefixCommands(commands.Cog):
                     guild.id, channel.id, actor.id,
                 )
         except IntegrityError:
+            cleanup_error = None
             if channel is not None:
                 try:
                     await channel.delete(reason="Calypsa ticket creation lost an open-ticket race")
-                except discord.HTTPException:
+                except discord.HTTPException as exc:
+                    cleanup_error = exc
                     log.exception("Could not remove duplicate ticket channel %s.", channel.id)
-            await ctx.reply("You already have an open ticket. Use that ticket or close it before opening another.", mention_author=False)
+            if cleanup_error is not None and channel is not None:
+                audit_event = getattr(self.bot, "_audit_event", None)
+                if callable(audit_event):
+                    await audit_event(
+                        guild, "ticket_channel_cleanup_failed", actor_id=actor.id,
+                        target_id=actor.id, channel_id=channel.id,
+                        resource_type="discord_channel", resource_id=channel.id,
+                        details={"cleanup_reason": "duplicate_open_race", "error_type": type(cleanup_error).__name__},
+                    )
+                await ctx.reply(
+                    f"An open ticket already exists, but I could not remove the extra channel (ID: {channel.id}). A staff member must delete it manually.",
+                    mention_author=False,
+                )
+            else:
+                await ctx.reply("You already have an open ticket. Use that ticket or close it before opening another.", mention_author=False)
             return
         except Exception:
             log.exception("Ticket creation failed in guild %s.", guild.id)
+            cleanup_error = None
             if channel is not None:
                 try:
                     await channel.delete(reason="Calypsa ticket creation failed before persistence")
-                except discord.HTTPException:
+                except discord.HTTPException as exc:
+                    cleanup_error = exc
                     log.exception("Could not clean up failed ticket channel %s.", channel.id)
-            await ctx.reply("The ticket could not be created. Please try again later.", mention_author=False)
+            if cleanup_error is not None and channel is not None:
+                audit_event = getattr(self.bot, "_audit_event", None)
+                if callable(audit_event):
+                    await audit_event(
+                        guild, "ticket_channel_cleanup_failed", actor_id=actor.id,
+                        target_id=actor.id, channel_id=channel.id,
+                        resource_type="discord_channel", resource_id=channel.id,
+                        details={"cleanup_reason": "ticket_creation_failure", "error_type": type(cleanup_error).__name__},
+                    )
+                await ctx.reply(
+                    f"The ticket could not be created and its temporary channel (ID: {channel.id}) could not be removed. A staff member must delete it manually.",
+                    mention_author=False,
+                )
+            else:
+                await ctx.reply("The ticket could not be created. Please try again later.", mention_author=False)
             return
         audit_event = getattr(self.bot, "_audit_event", None)
         if callable(audit_event):
