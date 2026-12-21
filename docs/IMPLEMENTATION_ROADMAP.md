@@ -3046,4 +3046,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Align session identity storage with PostgreSQL signed BIGINT range.
 - [x] Add parameterized regression coverage.
 
+
+## Phase 15 — Production Readiness (Part 326): Recover cleanly from revoked Discord refresh tokens
+
+- [x] Detect Discord's explicit OAuth invalid_grant response during refresh.
+- [x] Revoke and erase the unusable server-side session instead of returning a persistent HTTP 502.
+- [x] Return HTTP 401 with a sign-in-again response for a clean reauthentication path.
+- [x] Add an API regression test verifying the revoked session cannot be reused.
+- [x] Update README and dashboard API documentation.
+
 - [x] Final verification: GitHub Actions run #1525 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 9ea81c40971a38ea0b0b65be0270e01aed6213dd. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP is kept false there.

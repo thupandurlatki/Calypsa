@@ -38,6 +38,10 @@ from calypsa.models import (
 from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
 
 log = logging.getLogger(__name__)
+
+
+class DashboardOAuthRefreshInvalid(RuntimeError):
+    """Raised when Discord has permanently invalidated a stored refresh token."""
 STATE_COOKIE = "calypsa_oauth_state"
 SESSION_COOKIE = "calypsa_session"
 SESSION_MAX_AGE = 30 * 24 * 60 * 60
@@ -622,6 +626,13 @@ def create_app(
                         },
                         headers={"Content-Type": "application/x-www-form-urlencoded"},
                     )
+                    if refreshed.status_code == 400:
+                        try:
+                            error_payload = refreshed.json()
+                        except ValueError:
+                            error_payload = None
+                        if isinstance(error_payload, dict) and error_payload.get("error") == "invalid_grant":
+                            raise DashboardOAuthRefreshInvalid("Discord invalidated the stored refresh token.")
                     refreshed.raise_for_status()
                     token_data = refreshed.json()
                 if not isinstance(token_data, dict):
@@ -645,6 +656,18 @@ def create_app(
                 )
                 if data is None:
                     raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+            except DashboardOAuthRefreshInvalid:
+                try:
+                    await store.revoke(session_id)
+                except SQLAlchemyError:
+                    log.exception("Invalid Discord dashboard session could not be revoked.")
+                    raise HTTPException(
+                        status_code=503, detail="Dashboard session storage is unavailable.",
+                    ) from None
+                raise HTTPException(
+                    status_code=401,
+                    detail="Discord session expired. Please sign in again.",
+                ) from None
             except HTTPException:
                 raise
             except (httpx.HTTPError, ValueError, TypeError, SQLAlchemyError, DashboardSessionError):

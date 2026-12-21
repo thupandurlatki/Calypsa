@@ -2558,3 +2558,52 @@ async def test_dashboard_logout_remains_available_when_oauth_is_unconfigured():
     assert "max-age=0" in cookie
     assert "httponly" in cookie
     assert "secure" in cookie
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_invalid_discord_refresh_token_revokes_session_and_returns_unauthorized():
+    refresh_calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal refresh_calls
+        if request.url.path == "/api/oauth2/token":
+            refresh_calls += 1
+            return httpx.Response(400, json={"error": "invalid_grant"})
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        store = app.state.dashboard_session_store
+        session_id = "invalid-refresh-session-" + "z" * 40
+        store.rows[session_id] = SimpleNamespace(
+            user_id="123456789",
+            username="invalid-refresh",
+            access_token="expired-access",
+            refresh_token="revoked-refresh",
+            access_token_expires_at=__import__("datetime").datetime.now(
+                __import__("datetime").timezone.utc,
+            ) - __import__("datetime").timedelta(seconds=1),
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+            cookies={"calypsa_session": session_id},
+        ) as client:
+            response = await client.get("/api/v1/guilds")
+            after_revoke = await client.get("/api/v1/me")
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Discord session expired. Please sign in again."}
+    assert after_revoke.status_code == 401
+    assert refresh_calls == 1
+    assert session_id not in store.rows
