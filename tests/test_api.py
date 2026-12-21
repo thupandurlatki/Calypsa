@@ -1138,7 +1138,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
         assert unauthenticated.headers["cache-control"] == "no-store"
         assert unauthenticated.headers["x-content-type-options"] == "nosniff"
         assert unauthenticated.headers["referrer-policy"] == "no-referrer"
-        assert unauthenticated.headers["x-frame-options"] == "DENY"        assert api_prefix.status_code == 404
+        assert unauthenticated.headers["x-frame-options"] == "DENY"
+        assert api_prefix.status_code == 404
         assert api_prefix.headers["cache-control"] == "no-store"
         assert auth_prefix.status_code == 404
         assert auth_prefix.headers["cache-control"] == "no-store"
