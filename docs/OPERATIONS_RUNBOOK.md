@@ -588,3 +588,8 @@ The PostgreSQL integration suite checks that migration 0059 created `ix_audit_lo
 ### Independent audit filter PostgreSQL plan checks
 
 The PostgreSQL integration plan test covers all three selective audit keyset paths: combined actor+target, actor-only and target-only. For each query it verifies the corresponding index exists in the catalog, disables sequential/bitmap scans locally, and asserts EXPLAIN selects that exact composite index. This ensures the combined index did not replace or regress the independent filter paths.
+
+
+### Unfiltered and event-type audit PostgreSQL plan checks
+
+The PostgreSQL EXPLAIN suite additionally covers the unfiltered guild cursor through `ix_audit_log_entries_guild_id_order` and the event-type cursor through `ix_audit_log_entries_guild_event_type_id`. Together with the actor-only, target-only and combined actor-target plans, these checks cover every selective keyset filter shape currently exposed by the dashboard audit listing.
