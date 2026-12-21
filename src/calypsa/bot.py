@@ -1001,6 +1001,14 @@ class CalypsaBot(commands.Bot):
             self._audit_reliability_alert_task.cancel()
             await asyncio.gather(self._audit_reliability_alert_task, return_exceptions=True)
             self._audit_reliability_alert_task = None
+        # Stop Discord-facing background workers before disposing their shared
+        # database engine; otherwise shutdown can leave tasks using a closed pool.
+        for attribute in ("_role_expiry_task", "_community_worker_task"):
+            task = getattr(self, attribute, None)
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                setattr(self, attribute, None)
         if self._scheduled_worker is not None:
             self._scheduled_worker.stop()
         if self._audit_notification_task is not None:

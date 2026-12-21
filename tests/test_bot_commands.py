@@ -256,3 +256,34 @@ async def test_temporary_role_expiry_worker_continues_after_record_specific_fail
     assert guild_lookups == [101, 102]
     assert page_calls == [None, (expiry, 2)]
     fake_bot.wait_until_ready.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_bot_close_cancels_role_expiry_and_community_workers_before_database_disposal():
+    import asyncio
+    from calypsa.bot import CalypsaBot
+    from calypsa.config import Settings
+
+    bot = CalypsaBot(Settings(discord_token="test-token"))
+    role_worker = asyncio.create_task(asyncio.Event().wait())
+    community_worker = asyncio.create_task(asyncio.Event().wait())
+    bot._role_expiry_task = role_worker
+    bot._community_worker_task = community_worker
+    disposal_state = {"role_done": False, "community_done": False}
+
+    class Database:
+        async def dispose(self):
+            disposal_state["role_done"] = role_worker.done()
+            disposal_state["community_done"] = community_worker.done()
+
+    bot.database = Database()
+    try:
+        await bot.close()
+        assert role_worker.cancelled()
+        assert community_worker.cancelled()
+        assert bot._role_expiry_task is None
+        assert bot._community_worker_task is None
+        assert disposal_state == {"role_done": True, "community_done": True}
+    finally:
+        if not bot.is_closed():
+            await bot.close()

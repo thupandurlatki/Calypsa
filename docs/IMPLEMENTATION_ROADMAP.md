@@ -2169,4 +2169,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Retain the failed record in PostgreSQL for the next cycle and log its record ID without logging sensitive member or guild data.
 - [x] Continue processing later records in the same page; preserve keyset cursor advancement, row-lock revalidation and Discord permission checks.
 - [x] Add a worker-level regression test proving a failure on the first record does not prevent later records from being visited.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1214 passed); verify the existing Railway worker deployment SUCCESS.
+
+
+## Phase 15 — Production readiness (Part 228): Shut down role lifecycle workers cleanly
+
+- [x] Cancel and await the temporary-role expiry and community giveaway tasks during graceful bot shutdown.
+- [x] Perform cancellation before disposing the shared PostgreSQL engine so no worker continues against a closed pool.
+- [x] Clear task references after cancellation and retain the existing single-process worker topology.
+- [x] Add a lifecycle regression test proving both workers are stopped before database disposal.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

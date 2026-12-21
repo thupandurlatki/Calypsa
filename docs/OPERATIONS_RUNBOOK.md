@@ -219,3 +219,11 @@ and continues with later records in the current page. Inspect repeated failures
 using the worker logs and the existing temporary-role backlog status; correct
 the underlying guild/member/role or database condition and let the next worker
 cycle retry. Do not manually delete the expiry row or start a second worker.
+
+
+### Graceful shutdown of role lifecycle workers
+
+During a normal Calypsa shutdown, the temporary-role expiry and community
+giveaway tasks are cancelled and awaited before the shared database engine is
+disposed. If shutdown is interrupted, rely on the process supervisor to restart
+the single existing bot service; do not start a second worker manually.
