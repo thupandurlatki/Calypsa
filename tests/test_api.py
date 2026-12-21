@@ -497,6 +497,11 @@ async def test_dashboard_discord_oauth_rejects_state_mismatch_before_token_excha
             )
         assert response.status_code == 303
         assert response.headers["location"] == "/?auth_error=invalid_state"
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
     assert requests == []
 
 
@@ -510,6 +515,10 @@ async def test_dashboard_oauth_is_disabled_until_all_secrets_are_configured():
             response = await client.get("/auth/discord/login")
         assert response.status_code == 503
         assert response.json()["detail"] == "Dashboard authentication is not configured."
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
 
 
 @pytest.mark.asyncio
