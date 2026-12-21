@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from fastapi import Request
 
 from calypsa.api import _safe_csv_cell, create_app
 
@@ -1533,7 +1534,6 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
 
 @pytest.mark.asyncio
 async def test_dashboard_private_request_body_limit_enforces_streamed_and_declared_sizes():
-    from fastapi import Request
     from calypsa.api import MAX_DASHBOARD_REQUEST_BODY_BYTES
 
     app = create_app()
