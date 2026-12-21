@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -124,9 +124,28 @@ class DashboardRequestLimitsMiddleware:
             await reject(431, "Request headers are too large.")
             return
 
-        if len(scope.get("query_string", b"")) > MAX_DASHBOARD_QUERY_STRING_BYTES:
+        query_string = scope.get("query_string", b"")
+        if len(query_string) > MAX_DASHBOARD_QUERY_STRING_BYTES:
             await reject(414, "Request URI is too long.")
             return
+        if path == "/api/v1" or path.startswith("/api/v1/"):
+            try:
+                query_pairs = parse_qsl(
+                    query_string.decode("ascii"),
+                    keep_blank_values=True,
+                    encoding="utf-8",
+                    errors="strict",
+                    max_num_fields=64,
+                )
+            except (UnicodeDecodeError, ValueError):
+                await reject(400, "Invalid query string.")
+                return
+            query_names: set[str] = set()
+            for name, _value in query_pairs:
+                if name in query_names:
+                    await reject(400, "Duplicate query parameter.")
+                    return
+                query_names.add(name)
 
         request_headers = scope.get("headers", ())
         content_types = [

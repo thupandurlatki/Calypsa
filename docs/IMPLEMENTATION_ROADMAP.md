@@ -3376,3 +3376,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for timeout behavior, non-entry into route handlers and response security headers.
 - [x] Extend container CI checks for the rendered Nginx timeout policy.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1588 passed all 7 jobs; Railway deployment f14d833e-628d-4e9c-9946-bbfe10b2cf43 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 359): Reject query-parameter pollution
+
+- [x] Parse API query strings once at the ASGI boundary before FastAPI parameter extraction.
+- [x] Reject repeated parameter names after percent decoding, including encoded aliases.
+- [x] Reject malformed UTF-8 and more than 64 query fields with HTTP 400.
+- [x] Preserve the 4 KiB query-string cap and the dedicated OAuth callback duplicate-parameter behavior.
+- [x] Add regression coverage for duplicate keys, encoded duplicates, exact field-count boundary, excess fields and invalid encoding.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

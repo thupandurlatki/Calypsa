@@ -1021,3 +1021,5 @@ Dashboard `/api/v1` and `/auth` requests are also bounded to 64 header fields an
 Dashboard private routes reject duplicate Content-Type or Content-Encoding fields, unsupported request content encodings (only identity is accepted), duplicate Transfer-Encoding fields, and requests that combine Transfer-Encoding with Content-Length. Invalid metadata returns HTTP 400; unsupported content encoding returns HTTP 415 with private no-store/security headers.
 
 Dashboard request bodies have a 30-second total ASGI read deadline (HTTP 408 on timeout); the Nginx frontend enforces a 10-second header-read timeout and 15-second body inactivity timeout to reduce slow-client resource exhaustion.
+
+Dashboard API query strings reject repeated parameter names (including percent-encoded aliases), malformed UTF-8 and more than 64 fields. These checks run before FastAPI route parsing and return HTTP 400 with private no-store/security headers; OAuth callback `code`/`state`/`error` retains its dedicated invalid-state handling.

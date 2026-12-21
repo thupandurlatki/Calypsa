@@ -1656,6 +1656,69 @@ async def test_dashboard_private_request_header_count_is_bounded():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_api_rejects_duplicate_query_parameter_names_after_decoding():
+    app = create_app()
+
+    @app.get("/api/v1/test/query-pollution")
+    async def query_pollution_probe(request: Request):
+        return {"items": request.query_params.getlist("filter")}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        duplicate = await client.get(
+            "/api/v1/test/query-pollution?filter=first&filter=second",
+        )
+        encoded_duplicate = await client.get(
+            "/api/v1/test/query-pollution?filter=first&%66ilter=second",
+        )
+        ordinary = await client.get(
+            "/api/v1/test/query-pollution?filter=first&mode=recent",
+        )
+
+    for response in (duplicate, encoded_duplicate):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Duplicate query parameter."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
+    assert ordinary.status_code == 200
+    assert ordinary.json() == {"items": ["first"]}
+
+
+@pytest.mark.asyncio
+async def test_dashboard_api_query_parameter_count_and_encoding_are_bounded():
+    app = create_app()
+
+    @app.get("/api/v1/test/query-fields")
+    async def query_fields_probe(request: Request):
+        return {"count": len(request.query_params.multi_items())}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        exactly_allowed = await client.get(
+            "/api/v1/test/query-fields?"
+            + "&".join(f"f{index}=v" for index in range(64)),
+        )
+        too_many = await client.get(
+            "/api/v1/test/query-fields?"
+            + "&".join(f"f{index}=v" for index in range(65)),
+        )
+        invalid_utf8 = await client.get("/api/v1/test/query-fields?filter=%FF")
+
+    assert exactly_allowed.status_code == 200
+    assert exactly_allowed.json() == {"count": 64}
+    for response in (too_many, invalid_utf8):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid query string."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_query_string_size_is_bounded():
     from calypsa.api import MAX_DASHBOARD_QUERY_STRING_BYTES
 
