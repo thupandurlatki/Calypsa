@@ -867,3 +867,6 @@ The dashboard audit history cursor (`before_id`) is constrained to the positive 
 
 
 Dashboard moderation-case keyset cursors are also limited to the positive signed 64-bit range used by PostgreSQL BIGINT IDs. This keeps moderation-case history pagination from passing oversized cursor values into the database.
+
+
+When dashboard audit history filters by both actor and target, the query can use the guild/actor/target/ID composite index to satisfy both equality predicates and descending-ID keyset order together. Separate actor-only and target-only indexes remain in place for their independent filter paths.
