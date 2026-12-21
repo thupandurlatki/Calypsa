@@ -963,3 +963,7 @@ Dashboard API validation failures (HTTP 422) are verified against the complete f
 
 
 Dashboard private-route unexpected internal errors are converted to a generic HTTP 500 response and retain the complete no-store and defensive security-header policy. Regression coverage verifies that implementation details are not exposed in the response body.
+
+
+
+Dashboard rate limiting derives its client key from the ASGI peer address and ignores untrusted client-supplied `X-Real-IP` headers. Deployments behind a proxy must configure Uvicorn's trusted proxy-header handling so `request.client.host` reflects the verified client address.
