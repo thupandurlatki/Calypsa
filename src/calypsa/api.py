@@ -646,7 +646,7 @@ def create_app(
 
     @app.get("/api/v1/guilds", tags=["dashboard"])
     async def current_user_guilds(request: Request) -> dict[str, list[dict[str, object]]]:
-        client_id, client_secret, _, _, _ = auth_config()
+        client_id, client_secret, _, _, secure = auth_config()
         session_id = request.cookies.get(SESSION_COOKIE, "")
         if not session_id:
             raise HTTPException(status_code=401, detail="Authentication required.")
