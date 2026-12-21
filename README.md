@@ -748,3 +748,8 @@ Expired giveaways notify winners with user-only mentions while the original give
 
 
 If a ticket channel is created but ticket persistence fails and Discord also refuses the cleanup deletion, Calypsa records a durable `ticket_channel_cleanup_failed` audit event and tells the requester that staff must remove the orphan channel manually.
+
+
+### Phase 15 — Production Readiness (Part 246): Prevent spoofed giveaway notification markers
+
+Giveaway notification retry detection now accepts a result marker only when the message author is the Calypsa bot. A participant cannot suppress a winner notification by posting a message that imitates the marker.

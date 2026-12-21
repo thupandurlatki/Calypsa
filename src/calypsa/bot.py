@@ -721,7 +721,11 @@ class CalypsaBot(commands.Bot):
                                 result_marker = f"[Calypsa giveaway result #{giveaway.id}]"
                                 notification_exists = False
                                 async for recent_message in channel.history(limit=100):
-                                    if result_marker in recent_message.content:
+                                    if (
+                                        self.user is not None
+                                        and recent_message.author.id == self.user.id
+                                        and result_marker in recent_message.content
+                                    ):
                                         notification_exists = True
                                         break
                                 if not notification_exists:

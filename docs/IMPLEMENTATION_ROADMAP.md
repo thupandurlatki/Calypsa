@@ -2341,4 +2341,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Tell the requester when a temporary channel remains and requires manual staff cleanup.
 - [x] Preserve duplicate-open protection, existing ticket creation rollback behavior and the single-worker architecture.
 - [x] Add regression coverage for both database creation failures and unique-constraint race cleanup failures.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1242 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `4272d70`.
+
+
+## Phase 15 — Production Readiness (Part 246): Prevent spoofed giveaway notification markers
+
+- [x] Treat a giveaway result marker as delivered only when it appears in a message authored by the current Calypsa bot user.
+- [x] Ignore user-authored messages that imitate the visible marker so participants cannot suppress legitimate winner notifications.
+- [x] Preserve stable marker retries, user-only allowed mentions, expected-winner fencing and the single existing community worker.
+- [x] Extend regression coverage with a spoofed user marker followed by the bot-authored delivery marker.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

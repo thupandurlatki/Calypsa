@@ -304,3 +304,8 @@ The community worker sends a winner notification with user-only mentions and rec
 
 
 If ticket creation fails after the Discord channel is created, Calypsa attempts to delete the temporary channel. If Discord rejects deletion, inspect the durable `ticket_channel_cleanup_failed` audit event (including channel ID, failure category and cleanup reason), then remove the orphan channel manually after confirming it is not the active ticket channel for another member.
+
+
+### Giveaway notification marker integrity
+
+The worker trusts a giveaway result marker only in a message authored by the current Calypsa bot user. Ignore user-authored messages that imitate the marker; they do not count as successful delivery and cannot suppress a real notification.

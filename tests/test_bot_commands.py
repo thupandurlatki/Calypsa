@@ -348,8 +348,16 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
         async def fetch_message(self, message_id):
             return message
         async def history(self, *, limit):
+            # A user can spoof the visible marker; only the bot's own message counts.
+            yield SimpleNamespace(
+                content="[Calypsa giveaway result #77]",
+                author=SimpleNamespace(id=123),
+            )
             if calls["sends"]:
-                yield SimpleNamespace(content="[Calypsa giveaway result #77]")
+                yield SimpleNamespace(
+                    content="[Calypsa giveaway result #77]",
+                    author=SimpleNamespace(id=999),
+                )
         async def send(self, *args, **kwargs):
             calls["sends"] += 1
             assert kwargs["allowed_mentions"].users is True
@@ -362,7 +370,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
     guild = SimpleNamespace(get_channel=lambda channel_id: channel)
     bot = SimpleNamespace(
         wait_until_ready=AsyncMock(), is_closed=lambda: False, database=Database(),
-        get_guild=lambda guild_id: guild,
+        user=SimpleNamespace(id=999), get_guild=lambda guild_id: guild,
     )
 
     sleep_calls = 0
