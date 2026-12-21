@@ -653,3 +653,8 @@ Requests to the exact `/api/v1` and `/auth` prefixes return their existing 404 r
 ### Sibling-prefix exclusion cases
 
 In addition to `/api/v10` and `/author`, regression coverage checks `/api/v1x` and `/authentic`. All four are unrelated 404 paths and must omit every private cache/security header.
+
+
+### Nested private-route 404 header behavior
+
+Unknown descendants under `/api/v1/` and `/auth/` must return 404 while retaining all five private-response headers. This ensures the policy is applied to route errors as well as successful endpoints and exact-prefix errors.

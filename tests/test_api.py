@@ -1085,6 +1085,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             unauthenticated = await client.get("/api/v1/guilds/777/audit")
             api_prefix = await client.get("/api/v1")
             auth_prefix = await client.get("/auth")
+            api_nested_404 = await client.get("/api/v1/no-such-route")
+            auth_nested_404 = await client.get("/auth/no-such-route")
             api_lookalike = await client.get("/api/v10")
             api_sibling = await client.get("/api/v1x")
             auth_lookalike = await client.get("/author")
@@ -1150,6 +1152,13 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             assert exact_prefix_response.headers["x-content-type-options"] == "nosniff"
             assert exact_prefix_response.headers["referrer-policy"] == "no-referrer"
             assert exact_prefix_response.headers["x-frame-options"] == "DENY"
+        for private_nested_404 in (api_nested_404, auth_nested_404):
+            assert private_nested_404.status_code == 404
+            assert private_nested_404.headers["cache-control"] == "no-store"
+            assert private_nested_404.headers["pragma"] == "no-cache"
+            assert private_nested_404.headers["x-content-type-options"] == "nosniff"
+            assert private_nested_404.headers["referrer-policy"] == "no-referrer"
+            assert private_nested_404.headers["x-frame-options"] == "DENY"
         for unrelated in (api_lookalike, api_sibling, auth_lookalike, auth_sibling):
             assert unrelated.status_code == 404
             assert "cache-control" not in unrelated.headers

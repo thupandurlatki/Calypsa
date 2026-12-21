@@ -951,3 +951,6 @@ Exact-prefix 404 regression coverage (`/api/v1` and `/auth`) asserts the complet
 
 
 The private middleware path-boundary regression also excludes sibling prefixes `/api/v1x` and `/authentic`, in addition to `/api/v10` and `/author`.
+
+
+Nested unknown API and OAuth routes are regression-tested as 404 responses that still carry the complete five-header private-response policy.

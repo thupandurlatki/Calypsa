@@ -2940,3 +2940,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve complete five-header policy on exact prefixes and private descendants.
 - [x] Update README and Operations Runbook with the expanded path-boundary matrix.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 311): Verify headers on nested private-route 404s
+
+- [x] Request unknown descendants under `/api/v1/` and `/auth/` and preserve their 404 responses.
+- [x] Assert all five private cache/security headers remain present on both nested 404 responses.
+- [x] Preserve exact-prefix, lookalike-prefix, successful API/OAuth, health and other error-path contracts.
+- [x] Update README and Operations Runbook with nested private-route 404 behavior.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
