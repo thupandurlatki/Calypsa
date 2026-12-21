@@ -915,3 +915,6 @@ PostgreSQL integration now verifies that the combined actor-target, actor-only a
 
 
 PostgreSQL EXPLAIN coverage also verifies the unfiltered guild-scoped audit cursor and event-type-filtered cursor use their dedicated indexes, completing plan checks for all dashboard audit filter shapes.
+
+
+All dashboard `/api/v1/` responses carry `Cache-Control: no-store` and `Pragma: no-cache`, including private audit JSON/CSV and authorization-denied responses, preventing shared or browser caches from retaining session-bound data.

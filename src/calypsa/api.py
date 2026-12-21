@@ -230,6 +230,14 @@ def create_app(
         lifespan=lifespan,
     )
 
+    @app.middleware("http")
+    async def prevent_dashboard_api_caching(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Pragma"] = "no-cache"
+        return response
+
     app.state.dashboard_rate_limiter = (
         rate_limiter if rate_limiter is not None else DashboardRateLimiter()
     )

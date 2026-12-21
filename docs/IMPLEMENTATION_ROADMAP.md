@@ -2828,4 +2828,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the existing combined actor-target, actor-only and target-only plan checks.
 - [x] Keep all planner settings transaction-local and all plan checks PostgreSQL-only.
 - [x] Update README and Operations Runbook with the complete filter-shape coverage.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1419 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `2432f09`.
+
+
+## Phase 15 — Production Readiness (Part 299): Prevent caching of private dashboard API responses
+
+- [x] Add HTTP middleware that sets `Cache-Control: no-store` on every `/api/v1/` response.
+- [x] Add `Pragma: no-cache` for compatibility with older HTTP caches.
+- [x] Verify the policy on audit JSON, CSV export and a 403 export response.
+- [x] Leave static assets and non-API health/documentation routes unchanged.
+- [x] Update README and Operations Runbook with the cache policy.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
