@@ -449,7 +449,7 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply("Missing Calypsa permission: moderation.warning_policy.manage.", mention_author=False)
                 return
             try:
-                policy = await ModerationService(session).configure_warning_policy(
+                await ModerationService(session).configure_warning_policy(
                     guild.id, actor.id, enabled=True, threshold=threshold,
                     timeout_minutes=timeout_minutes, window_days=window_days,
                 )
@@ -517,7 +517,6 @@ class PrefixCommands(commands.Cog):
         if not reason.strip() or len(reason) > 1000:
             await ctx.reply("Reason must contain 1–1000 characters.", mention_author=False)
             return
-        subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         async with database.session() as session:
             if not await self._allowed(session, guild, actor, "moderation.massban"):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
@@ -1990,7 +1989,6 @@ class PrefixCommands(commands.Cog):
                 return
             category = guild.get_channel(settings.category_id)
             staff_role = guild.get_role(settings.staff_role_id)
-            transcript_id = settings.transcript_channel_id
         if not isinstance(category, discord.CategoryChannel) or staff_role is None:
             await ctx.reply("Ticket configuration is invalid. Please contact an administrator.", mention_author=False)
             return
@@ -2008,7 +2006,7 @@ class PrefixCommands(commands.Cog):
                 topic=f"Calypsa ticket for user {actor.id}; reason: {reason[:300]}",
                 reason=f"Ticket opened by {actor.id}")
             async with database.session() as session:
-                item = await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
+                await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
             await channel.send(f"{actor.mention} {staff_role.mention} — your ticket is open. A staff member will be with you shortly.\n**Reason:** {discord.utils.escape_mentions(reason[:500])}",
                                allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False))
             await ctx.reply(f"Your ticket has been created: {channel.mention}.", mention_author=False)

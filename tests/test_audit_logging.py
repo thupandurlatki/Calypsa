@@ -856,7 +856,7 @@ async def test_reliability_alert_configuration_is_audited_and_validated():
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.audit_logging import AuditLogService
-    from calypsa.models import Base, AuditLogEntry, GuildAuditSettings
+    from calypsa.models import Base, AuditLogEntry
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -2248,7 +2248,7 @@ async def test_audit_history_retention_configuration_is_validated_and_audited():
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.audit_logging import AuditLogService
-    from calypsa.models import AuditLogEntry, Base, GuildAuditSettings
+    from calypsa.models import AuditLogEntry, Base
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)

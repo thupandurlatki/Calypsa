@@ -32,7 +32,7 @@ from calypsa.database import Database
 from calypsa.dashboard_rate_limits import DashboardRateLimiter
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
 from calypsa.models import (
-    AuditLogEntry, AutoModRule, GuildAutoModSettings, GuildRole, GuildSecuritySettings, ModerationCase,
+    AuditLogEntry, AutoModRule, GuildAutoModSettings, GuildSecuritySettings, ModerationCase,
     GuildSettings, MemberRoleAssignment, RolePermission,
 )
 from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject

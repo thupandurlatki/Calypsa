@@ -1,7 +1,7 @@
 """Persistent guild moderation blacklist."""
 from __future__ import annotations
 
-from sqlalchemy import select, delete
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AuditLogEntry, ModerationBlacklist
 

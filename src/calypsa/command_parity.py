@@ -708,7 +708,7 @@ async def ticket_open(interaction: discord.Interaction, reason: str = "No detail
     try:
         channel = await guild.create_text_channel(name=f"ticket-{actor.name[:30]}".lower().replace(" ", "-"), category=category, overwrites=overwrites, topic=f"Calypsa ticket for user {actor.id}; reason: {reason[:300]}", reason=f"Ticket opened by {actor.id}")
         async with db.session() as session:
-            item = await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
+            await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
         await channel.send(f"{actor.mention} {staff_role.mention} — your ticket is open.\n**Reason:** {discord.utils.escape_mentions(reason[:500])}", allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False))
         await interaction.response.send_message(f"Your ticket has been created: {channel.mention}.", ephemeral=True)
     except Exception:
