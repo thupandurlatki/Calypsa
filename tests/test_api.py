@@ -1732,6 +1732,15 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             )
             databases[0].audit_events = [
                 SimpleNamespace(
+                    id=5000 - index, guild_id=777, event_type="bulk_export",
+                    actor_id=123, target_id=None, details={},
+                    created_at=datetime(2026, 12, 20, 12, tzinfo=timezone.utc),
+                )
+                for index in range(5000)
+            ]
+            exact_limit = await client.get("/api/v1/guilds/777/audit/export?event_type=bulk_export")
+            databases[0].audit_events = [
+                SimpleNamespace(
                     id=5001 - index, guild_id=777, event_type="bulk_export",
                     actor_id=123, target_id=None, details={},
                     created_at=datetime(2026, 12, 20, 12, tzinfo=timezone.utc),
@@ -1785,6 +1794,9 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert "role_updated" not in export_actor_target.text
         assert "999" not in export_actor_target.text
         assert "789" not in export_actor_target.text
+        assert exact_limit.status_code == 200
+        assert "X-Export-Truncated" not in exact_limit.headers
+        assert len(exact_limit.text.splitlines()) == 5001
         assert truncated.status_code == 200
         assert truncated.headers["X-Export-Truncated"] == "true"
         assert len(truncated.text.splitlines()) == 5001
