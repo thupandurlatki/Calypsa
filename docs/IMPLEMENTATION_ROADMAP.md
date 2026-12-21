@@ -2772,4 +2772,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Parse CSV data-row IDs and compare them exactly with JSON event IDs.
 - [x] Preserve inclusive timestamp boundaries and offset-aware parsing.
 - [x] Update README and Operations Runbook with the shared date-filter contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1382 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `6c77a00`.
+
+
+## Phase 15 — Production Readiness (Part 293): Verify deterministic audit CSV ordering
+
+- [x] Give two combined actor-target matches the same `created_at` timestamp.
+- [x] Assert CSV data rows remain ordered by descending audit event ID.
+- [x] Preserve combined filters, CSV escaping, redaction and date-range behavior.
+- [x] Update README and Operations Runbook with the stable ordering contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

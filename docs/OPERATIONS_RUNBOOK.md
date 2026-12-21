@@ -563,3 +563,8 @@ The CSV export endpoint shares date-range validation with the JSON audit listing
 ### JSON and CSV audit date-filter parity
 
 For an exact UTC date range, the API regression test compares the JSON listing's event IDs with the IDs parsed from the CSV data rows. The two sets must match exactly, protecting against future divergence between the listing and export query paths.
+
+
+### Stable audit CSV export ordering
+
+The combined actor-target export regression uses two matching events with the same `created_at` timestamp and asserts CSV rows are ordered by descending event ID. This protects deterministic ordering and keeps exported history aligned with the API's ID-based keyset cursor.

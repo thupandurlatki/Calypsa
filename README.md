@@ -897,3 +897,6 @@ Invalid date ranges are rejected consistently by both the JSON audit history and
 
 
 The JSON audit listing and CSV export are regression-tested against the same exact UTC date range. The test compares the event IDs returned by JSON with the IDs parsed from CSV, ensuring both representations apply identical date filters.
+
+
+Combined actor-target CSV export is checked for deterministic descending-ID order even when matching audit events share the same creation timestamp. This makes export ordering stable and consistent with keyset pagination.
