@@ -146,11 +146,12 @@ class AuditLogEntry(Base):
         ),
         Index("ix_audit_log_entries_guild_created", "guild_id", "created_at", "id"),
         Index("ix_audit_log_entries_guild_id_order", "guild_id", "id"),
+        Index("ix_audit_log_entries_guild_event_type_id", "guild_id", "event_type", "id"),
         Index("ix_audit_log_entries_case_created", "moderation_case_id", "created_at", "id"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False)
     actor_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     target_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

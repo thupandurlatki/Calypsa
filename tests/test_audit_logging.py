@@ -2707,3 +2707,17 @@ def test_audit_guild_id_order_index_covers_dashboard_latest_first_cursor_query()
         if item.name == "ix_audit_log_entries_guild_id_order"
     )
     assert list(index.columns.keys()) == ["guild_id", "id"]
+
+
+
+def test_audit_guild_event_type_index_covers_filtered_dashboard_cursor_query():
+    from calypsa.models import AuditLogEntry
+
+    indexes = {
+        item.name: list(item.columns.keys())
+        for item in AuditLogEntry.__table__.indexes
+    }
+    assert indexes["ix_audit_log_entries_guild_event_type_id"] == [
+        "guild_id", "event_type", "id"
+    ]
+    assert "ix_audit_log_entries_event_type" not in indexes

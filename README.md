@@ -846,3 +846,6 @@ Audit retention, recent-history and CSV export queries all scope timestamps to a
 
 
 The dashboard audit-event listing is guild-scoped, paginates with `id < before_id`, and orders by descending ID. Its `(guild_id, id)` index provides an ordered keyset path after removing the standalone guild index, while `(guild_id, created_at, id)` remains dedicated to timestamp history and export queries.
+
+
+When the dashboard audit listing filters by event type, `(guild_id, event_type, id)` supports the guild/type equality filters and descending-ID cursor order. It replaces the standalone event-type index; the unfiltered listing continues to use `(guild_id, id)`.

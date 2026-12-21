@@ -471,3 +471,9 @@ Migration 0055 drops `ix_audit_log_entries_created_at`. Audit retention, guild h
 ### Dashboard audit event keyset index
 
 Migration 0056 adds `ix_audit_log_entries_guild_id_order` on `(guild_id, id)`. The dashboard audit listing filters by guild, optionally applies `id < before_id`, and orders by `id DESC`; this index replaces the standalone guild lookup index's role in that path without reintroducing a duplicate single-column index. The guild/time index remains responsible for retention, history and CSV date-range paths.
+
+
+
+### Event-type-filtered dashboard audit index
+
+Migration 0057 replaces `ix_audit_log_entries_event_type` with `ix_audit_log_entries_guild_event_type_id` on `(guild_id, event_type, id)`. The only production event-type filter is in the guild-scoped dashboard audit listing, which orders by descending ID and supports a before-ID cursor. The new composite covers that query and avoids retaining an event-type-only index; downgrade restores the prior index.
