@@ -93,3 +93,6 @@ When deployed behind the private Nginx reverse proxy, the API may observe an int
 
 
 The mutation guard also verifies that the incoming Host authority matches the configured public OAuth origin (including a non-default port). The Nginx proxy preserves the original Host authority with $http_host; do not change it to $host, which can discard a non-default public port.
+
+
+The frontend Nginx proxy passes the incoming X-Real-IP header through to the API so a dedicated API service can optionally use the address overwritten by Railway's public edge. The API still ignores that header by default. Set DASHBOARD_TRUST_RAILWAY_X_REAL_IP=true only on the separate API service after verifying public-edge ingress and treating every private-network caller in that environment as trusted; never enable it on the current Discord worker.

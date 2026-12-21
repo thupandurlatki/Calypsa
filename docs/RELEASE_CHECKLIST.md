@@ -73,3 +73,5 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify HTTPS browser Origin succeeds through the private HTTP Nginx-to-API hop using the configured OAuth callback origin; do not rely on untrusted forwarded-protocol headers.
 
 - [ ] Verify a same-site sibling hostname is rejected even when the Origin header equals the configured dashboard origin; confirm Nginx preserves Host authority with $http_host.
+
+- [ ] Verify Nginx forwards the Railway edge X-Real-IP value to the API, while API trust remains disabled by default and is enabled only on a dedicated API with a verified private-network trust boundary.

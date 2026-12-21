@@ -3193,3 +3193,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for a sibling-host request traversing the private HTTP proxy.
 - [x] Update README, Dashboard API documentation, Operations Runbook and release checklist.
 - [x] Final verification: GitHub Actions run #1559 exposed an outdated Nginx Host-header assertion after the intentional $http_host change; the workflow assertion was corrected and run #1560 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds). Railway deployment succeeded on commit dfc540a49a54fdfe71f5cd1c301953421ac357aa.
+
+
+## Phase 15 — Production Readiness (Part 342): Preserve trusted edge IP through the dashboard proxy
+
+- [x] Forward the incoming Railway edge X-Real-IP header from Nginx to the private API instead of replacing it with the proxy peer address.
+- [x] Keep API-side trust disabled by default; retain explicit environment opt-in and IP syntax validation.
+- [x] Document that only a dedicated public-edge API may enable trust after verifying all private callers are trusted.
+- [x] Keep DASHBOARD_TRUST_RAILWAY_X_REAL_IP=false on the existing private-only Discord worker.
+- [x] Extend the rendered Nginx configuration CI check and update README, Dashboard API docs, Operations Runbook and release checklist.
