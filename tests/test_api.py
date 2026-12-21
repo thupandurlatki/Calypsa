@@ -1680,7 +1680,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             actor_only = await client.get("/api/v1/guilds/777/audit?actor_id=123&limit=1")
             actor_older = await client.get("/api/v1/guilds/777/audit?actor_id=123&before_id=30&limit=1")
             target_only = await client.get("/api/v1/guilds/777/audit?target_id=456&limit=1")
-            target_older = await client.get("/api/v1/guilds/777/audit?target_id=456&before_id=30&limit=1")            actor_target_only = await client.get(
+            target_older = await client.get("/api/v1/guilds/777/audit?target_id=456&before_id=30&limit=1")
+            actor_target_only = await client.get(
                 "/api/v1/guilds/777/audit?actor_id=123&target_id=456&limit=1",
             )
             actor_target_older = await client.get(
