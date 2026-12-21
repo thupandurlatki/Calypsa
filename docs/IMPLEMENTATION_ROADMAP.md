@@ -3118,4 +3118,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression tests proving no token exchange occurs on either path.
 - [x] Update README and dashboard API documentation.
 
-- [x] Final verification: GitHub Actions run #1539 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 2f497caf2c80eaccd6c33abbcc23cdb36a638984. Run #1538 caught a test fixture that represented a literal escape instead of a lone surrogate; the fixture was corrected and the full matrix rerun passed. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
+- [x] Final verification: GitHub Actions run #1542 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 6a8d2018d8d38261eee2fd70ff6e94ea070df7f3. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
