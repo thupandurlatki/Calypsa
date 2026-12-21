@@ -449,7 +449,7 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply("Missing Calypsa permission: moderation.warning_policy.manage.", mention_author=False)
                 return
             try:
-                await ModerationService(session).configure_warning_policy(
+                policy = await ModerationService(session).configure_warning_policy(
                     guild.id, actor.id, enabled=True, threshold=threshold,
                     timeout_minutes=timeout_minutes, window_days=window_days,
                 )
@@ -473,7 +473,7 @@ class PrefixCommands(commands.Cog):
             if current is None:
                 await ctx.reply("Warning escalation is already disabled.", mention_author=False)
                 return
-            policy = await ModerationService(session).configure_warning_policy(
+            await ModerationService(session).configure_warning_policy(
                 guild.id, actor.id, enabled=False, threshold=current.threshold,
                 timeout_minutes=max(1, current.timeout_seconds // 60),
                 window_days=max(1, current.window_seconds // 86400),

@@ -2035,3 +2035,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Raise the development pytest floor to 9.0.3, the first non-vulnerable release identified by the CI advisory database.
 - [x] Keep all package ranges bounded to the next major version and rerun the full Python compatibility matrix.
 - [ ] Confirm pip-audit reports no known vulnerabilities and regression suites pass.
+
+
+## Phase 15 — Production readiness (Part 211 follow-up 6): Preserve warning-policy response data while clearing lint findings
+
+- [x] Restore the policy result assignment in the warning escalation configure command because its confirmation message displays the persisted threshold, window and timeout.
+- [x] Remove only the unused return assignment in the disable command, which intentionally sends a fixed confirmation.
+- [ ] Re-run Ruff F diagnostics and all command regression tests.
