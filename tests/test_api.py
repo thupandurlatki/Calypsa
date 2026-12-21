@@ -439,7 +439,8 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
                 "/auth/discord/callback", params={"code": "one-time-code", "state": state},
                 follow_redirects=False,
             )
-            assert callback.status_code == 303            assert callback.headers["cache-control"] == "no-store"
+            assert callback.status_code == 303
+            assert callback.headers["cache-control"] == "no-store"
             assert callback.headers["x-content-type-options"] == "nosniff"
             assert callback.headers["referrer-policy"] == "no-referrer"
             assert callback.headers["x-frame-options"] == "DENY"
