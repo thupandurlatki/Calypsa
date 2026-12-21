@@ -831,3 +831,6 @@ Guild-scoped audit history for a Discord channel or role is ordered by `(created
 
 
 Moderation-case audit history filters audit entries by their case foreign key and orders by `(created_at DESC, id DESC)`. A dedicated `(moderation_case_id, created_at, id)` index supports this bounded history query while retaining the existing guild-wide and resource-specific indexes.
+
+
+Audit history regression coverage verifies that case- and resource-scoped listings remain newest-first with a deterministic ID tie-breaker when timestamps are identical, and that caller-supplied bounds are honored.

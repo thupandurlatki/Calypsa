@@ -2594,3 +2594,52 @@ def test_audit_case_history_index_covers_case_filter_and_stable_ordering():
         if item.name == "ix_audit_log_entries_case_created"
     )
     assert list(index.columns.keys()) == ["moderation_case_id", "created_at", "id"]
+
+
+
+@pytest.mark.asyncio
+async def test_case_and_resource_audit_history_use_stable_id_tiebreaker_and_limits():
+    from datetime import datetime, timezone
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import AuditLogEntry, Base, ModerationCase
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    timestamp = datetime.now(timezone.utc)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                case = ModerationCase(
+                    guild_id=950, case_number=3, target_user_id=3000,
+                    moderator_user_id=2000, action="timeout", reason="Audit ordering",
+                    status="completed",
+                )
+                session.add(case)
+                await session.flush()
+                for target_id in (10, 20, 30):
+                    session.add(AuditLogEntry(
+                        guild_id=950, event_type="moderation_action",
+                        target_id=target_id, moderation_case_id=case.id,
+                        created_at=timestamp, details={},
+                    ))
+                for event_type in ("channel_lock", "channel_unlock", "channel_update"):
+                    session.add(AuditLogEntry(
+                        guild_id=950, event_type=event_type,
+                        resource_type="discord_channel", resource_id=880,
+                        created_at=timestamp, details={},
+                    ))
+        async with sessions() as session:
+            service = AuditLogService(session)
+            case_rows = await service.recent_for_case(950, 3, limit=2)
+            resource_rows = await service.recent_for_resource(
+                950, "discord_channel", 880, limit=2,
+            )
+            assert [row.target_id for row in case_rows] == [30, 20]
+            assert [row.event_type for row in resource_rows] == [
+                "channel_update", "channel_unlock",
+            ]
+    finally:
+        await engine.dispose()

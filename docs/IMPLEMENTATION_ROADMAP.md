@@ -2567,4 +2567,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the existing guild-wide, resource-specific and foreign-key lookup indexes.
 - [x] Add reversible migration 0052 with an additive index-only change; preserve all audit history rows.
 - [x] Add model metadata regression coverage for the exact three-column index.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1271 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `bd4f50c`.
+
+
+## Phase 15 — Production Readiness (Part 271): Verify deterministic case and resource audit history
+
+- [x] Add same-timestamp regression fixtures for moderation-case and resource-scoped audit history.
+- [x] Assert descending ID tie-breaking and requested result limits for both query paths.
+- [x] Preserve guild scoping and existing validation behavior; no command, permission or schema contract changes.
+- [x] Update README and Operations Runbook with the ordering verification contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

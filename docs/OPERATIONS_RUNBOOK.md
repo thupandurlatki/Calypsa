@@ -432,3 +432,9 @@ Migration 0051 extends `ix_audit_log_entries_guild_resource_created` to `(guild_
 ### Moderation-case audit history index
 
 Migration 0052 adds `ix_audit_log_entries_case_created` on `(moderation_case_id, created_at, id)`. It supports `recent_for_case()` when joining a moderation case to its audit history and returning the latest entries in deterministic timestamp/ID order. The existing single-column foreign-key index and other audit indexes remain available; the migration adds an index only and preserves audit records.
+
+
+
+### Audit history ordering verification
+
+The audit-history test suite includes same-timestamp case and resource records and verifies descending ID tie-breaking plus bounded result limits. This guards the ordering contract that the `ix_audit_log_entries_case_created` and `ix_audit_log_entries_guild_resource_created` indexes are designed to support.
