@@ -2657,3 +2657,28 @@ def test_audit_case_history_composite_index_replaces_redundant_single_column_ind
         "moderation_case_id", "created_at", "id"
     ]
     assert "ix_audit_log_entries_moderation_case_id" not in indexes
+
+
+
+def test_audit_composite_indexes_replace_redundant_single_column_indexes():
+    from calypsa.models import AuditLogEntry, AuditNotificationOutbox
+
+    audit_indexes = {
+        item.name: list(item.columns.keys())
+        for item in AuditLogEntry.__table__.indexes
+    }
+    outbox_indexes = {
+        item.name: list(item.columns.keys())
+        for item in AuditNotificationOutbox.__table__.indexes
+    }
+    assert audit_indexes["ix_audit_log_entries_guild_created"] == [
+        "guild_id", "created_at", "id"
+    ]
+    assert audit_indexes["ix_audit_log_entries_guild_resource_created"] == [
+        "guild_id", "resource_type", "resource_id", "created_at", "id"
+    ]
+    assert "ix_audit_log_entries_guild_id" not in audit_indexes
+    assert outbox_indexes["ix_audit_outbox_entry_status"] == [
+        "audit_log_entry_id", "status"
+    ]
+    assert "ix_audit_notification_outbox_audit_log_entry_id" not in outbox_indexes

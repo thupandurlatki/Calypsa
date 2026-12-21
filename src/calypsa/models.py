@@ -28,7 +28,7 @@ class GuildRole(Base):
     __tablename__ = "guild_roles"
     __table_args__ = (UniqueConstraint("guild_id", "name", name="uq_guild_roles_guild_name"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     name: Mapped[str] = mapped_column(String(50), nullable=False)
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -181,7 +181,7 @@ class AuditNotificationOutbox(Base):
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     audit_log_entry_id: Mapped[int] = mapped_column(
-        ForeignKey("audit_log_entries.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("audit_log_entries.id", ondelete="CASCADE"), nullable=False
     )
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)

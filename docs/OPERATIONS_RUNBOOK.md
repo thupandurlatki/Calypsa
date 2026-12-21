@@ -447,3 +447,9 @@ Migration 0053 removes the standalone `ix_audit_log_entries_moderation_case_id` 
 
 
 The legacy moderation-model metadata regression also asserts that the composite case-history index replaces (rather than coexists with) the standalone foreign-key index, preventing accidental reintroduction of duplicate write overhead.
+
+
+
+### Remove redundant audit foreign-key and guild indexes
+
+Migration 0054 drops the standalone `ix_audit_log_entries_guild_id` and `ix_audit_notification_outbox_audit_log_entry_id` indexes. The existing `(guild_id, created_at, id)`, `(guild_id, resource_type, resource_id, created_at, id)`, and `(audit_log_entry_id, status)` indexes all retain the corresponding leading-column lookup paths. The migration changes indexes only; downgrade recreates both standalone indexes.

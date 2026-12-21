@@ -2586,4 +2586,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add reversible migration 0053 to drop/recreate only the redundant index.
 - [x] Add model metadata regression coverage that verifies the composite index and absence of the redundant single-column index.
 - [x] Update the existing moderation-model foreign-key regression to assert the composite replacement index rather than the removed standalone index.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1274 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `32af5c0`.
+
+
+## Phase 15 — Production Readiness (Part 273): Remove redundant audit indexes
+
+- [x] Remove the standalone audit guild index covered by the guild/time and guild/resource composite indexes.
+- [x] Remove the standalone outbox-to-audit-entry index covered by `(audit_log_entry_id, status)`.
+- [x] Add reversible migration 0054 to drop/recreate only those redundant indexes.
+- [x] Add model metadata regression coverage for retained composite lookup paths and absence of redundant indexes.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

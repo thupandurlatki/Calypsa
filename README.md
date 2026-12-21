@@ -837,3 +837,6 @@ Audit history regression coverage verifies that case- and resource-scoped listin
 
 
 The case-history composite index begins with `moderation_case_id`, so it also serves foreign-key lookups by case ID. The redundant single-column index is removed to reduce write and storage overhead without losing the lookup path.
+
+
+The audit schema avoids standalone indexes that duplicate the leading columns of existing composites: guild-scoped audit history uses its guild/time and guild/resource indexes, while outbox-to-entry lookups use `(audit_log_entry_id, status)`. This keeps the same lookup paths with fewer index writes and less storage.
