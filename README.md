@@ -900,3 +900,6 @@ The JSON audit listing and CSV export are regression-tested against the same exa
 
 
 Combined actor-target CSV export is checked for deterministic descending-ID order even when matching audit events share the same creation timestamp. This makes export ordering stable and consistent with keyset pagination.
+
+
+The audit CSV export column contract is explicitly regression-tested as `id,created_at,event_type,actor_id,target_id,details`, preserving column names and order for downstream tools.
