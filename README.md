@@ -885,3 +885,6 @@ Audit CSV export uses the same permission and sensitive-detail redaction path as
 
 
 The CSV export integration test includes an event type beginning with a spreadsheet formula marker and verifies the exported cell is prefixed with an apostrophe. This confirms formula neutralization is applied by the actual export route, not only by its helper unit test.
+
+
+CSV audit exports also honor inclusive UTC date boundaries. Regression coverage requests a range whose start and end are the same timestamp and verifies the event exactly at that timestamp is included while a later event is excluded.
