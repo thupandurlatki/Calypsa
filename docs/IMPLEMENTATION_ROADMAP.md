@@ -3211,3 +3211,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reject ambiguous or unsupported environment values rather than silently enabling or disabling proxy-header trust.
 - [x] Preserve the explicit create_app override and existing syntactic IP validation / private-network trust boundary.
 - [x] Keep the existing worker configuration unchanged; do not enable edge-header trust on the private-only worker.
+- [x] CI follow-up: treat an explicitly empty environment value as disabled (same safe behavior as unset), retaining rejection of all other unknown values; regression coverage runs on Python 3.11–3.13.

@@ -371,7 +371,7 @@ def create_app(
     )
     if trust_railway_real_ip is None:
         raw_trust_real_ip = os.getenv("DASHBOARD_TRUST_RAILWAY_X_REAL_IP", "false").strip().casefold()
-        if raw_trust_real_ip not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+        if raw_trust_real_ip not in {"1", "true", "yes", "on", "0", "false", "no", "off", ""}:
             raise ValueError("DASHBOARD_TRUST_RAILWAY_X_REAL_IP must be a boolean value.")
         app.state.trust_railway_real_ip = raw_trust_real_ip in {"1", "true", "yes", "on"}
     elif isinstance(trust_railway_real_ip, bool):
