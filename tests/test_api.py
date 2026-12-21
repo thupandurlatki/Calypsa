@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -221,14 +222,24 @@ class FakeSessionStore:
         return 0
 
 
-    async def update_tokens(self, session_id: str, **values: object) -> bool:
-        row = self.rows.get(session_id)
-        if row is None:
-            return False
-        row.access_token = str(values["access_token"])
-        row.refresh_token = str(values["refresh_token"])
-        row.access_token_expires_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc) + __import__("datetime").timedelta(seconds=int(values["expires_in"]))
-        return True
+    async def refresh_tokens(
+        self, session_id: str, *, expected_refresh_token: str, refresh,
+    ):
+        if not hasattr(self, "_refresh_lock"):
+            self._refresh_lock = asyncio.Lock()
+        async with self._refresh_lock:
+            row = self.rows.get(session_id)
+            if row is None:
+                return None
+            if row.refresh_token == expected_refresh_token:
+                access_token, refresh_token, expires_in = await refresh()
+                row.access_token = access_token
+                row.refresh_token = refresh_token
+                row.access_token_expires_at = (
+                    __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+                    + __import__("datetime").timedelta(seconds=expires_in)
+                )
+            return row
 
     async def revoke(self, session_id: str) -> bool:
         return self.rows.pop(session_id, None) is not None
@@ -2343,3 +2354,59 @@ async def test_dashboard_rate_limit_ignores_client_supplied_real_ip_header():
     assert second.status_code == 302
     assert len(limiter.keys) == 2
     assert limiter.keys[0] == limiter.keys[1] == "oauth-login:127.0.0.1"
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_concurrent_guild_requests_share_one_rotated_oauth_refresh():
+    refresh_calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal refresh_calls
+        if request.url.path == "/api/oauth2/token":
+            refresh_calls += 1
+            if refresh_calls > 1:
+                return httpx.Response(400, json={"error": "invalid_grant"})
+            return httpx.Response(200, json={
+                "access_token": "rotated-access", "refresh_token": "rotated-refresh",
+                "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "refresh-race"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[{"id": "777", "name": "Refresh Guild", "owner": True, "permissions": "0"}])
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler), database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase, session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        store = app.state.dashboard_session_store
+        session_id = "concurrent-refresh-session-" + "x" * 40
+        from types import SimpleNamespace
+        store.rows[session_id] = SimpleNamespace(
+            user_id="123456789", username="refresh-race",
+            access_token="expired-access", refresh_token="single-use-refresh",
+            access_token_expires_at=__import__("datetime").datetime.now(
+                __import__("datetime").timezone.utc,
+            ) - __import__("datetime").timedelta(seconds=1),
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+            cookies={"calypsa_session": session_id},
+        ) as client:
+            first, second = await asyncio.gather(
+                client.get("/api/v1/guilds"),
+                client.get("/api/v1/guilds"),
+            )
+
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json() == {"guilds": [{
+        "id": "777", "name": "Refresh Guild", "icon": None,
+        "is_owner": True, "can_manage": True,
+    }]}
+    assert refresh_calls == 1
