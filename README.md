@@ -967,3 +967,7 @@ Dashboard private-route unexpected internal errors are converted to a generic HT
 
 
 Dashboard rate limiting derives its client key from the ASGI peer address and ignores untrusted client-supplied `X-Real-IP` headers. Deployments behind a proxy must configure Uvicorn's trusted proxy-header handling so `request.client.host` reflects the verified client address.
+
+
+
+Concurrent dashboard requests now serialize Discord OAuth refreshes with a PostgreSQL session-row lock. When a request waits behind another worker that has already rotated the single-use refresh token, it reuses the newly stored credentials rather than submitting the stale token again. The refresh operation is covered by session-store and concurrent API regression tests.
