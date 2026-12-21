@@ -877,6 +877,8 @@ def create_app(
             or parsed_redirect.path != "/auth/discord/callback"
             or bool(parsed_redirect.query)
             or bool(parsed_redirect.fragment)
+            or "?" in redirect_uri
+            or "#" in redirect_uri
             or redirect_port == 0
             or not parsed_redirect.netloc
             or "%" in parsed_redirect.netloc

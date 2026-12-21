@@ -3455,3 +3455,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve HTTPS-only production redirects and exact localhost/127.0.0.1 HTTP development support.
 - [x] Add regression coverage for non-canonical path, query, fragment, userinfo and malformed authority forms.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1595 passed all 7 jobs; Railway deployment c3e646a3-4dc1-4228-91e9-62c12a6db61f succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 366): Reject empty OAuth URI delimiters
+
+- [x] Reject literal query and fragment delimiters even when their parsed values are empty.
+- [x] Preserve exact callback path, authority and port validation from Part 365.
+- [x] Add regression cases for trailing empty query and fragment delimiters.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

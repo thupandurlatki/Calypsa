@@ -1035,3 +1035,5 @@ The private API ASGI boundary validates raw header syntax before route dispatch:
 Non-empty `/api/v1` and `/auth` request bodies must declare `application/json` or an `application/*+json` media type and may use only UTF-8 charset. Missing or non-JSON content types and non-UTF-8 JSON return HTTP 415; malformed or repeated charset parameters return HTTP 400. Bodyless operations remain allowed without a Content-Type header.
 
 The Discord OAuth redirect URI must be an absolute HTTPS URI targeting the exact `/auth/discord/callback` path, with no query or fragment, userinfo, malformed/zero/out-of-range port, percent-encoded authority or backslash. Exact `localhost`/`127.0.0.1` HTTP callback URIs remain available for development.
+
+The OAuth redirect URI validator also rejects empty `?` and `#` delimiters; URI components are forbidden even when they carry no query or fragment value.

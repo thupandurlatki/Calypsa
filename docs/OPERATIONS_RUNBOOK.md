@@ -715,3 +715,5 @@ HTTP 400 `Invalid request header.` indicates malformed raw ASGI header syntax: e
 Dashboard API clients sending request bodies must declare JSON (`application/json` or an `application/*+json` type) with UTF-8 encoding. HTTP 415 indicates missing/non-JSON Content-Type or unsupported charset; HTTP 400 `Invalid request content metadata.` indicates malformed/repeated charset parameters. Bodyless endpoints remain valid without Content-Type. Check frontend fetch wrappers and custom integrations before changing this contract.
 
 OAuth configuration failures now include non-canonical redirect URIs: the path must be exactly `/auth/discord/callback`, with no query/fragment, userinfo, invalid/zero/out-of-range port, percent-encoded authority or backslash. Production must use HTTPS; local HTTP is permitted only for exact localhost or 127.0.0.1. Correct the environment value rather than loosening validation.
+
+Remove empty trailing `?` or `#` delimiters from `DASHBOARD_OAUTH_REDIRECT_URI`; even an empty query/fragment marker is non-canonical and disables OAuth at startup/request validation.
