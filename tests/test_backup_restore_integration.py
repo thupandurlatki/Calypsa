@@ -25,6 +25,16 @@ async def test_postgres_audit_filter_indexes_support_keyset_queries():
             {"guild_id": 777, "actor_id": 123, "target_id": 456, "before_id": 2_147_483_647},
         ),
         (
+            "ix_audit_log_entries_guild_id_order",
+            "guild_id = :guild_id AND id < :before_id",
+            {"guild_id": 777, "before_id": 2_147_483_647},
+        ),
+        (
+            "ix_audit_log_entries_guild_event_type_id",
+            "guild_id = :guild_id AND event_type = :event_type AND id < :before_id",
+            {"guild_id": 777, "event_type": "member_banned", "before_id": 2_147_483_647},
+        ),
+        (
             "ix_audit_log_entries_guild_actor_id",
             "guild_id = :guild_id AND actor_id = :actor_id AND id < :before_id",
             {"guild_id": 777, "actor_id": 123, "before_id": 2_147_483_647},
