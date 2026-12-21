@@ -2531,4 +2531,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the existing outcome/time index and attempt completion/recovery indexes.
 - [x] Add reversible migration 0048 with an index-only change; preserve all attempt history.
 - [x] Add model metadata regression coverage for the exact composite index columns.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1267 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `3e7075e`.
+
+
+## Phase 15 — Production Readiness (Part 267): Stable guild-scoped failed notification listing
+
+- [x] Extend the guild/status/created index with the outbox ID tie-breaker for deterministic `(created_at DESC, id DESC)` failed-notification listing.
+- [x] Retain the index's leading columns for grouped status and pending-age diagnostics.
+- [x] Add reversible migration 0049 replacing only the composite index; preserve all notification and attempt rows.
+- [x] Update model metadata regression coverage for the exact four-column index.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

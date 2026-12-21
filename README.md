@@ -819,3 +819,6 @@ Stale audit lease recovery has a dedicated `(outbox_id, finished_at, id)` index 
 
 
 Guild-scoped audit attempt outcome statistics are backed by `(outbox_id, outcome)`, matching the outbox join and grouped attempt-outcome count while retaining the separate outcome/time reporting index.
+
+
+The guild-scoped failed-notification listing uses a stable `(created_at DESC, id DESC)` order; the shared `(guild_id, status, created_at, id)` index now covers that tie-breaker as well as status and pending-age statistics.

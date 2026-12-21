@@ -2503,7 +2503,7 @@ def test_audit_outbox_guild_status_index_covers_statistics_and_pending_age():
         item for item in AuditNotificationOutbox.__table__.indexes
         if item.name == "ix_audit_outbox_guild_status_created"
     )
-    assert list(index.columns.keys()) == ["guild_id", "status", "created_at"]
+    assert list(index.columns.keys()) == ["guild_id", "status", "created_at", "id"]
 
 
 

@@ -408,3 +408,9 @@ Migration 0047 adds `ix_audit_attempt_outbox_finished_id` on `(outbox_id, finish
 ### Audit attempt outcome statistics index
 
 Migration 0048 adds `ix_audit_attempt_outbox_outcome` on `(outbox_id, outcome)` for the guild-scoped notification-statistics join and attempt-outcome aggregation. The existing `(outcome, started_at)` index remains available for outcome/time reporting; no attempt records are changed.
+
+
+
+### Stable failed-notification listing index
+
+Migration 0049 extends `ix_audit_outbox_guild_status_created` to `(guild_id, status, created_at, id)`. This matches the guild-scoped failed-notification listing's descending `(created_at, id)` order and retains the leading columns used by status aggregation and pending-age diagnostics. The migration changes only the index and preserves all outbox rows.
