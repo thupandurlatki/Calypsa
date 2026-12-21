@@ -924,3 +924,6 @@ Dashboard API responses also include `X-Content-Type-Options: nosniff`, `Referre
 
 
 The dashboard API security-header policy is regression-tested on success, forbidden, validation-error (422), and unauthenticated (401) responses. Error paths retain the same no-store and defensive headers as successful responses.
+
+
+The no-store and defensive security-header policy also covers OAuth login, callback and logout routes, protecting temporary authorization state and session-cookie transitions from caching.
