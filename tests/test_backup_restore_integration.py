@@ -418,3 +418,74 @@ async def test_restore_failure_midway_rolls_back_insert_and_authorization(monkey
             assert result == {"added": 2, "unchanged": 0, "conflicts": 0}
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_postgres_dashboard_refresh_token_rotation_serializes_concurrent_workers():
+    """Two API workers must never submit the same single-use refresh token."""
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("cross-worker OAuth refresh locking requires PostgreSQL")
+    import secrets
+
+    from calypsa.dashboard_sessions import DashboardSessionStore
+
+    engine = create_async_engine(database_url, pool_size=5, max_overflow=2)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    store = DashboardSessionStore(
+        sessions, "postgres-dashboard-refresh-integration-secret-value",
+    )
+    session_id = "postgres-refresh-" + secrets.token_urlsafe(48)
+    try:
+        await store.create(
+            session_id,
+            user_id="123456789",
+            username="postgres-refresh-race",
+            access_token="old-access",
+            refresh_token="single-use-refresh",
+            expires_in=1,
+        )
+        refresh_started = asyncio.Event()
+        release_refresh = asyncio.Event()
+        refresh_calls = 0
+
+        async def rotate():
+            nonlocal refresh_calls
+            refresh_calls += 1
+            refresh_started.set()
+            await release_refresh.wait()
+            return "rotated-access", "rotated-refresh", 3600
+
+        first = asyncio.create_task(store.refresh_tokens(
+            session_id,
+            expected_refresh_token="single-use-refresh",
+            refresh=rotate,
+        ))
+        await asyncio.wait_for(refresh_started.wait(), timeout=5)
+
+        second_started = asyncio.Event()
+
+        async def second_worker():
+            second_started.set()
+            return await store.refresh_tokens(
+                session_id,
+                expected_refresh_token="single-use-refresh",
+                refresh=rotate,
+            )
+
+        second = asyncio.create_task(second_worker())
+        await asyncio.wait_for(second_started.wait(), timeout=5)
+        await asyncio.sleep(0.1)
+        release_refresh.set()
+        first_result, second_result = await asyncio.wait_for(
+            asyncio.gather(first, second), timeout=10,
+        )
+
+        assert refresh_calls == 1
+        assert first_result is not None and second_result is not None
+        assert first_result.access_token == second_result.access_token == "rotated-access"
+        assert first_result.refresh_token == second_result.refresh_token == "rotated-refresh"
+    finally:
+        await store.revoke(session_id)
+        await engine.dispose()
