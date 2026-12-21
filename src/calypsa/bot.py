@@ -716,6 +716,25 @@ class CalypsaBot(commands.Bot):
                                 embed.add_field(name="Result", value=result_text, inline=False)
                                 embed.set_footer(text=f"Giveaway #{giveaway.id} · Ended")
                                 await message.edit(embed=embed)
+                                # Preserve the winner notification from the original workflow,
+                                # but fence retries with a stable marker in recent channel history.
+                                result_marker = f"[Calypsa giveaway result #{giveaway.id}]"
+                                notification_exists = False
+                                async for recent_message in channel.history(limit=100):
+                                    if result_marker in recent_message.content:
+                                        notification_exists = True
+                                        break
+                                if not notification_exists:
+                                    winner_mentions = (
+                                        ", ".join(f"<@{uid}>" for uid in winners)
+                                        if winners else "No valid entries."
+                                    )
+                                    await channel.send(
+                                        f"{result_marker}\n🎉 Giveaway **#{giveaway.id}** results: {winner_mentions}",
+                                        allowed_mentions=discord.AllowedMentions(
+                                            users=True, roles=False, everyone=False,
+                                        ),
+                                    )
                                 async with self.database.session() as session:
                                     await CommunityWorkflowService(session).mark_giveaway_announced(
                                         giveaway.guild_id, giveaway.id, expected_winners=winners,

@@ -296,3 +296,8 @@ Ticket transcript attachments and embeds are represented by filename/size/URL me
 
 
 The ticket transcript scan is bounded to the latest 200 Discord messages and reverses the newest-first API result before rendering, keeping the retained window chronological. Older messages beyond that window are not included.
+
+
+### Giveaway winner notification retries
+
+The community worker sends a winner notification with user-only mentions and records a stable giveaway-result marker. Before retrying, it checks recent channel history for that marker; if the notification already exists, it reuses it and only retries the durable database completion. Winner snapshots remain fenced against concurrent rerolls.

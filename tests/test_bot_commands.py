@@ -303,7 +303,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
         ends_at=datetime.now(UTC) - timedelta(minutes=1),
         ended_at=datetime.now(UTC) - timedelta(seconds=20), winners=[404],
     )
-    calls = {"edits": 0, "announced": 0, "draws": 0, "sends": 0}
+    calls = {"edits": 0, "announced": 0, "draws": 0, "sends": 0, "mark_attempts": 0}
 
     class Service:
         def __init__(self, session):
@@ -316,6 +316,9 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
             calls["draws"] += 1
             return list(item.winners)
         async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
+            calls["mark_attempts"] += 1
+            if calls["mark_attempts"] == 1:
+                raise RuntimeError("simulated database commit failure after notification")
             calls["announced"] += 1
             return True
 
@@ -344,8 +347,15 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
     class Channel:
         async def fetch_message(self, message_id):
             return message
+        async def history(self, *, limit):
+            if calls["sends"]:
+                yield SimpleNamespace(content="[Calypsa giveaway result #77]")
         async def send(self, *args, **kwargs):
             calls["sends"] += 1
+            assert kwargs["allowed_mentions"].users is True
+            assert kwargs["allowed_mentions"].roles is False
+            assert "[Calypsa giveaway result #77]" in args[0]
+            assert "<@404>" in args[0]
 
     channel = Channel()
     monkeypatch.setattr("calypsa.bot.discord.TextChannel", Channel)
@@ -359,7 +369,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
     async def stop_after_retry(seconds):
         nonlocal sleep_calls
         sleep_calls += 1
-        if calls["edits"] >= 2 or sleep_calls >= 4:
+        if calls["announced"] >= 1 or sleep_calls >= 5:
             raise asyncio.CancelledError
 
     monkeypatch.setattr("calypsa.bot.CommunityWorkflowService", Service)
@@ -367,7 +377,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
     with pytest.raises(asyncio.CancelledError):
         await CalypsaBot._community_giveaway_loop(bot)
 
-    assert calls == {"edits": 2, "announced": 1, "draws": 0, "sends": 0}
+    assert calls == {"edits": 3, "announced": 1, "draws": 0, "sends": 1, "mark_attempts": 2}
     assert [field.name for field in message.edited_embeds[-1].fields] == ["Result"]
     assert message.edited_embeds[-1].fields[0].value == "<@404>"
 
@@ -425,6 +435,11 @@ async def test_giveaway_worker_keyset_pagination_skips_unavailable_early_records
     class Channel:
         async def fetch_message(self, message_id):
             return message
+        async def history(self, *, limit):
+            if False:
+                yield None
+        async def send(self, *args, **kwargs):
+            return None
 
     valid_channel = Channel()
 

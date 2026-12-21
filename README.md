@@ -740,3 +740,8 @@ Ticket transcripts also record attachment filenames, sizes and CDN URLs, along w
 
 
 Ticket closure captures the latest 200 messages (rather than the oldest 200 on long-running tickets) and writes them oldest-to-newest in the transcript for easier review.
+
+
+### Phase 15 — Production Readiness (Part 244): Restore idempotent giveaway winner notifications
+
+Expired giveaways notify winners with user-only mentions while the original giveaway message is updated with the result field. A stable result marker in recent channel history prevents duplicate notification messages if Discord accepts a send but the following database commit fails.

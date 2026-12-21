@@ -2322,4 +2322,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reverse the bounded result before rendering so the archived transcript remains chronological.
 - [x] Preserve full message content, attachment/embed metadata, mention escaping and durable transcript storage.
 - [x] Add regression coverage proving the latest 200 messages are retained and ordered oldest-to-newest.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1240 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `ee46a04`.
+
+
+## Phase 15 — Production Readiness (Part 244): Restore idempotent giveaway winner notifications
+
+- [x] Restore the Discord winner notification with user-only allowed mentions while retaining the original giveaway-message result embed.
+- [x] Add a stable per-giveaway notification marker and check recent channel history before sending.
+- [x] Keep announcement completion fenced by the expected winner snapshot; a database failure after Discord delivery retries without duplicate notifications.
+- [x] Add regression coverage for the send-success/DB-failure/retry path and mention restrictions.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
