@@ -1083,6 +1083,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             unauthenticated = await client.get("/api/v1/guilds/777/audit")
             api_prefix = await client.get("/api/v1")
             auth_prefix = await client.get("/auth")
+            api_lookalike = await client.get("/api/v10")
+            auth_lookalike = await client.get("/author")
         assert events.status_code == 200
         assert events.headers["cache-control"] == "no-store"
         assert events.headers["pragma"] == "no-cache"
@@ -1140,6 +1142,13 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
         assert api_prefix.headers["cache-control"] == "no-store"
         assert auth_prefix.status_code == 404
         assert auth_prefix.headers["cache-control"] == "no-store"
+        for unrelated in (api_lookalike, auth_lookalike):
+            assert unrelated.status_code == 404
+            assert "cache-control" not in unrelated.headers
+            assert "pragma" not in unrelated.headers
+            assert "x-content-type-options" not in unrelated.headers
+            assert "referrer-policy" not in unrelated.headers
+            assert "x-frame-options" not in unrelated.headers
     assert databases[0].audit_events[0].guild_id == 777
 
 
