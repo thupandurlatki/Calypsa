@@ -2477,4 +2477,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the existing foreign-key index and all ready, stale-lease and terminal-retention indexes.
 - [x] Add reversible migration 0042 with an index-only change; preserve audit history and outbox records.
 - [x] Add model metadata regression coverage for the exact composite index columns.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1261 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `ed7db1d`.
+
+
+## Phase 15 — Production Readiness (Part 261): Index guild-scoped audit notification statistics
+
+- [x] Add `(guild_id, status, created_at)` to match guild-filtered status aggregation and oldest-pending-age lookup.
+- [x] Preserve all existing outbox claim, lease, retention and active-delivery indexes.
+- [x] Add reversible migration 0043 with an index-only change; preserve all outbox and attempt data.
+- [x] Add model metadata regression coverage for the exact composite index columns.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

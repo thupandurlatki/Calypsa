@@ -2493,3 +2493,14 @@ def test_audit_outbox_entry_status_index_covers_active_delivery_guard():
         if item.name == "ix_audit_outbox_entry_status"
     )
     assert list(index.columns.keys()) == ["audit_log_entry_id", "status"]
+
+
+
+def test_audit_outbox_guild_status_index_covers_statistics_and_pending_age():
+    from calypsa.models import AuditNotificationOutbox
+
+    index = next(
+        item for item in AuditNotificationOutbox.__table__.indexes
+        if item.name == "ix_audit_outbox_guild_status_created"
+    )
+    assert list(index.columns.keys()) == ["guild_id", "status", "created_at"]

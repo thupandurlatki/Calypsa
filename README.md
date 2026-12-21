@@ -801,3 +801,6 @@ Audit outbox retention scans have dedicated `(status, delivered_at, id)` and `(s
 
 
 The audit-history retention worker's correlated active-delivery guard is backed by `(audit_log_entry_id, status)`, so pending/processing outbox checks remain efficient while preserving events with active deliveries.
+
+
+Guild-scoped audit notification status summaries and pending-backlog age checks are backed by `(guild_id, status, created_at)`, matching the grouped status and oldest-pending queries.
