@@ -565,4 +565,4 @@ is required.
 
 ## Operations and release
 
-Before changing production, follow [the operations runbook](docs/OPERATIONS_RUNBOOK.md) and [the release checklist](docs/RELEASE_CHECKLIST.md). Database migrations are deliberately not run automatically by the Discord worker or dashboard API; use the documented single-run release procedure.
+Before changing production, follow [the operations runbook](docs/OPERATIONS_RUNBOOK.md) and [the release checklist](docs/RELEASE_CHECKLIST.md). Production database migrations are run by the existing Railway Calypsa worker service's single pre-deploy command (`alembic upgrade head`); the dashboard API does not run migrations. Follow the documented release procedure and do not add a parallel migration runner.

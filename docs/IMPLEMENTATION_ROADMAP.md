@@ -1978,3 +1978,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify CSP, HSTS and no-store HTML cache policy are present in the generated runtime configuration.
 - [x] Keep the actual API private and validate only against a local CI placeholder upstream.
 - [ ] Verify the expanded CI matrix and Railway worker deployment.
+
+
+## Phase 15 — Production readiness (Part 210): Align migration runbooks with the live Railway pre-deploy configuration
+
+- [x] Inspect the live Railway Calypsa service configuration and confirm its single pre-deploy command is `alembic upgrade head`.
+- [x] Verify the latest production worker deployment passed that pre-deploy step and then connected to PostgreSQL and the Discord gateway.
+- [x] Correct root README, dashboard deployment guide, operations runbook and release checklist so they do not incorrectly instruct a competing manual migration.
+- [x] Preserve one migration runner; the standalone dashboard API does not run Alembic.
+- [x] Keep CI's 32-character revision-ID guard, which prevents recurrence of the prior PostgreSQL `varchar(32)` Alembic version-column failure.

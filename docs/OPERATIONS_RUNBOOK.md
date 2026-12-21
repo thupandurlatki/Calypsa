@@ -9,7 +9,7 @@ This runbook describes the implemented deployment topology and a conservative re
 - **Dashboard API:** separate container entrypoint (`Dockerfile.api`, `calypsa-api`); not part of the existing worker process.
 - **Dashboard frontend:** separate Nginx container under `dashboard/Dockerfile`; proxies same-origin `/auth`, `/api` and `/health` requests to the private API.
 
-The currently configured Railway deployment is the existing Discord worker and PostgreSQL. Do not create another bot worker. The dashboard API and frontend are not publicly available until their separate services, OAuth settings, domains and secrets are deliberately provisioned.
+The currently configured Railway deployment is the existing Discord worker and PostgreSQL. The worker service has one pre-deploy command configured: `alembic upgrade head`. Railway executes it before starting each new worker deployment. The Python bot startup hook itself only checks database connectivity. Do not create another bot worker. The dashboard API and frontend are not publicly available until their separate services, OAuth settings, domains and secrets are deliberately provisioned.
 
 ## 2. Required and optional configuration
 
@@ -68,21 +68,22 @@ A successful container build does not prove live Discord permissions, OAuth conf
 
 ## 4. Database migration procedure
 
-**Migrations are not automatically applied by the bot worker or dashboard API.** The worker startup hook checks database connectivity; it does not execute Alembic. The dashboard API also does not run migrations.
+**Production migrations are applied by the existing Railway Calypsa worker service's pre-deploy command: `alembic upgrade head`.** Railway runs this one command before the new worker starts. The Python bot startup hook itself does not run migrations, and the dashboard API does not run migrations.
 
 For a release containing schema changes:
 
-1. Review migration files and their `down_revision` chain. Confirm there is one head.
-2. Confirm the latest production backup/snapshot is successful and its recovery path is understood.
-3. Schedule a maintenance window if the migration may lock large tables or affect availability.
-4. From one trusted environment that can reach production PostgreSQL, set `DATABASE_URL` securely. Do not paste it into chat, source control or logs.
-5. Run `alembic current` and `alembic heads`; confirm the observed starting revision is expected and there is exactly one head.
-6. Run `alembic upgrade head` once. Never run two migration commands concurrently against the same database.
-7. Run `alembic current` and verify the expected head. Where appropriate, run `alembic check` to detect metadata drift.
-8. Deploy application code only after the migration succeeds. Verify worker health and critical read/write paths.
-9. Record the migration revision, deployment commit, operator and verification outcome without recording secrets.
+1. Review migration files and their `down_revision` chain. Confirm there is exactly one head.
+2. Ensure every revision ID and `down_revision` fits Alembic's default 32-character `alembic_version.version_num` column; CI enforces this limit.
+3. Confirm the latest production backup/snapshot is successful and its recovery path is understood.
+4. Schedule a maintenance window if the migration may lock large tables or affect availability.
+5. Confirm the existing Railway worker service still has exactly one pre-deploy command, `alembic upgrade head`. Do not add a second runner to the API or another service.
+6. Deploy the intended commit and watch the pre-deploy logs. The deployment must not proceed to worker startup unless the migration command exits successfully.
+7. Confirm the new worker starts, logs a successful database connection and Discord gateway login, and the Railway deployment reaches `SUCCESS`.
+8. Record the migration revision, deployment commit, CI run and verification outcome without recording secrets.
 
-CI applies the complete migration chain against an ephemeral PostgreSQL 16 database and runs restore integration tests. This proves migration reproducibility in CI; it does not prove the production database has been migrated.
+Do not manually run `alembic upgrade head` while a Railway deployment may be running its pre-deploy command. If the pre-deploy command fails, inspect the migration error and fix the migration/code before retrying the deployment; do not launch a competing manual migration. Do not use `alembic downgrade` as an automatic rollback: a downgrade may be destructive or unsupported. Prefer application rollback only when the previous application version is compatible with the already-applied schema.
+
+CI applies the complete migration chain against an ephemeral PostgreSQL 16 database, runs `alembic current` and `alembic check`, and executes restore integration tests. This verifies migration reproducibility in CI; Railway pre-deploy logs and deployment success verify the production migration step.
 
 Do not run migrations from both bot and API services. Do not use `alembic downgrade` as an automatic rollback: a downgrade may be destructive or unsupported. Prefer application rollback only when the previous application version is compatible with the already-applied schema. Otherwise use a reviewed, provider-supported database recovery plan.
 

@@ -19,8 +19,9 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Confirm a recent provider backup/snapshot completed and its recovery path is understood.
 - [ ] Review migration lock/availability implications and schedule a maintenance window if needed.
 - [ ] Confirm the observed production Alembic revision and expected target head.
-- [ ] Assign one operator to run `alembic upgrade head` once; no parallel migration runners.
-- [ ] Verify the resulting revision and relevant data paths before deploying dependent application code.
+- [ ] Confirm the existing Calypsa Railway worker has exactly one pre-deploy command: `alembic upgrade head`.
+- [ ] Confirm no API or second worker service runs a competing migration command.
+- [ ] Verify the Railway pre-deploy migration step succeeds before the new worker starts.
 - [ ] Do not use downgrade as an unreviewed rollback.
 
 ## C. Railway deployment gate
@@ -46,5 +47,5 @@ Use this checklist for every production release. CI success and production appro
 ## Current project caveats
 
 - The current Railway topology has the existing Discord worker and PostgreSQL. Dashboard API/frontend provisioning remains a separate, cost-bearing decision requiring OAuth credentials and a public frontend domain.
-- Production database migration is a deliberate one-off operation. Neither the Discord worker nor dashboard API runs Alembic automatically.
+- Production migrations run through the existing Railway worker's single `alembic upgrade head` pre-deploy command. The dashboard API does not run migrations; do not launch a parallel manual runner.
 - CI migration tests use an ephemeral PostgreSQL database and do not modify production data.
