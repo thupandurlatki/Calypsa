@@ -912,3 +912,6 @@ The PostgreSQL integration suite verifies the combined audit actor-target compos
 
 
 PostgreSQL integration now verifies that the combined actor-target, actor-only and target-only audit keyset queries can each use their dedicated guild-scoped composite index.
+
+
+PostgreSQL EXPLAIN coverage also verifies the unfiltered guild-scoped audit cursor and event-type-filtered cursor use their dedicated indexes, completing plan checks for all dashboard audit filter shapes.
