@@ -543,3 +543,8 @@ CSV export delegates to the same audit-history handler as JSON, so it must retai
 ### End-to-end CSV formula neutralization
 
 The audit CSV export integration fixture includes an event type beginning with `=`. The exported CSV must contain the apostrophe-prefixed safe cell and must not contain a new row beginning with the raw formula marker. The existing helper-level tests continue to cover all supported dangerous prefixes; this route-level check guards against accidentally omitting `_safe_csv_cell` from a future export column.
+
+
+### Audit CSV export date-boundary verification
+
+The CSV export applies the same inclusive `from` and `to` timestamps as the JSON listing. Regression coverage sets both to the exact event timestamp, verifies that boundary event is included, and verifies a later event is excluded. Timestamps are supplied as explicit UTC ISO-8601 values to avoid local-time ambiguity.
