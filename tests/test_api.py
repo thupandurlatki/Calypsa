@@ -1968,6 +1968,7 @@ def test_audit_csv_cells_preserve_safe_values():
     assert _safe_csv_cell("  member_banned") == "  member_banned"
     assert _safe_csv_cell("123456789") == "123456789"
     assert _safe_csv_cell(None) == ""
+    assert _safe_csv_cell("\\ud800") == "?"
 
 
 @pytest.mark.asyncio

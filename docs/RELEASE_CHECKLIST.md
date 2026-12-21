@@ -42,6 +42,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify oversized RBAC role and AutoMod rule path IDs are rejected before database access.
 - [ ] Verify audit and moderation CSV exports neutralize formulas preceded by whitespace, control characters and invisible Unicode.
 - [ ] Verify Unicode format controls and NFKC compatibility formula characters are neutralized without mutating safe exported text.
+- [ ] Verify malformed lone-surrogate audit values cannot break UTF-8 CSV responses.
 
 ## D. Rollback and closure
 

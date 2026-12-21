@@ -3092,4 +3092,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep audit and moderation exports on the same sanitizer.
 - [x] Update README and dashboard API documentation.
 
+
+## Phase 15 — Production Readiness (Part 331): Keep malformed Unicode out of CSV response encoding
+
+- [x] Replace lone surrogate code points before UTF-8 CSV serialization.
+- [x] Preserve valid Unicode and existing spreadsheet formula neutralization behavior.
+- [x] Add regression coverage for invalid surrogate input.
+- [x] Update README and dashboard API documentation.
+
 - [x] Final verification: GitHub Actions run #1535 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit cbb2a860d604555999088f6b99df7bf935e14d8b. The earlier route-ID regression was corrected and the full matrix rerun passed. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.

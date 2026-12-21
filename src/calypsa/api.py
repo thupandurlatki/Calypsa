@@ -141,6 +141,9 @@ def _safe_csv_cell(value: object) -> str:
     text = "" if value is None else str(value)
     if not text:
         return text
+    # CSV response bodies are UTF-8; replace lone surrogate code points so
+    # malformed external audit data cannot make the entire export fail.
+    text = text.encode("utf-8", errors="replace").decode("utf-8")
     index = 0
     while index < len(text):
         character = text[index]
