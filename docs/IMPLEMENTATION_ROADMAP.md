@@ -3203,3 +3203,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep DASHBOARD_TRUST_RAILWAY_X_REAL_IP=false on the existing private-only Discord worker.
 - [x] Final verification: run #1562 exposed a malformed workflow-step indentation after adding the Nginx X-Real-IP assertion; fixed in the follow-up commit and run #1563 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds). Railway's first attempt hit a transient VM-init timeout during pre-deploy; retry succeeded (deployment 03bf1c36-87b1-4427-a7df-f232b3cce9ee, SUCCESS) on commit df9dd3e2ecaf4aae0c120b30d3e45c4548338211.
 - [x] Extend the rendered Nginx configuration CI check and update README, Dashboard API docs, Operations Runbook and release checklist.
+
+
+## Phase 15 — Production Readiness (Part 343): Lock down Railway edge-IP trust configuration parsing
+
+- [x] Add regression coverage for the unset default (false) and every accepted true/false spelling of DASHBOARD_TRUST_RAILWAY_X_REAL_IP.
+- [x] Reject ambiguous or unsupported environment values rather than silently enabling or disabling proxy-header trust.
+- [x] Preserve the explicit create_app override and existing syntactic IP validation / private-network trust boundary.
+- [x] Keep the existing worker configuration unchanged; do not enable edge-header trust on the private-only worker.

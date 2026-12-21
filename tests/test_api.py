@@ -2926,3 +2926,38 @@ async def test_dashboard_mutation_rejects_same_site_sibling_host_even_with_canon
         )
 
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("value", ["1", "true", "yes", "on", "TRUE"])
+def test_dashboard_railway_real_ip_environment_flag_accepts_true_values(
+    monkeypatch: pytest.MonkeyPatch, value: str,
+) -> None:
+    monkeypatch.setenv("DASHBOARD_TRUST_RAILWAY_X_REAL_IP", value)
+    app = create_app()
+    assert app.state.trust_railway_real_ip is True
+
+
+@pytest.mark.parametrize("value", ["0", "false", "no", "off", ""])
+def test_dashboard_railway_real_ip_environment_flag_accepts_false_values(
+    monkeypatch: pytest.MonkeyPatch, value: str,
+) -> None:
+    monkeypatch.setenv("DASHBOARD_TRUST_RAILWAY_X_REAL_IP", value)
+    app = create_app()
+    assert app.state.trust_railway_real_ip is False
+
+
+def test_dashboard_railway_real_ip_environment_flag_defaults_to_false(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("DASHBOARD_TRUST_RAILWAY_X_REAL_IP", raising=False)
+    app = create_app()
+    assert app.state.trust_railway_real_ip is False
+
+
+@pytest.mark.parametrize("value", ["sometimes", "2", "enabled", "true,false"])
+def test_dashboard_railway_real_ip_environment_flag_rejects_ambiguous_values(
+    monkeypatch: pytest.MonkeyPatch, value: str,
+) -> None:
+    monkeypatch.setenv("DASHBOARD_TRUST_RAILWAY_X_REAL_IP", value)
+    with pytest.raises(ValueError, match="DASHBOARD_TRUST_RAILWAY_X_REAL_IP"):
+        create_app()
