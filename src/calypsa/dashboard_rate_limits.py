@@ -16,8 +16,8 @@ class DashboardRateLimiter:
         clock: Callable[[], float] = time.monotonic,
         max_keys: int = 10_000,
     ) -> None:
-        if max_keys < 1:
-            raise ValueError("max_keys must be positive.")
+        if isinstance(max_keys, bool) or not isinstance(max_keys, int) or max_keys < 1:
+            raise ValueError("max_keys must be a positive integer.")
         self.clock = clock
         self.max_keys = max_keys
         self._buckets: dict[str, deque[float]] = {}
@@ -26,8 +26,13 @@ class DashboardRateLimiter:
     async def consume(
         self, key: str, *, limit: int, window_seconds: int,
     ) -> tuple[bool, int]:
-        if not key or limit < 1 or window_seconds < 1:
-            raise ValueError("Rate-limit key, limit and window must be valid.")
+        if (
+            not isinstance(key, str) or not key
+            or isinstance(limit, bool) or not isinstance(limit, int) or limit < 1
+            or isinstance(window_seconds, bool)
+            or not isinstance(window_seconds, int) or window_seconds < 1
+        ):
+            raise ValueError("Rate-limit key, limit and window must be valid positive values.")
         now = self.clock()
         cutoff = now - window_seconds
         async with self._lock:
