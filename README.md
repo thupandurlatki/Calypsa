@@ -1047,3 +1047,5 @@ Dashboard JSON Content-Type parameters are parsed strictly: only a well-formed o
 The strict Content-Type parser treats only HTTP optional whitespace (space and horizontal tab) as whitespace around parameters; it does not use broad character-set stripping that could corrupt parameter names or accidentally normalize other characters.
 
 Discord OAuth callback hosts are validated as either IP literals or canonical DNS names: labels must be 1–63 ASCII alphanumeric/hyphen characters, cannot begin/end with a hyphen, and the full DNS name is capped at 253 characters. Empty labels, numeric final labels, trailing dots and malformed IPv4-like hosts are rejected.
+
+The cookie-authenticated dashboard Origin guard now validates the raw configured OAuth callback URI using the same canonical validator as the login flow. Invalid or padded redirect configuration causes mutations to fail closed instead of relying on URL-parser normalization.

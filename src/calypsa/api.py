@@ -63,6 +63,75 @@ MAX_DASHBOARD_HEADER_COUNT = 64
 MAX_DASHBOARD_BODY_READ_SECONDS = 30.0
 
 
+def _validated_oauth_redirect_uri(value: str) -> tuple[Any | None, str | None]:
+    """Return the parsed callback URI only when its raw value is canonical."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or any(character.isspace() or ord(character) < 33 or ord(character) == 127 for character in value)
+    ):
+        return None, "invalid"
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return None, "invalid"
+
+    scheme = parsed.scheme.casefold()
+    hostname = parsed.hostname.casefold() if parsed.hostname else ""
+    local_http = scheme == "http" and hostname in {"localhost", "127.0.0.1"}
+    if scheme != "https" and not local_http:
+        return None, "https"
+
+    try:
+        value.encode("ascii")
+    except UnicodeEncodeError:
+        return None, "invalid"
+
+    try:
+        ipaddress.ip_address(hostname)
+        hostname_is_ip = True
+    except ValueError:
+        hostname_is_ip = False
+    labels = hostname.split(".")
+    valid_dns_hostname = (
+        hostname == "localhost"
+        or (
+            len(hostname) <= 253
+            and len(labels) >= 2
+            and not labels[-1].isdigit()
+            and all(
+                1 <= len(label) <= 63
+                and label[0].isalnum()
+                and label[-1].isalnum()
+                and all(character.isascii() and (character.isalnum() or character == "-") for character in label)
+                for label in labels
+            )
+        )
+    )
+    valid_hostname = hostname_is_ip or valid_dns_hostname
+    invalid = (
+        not hostname
+        or not valid_hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path != "/auth/discord/callback"
+        or bool(parsed.query)
+        or bool(parsed.fragment)
+        or "?" in value
+        or "#" in value
+        or port == 0
+        or not parsed.netloc
+        or "%" in parsed.netloc
+        or "\\" in parsed.netloc
+        or "," in parsed.netloc
+    )
+    if invalid:
+        return None, "invalid"
+    return parsed, None
+
+
 class DashboardRequestLimitsMiddleware:
     """Bound request headers, query strings and bodies before route parsing."""
 
@@ -695,13 +764,19 @@ def create_app(
             )
             try:
                 request_url = urlsplit(str(request.url))
-                expected_url = urlsplit(configured_redirect) if configured_redirect else request_url
-                scheme = expected_url.scheme.casefold()
-                host = expected_url.hostname.casefold() if expected_url.hostname else ""
-                port = expected_url.port
-                if port == (443 if scheme == "https" else 80):
-                    port = None
-                expected = (scheme, host, port) if scheme in {"http", "https"} and host else None
+                if configured_redirect:
+                    expected_url, _redirect_error = _validated_oauth_redirect_uri(configured_redirect)
+                else:
+                    expected_url = request_url
+                if expected_url is None:
+                    expected = None
+                else:
+                    scheme = expected_url.scheme.casefold()
+                    host = expected_url.hostname.casefold() if expected_url.hostname else ""
+                    port = expected_url.port
+                    if port == (443 if scheme == "https" else 80):
+                        port = None
+                    expected = (scheme, host, port) if scheme in {"http", "https"} and host else None
 
                 request_host = request_url.hostname.casefold() if request_url.hostname else ""
                 request_port = request_url.port
@@ -890,69 +965,14 @@ def create_app(
             raise HTTPException(status_code=503, detail="Dashboard authentication is not configured.")
         if len(secret) < 32:
             raise HTTPException(status_code=503, detail="Dashboard session secret must contain at least 32 characters.")
-        try:
-            parsed_redirect = urlsplit(redirect_uri)
-            redirect_port = parsed_redirect.port
-        except ValueError:
-            raise HTTPException(
-                status_code=503, detail="Dashboard OAuth redirect URI is invalid.",
-            ) from None
-        scheme = parsed_redirect.scheme.casefold()
-        hostname = parsed_redirect.hostname.casefold() if parsed_redirect.hostname else ""
-        local_http = scheme == "http" and hostname in {"localhost", "127.0.0.1"}
-        try:
-            ipaddress.ip_address(hostname)
-            hostname_is_ip = True
-        except ValueError:
-            hostname_is_ip = False
-        hostname_labels = hostname.split(".")
-        valid_dns_hostname = (
-            hostname == "localhost"
-            or (
-                len(hostname) <= 253
-                and len(hostname_labels) >= 2
-                and not hostname_labels[-1].isdigit()
-                and all(
-                    1 <= len(label) <= 63
-                    and label[0].isalnum()
-                    and label[-1].isalnum()
-                    and all(character.isascii() and (character.isalnum() or character == "-") for character in label)
-                    for label in hostname_labels
-                )
-            )
-        )
-        valid_hostname = hostname_is_ip or valid_dns_hostname
-        if scheme != "https" and not local_http:
+        parsed_redirect, redirect_error = _validated_oauth_redirect_uri(redirect_uri)
+        if redirect_error == "https":
             raise HTTPException(status_code=503, detail="Dashboard OAuth redirect URI must use HTTPS.")
-        try:
-            redirect_uri.encode("ascii")
-        except UnicodeEncodeError:
-            raise HTTPException(
-                status_code=503, detail="Dashboard OAuth redirect URI is invalid.",
-            ) from None
-        invalid_redirect = (
-            redirect_uri != redirect_uri.strip()
-            or not hostname
-            or not valid_hostname
-            or parsed_redirect.username is not None
-            or parsed_redirect.password is not None
-            or parsed_redirect.path != "/auth/discord/callback"
-            or bool(parsed_redirect.query)
-            or bool(parsed_redirect.fragment)
-            or "?" in redirect_uri
-            or "#" in redirect_uri
-            or redirect_port == 0
-            or not parsed_redirect.netloc
-            or "%" in parsed_redirect.netloc
-            or "\\" in parsed_redirect.netloc
-            or "," in parsed_redirect.netloc
-            or any(character.isspace() or ord(character) < 33 or ord(character) == 127
-                   for character in redirect_uri)
-        )
-        if invalid_redirect:
+        if parsed_redirect is None:
             raise HTTPException(
                 status_code=503, detail="Dashboard OAuth redirect URI is invalid.",
             )
+        scheme = parsed_redirect.scheme.casefold()
         return client_id, client_secret, redirect_uri, secret, scheme == "https"
 
     def clear_state_cookie(response: Response, secure: bool) -> None:

@@ -3843,6 +3843,47 @@ async def test_dashboard_mutation_origin_parser_fails_closed_on_invalid_host_and
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "redirect_uri",
+    [
+        " https://dashboard.example.com/auth/discord/callback",
+        "https://dashboard.example.com/auth/discord/callback ",
+        "https://dashboard.example.com/auth/discord/callback?next=/",
+        "https://dashboard..example.com/auth/discord/callback",
+    ],
+)
+async def test_dashboard_mutations_fail_closed_when_configured_oauth_origin_is_invalid(
+    redirect_uri: str,
+):
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri=redirect_uri,
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+
+    @app.post("/api/v1/test/invalid-config-origin", status_code=204)
+    async def invalid_config_origin_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://api.private.railway.internal",
+    ) as client:
+        response = await client.post(
+            "/api/v1/test/invalid-config-origin",
+            headers={
+                "Origin": "https://dashboard.example.com",
+                "Sec-Fetch-Site": "same-origin",
+            },
+        )
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Cross-origin request blocked."}
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_origin_validation_uses_configured_public_oauth_origin_behind_private_http_proxy():
     app = create_app(
         oauth_client_id="client-id",

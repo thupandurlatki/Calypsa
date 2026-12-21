@@ -3527,4 +3527,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve explicit localhost/127.0.0.1 HTTP development support and valid hyphenated public DNS names.
 - [x] Add regression tests for invalid labels, trailing dots, numeric suffixes, malformed IPv4, oversized labels and a valid hyphenated host.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1603 passed all 7 jobs; Railway deployment 51292a99-7ea5-4743-af56-faf02a06bbc1 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 373): Share canonical OAuth origin validation with mutation guards
+
+- [x] Extract one canonical redirect URI validator for scheme, raw whitespace, path, authority, port and hostname rules.
+- [x] Reuse the validator in auth_config rather than duplicating redirect URI validation.
+- [x] Validate the raw configured callback URI again when deriving the expected Origin for cookie-authenticated mutations.
+- [x] Fail closed on malformed/padded callback configuration instead of relying on urlsplit normalization or a request-derived fallback.
+- [x] Add regression coverage for padded, query-bearing and malformed-host configured callback URIs on dashboard mutations.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

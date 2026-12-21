@@ -727,3 +727,5 @@ Dashboard JSON bodies must use a syntactically valid `application/json` or `appl
 The API parser accepts only HTTP optional whitespace (space and horizontal tab) around Content-Type parameters. Unexpected whitespace characters should be corrected in the calling client, not normalized by a proxy.
 
 `DASHBOARD_OAUTH_REDIRECT_URI` must use a valid IP literal or canonical DNS hostname. DNS labels must be 1–63 ASCII alphanumeric/hyphen characters, with no leading/trailing hyphen or empty labels; total hostname length must be at most 253 characters. Trailing-dot FQDN forms, numeric final labels and malformed IPv4-like hosts are rejected. Correct the environment variable rather than relying on URL parser normalization.
+
+A malformed or non-canonical `DASHBOARD_OAUTH_REDIRECT_URI` also blocks cookie-authenticated dashboard mutations with HTTP 403. Correct the raw environment value; the Origin guard intentionally does not fall back to parser-normalized or request-derived origins when a configured callback URI is invalid.
