@@ -99,5 +99,14 @@ jobs:
         run: docker build -f Dockerfile.api -t calypsa-api:test .
       - name: Build dashboard frontend image
         run: docker build -f dashboard/Dockerfile -t calypsa-dashboard:test dashboard/
-      - name: Validate rendered dashboard Nginx configuration
-        run: docker run --rm -e CALYPSA_API_UPSTREAM=http://127.0.0.1:8000 calypsa-dashboard:test nginx -t
+      - name: Validate rendered dashboard Nginx configuration and security policy
+        run: |
+          docker run --rm \
+            -e CALYPSA_API_UPSTREAM=http://127.0.0.1:8000 \
+            calypsa-dashboard:test sh -ec 'nginx -t
+            conf=/etc/nginx/conf.d/default.conf
+            grep -Fq "proxy_pass http://127.0.0.1:8000;" "$conf"
+            grep -Fq "proxy_set_header Host \\$host;" "$conf"
+            grep -Fq "Content-Security-Policy" "$conf"
+            grep -Fq "Strict-Transport-Security" "$conf"
+            grep -Fq "Cache-Control no-store" "$conf"'

@@ -1961,11 +1961,20 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add HSTS, nosniff, frame denial, referrer and permissions policies.
 - [x] Keep hashed build assets immutable and cacheable while making the HTML entrypoint revalidate on every navigation.
 - [x] Repeat security headers in locations that define their own cache headers to avoid Nginx add_header inheritance gaps.
-- [ ] Verify frontend container build and full CI matrix.
+- [x] Verify frontend container build and full CI matrix.
 
 
 ## Phase 15 — Production readiness (Part 208): Validate the rendered Nginx runtime configuration in CI
 
 - [x] Extend container CI beyond image build to execute the unprivileged Nginx entrypoint with a test API upstream.
 - [x] Run `nginx -t` after the official template substitution step to catch invalid directives and template/rendering errors.
-- [ ] Verify the expanded CI matrix and existing Railway worker deployment.
+- [x] Verify the expanded CI matrix and existing Railway worker deployment.
+
+
+## Phase 15 — Production readiness (Part 209): Assert Nginx security policy and proxy preservation after template rendering
+
+- [x] Verify the configured API upstream survives environment substitution.
+- [x] Verify Nginx variables such as `$host` remain intact after template rendering.
+- [x] Verify CSP, HSTS and no-store HTML cache policy are present in the generated runtime configuration.
+- [x] Keep the actual API private and validate only against a local CI placeholder upstream.
+- [ ] Verify the expanded CI matrix and Railway worker deployment.
