@@ -134,10 +134,34 @@ class RoleLifecycleService:
         await self.session.commit()
         return item
 
-    async def due_temporary_roles(self, now: datetime | None = None) -> list[TemporaryDiscordRole]:
-        result = await self.session.scalars(select(TemporaryDiscordRole)
-            .where(TemporaryDiscordRole.expires_at <= (now or datetime.now(UTC)))
-            .order_by(TemporaryDiscordRole.expires_at).limit(100))
+    async def due_temporary_roles(
+        self,
+        now: datetime | None = None,
+        *,
+        after: tuple[datetime, int] | None = None,
+        limit: int = 100,
+    ) -> list[TemporaryDiscordRole]:
+        """Return a stable keyset page of due records without starving later rows."""
+        if not 1 <= int(limit) <= 500:
+            raise RoleLifecycleError("Temporary role expiry page size must be between 1 and 500.")
+        cutoff = now or datetime.now(UTC)
+        statement = select(TemporaryDiscordRole).where(
+            TemporaryDiscordRole.expires_at <= cutoff
+        )
+        if after is not None:
+            last_expiry, last_id = after
+            statement = statement.where(
+                (TemporaryDiscordRole.expires_at > last_expiry)
+                | (
+                    (TemporaryDiscordRole.expires_at == last_expiry)
+                    & (TemporaryDiscordRole.id > last_id)
+                )
+            )
+        result = await self.session.scalars(
+            statement.order_by(
+                TemporaryDiscordRole.expires_at, TemporaryDiscordRole.id
+            ).limit(int(limit))
+        )
         return list(result.all())
 
     async def lock_due_temporary_role(

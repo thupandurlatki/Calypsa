@@ -594,42 +594,51 @@ class CalypsaBot(commands.Bot):
         while not self.is_closed():
             if self.database is not None:
                 try:
-                    async with self.database.session() as session:
-                        due = await RoleLifecycleService(session).due_temporary_roles()
-                    for record in due:
-                        guild = self.get_guild(record.guild_id)
-                        if guild is None:
-                            continue
-                        try:
-                            member = await _fetch_temporary_role_member(guild, record.user_id)
-                        except discord.HTTPException:
-                            log.exception(
-                                "Could not fetch member %s while expiring role %s; retaining the expiry record.",
-                                record.user_id, record.role_id,
-                            )
-                            continue
-                        role = guild.get_role(record.role_id)
-                        # Hold the expiry row lock across the Discord mutation. A concurrent
-                        # timed-mute extension must wait, then create/update its own valid expiry.
+                    # Keyset pagination means an unprocessable early record (for example,
+                    # a role above the bot's hierarchy) cannot starve later due records.
+                    cursor = None
+                    while True:
                         async with self.database.session() as session:
-                            lifecycle = RoleLifecycleService(session)
-                            current = await lifecycle.lock_due_temporary_role(record.id)
-                            if current is None:
+                            due = await RoleLifecycleService(session).due_temporary_roles(
+                                after=cursor, limit=100,
+                            )
+                        if not due:
+                            break
+                        for record in due:
+                            cursor = (record.expires_at, record.id)
+                            guild = self.get_guild(record.guild_id)
+                            if guild is None:
                                 continue
-                            if member is not None and role is not None:
-                                me = guild.me
-                                if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
+                            try:
+                                member = await _fetch_temporary_role_member(guild, record.user_id)
+                            except discord.HTTPException:
+                                log.exception(
+                                    "Could not fetch member %s while expiring role %s; retaining the expiry record.",
+                                    record.user_id, record.role_id,
+                                )
+                                continue
+                            role = guild.get_role(record.role_id)
+                            # Hold the expiry row lock across the Discord mutation. A concurrent
+                            # timed-mute extension must wait, then create/update its own valid expiry.
+                            async with self.database.session() as session:
+                                lifecycle = RoleLifecycleService(session)
+                                current = await lifecycle.lock_due_temporary_role(record.id)
+                                if current is None:
                                     continue
-                                try:
-                                    if role in member.roles:
-                                        await member.remove_roles(role, reason="Calypsa temporary role expired")
-                                except (discord.Forbidden, discord.HTTPException):
-                                    log.exception(
-                                        "Could not expire role %s for member %s; retaining the expiry record.",
-                                        record.role_id, record.user_id,
-                                    )
-                                    continue
-                            await lifecycle.delete_temporary_role_record(current.id)
+                                if member is not None and role is not None:
+                                    me = guild.me
+                                    if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
+                                        continue
+                                    try:
+                                        if role in member.roles:
+                                            await member.remove_roles(role, reason="Calypsa temporary role expired")
+                                    except (discord.Forbidden, discord.HTTPException):
+                                        log.exception(
+                                            "Could not expire role %s for member %s; retaining the expiry record.",
+                                            record.role_id, record.user_id,
+                                        )
+                                        continue
+                                await lifecycle.delete_temporary_role_record(current.id)
                 except Exception:
                     log.exception("Temporary role expiry worker failed.")
             await asyncio.sleep(30)

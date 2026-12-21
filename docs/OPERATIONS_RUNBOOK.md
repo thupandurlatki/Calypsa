@@ -198,3 +198,14 @@ remove only the exact expiry version created by that attempt. If another
 moderator extends the same assignment concurrently, the newer expiry record
 is retained. Do not manually delete the record after a failed command; inspect
 the current expiry and moderation/audit history first.
+
+
+### Temporary-role expiry backlog pagination
+
+The existing worker scans due temporary-role records in keyset pages ordered by
+(expiry timestamp, record ID), so a small set of records that cannot currently
+be cleaned up does not starve later records. Each candidate is still checked
+again under its database row lock immediately before Discord mutation. Do not
+manually edit or delete stuck rows; investigate the guild availability,
+member state, role hierarchy and Discord API failure while allowing later pages
+to continue.

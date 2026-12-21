@@ -125,3 +125,61 @@ async def test_temporary_role_cleanup_does_not_delete_a_concurrent_extension():
             assert audit == []
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_due_temporary_roles_keyset_pages_do_not_skip_equal_expiries():
+    from datetime import UTC, datetime, timedelta
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        expiry = datetime.now(UTC) - timedelta(minutes=5)
+        async with sessions() as session:
+            session.add_all([
+                TemporaryDiscordRole(
+                    guild_id=960, user_id=10_000 + index, role_id=8_000,
+                    granted_by=9_000, expires_at=expiry,
+                )
+                for index in range(205)
+            ])
+            await session.commit()
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            cursor = None
+            collected = []
+            while True:
+                page = await service.due_temporary_roles(
+                    now=expiry + timedelta(seconds=1), after=cursor, limit=100,
+                )
+                if not page:
+                    break
+                collected.extend(item.id for item in page)
+                last = page[-1]
+                cursor = (last.expires_at, last.id)
+            assert len(collected) == 205
+            assert len(set(collected)) == 205
+            assert collected == sorted(collected)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_due_temporary_roles_rejects_invalid_page_sizes():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            with pytest.raises(RoleLifecycleError, match="page size"):
+                await RoleLifecycleService(session).due_temporary_roles(limit=0)
+    finally:
+        await engine.dispose()

@@ -650,3 +650,14 @@ record instead of racing into a uniqueness error. If Discord rejects an add,
 cleanup deletes the record only when its expiry still matches the failed
 attempt; a newer concurrent extension is preserved. The existing expiry worker
 continues to own cleanup and audit history.
+
+
+### Phase 15 — Production readiness (Part 226): prevent temporary-role expiry backlog starvation
+
+The existing temporary-role expiry worker now reads due records in stable,
+100-row keyset pages ordered by expiry timestamp and record ID. A record that
+must remain pending because its guild is unavailable, Discord is temporarily
+failing, or the bot cannot currently manage the role no longer blocks later
+records from being examined. Each record is still re-locked and revalidated
+before the Discord mutation, preserving concurrent extension safety and the
+single existing worker.

@@ -2152,3 +2152,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve a newer concurrent extension and emit expiry audit history only when the matching record was actually deleted.
 - [x] Add regression coverage for extension preservation during stale failure cleanup.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1210 passed); verify the existing Railway worker deployment SUCCESS.
+
+
+## Phase 15 — Production readiness (Part 226): Prevent temporary-role expiry backlog starvation
+
+- [x] Replace the fixed first-100 due-record query with stable keyset pagination ordered by expiry timestamp and record ID.
+- [x] Continue processing later due records when an earlier record must be retained because its guild/member/role is unavailable or Discord permissions/API conditions prevent cleanup.
+- [x] Preserve the per-record PostgreSQL row lock and expiry re-check across Discord role removal; preserve the existing single worker and retry-on-next-cycle behavior.
+- [x] Add regression tests for multi-page backlogs with identical expiry timestamps and invalid page-size rejection.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
