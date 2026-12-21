@@ -284,10 +284,15 @@ async def test_dashboard_auth_readiness_requires_oauth_configuration_and_session
 
 @pytest.mark.asyncio
 async def test_dashboard_auth_readiness_reports_missing_oauth_without_secret_details():
+    class Store:
+        async def prune(self, *, batch_size: int) -> int:
+            return 0
+
     app = create_app(
         database_url="postgresql://localhost/calypsa",
         database_factory=FakeDatabase,
-        session_store_factory=lambda _sessions, _secret: object(),
+        session_secret="s" * 48,
+        session_store_factory=lambda _sessions, _secret: Store(),
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
