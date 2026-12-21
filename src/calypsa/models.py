@@ -477,6 +477,14 @@ class GuildTicketSettings(Base):
 class CommunityTicket(Base):
     """Persistent ticket lifecycle and closed transcript."""
     __tablename__ = "community_tickets"
+    __table_args__ = (
+        Index(
+            "uq_community_tickets_open_guild_opener",
+            "guild_id", "opener_id", unique=True,
+            postgresql_where=text("status = 'open'"),
+            sqlite_where=text("status = 'open'"),
+        ),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)

@@ -2059,12 +2059,12 @@ class PrefixCommands(commands.Cog):
                 topic=f"Calypsa ticket for user {actor.id}; reason: {reason[:300]}",
                 reason=f"Ticket opened by {actor.id}")
             await channel.send(
-                f"{actor.mention} {staff_role.mention} — your ticket is open. A staff member will be with you shortly.\\n"
+                f"{actor.mention} {staff_role.mention} — your ticket is open. A staff member will be with you shortly.\n"
                 f"**Reason:** {discord.utils.escape_mentions(reason[:500])}",
                 allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False),
             )
             async with database.session() as session:
-                item = await CommunityWorkflowService(session).create_ticket(
+                await CommunityWorkflowService(session).create_ticket(
                     guild.id, channel.id, actor.id,
                 )
         except IntegrityError:
