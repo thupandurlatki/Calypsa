@@ -2570,3 +2570,16 @@ def test_audit_attempt_outbox_id_index_covers_recent_diagnostic_history():
         if item.name == "ix_audit_attempt_outbox_id"
     )
     assert list(index.columns.keys()) == ["outbox_id", "id"]
+
+
+
+def test_audit_resource_history_index_covers_stable_guild_resource_ordering():
+    from calypsa.models import AuditLogEntry
+
+    index = next(
+        item for item in AuditLogEntry.__table__.indexes
+        if item.name == "ix_audit_log_entries_guild_resource_created"
+    )
+    assert list(index.columns.keys()) == [
+        "guild_id", "resource_type", "resource_id", "created_at", "id"
+    ]

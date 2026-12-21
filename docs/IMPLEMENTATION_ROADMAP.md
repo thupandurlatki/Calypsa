@@ -2549,4 +2549,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the independent outcome, finish-time and attempt-number indexes for their existing query paths.
 - [x] Add reversible migration 0050 with an index-only change; preserve all audit attempt records.
 - [x] Add model metadata regression coverage for the exact composite index columns.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1269 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `acb1e94`.
+
+
+## Phase 15 — Production Readiness (Part 269): Stable resource-scoped audit history ordering
+
+- [x] Extend the guild/resource/time audit index with the entry ID tie-breaker used by `recent_for_resource()`.
+- [x] Preserve the leading guild, resource-type, resource-ID and timestamp columns for the existing filter/order path.
+- [x] Add reversible migration 0051 replacing only the composite index; preserve all audit history rows.
+- [x] Add model metadata regression coverage for the exact five-column index.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

@@ -825,3 +825,6 @@ The guild-scoped failed-notification listing uses a stable `(created_at DESC, id
 
 
 Audit notification diagnostics and stale-lease recovery read attempts for one outbox row in descending attempt-ID order. The `(outbox_id, id)` index supports those bounded latest-attempt lookups without scanning and sorting the full attempt history.
+
+
+Guild-scoped audit history for a Discord channel or role is ordered by `(created_at DESC, id DESC)`. The resource-history composite index includes the ID tie-breaker, preserving deterministic ordering for entries with identical timestamps.

@@ -142,7 +142,7 @@ class AuditLogEntry(Base):
     __table_args__ = (
         Index(
             "ix_audit_log_entries_guild_resource_created",
-            "guild_id", "resource_type", "resource_id", "created_at",
+            "guild_id", "resource_type", "resource_id", "created_at", "id",
         ),
         Index("ix_audit_log_entries_guild_created", "guild_id", "created_at", "id"),
     )

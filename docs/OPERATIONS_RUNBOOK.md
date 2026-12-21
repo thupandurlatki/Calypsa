@@ -420,3 +420,9 @@ Migration 0049 extends `ix_audit_outbox_guild_status_created` to `(guild_id, sta
 ### Audit attempt diagnostic-history index
 
 Migration 0050 adds `ix_audit_attempt_outbox_id` on `(outbox_id, id)`. It supports the latest-attempt lookup used during stale-lease recovery and the bounded 20-row descending history returned by notification diagnostics. Existing outcome, finish-time, and attempt-number indexes remain unchanged; this is an index-only migration and does not modify attempt records.
+
+
+
+### Stable resource audit history index
+
+Migration 0051 extends `ix_audit_log_entries_guild_resource_created` to `(guild_id, resource_type, resource_id, created_at, id)`. This matches `recent_for_resource()` filtering and its deterministic descending `(created_at, id)` ordering. The leading guild/resource columns remain unchanged; only the index is replaced and audit history rows are preserved.
