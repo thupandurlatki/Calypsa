@@ -538,3 +538,8 @@ The export endpoint returns at most 5,000 data rows and queries one additional r
 ### Audit CSV export redaction and permission parity
 
 CSV export delegates to the same audit-history handler as JSON, so it must retain guild scoping, the `logs.view` permission gate, and recursive sensitive-detail redaction. Regression coverage exports nested access-token, secret, session, authorization, API-key and refresh-token fields and asserts none of their raw values appear in CSV. It also verifies a guild member without `logs.view` receives HTTP 403 from the export endpoint.
+
+
+### End-to-end CSV formula neutralization
+
+The audit CSV export integration fixture includes an event type beginning with `=`. The exported CSV must contain the apostrophe-prefixed safe cell and must not contain a new row beginning with the raw formula marker. The existing helper-level tests continue to cover all supported dangerous prefixes; this route-level check guards against accidentally omitting `_safe_csv_cell` from a future export column.
