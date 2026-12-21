@@ -696,3 +696,8 @@ The giveaway worker now records announcement completion only when the persisted 
 ### Phase 15 — Production readiness (Part 233): Audit giveaway rerolls
 
 Successful giveaway rerolls now emit a durable audit event with the acting moderator, giveaway resource, prior winners, newly selected winners and resulting winner history. Configured audit destinations receive the event through the existing outbox dispatcher.
+
+
+### Phase 15 — Production readiness (Part 234): Prevent duplicate open tickets
+
+Open tickets are now protected by a database-level partial unique index on guild and opener, so simultaneous ticket-open requests cannot create multiple active tickets for one member. If a request loses that race or persistence fails, Calypsa removes the newly created Discord channel instead of leaving an orphan.

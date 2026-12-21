@@ -54,3 +54,16 @@ def test_giveaway_announcement_state_is_persisted_and_indexed() -> None:
     assert CommunityGiveaway.__tablename__ == "community_giveaways"
     assert "announcement_sent_at" in table.columns
     assert any(index.name == "ix_community_giveaways_announcement_due" for index in table.indexes)
+
+
+def test_open_ticket_partial_unique_index_is_registered() -> None:
+    from calypsa.models import CommunityTicket
+
+    table = Base.metadata.tables["community_tickets"]
+    index = next(
+        index for index in table.indexes
+        if index.name == "uq_community_tickets_open_guild_opener"
+    )
+    assert CommunityTicket.__tablename__ == "community_tickets"
+    assert index.unique is True
+    assert {column.name for column in index.columns} == {"guild_id", "opener_id"}

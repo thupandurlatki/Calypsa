@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import discord
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from discord.ext import commands
 
 from calypsa.automod import AutoModService
@@ -2050,20 +2051,40 @@ class PrefixCommands(commands.Cog):
         }
         if guild.me:
             overwrites[guild.me] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, manage_channels=True)
+        channel = None
         try:
             channel = await guild.create_text_channel(
                 name=f"ticket-{actor.name[:30]}".lower().replace(" ", "-"),
                 category=category, overwrites=overwrites,
                 topic=f"Calypsa ticket for user {actor.id}; reason: {reason[:300]}",
                 reason=f"Ticket opened by {actor.id}")
+            await channel.send(
+                f"{actor.mention} {staff_role.mention} — your ticket is open. A staff member will be with you shortly.\\n"
+                f"**Reason:** {discord.utils.escape_mentions(reason[:500])}",
+                allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False),
+            )
             async with database.session() as session:
-                await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
-            await channel.send(f"{actor.mention} {staff_role.mention} — your ticket is open. A staff member will be with you shortly.\n**Reason:** {discord.utils.escape_mentions(reason[:500])}",
-                               allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False))
-            await ctx.reply(f"Your ticket has been created: {channel.mention}.", mention_author=False)
+                item = await CommunityWorkflowService(session).create_ticket(
+                    guild.id, channel.id, actor.id,
+                )
+        except IntegrityError:
+            if channel is not None:
+                try:
+                    await channel.delete(reason="Calypsa ticket creation lost an open-ticket race")
+                except discord.HTTPException:
+                    log.exception("Could not remove duplicate ticket channel %s.", channel.id)
+            await ctx.reply("You already have an open ticket. Use that ticket or close it before opening another.", mention_author=False)
+            return
         except Exception:
             log.exception("Ticket creation failed in guild %s.", guild.id)
+            if channel is not None:
+                try:
+                    await channel.delete(reason="Calypsa ticket creation failed before persistence")
+                except discord.HTTPException:
+                    log.exception("Could not clean up failed ticket channel %s.", channel.id)
             await ctx.reply("The ticket could not be created. Please try again later.", mention_author=False)
+            return
+        await ctx.reply(f"Your ticket has been created: {channel.mention}.", mention_author=False)
 
     @ticket_prefix.command(name="close")
     async def ticket_close_prefix(self, ctx: commands.Context) -> None:

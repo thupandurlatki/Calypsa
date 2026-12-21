@@ -252,3 +252,8 @@ The worker compares the winner list it rendered with the current persisted winne
 ### Giveaway reroll audit trail
 
 Successful rerolls create a giveaway_rerolled audit event with the actor, giveaway ID, prior winner list, newly selected winners and resulting history. When the guild has audit notifications enabled, delivery uses the existing durable audit outbox. Inspect audit history before manually reconciling a reroll.
+
+
+### Duplicate ticket-open requests
+
+The database now permits only one open ticket per guild/member pair. If two requests race, only one persists; the losing request removes its temporary Discord channel and receives an already-open response. A new ticket can be opened after the existing ticket has been closed.

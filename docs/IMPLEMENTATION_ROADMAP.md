@@ -2227,4 +2227,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Record the actor, giveaway resource, prior winners, newly selected winners and full winner history.
 - [x] Route the event through the existing audit notification dispatcher and outbox when configured.
 - [x] Preserve the existing community.manage check, prefix usage, and durable original-message resynchronization.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1223 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `7467986`.
+
+
+## Phase 15 — Production readiness (Part 234): Prevent duplicate open tickets
+
+- [x] Enforce one open ticket per guild/member with a database-level partial unique index on both PostgreSQL and SQLite.
+- [x] Retain existing per-guild and per-member ticket lookup behavior and allow a new ticket after the prior one is closed.
+- [x] Create the Discord channel and opening notice before database persistence; remove the channel if persistence loses a concurrent-open race or otherwise fails.
+- [x] Return a clear already-open response for the unique-conflict path and keep generic failure cleanup safe.
+- [x] Preserve existing ticket opener/staff authorization, command usage and channel overwrites; no new worker or RBAC permission.
+- [ ] Verify migration 0034, Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
