@@ -69,4 +69,4 @@ CSV export formula protection examines the first non-whitespace/control characte
 
 CSV formula detection also skips Unicode control/format prefixes and applies NFKC normalization for compatibility-form formula characters before deciding whether to prefix the cell.
 
-CSV cell serialization also replaces invalid lone Unicode surrogates with a UTF-8-safe replacement character so one malformed audit value cannot fail the full export.
+CSV cell serialization also replaces invalid lone Unicode surrogates with a UTF-8-safe question mark so one malformed audit value cannot fail the full export.
