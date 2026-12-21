@@ -2057,3 +2057,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Update the direct Vitest development dependency to the first npm-advisory fixed release (5.1.2).
 - [x] Allow npm to resolve the fixed @vitest/mocker and tinypool versions without forcing unrelated dependency changes.
 - [x] Verify npm audit, Vitest suite, dashboard production build and complete CI (GitHub Actions Tests run #1183 passed; production worker deployment succeeded).
+
+
+## Phase 14 — Operational Observability (Part 13): Container memory-limit utilization
+
+- Read cgroup v2 `memory.current`/`memory.max` and fall back to cgroup v1 memory usage/limit files.
+- Report container memory-limit utilization independently from process RSS.
+- Treat missing, malformed and unlimited cgroup limits as unavailable; missing telemetry never breaks the status command.
+- Raise a conservative health warning at 90% utilization and include the metric in the shared status summary.
+- Add cgroup v1/v2 parsing, unlimited-limit, missing-file, threshold and snapshot regression tests.
+- Preserve prefix/slash status parity, existing `logs.view` gating, bounded telemetry and the existing worker topology.

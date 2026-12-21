@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–12 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–13 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -27,7 +27,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
 - Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping
 - Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once delivery safeguards, manual delivery recovery, bounded retention, operational health diagnostics, and failed-job recovery
-- Phase 14 Parts 1–8: staff-gated runtime status with gateway latency, guild count, uptime, database connectivity and response latency, SQLAlchemy pool usage, process RSS/CPU time, open file descriptors, active threads, active asyncio tasks, and scheduler-worker state, plus rolling 60-second event-loop lag average and maximum.
+- Phase 14 Parts 1–8: staff-gated runtime status with gateway latency, guild count, uptime, database connectivity and response latency, SQLAlchemy pool usage, process RSS/CPU time, open file descriptors, active threads, active asyncio tasks, and scheduler-worker state, plus rolling 60-second event-loop lag average and maximum, cgroup v1/v2 container-memory-limit utilization and a high-memory warning.
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:

@@ -60,7 +60,7 @@ For the API service:
 For the Discord worker:
 - Confirm the Railway deployment is successful and the process remains running.
 - Confirm logs show a successful Discord login and expected guild connection.
-- In Discord, use the staff-only prefix `<prefix>status` and slash `/status` to inspect gateway, database, scheduler, queue and process telemetry.
+- In Discord, use the staff-only prefix `<prefix>status` and slash `/status` to inspect gateway, database, scheduler, queue and process telemetry, including container memory-limit utilization when cgroup data is available.
 - Confirm a representative read-only command works, then verify one low-risk operation in a test guild before production use.
 - Verify both prefix and slash forms for any command family changed in the release.
 

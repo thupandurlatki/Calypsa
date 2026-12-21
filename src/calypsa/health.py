@@ -53,6 +53,31 @@ def process_open_fd_count(fd_path: str = "/proc/self/fd") -> int | str:
         return "n/a"
 
 
+def container_memory_usage_percent(
+    cgroup_root: str = "/sys/fs/cgroup",
+    v1_root: str = "/sys/fs/cgroup/memory",
+) -> float | str:
+    """Return container memory-limit utilization from cgroup v2 or v1 when available."""
+    roots = (
+        (Path(cgroup_root) / "memory.max", Path(cgroup_root) / "memory.current"),
+        (Path(v1_root) / "memory.limit_in_bytes", Path(v1_root) / "memory.usage_in_bytes"),
+    )
+    for limit_path, usage_path in roots:
+        try:
+            limit_text = limit_path.read_text(encoding="utf-8").strip()
+            usage_text = usage_path.read_text(encoding="utf-8").strip()
+            if limit_text == "max":
+                continue
+            limit = int(limit_text)
+            usage = int(usage_text)
+            if limit <= 0 or limit >= 1 << 60 or usage < 0:
+                continue
+            return round(min(100.0, max(0.0, usage / limit * 100)), 1)
+        except (OSError, ValueError, TypeError):
+            continue
+    return "n/a"
+
+
 def active_asyncio_task_count() -> int | str:
     """Return the number of unfinished tasks in the current event loop."""
     try:
@@ -291,6 +316,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "command_error_60s": command_errors,
         "command_success_rate_60s": command_success_rate,
         "process_memory_mb": process_memory_rss_mb(),
+        "container_memory_percent": container_memory_usage_percent(),
         "process_cpu_seconds": process_cpu_time_seconds(),
         "open_file_descriptors": process_open_fd_count(),
         "active_threads": threading.active_count(),
@@ -399,6 +425,10 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     if db_latency is not None and db_latency > 1000:
         warnings.append(f"database response is slow ({db_latency:.0f} ms)")
 
+    container_memory = number("container_memory_percent")
+    if container_memory is not None and container_memory >= 90:
+        warnings.append(f"container memory usage is high ({container_memory:.1f}%)")
+
     overflow = number("pool_overflow")
     if overflow is not None and overflow > 0:
         warnings.append(f"database pool overflow is in use ({overflow:.0f})")
@@ -473,6 +503,7 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Slowest commands (60s): {snapshot.get('command_slowest_60s', 'n/a')}\n"
         f"Command outcomes (60s): {snapshot.get('command_success_60s', 0)} success · {snapshot.get('command_error_60s', 0)} errors · {snapshot.get('command_success_rate_60s', 'n/a')}% success\n"
         f"Process memory: {snapshot.get('process_memory_mb', 'n/a')} MiB\n"
+        f"Container memory limit: {snapshot.get('container_memory_percent', 'n/a')}%\n"
         f"Process CPU time: {snapshot.get('process_cpu_seconds', 'n/a')} s\n"
         f"Open file descriptors: {snapshot.get('open_file_descriptors', 'n/a')}\n"
         f"Active threads: {snapshot.get('active_threads', 'n/a')}\n"

@@ -4,6 +4,7 @@ import pytest
 
 from calypsa.health import (
     collect_health_snapshot,
+    container_memory_usage_percent,
     format_uptime,
     health_summary,
     health_warnings,
@@ -740,3 +741,50 @@ async def test_health_snapshot_reports_pruned_audit_history_count():
     assert snapshot["audit_retention_deleted_history"] == 17
     _, details = health_summary(snapshot)
     assert "17 history events" in details
+
+
+def test_container_memory_usage_reads_cgroup_v2(tmp_path):
+    (tmp_path / "memory.max").write_text("1000", encoding="utf-8")
+    (tmp_path / "memory.current").write_text("875", encoding="utf-8")
+    assert container_memory_usage_percent(str(tmp_path)) == 87.5
+
+
+def test_container_memory_usage_falls_back_to_cgroup_v1(tmp_path):
+    v1 = tmp_path / "v1"
+    v1.mkdir()
+    (v1 / "memory.limit_in_bytes").write_text("2000", encoding="utf-8")
+    (v1 / "memory.usage_in_bytes").write_text("1900", encoding="utf-8")
+    assert container_memory_usage_percent(str(tmp_path / "v2"), str(v1)) == 95.0
+
+
+def test_container_memory_usage_ignores_unlimited_and_unavailable_cgroups(tmp_path):
+    (tmp_path / "memory.max").write_text("max", encoding="utf-8")
+    (tmp_path / "memory.current").write_text("1024", encoding="utf-8")
+    assert container_memory_usage_percent(str(tmp_path), str(tmp_path / "missing")) == "n/a"
+
+
+def test_container_memory_warning_is_thresholded_and_visible():
+    from calypsa.health import health_warnings
+
+    base = {"database": "connected", "scheduler": "running", "container_memory_percent": 89.9}
+    assert health_warnings(base) == []
+    assert health_warnings({**base, "container_memory_percent": 90.0}) == [
+        "container memory usage is high (90.0%)"
+    ]
+    _, details = health_summary({
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        "database": "connected", "scheduler": "running",
+        "container_memory_percent": 94.2,
+    })
+    assert "Container memory limit: 94.2%" in details
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_includes_container_memory_utilization(monkeypatch):
+    monkeypatch.setattr("calypsa.health.container_memory_usage_percent", lambda: 72.5)
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["container_memory_percent"] == 72.5
