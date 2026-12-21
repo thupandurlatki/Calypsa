@@ -568,3 +568,8 @@ For an exact UTC date range, the API regression test compares the JSON listing's
 ### Stable audit CSV export ordering
 
 The combined actor-target export regression uses two matching events with the same `created_at` timestamp and asserts CSV rows are ordered by descending event ID. This protects deterministic ordering and keeps exported history aligned with the API's ID-based keyset cursor.
+
+
+### Audit CSV schema compatibility
+
+The audit CSV header is a compatibility contract for downstream spreadsheet and ingestion workflows. Its exact ordered columns are `id,created_at,event_type,actor_id,target_id,details`; regression coverage asserts the header string so accidental renames or reordering are caught before release.
