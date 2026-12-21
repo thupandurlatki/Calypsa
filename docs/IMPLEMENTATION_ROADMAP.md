@@ -1977,7 +1977,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify Nginx variables such as `$host` remain intact after template rendering.
 - [x] Verify CSP, HSTS and no-store HTML cache policy are present in the generated runtime configuration.
 - [x] Keep the actual API private and validate only against a local CI placeholder upstream.
-- [ ] Verify the expanded CI matrix and Railway worker deployment.
+- [x] Verify the expanded CI matrix and Railway worker deployment (GitHub Actions Tests run #1183 passed; Railway worker deployment verified SUCCESS).
 
 
 ## Phase 15 — Production readiness (Part 210): Align migration runbooks with the live Railway pre-deploy configuration
@@ -1993,7 +1993,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 - [x] Preserve the literal Nginx `$host` variable through the CI shell layer with exactly one escape character.
 - [x] Match the quoted no-store cache directive without depending on shell-embedded quote escaping.
-- [ ] Re-run the rendered Nginx configuration check and full CI matrix.
+- [x] Re-run the rendered Nginx configuration check and full CI matrix (GitHub Actions Tests run #1183 passed).
 
 
 ## Phase 15 — Production readiness (Part 211): Static quality and dependency vulnerability gates
@@ -2001,7 +2001,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a dedicated CI job for Ruff checks across application source and tests.
 - [x] Add a strict Python dependency audit covering the resolved runtime and development dependency graph.
 - [x] Keep this job independent of Railway deployment and production credentials.
-- [ ] Resolve any existing lint or dependency findings and verify the full CI matrix.
+- [x] Resolve any existing lint or dependency findings and verify the full CI matrix (Ruff/dependency audit and complete GitHub Actions Tests run #1183 passed).
 
 
 ## Phase 15 — Production readiness (Part 211 follow-up 2): Audit installed dependencies and exercise the real Nginx entrypoint
