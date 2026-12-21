@@ -1027,3 +1027,5 @@ Dashboard API query strings reject repeated parameter names (including percent-e
 Dashboard `/api/v1` and `/auth` request paths are capped at 2 KiB of raw path bytes (including percent-encoding) before route matching; larger paths return HTTP 414 with private no-store/security headers. This complements the separate 4 KiB query-string limit.
 
 All private `/api/v1` and `/auth` requests now reject duplicate Host fields with HTTP 400 before route dispatch, including safe/read-only methods; mutation-specific Origin and Fetch Metadata checks remain in place.
+
+Private dashboard routes validate the single Host field's syntax as well as its uniqueness. Invalid ports, userinfo, commas, path/query/fragment suffixes, control/whitespace, percent-encoding and backslashes are rejected with HTTP 400 before route dispatch.

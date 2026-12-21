@@ -1589,6 +1589,45 @@ def test_dashboard_request_body_read_timeout_rejects_invalid_values():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "host",
+    [
+        "dashboard.example.com:invalid",
+        "dashboard.example.com,attacker.example",
+        "user@dashboard.example.com",
+        "dashboard.example.com/path",
+        "dashboard.example.com/",
+        "dashboard.example.com?next=attacker.example",
+        "dashboard.example.com#fragment",
+        "dashboard.example.com:",
+        "dashboard.example.com:0",
+        "dashboard.example.com:70000",
+        " dashboard.example.com",
+    ],
+)
+async def test_dashboard_get_routes_reject_malformed_host_values(host: str):
+    app = create_app()
+    entered_route = False
+
+    @app.get("/api/v1/test/host-syntax", status_code=204)
+    async def host_syntax_probe():
+        nonlocal entered_route
+        entered_route = True
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        response = await client.get("/api/v1/test/host-syntax", headers={"Host": host})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Invalid Host header."}
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert entered_route is False
+
+
+@pytest.mark.asyncio
 async def test_dashboard_get_routes_reject_duplicate_host_headers_before_route_handling():
     app = create_app()
     entered_route = False
@@ -3549,7 +3588,8 @@ async def test_dashboard_mutation_origin_parser_fails_closed_on_invalid_host_and
             ],
         )
 
-    assert invalid_host.status_code == 403
+    assert invalid_host.status_code == 400
+    assert invalid_host.json() == {"detail": "Invalid Host header."}
     assert duplicate_origin.status_code == 403
     assert duplicate_host.status_code == 400
     assert duplicate_host.json() == {"detail": "Ambiguous Host header."}

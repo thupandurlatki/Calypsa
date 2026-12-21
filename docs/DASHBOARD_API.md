@@ -126,3 +126,5 @@ All `/api/v1` query strings are parsed once at the request boundary before route
 The raw request path for `/api/v1` and `/auth` is limited to 2 KiB before route matching, counting percent-encoded bytes as sent by the client. Oversized paths return HTTP 414 with private no-store/security headers. This is separate from the 4 KiB query-string cap.
 
 Duplicate `Host` fields are rejected with HTTP 400 on all `/api/v1` and `/auth` methods before route dispatch. The rule also applies to GET requests; Origin and Fetch Metadata checks continue to protect cookie-authenticated mutations.
+
+A single Host field must be syntactically valid: no invalid/out-of-range/zero port, userinfo, comma-joined host values, path, query, fragment, control/whitespace, percent-encoding or backslash. Invalid values return HTTP 400 before route dispatch; duplicate Host fields retain the distinct ambiguous-host rejection.

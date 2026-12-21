@@ -3410,3 +3410,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Update the earlier duplicate-Host mutation test to assert the framing-level rejection response.
 - [x] Add regression coverage proving duplicate Host cannot reach a GET route.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1592 passed all 7 jobs; Railway deployment 3b0d3645-a822-4c11-90fb-98ddcdf6e033 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 362): Validate Host syntax on all private routes
+
+- [x] Validate the single Host field on /api/v1 and /auth before route dispatch for every HTTP method.
+- [x] Reject invalid ports, userinfo, comma-joined host values and URI suffixes (path/query/fragment).
+- [x] Reject whitespace/control characters, percent-encoded host text and backslashes.
+- [x] Preserve the separate duplicate-Host rejection and mutation-specific origin checks.
+- [x] Add GET-route regression cases for malformed, zero and out-of-range Host ports.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

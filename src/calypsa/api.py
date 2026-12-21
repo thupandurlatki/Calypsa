@@ -128,6 +128,32 @@ class DashboardRequestLimitsMiddleware:
         if len(host_headers) > 1:
             await reject(400, "Ambiguous Host header.")
             return
+        if host_headers:
+            try:
+                host_value = host_headers[0].decode("ascii")
+                parsed_host = urlsplit(f"//{host_value}")
+                host_port = parsed_host.port
+                invalid_host = (
+                    not host_value
+                    or not parsed_host.hostname
+                    or parsed_host.username is not None
+                    or parsed_host.password is not None
+                    or parsed_host.path != ""
+                    or parsed_host.query
+                    or parsed_host.fragment
+                    or host_value.endswith(":")
+                    or host_port == 0
+                    or "," in host_value
+                    or "%" in host_value
+                    or "\\" in host_value
+                    or any(character.isspace() or ord(character) < 33 or ord(character) == 127
+                           for character in host_value)
+                )
+            except (UnicodeDecodeError, ValueError):
+                invalid_host = True
+            if invalid_host:
+                await reject(400, "Invalid Host header.")
+                return
         header_bytes = sum(len(name) + len(value) + 4 for name, value in headers)
         if header_bytes > self.max_header_bytes:
             await reject(431, "Request headers are too large.")
