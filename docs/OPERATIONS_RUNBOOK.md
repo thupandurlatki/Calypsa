@@ -518,3 +518,8 @@ The moderation-case history endpoint applies the same PostgreSQL BIGINT cursor c
 ### Combined actor-and-target audit filter index
 
 Migration 0059 adds `ix_audit_log_entries_guild_actor_target_id` on `(guild_id, actor_id, target_id, id)`. It supports the dashboard audit request when actor and target are both supplied: guild, actor and target are equality predicates, followed by the descending-ID keyset cursor. The independent actor-only and target-only composites remain unchanged because their shorter prefixes preserve efficient single-filter ordering. Downgrade drops only the new index; no audit rows or API response fields change.
+
+
+### Combined actor-and-target audit pagination regression
+
+The dashboard API test now exercises actor-plus-target filtering without event-type or date filters, then follows the `before_id` cursor. It asserts that the first page contains the newest row matching both IDs and the next page contains the next row matching both IDs, excluding records that match only the actor or only the target. This directly protects the combined-filter query path supported by migration 0059.
