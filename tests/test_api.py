@@ -1663,7 +1663,7 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             ),
             SimpleNamespace(
                 id=27, guild_id=777, event_type="member_banned", actor_id=123,
-                target_id=456, details={}, created_at=datetime(2026, 12, 20, 9, tzinfo=timezone.utc),
+                target_id=456, details={}, created_at=datetime(2026, 12, 20, 12, tzinfo=timezone.utc),
             ),            SimpleNamespace(
                 id=26, guild_id=777, event_type="role_updated", actor_id=999,
                 target_id=789, details={}, created_at=datetime(2026, 12, 20, 12, tzinfo=timezone.utc),
@@ -1823,7 +1823,10 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert "999" in export_target_only.text
         assert "role_updated" not in export_actor_target.text
         assert "999" not in export_actor_target.text
-        assert "789" not in export_actor_target.text
+        assert "789" not in export_actor_target.text        combined_export_ids = [
+            int(row.split(",", 1)[0]) for row in export_actor_target.text.splitlines()[1:]
+        ]
+        assert combined_export_ids == [30, 27]
         assert export_date_boundary.status_code == 200
         date_export_rows = export_date_boundary.text.splitlines()
         assert any(row.startswith("29,") for row in date_export_rows)
