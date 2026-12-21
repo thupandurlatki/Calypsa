@@ -8,6 +8,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Confirm no secrets, credentials, private URLs or local environment files are committed.
 - [ ] Confirm Python 3.11, 3.12 and 3.13 unit-test jobs pass.
 - [ ] Confirm dashboard tests and production build pass.
+- [ ] Confirm the persisted command-tree fingerprint is active and COMMAND_SYNC_FORCE is false unless a deliberate one-off sync is intended.
 - [ ] Confirm `npm audit --audit-level=high` reports no high/critical dashboard dependency advisories.
 - [ ] Confirm PostgreSQL 16 migration upgrade, `alembic check` and backup/restore integration pass.
 - [ ] Confirm API and frontend container builds pass.

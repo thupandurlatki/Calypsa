@@ -9,7 +9,7 @@ This runbook describes the implemented deployment topology and a conservative re
 - **Dashboard API:** separate container entrypoint (`Dockerfile.api`, `calypsa-api`); not part of the existing worker process.
 - **Dashboard frontend:** separate Nginx container under `dashboard/Dockerfile`; proxies same-origin `/auth`, `/api` and `/health` requests to the private API.
 
-The currently configured Railway deployment is the existing Discord worker and PostgreSQL. The worker service has one pre-deploy command configured: `alembic upgrade head`. Railway executes it before starting each new worker deployment. The Python bot startup hook itself only checks database connectivity. Do not create another bot worker. The dashboard API and frontend are not publicly available until their separate services, OAuth settings, domains and secrets are deliberately provisioned.
+The currently configured Railway deployment is the existing Discord worker and PostgreSQL. The worker service has one pre-deploy command configured: `alembic upgrade head`. Railway executes it before starting each new worker deployment. The Python bot startup hook checks database connectivity, registers the command tree, and synchronizes Discord application commands only when the persisted definition hash changes; runtime workers start after the Discord gateway connects. Do not create another bot worker. The dashboard API and frontend are not publicly available until their separate services, OAuth settings, domains and secrets are deliberately provisioned.
 
 ## 2. Required and optional configuration
 
