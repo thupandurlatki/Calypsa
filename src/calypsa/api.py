@@ -509,12 +509,28 @@ def create_app(
         return response
 
     @app.get("/auth/discord/callback", tags=["authentication"])
-    async def discord_callback(request: Request, code: str, state: str) -> RedirectResponse:
+    async def discord_callback(
+        request: Request,
+        code: str | None = None,
+        state: str | None = None,
+        error: str | None = None,
+    ) -> RedirectResponse:
         await enforce_dashboard_rate_limit(request, "oauth-callback", limit=20, window_seconds=60)
         client_id, client_secret, redirect_uri, secret, secure = auth_config()
         state_cookie = request.cookies.get(STATE_COOKIE, "")
         verifier_cookie = request.cookies.get(STATE_VERIFIER_COOKIE, "")
-        if not state_cookie or not hmac.compare_digest(state_cookie, state) or not verifier_cookie:
+        if not state_cookie or not state or not hmac.compare_digest(state_cookie, state):
+            response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+        if error is not None:
+            # Discord redirects here without a code when the user denies consent
+            # or the provider rejects the authorization request. Never reflect
+            # the untrusted provider error or description into the redirect URL.
+            response = RedirectResponse("/?auth_error=oauth_denied", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+        if not code or not verifier_cookie:
             response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
             clear_state_cookie(response, secure)
             return response

@@ -2686,3 +2686,46 @@ async def test_dashboard_rejects_oversized_database_path_ids_before_auth_or_quer
         response = await client.request(method, path, json=payload)
 
     assert response.status_code == 404
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("callback_params", "expected_location"),
+    [
+        ({"error": "access_denied"}, "/?auth_error=oauth_denied"),
+        ({}, "/?auth_error=invalid_state"),
+    ],
+)
+async def test_dashboard_oauth_provider_denial_or_missing_code_clears_temporary_cookies(
+    callback_params, expected_location,
+):
+    token_requests: list[httpx.Request] = []
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(
+            lambda request: token_requests.append(request) or httpx.Response(500),
+        ),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            callback = await client.get(
+                "/auth/discord/callback",
+                params={"state": state, **callback_params},
+                follow_redirects=False,
+            )
+
+    assert callback.status_code == 303
+    assert callback.headers["location"] == expected_location
+    cleared_cookies = callback.headers.get_list("set-cookie")
+    assert any("calypsa_oauth_state" in value and "max-age=0" in value.lower() for value in cleared_cookies)
+    assert any("calypsa_oauth_verifier" in value and "max-age=0" in value.lower() for value in cleared_cookies)
+    assert token_requests == []
