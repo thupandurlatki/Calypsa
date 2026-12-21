@@ -347,6 +347,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
             calls["sends"] += 1
 
     channel = Channel()
+    monkeypatch.setattr("calypsa.bot.discord.TextChannel", Channel)
     guild = SimpleNamespace(get_channel=lambda channel_id: channel)
     bot = SimpleNamespace(
         wait_until_ready=AsyncMock(), is_closed=lambda: False, database=Database(),
