@@ -1532,6 +1532,38 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
 
 
 @pytest.mark.asyncio
+async def test_dashboard_logout_has_a_dedicated_rate_limit_and_private_rejection_headers():
+    class RejectingLimiter:
+        def __init__(self):
+            self.calls = []
+
+        async def consume(self, key: str, *, limit: int, window_seconds: int):
+            self.calls.append((key, limit, window_seconds))
+            return False, 17
+
+    limiter = RejectingLimiter()
+    app = create_app(rate_limiter=limiter)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            response = await client.post("/auth/logout")
+
+    assert response.status_code == 429
+    assert response.json() == {"detail": "Too many requests. Please try again shortly."}
+    assert response.headers["retry-after"] == "17"
+    for header, expected in (
+        ("cache-control", "no-store"),
+        ("pragma", "no-cache"),
+        ("x-content-type-options", "nosniff"),
+        ("referrer-policy", "no-referrer"),
+        ("x-frame-options", "DENY"),
+    ):
+        assert response.headers[header] == expected
+    assert limiter.calls == [("auth-logout:127.0.0.1", 10, 60)]
+
+
+@pytest.mark.asyncio
 async def test_dashboard_api_rate_limit_applies_to_all_api_routes_and_preserves_health():
     class RejectingLimiter:
         def __init__(self):

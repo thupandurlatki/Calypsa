@@ -689,3 +689,5 @@ The Discord OAuth callback allows `code` up to 2,048 characters and `state`/`err
 The dashboard session store rejects identifiers shorter than 32 or longer than 128 characters before database access. Keep the HTTP cookie cap and storage-layer cap aligned when changing the generated session token format.
 
 Dashboard API traffic is limited to 120 requests per client IP per minute, in addition to the stricter OAuth login/callback buckets. HTTP 429 responses include `Retry-After`. The limiter is process-local (not distributed across multiple API replicas); retain a single API replica or introduce shared storage before horizontally scaling the dashboard API.
+
+Logout requests are limited to 10 per client IP per minute and use a separate bucket from dashboard API and OAuth login/callback requests. Repeated HTTP 429 responses on logout should be investigated alongside client retry loops or browser automation rather than by disabling the limiter.

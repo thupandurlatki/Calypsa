@@ -108,3 +108,5 @@ OAuth callback query-value limits are 2,048 characters for `code` and 128 charac
 The server-side session store independently enforces the same 32–128-character bound for opaque session identifiers before hashing or database access, so direct internal callers cannot bypass the HTTP cookie limit.
 
 All `/api/v1` endpoints share a per-client-IP limit of 120 requests per 60 seconds. Exceeding the limit returns HTTP 429 with `Retry-After` and the private no-store/security headers. `/health/live` and `/health/ready` are not included; OAuth login and callback also retain their stricter route-specific limits. The limiter is process-local and bounded.
+
+`POST /auth/logout` is limited to 10 requests per client IP per 60 seconds. Exceeding the limit returns HTTP 429 with `Retry-After` and the private no-store/security headers. This bucket is separate from the general `/api/v1` limit and the OAuth login/callback buckets.

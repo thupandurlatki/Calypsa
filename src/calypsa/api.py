@@ -336,6 +336,24 @@ def create_app(
                 response.headers["X-Frame-Options"] = "DENY"
                 return response
 
+        if path == "/auth/logout":
+            try:
+                await enforce_dashboard_rate_limit(
+                    request, "auth-logout", limit=10, window_seconds=60,
+                )
+            except HTTPException as exc:
+                response = JSONResponse(
+                    status_code=exc.status_code,
+                    content={"detail": exc.detail},
+                    headers=exc.headers,
+                )
+                response.headers["Cache-Control"] = "no-store"
+                response.headers["Pragma"] = "no-cache"
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["X-Frame-Options"] = "DENY"
+                return response
+
         is_mutation = request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}
         is_cookie_authenticated_mutation = (
             is_mutation

@@ -1009,3 +1009,5 @@ OAuth callback query values are bounded before processing: authorization codes m
 The server-side dashboard session store independently validates opaque session identifiers at 32–128 characters, matching the HTTP cookie boundary, before hashing or querying the database.
 
 All dashboard `/api/v1` requests now share a per-client-IP sliding-window limit of 120 requests per minute. Rate-limited responses retain the private no-store/security headers; liveness checks are excluded, and OAuth login/callback retain their stricter dedicated limits.
+
+The cookie-authenticated `/auth/logout` endpoint has its own per-client-IP limit of 10 requests per minute, separate from the stricter OAuth login/callback limits and the general dashboard API limit.

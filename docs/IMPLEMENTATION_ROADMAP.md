@@ -3304,3 +3304,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep liveness/readiness health probes outside the application API bucket.
 - [x] Add regression coverage for the limiter, Retry-After, response headers and health-probe exemption.
 - [x] Document the process-local limitation and single-replica scaling boundary.
+- [x] Final verification: GitHub Actions run #1579 passed all 7 jobs; Railway deployment 4f03e508-34a0-47cc-a5d8-29a866983bee succeeded. Both Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 353): Rate-limit dashboard logout
+
+- [x] Apply a dedicated per-client-IP sliding-window bucket to `POST /auth/logout`.
+- [x] Limit logout to 10 requests per 60 seconds without changing OAuth login/callback buckets.
+- [x] Return HTTP 429 with Retry-After and all private no-store/security headers.
+- [x] Add regression coverage for the dedicated bucket, rejected response and headers.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
