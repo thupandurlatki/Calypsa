@@ -46,6 +46,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify nested audit details redact webhook URLs, bearer credentials, JWTs and signing/access/refresh keys.
 - [ ] Verify Discord access_denied and missing-code callbacks clear both temporary OAuth cookies without reflecting provider error text.
 - [ ] Verify a tampered PKCE verifier cookie is rejected as invalid_state and never reaches Discord token exchange.
+- [ ] Verify invalid_grant revocation also expires the browser session cookie with HttpOnly and Secure attributes.
 
 ## D. Rollback and closure
 

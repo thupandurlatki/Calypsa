@@ -718,9 +718,14 @@ def create_app(
                     raise HTTPException(
                         status_code=503, detail="Dashboard session storage is unavailable.",
                     ) from None
+                cookie_response = Response()
+                cookie_response.delete_cookie(
+                    SESSION_COOKIE, path="/", secure=secure, httponly=True, samesite="lax",
+                )
                 raise HTTPException(
                     status_code=401,
                     detail="Discord session expired. Please sign in again.",
+                    headers={"Set-Cookie": cookie_response.headers["set-cookie"]},
                 ) from None
             except HTTPException:
                 raise

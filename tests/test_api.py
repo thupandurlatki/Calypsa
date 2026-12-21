@@ -2625,6 +2625,9 @@ async def test_dashboard_invalid_discord_refresh_token_revokes_session_and_retur
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Discord session expired. Please sign in again."}
+    cleared_cookie = response.headers.get("set-cookie", "").casefold()
+    assert "calypsa_session=" in cleared_cookie and "max-age=0" in cleared_cookie
+    assert "httponly" in cleared_cookie and "secure" in cleared_cookie
     assert after_revoke.status_code == 401
     assert refresh_calls == 1
     assert session_id not in store.rows
