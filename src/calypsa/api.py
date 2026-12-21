@@ -12,6 +12,7 @@ import ipaddress
 import logging
 import os
 import secrets
+import unicodedata
 from collections.abc import Mapping
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime, timedelta
@@ -140,18 +141,17 @@ def _safe_csv_cell(value: object) -> str:
     text = "" if value is None else str(value)
     if not text:
         return text
-    invisible_prefixes = {"\ufeff", "\u200b", "\u200c", "\u200d"}
     index = 0
     while index < len(text):
         character = text[index]
-        if character.isspace() or ord(character) < 32 or ord(character) == 127 or character in invisible_prefixes:
+        if character.isspace() or unicodedata.category(character) in {"Cc", "Cf"}:
             index += 1
             continue
         break
+    normalized_probe = unicodedata.normalize("NFKC", text[index:])
     if (
-        text[0] in {"\t", "\r", "\n"}
-        or text[0] in invisible_prefixes
-        or (index < len(text) and text[index] in {"=", "+", "-", "@"})
+        unicodedata.category(text[0]) in {"Cc", "Cf"}
+        or normalized_probe.startswith(("=", "+", "-", "@"))
     ):
         return "'" + text
     return text

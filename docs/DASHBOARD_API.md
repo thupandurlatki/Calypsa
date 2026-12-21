@@ -65,3 +65,6 @@ RBAC role IDs and AutoMod rule IDs in path parameters are constrained to the pos
 
 
 CSV export formula protection examines the first non-whitespace/control character and neutralizes formula prefixes even when preceded by whitespace, line breaks, BOM or zero-width characters.
+
+
+CSV formula detection also skips Unicode control/format prefixes and applies NFKC normalization for compatibility-form formula characters before deciding whether to prefix the cell.

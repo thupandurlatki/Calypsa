@@ -3083,4 +3083,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep both moderation-case and audit CSV exports on the shared sanitizer.
 - [x] Update README and dashboard API documentation.
 
+
+## Phase 15 — Production Readiness (Part 330): Normalize Unicode compatibility prefixes in CSV exports
+
+- [x] Detect formula prefixes after Unicode control and format characters, not only ASCII whitespace.
+- [x] Apply NFKC normalization for detection while preserving the original exported cell text.
+- [x] Add regression coverage for bidi/format marks and full-width formula operators.
+- [x] Keep audit and moderation exports on the same sanitizer.
+- [x] Update README and dashboard API documentation.
+
 - [x] Final verification: GitHub Actions run #1535 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit cbb2a860d604555999088f6b99df7bf935e14d8b. The earlier route-ID regression was corrected and the full matrix rerun passed. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.

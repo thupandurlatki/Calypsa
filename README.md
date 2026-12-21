@@ -980,3 +980,6 @@ Dashboard RBAC role IDs and AutoMod rule IDs are bounded to PostgreSQL INTEGER b
 
 
 Audit CSV export neutralizes spreadsheet formulas even when formula prefixes are preceded by whitespace, control characters, byte-order marks or zero-width characters.
+
+
+CSV formula detection also skips Unicode control/format prefixes and applies NFKC normalization for compatibility-form formula characters before deciding whether to prefix the cell.
