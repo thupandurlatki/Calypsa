@@ -1722,13 +1722,39 @@ def api_runtime_settings(environ: Mapping[str, str] | None = None) -> tuple[str,
     return host, port
 
 
+def api_forwarded_allow_ips(environ: Mapping[str, str] | None = None) -> str:
+    """Resolve trusted reverse-proxy IPs for Uvicorn's forwarded-header handling.
+
+    The default trusts loopback only. Set FORWARDED_ALLOW_IPS to comma-separated
+    proxy IPs/CIDRs; '*' is accepted only as an explicit, deliberate choice.
+    """
+    values = os.environ if environ is None else environ
+    raw = values.get("FORWARDED_ALLOW_IPS", "127.0.0.1")
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("FORWARDED_ALLOW_IPS must contain at least one trusted proxy IP or CIDR.")
+    entries = [item.strip() for item in raw.split(",")]
+    if any(not item for item in entries):
+        raise ValueError("FORWARDED_ALLOW_IPS contains an empty entry.")
+    if "*" in entries:
+        if len(entries) != 1:
+            raise ValueError("FORWARDED_ALLOW_IPS wildcard cannot be combined with specific proxies.")
+        return "*"
+    try:
+        networks = [ipaddress.ip_network(item, strict=False) for item in entries]
+    except ValueError as exc:
+        raise ValueError("FORWARDED_ALLOW_IPS must contain valid IP addresses or CIDR networks.") from exc
+    return ",".join(str(network) for network in networks)
+
+
 def run() -> None:
     """Launch the independent dashboard API process through Uvicorn."""
     import uvicorn
 
     host, port = api_runtime_settings()
+    forwarded_allow_ips = api_forwarded_allow_ips()
     uvicorn.run(
         "calypsa.api:app", host=host, port=port,
+        proxy_headers=True, forwarded_allow_ips=forwarded_allow_ips,
         log_level="info", access_log=True,
     )
 
