@@ -165,3 +165,9 @@ If the configured role's permissions are later changed to include privileged
 capabilities, Calypsa blocks new mute assignments. Manual unmute remains
 available (subject to role hierarchy and Manage Roles) so an unsafe role can
 still be removed immediately rather than waiting for its expiry.
+
+
+When a configured mute role becomes privileged after setup, do not wait for
+its expiry: use the authorized manual mute-role remove command or its slash
+command equivalent to remove it. New role-mute assignments remain blocked
+until the role's permissions are corrected and revalidated.

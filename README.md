@@ -609,3 +609,11 @@ PostgreSQL temporary-role assignments plus the lifecycle worker state. A
 warning is raised when an overdue record remains for at least 120 seconds, or
 when a previously configured expiry worker is stopped. This makes delayed
 mute/temporary-role cleanup visible without adding another worker or migration.
+
+
+### Phase 15 — Production readiness (Part 222): manual unmute safety recovery
+
+If a configured mute role is later changed to grant privileged permissions,
+Calypsa blocks new assignments but still permits authorized moderators to
+remove that role. This avoids trapping a member in an unsafe role until its
+scheduled expiry.

@@ -93,3 +93,43 @@ def test_mute_role_permission_guard_blocks_new_assignments_but_is_not_part_of_un
         _validate_mute_role_permissions(role)
     # The shared actor/target/hierarchy validator intentionally does not call
     # this guard: removing a now-unsafe role must remain possible.
+
+
+@pytest.mark.asyncio
+async def test_privileged_role_is_blocked_for_new_mute_but_can_be_manually_removed():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=1010, owner_id=1011, me=None)
+        actor = FakeMember(guild, 1011, 110)
+        target = FakeMember(guild, 1012, 10)
+        role = FakeRole(guild, 1013, 50, discord.Permissions(administrator=True))
+        target.roles = [role]
+
+        async def remove_roles(selected_role, *, reason):
+            target.roles.remove(selected_role)
+
+        target.remove_roles = remove_roles
+        async with sessions() as session:
+            service = ModerationService(session)
+
+            async def validated_role(*args, **kwargs):
+                return role
+
+            async def next_case_number(guild_id):
+                return 1
+
+            service._validate_mute_role_action = validated_role
+            service._next_case_number = next_case_number
+            with pytest.raises(ModerationError, match="must not grant administrative or moderation permissions"):
+                await service.apply_role_mute(guild, actor, target, timedelta(minutes=5), "unsafe role")
+            case = await service.remove_role_mute(guild, actor, target, "Remove unsafe role")
+            assert case.action == "unmute"
+            assert case.status == "completed"
+            assert role not in target.roles
+    finally:
+        await engine.dispose()
