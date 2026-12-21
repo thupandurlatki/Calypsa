@@ -2905,6 +2905,18 @@ async def test_dashboard_rejects_duplicate_authentication_cookies():
         ordinary_cookie = await client.get(
             "/api/v1/test/cookie-guard", headers={"Cookie": "calypsa_session=single; theme=dark"},
         )
+        oversized_session = await client.get(
+            "/api/v1/test/cookie-guard", headers={"Cookie": "calypsa_session=" + "a" * 129},
+        )
+        oversized_oauth_state = await client.get(
+            "/auth/discord/callback", headers={"Cookie": "calypsa_oauth_state=" + "a" * 129},
+        )
+        oversized_pkce_verifier = await client.get(
+            "/auth/discord/callback", headers={"Cookie": "calypsa_oauth_verifier=" + "a" * 1025},
+        )
+        maximum_session_cookie = await client.get(
+            "/api/v1/test/cookie-guard", headers={"Cookie": "calypsa_session=" + "a" * 128},
+        )
 
     for response in (duplicate_session, duplicate_split_headers, duplicate_oauth_state):
         assert response.status_code == 400
@@ -2912,6 +2924,12 @@ async def test_dashboard_rejects_duplicate_authentication_cookies():
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["x-content-type-options"] == "nosniff"
     assert ordinary_cookie.status_code == 204
+    for response in (oversized_session, oversized_oauth_state, oversized_pkce_verifier):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid authentication cookie."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert maximum_session_cookie.status_code == 204
 
 
 @pytest.mark.asyncio

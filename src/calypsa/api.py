@@ -48,6 +48,11 @@ STATE_VERIFIER_COOKIE = "calypsa_oauth_verifier"
 SESSION_COOKIE = "calypsa_session"
 SESSION_MAX_AGE = 30 * 24 * 60 * 60
 STATE_MAX_AGE = 600
+AUTH_COOKIE_VALUE_LIMITS = {
+    SESSION_COOKIE: 128,
+    STATE_COOKIE: 128,
+    STATE_VERIFIER_COOKIE: 1024,
+}
 SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_POSTGRES_INTEGER = 2_147_483_647
 DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
@@ -267,15 +272,23 @@ def create_app(
             # Authentication cookies are bearer credentials. Duplicate cookie
             # names are ambiguous because clients and intermediaries may choose
             # different values from the same request.
-            sensitive_cookies = {"calypsa_session", "calypsa_oauth_state", "calypsa_oauth_verifier"}
             cookie_counts: dict[str, int] = {}
+            oversized_auth_cookie = False
             for cookie_header in request.headers.getlist("cookie"):
                 for item in cookie_header.split(";"):
-                    name, separator, _value = item.strip().partition("=")
-                    if separator and name in sensitive_cookies:
+                    name, separator, value = item.strip().partition("=")
+                    if separator and name in AUTH_COOKIE_VALUE_LIMITS:
                         cookie_counts[name] = cookie_counts.get(name, 0) + 1
-            if any(count > 1 for count in cookie_counts.values()):
-                response = JSONResponse(status_code=400, content={"detail": "Ambiguous authentication cookie."})
+                        oversized_auth_cookie = oversized_auth_cookie or (
+                            len(value) > AUTH_COOKIE_VALUE_LIMITS[name]
+                        )
+            ambiguous_auth_cookie = any(count > 1 for count in cookie_counts.values())
+            if ambiguous_auth_cookie or oversized_auth_cookie:
+                detail = (
+                    "Ambiguous authentication cookie."
+                    if ambiguous_auth_cookie else "Invalid authentication cookie."
+                )
+                response = JSONResponse(status_code=400, content={"detail": detail})
                 response.headers["Cache-Control"] = "no-store"
                 response.headers["Pragma"] = "no-cache"
                 response.headers["X-Content-Type-Options"] = "nosniff"

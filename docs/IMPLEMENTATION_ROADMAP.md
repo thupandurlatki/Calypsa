@@ -3252,3 +3252,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Return a generic HTTP 400 with private no-store/security headers; do not choose first/last credentials.
 - [x] Add regression coverage for duplicate session, OAuth state, split Cookie fields and an ordinary single session cookie.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1574 passed all 7 jobs after correcting the tampered-PKCE test fixture to replace (not duplicate) its cookie. Railway deployment adfdfd56-38e2-49c9-8bec-94eea8797c71 succeeded; the Discord worker and Postgres are online. The current Railway environment does not run the dashboard API HTTP process (the API verifier received connection refused on the worker's port), so live HTTP verification of this API-only guard remains outstanding until a dashboard API service is deployed.
+
+
+## Phase 15 — Production Readiness (Part 348): Bound authentication cookie value sizes
+
+- [x] Enforce explicit maximum value lengths for session, OAuth state and signed PKCE verifier cookies before route handling.
+- [x] Reject over-limit credentials with a generic HTTP 400 and the private no-store/security-header policy.
+- [x] Preserve duplicate-cookie rejection for same-field and split-header duplicates.
+- [x] Add boundary tests for each maximum and oversized credentials.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
