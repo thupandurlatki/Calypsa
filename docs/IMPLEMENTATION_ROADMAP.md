@@ -3046,4 +3046,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Align session identity storage with PostgreSQL signed BIGINT range.
 - [x] Add parameterized regression coverage.
 
-- [x] Final verification: GitHub Actions run #1524 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); the existing Railway Calypsa service deployment succeeded on documentation commit 4ffe120265e0a5fd3d99acb338960f62403550b0.
+- [x] Final verification: GitHub Actions run #1525 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 9ea81c40971a38ea0b0b65be0270e01aed6213dd. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP is kept false there.
