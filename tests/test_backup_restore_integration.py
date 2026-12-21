@@ -486,6 +486,11 @@ async def test_postgres_dashboard_refresh_token_rotation_serializes_concurrent_w
         assert first_result is not None and second_result is not None
         assert first_result.access_token == second_result.access_token == "rotated-access"
         assert first_result.refresh_token == second_result.refresh_token == "rotated-refresh"
+        revocations = await asyncio.gather(
+            store.revoke(session_id),
+            store.revoke(session_id),
+        )
+        assert sorted(revocations) == [False, True]
     finally:
         await store.revoke(session_id)
         await engine.dispose()

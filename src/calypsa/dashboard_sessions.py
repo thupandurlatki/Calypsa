@@ -239,7 +239,7 @@ class DashboardSessionStore:
             row = await session.scalar(select(DashboardSession).where(
                 DashboardSession.session_id_hash == self._session_hash(session_id),
                 DashboardSession.revoked_at.is_(None),
-            ))
+            ).with_for_update())
             if row is None:
                 return False
             row.revoked_at = current
