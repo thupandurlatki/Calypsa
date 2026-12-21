@@ -2949,3 +2949,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve exact-prefix, lookalike-prefix, successful API/OAuth, health and other error-path contracts.
 - [x] Update README and Operations Runbook with nested private-route 404 behavior.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 312): Verify complete headers on permission-denied exports
+
+- [x] Preserve the audit CSV export's HTTP 403 permission-denied response.
+- [x] Assert all five private cache/security headers on the denied export response.
+- [x] Preserve success, validation-error, unauthenticated, exact-prefix and nested-404 header coverage.
+- [x] Update README and Operations Runbook with the complete 403 header contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

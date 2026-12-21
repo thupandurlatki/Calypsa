@@ -954,3 +954,6 @@ The private middleware path-boundary regression also excludes sibling prefixes `
 
 
 Nested unknown API and OAuth routes are regression-tested as 404 responses that still carry the complete five-header private-response policy.
+
+
+Authorization-denied audit CSV exports are checked for the complete five-header private-response policy, matching successful, validation-error and unauthenticated API responses.

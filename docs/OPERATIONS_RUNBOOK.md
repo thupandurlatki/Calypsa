@@ -658,3 +658,8 @@ In addition to `/api/v10` and `/author`, regression coverage checks `/api/v1x` a
 ### Nested private-route 404 header behavior
 
 Unknown descendants under `/api/v1/` and `/auth/` must return 404 while retaining all five private-response headers. This ensures the policy is applied to route errors as well as successful endpoints and exact-prefix errors.
+
+
+### Complete security headers on permission-denied exports
+
+A guild-scoped audit CSV export denied with HTTP 403 must retain all five private-response headers: no-store, no-cache, nosniff, no-referrer, and frame denial. This prevents authorization failures from weakening the API response policy.

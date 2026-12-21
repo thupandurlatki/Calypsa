@@ -1113,6 +1113,10 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             assert sensitive_value not in exported.text
         assert denied_export.status_code == 403
         assert denied_export.headers["cache-control"] == "no-store"
+        assert denied_export.headers["pragma"] == "no-cache"
+        assert denied_export.headers["x-content-type-options"] == "nosniff"
+        assert denied_export.headers["referrer-policy"] == "no-referrer"
+        assert denied_export.headers["x-frame-options"] == "DENY"
         event = events.json()["events"][0]
         assert event["event_type"] == "member_banned"
         assert event["details"] == {
