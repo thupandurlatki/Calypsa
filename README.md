@@ -966,7 +966,7 @@ Dashboard private-route unexpected internal errors are converted to a generic HT
 
 
 
-Dashboard rate limiting derives its client key from the ASGI peer address and ignores untrusted client-supplied `X-Real-IP` headers. Deployments behind a proxy must configure Uvicorn's trusted proxy-header handling so `request.client.host` reflects the verified client address.
+Dashboard rate limiting derives its client key from the ASGI peer address and ignores untrusted client-supplied `X-Real-IP` headers. Uvicorn proxy-header handling is enabled by the API launcher, but trusts loopback only by default. For deployments behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the exact trusted proxy IP addresses or CIDR ranges (comma-separated) so `request.client.host` reflects the verified client address. Do not use `*` unless the API can only be reached through a trusted proxy and direct clients cannot reach the application port; wildcard trust allows clients to forge forwarded IP headers.
 
 
 
