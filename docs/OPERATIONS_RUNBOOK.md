@@ -495,3 +495,8 @@ Migration 0058 adds `(guild_id, actor_id, id)` and `(guild_id, target_id, id)` i
 ### Independent actor and target audit filter verification
 
 The dashboard API regression suite verifies actor-only and target-only queries independently, including the next `before_id` page for each. This protects the separate `(guild_id, actor_id, id)` and `(guild_id, target_id, id)` query paths rather than only testing when both filters are supplied together.
+
+
+### Audit actor and target snowflake validation
+
+The dashboard audit JSON listing and CSV export share one filter-validation path. Actor and target IDs must be decimal Discord snowflakes within the signed 64-bit range; zero, non-numeric input, values above `9223372036854775807`, and strings longer than 19 digits are rejected with HTTP 422. Regression coverage exercises invalid actor and target values through both endpoints so export cannot silently diverge from the interactive listing. No schema or migration change is required.
