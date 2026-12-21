@@ -1746,7 +1746,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             export_target_only = await client.get("/api/v1/guilds/777/audit/export?target_id=456")
             export_actor_target = await client.get(
                 "/api/v1/guilds/777/audit/export?actor_id=123&target_id=456",
-            )            export_date_boundary = await client.get(
+            )
+            export_date_boundary = await client.get(
                 "/api/v1/guilds/777/audit/export?event_type=role_updated&from=2026-12-20T10:00:00Z&to=2026-12-20T10:00:00Z",
             )
             databases[0].audit_events = [
@@ -1812,7 +1813,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert "999" in export_target_only.text
         assert "role_updated" not in export_actor_target.text
         assert "999" not in export_actor_target.text
-        assert "789" not in export_actor_target.text        assert export_date_boundary.status_code == 200
+        assert "789" not in export_actor_target.text
+        assert export_date_boundary.status_code == 200
         date_export_rows = export_date_boundary.text.splitlines()
         assert any(row.startswith("29,") for row in date_export_rows)
         assert not any(row.startswith("26,") for row in date_export_rows)
