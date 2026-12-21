@@ -2642,4 +2642,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add `(guild_id, target_id, id)` for target-filtered listing when the actor filter is absent.
 - [x] Preserve the existing guild, date, event-type and unfiltered cursor indexes.
 - [x] Add reversible migration 0058 and exact model metadata regression coverage for both composites.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1282 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `5b65766`.
+
+
+## Phase 15 — Production Readiness (Part 279): Verify independent actor and target audit filters
+
+- [x] Add independent actor-only and target-only dashboard audit filter requests to API regression coverage.
+- [x] Verify first-page and `before_id` continuation results for each filter independently.
+- [x] Preserve combined-filter behavior, guild scoping, permission checks and existing response contracts.
+- [x] Update README and Operations Runbook with the independent-filter coverage.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

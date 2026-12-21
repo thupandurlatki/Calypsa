@@ -855,3 +855,6 @@ Dashboard audit listing regression coverage now exercises keyset pagination whil
 
 
 Dashboard audit actor and target filters each have a guild-scoped composite index ending in `id`, allowing equality filtering and descending-ID keyset pagination without relying on a broad guild scan.
+
+
+Dashboard audit actor-only and target-only filters are separately regression-tested across `before_id` pages, ensuring either filter independently preserves guild scope and descending-ID pagination.

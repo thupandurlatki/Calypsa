@@ -489,3 +489,9 @@ The dashboard API tests cover a two-page audit listing with event type, actor, t
 ### Actor- and target-filtered audit listing indexes
 
 Migration 0058 adds `(guild_id, actor_id, id)` and `(guild_id, target_id, id)` indexes. The dashboard audit endpoint accepts actor and target filters independently and orders/paginates by descending ID; separate composites support either selective filter while retaining guild scoping and cursor order. Existing guild/time, guild/event-type and unfiltered cursor indexes remain unchanged.
+
+
+
+### Independent actor and target audit filter verification
+
+The dashboard API regression suite verifies actor-only and target-only queries independently, including the next `before_id` page for each. This protects the separate `(guild_id, actor_id, id)` and `(guild_id, target_id, id)` query paths rather than only testing when both filters are supplied together.
