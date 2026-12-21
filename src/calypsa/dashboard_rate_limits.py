@@ -33,9 +33,11 @@ class DashboardRateLimiter:
             or not isinstance(window_seconds, int) or window_seconds < 1
         ):
             raise ValueError("Rate-limit key, limit and window must be valid positive values.")
-        now = self.clock()
-        cutoff = now - window_seconds
         async with self._lock:
+            # Timestamp inside the critical section so deque order always
+            # matches lock acquisition order under concurrent requests.
+            now = self.clock()
+            cutoff = now - window_seconds
             bucket = self._buckets.get(key)
             if bucket is None:
                 if len(self._buckets) >= self.max_keys:
