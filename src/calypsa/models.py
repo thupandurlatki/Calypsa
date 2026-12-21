@@ -154,7 +154,7 @@ class AuditLogEntry(Base):
     target_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     moderation_case_id: Mapped[int | None] = mapped_column(
-        ForeignKey("moderation_cases.id", ondelete="SET NULL"), nullable=True, index=True
+        ForeignKey("moderation_cases.id", ondelete="SET NULL"), nullable=True
     )
     resource_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     resource_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

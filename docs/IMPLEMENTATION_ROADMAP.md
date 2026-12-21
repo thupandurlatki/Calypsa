@@ -2576,4 +2576,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert descending ID tie-breaking and requested result limits for both query paths.
 - [x] Preserve guild scoping and existing validation behavior; no command, permission or schema contract changes.
 - [x] Update README and Operations Runbook with the ordering verification contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1272 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `e1eab74`.
+
+
+## Phase 15 — Production Readiness (Part 272): Remove redundant case audit index
+
+- [x] Remove the standalone moderation-case foreign-key index now covered by the `(moderation_case_id, created_at, id)` composite index.
+- [x] Preserve case-ID lookup, moderation-case join and deterministic history ordering through the composite index's leading column.
+- [x] Add reversible migration 0053 to drop/recreate only the redundant index.
+- [x] Add model metadata regression coverage that verifies the composite index and absence of the redundant single-column index.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

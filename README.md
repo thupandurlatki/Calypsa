@@ -834,3 +834,6 @@ Moderation-case audit history filters audit entries by their case foreign key an
 
 
 Audit history regression coverage verifies that case- and resource-scoped listings remain newest-first with a deterministic ID tie-breaker when timestamps are identical, and that caller-supplied bounds are honored.
+
+
+The case-history composite index begins with `moderation_case_id`, so it also serves foreign-key lookups by case ID. The redundant single-column index is removed to reduce write and storage overhead without losing the lookup path.

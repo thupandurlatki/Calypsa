@@ -2643,3 +2643,17 @@ async def test_case_and_resource_audit_history_use_stable_id_tiebreaker_and_limi
             ]
     finally:
         await engine.dispose()
+
+
+
+def test_audit_case_history_composite_index_replaces_redundant_single_column_index():
+    from calypsa.models import AuditLogEntry
+
+    indexes = {
+        item.name: list(item.columns.keys())
+        for item in AuditLogEntry.__table__.indexes
+    }
+    assert indexes["ix_audit_log_entries_case_created"] == [
+        "moderation_case_id", "created_at", "id"
+    ]
+    assert "ix_audit_log_entries_moderation_case_id" not in indexes

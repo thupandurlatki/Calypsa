@@ -438,3 +438,9 @@ Migration 0052 adds `ix_audit_log_entries_case_created` on `(moderation_case_id,
 ### Audit history ordering verification
 
 The audit-history test suite includes same-timestamp case and resource records and verifies descending ID tie-breaking plus bounded result limits. This guards the ordering contract that the `ix_audit_log_entries_case_created` and `ix_audit_log_entries_guild_resource_created` indexes are designed to support.
+
+
+
+### Remove redundant moderation-case audit index
+
+Migration 0053 removes the standalone `ix_audit_log_entries_moderation_case_id` index. The `(moderation_case_id, created_at, id)` composite index added in migration 0052 has the same leading key and continues to support case-ID lookups, the moderation-case audit join, and ordered history retrieval. Downgrade recreates the standalone index before the composite index is removed by the preceding migration.
