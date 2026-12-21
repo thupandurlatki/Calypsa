@@ -72,3 +72,29 @@ async def test_dashboard_rate_limiter_rejects_boolean_and_non_integer_limits():
     for limit, window_seconds in ((True, 10), (1, False), (1.5, 10), (1, 2.5)):
         with pytest.raises(ValueError):
             await limiter.consume("oauth:192.0.2.21", limit=limit, window_seconds=window_seconds)
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limiter_timestamps_requests_after_lock_acquisition():
+    class ControlledClock:
+        def __init__(self) -> None:
+            self.value = 0.0
+
+        def __call__(self) -> float:
+            return self.value
+
+    clock = ControlledClock()
+    limiter = DashboardRateLimiter(clock=clock)
+    await limiter._lock.acquire()
+    pending = asyncio.create_task(
+        limiter.consume("oauth:192.0.2.22", limit=2, window_seconds=10),
+    )
+    await asyncio.sleep(0)
+    clock.value = 100.0
+    limiter._lock.release()
+
+    allowed, retry_after = await pending
+    assert allowed is True
+    assert retry_after == 0
+    assert list(limiter._buckets["oauth:192.0.2.22"]) == [100.0]
