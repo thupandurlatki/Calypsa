@@ -348,3 +348,9 @@ Migration 0037 extends `ix_audit_outbox_status_available` to `(status, available
 ### Audit outbox stale-lease recovery index
 
 Migration 0038 adds `ix_audit_outbox_status_claimed` on `(status, claimed_at)` for the worker's expired-processing-lease scan. The ready-row claim query continues to use the separate `(status, available_at, id)` index. The migration changes indexes only and preserves outbox and attempt records.
+
+
+
+### Deterministic audit lease recovery batches
+
+Expired audit outbox leases are recovered in stable `(claimed_at, id)` order, 100 rows per claim cycle. This prevents large stale backlogs from relying on an unspecified database row order. The matching index is `(status, claimed_at, id)`; ready-row delivery still uses `(status, available_at, id)`.

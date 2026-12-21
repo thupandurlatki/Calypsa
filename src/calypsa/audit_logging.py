@@ -261,6 +261,9 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                     select(AuditNotificationOutbox).where(
                         AuditNotificationOutbox.status == "processing",
                         AuditNotificationOutbox.claimed_at < now - timedelta(seconds=self.lease_seconds),
+                    ).order_by(
+                        AuditNotificationOutbox.claimed_at,
+                        AuditNotificationOutbox.id,
                     ).with_for_update(skip_locked=True).limit(100)
                 )
                 for item in stale:

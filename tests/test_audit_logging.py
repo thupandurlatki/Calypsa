@@ -2458,4 +2458,4 @@ def test_audit_outbox_stale_lease_index_covers_recovery_filter():
         item for item in AuditNotificationOutbox.__table__.indexes
         if item.name == "ix_audit_outbox_status_claimed"
     )
-    assert list(index.columns.keys()) == ["status", "claimed_at"]
+    assert list(index.columns.keys()) == ["status", "claimed_at", "id"]
