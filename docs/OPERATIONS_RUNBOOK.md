@@ -159,3 +159,9 @@ worker or a backlog whose oldest record is at least two minutes overdue raises
 a health warning. Check the worker logs, Discord Manage Roles permission and
 role hierarchy before intervening manually; the durable records remain the
 source of truth for retry.
+
+
+If the configured role's permissions are later changed to include privileged
+capabilities, Calypsa blocks new mute assignments. Manual unmute remains
+available (subject to role hierarchy and Manage Roles) so an unsafe role can
+still be removed immediately rather than waiting for its expiry.

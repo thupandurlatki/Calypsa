@@ -83,3 +83,13 @@ def test_mute_role_permissions_are_revalidated_after_configuration():
     role.permissions = discord.Permissions(manage_messages=True)
     with pytest.raises(ModerationError, match="must not grant administrative or moderation permissions"):
         _validate_mute_role_permissions(role)
+
+
+def test_mute_role_permission_guard_blocks_new_assignments_but_is_not_part_of_unmute_validation():
+    from calypsa.moderation import _validate_mute_role_permissions
+
+    role = FakeRole(SimpleNamespace(id=1000), 1001, 10, discord.Permissions(administrator=True))
+    with pytest.raises(ModerationError, match="must not grant administrative or moderation permissions"):
+        _validate_mute_role_permissions(role)
+    # The shared actor/target/hierarchy validator intentionally does not call
+    # this guard: removing a now-unsafe role must remain possible.

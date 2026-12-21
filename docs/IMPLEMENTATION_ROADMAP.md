@@ -2095,7 +2095,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add bounded 1-minute to 30-day role mutes and manual unmute with durable moderation cases and audit events.
 - [x] Reuse the existing PostgreSQL temporary-role expiry records and worker so expirations survive bot restarts without another worker.
 - [x] Add prefix and slash command parity, RBAC catalog/default role, dynamic help category, dashboard visibility and migration 0032.
-- [x] Revalidate role hierarchy and reject administrative/moderation permissions both at setup and every subsequent mute/unmute action.
+- [x] Revalidate role hierarchy for every mute/unmute; reject administrative/moderation permissions at setup and before each new mute while preserving manual unmute as a recovery path.
 - [x] Add regression tests for duration bounds, configuration audit, privileged-role rejection and post-configuration permission changes.
 - [x] Verify migration 0032, Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1194 passed); verify the existing Railway worker deployment SUCCESS.
 

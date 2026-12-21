@@ -296,8 +296,6 @@ class ModerationService:
             raise ModerationError("The configured mute role no longer exists or cannot be assigned.")
         if role >= bot_member.top_role or (actor.id != guild.owner_id and role >= actor.top_role):
             raise ModerationError("The configured mute role must remain below your and Calypsa's highest roles.")
-        # Role permissions can be edited after setup; revalidate on every use.
-        _validate_mute_role_permissions(role)
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         if not (await self.rbac.check(subject, "moderation.mute_role.manage")).allowed:
             raise ModerationError("Missing Calypsa permission: moderation.mute_role.manage.")
@@ -315,6 +313,9 @@ class ModerationService:
         if not clean_reason or len(clean_reason) > 1000:
             raise ModerationError("Reason must contain 1–1,000 characters.")
         role = await self._validate_mute_role_action(guild, actor, target)
+        # A role may become privileged after setup; block new assignments.
+        # Manual unmute deliberately remains allowed so an unsafe role can be removed.
+        _validate_mute_role_permissions(role)
         existing = await self.session.scalar(select(TemporaryDiscordRole).where(
             TemporaryDiscordRole.guild_id == guild.id, TemporaryDiscordRole.user_id == target.id,
             TemporaryDiscordRole.role_id == role.id,
