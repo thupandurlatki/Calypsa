@@ -462,6 +462,11 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
 
             logout = await client.post("/auth/logout")
             assert logout.status_code == 204
+            assert logout.headers["cache-control"] == "no-store"
+            assert logout.headers["pragma"] == "no-cache"
+            assert logout.headers["x-content-type-options"] == "nosniff"
+            assert logout.headers["referrer-policy"] == "no-referrer"
+            assert logout.headers["x-frame-options"] == "DENY"
             assert (await client.get("/api/v1/me")).status_code == 401
     assert [request.url.path for request in requests] == [
         "/api/oauth2/token", "/api/users/@me",

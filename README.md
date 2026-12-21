@@ -927,3 +927,6 @@ The dashboard API security-header policy is regression-tested on success, forbid
 
 
 The no-store and defensive security-header policy also covers OAuth login, callback and logout routes, protecting temporary authorization state and session-cookie transitions from caching.
+
+
+OAuth logout responses are also checked for the no-store and defensive security headers, alongside login and callback redirects.

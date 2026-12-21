@@ -2867,4 +2867,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify OAuth callback redirects carry the same headers.
 - [x] Preserve OAuth state, callback, cookie and redirect behavior.
 - [x] Update README and Operations Runbook with OAuth cache/security behavior.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1449 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `cf9ce96`.
+
+
+## Phase 15 — Production Readiness (Part 303): Verify OAuth logout response headers
+
+- [x] Assert the HTTP 204 logout response carries `Cache-Control: no-store` and `Pragma: no-cache`.
+- [x] Assert nosniff, no-referrer and frame-denial headers on logout.
+- [x] Preserve session revocation and cookie-deletion behavior.
+- [x] Update README and Operations Runbook with logout response coverage.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
