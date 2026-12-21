@@ -618,3 +618,8 @@ The same `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options`
 ### OAuth logout response header verification
 
 The OAuth security-header regression also covers the logout endpoint's HTTP 204 response, including no-store, no-cache, nosniff, no-referrer and frame-denial headers. This ensures cookie/session teardown responses receive the same protection as login and callback redirects.
+
+
+### OAuth error-response header verification
+
+OAuth state-mismatch redirects and authentication-not-configured HTTP 503 responses must carry the same no-store and defensive security headers as successful login/callback/logout responses. This keeps error and misconfiguration paths from exposing state-bearing redirects or weakening the response policy.
