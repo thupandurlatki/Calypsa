@@ -868,4 +868,4 @@ async def test_ticket_channel_delete_failure_is_audited_and_reported(monkeypatch
     channel.delete.assert_awaited_once_with(delay=10)
     event_types = [call.args[1] for call in audit.await_args_list]
     assert event_types == ["ticket_closed", "ticket_channel_delete_failed"]
-    assert any("remove this channel manually" in call.args[0] for call in ctx.reply.await_args_list)
+    assert any("remove it manually" in call.args[0] for call in ctx.reply.await_args_list)
