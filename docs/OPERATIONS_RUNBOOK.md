@@ -171,3 +171,11 @@ When a configured mute role becomes privileged after setup, do not wait for
 its expiry: use the authorized manual mute-role remove command or its slash
 command equivalent to remove it. New role-mute assignments remain blocked
 until the role's permissions are corrected and revalidated.
+
+
+### Concurrent timed mute operations
+
+Timed mute apply and manual unmute serialize per guild using the existing
+moderation case-counter row lock before inspecting the temporary-role record.
+If an operation is rejected after acquiring the lock, allow its database
+session to roll back normally; do not manually edit case-counter rows.

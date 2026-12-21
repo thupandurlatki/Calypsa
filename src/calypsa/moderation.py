@@ -316,6 +316,9 @@ class ModerationService:
         # A role may become privileged after setup; block new assignments.
         # Manual unmute deliberately remains allowed so an unsafe role can be removed.
         _validate_mute_role_permissions(role)
+        # Serialize per-guild timed mute changes before inspecting the unique assignment.
+        # The row lock is held through commit, preventing concurrent first-time inserts.
+        case_number = await self._next_case_number(guild.id)
         existing = await self.session.scalar(select(TemporaryDiscordRole).where(
             TemporaryDiscordRole.guild_id == guild.id, TemporaryDiscordRole.user_id == target.id,
             TemporaryDiscordRole.role_id == role.id,
@@ -324,7 +327,6 @@ class ModerationService:
             raise ModerationError("The member already has this role without a Calypsa expiry record; review or remove the manual role first.")
         now = datetime.now(UTC)
         expires_at = now + duration
-        case_number = await self._next_case_number(guild.id)
         case = ModerationCase(
             guild_id=guild.id, case_number=case_number, target_user_id=target.id,
             moderator_user_id=actor.id, action="mute", reason=clean_reason, status="pending",
@@ -364,13 +366,14 @@ class ModerationService:
         if not clean_reason or len(clean_reason) > 1000:
             raise ModerationError("Reason must contain 1–1,000 characters.")
         role = await self._validate_mute_role_action(guild, actor, target)
+        # Use the same guild-scoped lock so concurrent apply/remove operations serialize.
+        case_number = await self._next_case_number(guild.id)
         existing = await self.session.scalar(select(TemporaryDiscordRole).where(
             TemporaryDiscordRole.guild_id == guild.id, TemporaryDiscordRole.user_id == target.id,
             TemporaryDiscordRole.role_id == role.id,
         ))
         if role not in target.roles and existing is None:
             raise ModerationError("This member does not have the configured mute role.")
-        case_number = await self._next_case_number(guild.id)
         case = ModerationCase(
             guild_id=guild.id, case_number=case_number, target_user_id=target.id,
             moderator_user_id=actor.id, action="unmute", reason=clean_reason, status="pending",

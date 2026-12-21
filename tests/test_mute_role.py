@@ -133,3 +133,83 @@ async def test_privileged_role_is_blocked_for_new_mute_but_can_be_manually_remov
             assert role not in target.roles
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_timed_mute_acquires_guild_lock_before_reading_assignment():
+    events = []
+
+    class Session:
+        async def scalar(self, statement):
+            events.append("assignment-read")
+            return None
+
+        def add(self, item):
+            pass
+
+        async def commit(self):
+            pass
+
+    guild = SimpleNamespace(id=1020, owner_id=1021)
+    actor = FakeMember(guild, 1021, 110)
+    target = FakeMember(guild, 1022, 10)
+    target.roles = []
+    role = FakeRole(guild, 1023, 50)
+
+    async def add_roles(selected_role, *, reason):
+        target.roles.append(selected_role)
+
+    target.add_roles = add_roles
+    service = ModerationService(Session())
+
+    async def validate(guild_arg, actor_arg, target_arg):
+        return role
+
+    async def allocate_case(guild_id):
+        events.append("guild-lock")
+        return 1
+
+    service._validate_mute_role_action = validate
+    service._next_case_number = allocate_case
+    await service.apply_role_mute(guild, actor, target, timedelta(minutes=5), "concurrent apply")
+    assert events[:2] == ["guild-lock", "assignment-read"]
+
+
+@pytest.mark.asyncio
+async def test_manual_unmute_acquires_guild_lock_before_reading_assignment():
+    events = []
+
+    class Session:
+        async def scalar(self, statement):
+            events.append("assignment-read")
+            return None
+
+        def add(self, item):
+            pass
+
+        async def commit(self):
+            pass
+
+    guild = SimpleNamespace(id=1030, owner_id=1031)
+    actor = FakeMember(guild, 1031, 110)
+    target = FakeMember(guild, 1032, 10)
+    role = FakeRole(guild, 1033, 50)
+    target.roles = [role]
+
+    async def remove_roles(selected_role, *, reason):
+        target.roles.remove(selected_role)
+
+    target.remove_roles = remove_roles
+    service = ModerationService(Session())
+
+    async def validate(guild_arg, actor_arg, target_arg):
+        return role
+
+    async def allocate_case(guild_id):
+        events.append("guild-lock")
+        return 1
+
+    service._validate_mute_role_action = validate
+    service._next_case_number = allocate_case
+    await service.remove_role_mute(guild, actor, target, "concurrent remove")
+    assert events[:2] == ["guild-lock", "assignment-read"]

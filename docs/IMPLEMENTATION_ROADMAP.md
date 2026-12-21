@@ -2115,7 +2115,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Report whether the existing temporary-role expiry task is running or stopped.
 - [x] Raise a conservative warning for a stopped worker or a backlog at least 120 seconds overdue.
 - [x] Add database snapshot, summary and warning-threshold regression tests; preserve best-effort health behavior.
-- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1198 passed); verify the existing Railway worker deployment SUCCESS.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1201 passed); verify the existing Railway worker deployment SUCCESS.
 
 
 ## Phase 15 — Production readiness (Part 222): Preserve manual unmute as a safety recovery path
@@ -2124,3 +2124,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep manual unmute available when a configured role becomes unsafe, while retaining actor authorization, hierarchy and Manage Roles checks.
 - [x] Add a service-level regression test proving unsafe roles cannot be newly assigned but can still be removed immediately.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1198 passed); verify the existing Railway worker deployment SUCCESS.
+
+
+## Phase 15 — Production readiness (Part 223): Serialize timed mute assignment changes
+
+- [x] Acquire the existing per-guild moderation case-counter row lock before reading a timed-role assignment during apply.
+- [x] Apply the same serialization before assignment inspection during manual unmute.
+- [x] Hold the lock through the existing transaction commit so concurrent timed mute operations cannot both observe an absent assignment.
+- [x] Add regression tests asserting lock-before-read ordering for apply and unmute.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment.

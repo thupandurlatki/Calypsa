@@ -617,3 +617,12 @@ If a configured mute role is later changed to grant privileged permissions,
 Calypsa blocks new assignments but still permits authorized moderators to
 remove that role. This avoids trapping a member in an unsafe role until its
 scheduled expiry.
+
+
+### Phase 15 — Production readiness (Part 223): serialize timed mute assignment changes
+
+Timed mute apply and manual unmute now acquire the existing per-guild
+moderation case-counter row lock before reading the temporary-role assignment.
+This serializes concurrent changes for the same guild through the transaction,
+preventing two simultaneous first-time mutes from both observing a missing
+expiry row and racing on its unique constraint.
