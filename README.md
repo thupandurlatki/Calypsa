@@ -945,3 +945,6 @@ Private-response middleware regression coverage also checks that lookalike paths
 
 
 Health-route isolation tests assert that neither `/health/live` nor `/health/ready` receives any of the five private API/OAuth cache and defensive security headers.
+
+
+Exact-prefix 404 regression coverage (`/api/v1` and `/auth`) asserts the complete five-header private-response policy, not only `Cache-Control`.

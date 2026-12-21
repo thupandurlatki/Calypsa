@@ -2922,3 +2922,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the middleware's exact API/OAuth path boundaries and the lookalike-path exclusion regression.
 - [x] Update README and Operations Runbook with the complete health-route header exclusion contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 309): Verify complete headers on exact private prefixes
+
+- [x] Exercise exact `/api/v1` and `/auth` prefix requests and preserve their 404 response contracts.
+- [x] Assert all five private cache/security headers are present on both exact-prefix responses.
+- [x] Preserve descendant, unrelated-lookalike, OAuth, health-route and error-path header behavior.
+- [x] Update README and Operations Runbook with the exact-prefix complete-header contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

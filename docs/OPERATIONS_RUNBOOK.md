@@ -643,3 +643,8 @@ The middleware regression exercises `/api/v10` and `/author` as unrelated 404 pa
 ### Complete public health-route header exclusion
 
 The liveness and readiness regression asserts the absence of all five private-response headers (`Cache-Control`, `Pragma`, `X-Content-Type-Options`, `Referrer-Policy`, and `X-Frame-Options`) on both public health endpoints, while retaining their existing status and JSON bodies.
+
+
+### Exact-prefix complete security-header contract
+
+Requests to the exact `/api/v1` and `/auth` prefixes return their existing 404 responses with all five private-response headers: no-store, no-cache, nosniff, no-referrer, and frame denial. This complements descendant-route and lookalike-path tests.
