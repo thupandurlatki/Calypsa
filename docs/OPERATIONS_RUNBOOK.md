@@ -513,3 +513,8 @@ The BIGINT cursor ceiling applies specifically to the dashboard audit-history en
 ### Moderation-case keyset cursor bounds
 
 The moderation-case history endpoint applies the same PostgreSQL BIGINT cursor ceiling as audit history: `before_id` must be between 1 and `9223372036854775807`. This prevents oversized cursor values from reaching PostgreSQL while preserving valid maximum-range IDs. Regression coverage verifies the maximum value is accepted and the next integer is rejected with HTTP 422.
+
+
+### Combined actor-and-target audit filter index
+
+Migration 0059 adds `ix_audit_log_entries_guild_actor_target_id` on `(guild_id, actor_id, target_id, id)`. It supports the dashboard audit request when actor and target are both supplied: guild, actor and target are equality predicates, followed by the descending-ID keyset cursor. The independent actor-only and target-only composites remain unchanged because their shorter prefixes preserve efficient single-filter ordering. Downgrade drops only the new index; no audit rows or API response fields change.
