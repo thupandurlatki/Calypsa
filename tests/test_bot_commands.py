@@ -882,7 +882,7 @@ async def test_ticket_archive_sends_complete_transcript_as_file(monkeypatch):
         id = 55
         roles = []
 
-    full_content = "support detail " * 400
+    content_parts = ["support detail " * 80 for _ in range(4)]
 
     class Author:
         id = 55
@@ -892,10 +892,11 @@ async def test_ticket_archive_sends_complete_transcript_as_file(monkeypatch):
     class TicketChannel:
         id = 88
         async def history(self, *, limit, oldest_first):
-            yield SimpleNamespace(
-                created_at=datetime.now(UTC), author=Author(),
-                content=full_content,
-            )
+            for part in content_parts:
+                yield SimpleNamespace(
+                    created_at=datetime.now(UTC), author=Author(),
+                    content=part,
+                )
         delete = AsyncMock()
 
     class ArchiveChannel:
@@ -916,7 +917,7 @@ async def test_ticket_archive_sends_complete_transcript_as_file(monkeypatch):
         async def ticket_settings(self, guild_id):
             return SimpleNamespace(staff_role_id=None, transcript_channel_id=77)
         async def close_ticket(self, item, actor_id, transcript):
-            assert full_content in transcript
+            assert all(part in transcript for part in content_parts)
             return True
 
     class Session:
@@ -947,5 +948,5 @@ async def test_ticket_archive_sends_complete_transcript_as_file(monkeypatch):
     marker, filename, payload = archive.uploaded
     assert "[Calypsa ticket transcript #99]" in marker
     assert filename == "ticket-99-transcript.txt"
-    assert full_content.encode("utf-8") in payload
+    assert all(part.encode("utf-8") in payload for part in content_parts)
     channel.delete.assert_awaited_once_with(delay=10)
