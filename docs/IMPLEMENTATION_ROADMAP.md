@@ -2904,3 +2904,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Avoid loose-prefix matches against unrelated paths such as `/api/v10` or `/author`.
 - [x] Update README and Operations Runbook with the route-boundary behavior.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 307): Verify private middleware lookalike path exclusion
+
+- [x] Exercise `/api/v10` and `/author` as unrelated 404 paths alongside exact `/api/v1` and `/auth` prefix requests.
+- [x] Assert unrelated paths do not receive any private cache or defensive security headers.
+- [x] Preserve exact-prefix no-store behavior and all existing API/OAuth response-header coverage.
+- [x] Update README and Operations Runbook with the lookalike-path regression contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
