@@ -921,3 +921,6 @@ All dashboard `/api/v1/` responses carry `Cache-Control: no-store` and `Pragma: 
 
 
 Dashboard API responses also include `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY`, alongside the no-store cache policy.
+
+
+The dashboard API security-header policy is regression-tested on success, forbidden, validation-error (422), and unauthenticated (401) responses. Error paths retain the same no-store and defensive headers as successful responses.
