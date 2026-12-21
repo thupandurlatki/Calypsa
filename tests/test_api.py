@@ -1683,6 +1683,26 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             target_older = await client.get("/api/v1/guilds/777/audit?target_id=456&before_id=30&limit=1")
             invalid = await client.get("/api/v1/guilds/777/audit?actor_id=not-a-number")
             invalid_target = await client.get("/api/v1/guilds/777/audit?target_id=0")
+            invalid_actor_zero = await client.get("/api/v1/guilds/777/audit?actor_id=0")
+            invalid_actor_overflow = await client.get(
+                "/api/v1/guilds/777/audit?actor_id=9223372036854775808",
+            )
+            invalid_actor_too_long = await client.get(
+                "/api/v1/guilds/777/audit?actor_id=12345678901234567890",
+            )
+            invalid_target_text = await client.get("/api/v1/guilds/777/audit?target_id=not-a-number")
+            invalid_target_overflow = await client.get(
+                "/api/v1/guilds/777/audit?target_id=9223372036854775808",
+            )
+            invalid_target_too_long = await client.get(
+                "/api/v1/guilds/777/audit?target_id=12345678901234567890",
+            )
+            invalid_export_actor = await client.get(
+                "/api/v1/guilds/777/audit/export?actor_id=9223372036854775808",
+            )
+            invalid_export_target = await client.get(
+                "/api/v1/guilds/777/audit/export?target_id=not-a-number",
+            )
             invalid_range = await client.get(
                 "/api/v1/guilds/777/audit?from=2026-12-21T00:00:00Z&to=2026-12-20T00:00:00Z",
             )
@@ -1714,6 +1734,11 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert response.json()["filters"]["target_id"] == "456"
         assert invalid.status_code == 422
         assert invalid_target.status_code == 422
+        assert all(response.status_code == 422 for response in (
+            invalid_actor_zero, invalid_actor_overflow, invalid_actor_too_long,
+            invalid_target_text, invalid_target_overflow, invalid_target_too_long,
+            invalid_export_actor, invalid_export_target,
+        ))
         assert invalid_range.status_code == 422
         assert exported.status_code == 200
         assert exported.headers["content-type"].startswith("text/csv")
