@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
-import io
 from datetime import UTC, datetime, timedelta
 
 import discord
