@@ -3455,7 +3455,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve HTTPS-only production redirects and exact localhost/127.0.0.1 HTTP development support.
 - [x] Add regression coverage for non-canonical path, query, fragment, userinfo and malformed authority forms.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [x] Final verification: GitHub Actions run #1595 passed all 7 jobs; Railway deployment c3e646a3-4dc1-4228-91e9-62c12a6db61f succeeded. Calypsa and Postgres are online with no pending deployment work.
+- [x] Final verification: GitHub Actions run #1596 passed all 7 jobs; Railway deployment b9c0554f-a385-4cc8-87c0-6227e370a597 succeeded. Calypsa and Postgres are online with no pending deployment work.
 
 
 ## Phase 15 — Production Readiness (Part 366): Reject empty OAuth URI delimiters
@@ -3463,4 +3463,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reject literal query and fragment delimiters even when their parsed values are empty.
 - [x] Preserve exact callback path, authority and port validation from Part 365.
 - [x] Add regression cases for trailing empty query and fragment delimiters.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1597 passed all 7 jobs; Railway deployment 33ce38f5-42d4-4e79-87ae-4e7df89eb594 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 367): Reject padded OAuth redirect URI configuration
+
+- [x] Stop silently trimming DASHBOARD_OAUTH_REDIRECT_URI during authentication configuration.
+- [x] Reject leading or trailing whitespace in the redirect URI before constructing the Discord authorization URL.
+- [x] Preserve the canonical HTTPS production URI and exact localhost/127.0.0.1 development exceptions.
+- [x] Add regression coverage for leading and trailing whitespace.
+- [x] Correct the Part 365 and Part 366 verification records to their actual CI runs/deployments.
 - [x] Update README, Dashboard API documentation and Operations Runbook.

@@ -829,7 +829,7 @@ def create_app(
         redirect_uri = (
             oauth_redirect_uri if oauth_redirect_uri is not None
             else os.getenv("DASHBOARD_OAUTH_REDIRECT_URI", "")
-        ).strip()
+        )
         if redirect_uri:
             return urlsplit(redirect_uri).scheme.casefold() == "https"
         return request.url.scheme.casefold() == "https"
@@ -871,7 +871,8 @@ def create_app(
                 status_code=503, detail="Dashboard OAuth redirect URI is invalid.",
             ) from None
         invalid_redirect = (
-            not hostname
+            redirect_uri != redirect_uri.strip()
+            or not hostname
             or parsed_redirect.username is not None
             or parsed_redirect.password is not None
             or parsed_redirect.path != "/auth/discord/callback"

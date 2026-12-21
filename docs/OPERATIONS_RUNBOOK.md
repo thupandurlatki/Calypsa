@@ -717,3 +717,5 @@ Dashboard API clients sending request bodies must declare JSON (`application/jso
 OAuth configuration failures now include non-canonical redirect URIs: the path must be exactly `/auth/discord/callback`, with no query/fragment, userinfo, invalid/zero/out-of-range port, percent-encoded authority or backslash. Production must use HTTPS; local HTTP is permitted only for exact localhost or 127.0.0.1. Correct the environment value rather than loosening validation.
 
 Remove empty trailing `?` or `#` delimiters from `DASHBOARD_OAUTH_REDIRECT_URI`; even an empty query/fragment marker is non-canonical and disables OAuth at startup/request validation.
+
+Do not include leading or trailing spaces around `DASHBOARD_OAUTH_REDIRECT_URI`. The API rejects padded values instead of trimming them, so correct the environment variable itself and keep it byte-for-byte canonical.

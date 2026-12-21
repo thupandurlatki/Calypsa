@@ -1037,3 +1037,5 @@ Non-empty `/api/v1` and `/auth` request bodies must declare `application/json` o
 The Discord OAuth redirect URI must be an absolute HTTPS URI targeting the exact `/auth/discord/callback` path, with no query or fragment, userinfo, malformed/zero/out-of-range port, percent-encoded authority or backslash. Exact `localhost`/`127.0.0.1` HTTP callback URIs remain available for development.
 
 The OAuth redirect URI validator also rejects empty `?` and `#` delimiters; URI components are forbidden even when they carry no query or fragment value.
+
+OAuth redirect URI configuration is no longer silently trimmed; leading or trailing whitespace is rejected so the deployed Discord callback value must match the intended canonical URI exactly.

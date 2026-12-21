@@ -136,3 +136,5 @@ Any non-empty request body on `/api/v1` or `/auth` must use `application/json` o
 `DASHBOARD_OAUTH_REDIRECT_URI` is validated as a canonical callback URI: HTTPS in production (or exact `http://localhost`/`http://127.0.0.1` for development), the exact `/auth/discord/callback` path, no query or fragment, no userinfo, and a valid non-zero port. Malformed, encoded or backslash-containing authorities return HTTP 503 before the OAuth flow begins.
 
 The canonical OAuth callback URI must contain no literal query or fragment delimiter at all, including empty trailing `?` or `#` components.
+
+Leading or trailing whitespace in `DASHBOARD_OAUTH_REDIRECT_URI` is rejected; configuration is not silently trimmed or repaired.

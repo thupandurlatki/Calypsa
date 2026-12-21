@@ -671,6 +671,8 @@ async def test_dashboard_oauth_rejects_http_redirect_uri_with_lookalike_localhos
         "https://dashboard.example.com:70000/auth/discord/callback",
         "https://dashboard.example.com%2eattacker.example/auth/discord/callback",
         "https://dashboard.example.com\\attacker/auth/discord/callback",
+        " https://dashboard.example.com/auth/discord/callback",
+        "https://dashboard.example.com/auth/discord/callback ",
     ],
 )
 async def test_dashboard_oauth_rejects_noncanonical_callback_redirect_uris(redirect_uri: str):
