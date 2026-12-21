@@ -139,3 +139,13 @@ a moderation case and audit record. Expiry is processed by the existing
 single-worker temporary-role lifecycle loop; do not add another expiry worker.
 If Discord rejects an add/remove operation, inspect the case and retained
 expiry record before manually changing the member's role.
+
+
+### Temporary-role expiry recovery
+
+The expiry worker checks the local guild member cache first, then fetches an
+uncached member from Discord before removing an expired role. A confirmed
+member-not-found response means the member has left and the expiry record can
+be retired. Other Discord API failures leave the record in PostgreSQL for a
+later retry; inspect worker logs and bot Manage Roles/hierarchy if an expiry
+remains overdue. The existing single worker owns this lifecycle.

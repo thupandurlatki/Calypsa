@@ -162,3 +162,41 @@ async def test_audit_reliability_alert_loop_continues_after_guild_failure(monkey
 def test_security_recovery_slash_subcommands_are_registered() -> None:
     recovery = next(command for command in security_group.commands if command.name == "recovery")
     assert {command.name for command in recovery.commands} == {"list", "preview", "request", "confirm", "resolve"}
+
+
+@pytest.mark.asyncio
+async def test_temporary_role_expiry_fetches_members_missing_from_cache():
+    from calypsa.bot import _fetch_temporary_role_member
+
+    expected = object()
+
+    class Guild:
+        def __init__(self):
+            self.fetch_calls = []
+
+        def get_member(self, user_id):
+            return None
+
+        async def fetch_member(self, user_id):
+            self.fetch_calls.append(user_id)
+            return expected
+
+    guild = Guild()
+    assert await _fetch_temporary_role_member(guild, 12345) is expected
+    assert guild.fetch_calls == [12345]
+
+
+@pytest.mark.asyncio
+async def test_temporary_role_expiry_skips_fetch_for_cached_members():
+    from calypsa.bot import _fetch_temporary_role_member
+
+    expected = object()
+
+    class Guild:
+        def get_member(self, user_id):
+            return expected
+
+        async def fetch_member(self, user_id):
+            raise AssertionError("cached member should not trigger an API request")
+
+    assert await _fetch_temporary_role_member(Guild(), 12346) is expected

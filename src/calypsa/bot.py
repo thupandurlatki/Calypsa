@@ -33,6 +33,19 @@ from calypsa.health import HealthAlertTracker, collect_health_snapshot, health_s
 
 log = logging.getLogger(__name__)
 
+async def _fetch_temporary_role_member(guild: discord.Guild, user_id: int):
+    """Resolve a temporary-role target even when it is absent from the member cache."""
+    member = guild.get_member(user_id)
+    if member is not None:
+        return member
+    try:
+        return await guild.fetch_member(user_id)
+    except discord.NotFound:
+        # A departed member cannot still hold a role in this guild; the expiry
+        # record can be safely retired by the caller.
+        return None
+
+
 class CalypsaBot(commands.Bot):
     def __init__(self, settings: Settings) -> None:
         intents = discord.Intents.default()
@@ -587,8 +600,15 @@ class CalypsaBot(commands.Bot):
                         guild = self.get_guild(record.guild_id)
                         if guild is None:
                             continue
-                        member = guild.get_member(record.user_id)
-                        role = guild.get_role(record.role_id) if guild else None
+                        try:
+                            member = await _fetch_temporary_role_member(guild, record.user_id)
+                        except discord.HTTPException:
+                            log.exception(
+                                "Could not fetch member %s while expiring role %s; retaining the expiry record.",
+                                record.user_id, record.role_id,
+                            )
+                            continue
+                        role = guild.get_role(record.role_id)
                         if member is not None and role is not None:
                             me = guild.me
                             if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:

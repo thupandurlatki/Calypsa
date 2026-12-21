@@ -2098,3 +2098,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Revalidate role hierarchy and reject administrative/moderation permissions both at setup and every subsequent mute/unmute action.
 - [x] Add regression tests for duration bounds, configuration audit, privileged-role rejection and post-configuration permission changes.
 - [x] Verify migration 0032, Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1194 passed); verify the existing Railway worker deployment SUCCESS.
+
+
+## Phase 15 — Production readiness (Part 220): Reliable temporary-role expiry for uncached members
+
+- [x] Preserve the zero-network fast path when the target member is already cached.
+- [x] Fetch uncached members from Discord before attempting to remove an expired role.
+- [x] Retire an expiry record only when the member has departed or the role is no longer present; retain records after transient Discord API failures.
+- [x] Add regression tests for cached and uncached member resolution.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment.

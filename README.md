@@ -591,3 +591,12 @@ moderator roles and must not grant administrative or moderation permissions.
 Discord channel overwrites must explicitly deny the relevant send, thread,
 reaction and voice permissions for the role; setup does not silently rewrite
 all server channel permissions.
+
+
+### Phase 15 — Production readiness (Part 220): reliable temporary-role expiry for uncached members
+
+The temporary-role expiry worker now falls back to Discord's member-fetch API
+when an expired assignment's user is not present in the local guild cache.
+A confirmed departed member can be safely retired; transient Discord fetch
+failures retain the durable expiry record for retry instead of silently
+forgetting the assignment. Cached members still use the fast local path.
