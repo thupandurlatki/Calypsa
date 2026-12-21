@@ -1028,3 +1028,74 @@ async def test_ticket_transcript_includes_attachment_and_embed_metadata(monkeypa
     assert attachment_url.encode("utf-8") in archive.uploaded[2]
     assert b"Embedded support context" in archive.uploaded[2]
     channel.delete.assert_awaited_once_with(delay=10)
+
+
+
+@pytest.mark.asyncio
+async def test_ticket_transcript_uses_latest_200_messages_in_chronological_order(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+        roles = []
+
+    class Author:
+        id = 55
+        def __str__(self):
+            return "Requester"
+
+    base = datetime.now(UTC)
+    # Discord's default history order is newest-first. The latest 200 messages
+    # are 50..249; reverse them before rendering the archive.
+    messages = [
+        SimpleNamespace(
+            created_at=base + timedelta(seconds=index),
+            author=Author(), content=f"message-{index}",
+            attachments=[], embeds=[],
+        )
+        for index in range(249, 49, -1)
+    ]
+
+    class TicketChannel:
+        id = 88
+        async def history(self, *, limit, oldest_first):
+            assert limit == 200
+            assert oldest_first is False
+            for message in messages:
+                yield message
+        delete = AsyncMock()
+
+    item = SimpleNamespace(id=99, opener_id=55, channel_id=88)
+    captured = {}
+    class Service:
+        def __init__(self, session): pass
+        async def ticket(self, channel_id): return item
+        async def ticket_settings(self, guild_id):
+            return SimpleNamespace(staff_role_id=None, transcript_channel_id=None)
+        async def close_ticket(self, item, actor_id, transcript):
+            captured["transcript"] = transcript
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+    class Database:
+        def session(self): return Session()
+
+    guild = SimpleNamespace(id=1, owner_id=999, get_role=lambda role_id: None)
+    channel = TicketChannel()
+    ctx = SimpleNamespace(guild=guild, author=Member(), channel=channel, reply=AsyncMock())
+    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=AsyncMock()))
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+
+    await cog.ticket_close_prefix.callback(cog, ctx)
+
+    transcript = captured["transcript"]
+    assert transcript.index("message-50") < transcript.index("message-249")
+    assert "message-49" not in transcript
+    assert "message-250" not in transcript
+    channel.delete.assert_awaited_once_with(delay=10)

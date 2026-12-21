@@ -2121,7 +2121,8 @@ class PrefixCommands(commands.Cog):
         if actor.id != item.opener_id and (staff_role is None or staff_role not in actor.roles) and actor.id != guild.owner_id:
             await ctx.reply("Only the ticket opener or configured staff can close this ticket.", mention_author=False)
             return
-        messages = [message async for message in ctx.channel.history(limit=200, oldest_first=True)]
+        messages = [message async for message in ctx.channel.history(limit=200, oldest_first=False)]
+        messages.reverse()
         transcript_entries: list[str] = []
         for message in messages:
             entry_lines = [

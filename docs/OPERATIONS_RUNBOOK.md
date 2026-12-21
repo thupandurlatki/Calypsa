@@ -293,3 +293,6 @@ Ticket transcript retention uses PostgreSQL TEXT and stores the full captured tr
 
 
 Ticket transcript attachments and embeds are represented by filename/size/URL metadata and serialized embed payloads. Attachment binaries are not copied into the transcript file; their Discord CDN URLs are retained as references and may follow Discord link availability/retention behavior.
+
+
+The ticket transcript scan is bounded to the latest 200 Discord messages and reverses the newest-first API result before rendering, keeping the retained window chronological. Older messages beyond that window are not included.

@@ -737,3 +737,6 @@ Ticket transcript capture now preserves each message in full and stores the same
 
 
 Ticket transcripts also record attachment filenames, sizes and CDN URLs, along with serialized embed payloads, so staff can see references to files and rich diagnostic cards in the archived text file and retained database transcript.
+
+
+Ticket closure captures the latest 200 messages (rather than the oldest 200 on long-running tickets) and writes them oldest-to-newest in the transcript for easier review.
