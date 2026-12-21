@@ -734,3 +734,6 @@ Ticket transcript archival now uploads the complete UTF-8 transcript as a text a
 
 
 Ticket transcript capture now preserves each message in full and stores the same complete captured history in PostgreSQL TEXT, without the former 1,500-character-per-message or 50,000-character database caps. History capture remains bounded to the latest 200 messages.
+
+
+Ticket transcripts also record attachment filenames, sizes and CDN URLs, along with serialized embed payloads, so staff can see references to files and rich diagnostic cards in the archived text file and retained database transcript.

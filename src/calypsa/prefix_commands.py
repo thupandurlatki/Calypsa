@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -2121,10 +2122,22 @@ class PrefixCommands(commands.Cog):
             await ctx.reply("Only the ticket opener or configured staff can close this ticket.", mention_author=False)
             return
         messages = [message async for message in ctx.channel.history(limit=200, oldest_first=True)]
-        transcript = "\n".join(
-            f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): {discord.utils.escape_mentions(message.content)}"
-            for message in messages
-        )
+        transcript_entries: list[str] = []
+        for message in messages:
+            entry_lines = [
+                f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): "
+                f"{discord.utils.escape_mentions(message.content)}"
+            ]
+            for attachment in getattr(message, "attachments", ()):
+                entry_lines.append(
+                    f"  Attachment: {attachment.filename} ({attachment.size} bytes) — {attachment.url}"
+                )
+            for embed in getattr(message, "embeds", ()):
+                entry_lines.append(
+                    "  Embed: " + json.dumps(embed.to_dict(), ensure_ascii=False, sort_keys=True)
+                )
+            transcript_entries.append("\n".join(entry_lines))
+        transcript = "\n".join(transcript_entries)
         try:
             async with database.session() as session:
                 service = CommunityWorkflowService(session)

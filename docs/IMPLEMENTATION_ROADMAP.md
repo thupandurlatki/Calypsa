@@ -2303,4 +2303,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add migration 0035 using a batch column alteration compatible with SQLite-based migration tests and PostgreSQL production.
 - [x] Add a persistence regression test for transcripts longer than 50,000 characters and preserve existing transcript rows during migration.
 - [x] Keep the existing 200-message history capture bound, stable archive marker, archive-before-close ordering, ticket authorization and audit behavior.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1238 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `8bb8b38`.
+
+
+## Phase 15 — Production Readiness (Part 242): Include attachment and embed references in ticket transcripts
+
+- [x] Include every captured message attachment filename, size and CDN URL in the transcript text file.
+- [x] Serialize embed payloads into the transcript so diagnostic cards and linked context are not silently omitted.
+- [x] Preserve message content, timestamps, authors, mention escaping and the bounded 200-message history scan.
+- [x] Keep attachment/embed metadata in the same durable PostgreSQL transcript and archive file; retain archive-before-close and existing authorization/audit behavior.
+- [x] Add regression coverage for attachment URL and embed content inclusion.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

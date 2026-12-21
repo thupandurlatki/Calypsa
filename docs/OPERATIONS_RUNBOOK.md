@@ -290,3 +290,6 @@ Archived ticket transcripts are attached as UTF-8 text files named with the tick
 
 
 Ticket transcript retention uses PostgreSQL TEXT and stores the full captured transcript without the previous 50,000-character cap. The history scan remains bounded to 200 messages. Migration 0035 widens the existing transcript column while preserving current records.
+
+
+Ticket transcript attachments and embeds are represented by filename/size/URL metadata and serialized embed payloads. Attachment binaries are not copied into the transcript file; their Discord CDN URLs are retained as references and may follow Discord link availability/retention behavior.

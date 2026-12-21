@@ -950,3 +950,81 @@ async def test_ticket_archive_sends_complete_transcript_as_file(monkeypatch):
     assert filename == "ticket-99-transcript.txt"
     assert all(part.encode("utf-8") in payload for part in content_parts)
     channel.delete.assert_awaited_once_with(delay=10)
+
+
+
+@pytest.mark.asyncio
+async def test_ticket_transcript_includes_attachment_and_embed_metadata(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import discord
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+        roles = []
+
+    class Author:
+        id = 55
+        def __str__(self):
+            return "Requester"
+
+    attachment_url = "https://cdn.discordapp.com/attachments/123/456/proof.png"
+    embed = discord.Embed(
+        title="Diagnostic details", description="Embedded support context",
+        url="https://example.com/diagnostic",
+    )
+
+    class TicketChannel:
+        id = 88
+        async def history(self, *, limit, oldest_first):
+            yield SimpleNamespace(
+                created_at=datetime.now(UTC), author=Author(), content="Please inspect this.",
+                attachments=[SimpleNamespace(filename="proof.png", size=123, url=attachment_url)],
+                embeds=[embed],
+            )
+        delete = AsyncMock()
+
+    class ArchiveChannel:
+        def __init__(self): self.uploaded = None
+        async def history(self, *, limit):
+            if False: yield None
+        async def send(self, content, *, file):
+            self.uploaded = (content, file.filename, file.fp.read())
+
+    item = SimpleNamespace(id=99, opener_id=55, channel_id=88)
+    class Service:
+        def __init__(self, session): pass
+        async def ticket(self, channel_id): return item
+        async def ticket_settings(self, guild_id):
+            return SimpleNamespace(staff_role_id=None, transcript_channel_id=77)
+        async def close_ticket(self, item, actor_id, transcript):
+            assert "proof.png" in transcript and attachment_url in transcript
+            assert "Diagnostic details" in transcript and "Embedded support context" in transcript
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+    class Database:
+        def session(self): return Session()
+
+    archive = ArchiveChannel()
+    guild = SimpleNamespace(
+        id=1, owner_id=999, get_role=lambda role_id: None,
+        get_channel=lambda channel_id: archive,
+    )
+    channel = TicketChannel()
+    ctx = SimpleNamespace(guild=guild, author=Member(), channel=channel, reply=AsyncMock())
+    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=AsyncMock()))
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+    monkeypatch.setattr("calypsa.prefix_commands.discord.TextChannel", ArchiveChannel)
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+
+    await cog.ticket_close_prefix.callback(cog, ctx)
+
+    assert archive.uploaded is not None
+    assert attachment_url.encode("utf-8") in archive.uploaded[2]
+    assert b"Embedded support context" in archive.uploaded[2]
+    channel.delete.assert_awaited_once_with(delay=10)
