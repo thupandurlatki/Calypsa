@@ -2395,4 +2395,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify per-record exception isolation preserves keyset cursor advancement and does not starve later giveaway announcements.
 - [x] Preserve retry-on-next-cycle behavior for the failed giveaway and the single existing worker.
 - [x] Verify only the later successfully fetched giveaway is announced and marked complete during the test cycle.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1249 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `a1fa83f`.
+
+
+## Phase 15 — Production Readiness (Part 252): Fence durable audit outbox completions
+
+- [x] Require the exact claimed attempt number and processing state before an audit outbox row can be finalized.
+- [x] Update only the matching unfinished AuditNotificationAttempt rather than whichever attempt happens to be latest.
+- [x] Ignore stale workers whose lease expired and whose row has since been reclaimed, preventing them from marking a newer attempt delivered/failed.
+- [x] Count delivery/retry/failure metrics only when the current attempt successfully finalizes.
+- [x] Add a regression test proving a stale attempt cannot finalize a newer reclaimed attempt.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

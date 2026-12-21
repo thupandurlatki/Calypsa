@@ -772,3 +772,8 @@ The giveaway expiry worker now falls back to Discord channel fetch when an expir
 
 
 The giveaway expiry worker isolates transient channel-fetch failures to the affected giveaway record and continues processing later due records in the same page; the failed record remains pending for a later retry.
+
+
+### Phase 15 — Production Readiness (Part 252): Fence durable audit outbox completions
+
+Durable audit outbox completion is now fenced by the exact attempt number and processing state. A worker whose lease expired cannot update the status or attempt record of a newer worker that reclaimed the same outbox row.

@@ -328,3 +328,8 @@ If a giveaway channel is not present in the guild or bot cache, the existing wor
 
 
 A transient Discord channel-fetch failure is isolated to that giveaway record. The worker continues through the current due page; inspect logs by giveaway ID and allow the next cycle to retry the retained record. Do not create a second worker.
+
+
+### Stale audit outbox worker recovery
+
+Audit outbox finalization must match the row's current processing attempt number and its unfinished attempt record. If a lease expires and another worker reclaims the row, the old worker's completion is rejected; inspect the latest attempt record rather than trusting a stale worker log.

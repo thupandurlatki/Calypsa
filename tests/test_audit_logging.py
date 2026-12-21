@@ -451,7 +451,9 @@ async def test_durable_worker_marks_successful_delivery_and_suppresses_mentions(
     channel = Channel()
     client.get_channel = lambda channel_id: channel
     try:
-        await worker._deliver(row_id, 123, discord.Embed(title="Delivery test").to_dict(), 1)
+        claim = await worker._claim()
+        assert claim is not None
+        await worker._deliver(*claim)
         async with sessions() as session:
             from calypsa.models import AuditNotificationOutbox
             row = await session.get(AuditNotificationOutbox, row_id)
@@ -484,7 +486,9 @@ async def test_durable_worker_requeues_transient_rate_limit_with_bounded_delay()
 
     client.get_channel = lambda channel_id: RateLimitedChannel(channel_id)
     try:
-        await worker._deliver(row_id, 123, discord.Embed(title="Retry").to_dict(), 1)
+        claim = await worker._claim()
+        assert claim is not None
+        await worker._deliver(*claim)
         async with sessions() as session:
             from calypsa.models import AuditNotificationOutbox
             row = await session.get(AuditNotificationOutbox, row_id)
@@ -508,7 +512,9 @@ async def test_durable_worker_marks_permanent_forbidden_delivery_failed():
 
     client.get_channel = lambda channel_id: ForbiddenChannel(channel_id)
     try:
-        await worker._deliver(row_id, 123, discord.Embed(title="Forbidden").to_dict(), 1)
+        claim = await worker._claim()
+        assert claim is not None
+        await worker._deliver(*claim)
         async with sessions() as session:
             from calypsa.models import AuditNotificationOutbox
             row = await session.get(AuditNotificationOutbox, row_id)
@@ -534,13 +540,15 @@ async def test_durable_worker_timeout_is_terminal_to_avoid_ambiguous_retry():
 
     client.get_channel = lambda channel_id: SlowChannel(channel_id)
     try:
-        await worker._deliver(row_id, 123, discord.Embed(title="Timeout").to_dict(), 1)
+        claim = await worker._claim()
+        assert claim is not None
+        await worker._deliver(*claim)
         async with sessions() as session:
             from calypsa.models import AuditNotificationOutbox
             row = await session.get(AuditNotificationOutbox, row_id)
             assert row.status == "failed"
             assert row.last_failure_category == "timeout"
-            assert row.attempts == 0  # direct delivery tests do not claim the row first
+            assert row.attempts == 1
         assert worker.delivery_timeouts == 1
         assert worker.failed == 1
     finally:
@@ -765,7 +773,7 @@ async def test_durable_worker_records_attempt_outcomes_and_retry_delay():
         worker = DurableAuditNotificationWorker(sessions, client, min_interval=0)
         claim = await worker._claim()
         assert claim is not None and claim[0] == row_id
-        await worker._finish(row_id, "pending", "http_429", 1.25)
+        await worker._finish(row_id, "pending", "http_429", 1.25, attempt_number=claim[3])
         async with sessions() as session:
             attempt = await session.scalar(select(AuditNotificationAttempt).where(
                 AuditNotificationAttempt.outbox_id == row_id))
@@ -2316,4 +2324,56 @@ async def test_audit_history_can_be_retrieved_by_guild_scoped_discord_resource()
             with pytest.raises(ValueError):
                 await AuditLogService(session).recent_for_resource(940, "discord_role", 0)
     finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_stale_audit_outbox_attempt_cannot_finalize_a_reclaimed_attempt():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select
+    from calypsa.models import AuditNotificationAttempt, AuditNotificationOutbox
+
+    engine, sessions, client, worker, row_id = await _durable_worker_fixture()
+    try:
+        first_claim = await worker._claim()
+        assert first_claim is not None
+        first_attempt = first_claim[3]
+
+        async with sessions() as session:
+            async with session.begin():
+                row = await session.get(AuditNotificationOutbox, row_id)
+                row.claimed_at = datetime.now(timezone.utc) - timedelta(hours=1)
+
+        second_claim = await worker._claim()
+        assert second_claim is not None
+        second_attempt = second_claim[3]
+        assert second_attempt == first_attempt + 1
+
+        accepted = await worker._finish(
+            row_id, "delivered", attempt_number=first_attempt,
+        )
+        assert accepted is False
+
+        async with sessions() as session:
+            row = await session.get(AuditNotificationOutbox, row_id)
+            attempts = list((await session.scalars(
+                select(AuditNotificationAttempt).where(
+                    AuditNotificationAttempt.outbox_id == row_id,
+                ).order_by(AuditNotificationAttempt.attempt_number)
+            )).all())
+            assert row.status == "processing"
+            assert row.attempts == second_attempt
+            assert attempts[0].outcome == "interrupted"
+            assert attempts[0].finished_at is not None
+            assert attempts[1].outcome == "processing"
+            assert attempts[1].finished_at is None
+
+        assert await worker._finish(
+            row_id, "delivered", attempt_number=second_attempt,
+        ) is True
+        async with sessions() as session:
+            row = await session.get(AuditNotificationOutbox, row_id)
+            assert row.status == "delivered"
+    finally:
+        await client.close()
         await engine.dispose()

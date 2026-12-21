@@ -303,52 +303,76 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                 ) or 0)
                 return int(row.id), int(row.channel_id), dict(row.payload), int(row.attempts)
 
-    async def _finish(self, row_id: int, status: str, category: str | None = None,
-                      delay: float = 0.0) -> None:
+    async def _finish(
+        self, row_id: int, status: str, category: str | None = None,
+        delay: float = 0.0, *, attempt_number: int,
+    ) -> bool:
+        """Finalize only the exact attempt that still owns the outbox row."""
         async with self.sessions() as session:
             async with session.begin():
-                row = await session.get(AuditNotificationOutbox, row_id)
+                row = await session.scalar(
+                    select(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.id == row_id,
+                        AuditNotificationOutbox.status == "processing",
+                        AuditNotificationOutbox.attempts == attempt_number,
+                    ).with_for_update()
+                )
                 if row is None:
-                    return
-                row.status, row.claimed_at = status, None
-                row.last_failure_category = category[:50] if category else None
+                    return False
                 attempt = await session.scalar(
                     select(AuditNotificationAttempt).where(
                         AuditNotificationAttempt.outbox_id == row_id,
+                        AuditNotificationAttempt.attempt_number == attempt_number,
                         AuditNotificationAttempt.finished_at.is_(None),
-                    ).order_by(AuditNotificationAttempt.id.desc()).with_for_update().limit(1)
+                    ).with_for_update()
                 )
-                if attempt is not None:
-                    attempt.outcome = "delivered" if status == "delivered" else (
-                        "retry_scheduled" if status == "pending" else "failed"
-                    )
-                    attempt.failure_category = category[:50] if category else None
-                    attempt.retry_delay_seconds = max(0.0, float(delay)) if status == "pending" else None
-                    attempt.finished_at = datetime.now(timezone.utc)
+                if attempt is None:
+                    return False
+                row.status, row.claimed_at = status, None
+                row.last_failure_category = category[:50] if category else None
+                attempt.outcome = "delivered" if status == "delivered" else (
+                    "retry_scheduled" if status == "pending" else "failed"
+                )
+                attempt.failure_category = category[:50] if category else None
+                attempt.retry_delay_seconds = max(0.0, float(delay)) if status == "pending" else None
+                attempt.finished_at = datetime.now(timezone.utc)
                 if status == "delivered":
                     row.delivered_at = datetime.now(timezone.utc)
                 elif status == "pending":
                     row.available_at = datetime.now(timezone.utc) + timedelta(seconds=max(0, delay))
+                return True
 
-    async def _fail(self, row_id: int, channel_id: int, category: str) -> None:
-        await self._finish(row_id, "failed", category)
-        self._record_failure(_AuditDiagnosticChannel(channel_id), category)
-        self.failed += 1
+    async def _fail(
+        self, row_id: int, channel_id: int, category: str, *, attempt_number: int,
+    ) -> bool:
+        accepted = await self._finish(
+            row_id, "failed", category, attempt_number=attempt_number,
+        )
+        if accepted:
+            self._record_failure(_AuditDiagnosticChannel(channel_id), category)
+            self.failed += 1
+        return accepted
 
     async def _http_failure(self, row_id: int, channel_id: int, attempts: int,
                             exc: discord.HTTPException) -> None:
         status = int(getattr(exc, "status", 0) or 0)
         retryable = status == 429 or status >= 500
         if retryable and attempts < self.max_delivery_attempts:
-            self.retry_attempts += 1
             retry_after = getattr(exc, "retry_after", None) if status == 429 else None
             delay = min(self.retry_max_seconds, max(0.0, float(retry_after)) if retry_after is not None
                         else self.retry_base_seconds * (2 ** (attempts - 1)))
-            await self._finish(row_id, "pending", f"http_{status}", delay)
+            accepted = await self._finish(
+                row_id, "pending", f"http_{status}", delay,
+                attempt_number=attempts,
+            )
+            if accepted:
+                self.retry_attempts += 1
             return
         category = f"http_{status or 'unknown'}_retry_exhausted" if retryable else f"http_{status or 'unknown'}"
-        await self._fail(row_id, channel_id, category)
-        if retryable:
+        accepted = await self._fail(
+            row_id, channel_id, category, attempt_number=attempts,
+        )
+        if accepted and retryable:
             self.retry_exhausted += 1
 
     async def _deliver(self, row_id: int, channel_id: int, payload: dict[str, object], attempts: int) -> None:
@@ -357,25 +381,29 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
             try:
                 channel = await self.client.fetch_channel(channel_id)
             except discord.Forbidden:
-                await self._fail(row_id, channel_id, "forbidden"); return
+                await self._fail(row_id, channel_id, "forbidden", attempt_number=attempts); return
             except discord.NotFound:
-                await self._fail(row_id, channel_id, "not_found"); return
+                await self._fail(row_id, channel_id, "not_found", attempt_number=attempts); return
             except discord.HTTPException as exc:
                 await self._http_failure(row_id, channel_id, attempts, exc); return
         if not hasattr(channel, "send"):
-            await self._fail(row_id, channel_id, "invalid_channel"); return
+            await self._fail(row_id, channel_id, "invalid_channel", attempt_number=attempts); return
         try:
             embed = discord.Embed.from_dict(payload)
         except (TypeError, ValueError):
-            await self._fail(row_id, channel_id, "invalid_payload"); return
+            await self._fail(row_id, channel_id, "invalid_payload", attempt_number=attempts); return
         try:
             await asyncio.wait_for(channel.send(
                 embed=embed, allowed_mentions=discord.AllowedMentions.none()
             ), timeout=max(0.1, float(self.delivery_timeout_seconds)))
         except asyncio.TimeoutError:
-            await self._finish(row_id, "failed", "timeout")
-            self._record_failure(_AuditDiagnosticChannel(channel_id), "timeout")
-            self.delivery_timeouts += 1; self.failed += 1
+            accepted = await self._finish(
+                row_id, "failed", "timeout", attempt_number=attempts,
+            )
+            if accepted:
+                self._record_failure(_AuditDiagnosticChannel(channel_id), "timeout")
+                self.delivery_timeouts += 1
+                self.failed += 1
             return
         except discord.Forbidden:
             await self._fail(row_id, channel_id, "forbidden"); return
@@ -384,11 +412,11 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
         except discord.HTTPException as exc:
             await self._http_failure(row_id, channel_id, attempts, exc); return
         except Exception:
-            await self._fail(row_id, channel_id, "unknown_outcome")
+            await self._fail(row_id, channel_id, "unknown_outcome", attempt_number=attempts)
             log.exception("Unexpected durable audit delivery failure for channel %s.", channel_id)
             return
-        await self._finish(row_id, "delivered")
-        self.delivered += 1
+        if await self._finish(row_id, "delivered", attempt_number=attempts):
+            self.delivered += 1
 
     async def run(self) -> None:
         self._stopped.clear()
