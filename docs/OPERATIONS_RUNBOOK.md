@@ -693,3 +693,5 @@ Dashboard API traffic is limited to 120 requests per client IP per minute, in ad
 Logout requests are limited to 10 per client IP per minute and use a separate bucket from dashboard API and OAuth login/callback requests. Repeated HTTP 429 responses on logout should be investigated alongside client retry loops or browser automation rather than by disabling the limiter.
 
 The dashboard API and Nginx frontend enforce a 64 KiB maximum request body for /api/v1 and /auth. HTTP 400 indicates duplicate, malformed or mismatched Content-Length metadata; HTTP 413 indicates the declared or streamed body exceeds the limit. Keep the API and Nginx limits synchronized when adjusting this boundary. Current endpoints send small JSON payloads and do not support file uploads.
+
+Dashboard query strings are limited to 4 KiB in the API (HTTP 414 when exceeded). Nginx explicitly configures 8 KiB large client header buffers, so very long request lines or individual headers may be rejected at the frontend before the API. Keep these outer and inner limits coordinated when changing endpoint query requirements.

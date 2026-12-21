@@ -1013,3 +1013,5 @@ All dashboard `/api/v1` requests now share a per-client-IP sliding-window limit 
 The cookie-authenticated `/auth/logout` endpoint has its own per-client-IP limit of 10 requests per minute, separate from the stricter OAuth login/callback limits and the general dashboard API limit.
 
 Dashboard API and authentication request bodies are limited to 64 KiB at both the API ASGI boundary and the Nginx frontend. Duplicate or malformed Content-Length headers and declared/actual length mismatches are rejected; oversized bodies return HTTP 413 with private no-store/security headers.
+
+Dashboard API and authentication query strings are limited to 4 KiB; oversized requests receive HTTP 414 with private no-store/security headers. Nginx explicitly caps individual request-line/header buffers at 8 KiB, while the API applies the stricter query-string limit.

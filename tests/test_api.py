@@ -1533,6 +1533,35 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_query_string_size_is_bounded():
+    from calypsa.api import MAX_DASHBOARD_QUERY_STRING_BYTES
+
+    app = create_app()
+
+    @app.get("/api/v1/test/query-size")
+    async def query_size(request: Request):
+        return {"size": len(request.scope["query_string"])}
+
+    query_prefix = "x="
+    value_length = MAX_DASHBOARD_QUERY_STRING_BYTES - len(query_prefix)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        at_limit = await client.get("/api/v1/test/query-size?" + query_prefix + "a" * value_length)
+        oversized = await client.get("/api/v1/test/query-size?" + query_prefix + "a" * (value_length + 1))
+
+    assert at_limit.status_code == 200
+    assert at_limit.json() == {"size": MAX_DASHBOARD_QUERY_STRING_BYTES}
+    assert oversized.status_code == 414
+    assert oversized.json() == {"detail": "Request URI is too long."}
+    assert oversized.headers["cache-control"] == "no-store"
+    assert oversized.headers["pragma"] == "no-cache"
+    assert oversized.headers["x-content-type-options"] == "nosniff"
+    assert oversized.headers["referrer-policy"] == "no-referrer"
+    assert oversized.headers["x-frame-options"] == "DENY"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_request_body_limit_enforces_streamed_and_declared_sizes():
     from calypsa.api import MAX_DASHBOARD_REQUEST_BODY_BYTES
 

@@ -56,6 +56,7 @@ AUTH_COOKIE_VALUE_LIMITS = {
 SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_POSTGRES_INTEGER = 2_147_483_647
 MAX_DASHBOARD_REQUEST_BODY_BYTES = 64 * 1024
+MAX_DASHBOARD_QUERY_STRING_BYTES = 4 * 1024
 
 
 class DashboardRequestBodyLimitMiddleware:
@@ -88,6 +89,10 @@ class DashboardRequestBodyLimitMiddleware:
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["X-Frame-Options"] = "DENY"
             await response(scope, receive, send)
+
+        if len(scope.get("query_string", b"")) > MAX_DASHBOARD_QUERY_STRING_BYTES:
+            await reject(414, "Request URI is too long.")
+            return
 
         content_lengths = [
             value for name, value in scope.get("headers", ()) if name.lower() == b"content-length"

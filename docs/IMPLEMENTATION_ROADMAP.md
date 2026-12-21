@@ -3325,4 +3325,16 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Apply the matching 64 KiB client_max_body_size limit in Nginx.
 - [x] Add regression coverage for exact-boundary, oversized API/auth requests and duplicate Content-Length headers.
 - [x] Extend the container CI check to validate the rendered Nginx body-size policy.
+- [x] Final verification: GitHub Actions run #1583 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and container builds); Railway deployment f144a918-4466-44a9-aaf7-99cb70e1807f succeeded. Calypsa and Postgres are online with no pending deployment work.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+
+
+## Phase 15 — Production Readiness (Part 355): Bound dashboard query-string length
+
+- [x] Reject query strings over 4 KiB on /api/v1 and /auth before route/query parsing.
+- [x] Return HTTP 414 with the private no-store/security-header policy.
+- [x] Preserve existing request-body and authentication-cookie limits.
+- [x] Explicitly configure the Nginx 8 KiB request-line/header buffer ceiling.
+- [x] Add regression coverage for exact-limit and over-limit query strings.
+- [x] Extend the rendered Nginx configuration CI assertions.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
