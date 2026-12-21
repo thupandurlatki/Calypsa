@@ -1750,6 +1750,9 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             export_date_boundary = await client.get(
                 "/api/v1/guilds/777/audit/export?event_type=role_updated&from=2026-12-20T10:00:00Z&to=2026-12-20T10:00:00Z",
             )
+            export_offset_boundary = await client.get(
+                "/api/v1/guilds/777/audit/export?event_type=role_updated&from=2026-12-20T12:00:00%2B02:00&to=2026-12-20T12:00:00%2B02:00",
+            )
             databases[0].audit_events = [
                 SimpleNamespace(
                     id=5000 - index, guild_id=777, event_type="bulk_export",
@@ -1818,6 +1821,10 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         date_export_rows = export_date_boundary.text.splitlines()
         assert any(row.startswith("29,") for row in date_export_rows)
         assert not any(row.startswith("26,") for row in date_export_rows)
+        assert export_offset_boundary.status_code == 200
+        offset_export_rows = export_offset_boundary.text.splitlines()
+        assert any(row.startswith("29,") for row in offset_export_rows)
+        assert not any(row.startswith("26,") for row in offset_export_rows)
         assert exact_limit.status_code == 200
         assert "X-Export-Truncated" not in exact_limit.headers
         assert len(exact_limit.text.splitlines()) == 5001

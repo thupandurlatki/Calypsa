@@ -888,3 +888,6 @@ The CSV export integration test includes an event type beginning with a spreadsh
 
 
 CSV audit exports also honor inclusive UTC date boundaries. Regression coverage requests a range whose start and end are the same timestamp and verifies the event exactly at that timestamp is included while a later event is excluded.
+
+
+Audit CSV export date filtering accepts equivalent timezone-offset timestamps: a local-offset ISO-8601 range representing the same instant as UTC returns the same boundary event. Offset signs are URL-encoded in query strings so the timestamp reaches the API unchanged.

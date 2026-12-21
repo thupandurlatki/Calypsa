@@ -548,3 +548,8 @@ The audit CSV export integration fixture includes an event type beginning with `
 ### Audit CSV export date-boundary verification
 
 The CSV export applies the same inclusive `from` and `to` timestamps as the JSON listing. Regression coverage sets both to the exact event timestamp, verifies that boundary event is included, and verifies a later event is excluded. Timestamps are supplied as explicit UTC ISO-8601 values to avoid local-time ambiguity.
+
+
+### Audit CSV export timezone-offset equivalence
+
+In addition to UTC boundary coverage, the API regression suite supplies an equivalent `+02:00` ISO-8601 range (URL-encoded as `%2B02:00`). It must return the same exact-boundary event as the UTC range. This verifies offset-aware datetime parsing compares instants rather than wall-clock strings.
