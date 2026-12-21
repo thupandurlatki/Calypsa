@@ -3559,7 +3559,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reject Transfer-Encoding outside HTTP/1.1 and preserve the existing Content-Length conflict/duplicate checks.
 - [x] Add regression coverage for valid chunked, unsupported gzip and stacked codings.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1607 passed all 7 jobs; Railway deployment f5902ceb-ba77-41b0-8beb-d2e5840e4057 succeeded after supplying application/json metadata in the valid chunked test fixture.
 
 
 ## Phase 15 — Production Readiness (Part 376): Supply valid JSON metadata in chunked transfer tests
@@ -3568,4 +3568,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Ensure unsupported and stacked transfer-coding cases also reach the framing guard rather than failing the earlier JSON media-type requirement.
 - [x] Preserve the requirement that non-empty private request bodies declare UTF-8 JSON.
 - [x] Update the roadmap with the CI fixture correction.
-- [ ] Final verification pending: CI run #1606 showed the chunked case reached the body media-type guard and returned HTTP 415 because the test did not declare Content-Type. Verify the corrected fixture in CI.
+- [x] Final verification: GitHub Actions run #1607 passed all 7 jobs; Railway deployment f5902ceb-ba77-41b0-8beb-d2e5840e4057 succeeded with corrected JSON metadata on all transfer-coding cases.
+
+
+## Phase 15 — Production Readiness (Part 377): Validate Host DNS/IP syntax consistently
+
+- [x] Extract a shared canonical DNS/IP hostname validator and reuse it for OAuth callback URI and Host validation.
+- [x] Reject empty labels, invalid label boundaries, labels over 63 characters and total names over 253 characters.
+- [x] Reject trailing-dot names, numeric final labels and malformed IPv4-like Host values.
+- [x] Preserve valid IPv4/IPv6 literals, localhost development traffic and normal hyphenated DNS hostnames.
+- [x] Add regression cases for malformed Host DNS labels and numeric hosts.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.

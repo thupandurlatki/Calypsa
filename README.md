@@ -1053,3 +1053,5 @@ The cookie-authenticated dashboard Origin guard now validates the raw configured
 Dashboard `/api/v1` and `/auth` routes require canonical ASCII request paths. Percent-encoded path bytes, backslashes, duplicate slashes, dot segments and trailing slashes are rejected with HTTP 400 before route dispatch, preventing proxy/router path-normalization disagreement.
 
 If a private API request includes Transfer-Encoding, Calypsa accepts only the single HTTP/1.1 `chunked` coding. Unsupported or stacked transfer codings and Transfer-Encoding on other HTTP versions are rejected with HTTP 400; Transfer-Encoding cannot be combined with Content-Length.
+
+Private-route Host headers now use the same canonical DNS/IP validator as Discord OAuth callback hosts. Empty DNS labels, invalid label boundaries, overlong labels, trailing-dot names, numeric final labels and malformed IPv4-like hosts are rejected before GET or mutation route handling.

@@ -1720,6 +1720,14 @@ def test_dashboard_request_body_read_timeout_rejects_invalid_values():
         "dashboard.example.com:0",
         "dashboard.example.com:70000",
         " dashboard.example.com",
+        "dashboard..example.com",
+        "_dashboard.example.com",
+        "-dashboard.example.com",
+        "dashboard-.example.com",
+        "dashboard.example.123",
+        "dashboard.example.com.",
+        "127.0.0.999",
+        f"{'a' * 64}.example.com",
     ],
 )
 async def test_dashboard_get_routes_reject_malformed_host_values(host: str):

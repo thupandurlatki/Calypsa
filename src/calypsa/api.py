@@ -63,6 +63,30 @@ MAX_DASHBOARD_HEADER_COUNT = 64
 MAX_DASHBOARD_BODY_READ_SECONDS = 30.0
 
 
+def _is_valid_dashboard_hostname(hostname: str) -> bool:
+    """Validate an ASCII DNS hostname or an IP literal without parser normalization."""
+    try:
+        ipaddress.ip_address(hostname)
+        return True
+    except ValueError:
+        pass
+    if hostname == "localhost":
+        return True
+    labels = hostname.split(".")
+    return (
+        len(hostname) <= 253
+        and len(labels) >= 2
+        and not labels[-1].isdigit()
+        and all(
+            1 <= len(label) <= 63
+            and label[0].isalnum()
+            and label[-1].isalnum()
+            and all(character.isascii() and (character.isalnum() or character == "-") for character in label)
+            for label in labels
+        )
+    )
+
+
 def _validated_oauth_redirect_uri(value: str) -> tuple[Any | None, str | None]:
     """Return the parsed callback URI only when its raw value is canonical."""
     if (
@@ -89,28 +113,7 @@ def _validated_oauth_redirect_uri(value: str) -> tuple[Any | None, str | None]:
     except UnicodeEncodeError:
         return None, "invalid"
 
-    try:
-        ipaddress.ip_address(hostname)
-        hostname_is_ip = True
-    except ValueError:
-        hostname_is_ip = False
-    labels = hostname.split(".")
-    valid_dns_hostname = (
-        hostname == "localhost"
-        or (
-            len(hostname) <= 253
-            and len(labels) >= 2
-            and not labels[-1].isdigit()
-            and all(
-                1 <= len(label) <= 63
-                and label[0].isalnum()
-                and label[-1].isalnum()
-                and all(character.isascii() and (character.isalnum() or character == "-") for character in label)
-                for label in labels
-            )
-        )
-    )
-    valid_hostname = hostname_is_ip or valid_dns_hostname
+    valid_hostname = _is_valid_dashboard_hostname(hostname)
     invalid = (
         not hostname
         or not valid_hostname
@@ -215,6 +218,7 @@ class DashboardRequestLimitsMiddleware:
                 invalid_host = (
                     not host_value
                     or not parsed_host.hostname
+                    or not _is_valid_dashboard_hostname(parsed_host.hostname.casefold())
                     or parsed_host.username is not None
                     or parsed_host.password is not None
                     or parsed_host.path != ""

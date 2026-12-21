@@ -733,3 +733,5 @@ A malformed or non-canonical `DASHBOARD_OAUTH_REDIRECT_URI` also blocks cookie-a
 Dashboard API callers must use the literal canonical route path. HTTP 400 with `Non-canonical request path.` indicates percent-encoded path characters, backslashes, duplicate slashes, dot segments or trailing slashes. Do not rely on Nginx or a client library to normalize these path forms; update the caller to send the documented exact path.
 
 When Transfer-Encoding is present on a private dashboard request, it must be exactly `chunked` over HTTP/1.1. HTTP 400 with an invalid-framing detail indicates unsupported/stacked codings, a conflicting Content-Length or repeated Transfer-Encoding fields. HTTP/2 traffic should not send Transfer-Encoding.
+
+Dashboard `Host` headers are checked for canonical DNS/IP syntax as well as authority/port framing. Requests using empty labels, leading/trailing hyphens, labels over 63 characters, trailing-dot names, numeric final labels or malformed IPv4-like values return HTTP 400. Correct the client Host header rather than normalizing it in an intermediary.
