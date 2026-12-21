@@ -533,3 +533,8 @@ CSV export delegates to the same guild-scoped audit filter path as the JSON list
 ### Audit CSV export truncation boundary
 
 The export endpoint returns at most 5,000 data rows and queries one additional row to detect truncation. Regression coverage verifies exactly 5,000 matches produce 5,000 data rows without `X-Export-Truncated`, while 5,001 matches produce the same bounded row count and set `X-Export-Truncated: true`. This protects the off-by-one boundary without changing the export cap.
+
+
+### Audit CSV export redaction and permission parity
+
+CSV export delegates to the same audit-history handler as JSON, so it must retain guild scoping, the `logs.view` permission gate, and recursive sensitive-detail redaction. Regression coverage exports nested access-token, secret, session, authorization, API-key and refresh-token fields and asserts none of their raw values appear in CSV. It also verifies a guild member without `logs.view` receives HTTP 403 from the export endpoint.
