@@ -186,6 +186,7 @@ def create_app(
     rate_limiter: DashboardRateLimiter | None = None,
     discord_bot_token: str | None = None,
     discord_api_base_url: str = "https://discord.com/api/v10",
+    trust_railway_real_ip: bool | None = None,
 ) -> FastAPI:
     """Create an API application with isolated database and auth lifecycles."""
     @asynccontextmanager
@@ -258,6 +259,15 @@ def create_app(
     app.state.dashboard_rate_limiter = (
         rate_limiter if rate_limiter is not None else DashboardRateLimiter()
     )
+    if trust_railway_real_ip is None:
+        raw_trust_real_ip = os.getenv("DASHBOARD_TRUST_RAILWAY_X_REAL_IP", "false").strip().casefold()
+        if raw_trust_real_ip not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+            raise ValueError("DASHBOARD_TRUST_RAILWAY_X_REAL_IP must be a boolean value.")
+        app.state.trust_railway_real_ip = raw_trust_real_ip in {"1", "true", "yes", "on"}
+    elif isinstance(trust_railway_real_ip, bool):
+        app.state.trust_railway_real_ip = trust_railway_real_ip
+    else:
+        raise ValueError("trust_railway_real_ip must be a boolean.")
 
     app.state.discord_bot_token = (
         discord_bot_token if discord_bot_token is not None
@@ -296,9 +306,18 @@ def create_app(
     async def enforce_dashboard_rate_limit(
         request: Request, scope: str, *, limit: int, window_seconds: int,
     ) -> None:
-        # Never trust a client-supplied X-Real-IP header. Uvicorn's trusted
-        # proxy-header handling populates request.client.host when configured.
         candidate = request.client.host if request.client is not None else None
+        if app.state.trust_railway_real_ip:
+            # Railway's public HTTP edge overwrites X-Real-IP. Private-network
+            # callers bypass that edge, so enable this only when same-environment
+            # services and any alternate ingress are within the trust boundary.
+            railway_client_ip = request.headers.get("x-real-ip", "").strip()
+            try:
+                ipaddress.ip_address(railway_client_ip)
+            except ValueError:
+                pass
+            else:
+                candidate = railway_client_ip
         try:
             client_ip = str(ipaddress.ip_address((candidate or "unknown").strip()))
         except ValueError:
@@ -1722,30 +1741,6 @@ def api_runtime_settings(environ: Mapping[str, str] | None = None) -> tuple[str,
     return host, port
 
 
-def api_forwarded_allow_ips(environ: Mapping[str, str] | None = None) -> str:
-    """Resolve trusted reverse-proxy IPs for Uvicorn's forwarded-header handling.
-
-    The default trusts loopback only. Set FORWARDED_ALLOW_IPS to comma-separated
-    proxy IPs/CIDRs; '*' is accepted only as an explicit, deliberate choice.
-    """
-    values = os.environ if environ is None else environ
-    raw = values.get("FORWARDED_ALLOW_IPS", "127.0.0.1")
-    if not isinstance(raw, str) or not raw.strip():
-        raise ValueError("FORWARDED_ALLOW_IPS must contain at least one trusted proxy IP or CIDR.")
-    entries = [item.strip() for item in raw.split(",")]
-    if any(not item for item in entries):
-        raise ValueError("FORWARDED_ALLOW_IPS contains an empty entry.")
-    if "*" in entries:
-        if len(entries) != 1:
-            raise ValueError("FORWARDED_ALLOW_IPS wildcard cannot be combined with specific proxies.")
-        return "*"
-    try:
-        networks = [ipaddress.ip_network(item, strict=False) for item in entries]
-    except ValueError as exc:
-        raise ValueError("FORWARDED_ALLOW_IPS must contain valid IP addresses or CIDR networks.") from exc
-    return ",".join(str(network) for network in networks)
-
-
 def run() -> None:
     """Launch the independent dashboard API process through Uvicorn."""
     import uvicorn
@@ -1757,6 +1752,3 @@ def run() -> None:
         proxy_headers=True, forwarded_allow_ips=forwarded_allow_ips,
         log_level="info", access_log=True,
     )
-
-
-app = create_app()
