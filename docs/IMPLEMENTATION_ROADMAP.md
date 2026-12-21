@@ -2665,7 +2665,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 ## Phase 15 — Production Readiness (Part 281): Bound audit keyset pagination inputs
 
-- [x] Constrain `before_id` to the positive signed 64-bit range used by PostgreSQL BIGINT IDs.
+- [x] Constrain the audit-history route's `before_id` to the positive signed 64-bit range used by PostgreSQL BIGINT IDs, without changing moderation-case pagination.
 - [x] Add API regression coverage for zero, negative and over-BIGINT cursors.
 - [x] Verify page-size validation rejects values below 1 and above 100.
 - [x] Preserve existing descending-ID keyset pagination, filters, guild scoping and export behavior; no schema change.
