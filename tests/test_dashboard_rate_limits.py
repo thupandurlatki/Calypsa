@@ -43,3 +43,32 @@ async def test_dashboard_rate_limiter_rejects_invalid_configuration():
         await limiter.consume("login", limit=0, window_seconds=10)
     with pytest.raises(ValueError):
         await limiter.consume("login", limit=1, window_seconds=0)
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limiter_is_atomic_under_concurrent_requests():
+    import asyncio
+
+    limiter = DashboardRateLimiter()
+    results = await asyncio.gather(*(
+        limiter.consume("oauth:192.0.2.20", limit=7, window_seconds=60)
+        for _ in range(100)
+    ))
+
+    assert sum(allowed for allowed, _retry_after in results) == 7
+    assert sum(not allowed for allowed, _retry_after in results) == 93
+    assert all(retry_after >= 1 for allowed, retry_after in results if not allowed)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limiter_rejects_boolean_and_non_integer_limits():
+    with pytest.raises(ValueError):
+        DashboardRateLimiter(max_keys=True)
+    with pytest.raises(ValueError):
+        DashboardRateLimiter(max_keys=1.5)
+
+    limiter = DashboardRateLimiter()
+    for limit, window_seconds in ((True, 10), (1, False), (1.5, 10), (1, 2.5)):
+        with pytest.raises(ValueError):
+            await limiter.consume("oauth:192.0.2.21", limit=limit, window_seconds=window_seconds)
