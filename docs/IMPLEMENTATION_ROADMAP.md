@@ -2670,7 +2670,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify page-size validation rejects values below 1 and above 100.
 - [x] Preserve existing descending-ID keyset pagination, filters, guild scoping and export behavior; no schema change.
 - [x] Update README and Operations Runbook with the pagination input contract.
-- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1297 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `0cc5a64`.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1319 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `2c4115d`.
 
 
 ## Phase 15 — Production Readiness (Part 282): Bound moderation-case keyset cursors
@@ -2679,7 +2679,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the maximum supported cursor remains accepted and the first out-of-range value returns HTTP 422.
 - [x] Preserve existing moderation-case filters, descending-ID pagination, guild isolation and RBAC behavior; no schema change.
 - [x] Update README and Operations Runbook with the route contract.
-- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1305 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `1e619c8`.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1319 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `2c4115d`.
 
 
 ## Phase 15 — Production Readiness (Part 283): Index combined audit actor and target filters
@@ -2689,4 +2689,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add reversible migration 0059 and model metadata regression coverage for the exact index columns.
 - [x] Preserve guild scoping, descending-ID pagination and API response behavior; no audit rows are modified.
 - [x] Update README and Operations Runbook with the combined-filter query path.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1319 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `2c4115d`.
+
+
+## Phase 15 — Production Readiness (Part 284): Verify combined audit actor-target pagination
+
+- [x] Add a dedicated actor-plus-target first-page request without event-type or date filters.
+- [x] Verify the next `before_id` page contains only the next row matching both IDs.
+- [x] Confirm rows matching only actor or only target are excluded across pages.
+- [x] Update README and Operations Runbook with the combined-filter pagination contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

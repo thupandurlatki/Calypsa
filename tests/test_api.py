@@ -1680,7 +1680,12 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             actor_only = await client.get("/api/v1/guilds/777/audit?actor_id=123&limit=1")
             actor_older = await client.get("/api/v1/guilds/777/audit?actor_id=123&before_id=30&limit=1")
             target_only = await client.get("/api/v1/guilds/777/audit?target_id=456&limit=1")
-            target_older = await client.get("/api/v1/guilds/777/audit?target_id=456&before_id=30&limit=1")
+            target_older = await client.get("/api/v1/guilds/777/audit?target_id=456&before_id=30&limit=1")            actor_target_only = await client.get(
+                "/api/v1/guilds/777/audit?actor_id=123&target_id=456&limit=1",
+            )
+            actor_target_older = await client.get(
+                "/api/v1/guilds/777/audit?actor_id=123&target_id=456&before_id=30&limit=1",
+            )
             invalid_cursor_zero = await client.get("/api/v1/guilds/777/audit?before_id=0")
             invalid_cursor_negative = await client.get("/api/v1/guilds/777/audit?before_id=-1")
             invalid_cursor_overflow = await client.get(
@@ -1738,7 +1743,9 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert [event["id"] for event in actor_older.json()["events"]] == [29]
         assert target_only.status_code == target_older.status_code == 200
         assert [event["id"] for event in target_only.json()["events"]] == [30]
-        assert [event["id"] for event in target_older.json()["events"]] == [28]
+        assert [event["id"] for event in target_older.json()["events"]] == [28]        assert actor_target_only.status_code == actor_target_older.status_code == 200
+        assert [event["id"] for event in actor_target_only.json()["events"]] == [30]
+        assert [event["id"] for event in actor_target_older.json()["events"]] == [27]
         assert response.json()["filters"]["event_type"] == "member_banned"
         assert response.json()["filters"]["actor_id"] == "123"
         assert response.json()["filters"]["target_id"] == "456"
