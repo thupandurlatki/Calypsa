@@ -3496,7 +3496,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve HTTP 415 for syntactically valid but unsupported media types or charset values.
 - [x] Add regression coverage for malformed parameters, malformed media types and a valid quoted UTF-8 charset.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1602 passed all 7 jobs; Railway deployment 25abe3d5-2901-4530-89cb-562da5337bf7 succeeded. This run includes the Part 370 parser fix and Part 371 HTAB fixture correction; Calypsa and Postgres are online with no pending deployment work.
 
 
 ## Phase 15 — Production Readiness (Part 370): Correct Content-Type optional-whitespace parsing
@@ -3506,7 +3506,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a regression case for a quoted UTF-8 charset with horizontal-tab optional whitespace.
 - [x] Preserve the Part 369 strict media-type/token/parameter validation and 400-versus-415 behavior.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending: CI run #1600 exposed that the whitespace character set included the letter t and trimmed charset to charse. Verify the corrective commit before marking this part complete.
+- [x] Final verification: GitHub Actions run #1602 passed all 7 jobs; Railway deployment 25abe3d5-2901-4530-89cb-562da5337bf7 succeeded after correcting the SP/HTAB trimming set.
 
 
 ## Phase 15 — Production Readiness (Part 371): Correct horizontal-tab Content-Type regression fixture
@@ -3515,4 +3515,16 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the Part 370 parser's explicit HTTP optional-whitespace handling using space and HTAB only.
 - [x] Keep the existing quoted/unquoted UTF-8 charset acceptance and malformed parameter rejection coverage.
 - [x] Update the roadmap with the test-fixture correction.
-- [ ] Final verification pending: CI run #1601 showed the regression fixture supplied literal backslash-t characters, not HTAB. Verify the corrected fixture in CI.
+- [x] Final verification: GitHub Actions run #1602 passed all 7 jobs with the corrected horizontal-tab fixture; Railway deployment 25abe3d5-2901-4530-89cb-562da5337bf7 succeeded.
+
+
+## Phase 15 — Production Readiness (Part 372): Validate OAuth callback hostname syntax
+
+- [x] Accept canonical IP literals and DNS hostnames only.
+- [x] Enforce DNS label length (1–63), ASCII alphanumeric/hyphen syntax and alphanumeric label boundaries.
+- [x] Enforce the 253-character DNS hostname limit and reject empty labels/trailing-dot variants.
+- [x] Reject numeric final labels and malformed IPv4-like host values to avoid parser-dependent numeric host interpretation.
+- [x] Preserve explicit localhost/127.0.0.1 HTTP development support and valid hyphenated public DNS names.
+- [x] Add regression tests for invalid labels, trailing dots, numeric suffixes, malformed IPv4, oversized labels and a valid hyphenated host.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.

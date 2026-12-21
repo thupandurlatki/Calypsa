@@ -900,6 +900,28 @@ def create_app(
         scheme = parsed_redirect.scheme.casefold()
         hostname = parsed_redirect.hostname.casefold() if parsed_redirect.hostname else ""
         local_http = scheme == "http" and hostname in {"localhost", "127.0.0.1"}
+        try:
+            ipaddress.ip_address(hostname)
+            hostname_is_ip = True
+        except ValueError:
+            hostname_is_ip = False
+        hostname_labels = hostname.split(".")
+        valid_dns_hostname = (
+            hostname == "localhost"
+            or (
+                len(hostname) <= 253
+                and len(hostname_labels) >= 2
+                and not hostname_labels[-1].isdigit()
+                and all(
+                    1 <= len(label) <= 63
+                    and label[0].isalnum()
+                    and label[-1].isalnum()
+                    and all(character.isascii() and (character.isalnum() or character == "-") for character in label)
+                    for label in hostname_labels
+                )
+            )
+        )
+        valid_hostname = hostname_is_ip or valid_dns_hostname
         if scheme != "https" and not local_http:
             raise HTTPException(status_code=503, detail="Dashboard OAuth redirect URI must use HTTPS.")
         try:
@@ -911,6 +933,7 @@ def create_app(
         invalid_redirect = (
             redirect_uri != redirect_uri.strip()
             or not hostname
+            or not valid_hostname
             or parsed_redirect.username is not None
             or parsed_redirect.password is not None
             or parsed_redirect.path != "/auth/discord/callback"

@@ -725,3 +725,5 @@ Set `DASHBOARD_OAUTH_REDIRECT_URI` without leading or trailing whitespace. Calyp
 Dashboard JSON bodies must use a syntactically valid `application/json` or `application/*+json` Content-Type. The only optional parameter is a single UTF-8 charset (quoted or unquoted). Malformed quotes, extra parameters and malformed media types return HTTP 400; valid but unsupported type/charset values return HTTP 415. Avoid clients that append arbitrary Content-Type parameters.
 
 The API parser accepts only HTTP optional whitespace (space and horizontal tab) around Content-Type parameters. Unexpected whitespace characters should be corrected in the calling client, not normalized by a proxy.
+
+`DASHBOARD_OAUTH_REDIRECT_URI` must use a valid IP literal or canonical DNS hostname. DNS labels must be 1–63 ASCII alphanumeric/hyphen characters, with no leading/trailing hyphen or empty labels; total hostname length must be at most 253 characters. Trailing-dot FQDN forms, numeric final labels and malformed IPv4-like hosts are rejected. Correct the environment variable rather than relying on URL parser normalization.

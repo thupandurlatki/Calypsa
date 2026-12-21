@@ -1045,3 +1045,5 @@ The configured Discord OAuth callback URI is validated exactly as supplied; Caly
 Dashboard JSON Content-Type parameters are parsed strictly: only a well-formed optional UTF-8 charset parameter is accepted. Malformed quotes, extra/unknown parameters, empty parameters and malformed media-type tokens are rejected with HTTP 400 before route dispatch.
 
 The strict Content-Type parser treats only HTTP optional whitespace (space and horizontal tab) as whitespace around parameters; it does not use broad character-set stripping that could corrupt parameter names or accidentally normalize other characters.
+
+Discord OAuth callback hosts are validated as either IP literals or canonical DNS names: labels must be 1–63 ASCII alphanumeric/hyphen characters, cannot begin/end with a hyphen, and the full DNS name is capped at 253 characters. Empty labels, numeric final labels, trailing dots and malformed IPv4-like hosts are rejected.

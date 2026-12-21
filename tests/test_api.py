@@ -669,7 +669,15 @@ async def test_dashboard_oauth_rejects_http_redirect_uri_with_lookalike_localhos
         "https://user@dashboard.example.com/auth/discord/callback",
         "https://dashboard.example.com:0/auth/discord/callback",
         "https://dashboard.example.com:70000/auth/discord/callback",
+        "https://dashboard..example.com/auth/discord/callback",
+        "https://_dashboard.example.com/auth/discord/callback",
+        "https://-dashboard.example.com/auth/discord/callback",
+        "https://dashboard-.example.com/auth/discord/callback",
+        "https://dashboard.example.123/auth/discord/callback",
+        "https://dashboard.example.com./auth/discord/callback",
         "https://dashboard.example.com%2eattacker.example/auth/discord/callback",
+        "https://127.0.0.999/auth/discord/callback",
+        f"https://{'a' * 64}.example.com/auth/discord/callback",
         "https://dashboard.example.com\\attacker/auth/discord/callback",
         " https://dashboard.example.com/auth/discord/callback",
         "https://dashboard.example.com/auth/discord/callback ",
@@ -690,6 +698,25 @@ async def test_dashboard_oauth_rejects_noncanonical_callback_redirect_uris(redir
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Dashboard OAuth redirect URI is invalid."}
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_accepts_valid_hyphenated_dns_callback_hostname():
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://calypsa-dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://calypsa-dashboard.example.com",
+        ) as client:
+            response = await client.get("/auth/discord/login", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert "redirect_uri=https%3A%2F%2Fcalypsa-dashboard.example.com%2Fauth%2Fdiscord%2Fcallback" in response.headers["location"]
 
 
 @pytest.mark.asyncio
