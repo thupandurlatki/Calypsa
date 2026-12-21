@@ -813,3 +813,6 @@ Guild-scoped audit notification failure-category breakdowns use `(guild_id, stat
 
 
 Audit outbox completion fencing has a composite `(outbox_id, attempt_number, finished_at)` index matching the exact unfinished attempt lookup, keeping delivery finalization aligned with its stale-worker safety check.
+
+
+Stale audit lease recovery has a dedicated `(outbox_id, finished_at, id)` index for locating the latest unfinished attempt when reclaiming an expired outbox lease.

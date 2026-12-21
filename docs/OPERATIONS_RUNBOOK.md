@@ -396,3 +396,9 @@ Migration 0045 adds `ix_audit_outbox_guild_status_failure` on `(guild_id, status
 ### Audit attempt completion-fence index
 
 Migration 0046 adds `ix_audit_attempt_outbox_number_finished` on `(outbox_id, attempt_number, finished_at)` for the worker's exact unfinished-attempt lookup during completion fencing. This does not change lease ownership rules or attempt outcomes; existing attempt history is preserved.
+
+
+
+### Stale audit attempt recovery index
+
+Migration 0047 adds `ix_audit_attempt_outbox_finished_id` on `(outbox_id, finished_at, id)` for locating the latest unfinished attempt while recovering an expired outbox lease. The attempt-number completion-fence index remains separate; both migrations preserve attempt history and do not alter lease semantics.

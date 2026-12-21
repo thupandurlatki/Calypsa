@@ -204,6 +204,7 @@ class AuditNotificationAttempt(Base):
     __table_args__ = (
         Index("ix_audit_attempt_outbox_started", "outbox_id", "started_at"),
         Index("ix_audit_attempt_outbox_number_finished", "outbox_id", "attempt_number", "finished_at"),
+        Index("ix_audit_attempt_outbox_finished_id", "outbox_id", "finished_at", "id"),
         Index("ix_audit_attempt_outcome_started", "outcome", "started_at"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
