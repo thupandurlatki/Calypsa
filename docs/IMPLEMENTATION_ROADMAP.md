@@ -2050,3 +2050,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Fail the release gate on high and critical npm advisories.
 - [x] Keep the audit independent of Railway and production credentials.
 - [ ] Verify npm audit and the full test/build/container matrix.
+
+
+## Phase 15 — Production readiness (Part 216 follow-up): Upgrade vulnerable Vitest and Tinypool dependency chain
+
+- [x] Update the direct Vitest development dependency to the first npm-advisory fixed release (5.1.2).
+- [x] Allow npm to resolve the fixed @vitest/mocker and tinypool versions without forcing unrelated dependency changes.
+- [ ] Verify npm audit, Vitest suite, dashboard production build and complete CI.
