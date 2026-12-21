@@ -894,3 +894,6 @@ Audit CSV export date filtering accepts equivalent timezone-offset timestamps: a
 
 
 Invalid date ranges are rejected consistently by both the JSON audit history and CSV export endpoints with HTTP 422. The export path does not silently ignore a reversed `from`/`to` range.
+
+
+The JSON audit listing and CSV export are regression-tested against the same exact UTC date range. The test compares the event IDs returned by JSON with the IDs parsed from CSV, ensuring both representations apply identical date filters.

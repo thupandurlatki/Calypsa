@@ -558,3 +558,8 @@ In addition to UTC boundary coverage, the API regression suite supplies an equiv
 ### Invalid audit export date-range handling
 
 The CSV export endpoint shares date-range validation with the JSON audit listing. A request whose `from` timestamp is later than `to` must return HTTP 422 for both routes; export must not silently drop one bound or return a partial file.
+
+
+### JSON and CSV audit date-filter parity
+
+For an exact UTC date range, the API regression test compares the JSON listing's event IDs with the IDs parsed from the CSV data rows. The two sets must match exactly, protecting against future divergence between the listing and export query paths.

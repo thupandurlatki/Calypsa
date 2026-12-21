@@ -1753,6 +1753,9 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             export_date_boundary = await client.get(
                 "/api/v1/guilds/777/audit/export?event_type=role_updated&from=2026-12-20T10:00:00Z&to=2026-12-20T10:00:00Z",
             )
+            json_date_boundary = await client.get(
+                "/api/v1/guilds/777/audit?event_type=role_updated&from=2026-12-20T10:00:00Z&to=2026-12-20T10:00:00Z",
+            )
             export_offset_boundary = await client.get(
                 "/api/v1/guilds/777/audit/export?event_type=role_updated&from=2026-12-20T12:00:00%2B02:00&to=2026-12-20T12:00:00%2B02:00",
             )
@@ -1825,6 +1828,11 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         date_export_rows = export_date_boundary.text.splitlines()
         assert any(row.startswith("29,") for row in date_export_rows)
         assert not any(row.startswith("26,") for row in date_export_rows)
+        assert json_date_boundary.status_code == 200
+        json_date_ids = [event["id"] for event in json_date_boundary.json()["events"]]
+        assert json_date_ids == [29]
+        csv_date_ids = [int(row.split(",", 1)[0]) for row in date_export_rows[1:]]
+        assert csv_date_ids == json_date_ids
         assert export_offset_boundary.status_code == 200
         offset_export_rows = export_offset_boundary.text.splitlines()
         assert any(row.startswith("29,") for row in offset_export_rows)
