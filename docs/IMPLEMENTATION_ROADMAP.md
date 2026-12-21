@@ -2709,3 +2709,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve shared guild scoping, filter validation, redaction, CSV safety and response headers.
 - [x] Update README and Operations Runbook with the export filter contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 286): Verify audit CSV export row-limit boundary
+
+- [x] Add an exact-5,000-row export fixture and verify no truncation header is emitted.
+- [x] Preserve the 5,001-row fixture and verify the export remains bounded with `X-Export-Truncated: true`.
+- [x] Assert both cases return exactly 5,000 data rows plus the CSV header.
+- [x] Update README and Operations Runbook with the export cap contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
