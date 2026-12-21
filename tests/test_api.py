@@ -2049,8 +2049,14 @@ async def test_dashboard_private_content_type_accepts_well_formed_quoted_utf8_ch
             content=b"{}",
             headers={"Content-Type": 'application/json; charset = "UTF-8"'},
         )
+        tab_ows = await client.post(
+            "/api/v1/test/quoted-charset",
+            content=b"{}",
+            headers={"Content-Type": 'application/json; charset\\t=\\t"UTF-8"'},
+        )
 
     assert response.status_code == 204
+    assert tab_ows.status_code == 204
 
 
 @pytest.mark.asyncio

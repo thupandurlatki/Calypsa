@@ -3497,3 +3497,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for malformed parameters, malformed media types and a valid quoted UTF-8 charset.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
+
+
+## Phase 15 — Production Readiness (Part 370): Correct Content-Type optional-whitespace parsing
+
+- [x] Restrict Content-Type trimming to HTTP optional whitespace (SP and HTAB) instead of broad character-set stripping.
+- [x] Preserve the literal charset parameter name, including its terminal character.
+- [x] Add a regression case for a quoted UTF-8 charset with horizontal-tab optional whitespace.
+- [x] Preserve the Part 369 strict media-type/token/parameter validation and 400-versus-415 behavior.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending: CI run #1600 exposed that the whitespace character set included the letter t and trimmed charset to charse. Verify the corrective commit before marking this part complete.

@@ -294,7 +294,7 @@ class DashboardRequestLimitsMiddleware:
                 await reject(400, "Invalid request content metadata.")
                 return
             content_type_parts = raw_content_type.split(";")
-            media_type = content_type_parts[0].strip(" \\t").casefold()
+            media_type = content_type_parts[0].strip(" " + chr(9)).casefold()
             if media_type.count("/") != 1:
                 await reject(400, "Invalid request content metadata.")
                 return
@@ -321,10 +321,10 @@ class DashboardRequestLimitsMiddleware:
 
             seen_content_type_parameters: set[str] = set()
             for parameter in content_type_parts[1:]:
-                parameter = parameter.strip(" \\t")
+                parameter = parameter.strip(" " + chr(9))
                 name, separator, value = parameter.partition("=")
-                parameter_name = name.strip(" \\t").casefold()
-                raw_parameter_value = value.strip(" \\t")
+                parameter_name = name.strip(" " + chr(9)).casefold()
+                raw_parameter_value = value.strip(" " + chr(9))
                 if (
                     not separator
                     or value.count("=") != 0

@@ -1043,3 +1043,5 @@ OAuth redirect URI configuration is no longer silently trimmed; leading or trail
 The configured Discord OAuth callback URI is validated exactly as supplied; Calypsa never trims leading or trailing whitespace from it (or from the value used for dashboard Origin checks). Padded configuration is rejected instead of silently normalized.
 
 Dashboard JSON Content-Type parameters are parsed strictly: only a well-formed optional UTF-8 charset parameter is accepted. Malformed quotes, extra/unknown parameters, empty parameters and malformed media-type tokens are rejected with HTTP 400 before route dispatch.
+
+The strict Content-Type parser treats only HTTP optional whitespace (space and horizontal tab) as whitespace around parameters; it does not use broad character-set stripping that could corrupt parameter names or accidentally normalize other characters.

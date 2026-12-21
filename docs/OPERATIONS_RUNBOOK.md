@@ -723,3 +723,5 @@ Do not include leading or trailing spaces around `DASHBOARD_OAUTH_REDIRECT_URI`.
 Set `DASHBOARD_OAUTH_REDIRECT_URI` without leading or trailing whitespace. Calypsa validates the raw configured value rather than trimming it; padded values fail OAuth setup with HTTP 503 and must be corrected at the environment-variable source.
 
 Dashboard JSON bodies must use a syntactically valid `application/json` or `application/*+json` Content-Type. The only optional parameter is a single UTF-8 charset (quoted or unquoted). Malformed quotes, extra parameters and malformed media types return HTTP 400; valid but unsupported type/charset values return HTTP 415. Avoid clients that append arbitrary Content-Type parameters.
+
+The API parser accepts only HTTP optional whitespace (space and horizontal tab) around Content-Type parameters. Unexpected whitespace characters should be corrected in the calling client, not normalized by a proxy.

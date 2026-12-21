@@ -142,3 +142,5 @@ Leading or trailing whitespace in `DASHBOARD_OAUTH_REDIRECT_URI` is rejected; co
 `DASHBOARD_OAUTH_REDIRECT_URI` is treated as an exact security-sensitive value. Leading or trailing whitespace is invalid and is not silently trimmed during OAuth configuration or dashboard Origin validation.
 
 The private-route JSON Content-Type parser validates media-type tokens and parameter syntax. It accepts only an optional, well-formed `charset=utf-8` or `charset="utf-8"` parameter; malformed quoting, duplicate/unknown parameters and malformed media-type tokens return HTTP 400. Unsupported but syntactically valid media types or charsets retain their HTTP 415 responses.
+
+Content-Type parameter whitespace follows HTTP optional whitespace rules (space or horizontal tab only); other whitespace and malformed syntax are rejected rather than normalized.
