@@ -633,3 +633,8 @@ The cache/security middleware intentionally covers `/api/v1/` and `/auth/`, not 
 ### Private response middleware path boundaries
 
 The middleware matches `/api/v1` and `/auth` as exact paths or as slash-delimited descendants. Exact-prefix 404 responses retain the no-store policy, while unrelated paths such as `/api/v10` and `/author` are not accidentally included by a loose string-prefix match.
+
+
+### Lookalike route exclusion regression
+
+The middleware regression exercises `/api/v10` and `/author` as unrelated 404 paths and asserts none of the private-response cache/security headers are added. This guards against accidental widening of the exact-prefix/slash-boundary policy.
