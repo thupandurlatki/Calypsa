@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from calypsa.api import _safe_csv_cell, create_app
+from calypsa.api import _safe_csv_cell, api_forwarded_allow_ips, create_app
 
 
 class FakeDatabase:
@@ -2410,3 +2410,24 @@ async def test_dashboard_concurrent_guild_requests_share_one_rotated_oauth_refre
         "is_owner": True, "can_manage": True,
     }]}
     assert refresh_calls == 1
+
+
+
+def test_api_forwarded_allow_ips_defaults_to_loopback_only():
+    assert api_forwarded_allow_ips({}) == "127.0.0.1/32"
+
+
+def test_api_forwarded_allow_ips_normalizes_trusted_proxy_networks():
+    assert api_forwarded_allow_ips({
+        "FORWARDED_ALLOW_IPS": "192.0.2.10, 2001:db8::/32,192.0.2.0/24",
+    }) == "192.0.2.10/32,2001:db8::/32,192.0.2.0/24"
+
+
+@pytest.mark.parametrize("value", ["", " , ", "not-an-ip", "192.0.2.1,,192.0.2.2", "*,192.0.2.1"])
+def test_api_forwarded_allow_ips_rejects_invalid_or_ambiguous_values(value: str):
+    with pytest.raises(ValueError):
+        api_forwarded_allow_ips({"FORWARDED_ALLOW_IPS": value})
+
+
+def test_api_forwarded_allow_ips_requires_explicit_wildcard():
+    assert api_forwarded_allow_ips({"FORWARDED_ALLOW_IPS": "*"}) == "*"
