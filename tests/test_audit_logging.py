@@ -2721,3 +2721,19 @@ def test_audit_guild_event_type_index_covers_filtered_dashboard_cursor_query():
         "guild_id", "event_type", "id"
     ]
     assert "ix_audit_log_entries_event_type" not in indexes
+
+
+
+def test_audit_actor_and_target_filter_indexes_cover_dashboard_keyset_queries():
+    from calypsa.models import AuditLogEntry
+
+    indexes = {
+        item.name: list(item.columns.keys())
+        for item in AuditLogEntry.__table__.indexes
+    }
+    assert indexes["ix_audit_log_entries_guild_actor_id"] == [
+        "guild_id", "actor_id", "id"
+    ]
+    assert indexes["ix_audit_log_entries_guild_target_id"] == [
+        "guild_id", "target_id", "id"
+    ]

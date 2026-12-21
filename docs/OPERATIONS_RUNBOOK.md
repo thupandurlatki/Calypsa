@@ -483,3 +483,9 @@ Migration 0057 replaces `ix_audit_log_entries_event_type` with `ix_audit_log_ent
 ### Filtered audit keyset pagination verification
 
 The dashboard API tests cover a two-page audit listing with event type, actor, target and date filters all active. The first page returns the newest matching event and the `before_id` continuation returns the next matching event only, guarding the `(guild_id, event_type, id)` index/query contract.
+
+
+
+### Actor- and target-filtered audit listing indexes
+
+Migration 0058 adds `(guild_id, actor_id, id)` and `(guild_id, target_id, id)` indexes. The dashboard audit endpoint accepts actor and target filters independently and orders/paginates by descending ID; separate composites support either selective filter while retaining guild scoping and cursor order. Existing guild/time, guild/event-type and unfiltered cursor indexes remain unchanged.

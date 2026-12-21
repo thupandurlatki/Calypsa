@@ -147,6 +147,8 @@ class AuditLogEntry(Base):
         Index("ix_audit_log_entries_guild_created", "guild_id", "created_at", "id"),
         Index("ix_audit_log_entries_guild_id_order", "guild_id", "id"),
         Index("ix_audit_log_entries_guild_event_type_id", "guild_id", "event_type", "id"),
+        Index("ix_audit_log_entries_guild_actor_id", "guild_id", "actor_id", "id"),
+        Index("ix_audit_log_entries_guild_target_id", "guild_id", "target_id", "id"),
         Index("ix_audit_log_entries_case_created", "moderation_case_id", "created_at", "id"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

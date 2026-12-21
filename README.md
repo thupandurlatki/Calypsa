@@ -852,3 +852,6 @@ When the dashboard audit listing filters by event type, `(guild_id, event_type, 
 
 
 Dashboard audit listing regression coverage now exercises keyset pagination while event type, actor, target and date filters are active, ensuring the next page stays within the same filtered result set.
+
+
+Dashboard audit actor and target filters each have a guild-scoped composite index ending in `id`, allowing equality filtering and descending-ID keyset pagination without relying on a broad guild scan.

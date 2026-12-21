@@ -2633,4 +2633,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert the first page cursor and the next page under simultaneous event-type, actor, target and date filters.
 - [x] Preserve guild isolation, filter metadata, response shape and export behavior.
 - [x] Document the filtered cursor contract in README and Operations Runbook.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1281 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `4000c83`.
+
+
+## Phase 15 — Production Readiness (Part 278): Index actor- and target-filtered audit listing
+
+- [x] Add `(guild_id, actor_id, id)` for actor-filtered dashboard audit listing and cursor order.
+- [x] Add `(guild_id, target_id, id)` for target-filtered listing when the actor filter is absent.
+- [x] Preserve the existing guild, date, event-type and unfiltered cursor indexes.
+- [x] Add reversible migration 0058 and exact model metadata regression coverage for both composites.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
