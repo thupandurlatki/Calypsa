@@ -43,6 +43,7 @@ log = logging.getLogger(__name__)
 class DashboardOAuthRefreshInvalid(RuntimeError):
     """Raised when Discord has permanently invalidated a stored refresh token."""
 STATE_COOKIE = "calypsa_oauth_state"
+STATE_VERIFIER_COOKIE = "calypsa_oauth_verifier"
 SESSION_COOKIE = "calypsa_session"
 SESSION_MAX_AGE = 30 * 24 * 60 * 60
 STATE_MAX_AGE = 600
@@ -389,6 +390,9 @@ def create_app(
 
     def clear_state_cookie(response: Response, secure: bool) -> None:
         response.delete_cookie(STATE_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
+        response.delete_cookie(
+            STATE_VERIFIER_COOKIE, path="/", secure=secure, httponly=True, samesite="lax",
+        )
 
     async def require_dashboard_identity(store: Any, session_id: str) -> Any:
         """Map invalid cookies and storage outages to consistent HTTP responses."""
@@ -458,9 +462,10 @@ def create_app(
         await enforce_dashboard_rate_limit(request, "oauth-login", limit=10, window_seconds=60)
         client_id, _, redirect_uri, secret, secure = auth_config()
         verifier = secrets.token_urlsafe(48)
-        nonce = secrets.token_urlsafe(32)
-        state_payload = {"nonce": nonce, "verifier": verifier}
-        state = URLSafeTimedSerializer(secret, salt="calypsa-oauth-state").dumps(state_payload)
+        state = secrets.token_urlsafe(32)
+        verifier_cookie = URLSafeTimedSerializer(
+            secret, salt="calypsa-oauth-verifier",
+        ).dumps({"state": state, "verifier": verifier})
         challenge = base64.urlsafe_b64encode(
             hashlib.sha256(verifier.encode("ascii")).digest()
         ).rstrip(b"=").decode("ascii")
@@ -478,6 +483,10 @@ def create_app(
             STATE_COOKIE, state, max_age=STATE_MAX_AGE, httponly=True,
             secure=secure, samesite="lax", path="/",
         )
+        response.set_cookie(
+            STATE_VERIFIER_COOKIE, verifier_cookie, max_age=STATE_MAX_AGE, httponly=True,
+            secure=secure, samesite="lax", path="/",
+        )
         return response
 
     @app.get("/auth/discord/callback", tags=["authentication"])
@@ -485,20 +494,26 @@ def create_app(
         await enforce_dashboard_rate_limit(request, "oauth-callback", limit=20, window_seconds=60)
         client_id, client_secret, redirect_uri, secret, secure = auth_config()
         state_cookie = request.cookies.get(STATE_COOKIE, "")
-        if not state_cookie or not hmac.compare_digest(state_cookie, state):
+        verifier_cookie = request.cookies.get(STATE_VERIFIER_COOKIE, "")
+        if not state_cookie or not hmac.compare_digest(state_cookie, state) or not verifier_cookie:
             response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
             clear_state_cookie(response, secure)
             return response
         try:
-            state_data = URLSafeTimedSerializer(secret, salt="calypsa-oauth-state").loads(
-                state, max_age=STATE_MAX_AGE,
-            )
+            verifier_data = URLSafeTimedSerializer(
+                secret, salt="calypsa-oauth-verifier",
+            ).loads(verifier_cookie, max_age=STATE_MAX_AGE)
         except (BadSignature, SignatureExpired):
             response = RedirectResponse("/?auth_error=expired_state", status_code=303)
             clear_state_cookie(response, secure)
             return response
-        verifier = state_data.get("verifier") if isinstance(state_data, dict) else None
-        if not isinstance(verifier, str) or not verifier:
+        verifier_state = verifier_data.get("state") if isinstance(verifier_data, dict) else None
+        verifier = verifier_data.get("verifier") if isinstance(verifier_data, dict) else None
+        if (
+            not isinstance(verifier_state, str)
+            or not hmac.compare_digest(verifier_state, state)
+            or not isinstance(verifier, str) or not verifier
+        ):
             response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
             clear_state_cookie(response, secure)
             return response

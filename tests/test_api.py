@@ -448,7 +448,14 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
             state = query["state"][0]
             assert query["scope"] == ["identify guilds"]
             assert query["code_challenge_method"] == ["S256"]
-            assert login.cookies[ "calypsa_oauth_state" ] == state
+            assert login.cookies["calypsa_oauth_state"] == state
+            verifier_cookie = login.cookies["calypsa_oauth_verifier"]
+            from itsdangerous import URLSafeTimedSerializer
+            verifier_data = URLSafeTimedSerializer(
+                "test-session-secret-with-enough-entropy", salt="calypsa-oauth-verifier",
+            ).loads(verifier_cookie, max_age=600)
+            assert verifier_data["state"] == state
+            assert verifier_data["verifier"] not in login.headers["location"]
             assert "httponly" in login.headers["set-cookie"].lower()
             assert "secure" in login.headers["set-cookie"].lower()
 
@@ -464,6 +471,7 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
             assert callback.headers["location"] == "/"
             callback_cookies = callback.headers.get_list("set-cookie")
             assert any("calypsa_oauth_state" in value for value in callback_cookies)
+            assert any("calypsa_oauth_verifier" in value for value in callback_cookies)
             session_cookie = next(value for value in callback_cookies if "calypsa_session" in value)
             assert "httponly" in session_cookie.lower()
             assert "secure" in session_cookie.lower()
@@ -2607,3 +2615,35 @@ async def test_dashboard_invalid_discord_refresh_token_revokes_session_and_retur
     assert after_revoke.status_code == 401
     assert refresh_calls == 1
     assert session_id not in store.rows
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_oauth_rejects_missing_pkce_verifier_cookie_before_token_exchange():
+    requests: list[httpx.Request] = []
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(
+            lambda request: requests.append(request) or httpx.Response(500),
+        ),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            client.cookies.delete("calypsa_oauth_verifier")
+            response = await client.get(
+                "/auth/discord/callback",
+                params={"code": "one-time-code", "state": state},
+                follow_redirects=False,
+            )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/?auth_error=invalid_state"
+    assert requests == []

@@ -3055,4 +3055,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add an API regression test verifying the revoked session cannot be reused.
 - [x] Update README and dashboard API documentation.
 
+
+## Phase 15 — Production Readiness (Part 327): Keep the PKCE verifier out of the OAuth authorization URL
+
+- [x] Replace the signed state payload containing the verifier with an opaque random state value.
+- [x] Store the signed PKCE verifier in a separate HttpOnly, SameSite=Lax cookie with the same short lifetime.
+- [x] Bind the verifier cookie to the random state and validate its signature and age before token exchange.
+- [x] Clear both state and verifier cookies on callback success and every callback failure path.
+- [x] Add regression coverage proving the verifier is absent from the authorization URL and a missing verifier cookie is rejected before token exchange.
+- [x] Update README and dashboard API documentation.
+
 - [x] Final verification: GitHub Actions run #1527 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 95bc11d3c897b9785156d4ab26aa44ce4e07a248. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP is kept false there.
