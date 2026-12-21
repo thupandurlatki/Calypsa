@@ -3243,3 +3243,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve exact Host and Origin validation and non-browser clients that omit Fetch Metadata.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1571 passed all 7 jobs; Railway deployment 6f8352fb-a66e-4230-bde6-e48dba203cd3 succeeded.
+
+
+## Phase 15 — Production Readiness (Part 347): Reject ambiguous authentication cookies
+
+- [x] Reject duplicate session, OAuth state and PKCE verifier cookie names before route handling.
+- [x] Detect duplicates both within one Cookie field and across split Cookie header fields.
+- [x] Return a generic HTTP 400 with private no-store/security headers; do not choose first/last credentials.
+- [x] Add regression coverage for duplicate session, OAuth state, split Cookie fields and an ordinary single session cookie.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

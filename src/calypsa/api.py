@@ -263,6 +263,26 @@ def create_app(
             path == prefix or path.startswith(f"{prefix}/")
             for prefix in ("/api/v1", "/auth")
         )
+        if path == "/auth" or path.startswith("/auth/") or path == "/api/v1" or path.startswith("/api/v1/"):
+            # Authentication cookies are bearer credentials. Duplicate cookie
+            # names are ambiguous because clients and intermediaries may choose
+            # different values from the same request.
+            sensitive_cookies = {"calypsa_session", "calypsa_oauth_state", "calypsa_oauth_verifier"}
+            cookie_counts: dict[str, int] = {}
+            for cookie_header in request.headers.getlist("cookie"):
+                for item in cookie_header.split(";"):
+                    name, separator, _value = item.strip().partition("=")
+                    if separator and name in sensitive_cookies:
+                        cookie_counts[name] = cookie_counts.get(name, 0) + 1
+            if any(count > 1 for count in cookie_counts.values()):
+                response = JSONResponse(status_code=400, content={"detail": "Ambiguous authentication cookie."})
+                response.headers["Cache-Control"] = "no-store"
+                response.headers["Pragma"] = "no-cache"
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["X-Frame-Options"] = "DENY"
+                return response
+
         is_mutation = request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}
         is_cookie_authenticated_mutation = (
             is_mutation

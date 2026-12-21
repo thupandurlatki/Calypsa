@@ -96,3 +96,5 @@ The mutation guard also verifies that the incoming Host authority matches the co
 
 
 The frontend Nginx proxy passes the incoming X-Real-IP header through to the API so a dedicated API service can optionally use the address overwritten by Railway's public edge. If the header is duplicated or malformed, the API ignores it and uses the ASGI peer address instead. The API still ignores that header by default. Set DASHBOARD_TRUST_RAILWAY_X_REAL_IP=true only on the separate API service after verifying public-edge ingress and treating every private-network caller in that environment as trusted; never enable it on the current Discord worker.
+
+Authentication endpoints reject duplicate `calypsa_session`, `calypsa_oauth_state` or `calypsa_oauth_verifier` cookie names, including duplicates split across multiple `Cookie` header fields. The API returns a generic HTTP 400 with private no-store/security headers before processing the request.

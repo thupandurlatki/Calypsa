@@ -2874,6 +2874,41 @@ async def test_dashboard_logout_rejects_cross_origin_request_before_revocation()
 
 
 @pytest.mark.asyncio
+async def test_dashboard_rejects_duplicate_authentication_cookies():
+    app = create_app()
+
+    @app.get("/api/v1/test/cookie-guard", status_code=204)
+    async def cookie_guard_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        duplicate_session = await client.get(
+            "/api/v1/test/cookie-guard",
+            headers={"Cookie": "calypsa_session=first; theme=dark; calypsa_session=second"},
+        )
+        duplicate_split_headers = await client.get(
+            "/api/v1/test/cookie-guard",
+            headers=[("Cookie", "calypsa_session=first"), ("Cookie", "calypsa_session=second")],
+        )
+        duplicate_oauth_state = await client.get(
+            "/auth/discord/callback",
+            headers={"Cookie": "calypsa_oauth_state=one; calypsa_oauth_state=two"},
+        )
+        ordinary_cookie = await client.get(
+            "/api/v1/test/cookie-guard", headers={"Cookie": "calypsa_session=single; theme=dark"},
+        )
+
+    for response in (duplicate_session, duplicate_split_headers, duplicate_oauth_state):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Ambiguous authentication cookie."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert ordinary_cookie.status_code == 204
+
+
+@pytest.mark.asyncio
 async def test_dashboard_mutation_origin_parser_fails_closed_on_invalid_host_and_duplicate_origin():
     app = create_app()
 
