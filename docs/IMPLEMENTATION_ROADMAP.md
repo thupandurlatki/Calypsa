@@ -2255,4 +2255,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Record the actor/opener, channel, ticket resource ID and reason length without copying user-provided ticket text into audit metadata.
 - [x] Route the event through the existing audit outbox and notification dispatcher when configured.
 - [x] Preserve duplicate-open protection, cleanup on persistence failure, existing channel overwrites and opener/staff authorization.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1229 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `9eb4a38`.
+
+
+## Phase 15 — Production readiness (Part 237): Audit ticket configuration changes
+
+- [x] Emit a durable ticket_settings_configured event after the authorized configuration transaction succeeds.
+- [x] Record the acting administrator and category, staff-role and transcript-destination IDs as structured resource metadata.
+- [x] Route the event through the existing audit outbox/notification dispatcher without duplicating audit persistence code.
+- [x] Preserve community.manage authorization, existing command usage and configured ticket behavior.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

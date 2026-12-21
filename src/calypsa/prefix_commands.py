@@ -2022,6 +2022,18 @@ class PrefixCommands(commands.Cog):
             await CommunityWorkflowService(session).configure_tickets(
                 guild.id, actor.id, category.id, staff_role.id,
                 transcript_channel.id if transcript_channel else None)
+        audit_event = getattr(self.bot, "_audit_event", None)
+        if callable(audit_event):
+            await audit_event(
+                guild, "ticket_settings_configured", actor_id=actor.id,
+                channel_id=ctx.channel.id if ctx.channel is not None else None,
+                resource_type="guild_ticket_settings", resource_id=guild.id,
+                details={
+                    "category_id": category.id,
+                    "staff_role_id": staff_role.id,
+                    "transcript_channel_id": transcript_channel.id if transcript_channel else None,
+                },
+            )
         await ctx.reply("Ticket settings saved.", mention_author=False)
 
     @ticket_prefix.command(name="open")

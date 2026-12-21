@@ -711,3 +711,8 @@ Ticket closure now re-locks the open ticket row inside the final transaction. Co
 ### Phase 15 — Production readiness (Part 236): Audit ticket openings
 
 Successful ticket creation now emits a durable ticket_opened event with actor, opener, channel and ticket resource identifiers. The audit metadata records only the reason length rather than copying the user's ticket text; configured audit destinations receive the event through the existing outbox.
+
+
+### Phase 15 — Production readiness (Part 237): Audit ticket configuration changes
+
+Authorized ticket setup changes now emit a durable ticket_settings_configured event with the actor and configured category, staff-role and transcript-channel identifiers. The existing audit outbox handles optional delivery to configured audit channels.

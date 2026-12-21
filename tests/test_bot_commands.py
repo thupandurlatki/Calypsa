@@ -659,3 +659,70 @@ async def test_ticket_open_emits_audit_event_after_persistence(monkeypatch):
     assert kwargs["resource_id"] == 99
     assert kwargs["details"] == {"ticket_id": 99, "reason_length": len("Need support")}
     ctx.reply.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_ticket_setup_emits_audit_event_for_configuration(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+
+    class Category:
+        id = 66
+
+    class Role:
+        id = 77
+        managed = False
+        def is_default(self):
+            return False
+
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+
+    class Service:
+        def __init__(self, session):
+            pass
+        async def configure_tickets(self, guild_id, actor_id, category_id, staff_role_id, transcript_channel_id):
+            assert (guild_id, actor_id, category_id, staff_role_id, transcript_channel_id) == (1, 55, 66, 77, 88)
+
+    class RBAC:
+        def __init__(self, session):
+            pass
+        async def check(self, subject, permission):
+            assert permission == "community.manage"
+            return SimpleNamespace(allowed=True)
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    guild = SimpleNamespace(id=1, owner_id=55)
+    actor = Member()
+    category, staff_role = Category(), Role()
+    transcript_channel = SimpleNamespace(id=88)
+    ctx = SimpleNamespace(
+        guild=guild, author=actor, channel=SimpleNamespace(id=89),
+        reply=AsyncMock(),
+    )
+    audit = AsyncMock()
+    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=audit))
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+    monkeypatch.setattr("calypsa.prefix_commands.RBACService", RBAC)
+
+    await cog.ticket_setup_prefix.callback(cog, ctx, category, staff_role, transcript_channel)
+
+    audit.assert_awaited_once()
+    args, kwargs = audit.await_args
+    assert args == (guild, "ticket_settings_configured")
+    assert kwargs["actor_id"] == actor.id
+    assert kwargs["resource_type"] == "guild_ticket_settings"
+    assert kwargs["resource_id"] == guild.id
+    assert kwargs["details"] == {
+        "category_id": 66, "staff_role_id": 77, "transcript_channel_id": 88,
+    }
+    ctx.reply.assert_awaited_once()

@@ -267,3 +267,8 @@ The close operation locks and revalidates the open ticket record before persisti
 ### Ticket opening audit trail
 
 Successful ticket creation is recorded as ticket_opened with actor/opener, channel and ticket resource identifiers. The audit event stores the reason length only; the full user-provided reason remains in the ticket channel/topic and is not copied into audit metadata.
+
+
+### Ticket configuration audit trail
+
+Successful ticket setup changes are recorded as ticket_settings_configured with the administrator and category, staff-role and transcript-destination IDs. Review this event when investigating ticket visibility or archive-routing issues.
