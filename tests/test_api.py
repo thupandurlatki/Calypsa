@@ -1060,6 +1060,10 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
                         "session_identifier": "session-must-not-leak",
                         "Authorization": "bearer-must-not-leak",
                         "api_key": "key-must-not-leak",
+                        "webhook_url": "https://discord.com/api/webhooks/123/webhook-must-not-leak",
+                        "jwt": "jwt-must-not-leak",
+                        "signing_key": "signing-key-must-not-leak",
+                        "bearer": "bearer-value-must-not-leak",
                         "items": [{"refresh_token": "refresh-must-not-leak"}] * 25,
                         "long_text": "x" * 600,
                         "many_keys": {f"field-{index}": index for index in range(40)},
@@ -1128,6 +1132,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
         for sensitive_value in (
             "must-not-leak", "session-must-not-leak", "bearer-must-not-leak",
             "key-must-not-leak", "refresh-must-not-leak",
+            "webhook-must-not-leak", "jwt-must-not-leak",
+            "signing-key-must-not-leak", "bearer-value-must-not-leak",
         ):
             assert sensitive_value not in exported.text
         assert denied_export.status_code == 403
@@ -1145,6 +1151,10 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
                 "session_identifier": "[REDACTED]",
                 "Authorization": "[REDACTED]",
                 "api_key": "[REDACTED]",
+                "webhook_url": "[REDACTED]",
+                "jwt": "[REDACTED]",
+                "signing_key": "[REDACTED]",
+                "bearer": "[REDACTED]",
                 "items": [{"refresh_token": "[REDACTED]"}] * 20,
                 "long_text": "x" * 500,
                 "many_keys": {f"field-{index}": index for index in range(30)},

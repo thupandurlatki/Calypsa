@@ -985,3 +985,6 @@ Audit CSV export neutralizes spreadsheet formulas even when formula prefixes are
 CSV formula detection also skips Unicode control/format prefixes and applies NFKC normalization for compatibility-form formula characters before deciding whether to prefix the cell.
 
 CSV cell serialization also replaces invalid lone Unicode surrogates with a UTF-8-safe question mark so one malformed audit value cannot fail the full export.
+
+
+Audit-detail redaction also covers Discord webhook URLs, bearer credentials, JWT values and signing/access/refresh keys, including nested objects.

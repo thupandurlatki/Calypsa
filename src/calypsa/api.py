@@ -131,7 +131,8 @@ class SecuritySettingsUpdate(BaseModel):
 
 _SENSITIVE_AUDIT_KEY_FRAGMENTS = (
     "token", "secret", "password", "authorization", "session",
-    "cookie", "credential", "apikey", "privatekey",
+    "cookie", "credential", "apikey", "privatekey", "webhook",
+    "bearer", "jwt", "signingkey", "accesskey", "refreshkey",
 )
 
 
