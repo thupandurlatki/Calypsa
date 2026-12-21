@@ -2679,4 +2679,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the maximum supported cursor remains accepted and the first out-of-range value returns HTTP 422.
 - [x] Preserve existing moderation-case filters, descending-ID pagination, guild isolation and RBAC behavior; no schema change.
 - [x] Update README and Operations Runbook with the route contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1305 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `1e619c8`.
+
+
+## Phase 15 — Production Readiness (Part 283): Index combined audit actor and target filters
+
+- [x] Add composite `(guild_id, actor_id, target_id, id)` for requests filtering by both actor and target.
+- [x] Preserve the independent actor-only, target-only, event-type, unfiltered cursor and guild/time index paths.
+- [x] Add reversible migration 0059 and model metadata regression coverage for the exact index columns.
+- [x] Preserve guild scoping, descending-ID pagination and API response behavior; no audit rows are modified.
+- [x] Update README and Operations Runbook with the combined-filter query path.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
