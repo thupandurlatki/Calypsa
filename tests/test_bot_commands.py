@@ -460,3 +460,27 @@ async def test_giveaway_worker_keyset_pagination_skips_unavailable_early_records
     assert page_calls == [(None, 50), ((expiry, 2), 50), ((expiry, 3), 50)]
     assert announced == [3]
     assert message.embed.fields[0].value == "<@403>"
+
+
+@pytest.mark.asyncio
+async def test_giveaway_reroll_reopens_durable_original_message_announcement():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from calypsa.community_workflows import CommunityWorkflowService
+
+    ended_at = datetime.now(UTC)
+    item = SimpleNamespace(
+        winner_count=1, entrants=[1, 2], winners=[1], ended_at=ended_at,
+        announcement_sent_at=datetime.now(UTC),
+    )
+
+    class Session:
+        async def commit(self):
+            return None
+
+    winners = await CommunityWorkflowService(Session()).draw(item, reroll=True)
+
+    assert winners == [2]
+    assert item.winners == [1, 2]
+    assert item.ended_at == ended_at
+    assert item.announcement_sent_at is None

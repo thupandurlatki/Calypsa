@@ -681,3 +681,8 @@ Expired giveaways now retain a durable pending-announcement state after their wi
 ### Phase 15 — Production readiness (Part 230): Prevent giveaway backlog starvation
 
 The existing giveaway worker now processes pending completion announcements with stable keyset pagination ordered by expiry timestamp and giveaway ID. A missing guild/channel, deleted message, or transient Discord failure no longer pins the first page and prevents later giveaways from completing. Participant join and leave mutations use row locks to prevent concurrent reaction changes from overwriting each other.
+
+
+### Phase 15 — Production readiness (Part 231): Keep rerolled winners synchronized
+
+Completed giveaway rerolls now mark the original-message result as pending again. The existing worker updates the result field with the full winner history while preserving prior winners and the completed timestamp. The same durable retry path is used; no new command, permission or worker is added.

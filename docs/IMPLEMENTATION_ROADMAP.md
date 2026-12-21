@@ -2198,4 +2198,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Validate bounded page sizes and retain pending records for retry on the next cycle.
 - [x] Serialize both participant joins and leaves with row locks to prevent concurrent JSON entrant-list updates from overwriting one another.
 - [x] Add worker regression coverage for pagination across equal expiry timestamps and unavailable early records.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1219 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `f9072f1`.
+
+
+## Phase 15 — Production readiness (Part 231): Keep rerolled winners synchronized
+
+- [x] When a completed giveaway is rerolled, reset its durable announcement marker so the existing worker republishes the updated winner list on the original giveaway message.
+- [x] Preserve the previous winner history and completed timestamp; exclude previous winners from the reroll candidate pool.
+- [x] Reuse the idempotent result-field update and existing pending-announcement retry path; do not create another worker or duplicate result field.
+- [x] Add a regression test for winner selection, retained winner history, and announcement re-queueing.
+- [x] Preserve the existing community.manage authorization and prefix command usage; no new command or RBAC permission is introduced.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

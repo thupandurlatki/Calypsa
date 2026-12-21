@@ -237,3 +237,8 @@ The existing community worker keeps expired giveaways pending until the original
 ### Giveaway backlog monitoring
 
 The existing community worker pages pending giveaway completions by expiry timestamp and giveaway ID. It advances past unavailable guilds/channels and per-giveaway Discord failures while retaining those records for the next cycle. Investigate repeated failures from logs, but do not delete pending giveaway records to unblock later work.
+
+
+### Giveaway reroll recovery
+
+A successful reroll reopens the existing durable announcement marker. The community worker updates the original giveaway message with the expanded winner history and retries that edit if Discord or the database is temporarily unavailable. The reroll command's existing result message remains in place; do not manually create additional winner records.

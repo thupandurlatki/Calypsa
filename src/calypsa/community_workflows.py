@@ -94,7 +94,11 @@ class CommunityWorkflowService:
             pool = [x for x in pool if x not in set(previous_winners)]
         selected = random.SystemRandom().sample(pool, min(item.winner_count, len(pool))) if pool else []
         item.winners = previous_winners + selected if reroll else selected
-        if not reroll:
+        if reroll:
+            # The existing worker republishes the updated winner list on the original
+            # giveaway message; keep it pending until that idempotent edit succeeds.
+            item.announcement_sent_at = None
+        else:
             item.ended_at = datetime.now(UTC)
         await self.session.commit()
         return selected
