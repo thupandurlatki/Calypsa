@@ -44,6 +44,17 @@ def test_audit_log_entries_can_reference_moderation_cases() -> None:
     assert "ix_audit_log_entries_moderation_case_id" not in indexes
 
 
+def test_audit_actor_target_composite_index_is_registered() -> None:
+    from calypsa.models import AuditLogEntry
+
+    indexes = {
+        index.name: list(index.columns.keys())
+        for index in AuditLogEntry.__table__.indexes
+    }
+    assert indexes["ix_audit_log_entries_guild_actor_target_id"] == [
+        "guild_id", "actor_id", "target_id", "id",
+    ]
+
 def test_mute_role_settings_table_is_registered() -> None:
     assert "guild_mute_role_settings" in Base.metadata.tables
     assert GuildMuteRoleSettings.__tablename__ == "guild_mute_role_settings"
