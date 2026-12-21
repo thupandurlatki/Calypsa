@@ -783,3 +783,6 @@ Expired audit outbox leases are now explicitly flushed before the worker selects
 
 
 The due-giveaway announcement query now has a composite index covering announcement status, expiry timestamp and ID tie-breaker, matching its keyset pagination order for large backlogs.
+
+
+The durable audit outbox ready-row index now includes the outbox ID tie-breaker, matching the worker’s `(available_at, id)` claim order for large pending queues.

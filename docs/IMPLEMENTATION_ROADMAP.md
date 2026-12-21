@@ -2424,3 +2424,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add migration 0036 with a reversible index replacement that preserves existing giveaway rows.
 - [x] Add model metadata regression coverage for the exact composite index columns.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1254 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `a0092cc`.
+
+
+## Phase 15 — Production Readiness (Part 255): Index audit outbox claim ordering
+
+- [x] Extend the ready-outbox composite index with the outbox ID used as the stable claim-order tie-breaker.
+- [x] Align the index with the worker filter and `(available_at, id)` ordering.
+- [x] Add migration 0037 with a reversible index replacement that preserves outbox and attempt rows.
+- [x] Add model metadata regression coverage for the exact composite index columns.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

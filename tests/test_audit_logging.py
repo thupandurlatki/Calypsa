@@ -2437,3 +2437,14 @@ async def test_durable_worker_reclaims_expired_lease_with_autoflush_disabled():
     finally:
         await client.close()
         await engine.dispose()
+
+
+
+def test_audit_outbox_ready_index_covers_claim_ordering():
+    from calypsa.models import AuditNotificationOutbox
+
+    index = next(
+        item for item in AuditNotificationOutbox.__table__.indexes
+        if item.name == "ix_audit_outbox_status_available"
+    )
+    assert list(index.columns.keys()) == ["status", "available_at", "id"]

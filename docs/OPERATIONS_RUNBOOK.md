@@ -339,3 +339,6 @@ Calypsa uses `autoflush=False` for database sessions. The audit outbox worker ex
 
 
 Migration 0036 extends `ix_community_giveaways_announcement_due` to `(announcement_sent_at, ends_at, id)` so the existing due-announcement keyset query can filter and order using the same composite index. The migration changes only the index and preserves giveaway records.
+
+
+Migration 0037 extends `ix_audit_outbox_status_available` to `(status, available_at, id)` to match the durable audit worker claim filter and ordering. It changes only the index; outbox records and attempt history are preserved.
