@@ -376,6 +376,21 @@ def create_app(
     def clear_state_cookie(response: Response, secure: bool) -> None:
         response.delete_cookie(STATE_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
 
+    async def require_dashboard_identity(store: Any, session_id: str):
+        """Map invalid cookies and storage outages to consistent HTTP responses."""
+        try:
+            identity = await require_dashboard_identity(store, session_id)
+        except DashboardSessionError:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
+        except SQLAlchemyError:
+            log.exception("Dashboard session identity lookup failed.")
+            raise HTTPException(
+                status_code=503, detail="Dashboard session storage is unavailable.",
+            ) from None
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+        return identity
+
     @app.get("/health/live", tags=["health"])
     async def liveness() -> dict[str, str]:
         return {"status": "ok"}
@@ -559,7 +574,7 @@ def create_app(
         if store is None:
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.")
         try:
-            data = await store.get_identity(token)
+            data = await require_dashboard_identity(store, token)
         except DashboardSessionError:
             log.exception("Dashboard session validation failed.")
             raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
@@ -684,7 +699,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard workspace identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -837,7 +852,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard session identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -895,7 +910,7 @@ def create_app(
         store = getattr(app.state, "dashboard_session_store", None)
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
-        identity = await store.get_identity(session_id)
+        identity = await require_dashboard_identity(store, session_id)
         if identity is None:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
         guild = workspace["guild"]
@@ -935,7 +950,7 @@ def create_app(
         store = getattr(app.state, "dashboard_session_store", None)
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
-        identity = await store.get_identity(session_id)
+        identity = await require_dashboard_identity(store, session_id)
         if identity is None:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
         guild = workspace["guild"]
@@ -970,7 +985,7 @@ def create_app(
         store = getattr(app.state, "dashboard_session_store", None)
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
-        identity = await store.get_identity(session_id)
+        identity = await require_dashboard_identity(store, session_id)
         if identity is None:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
         db = getattr(app.state, "database", None)
@@ -1010,7 +1025,7 @@ def create_app(
         store = getattr(app.state, "dashboard_session_store", None)
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
-        identity = await store.get_identity(session_id)
+        identity = await require_dashboard_identity(store, session_id)
         if identity is None:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
         guild = workspace["guild"]
@@ -1046,7 +1061,7 @@ def create_app(
         store = getattr(app.state, "dashboard_session_store", None)
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
-        identity = await store.get_identity(session_id)
+        identity = await require_dashboard_identity(store, session_id)
         if identity is None:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.")
         guild = workspace["guild"]
@@ -1108,7 +1123,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard AutoMod identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -1189,7 +1204,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard AutoMod rule identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -1243,7 +1258,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard AutoMod rule identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -1290,7 +1305,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard AutoMod rule identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -1358,7 +1373,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard security settings identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -1435,7 +1450,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard moderation identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -1547,7 +1562,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard audit identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -1673,7 +1688,7 @@ def create_app(
         if not session_id or store is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         try:
-            identity = await store.get_identity(session_id)
+            identity = await require_dashboard_identity(store, session_id)
         except SQLAlchemyError:
             log.exception("Dashboard session identity lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
@@ -1717,6 +1732,10 @@ def create_app(
         if token and store is not None:
             try:
                 await store.revoke(token)
+            except DashboardSessionError:
+                # Malformed or tampered cookies are already unauthenticated;
+                # still clear the browser cookie and complete logout.
+                pass
             except SQLAlchemyError:
                 log.exception("Dashboard session revocation failed.")
                 raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
