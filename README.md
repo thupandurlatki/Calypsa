@@ -676,3 +676,8 @@ Calypsa now cancels and awaits its temporary-role expiry and community giveaway 
 ### Phase 15 — Production readiness (Part 229): Recover giveaway announcements
 
 Expired giveaways now retain a durable pending-announcement state after their winner draw. The existing single worker retries updating the original giveaway message until Discord accepts the edit and PostgreSQL records the announcement as delivered. The result field is replaced rather than appended, so retries do not duplicate winners. Reaction entrants are imported through an expiry-only path before the draw; ordinary joins remain closed at the configured end time. No additional worker or Discord message-send side effect is introduced.
+
+
+### Phase 15 — Production readiness (Part 230): Prevent giveaway backlog starvation
+
+The existing giveaway worker now processes pending completion announcements with stable keyset pagination ordered by expiry timestamp and giveaway ID. A missing guild/channel, deleted message, or transient Discord failure no longer pins the first page and prevents later giveaways from completing. Participant join and leave mutations use row locks to prevent concurrent reaction changes from overwriting each other.

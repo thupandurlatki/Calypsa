@@ -307,7 +307,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
     class Service:
         def __init__(self, session):
             pass
-        async def due_giveaways(self):
+        async def due_giveaways(self, *, after=None, limit=50):
             return [giveaway] if calls["announced"] == 0 else []
         async def giveaway(self, guild_id, giveaway_id):
             return giveaway
@@ -366,3 +366,90 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
     assert calls == {"edits": 2, "announced": 1, "draws": 0, "sends": 0}
     assert [field.name for field in message.edited_embeds[-1].fields] == ["Result"]
     assert message.edited_embeds[-1].fields[0].value == "<@404>"
+
+
+@pytest.mark.asyncio
+async def test_giveaway_worker_keyset_pagination_skips_unavailable_early_records(monkeypatch):
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import discord
+    from calypsa.bot import CalypsaBot
+
+    expiry = datetime.now(UTC) - timedelta(minutes=2)
+    records = [
+        SimpleNamespace(id=i, guild_id=100 + i, channel_id=200 + i, message_id=300 + i,
+                        ends_at=expiry, ended_at=expiry, winners=[400 + i])
+        for i in (1, 2, 3)
+    ]
+    page_calls = []
+    announced = []
+
+    class Service:
+        def __init__(self, session):
+            pass
+        async def due_giveaways(self, *, after=None, limit=50):
+            page_calls.append((after, limit))
+            if after is None:
+                return records[:2]
+            if after == (expiry, 2):
+                return records[2:]
+            return []
+        async def giveaway(self, guild_id, giveaway_id):
+            return next((record for record in records if record.id == giveaway_id), None)
+        async def mark_giveaway_announced(self, guild_id, giveaway_id):
+            announced.append(giveaway_id)
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    class Message:
+        def __init__(self):
+            self.embeds = [discord.Embed(title="Giveaway")]
+            self.reactions = []
+        async def edit(self, *, embed):
+            self.embed = embed
+
+    message = Message()
+
+    class Channel:
+        async def fetch_message(self, message_id):
+            return message
+
+    valid_channel = Channel()
+
+    class Guild:
+        def __init__(self, channel):
+            self.channel = channel
+        def get_channel(self, channel_id):
+            return self.channel
+
+    guilds = {
+        101: None,
+        102: Guild(None),
+        103: Guild(valid_channel),
+    }
+    bot = SimpleNamespace(
+        wait_until_ready=AsyncMock(), is_closed=lambda: False, database=Database(),
+        get_guild=lambda guild_id: guilds[guild_id],
+    )
+
+    async def stop_after_pages(seconds):
+        if len(page_calls) >= 3:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr("calypsa.bot.CommunityWorkflowService", Service)
+    monkeypatch.setattr("calypsa.bot.discord.TextChannel", Channel)
+    monkeypatch.setattr("calypsa.bot.asyncio.sleep", stop_after_pages)
+    with pytest.raises(asyncio.CancelledError):
+        await CalypsaBot._community_giveaway_loop(bot)
+
+    assert page_calls == [(None, 50), ((expiry, 2), 50), ((expiry, 3), 50)]
+    assert announced == [3]
+    assert message.embed.fields[0].value == "<@403>"

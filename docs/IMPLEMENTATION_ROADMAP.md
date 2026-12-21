@@ -2188,4 +2188,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reuse persisted winners on retries; update the original giveaway message with a replaceable result field rather than creating duplicate announcement messages.
 - [x] Allow the expiry worker to import reaction entrants after the deadline while keeping normal participant joins closed.
 - [x] Preserve the single-worker topology and existing command, permission, help, and audit surfaces; no user-facing command or RBAC change.
-- [ ] Verify migration 0033, Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
+- [x] Verify migration 0033, Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1217 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `0b1f690`.
+
+
+## Phase 15 — Production readiness (Part 230): Prevent giveaway backlog starvation
+
+- [x] Add stable keyset pagination ordered by expiry timestamp and giveaway ID for pending giveaway completion records.
+- [x] Continue past unavailable guilds/channels and Discord/API failures so an early pending record cannot starve later giveaways.
+- [x] Validate bounded page sizes and retain pending records for retry on the next cycle.
+- [x] Serialize both participant joins and leaves with row locks to prevent concurrent JSON entrant-list updates from overwriting one another.
+- [x] Add worker regression coverage for pagination across equal expiry timestamps and unavailable early records.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

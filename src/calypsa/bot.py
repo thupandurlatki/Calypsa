@@ -659,70 +659,77 @@ class CalypsaBot(commands.Bot):
         while not self.is_closed():
             if self.database is not None:
                 try:
-                    async with self.database.session() as session:
-                        due = await CommunityWorkflowService(session).due_giveaways()
-                    for giveaway in due:
-                        guild = self.get_guild(giveaway.guild_id)
-                        channel = guild.get_channel(giveaway.channel_id) if guild else None
-                        if not isinstance(channel, discord.TextChannel):
-                            continue
-                        try:
-                            message = await channel.fetch_message(giveaway.message_id)
-                            async with self.database.session() as session:
-                                current = await CommunityWorkflowService(session).giveaway(
-                                    giveaway.guild_id, giveaway.id
-                                )
-                            if current is None:
-                                continue
-                            if current.ended_at is None:
-                                # Import reactions once at expiry. The normal join path closes
-                                # at ends_at, so this recovery path explicitly permits late sync.
-                                reaction = discord.utils.get(message.reactions, emoji="🎉")
-                                if reaction is not None:
-                                    async for entrant in reaction.users(limit=None):
-                                        if not entrant.bot:
-                                            async with self.database.session() as session:
-                                                await CommunityWorkflowService(session).join_giveaway(
-                                                    giveaway.guild_id, giveaway.message_id, entrant.id,
-                                                    allow_expired=True,
-                                                )
+                    cursor = None
+                    while True:
+                        async with self.database.session() as session:
+                            due = await CommunityWorkflowService(session).due_giveaways(
+                                after=cursor, limit=50,
+                            )
+                        if not due:
+                            break
+                        for giveaway in due:
+                            cursor = (giveaway.ends_at, giveaway.id)
+                            try:
+                                guild = self.get_guild(giveaway.guild_id)
+                                channel = guild.get_channel(giveaway.channel_id) if guild else None
+                                if not isinstance(channel, discord.TextChannel):
+                                    continue
+                                message = await channel.fetch_message(giveaway.message_id)
                                 async with self.database.session() as session:
-                                    service = CommunityWorkflowService(session)
-                                    current = await service.giveaway(giveaway.guild_id, giveaway.id)
-                                    if current is None:
-                                        continue
-                                    winners = await service.draw(current)
-                            else:
-                                winners = list(current.winners or [])
+                                    current = await CommunityWorkflowService(session).giveaway(
+                                        giveaway.guild_id, giveaway.id
+                                    )
+                                if current is None:
+                                    continue
+                                if current.ended_at is None:
+                                    # Import reactions once at expiry. The normal join path closes
+                                    # at ends_at, so this recovery path explicitly permits late sync.
+                                    reaction = discord.utils.get(message.reactions, emoji="🎉")
+                                    if reaction is not None:
+                                        async for entrant in reaction.users(limit=None):
+                                            if not entrant.bot:
+                                                async with self.database.session() as session:
+                                                    await CommunityWorkflowService(session).join_giveaway(
+                                                        giveaway.guild_id, giveaway.message_id, entrant.id,
+                                                        allow_expired=True,
+                                                    )
+                                    async with self.database.session() as session:
+                                        service = CommunityWorkflowService(session)
+                                        current = await service.giveaway(giveaway.guild_id, giveaway.id)
+                                        if current is None:
+                                            continue
+                                        winners = await service.draw(current)
+                                else:
+                                    winners = list(current.winners or [])
 
-                            # Edit the original giveaway message as the single announcement
-                            # surface. Replacing a named field makes retries idempotent even
-                            # if Discord accepted the edit but the following DB commit failed.
-                            embed = message.embeds[0] if message.embeds else discord.Embed(title="🎉 Giveaway")
-                            for field_index in reversed(range(len(embed.fields))):
-                                if embed.fields[field_index].name == "Result":
-                                    embed.remove_field(field_index)
-                            result_text = (
-                                ", ".join(f"<@{uid}>" for uid in winners)
-                                if winners else "No valid entries."
-                            )
-                            embed.add_field(name="Result", value=result_text, inline=False)
-                            embed.set_footer(text=f"Giveaway #{giveaway.id} · Ended")
-                            await message.edit(embed=embed)
-                            async with self.database.session() as session:
-                                await CommunityWorkflowService(session).mark_giveaway_announced(
-                                    giveaway.guild_id, giveaway.id
+                                # Edit the original giveaway message as the single announcement
+                                # surface. Replacing a named field makes retries idempotent even
+                                # if Discord accepted the edit but the following DB commit failed.
+                                embed = message.embeds[0] if message.embeds else discord.Embed(title="🎉 Giveaway")
+                                for field_index in reversed(range(len(embed.fields))):
+                                    if embed.fields[field_index].name == "Result":
+                                        embed.remove_field(field_index)
+                                result_text = (
+                                    ", ".join(f"<@{uid}>" for uid in winners)
+                                    if winners else "No valid entries."
                                 )
-                        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                            log.exception(
-                                "Could not finish giveaway %s in guild %s; announcement remains pending.",
-                                giveaway.id, giveaway.guild_id,
-                            )
-                        except Exception:
-                            log.exception(
-                                "Giveaway draw or announcement failed for giveaway %s; it will be retried.",
-                                giveaway.id,
-                            )
+                                embed.add_field(name="Result", value=result_text, inline=False)
+                                embed.set_footer(text=f"Giveaway #{giveaway.id} · Ended")
+                                await message.edit(embed=embed)
+                                async with self.database.session() as session:
+                                    await CommunityWorkflowService(session).mark_giveaway_announced(
+                                        giveaway.guild_id, giveaway.id
+                                    )
+                            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                                log.exception(
+                                    "Could not finish giveaway %s in guild %s; announcement remains pending.",
+                                    giveaway.id, giveaway.guild_id,
+                                )
+                            except Exception:
+                                log.exception(
+                                    "Giveaway draw or announcement failed for giveaway %s; it will be retried.",
+                                    giveaway.id,
+                                )
                 except Exception:
                     log.exception("Community giveaway worker failed.")
             await asyncio.sleep(15)

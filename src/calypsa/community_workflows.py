@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 from datetime import UTC, datetime, timedelta
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import CommunityGiveaway, CommunityTicket, GuildTicketSettings
 
@@ -32,11 +32,26 @@ class CommunityWorkflowService:
             CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.id == giveaway_id
         ).with_for_update())
 
-    async def due_giveaways(self, limit: int = 50) -> list[CommunityGiveaway]:
-        result = await self.session.scalars(select(CommunityGiveaway).where(
+    async def due_giveaways(
+        self, *, after: tuple[datetime, int] | None = None, limit: int = 50,
+    ) -> list[CommunityGiveaway]:
+        if not 1 <= limit <= 500:
+            raise ValueError("Giveaway page size must be between 1 and 500.")
+        statement = select(CommunityGiveaway).where(
             CommunityGiveaway.announcement_sent_at.is_(None),
             CommunityGiveaway.ends_at <= datetime.now(UTC),
-        ).order_by(CommunityGiveaway.ends_at, CommunityGiveaway.id).limit(limit))
+        )
+        if after is not None:
+            statement = statement.where(or_(
+                CommunityGiveaway.ends_at > after[0],
+                and_(
+                    CommunityGiveaway.ends_at == after[0],
+                    CommunityGiveaway.id > after[1],
+                ),
+            ))
+        result = await self.session.scalars(
+            statement.order_by(CommunityGiveaway.ends_at, CommunityGiveaway.id).limit(limit)
+        )
         return list(result.all())
 
     async def join_giveaway(
@@ -59,7 +74,8 @@ class CommunityWorkflowService:
 
     async def leave_giveaway(self, guild_id: int, message_id: int, user_id: int) -> bool:
         item = await self.session.scalar(select(CommunityGiveaway).where(
-            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.message_id == message_id))
+            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.message_id == message_id
+        ).with_for_update())
         if item is None or item.ended_at is not None or item.ends_at <= datetime.now(UTC):
             return False
         entrants = list(item.entrants or [])
