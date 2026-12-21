@@ -1533,6 +1533,73 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_request_header_bytes_are_bounded_at_exact_limit():
+    from calypsa.api import MAX_DASHBOARD_HEADER_BYTES
+
+    app = create_app()
+
+    @app.get("/api/v1/test/header-budget")
+    async def header_budget(request: Request):
+        headers = request.scope["headers"]
+        return {"bytes": sum(len(name) + len(value) + 4 for name, value in headers)}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        baseline = await client.get("/api/v1/test/header-budget")
+        assert baseline.status_code == 200
+        padding_length = MAX_DASHBOARD_HEADER_BYTES - baseline.json()["bytes"] - len(b"x-padding") - 4
+        assert padding_length > 0
+        at_limit = await client.get(
+            "/api/v1/test/header-budget", headers={"X-Padding": "x" * padding_length},
+        )
+        oversized = await client.get(
+            "/api/v1/test/header-budget", headers={"X-Padding": "x" * (padding_length + 1)},
+        )
+
+    assert at_limit.status_code == 200
+    assert at_limit.json()["bytes"] == MAX_DASHBOARD_HEADER_BYTES
+    assert oversized.status_code == 431
+    assert oversized.json() == {"detail": "Request headers are too large."}
+    assert oversized.headers["cache-control"] == "no-store"
+    assert oversized.headers["pragma"] == "no-cache"
+    assert oversized.headers["x-content-type-options"] == "nosniff"
+    assert oversized.headers["referrer-policy"] == "no-referrer"
+    assert oversized.headers["x-frame-options"] == "DENY"
+
+
+@pytest.mark.asyncio
+async def test_dashboard_private_request_header_count_is_bounded():
+    from calypsa.api import MAX_DASHBOARD_HEADER_COUNT
+
+    app = create_app()
+
+    @app.get("/api/v1/test/header-count")
+    async def header_count(request: Request):
+        return {"count": len(request.scope["headers"])}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        baseline = await client.get("/api/v1/test/header-count")
+        assert baseline.status_code == 200
+        extra_count = MAX_DASHBOARD_HEADER_COUNT - baseline.json()["count"]
+        at_limit = await client.get(
+            "/api/v1/test/header-count",
+            headers=[(f"X-Extra-{index}", "v") for index in range(extra_count)],
+        )
+        oversized = await client.get(
+            "/api/v1/test/header-count",
+            headers=[(f"X-Extra-{index}", "v") for index in range(extra_count + 1)],
+        )
+
+    assert at_limit.status_code == 200
+    assert at_limit.json()["count"] == MAX_DASHBOARD_HEADER_COUNT
+    assert oversized.status_code == 431
+    assert oversized.json() == {"detail": "Request headers are too large."}
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_query_string_size_is_bounded():
     from calypsa.api import MAX_DASHBOARD_QUERY_STRING_BYTES
 

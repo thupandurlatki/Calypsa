@@ -3329,6 +3329,9 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 
 
+- [x] Final verification: GitHub Actions run #1584 passed all 7 jobs; Railway deployment aa526563-6d1a-4553-aa68-5e67b68f65b3 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
 ## Phase 15 — Production Readiness (Part 355): Bound dashboard query-string length
 
 - [x] Reject query strings over 4 KiB on /api/v1 and /auth before route/query parsing.
@@ -3337,4 +3340,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Explicitly configure the Nginx 8 KiB request-line/header buffer ceiling.
 - [x] Add regression coverage for exact-limit and over-limit query strings.
 - [x] Extend the rendered Nginx configuration CI assertions.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+
+
+## Phase 15 — Production Readiness (Part 356): Bound dashboard request headers
+
+- [x] Limit private API request headers to 64 fields and 16 KiB aggregate bytes before route processing.
+- [x] Return HTTP 431 with private no-store/security headers for oversized header sets.
+- [x] Preserve request-body, query-string and authentication-cookie limits introduced in Parts 347–355.
+- [x] Configure the matching explicit Nginx 8 KiB client-header buffer size.
+- [x] Add exact-boundary and over-limit tests for both aggregate header bytes and field count.
+- [x] Extend container CI checks for the rendered Nginx header buffer policy.
 - [x] Update README, Dashboard API documentation and Operations Runbook.

@@ -57,16 +57,32 @@ SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_POSTGRES_INTEGER = 2_147_483_647
 MAX_DASHBOARD_REQUEST_BODY_BYTES = 64 * 1024
 MAX_DASHBOARD_QUERY_STRING_BYTES = 4 * 1024
+MAX_DASHBOARD_HEADER_BYTES = 16 * 1024
+MAX_DASHBOARD_HEADER_COUNT = 64
 
 
-class DashboardRequestBodyLimitMiddleware:
-    """Bound request bodies before FastAPI or JSON parsing can allocate them."""
+class DashboardRequestLimitsMiddleware:
+    """Bound request headers, query strings and bodies before route parsing."""
 
-    def __init__(self, app: Any, *, max_body_bytes: int = MAX_DASHBOARD_REQUEST_BODY_BYTES) -> None:
-        if isinstance(max_body_bytes, bool) or not isinstance(max_body_bytes, int) or max_body_bytes < 1:
-            raise ValueError("Dashboard request body limit must be a positive integer.")
+    def __init__(
+        self,
+        app: Any,
+        *,
+        max_body_bytes: int = MAX_DASHBOARD_REQUEST_BODY_BYTES,
+        max_header_bytes: int = MAX_DASHBOARD_HEADER_BYTES,
+        max_header_count: int = MAX_DASHBOARD_HEADER_COUNT,
+    ) -> None:
+        for name, value in (
+            ("body", max_body_bytes),
+            ("header bytes", max_header_bytes),
+            ("header count", max_header_count),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"Dashboard request {name} limit must be a positive integer.")
         self.app = app
         self.max_body_bytes = max_body_bytes
+        self.max_header_bytes = max_header_bytes
+        self.max_header_count = max_header_count
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
@@ -89,6 +105,15 @@ class DashboardRequestBodyLimitMiddleware:
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["X-Frame-Options"] = "DENY"
             await response(scope, receive, send)
+
+        headers = scope.get("headers", ())
+        if len(headers) > self.max_header_count:
+            await reject(431, "Request headers are too large.")
+            return
+        header_bytes = sum(len(name) + len(value) + 4 for name, value in headers)
+        if header_bytes > self.max_header_bytes:
+            await reject(431, "Request headers are too large.")
+            return
 
         if len(scope.get("query_string", b"")) > MAX_DASHBOARD_QUERY_STRING_BYTES:
             await reject(414, "Request URI is too long.")
@@ -2110,7 +2135,7 @@ def create_app(
         response.delete_cookie(SESSION_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
         return response
 
-    app.add_middleware(DashboardRequestBodyLimitMiddleware)
+    app.add_middleware(DashboardRequestLimitsMiddleware)
     return app
 
 
