@@ -3354,6 +3354,8 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 
 
+- [x] Final verification: GitHub Actions run #1585 passed all 7 jobs; Railway deployment 74acaa31-c231-401c-ac05-12c6505760b7 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
 ## Phase 15 — Production Readiness (Part 357): Reject ambiguous request content metadata
 
 - [x] Reject duplicate Content-Type and Content-Encoding fields before route/body parsing.
@@ -3361,4 +3363,16 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reject duplicate Transfer-Encoding fields and Transfer-Encoding combined with Content-Length.
 - [x] Preserve duplicate/malformed Content-Length checks and the bounded body/query/header middleware.
 - [x] Add regression coverage for duplicate metadata, identity encoding, unsupported compression and ambiguous transfer framing.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1587 passed all 7 jobs after retaining the existing duplicate-Content-Length error response; Railway deployment a75ee353-6deb-4b5f-92b0-7d7db715abe2 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 358): Bound slow dashboard request-body reads
+
+- [x] Add a 30-second total read deadline for private API request bodies before route execution.
+- [x] Return HTTP 408 with private no-store/security headers when a request body does not finish before the deadline.
+- [x] Validate timeout configuration and reject booleans, non-numeric, non-positive, non-finite and overlong values.
+- [x] Configure Nginx with a 10-second client-header timeout and 15-second client-body inactivity timeout.
+- [x] Add regression coverage for timeout behavior, non-entry into route handlers and response security headers.
+- [x] Extend container CI checks for the rendered Nginx timeout policy.
 - [x] Update README, Dashboard API documentation and Operations Runbook.

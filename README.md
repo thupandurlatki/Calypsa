@@ -1019,3 +1019,5 @@ Dashboard API and authentication query strings are limited to 4 KiB; oversized r
 Dashboard `/api/v1` and `/auth` requests are also bounded to 64 header fields and 16 KiB of aggregate header bytes at the API boundary. Oversized header sets return HTTP 431 with the private no-store/security headers; Nginx uses explicit 8 KiB client-header buffers as an outer limit.
 
 Dashboard private routes reject duplicate Content-Type or Content-Encoding fields, unsupported request content encodings (only identity is accepted), duplicate Transfer-Encoding fields, and requests that combine Transfer-Encoding with Content-Length. Invalid metadata returns HTTP 400; unsupported content encoding returns HTTP 415 with private no-store/security headers.
+
+Dashboard request bodies have a 30-second total ASGI read deadline (HTTP 408 on timeout); the Nginx frontend enforces a 10-second header-read timeout and 15-second body inactivity timeout to reduce slow-client resource exhaustion.

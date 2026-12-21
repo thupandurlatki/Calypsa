@@ -118,3 +118,5 @@ The API limits query strings on /api/v1 and /auth to 4 KiB. Requests above this 
 The API accepts at most 64 request-header fields and 16 KiB of aggregate header bytes on `/api/v1` and `/auth`. Requests exceeding either boundary return HTTP 431 before query, cookie or route processing, with the private no-store/security headers. Nginx separately uses 8 KiB client-header buffers.
 
 For `/api/v1` and `/auth`, duplicate `Content-Type` or `Content-Encoding` fields are rejected with HTTP 400. Request compression is not supported: `Content-Encoding` may be absent or `identity`; other encodings return HTTP 415. Duplicate `Transfer-Encoding` fields and requests combining `Transfer-Encoding` with `Content-Length` are rejected with HTTP 400 before route parsing.
+
+Private API request bodies must finish streaming within 30 seconds at the ASGI layer; otherwise the API returns HTTP 408 with the private no-store/security headers and does not invoke the route. Nginx additionally applies a 10-second client-header timeout and a 15-second client-body inactivity timeout.

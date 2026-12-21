@@ -1533,6 +1533,62 @@ async def test_dashboard_workspace_aggregates_authorized_data_in_one_guild_acces
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_body_read_deadline_returns_408_without_entering_route():
+    from calypsa.api import DashboardRequestLimitsMiddleware
+
+    entered_app = False
+    messages = []
+
+    async def downstream(_scope, _receive, _send):
+        nonlocal entered_app
+        entered_app = True
+
+    async def slow_receive():
+        await asyncio.sleep(0.05)
+        return {"type": "http.request", "body": b"late", "more_body": False}
+
+    async def send(message):
+        messages.append(message)
+
+    middleware = DashboardRequestLimitsMiddleware(
+        downstream, body_read_timeout_seconds=0.001,
+    )
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/v1/test/body-timeout",
+        "query_string": b"",
+        "headers": [],
+    }
+    await middleware(scope, slow_receive, send)
+
+    assert entered_app is False
+    response_start = next(message for message in messages if message["type"] == "http.response.start")
+    response_body = next(message for message in messages if message["type"] == "http.response.body")
+    assert response_start["status"] == 408
+    assert response_body["body"] == b'{"detail":"Request body timed out."}'
+    response_headers = dict(response_start["headers"])
+    assert response_headers[b"cache-control"] == b"no-store"
+    assert response_headers[b"pragma"] == b"no-cache"
+    assert response_headers[b"x-content-type-options"] == b"nosniff"
+    assert response_headers[b"referrer-policy"] == b"no-referrer"
+    assert response_headers[b"x-frame-options"] == b"DENY"
+
+
+def test_dashboard_request_body_read_timeout_rejects_invalid_values():
+    from calypsa.api import DashboardRequestLimitsMiddleware
+
+    async def downstream(_scope, _receive, _send):
+        return None
+
+    for invalid_timeout in (True, False, 0, -1, 300.1, float("nan"), "10"):
+        with pytest.raises(ValueError):
+            DashboardRequestLimitsMiddleware(
+                downstream, body_read_timeout_seconds=invalid_timeout,
+            )
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_request_header_bytes_are_bounded_at_exact_limit():
     from calypsa.api import MAX_DASHBOARD_HEADER_BYTES
 

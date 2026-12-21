@@ -59,6 +59,7 @@ MAX_DASHBOARD_REQUEST_BODY_BYTES = 64 * 1024
 MAX_DASHBOARD_QUERY_STRING_BYTES = 4 * 1024
 MAX_DASHBOARD_HEADER_BYTES = 16 * 1024
 MAX_DASHBOARD_HEADER_COUNT = 64
+MAX_DASHBOARD_BODY_READ_SECONDS = 30.0
 
 
 class DashboardRequestLimitsMiddleware:
@@ -71,6 +72,7 @@ class DashboardRequestLimitsMiddleware:
         max_body_bytes: int = MAX_DASHBOARD_REQUEST_BODY_BYTES,
         max_header_bytes: int = MAX_DASHBOARD_HEADER_BYTES,
         max_header_count: int = MAX_DASHBOARD_HEADER_COUNT,
+        body_read_timeout_seconds: float = MAX_DASHBOARD_BODY_READ_SECONDS,
     ) -> None:
         for name, value in (
             ("body", max_body_bytes),
@@ -79,10 +81,17 @@ class DashboardRequestLimitsMiddleware:
         ):
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ValueError(f"Dashboard request {name} limit must be a positive integer.")
+        if (
+            isinstance(body_read_timeout_seconds, bool)
+            or not isinstance(body_read_timeout_seconds, (int, float))
+            or not 0 < body_read_timeout_seconds <= 300
+        ):
+            raise ValueError("Dashboard request body read timeout must be between 0 and 300 seconds.")
         self.app = app
         self.max_body_bytes = max_body_bytes
         self.max_header_bytes = max_header_bytes
         self.max_header_count = max_header_count
+        self.body_read_timeout_seconds = float(body_read_timeout_seconds)
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
@@ -179,19 +188,29 @@ class DashboardRequestLimitsMiddleware:
                 return
 
         body = bytearray()
-        while True:
-            message = await receive()
-            if message["type"] == "http.disconnect":
-                return
-            if message["type"] != "http.request":
-                continue
-            chunk = message.get("body", b"")
-            if len(body) + len(chunk) > self.max_body_bytes:
-                await reject(413, "Request body is too large.")
-                return
-            body.extend(chunk)
-            if not message.get("more_body", False):
-                break
+        body_too_large = False
+        try:
+            async with asyncio.timeout(self.body_read_timeout_seconds):
+                while True:
+                    message = await receive()
+                    if message["type"] == "http.disconnect":
+                        return
+                    if message["type"] != "http.request":
+                        continue
+                    chunk = message.get("body", b"")
+                    if len(body) + len(chunk) > self.max_body_bytes:
+                        body_too_large = True
+                        break
+                    body.extend(chunk)
+                    if not message.get("more_body", False):
+                        break
+        except TimeoutError:
+            await reject(408, "Request body timed out.")
+            return
+
+        if body_too_large:
+            await reject(413, "Request body is too large.")
+            return
 
         if declared_length is not None and declared_length != len(body):
             await reject(400, "Invalid request body length.")
