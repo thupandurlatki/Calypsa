@@ -2278,3 +2278,27 @@ async def test_dashboard_moderation_case_csv_export_is_bounded_and_marks_truncat
     assert len(lines) == 5001
     assert lines[1].startswith("5001,5001,")
     assert lines[-1].startswith("2,2,")
+
+
+@pytest.mark.asyncio
+async def test_dashboard_private_route_internal_errors_keep_security_headers():
+    app = create_app()
+
+    @app.get("/api/v1/test/internal-error")
+    async def raise_internal_error():
+        raise RuntimeError("private implementation detail")
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://dashboard.example.com",
+    ) as client:
+        response = await client.get("/api/v1/test/internal-error")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error."}
+    assert "private implementation detail" not in response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["pragma"] == "no-cache"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["x-frame-options"] == "DENY"
