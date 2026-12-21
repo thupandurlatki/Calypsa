@@ -640,3 +640,13 @@ that the record is no longer due. No second worker or migration is required.
 
 The generic temporary-role grant/extension service also locks the assignment
 row, so other Calypsa temporary-role workflows cannot race the expiry worker.
+
+
+### Phase 15 — Production readiness (Part 225): make temporary-role grant and cleanup race-safe
+
+Temporary-role grants now use an atomic PostgreSQL upsert against the
+(guild, member, role) unique key, so simultaneous first-time grants extend one
+record instead of racing into a uniqueness error. If Discord rejects an add,
+cleanup deletes the record only when its expiry still matches the failed
+attempt; a newer concurrent extension is preserved. The existing expiry worker
+continues to own cleanup and audit history.

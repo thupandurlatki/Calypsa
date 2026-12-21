@@ -1686,7 +1686,9 @@ class PrefixCommands(commands.Cog):
                 await target.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
             except (discord.Forbidden, discord.HTTPException):
                 async with database.session() as session:
-                    await RoleLifecycleService(session).delete_temporary_role_record(record.id)
+                    await RoleLifecycleService(session).delete_temporary_role_record(
+                        record.id, expected_expires_at=record.expires_at,
+                    )
                 raise
         except (RoleLifecycleError, discord.Forbidden, discord.HTTPException) as exc:
             await ctx.reply(f"Temporary role assignment failed: {exc}", mention_author=False)

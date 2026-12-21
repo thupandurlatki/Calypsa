@@ -2,6 +2,8 @@
 from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AuditLogEntry, GuildAutoRole, ReactionRole, TemporaryDiscordRole
 
@@ -91,17 +93,37 @@ class RoleLifecycleService:
                                    actor_id: int, duration: timedelta) -> TemporaryDiscordRole:
         if duration < timedelta(minutes=1) or duration > timedelta(days=30):
             raise RoleLifecycleError("Temporary role duration must be between 1 minute and 30 days.")
-        # Serialize temporary-role extensions against the expiry worker's row lock.
-        item = await self.session.scalar(select(TemporaryDiscordRole).where(
-            TemporaryDiscordRole.guild_id == guild_id, TemporaryDiscordRole.user_id == user_id,
-            TemporaryDiscordRole.role_id == role_id).with_for_update())
         expiry = datetime.now(UTC) + duration
-        if item is None:
-            item = TemporaryDiscordRole(guild_id=guild_id, user_id=user_id, role_id=role_id,
-                                        granted_by=actor_id, expires_at=expiry)
-            self.session.add(item)
+        values = {
+            "guild_id": guild_id, "user_id": user_id, "role_id": role_id,
+            "granted_by": actor_id, "expires_at": expiry,
+        }
+        dialect = self.session.get_bind().dialect.name
+        if dialect in {"postgresql", "sqlite"}:
+            insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+            statement = insert_statement(TemporaryDiscordRole).values(**values).on_conflict_do_update(
+                index_elements=[
+                    TemporaryDiscordRole.guild_id,
+                    TemporaryDiscordRole.user_id,
+                    TemporaryDiscordRole.role_id,
+                ],
+                set_={"granted_by": actor_id, "expires_at": expiry},
+            ).returning(TemporaryDiscordRole.id)
+            record_id = await self.session.scalar(statement)
+            item = await self.session.get(TemporaryDiscordRole, record_id) if record_id is not None else None
         else:
-            item.granted_by, item.expires_at = actor_id, expiry
+            item = await self.session.scalar(select(TemporaryDiscordRole).where(
+                TemporaryDiscordRole.guild_id == guild_id,
+                TemporaryDiscordRole.user_id == user_id,
+                TemporaryDiscordRole.role_id == role_id,
+            ).with_for_update())
+            if item is None:
+                item = TemporaryDiscordRole(**values)
+                self.session.add(item)
+            else:
+                item.granted_by, item.expires_at = actor_id, expiry
+        if item is None:
+            raise RoleLifecycleError("Could not persist the temporary role assignment.")
         self.session.add(AuditLogEntry(
             guild_id=guild_id, event_type="temporary_role_granted", actor_id=actor_id,
             target_id=user_id, resource_type="discord_role", resource_id=role_id,
@@ -129,14 +151,22 @@ class RoleLifecycleService:
             .with_for_update()
         )
 
-    async def delete_temporary_role_record(self, record_id: int) -> None:
+    async def delete_temporary_role_record(
+        self, record_id: int, *, expected_expires_at: datetime | None = None,
+    ) -> bool:
         item = await self.session.get(TemporaryDiscordRole, record_id)
         if item is None:
-            return
+            return False
+        statement = delete(TemporaryDiscordRole).where(TemporaryDiscordRole.id == record_id)
+        if expected_expires_at is not None:
+            statement = statement.where(TemporaryDiscordRole.expires_at == expected_expires_at)
+        result = await self.session.execute(statement)
+        if not result.rowcount:
+            return False
         self.session.add(AuditLogEntry(
             guild_id=item.guild_id, event_type="temporary_role_expired",
             target_id=item.user_id, resource_type="discord_role", resource_id=item.role_id,
             details={"temporary_role_record_id": record_id},
         ))
-        await self.session.execute(delete(TemporaryDiscordRole).where(TemporaryDiscordRole.id == record_id))
         await self.session.commit()
+        return True

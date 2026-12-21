@@ -2142,3 +2142,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Lock the same assignment row during timed mute apply, manual unmute and generic temporary-role extensions.
 - [x] Add regression coverage proving an expiry record extended into the future is no longer considered due.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1205 passed); verify the existing Railway worker deployment SUCCESS.
+
+
+## Phase 15 — Production readiness (Part 225): Race-safe temporary-role grants and failure cleanup
+
+- [x] Use an atomic PostgreSQL upsert on the guild/member/role unique key to serialize concurrent grants and extensions.
+- [x] Keep SQLite-compatible upsert behavior for isolated unit tests and local development.
+- [x] Make failed Discord-assignment cleanup conditional on the expiry timestamp created by that attempt.
+- [x] Preserve a newer concurrent extension and emit expiry audit history only when the matching record was actually deleted.
+- [x] Add regression coverage for extension preservation during stale failure cleanup.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment.

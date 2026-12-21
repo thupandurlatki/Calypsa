@@ -460,7 +460,9 @@ async def roles_temp(interaction: discord.Interaction, member: discord.Member, r
         await member.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
     except (discord.Forbidden, discord.HTTPException):
         async with db.session() as session:
-            await RoleLifecycleService(session).delete_temporary_role_record(record.id)
+            await RoleLifecycleService(session).delete_temporary_role_record(
+                record.id, expected_expires_at=record.expires_at,
+            )
         await interaction.response.send_message("Discord rejected the role assignment.", ephemeral=True); return
     await interaction.response.send_message(f"Granted {role.mention} to {member.mention} until {discord.utils.format_dt(record.expires_at, style='R')}.", ephemeral=True)
 

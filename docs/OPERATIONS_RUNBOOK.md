@@ -189,3 +189,12 @@ manual unmute lock the same assignment row, so an extension cannot be silently
 removed by a stale expiry batch. Do not manually delete or edit temporary-role
 records to resolve a race; inspect the moderation case and let the serialized
 lifecycle complete.
+
+
+### Temporary-role grant failure during concurrent extension
+
+Temporary-role grants use an atomic upsert, and failed Discord role additions
+remove only the exact expiry version created by that attempt. If another
+moderator extends the same assignment concurrently, the newer expiry record
+is retained. Do not manually delete the record after a failed command; inspect
+the current expiry and moderation/audit history first.
