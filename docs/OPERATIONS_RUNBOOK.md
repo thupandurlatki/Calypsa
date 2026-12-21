@@ -608,3 +608,8 @@ Every `/api/v1/` response also sets `X-Content-Type-Options: nosniff`, `Referrer
 ### Security headers on dashboard API error responses
 
 Regression coverage verifies the cache and defensive headers are present not only on successful JSON/CSV responses, but also on HTTP 403, 422 and 401 responses. This prevents error paths from bypassing the no-store policy or returning a weaker response-header set.
+
+
+### OAuth response cache and security headers
+
+The same `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options` policy applies to `/auth/` OAuth login, callback and logout responses as well as `/api/v1/`. This protects transient OAuth state and session-cookie transitions from browser/intermediary caching. Tests assert the headers on both login redirects and callback redirects.
