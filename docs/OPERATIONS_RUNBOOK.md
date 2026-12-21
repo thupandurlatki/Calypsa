@@ -628,3 +628,8 @@ OAuth state-mismatch redirects and authentication-not-configured HTTP 503 respon
 ### Public health-route header scope
 
 The cache/security middleware intentionally covers `/api/v1/` and `/auth/`, not `/health/live` or `/health/ready`. Regression coverage verifies the public liveness/readiness endpoints remain outside the private-response header policy while retaining their existing status and response bodies.
+
+
+### Private response middleware path boundaries
+
+The middleware matches `/api/v1` and `/auth` as exact paths or as slash-delimited descendants. Exact-prefix 404 responses retain the no-store policy, while unrelated paths such as `/api/v10` and `/author` are not accidentally included by a loose string-prefix match.
