@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from calypsa.api import _safe_csv_cell, api_forwarded_allow_ips, create_app
+from calypsa.api import _safe_csv_cell, create_app
 
 
 class FakeDatabase:
@@ -401,13 +401,10 @@ def test_dashboard_api_entrypoint_runs_uvicorn_without_discord_credentials(monke
 
     calls = []
     monkeypatch.setattr(api_module, "api_runtime_settings", lambda: ("0.0.0.0", 8123))
-    monkeypatch.setattr(api_module, "api_forwarded_allow_ips", lambda: "192.0.2.0/24")
     monkeypatch.setitem(sys.modules, "uvicorn", SimpleNamespace(run=lambda *args, **kwargs: calls.append((args, kwargs))))
     api_module.run()
     assert calls == [(("calypsa.api:app",), {
-        "host": "0.0.0.0", "port": 8123, "proxy_headers": True,
-        "forwarded_allow_ips": "192.0.2.0/24",
-        "log_level": "info", "access_log": True,
+        "host": "0.0.0.0", "port": 8123, "log_level": "info", "access_log": True,
     })]
 
 
@@ -2416,21 +2413,46 @@ async def test_dashboard_concurrent_guild_requests_share_one_rotated_oauth_refre
 
 
 
-def test_api_forwarded_allow_ips_defaults_to_loopback_only():
-    assert api_forwarded_allow_ips({}) == "127.0.0.1/32"
 
 
-def test_api_forwarded_allow_ips_normalizes_trusted_proxy_networks():
-    assert api_forwarded_allow_ips({
-        "FORWARDED_ALLOW_IPS": "192.0.2.10, 2001:db8::/32,192.0.2.0/24",
-    }) == "192.0.2.10/32,2001:db8::/32,192.0.2.0/24"
+@pytest.mark.asyncio
+async def test_dashboard_rate_limit_uses_railway_real_ip_only_when_explicitly_trusted():
+    class RecordingLimiter:
+        def __init__(self) -> None:
+            self.keys: list[str] = []
 
+        async def consume(self, key: str, *, limit: int, window_seconds: int):
+            self.keys.append(key)
+            return True, 0
 
-@pytest.mark.parametrize("value", ["", " , ", "not-an-ip", "192.0.2.1,,192.0.2.2", "*,192.0.2.1"])
-def test_api_forwarded_allow_ips_rejects_invalid_or_ambiguous_values(value: str):
-    with pytest.raises(ValueError):
-        api_forwarded_allow_ips({"FORWARDED_ALLOW_IPS": value})
+    limiter = RecordingLimiter()
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        rate_limiter=limiter, trust_railway_real_ip=True,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            first = await client.get(
+                "/auth/discord/login", headers={"X-Real-IP": "198.51.100.10"},
+                follow_redirects=False,
+            )
+            second = await client.get(
+                "/auth/discord/login", headers={"X-Real-IP": "203.0.113.99"},
+                follow_redirects=False,
+            )
+            invalid = await client.get(
+                "/auth/discord/login", headers={"X-Real-IP": "not-an-ip"},
+                follow_redirects=False,
+            )
 
-
-def test_api_forwarded_allow_ips_requires_explicit_wildcard():
-    assert api_forwarded_allow_ips({"FORWARDED_ALLOW_IPS": "*"}) == "*"
+    assert first.status_code == second.status_code == invalid.status_code == 302
+    assert limiter.keys == [
+        "oauth-login:198.51.100.10",
+        "oauth-login:203.0.113.99",
+        "oauth-login:127.0.0.1",
+    ]
