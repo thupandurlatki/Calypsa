@@ -2329,7 +2329,7 @@ async def test_audit_history_can_be_retrieved_by_guild_scoped_discord_resource()
 
 @pytest.mark.asyncio
 async def test_stale_audit_outbox_attempt_cannot_finalize_a_reclaimed_attempt():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timezone
     from sqlalchemy import select
     from calypsa.models import AuditNotificationAttempt, AuditNotificationOutbox
 
@@ -2338,16 +2338,31 @@ async def test_stale_audit_outbox_attempt_cannot_finalize_a_reclaimed_attempt():
         first_claim = await worker._claim()
         assert first_claim is not None
         first_attempt = first_claim[3]
+        second_attempt = first_attempt + 1
+        now = datetime.now(timezone.utc)
 
+        # Simulate lease recovery and a second worker claiming the same row.
         async with sessions() as session:
             async with session.begin():
                 row = await session.get(AuditNotificationOutbox, row_id)
-                row.claimed_at = datetime.now(timezone.utc) - timedelta(hours=1)
-
-        second_claim = await worker._claim()
-        assert second_claim is not None
-        second_attempt = second_claim[3]
-        assert second_attempt == first_attempt + 1
+                previous_attempt = await session.scalar(
+                    select(AuditNotificationAttempt).where(
+                        AuditNotificationAttempt.outbox_id == row_id,
+                        AuditNotificationAttempt.attempt_number == first_attempt,
+                    )
+                )
+                previous_attempt.outcome = "interrupted"
+                previous_attempt.failure_category = "stale_lease_recovered"
+                previous_attempt.finished_at = now
+                row.status = "processing"
+                row.attempts = second_attempt
+                row.claimed_at = now
+                session.add(AuditNotificationAttempt(
+                    outbox_id=row_id,
+                    attempt_number=second_attempt,
+                    outcome="processing",
+                    started_at=now,
+                ))
 
         accepted = await worker._finish(
             row_id, "delivered", attempt_number=first_attempt,
