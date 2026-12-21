@@ -2698,7 +2698,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the next `before_id` page contains only the next row matching both IDs.
 - [x] Confirm rows matching only actor or only target are excluded across pages.
 - [x] Update README and Operations Runbook with the combined-filter pagination contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1340 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `68b02c5`.
 
 
 ## Phase 15 — Production Readiness (Part 285): Verify audit CSV export filter parity
@@ -2708,7 +2708,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert the combined export excludes rows matching only the actor or only the target.
 - [x] Preserve shared guild scoping, filter validation, redaction, CSV safety and response headers.
 - [x] Update README and Operations Runbook with the export filter contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1340 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `68b02c5`.
 
 
 ## Phase 15 — Production Readiness (Part 286): Verify audit CSV export row-limit boundary
@@ -2717,4 +2717,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the 5,001-row fixture and verify the export remains bounded with `X-Export-Truncated: true`.
 - [x] Assert both cases return exactly 5,000 data rows plus the CSV header.
 - [x] Update README and Operations Runbook with the export cap contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1340 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `68b02c5`.
+
+
+## Phase 15 — Production Readiness (Part 287): Verify audit CSV export redaction and RBAC parity
+
+- [x] Add a CSV export request to the nested sensitive-detail redaction fixture.
+- [x] Assert raw access-token, secret, session, authorization, API-key and refresh-token values never appear in exported CSV.
+- [x] Verify a guild without `logs.view` receives HTTP 403 from CSV export.
+- [x] Preserve shared guild scoping, JSON/export redaction behavior and CSV response contracts.
+- [x] Update README and Operations Runbook with export security guarantees.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
