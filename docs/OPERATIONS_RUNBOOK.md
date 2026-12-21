@@ -603,3 +603,8 @@ Every `/api/v1/` response receives `Cache-Control: no-store` and `Pragma: no-cac
 ### Dashboard API defensive response headers
 
 Every `/api/v1/` response also sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY`. The policy applies to JSON, CSV and error responses; static assets and non-API routes retain their existing headers.
+
+
+### Security headers on dashboard API error responses
+
+Regression coverage verifies the cache and defensive headers are present not only on successful JSON/CSV responses, but also on HTTP 403, 422 and 401 responses. This prevents error paths from bypassing the no-store policy or returning a weaker response-header set.

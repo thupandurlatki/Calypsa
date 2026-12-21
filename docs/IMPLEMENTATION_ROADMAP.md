@@ -2848,4 +2848,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the headers on audit JSON and CSV responses.
 - [x] Preserve the Part 299 no-store policy and leave non-API routes unchanged.
 - [x] Update README and Operations Runbook with the response-header contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1435 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `cfed83b`.
+
+
+## Phase 15 — Production Readiness (Part 301): Verify security headers on API error responses
+
+- [x] Verify HTTP 422 validation responses retain no-store and nosniff headers.
+- [x] Verify HTTP 401 unauthenticated responses retain no-store, nosniff, no-referrer and frame-denial headers.
+- [x] Preserve the existing HTTP 403 permission-denied coverage.
+- [x] Update README and Operations Runbook with error-path header behavior.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
