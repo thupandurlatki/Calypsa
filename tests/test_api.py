@@ -2170,17 +2170,17 @@ async def test_dashboard_private_request_body_accepts_only_http11_chunked_transf
         valid_chunked = await client.post(
             "/api/v1/test/transfer-encoding",
             content=stream_body(),
-            headers={"Transfer-Encoding": "chunked"},
+            headers={"Transfer-Encoding": "chunked", "Content-Type": "application/json"},
         )
         unsupported_gzip = await client.post(
             "/api/v1/test/transfer-encoding",
             content=stream_body(),
-            headers={"Transfer-Encoding": "gzip"},
+            headers={"Transfer-Encoding": "gzip", "Content-Type": "application/json"},
         )
         stacked_codings = await client.post(
             "/api/v1/test/transfer-encoding",
             content=stream_body(),
-            headers={"Transfer-Encoding": "gzip, chunked"},
+            headers={"Transfer-Encoding": "gzip, chunked", "Content-Type": "application/json"},
         )
 
     assert valid_chunked.status_code == 204

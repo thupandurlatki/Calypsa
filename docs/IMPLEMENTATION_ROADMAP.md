@@ -3560,3 +3560,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for valid chunked, unsupported gzip and stacked codings.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
+
+
+## Phase 15 — Production Readiness (Part 376): Supply valid JSON metadata in chunked transfer tests
+
+- [x] Correct the allowed-chunked regression fixture to include the required application/json Content-Type.
+- [x] Ensure unsupported and stacked transfer-coding cases also reach the framing guard rather than failing the earlier JSON media-type requirement.
+- [x] Preserve the requirement that non-empty private request bodies declare UTF-8 JSON.
+- [x] Update the roadmap with the CI fixture correction.
+- [ ] Final verification pending: CI run #1606 showed the chunked case reached the body media-type guard and returned HTTP 415 because the test did not declare Content-Type. Verify the corrected fixture in CI.
