@@ -1589,6 +1589,37 @@ def test_dashboard_request_body_read_timeout_rejects_invalid_values():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_get_routes_reject_duplicate_host_headers_before_route_handling():
+    app = create_app()
+    entered_route = False
+
+    @app.get("/api/v1/test/host-guard", status_code=204)
+    async def host_guard_probe():
+        nonlocal entered_route
+        entered_route = True
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        single_host = await client.get(
+            "/api/v1/test/host-guard", headers={"Host": "dashboard.example.com"},
+        )
+        entered_route = False
+        duplicate_host = await client.get(
+            "/api/v1/test/host-guard",
+            headers=[("Host", "dashboard.example.com"), ("Host", "attacker.example")],
+        )
+
+    assert single_host.status_code == 204
+    assert duplicate_host.status_code == 400
+    assert duplicate_host.json() == {"detail": "Ambiguous Host header."}
+    assert duplicate_host.headers["cache-control"] == "no-store"
+    assert duplicate_host.headers["x-content-type-options"] == "nosniff"
+    assert entered_route is False
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_request_header_bytes_are_bounded_at_exact_limit():
     from calypsa.api import MAX_DASHBOARD_HEADER_BYTES
 
@@ -3520,7 +3551,8 @@ async def test_dashboard_mutation_origin_parser_fails_closed_on_invalid_host_and
 
     assert invalid_host.status_code == 403
     assert duplicate_origin.status_code == 403
-    assert duplicate_host.status_code == 403
+    assert duplicate_host.status_code == 400
+    assert duplicate_host.json() == {"detail": "Ambiguous Host header."}
     assert duplicate_fetch_site.status_code == 403
     assert invalid_host.headers["cache-control"] == "no-store"
 

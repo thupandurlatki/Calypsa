@@ -705,3 +705,5 @@ Slow dashboard uploads are bounded at two layers: the API drains each private-ro
 Dashboard API query parameters are scalar and must not be repeated. The ASGI boundary rejects duplicate names after percent decoding (so encoded aliases cannot bypass the check), malformed UTF-8 and more than 64 query fields with HTTP 400. If a future endpoint needs array-valued query parameters, explicitly redesign this guard and document that endpoint rather than silently allowing duplicate names.
 
 The dashboard API rejects private-route raw paths longer than 2 KiB with HTTP 414. Percent-encoded octets count at their raw length, preventing encoded path forms from bypassing the limit. The query string has its own 4 KiB bound; when investigating 414 responses, distinguish the two components of the request target.
+
+A request with multiple Host fields is invalid and now returns HTTP 400 across all private dashboard methods, not only mutations. For HTTP 400 `Ambiguous Host header.`, inspect reverse-proxy configuration for duplicate Host forwarding; do not resolve the ambiguity by picking a first or last value.

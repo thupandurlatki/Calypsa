@@ -124,3 +124,5 @@ Private API request bodies must finish streaming within 30 seconds at the ASGI l
 All `/api/v1` query strings are parsed once at the request boundary before route validation. Parameter names must be unique after percent decoding, values must be valid UTF-8, and at most 64 fields are allowed. Duplicate names return HTTP 400 `Duplicate query parameter.`; malformed encoding or excess fields return HTTP 400 `Invalid query string.`. The 4 KiB query-string limit remains in force. OAuth callback parameters continue to use the dedicated invalid-state redirect behavior.
 
 The raw request path for `/api/v1` and `/auth` is limited to 2 KiB before route matching, counting percent-encoded bytes as sent by the client. Oversized paths return HTTP 414 with private no-store/security headers. This is separate from the 4 KiB query-string cap.
+
+Duplicate `Host` fields are rejected with HTTP 400 on all `/api/v1` and `/auth` methods before route dispatch. The rule also applies to GET requests; Origin and Fetch Metadata checks continue to protect cookie-authenticated mutations.

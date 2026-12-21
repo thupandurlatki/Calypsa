@@ -3398,3 +3398,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the separate 4 KiB query-string, 16 KiB aggregate-header, 64-field and 64 KiB body boundaries.
 - [x] Add regression coverage for exact boundary, over-limit and percent-encoded paths.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1590 passed all 7 jobs; Railway deployment 58cbdcc1-6771-45de-bf7b-b11364a64c85 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 361): Reject duplicate Host fields on all private routes
+
+- [x] Reject multiple Host header fields at the ASGI boundary for /api/v1 and /auth.
+- [x] Apply the rule to GET/read-only requests as well as mutations.
+- [x] Preserve the existing mutation Origin and Fetch Metadata protection.
+- [x] Return HTTP 400 with private no-store/security headers before route dispatch.
+- [x] Update the earlier duplicate-Host mutation test to assert the framing-level rejection response.
+- [x] Add regression coverage proving duplicate Host cannot reach a GET route.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
