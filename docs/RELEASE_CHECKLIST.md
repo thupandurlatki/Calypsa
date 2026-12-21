@@ -44,6 +44,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify Unicode format controls and NFKC compatibility formula characters are neutralized without mutating safe exported text.
 - [ ] Verify malformed lone-surrogate audit values cannot break UTF-8 CSV responses.
 - [ ] Verify nested audit details redact webhook URLs, bearer credentials, JWTs and signing/access/refresh keys.
+- [ ] Verify nested audit details redact signatures, CSRF tokens, OTP/MFA and one-time verification codes.
 - [ ] Verify Discord access_denied and missing-code callbacks clear both temporary OAuth cookies without reflecting provider error text.
 - [ ] Verify a tampered PKCE verifier cookie is rejected as invalid_state and never reaches Discord token exchange.
 - [ ] Verify invalid_grant revocation also expires the browser session cookie with HttpOnly and Secure attributes.

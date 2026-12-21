@@ -1064,6 +1064,11 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
                         "jwt": "jwt-must-not-leak",
                         "signing_key": "signing-key-must-not-leak",
                         "bearer": "bearer-value-must-not-leak",
+                        "signature": "signature-must-not-leak",
+                        "csrf": "csrf-must-not-leak",
+                        "otp": "otp-must-not-leak",
+                        "mfa_code": "mfa-must-not-leak",
+                        "verification_code": "verification-must-not-leak",
                         "items": [{"refresh_token": "refresh-must-not-leak"}] * 25,
                         "long_text": "x" * 600,
                         "many_keys": {f"field-{index}": index for index in range(40)},
@@ -1134,6 +1139,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             "key-must-not-leak", "refresh-must-not-leak",
             "webhook-must-not-leak", "jwt-must-not-leak",
             "signing-key-must-not-leak", "bearer-value-must-not-leak",
+            "signature-must-not-leak", "csrf-must-not-leak",
+            "otp-must-not-leak", "mfa-must-not-leak", "verification-must-not-leak",
         ):
             assert sensitive_value not in exported.text
         assert denied_export.status_code == 403
@@ -1155,6 +1162,11 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
                 "jwt": "[REDACTED]",
                 "signing_key": "[REDACTED]",
                 "bearer": "[REDACTED]",
+                "signature": "[REDACTED]",
+                "csrf": "[REDACTED]",
+                "otp": "[REDACTED]",
+                "mfa_code": "[REDACTED]",
+                "verification_code": "[REDACTED]",
                 "items": [{"refresh_token": "[REDACTED]"}] * 20,
                 "long_text": "x" * 500,
                 "many_keys": {f"field-{index}": index for index in range(30)},

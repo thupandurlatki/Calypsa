@@ -133,6 +133,7 @@ _SENSITIVE_AUDIT_KEY_FRAGMENTS = (
     "token", "secret", "password", "authorization", "session",
     "cookie", "credential", "apikey", "privatekey", "webhook",
     "bearer", "jwt", "signingkey", "accesskey", "refreshkey",
+    "signature", "csrf", "otp", "mfacode", "verificationcode", "onetimecode",
 )
 
 

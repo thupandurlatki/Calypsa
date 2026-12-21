@@ -988,3 +988,6 @@ CSV cell serialization also replaces invalid lone Unicode surrogates with a UTF-
 
 
 Audit-detail redaction also covers Discord webhook URLs, bearer credentials, JWT values and signing/access/refresh keys, including nested objects.
+
+
+The nested audit redaction filter also masks signatures, CSRF values, OTP/MFA codes and one-time verification codes.

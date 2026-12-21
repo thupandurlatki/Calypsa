@@ -3135,4 +3135,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Derive the Secure attribute from validated OAuth configuration in the guild-refresh path.
 - [x] Update README and dashboard API documentation.
 
+
+## Phase 15 — Production Readiness (Part 336): Redact additional one-time and signature credentials from audit details
+
+- [x] Add recursive redaction for signatures, CSRF values, OTP/MFA codes and one-time verification codes.
+- [x] Preserve existing webhook, bearer, JWT, token, cookie and signing-key redaction.
+- [x] Extend JSON and CSV export regression tests to prove these values are not emitted.
+- [x] Update README and dashboard API documentation.
+
 - [x] Final verification: GitHub Actions run #1546 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit b78c02d0a9ec583a09d65cc95eb2564d581b9b87. Run #1545 caught a missing Secure-flag binding in the invalid_grant path; it was fixed and the full matrix rerun passed. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
