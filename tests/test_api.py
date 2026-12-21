@@ -1724,7 +1724,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             )
             exported = await client.get(
                 "/api/v1/guilds/777/audit/export?event_type=member_banned&actor_id=123&target_id=456&from=2026-12-20T00:00:00Z",
-            )            export_actor_only = await client.get("/api/v1/guilds/777/audit/export?actor_id=123")
+            )
+            export_actor_only = await client.get("/api/v1/guilds/777/audit/export?actor_id=123")
             export_target_only = await client.get("/api/v1/guilds/777/audit/export?target_id=456")
             export_actor_target = await client.get(
                 "/api/v1/guilds/777/audit/export?actor_id=123&target_id=456",
@@ -1773,7 +1774,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert 'attachment; filename="calypsa-audit-777.csv"' == exported.headers["content-disposition"]
         assert "member_banned" in exported.text
         assert "role_updated" not in exported.text
-        assert "123" in exported.text        assert export_actor_only.status_code == 200
+        assert "123" in exported.text
+        assert export_actor_only.status_code == 200
         assert export_target_only.status_code == 200
         assert export_actor_target.status_code == 200
         assert "role_updated" in export_actor_only.text
