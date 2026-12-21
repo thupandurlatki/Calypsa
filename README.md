@@ -903,3 +903,6 @@ Combined actor-target CSV export is checked for deterministic descending-ID orde
 
 
 The audit CSV export column contract is explicitly regression-tested as `id,created_at,event_type,actor_id,target_id,details`, preserving column names and order for downstream tools.
+
+
+Audit CSV rows use CRLF line endings. Regression coverage verifies the export contains CRLF separators and no bare LF separators, preserving compatibility with spreadsheet and CSV-import tools.

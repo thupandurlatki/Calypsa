@@ -2789,4 +2789,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert the exact ordered CSV header `id,created_at,event_type,actor_id,target_id,details`.
 - [x] Preserve the existing CSV content type, attachment filename and row serialization.
 - [x] Update README and Operations Runbook with the downstream compatibility contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1395 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `248b719`.
+
+
+## Phase 15 — Production Readiness (Part 295): Verify audit CSV CRLF line endings
+
+- [x] Assert the export contains CRLF record separators.
+- [x] Assert no bare LF separators remain after removing CRLF sequences.
+- [x] Preserve the exact header, row order, redaction, escaping and truncation behavior.
+- [x] Update README and Operations Runbook with the CSV line-ending contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
