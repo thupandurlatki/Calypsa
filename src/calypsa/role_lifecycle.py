@@ -91,9 +91,10 @@ class RoleLifecycleService:
                                    actor_id: int, duration: timedelta) -> TemporaryDiscordRole:
         if duration < timedelta(minutes=1) or duration > timedelta(days=30):
             raise RoleLifecycleError("Temporary role duration must be between 1 minute and 30 days.")
+        # Serialize temporary-role extensions against the expiry worker's row lock.
         item = await self.session.scalar(select(TemporaryDiscordRole).where(
             TemporaryDiscordRole.guild_id == guild_id, TemporaryDiscordRole.user_id == user_id,
-            TemporaryDiscordRole.role_id == role_id))
+            TemporaryDiscordRole.role_id == role_id).with_for_update())
         expiry = datetime.now(UTC) + duration
         if item is None:
             item = TemporaryDiscordRole(guild_id=guild_id, user_id=user_id, role_id=role_id,

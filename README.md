@@ -637,3 +637,6 @@ row. If a moderator extends a mute while the expiry worker is preparing to
 remove it, the operations serialize: either expiry finishes first and the new
 mute is applied afterward, or the extension commits first and the worker sees
 that the record is no longer due. No second worker or migration is required.
+
+The generic temporary-role grant/extension service also locks the assignment
+row, so other Calypsa temporary-role workflows cannot race the expiry worker.

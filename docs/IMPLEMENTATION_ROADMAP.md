@@ -2139,6 +2139,6 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 - [x] Re-check each candidate expiry record under a PostgreSQL row lock immediately before Discord role removal.
 - [x] Hold the row lock across Discord removal and expiry-record cleanup so a concurrent extension cannot be lost.
-- [x] Lock the same assignment row during timed mute apply and manual unmute.
+- [x] Lock the same assignment row during timed mute apply, manual unmute and generic temporary-role extensions.
 - [x] Add regression coverage proving an expiry record extended into the future is no longer considered due.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment.
