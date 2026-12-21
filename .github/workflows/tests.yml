@@ -106,8 +106,8 @@ jobs:
             calypsa-dashboard:test sh -ec 'nginx -t
             conf=/etc/nginx/conf.d/default.conf
             grep -Fq "proxy_pass http://127.0.0.1:8000;" "$conf"
-            expected="proxy_set_header Host \\$host;"
+            expected="proxy_set_header Host \$host;"
             grep -Fq "$expected" "$conf"
             grep -Fq "Content-Security-Policy" "$conf"
             grep -Fq "Strict-Transport-Security" "$conf"
-            grep -Fq "Cache-Control \\"no-store\\"" "$conf"'
+            grep -Eq "Cache-Control.*no-store" "$conf"'

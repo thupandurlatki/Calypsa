@@ -1987,3 +1987,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Correct root README, dashboard deployment guide, operations runbook and release checklist so they do not incorrectly instruct a competing manual migration.
 - [x] Preserve one migration runner; the standalone dashboard API does not run Alembic.
 - [x] Keep CI's 32-character revision-ID guard, which prevents recurrence of the prior PostgreSQL `varchar(32)` Alembic version-column failure.
+
+
+## Phase 15 — Production readiness (Part 209 follow-up): Correct shell escaping in the Nginx policy assertions
+
+- [x] Preserve the literal Nginx `$host` variable through the CI shell layer with exactly one escape character.
+- [x] Match the quoted no-store cache directive without depending on shell-embedded quote escaping.
+- [ ] Re-run the rendered Nginx configuration check and full CI matrix.
