@@ -706,3 +706,8 @@ Open tickets are now protected by a database-level partial unique index on guild
 ### Phase 15 — Production readiness (Part 235): Serialize ticket closure
 
 Ticket closure now re-locks the open ticket row inside the final transaction. Concurrent close requests cannot overwrite the first closer or transcript; losing requests receive an already-closed response. Successful closures emit a durable ticket_closed audit event through the existing audit outbox.
+
+
+### Phase 15 — Production readiness (Part 236): Audit ticket openings
+
+Successful ticket creation now emits a durable ticket_opened event with actor, opener, channel and ticket resource identifiers. The audit metadata records only the reason length rather than copying the user's ticket text; configured audit destinations receive the event through the existing outbox.

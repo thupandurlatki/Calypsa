@@ -580,3 +580,81 @@ async def test_giveaway_reroll_emits_audit_event_with_winner_history(monkeypatch
         "winner_history": [11, 22, 33],
     }
     ctx.send.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_ticket_open_emits_audit_event_after_persistence(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+        name = "Requester"
+        mention = "<@55>"
+
+    class Category:
+        id = 66
+
+    class StaffRole:
+        id = 77
+        mention = "<@&77>"
+
+    class Channel:
+        id = 88
+        mention = "<#88>"
+        send = AsyncMock()
+
+    channel = Channel()
+    category = Category()
+    staff_role = StaffRole()
+    guild = SimpleNamespace(
+        id=1, owner_id=55, default_role=object(), me=None,
+        get_channel=lambda channel_id: category,
+        get_role=lambda role_id: staff_role,
+        create_text_channel=AsyncMock(return_value=channel),
+    )
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+    monkeypatch.setattr("calypsa.prefix_commands.discord.CategoryChannel", Category)
+    monkeypatch.setattr(
+        "calypsa.prefix_commands.discord.PermissionOverwrite",
+        lambda **kwargs: SimpleNamespace(**kwargs),
+    )
+
+    class Service:
+        def __init__(self, session):
+            pass
+        async def ticket_settings(self, guild_id):
+            return SimpleNamespace(category_id=66, staff_role_id=77)
+        async def create_ticket(self, guild_id, channel_id, opener_id):
+            return SimpleNamespace(id=99)
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    actor = Member()
+    ctx = SimpleNamespace(
+        guild=guild, author=actor, reply=AsyncMock(),
+        channel=SimpleNamespace(id=89),
+    )
+    audit = AsyncMock()
+    bot = SimpleNamespace(database=Database(), _audit_event=audit)
+    cog = PrefixCommands(bot)
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+
+    await cog.ticket_open_prefix.callback(cog, ctx, reason="Need support")
+
+    audit.assert_awaited_once()
+    args, kwargs = audit.await_args
+    assert args == (guild, "ticket_opened")
+    assert kwargs["actor_id"] == actor.id
+    assert kwargs["target_id"] == actor.id
+    assert kwargs["channel_id"] == channel.id
+    assert kwargs["resource_type"] == "community_ticket"
+    assert kwargs["resource_id"] == 99
+    assert kwargs["details"] == {"ticket_id": 99, "reason_length": len("Need support")}
+    ctx.reply.assert_awaited_once()

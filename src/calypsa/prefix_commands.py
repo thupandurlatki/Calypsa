@@ -2064,7 +2064,7 @@ class PrefixCommands(commands.Cog):
                 allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False),
             )
             async with database.session() as session:
-                await CommunityWorkflowService(session).create_ticket(
+                item = await CommunityWorkflowService(session).create_ticket(
                     guild.id, channel.id, actor.id,
                 )
         except IntegrityError:
@@ -2084,6 +2084,14 @@ class PrefixCommands(commands.Cog):
                     log.exception("Could not clean up failed ticket channel %s.", channel.id)
             await ctx.reply("The ticket could not be created. Please try again later.", mention_author=False)
             return
+        audit_event = getattr(self.bot, "_audit_event", None)
+        if callable(audit_event):
+            await audit_event(
+                guild, "ticket_opened", actor_id=actor.id, target_id=actor.id,
+                channel_id=channel.id, resource_type="community_ticket",
+                resource_id=item.id,
+                details={"ticket_id": item.id, "reason_length": len(reason)},
+            )
         await ctx.reply(f"Your ticket has been created: {channel.mention}.", mention_author=False)
 
     @ticket_prefix.command(name="close")

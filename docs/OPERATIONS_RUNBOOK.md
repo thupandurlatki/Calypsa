@@ -262,3 +262,8 @@ The database now permits only one open ticket per guild/member pair. If two requ
 ### Concurrent ticket closure
 
 The close operation locks and revalidates the open ticket record before persisting the transcript. If another close request has already completed, the later request exits without replacing the original transcript or closer. Successful closure is recorded in the audit log.
+
+
+### Ticket opening audit trail
+
+Successful ticket creation is recorded as ticket_opened with actor/opener, channel and ticket resource identifiers. The audit event stores the reason length only; the full user-provided reason remains in the ticket channel/topic and is not copied into audit metadata.

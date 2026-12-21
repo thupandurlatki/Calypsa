@@ -2246,4 +2246,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Return a clear already-closed result when another close operation wins the race; never overwrite the first transcript or closer.
 - [x] Emit a durable ticket_closed audit event with actor, opener, channel, ticket resource and transcript size after a successful close.
 - [x] Preserve opener/staff authorization, transcript archival, channel deletion and existing command usage.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1225 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `8eaca51`.
+
+
+## Phase 15 — Production readiness (Part 236): Audit ticket openings
+
+- [x] Emit a durable ticket_opened audit event after the ticket record and Discord channel are successfully created.
+- [x] Record the actor/opener, channel, ticket resource ID and reason length without copying user-provided ticket text into audit metadata.
+- [x] Route the event through the existing audit outbox and notification dispatcher when configured.
+- [x] Preserve duplicate-open protection, cleanup on persistence failure, existing channel overwrites and opener/staff authorization.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
