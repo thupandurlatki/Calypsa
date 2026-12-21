@@ -1373,7 +1373,7 @@ def create_app(
     async def guild_moderation_cases(
         guild_id: int, request: Request,
         limit: int = Query(default=50, ge=1, le=100),
-        before_id: int | None = Query(default=None, ge=1),
+        before_id: int | None = Query(default=None, ge=1, le=9_223_372_036_854_775_807),
         target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
         action: str | None = Query(default=None, min_length=1, max_length=20),
         status: str | None = Query(default=None, min_length=1, max_length=20),
