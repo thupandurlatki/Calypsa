@@ -638,3 +638,8 @@ The middleware matches `/api/v1` and `/auth` as exact paths or as slash-delimite
 ### Lookalike route exclusion regression
 
 The middleware regression exercises `/api/v10` and `/author` as unrelated 404 paths and asserts none of the private-response cache/security headers are added. This guards against accidental widening of the exact-prefix/slash-boundary policy.
+
+
+### Complete public health-route header exclusion
+
+The liveness and readiness regression asserts the absence of all five private-response headers (`Cache-Control`, `Pragma`, `X-Content-Type-Options`, `Referrer-Policy`, and `X-Frame-Options`) on both public health endpoints, while retaining their existing status and JSON bodies.

@@ -2913,3 +2913,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve exact-prefix no-store behavior and all existing API/OAuth response-header coverage.
 - [x] Update README and Operations Runbook with the lookalike-path regression contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 308): Verify complete health-route header exclusion
+
+- [x] Assert `/health/live` and `/health/ready` preserve their existing status and JSON response bodies.
+- [x] Assert both public health routes omit all five private API/OAuth cache and defensive security headers.
+- [x] Preserve the middleware's exact API/OAuth path boundaries and the lookalike-path exclusion regression.
+- [x] Update README and Operations Runbook with the complete health-route header exclusion contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

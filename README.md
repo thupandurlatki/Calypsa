@@ -942,3 +942,6 @@ The private-response middleware uses path-boundary matching for both `/api/v1` a
 
 
 Private-response middleware regression coverage also checks that lookalike paths (`/api/v10` and `/author`) do not inherit API/OAuth cache or security headers.
+
+
+Health-route isolation tests assert that neither `/health/live` nor `/health/ready` receives any of the five private API/OAuth cache and defensive security headers.

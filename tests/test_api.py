@@ -252,12 +252,14 @@ async def test_dashboard_api_liveness_and_database_readiness_lifecycle():
             ready = await client.get("/health/ready")
         assert live.status_code == 200
         assert live.json() == {"status": "ok"}
-        assert "cache-control" not in live.headers
-        assert "x-content-type-options" not in live.headers
         assert ready.status_code == 200
         assert ready.json() == {"status": "ready", "database": "connected"}
-        assert "cache-control" not in ready.headers
-        assert "x-content-type-options" not in ready.headers
+        for public_response in (live, ready):
+            for private_header in (
+                "cache-control", "pragma", "x-content-type-options",
+                "referrer-policy", "x-frame-options",
+            ):
+                assert private_header not in public_response.headers
     assert instances[0].disposed is True
 
 
