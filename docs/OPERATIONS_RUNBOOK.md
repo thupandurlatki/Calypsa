@@ -578,3 +578,8 @@ The audit CSV header is a compatibility contract for downstream spreadsheet and 
 ### Audit CSV line-ending compatibility
 
 The export writer uses CRLF (`\r\n`) record terminators. Regression coverage verifies the response contains CRLF separators and no bare LF separators, protecting compatibility with common spreadsheet and CSV import tools.
+
+
+### Combined audit index PostgreSQL plan check
+
+The PostgreSQL integration suite checks that migration 0059 created `ix_audit_log_entries_guild_actor_target_id` in the database catalog. It then disables sequential and bitmap scans within a read-only transaction and runs EXPLAIN for the guild/actor/target equality filters plus descending-ID cursor. The plan must name the combined index, proving the production query shape can use the intended access path. SQLite fallback runs skip this PostgreSQL-specific check.
