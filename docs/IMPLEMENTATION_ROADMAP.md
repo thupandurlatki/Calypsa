@@ -2076,4 +2076,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Skip Discord command PUT requests when the local definitions are unchanged, including documentation-only deployments.
 - [x] Add a validated COMMAND_SYNC_FORCE override for one-off recovery or deliberate forced synchronization.
 - [x] Preserve the existing sync-on-change behavior when commands are added, removed, or their descriptions/options/permissions change.
-- [ ] Verify migration 0031, deterministic fingerprinting, persisted hash behavior, Python matrix and Railway worker startup.
+- [x] Verify migration 0031, deterministic fingerprinting, persisted hash behavior, Python 3.11/3.12/3.13 matrix and Railway worker startup (GitHub Actions Tests run #1188 passed; Railway deployment SUCCESS).
