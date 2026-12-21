@@ -2154,6 +2154,44 @@ async def test_dashboard_private_content_metadata_rejects_duplicate_and_unsuppor
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_request_body_accepts_only_http11_chunked_transfer_encoding():
+    app = create_app()
+
+    @app.post("/api/v1/test/transfer-encoding", status_code=204)
+    async def transfer_encoding_probe():
+        return None
+
+    async def stream_body():
+        yield b"{}"
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        valid_chunked = await client.post(
+            "/api/v1/test/transfer-encoding",
+            content=stream_body(),
+            headers={"Transfer-Encoding": "chunked"},
+        )
+        unsupported_gzip = await client.post(
+            "/api/v1/test/transfer-encoding",
+            content=stream_body(),
+            headers={"Transfer-Encoding": "gzip"},
+        )
+        stacked_codings = await client.post(
+            "/api/v1/test/transfer-encoding",
+            content=stream_body(),
+            headers={"Transfer-Encoding": "gzip, chunked"},
+        )
+
+    assert valid_chunked.status_code == 204
+    for response in (unsupported_gzip, stacked_codings):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid request body framing."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_request_body_rejects_ambiguous_transfer_framing():
     app = create_app()
 

@@ -3549,4 +3549,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve existing request-path/query/header/body size limits and normal query-string percent encoding.
 - [x] Add regression tests for a canonical route, percent-encoded equivalent, duplicate slash and trailing slash.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1605 passed all 7 jobs; Railway deployment 7c4ca8d5-d6c7-4b73-a73c-7c2e44eeba31 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 375): Validate Transfer-Encoding framing
+
+- [x] Accept only a single HTTP/1.1 `Transfer-Encoding: chunked` value on private API/auth routes.
+- [x] Reject unsupported and stacked transfer codings before reading the request body.
+- [x] Reject Transfer-Encoding outside HTTP/1.1 and preserve the existing Content-Length conflict/duplicate checks.
+- [x] Add regression coverage for valid chunked, unsupported gzip and stacked codings.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

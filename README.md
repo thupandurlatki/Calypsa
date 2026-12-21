@@ -1051,3 +1051,5 @@ Discord OAuth callback hosts are validated as either IP literals or canonical DN
 The cookie-authenticated dashboard Origin guard now validates the raw configured OAuth callback URI using the same canonical validator as the login flow. Invalid or padded redirect configuration causes mutations to fail closed instead of relying on URL-parser normalization.
 
 Dashboard `/api/v1` and `/auth` routes require canonical ASCII request paths. Percent-encoded path bytes, backslashes, duplicate slashes, dot segments and trailing slashes are rejected with HTTP 400 before route dispatch, preventing proxy/router path-normalization disagreement.
+
+If a private API request includes Transfer-Encoding, Calypsa accepts only the single HTTP/1.1 `chunked` coding. Unsupported or stacked transfer codings and Transfer-Encoding on other HTTP versions are rejected with HTTP 400; Transfer-Encoding cannot be combined with Content-Length.

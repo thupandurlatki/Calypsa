@@ -321,6 +321,15 @@ class DashboardRequestLimitsMiddleware:
         if content_lengths and transfer_encodings:
             await reject(400, "Invalid request body framing.")
             return
+        if transfer_encodings:
+            try:
+                transfer_encoding = transfer_encodings[0].decode("ascii").strip(" " + chr(9)).casefold()
+            except UnicodeDecodeError:
+                await reject(400, "Invalid request body framing.")
+                return
+            if transfer_encoding != "chunked" or scope.get("http_version") != "1.1":
+                await reject(400, "Invalid request body framing.")
+                return
 
         declared_length: int | None = None
         if content_lengths:

@@ -731,3 +731,5 @@ The API parser accepts only HTTP optional whitespace (space and horizontal tab) 
 A malformed or non-canonical `DASHBOARD_OAUTH_REDIRECT_URI` also blocks cookie-authenticated dashboard mutations with HTTP 403. Correct the raw environment value; the Origin guard intentionally does not fall back to parser-normalized or request-derived origins when a configured callback URI is invalid.
 
 Dashboard API callers must use the literal canonical route path. HTTP 400 with `Non-canonical request path.` indicates percent-encoded path characters, backslashes, duplicate slashes, dot segments or trailing slashes. Do not rely on Nginx or a client library to normalize these path forms; update the caller to send the documented exact path.
+
+When Transfer-Encoding is present on a private dashboard request, it must be exactly `chunked` over HTTP/1.1. HTTP 400 with an invalid-framing detail indicates unsupported/stacked codings, a conflicting Content-Length or repeated Transfer-Encoding fields. HTTP/2 traffic should not send Transfer-Encoding.

@@ -150,3 +150,5 @@ OAuth callback host validation accepts IP literals or canonical DNS hostnames. D
 The configured OAuth callback URI is validated by one shared canonical validator for both login setup and cookie-authenticated mutation Origin checks. If the configured value is malformed, padded or uses an invalid hostname, dashboard mutations fail closed with HTTP 403 rather than deriving an Origin from a normalized URL.
 
 Private `/api/v1` and `/auth` endpoints accept only canonical ASCII paths. Percent-encoded path representations (even when they decode to a valid route), backslashes, duplicate slashes, dot segments and trailing slashes return HTTP 400 with private no-store/security headers before route dispatch. Query-string percent encoding remains separate and is handled by the existing query parser.
+
+The private request-body boundary accepts only a single `Transfer-Encoding: chunked` field on HTTP/1.1. Unsupported or stacked transfer codings, transfer encoding on other HTTP versions, duplicate fields and simultaneous Transfer-Encoding/Content-Length return HTTP 400 before body processing.
