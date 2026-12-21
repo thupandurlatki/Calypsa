@@ -24,7 +24,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from starlette.responses import RedirectResponse
+from starlette.responses import JSONResponse, RedirectResponse
 
 from calypsa.automod import normalize_rule_value
 from calypsa.config import _database_url
@@ -232,9 +232,22 @@ def create_app(
 
     @app.middleware("http")
     async def prevent_dashboard_api_caching(request: Request, call_next):
-        response = await call_next(request)
         path = request.url.path
-        if any(path == prefix or path.startswith(f"{prefix}/") for prefix in ("/api/v1", "/auth")):
+        is_private = any(
+            path == prefix or path.startswith(f"{prefix}/")
+            for prefix in ("/api/v1", "/auth")
+        )
+        try:
+            response = await call_next(request)
+        except Exception:
+            if not is_private:
+                raise
+            log.exception("Unhandled dashboard private-route request failure.")
+            response = JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error."},
+            )
+        if is_private:
             response.headers["Cache-Control"] = "no-store"
             response.headers["Pragma"] = "no-cache"
             response.headers["X-Content-Type-Options"] = "nosniff"
