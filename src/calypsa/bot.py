@@ -673,6 +673,14 @@ class CalypsaBot(commands.Bot):
                             try:
                                 guild = self.get_guild(giveaway.guild_id)
                                 channel = guild.get_channel(giveaway.channel_id) if guild else None
+                                if channel is None:
+                                    cached_channel = getattr(self, "get_channel", None)
+                                    if callable(cached_channel):
+                                        channel = cached_channel(giveaway.channel_id)
+                                if channel is None:
+                                    fetch_channel = getattr(self, "fetch_channel", None)
+                                    if callable(fetch_channel):
+                                        channel = await fetch_channel(giveaway.channel_id)
                                 if not isinstance(channel, discord.TextChannel):
                                     continue
                                 message = await channel.fetch_message(giveaway.message_id)

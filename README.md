@@ -766,3 +766,6 @@ Giveaway result notifications are idempotent per winner snapshot: retries do not
 ### Phase 15 — Production Readiness (Part 249): Verify large transcript persistence
 
 A regression test now verifies that ticket closure stores a transcript larger than the former 400,000-character cap without truncation. The bounded history capture remains the control on transcript size.
+
+
+The giveaway expiry worker now falls back to Discord channel fetch when an expired giveaway channel is missing from both guild and bot caches, preventing cache misses from leaving durable announcements pending indefinitely.

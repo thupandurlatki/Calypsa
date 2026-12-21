@@ -1300,3 +1300,74 @@ async def test_giveaway_reroll_sends_new_winner_snapshot_notification(monkeypatc
     assert old_marker != new_content.split("\n", 1)[0]
     assert "<@10>" in new_content and "<@20>" in new_content
     assert mentions.users is True and mentions.roles is False and mentions.everyone is False
+
+
+
+@pytest.mark.asyncio
+async def test_giveaway_worker_fetches_uncached_channel_before_skipping(monkeypatch):
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import discord
+    from calypsa.bot import CalypsaBot
+
+    giveaway = SimpleNamespace(
+        id=88, guild_id=101, channel_id=202, message_id=303,
+        ends_at=datetime.now(UTC) - timedelta(minutes=2),
+        ended_at=datetime.now(UTC) - timedelta(minutes=1),
+        winners=[404],
+    )
+    calls = {"marked": 0, "sent": 0}
+
+    class Service:
+        def __init__(self, session): pass
+        async def due_giveaways(self, *, after=None, limit=50):
+            return [giveaway] if calls["marked"] == 0 else []
+        async def giveaway(self, guild_id, giveaway_id): return giveaway
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
+            assert expected_winners == [404]
+            calls["marked"] += 1
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+    class Database:
+        def session(self): return Session()
+
+    class Message:
+        def __init__(self):
+            self.embeds = [discord.Embed(title="Giveaway")]
+            self.reactions = []
+        async def edit(self, *, embed):
+            self.embed = embed
+
+    message = Message()
+    class Channel:
+        async def fetch_message(self, message_id): return message
+        async def history(self, *, limit):
+            if False: yield None
+        async def send(self, content, *, allowed_mentions):
+            calls["sent"] += 1
+
+    channel = Channel()
+    bot = SimpleNamespace(
+        wait_until_ready=AsyncMock(), is_closed=lambda: False, database=Database(),
+        user=SimpleNamespace(id=999), get_guild=lambda guild_id: None,
+        get_channel=lambda channel_id: None,
+        fetch_channel=AsyncMock(return_value=channel),
+    )
+
+    async def stop_after_mark(seconds):
+        if calls["marked"]:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr("calypsa.bot.CommunityWorkflowService", Service)
+    monkeypatch.setattr("calypsa.bot.discord.TextChannel", Channel)
+    monkeypatch.setattr("calypsa.bot.asyncio.sleep", stop_after_mark)
+    with pytest.raises(asyncio.CancelledError):
+        await CalypsaBot._community_giveaway_loop(bot)
+
+    bot.fetch_channel.assert_awaited_once_with(giveaway.channel_id)
+    assert calls == {"marked": 1, "sent": 1}

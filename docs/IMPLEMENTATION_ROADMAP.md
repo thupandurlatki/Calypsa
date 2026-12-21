@@ -2377,4 +2377,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a database regression test with a transcript larger than the former 400,000-character application cap.
 - [x] Verify exact round-trip equality through ticket close and PostgreSQL-compatible TEXT persistence.
 - [x] Preserve the bounded Discord history scan and full attachment/embed transcript generation.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1247 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `dd9995f`.
+
+
+## Phase 15 — Production Readiness (Part 250): Resolve uncached giveaway channels
+
+- [x] Resolve an expired giveaway channel from its guild cache first, then the bot-wide cache.
+- [x] Fall back to Discord channel fetch when the channel is not cached, rather than leaving the durable giveaway pending indefinitely.
+- [x] Preserve the existing channel type validation, per-record failure isolation, pagination and single-worker topology.
+- [x] Add regression coverage for a due giveaway whose guild/channel is absent from cache but whose channel can be fetched.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

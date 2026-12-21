@@ -322,3 +322,6 @@ Giveaway result markers contain a short fingerprint of the winner snapshot and c
 ### Large transcript persistence verification
 
 The ticket service stores the full captured transcript in the TEXT column without a fixed application-level truncation. A regression test verifies exact persistence beyond the former 400,000-character cap; the Discord history scan remains bounded to 200 messages.
+
+
+If a giveaway channel is not present in the guild or bot cache, the existing worker attempts a direct Discord channel fetch before deciding the channel is unavailable. Persistent permission/not-found failures remain logged and the giveaway record stays pending for a later retry.
