@@ -991,3 +991,6 @@ Audit-detail redaction also covers Discord webhook URLs, bearer credentials, JWT
 
 
 The nested audit redaction filter also masks signatures, CSRF values, OTP/MFA codes and one-time verification codes.
+
+
+The dashboard sign-in screen maps known OAuth callback errors to accessible, generic messages; provider-supplied error descriptions are never reflected into the UI.

@@ -3143,4 +3143,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Extend JSON and CSV export regression tests to prove these values are not emitted.
 - [x] Update README and dashboard API documentation.
 
+
+## Phase 15 — Production Readiness (Part 337): Surface safe OAuth callback errors in the dashboard UI
+
+- [x] Map known OAuth callback error codes to generic, user-readable sign-in messages.
+- [x] Render messages with role=alert for accessible announcement.
+- [x] Ignore unknown error codes and never display provider-supplied descriptions.
+- [x] Add frontend tests for denied, invalid, expired, unavailable and failed OAuth flows.
+- [x] Update README and dashboard API documentation.
+
 - [x] Final verification: GitHub Actions run #1549 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on documentation commit 823e574f597eac2bdb0d604a56074c3fe1a23737. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.

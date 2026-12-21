@@ -135,6 +135,15 @@ function GuildAvatar({ guild }: { guild: DashboardGuild }) {
 }
 
 export default function App() {
+  const authErrorCode = new URLSearchParams(window.location.search).get("auth_error");
+  const authErrorMessages: Record<string, string> = {
+    oauth_denied: "You cancelled Discord sign-in. You can try again whenever you are ready.",
+    invalid_state: "This sign-in request could not be verified. Please start again.",
+    expired_state: "This sign-in request expired. Please start again.",
+    session_store_unavailable: "We could not finish sign-in because session storage is temporarily unavailable. Please try again shortly.",
+    oauth_failed: "Discord sign-in could not be completed. Please try again."
+  };
+  const authNotice = authErrorCode ? authErrorMessages[authErrorCode] ?? "" : "";
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [guilds, setGuilds] = useState<DashboardGuild[]>([]);
   const [guildSearch, setGuildSearch] = useState("");
@@ -1523,6 +1532,7 @@ export default function App() {
                 <span className="panel-label">GET STARTED</span>
                 <strong>Connect your Discord account</strong>
                 <span className="muted">Authentication is handled securely by Discord.</span>
+                {authNotice && <p className="error" role="alert">{authNotice}</p>}
               </div>
               <a className="primary-button" href="/auth/discord/login">
                 Continue with Discord <span aria-hidden="true">↗</span>

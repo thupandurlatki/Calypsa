@@ -76,3 +76,6 @@ Audit-detail redaction also covers Discord webhook URLs, bearer credentials, JWT
 
 
 The nested audit redaction filter also masks signatures, CSRF values, OTP/MFA codes and one-time verification codes.
+
+
+The frontend sign-in view maps oauth_denied, invalid_state, expired_state, session_store_unavailable and oauth_failed to safe accessible messages; unknown query values are ignored and provider-supplied error descriptions are never displayed.

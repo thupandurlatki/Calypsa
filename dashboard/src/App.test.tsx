@@ -134,6 +134,21 @@ describe("Calypsa dashboard", () => {
     );
   });
 
+
+  it.each([
+    ["oauth_denied", "You cancelled Discord sign-in."],
+    ["invalid_state", "This sign-in request could not be verified."],
+    ["expired_state", "This sign-in request expired."],
+    ["session_store_unavailable", "session storage is temporarily unavailable"],
+    ["oauth_failed", "Discord sign-in could not be completed."]
+  ])("shows a safe sign-in message for %s", async (errorCode, message) => {
+    window.history.replaceState({}, "", "/?auth_error=" + errorCode);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+    render(<App />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    window.history.replaceState({}, "", "/");
+  });
+
   it("loads the aggregated workspace, paginates audit history, updates settings and signs out", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
