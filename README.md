@@ -948,3 +948,6 @@ Health-route isolation tests assert that neither `/health/live` nor `/health/rea
 
 
 Exact-prefix 404 regression coverage (`/api/v1` and `/auth`) asserts the complete five-header private-response policy, not only `Cache-Control`.
+
+
+The private middleware path-boundary regression also excludes sibling prefixes `/api/v1x` and `/authentic`, in addition to `/api/v10` and `/author`.

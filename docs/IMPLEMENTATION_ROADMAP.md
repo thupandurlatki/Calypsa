@@ -2931,3 +2931,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve descendant, unrelated-lookalike, OAuth, health-route and error-path header behavior.
 - [x] Update README and Operations Runbook with the exact-prefix complete-header contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 310): Cover sibling private-prefix lookalikes
+
+- [x] Add `/api/v1x` and `/authentic` alongside existing `/api/v10` and `/author` negative-path requests.
+- [x] Assert all four sibling/lookalike paths return 404 without any private-response headers.
+- [x] Preserve complete five-header policy on exact prefixes and private descendants.
+- [x] Update README and Operations Runbook with the expanded path-boundary matrix.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

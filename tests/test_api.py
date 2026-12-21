@@ -1086,7 +1086,9 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             api_prefix = await client.get("/api/v1")
             auth_prefix = await client.get("/auth")
             api_lookalike = await client.get("/api/v10")
+            api_sibling = await client.get("/api/v1x")
             auth_lookalike = await client.get("/author")
+            auth_sibling = await client.get("/authentic")
         assert events.status_code == 200
         assert events.headers["cache-control"] == "no-store"
         assert events.headers["pragma"] == "no-cache"
@@ -1148,7 +1150,7 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             assert exact_prefix_response.headers["x-content-type-options"] == "nosniff"
             assert exact_prefix_response.headers["referrer-policy"] == "no-referrer"
             assert exact_prefix_response.headers["x-frame-options"] == "DENY"
-        for unrelated in (api_lookalike, auth_lookalike):
+        for unrelated in (api_lookalike, api_sibling, auth_lookalike, auth_sibling):
             assert unrelated.status_code == 404
             assert "cache-control" not in unrelated.headers
             assert "pragma" not in unrelated.headers

@@ -648,3 +648,8 @@ The liveness and readiness regression asserts the absence of all five private-re
 ### Exact-prefix complete security-header contract
 
 Requests to the exact `/api/v1` and `/auth` prefixes return their existing 404 responses with all five private-response headers: no-store, no-cache, nosniff, no-referrer, and frame denial. This complements descendant-route and lookalike-path tests.
+
+
+### Sibling-prefix exclusion cases
+
+In addition to `/api/v10` and `/author`, regression coverage checks `/api/v1x` and `/authentic`. All four are unrelated 404 paths and must omit every private cache/security header.
