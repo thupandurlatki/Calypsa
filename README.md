@@ -876,3 +876,6 @@ Regression coverage now checks combined actor-and-target audit pagination separa
 
 
 CSV audit export regression coverage now exercises actor-only, target-only, and combined actor-plus-target filters independently. The tests verify that each export includes only matching records and does not leak events that match just one side of a combined filter.
+
+
+Audit CSV export boundary tests cover exactly 5,000 matching events and 5,001 matching events. The exact-limit export contains all 5,000 data rows without a truncation header; only the 5,001-row case sets `X-Export-Truncated: true`.

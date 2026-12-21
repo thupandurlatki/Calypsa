@@ -528,3 +528,8 @@ The dashboard API test now exercises actor-plus-target filtering without event-t
 ### Audit CSV export filter parity
 
 CSV export delegates to the same guild-scoped audit filter path as the JSON listing. Regression coverage now checks actor-only, target-only, and combined actor-plus-target exports separately. The fixtures deliberately include rows matching only one side of the combined filter, and assertions ensure those rows appear in the appropriate independent export but never in the combined export.
+
+
+### Audit CSV export truncation boundary
+
+The export endpoint returns at most 5,000 data rows and queries one additional row to detect truncation. Regression coverage verifies exactly 5,000 matches produce 5,000 data rows without `X-Export-Truncated`, while 5,001 matches produce the same bounded row count and set `X-Export-Truncated: true`. This protects the off-by-one boundary without changing the export cap.
