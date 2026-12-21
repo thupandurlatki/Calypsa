@@ -739,3 +739,5 @@ Dashboard `Host` headers are checked for canonical DNS/IP syntax as well as auth
 A single-label Host such as an internal service alias is accepted when it is syntactically valid; this does not relax OAuth callback URI rules, which require a public-style DNS name or IP literal (with exact localhost development support). Invalid label characters, lengths or boundaries remain rejected.
 
 Dashboard API requests must include exactly one valid Host header. HTTP 400 with `Host header is required.` indicates the ingress or client omitted Host; HTTP 400 with an ambiguous/invalid Host detail indicates duplicate or malformed authority metadata. Confirm the reverse proxy forwards the original Host as one field.
+
+HTTP 400 with `Invalid query string.` can indicate a truncated or malformed percent escape in an API query. Ensure clients encode literal percent signs as `%25` and encode non-ASCII query values as valid UTF-8 percent sequences.

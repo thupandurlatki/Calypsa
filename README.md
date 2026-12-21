@@ -1059,3 +1059,5 @@ Private-route Host headers now use the same canonical DNS/IP validator as Discor
 Private Host validation permits single-label internal aliases (for example, a private service hostname) while OAuth callback configuration still requires a canonical public DNS hostname or IP literal. Both share the same label-character and length rules.
 
 All private `/api/v1` and `/auth` requests must include exactly one Host header. Missing Host is rejected with HTTP 400 before route handling; duplicate and syntactically invalid Host values retain their existing fail-closed responses.
+
+Private dashboard API query strings now reject malformed percent escapes (missing or non-hex digits) with HTTP 400 before query parsing. Correct percent-encoded UTF-8 values and literal percent signs encoded as `%25` remain supported.

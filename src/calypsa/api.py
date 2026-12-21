@@ -271,6 +271,15 @@ class DashboardRequestLimitsMiddleware:
             await reject(414, "Request URI is too long.")
             return
         if path == "/api/v1" or path.startswith("/api/v1/"):
+            hex_bytes = frozenset(b"0123456789abcdefABCDEF")
+            for index, byte in enumerate(query_string):
+                if byte == 37 and (
+                    index + 2 >= len(query_string)
+                    or query_string[index + 1] not in hex_bytes
+                    or query_string[index + 2] not in hex_bytes
+                ):
+                    await reject(400, "Invalid query string.")
+                    return
             try:
                 query_pairs = parse_qsl(
                     query_string.decode("ascii"),

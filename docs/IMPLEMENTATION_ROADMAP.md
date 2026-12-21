@@ -3600,4 +3600,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Update the direct ASGI body-timeout fixture to include the Host required by the private-route contract.
 - [x] Add direct middleware regression coverage for missing Host and all private response security headers.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1610 passed all 7 jobs; Railway deployment 631153d2-cbe5-461e-a9d2-63012f7b6b85 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 380): Reject malformed query percent escapes
+
+- [x] Validate every percent escape in private API query strings before parse_qsl.
+- [x] Reject truncated escapes and non-hexadecimal escape pairs with HTTP 400.
+- [x] Preserve valid percent-encoded UTF-8 values and encoded literal percent signs.
+- [x] Preserve query-size, field-count, UTF-8 decoding and duplicate-name protections.
+- [x] Add regression coverage for valid and malformed percent-escape cases.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

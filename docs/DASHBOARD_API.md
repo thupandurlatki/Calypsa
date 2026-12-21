@@ -158,3 +158,5 @@ Private-route `Host` values must be canonical IP literals or valid DNS hostnames
 For request `Host` fields, the shared hostname validator also permits a syntactically valid single-label internal alias, since private services and test environments may use one. OAuth callback configuration remains stricter and requires a canonical DNS name with at least two labels (except the explicit `localhost` development exception) or an IP literal.
 
 Private `/api/v1` and `/auth` routes require exactly one valid `Host` header. Missing Host returns HTTP 400 (`Host header is required.`); duplicate Host fields remain rejected as ambiguous, and invalid authority or hostname syntax returns HTTP 400 before route dispatch.
+
+The `/api/v1` query parser validates every percent escape before decoding. A percent sign must be followed by exactly two hexadecimal digits; truncated or malformed escapes return HTTP 400 (`Invalid query string.`). Valid percent-encoded values, including `%25` for a literal percent character, remain supported.
