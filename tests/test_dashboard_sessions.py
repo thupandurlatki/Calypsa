@@ -158,3 +158,43 @@ async def test_dashboard_session_pruning_processes_only_one_bounded_batch():
             await store.prune(now=now, batch_size=0)
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_refresh_reuses_rotated_credentials_for_stale_refresh_token():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+        session_id = "refresh-session-id-" + "r" * 48
+        await store.create(
+            session_id, user_id="456", username="refresh-user",
+            access_token="old-access", refresh_token="old-refresh",
+            expires_in=3600, now=now,
+        )
+        calls = 0
+
+        async def rotate():
+            nonlocal calls
+            calls += 1
+            return "new-access", "new-refresh", 3600
+
+        first = await store.refresh_tokens(
+            session_id, expected_refresh_token="old-refresh", refresh=rotate,
+            now=now + timedelta(minutes=1),
+        )
+        second = await store.refresh_tokens(
+            session_id, expected_refresh_token="old-refresh", refresh=rotate,
+            now=now + timedelta(minutes=2),
+        )
+
+        assert first is not None and first.access_token == "new-access"
+        assert second is not None and second.access_token == "new-access"
+        assert second.refresh_token == "new-refresh"
+        assert calls == 1
+    finally:
+        await engine.dispose()
