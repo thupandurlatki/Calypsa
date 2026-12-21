@@ -1063,3 +1063,5 @@ All private `/api/v1` and `/auth` requests must include exactly one Host header.
 Private dashboard API query strings now reject malformed percent escapes (missing or non-hex digits) with HTTP 400 before query parsing. Correct percent-encoded UTF-8 values and literal percent signs encoded as `%25` remain supported.
 
 The private API query parser rejects empty parameter names and decoded C0/C1 control characters (including NUL, CR/LF, DEL and C1 controls) with HTTP 400. Ordinary spaces and valid UTF-8 percent-encoded query values remain supported.
+
+The same strict query-string parser now applies to `/auth` as well as `/api/v1`, rejecting malformed percent escapes, invalid UTF-8, empty names, decoded controls and duplicate parameter names before auth route dispatch. Duplicate OAuth `code`, `state` and `error` values are passed to the callback-specific guard, which returns the generic invalid-state redirect and clears temporary cookies.

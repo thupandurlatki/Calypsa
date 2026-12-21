@@ -3622,4 +3622,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve malformed-percent, field-count, byte-length and duplicate-name checks.
 - [x] Add regression coverage for empty names, NUL, CR/LF, DEL, C1 controls and valid spaces.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1612 passed all 7 jobs; Railway deployment d490fe83-0bd5-4d5d-9fa8-6ee96d0f3a0a succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 382): Apply strict query parsing to auth routes
+
+- [x] Apply percent-escape, ASCII transport, UTF-8 decoding, field-count, empty-name and control-character checks to /auth as well as /api/v1.
+- [x] Reject duplicate non-security query parameter names on auth routes.
+- [x] Preserve the callback-specific invalid-state handling for duplicate code, state and error parameters.
+- [x] Preserve temporary OAuth cookie clearing and generic error redirects for ambiguous callback security parameters.
+- [x] Add regression coverage for malformed escapes, controls, empty names and duplicate unknown auth parameters.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

@@ -270,7 +270,7 @@ class DashboardRequestLimitsMiddleware:
         if len(query_string) > MAX_DASHBOARD_QUERY_STRING_BYTES:
             await reject(414, "Request URI is too long.")
             return
-        if path == "/api/v1" or path.startswith("/api/v1/"):
+        if is_dashboard_private:
             hex_bytes = frozenset(b"0123456789abcdefABCDEF")
             for index, byte in enumerate(query_string):
                 if byte == 37 and (
@@ -300,6 +300,10 @@ class DashboardRequestLimitsMiddleware:
                     await reject(400, "Invalid query string.")
                     return
                 if name in query_names:
+                    if path == "/auth/discord/callback" and name in {"code", "state", "error"}:
+                        # The OAuth callback middleware converts duplicate security
+                        # parameters into the generic invalid-state redirect.
+                        continue
                     await reject(400, "Duplicate query parameter.")
                     return
                 query_names.add(name)

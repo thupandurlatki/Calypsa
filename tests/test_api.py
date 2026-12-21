@@ -3817,6 +3817,31 @@ async def test_dashboard_logout_rejects_cross_origin_request_before_revocation()
 
 
 @pytest.mark.asyncio
+async def test_dashboard_auth_routes_reject_malformed_query_encoding_and_duplicates():
+    app = create_app()
+
+    @app.get("/auth/test/query-guard", status_code=204)
+    async def auth_query_guard_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        malformed_escape = await client.get("/auth/test/query-guard?value=%GG")
+        control_value = await client.get("/auth/test/query-guard?value=%00")
+        empty_name = await client.get("/auth/test/query-guard?=blank")
+        duplicate_unknown = await client.get("/auth/test/query-guard?next=one&next=two")
+
+    for response in (malformed_escape, control_value, empty_name):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid query string."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert duplicate_unknown.status_code == 400
+    assert duplicate_unknown.json() == {"detail": "Duplicate query parameter."}
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("duplicate_name", "duplicate_values"),
     [
