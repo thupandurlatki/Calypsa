@@ -873,3 +873,6 @@ When dashboard audit history filters by both actor and target, the query can use
 
 
 Regression coverage now checks combined actor-and-target audit pagination separately from the all-filters query: the first page returns the newest matching event and the `before_id` continuation returns the next matching event while excluding rows that match only one of the two filters.
+
+
+CSV audit export regression coverage now exercises actor-only, target-only, and combined actor-plus-target filters independently. The tests verify that each export includes only matching records and does not leak events that match just one side of a combined filter.
