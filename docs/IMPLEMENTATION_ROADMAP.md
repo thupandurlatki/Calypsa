@@ -2670,7 +2670,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify page-size validation rejects values below 1 and above 100.
 - [x] Preserve existing descending-ID keyset pagination, filters, guild scoping and export behavior; no schema change.
 - [x] Update README and Operations Runbook with the pagination input contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1297 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `0cc5a64`.
 
 
 ## Phase 15 — Production Readiness (Part 282): Bound moderation-case keyset cursors
