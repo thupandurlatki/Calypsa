@@ -1810,6 +1810,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
         assert invalid_export_range.status_code == 422
         assert exported.status_code == 200
         assert exported.text.splitlines()[0] == "id,created_at,event_type,actor_id,target_id,details"
+        assert "\r\n" in exported.text
+        assert "\n" not in exported.text.replace("\r\n", "")
         assert exported.headers["content-type"].startswith("text/csv")
         assert 'attachment; filename="calypsa-audit-777.csv"' == exported.headers["content-disposition"]
         assert "member_banned" in exported.text
