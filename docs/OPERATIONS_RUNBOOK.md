@@ -735,3 +735,5 @@ Dashboard API callers must use the literal canonical route path. HTTP 400 with `
 When Transfer-Encoding is present on a private dashboard request, it must be exactly `chunked` over HTTP/1.1. HTTP 400 with an invalid-framing detail indicates unsupported/stacked codings, a conflicting Content-Length or repeated Transfer-Encoding fields. HTTP/2 traffic should not send Transfer-Encoding.
 
 Dashboard `Host` headers are checked for canonical DNS/IP syntax as well as authority/port framing. Requests using empty labels, leading/trailing hyphens, labels over 63 characters, trailing-dot names, numeric final labels or malformed IPv4-like values return HTTP 400. Correct the client Host header rather than normalizing it in an intermediary.
+
+A single-label Host such as an internal service alias is accepted when it is syntactically valid; this does not relax OAuth callback URI rules, which require a public-style DNS name or IP literal (with exact localhost development support). Invalid label characters, lengths or boundaries remain rejected.

@@ -154,3 +154,5 @@ Private `/api/v1` and `/auth` endpoints accept only canonical ASCII paths. Perce
 The private request-body boundary accepts only a single `Transfer-Encoding: chunked` field on HTTP/1.1. Unsupported or stacked transfer codings, transfer encoding on other HTTP versions, duplicate fields and simultaneous Transfer-Encoding/Content-Length return HTTP 400 before body processing.
 
 Private-route `Host` values must be canonical IP literals or valid DNS hostnames using the same validator as `DASHBOARD_OAUTH_REDIRECT_URI`. Invalid DNS label syntax, empty labels, overlong labels, trailing dots, numeric final labels and malformed IPv4-like hosts return HTTP 400 before route dispatch.
+
+For request `Host` fields, the shared hostname validator also permits a syntactically valid single-label internal alias, since private services and test environments may use one. OAuth callback configuration remains stricter and requires a canonical DNS name with at least two labels (except the explicit `localhost` development exception) or an IP literal.

@@ -3579,4 +3579,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve valid IPv4/IPv6 literals, localhost development traffic and normal hyphenated DNS hostnames.
 - [x] Add regression cases for malformed Host DNS labels and numeric hosts.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending: CI run #1608 exposed that Host validation had become stricter than the OAuth callback validator and rejected valid single-label internal hosts such as the existing test alias `test`. The correction in Part 378 restores this internal-host case without weakening OAuth callback validation.
+
+
+## Phase 15 — Production Readiness (Part 378): Preserve valid single-label internal Host aliases
+
+- [x] Allow syntactically valid single-label internal aliases for request Host validation.
+- [x] Keep the stricter OAuth callback policy requiring a multi-label DNS name, IP literal or the explicit localhost development exception.
+- [x] Preserve shared DNS label character/length checks and reject malformed Host values.
+- [x] Reuse existing API tests that exercise the internal `http://test` Host alias and add documentation clarifying the distinction.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

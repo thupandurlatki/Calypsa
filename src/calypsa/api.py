@@ -63,7 +63,7 @@ MAX_DASHBOARD_HEADER_COUNT = 64
 MAX_DASHBOARD_BODY_READ_SECONDS = 30.0
 
 
-def _is_valid_dashboard_hostname(hostname: str) -> bool:
+def _is_valid_dashboard_hostname(hostname: str, *, allow_single_label: bool = False) -> bool:
     """Validate an ASCII DNS hostname or an IP literal without parser normalization."""
     try:
         ipaddress.ip_address(hostname)
@@ -75,7 +75,7 @@ def _is_valid_dashboard_hostname(hostname: str) -> bool:
     labels = hostname.split(".")
     return (
         len(hostname) <= 253
-        and len(labels) >= 2
+        and (allow_single_label or len(labels) >= 2)
         and not labels[-1].isdigit()
         and all(
             1 <= len(label) <= 63
@@ -218,7 +218,7 @@ class DashboardRequestLimitsMiddleware:
                 invalid_host = (
                     not host_value
                     or not parsed_host.hostname
-                    or not _is_valid_dashboard_hostname(parsed_host.hostname.casefold())
+                    or not _is_valid_dashboard_hostname(parsed_host.hostname.casefold(), allow_single_label=True)
                     or parsed_host.username is not None
                     or parsed_host.password is not None
                     or parsed_host.path != ""
