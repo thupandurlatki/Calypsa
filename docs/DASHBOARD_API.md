@@ -59,3 +59,6 @@ Routes:
 - `POST /auth/logout` — revokes the server-side session and clears the cookie.
 
 All administrative routes revalidate guild access, enforce the relevant Calypsa RBAC permission and delegate hierarchy-sensitive changes to the shared RBAC service. Keep the API service private because it holds the bot-token reference. Deploy it as a separate Railway service with its own start command; do not replace the Discord bot service's process command.
+
+
+RBAC role IDs and AutoMod rule IDs in path parameters are constrained to the positive PostgreSQL INTEGER range before workspace lookup or database access; oversized values return HTTP 404.

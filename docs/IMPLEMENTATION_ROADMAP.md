@@ -3065,4 +3065,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage proving the verifier is absent from the authorization URL and a missing verifier cookie is rejected before token exchange.
 - [x] Update README and dashboard API documentation.
 
+
+## Phase 15 — Production Readiness (Part 328): Bound database-backed dashboard path identifiers
+
+- [x] Enforce PostgreSQL INTEGER bounds for RBAC role IDs and AutoMod rule IDs before workspace or database queries.
+- [x] Preserve the positive signed BIGINT range for Discord member IDs.
+- [x] Return consistent HTTP 404 responses for oversized IDs rather than driver-level integer errors.
+- [x] Add parameterized route tests proving invalid IDs are rejected before authentication or database access.
+- [x] Update README and dashboard API documentation.
+
 - [x] Final verification: GitHub Actions run #1529 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit e5ecc508e705a81bd66e29f47c213fadcc6cbcd4. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP is kept false there.

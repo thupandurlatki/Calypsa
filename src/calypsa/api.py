@@ -48,6 +48,7 @@ SESSION_COOKIE = "calypsa_session"
 SESSION_MAX_AGE = 30 * 24 * 60 * 60
 STATE_MAX_AGE = 600
 SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
+MAX_POSTGRES_INTEGER = 2_147_483_647
 DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
 DISCORD_USER_URL = "https://discord.com/api/users/@me"
@@ -942,7 +943,7 @@ def create_app(
     async def assign_dashboard_role_member(
         guild_id: int, role_id: int, user_id: int, request: Request,
     ) -> Response:
-        if role_id <= 0 or user_id <= 0 or user_id > 9223372036854775807:
+        if not 1 <= role_id <= MAX_POSTGRES_INTEGER or not 1 <= user_id <= 9_223_372_036_854_775_807:
             raise HTTPException(status_code=404, detail="Role or member not found.")
         workspace = await guild_workspace(guild_id, request)
         if workspace.get("can_manage_rbac") is not True:
@@ -1058,6 +1059,8 @@ def create_app(
     async def update_dashboard_role_permission(
         guild_id: int, role_id: int, payload: RBACPermissionUpdate, request: Request,
     ) -> dict[str, object]:
+        if not 1 <= role_id <= MAX_POSTGRES_INTEGER:
+            raise HTTPException(status_code=404, detail="Role not found.")
         if payload.permission not in RBAC_PERMISSION_CATALOG and payload.permission != "*":
             raise HTTPException(status_code=422, detail="Unknown Calypsa permission key.")
         workspace = await guild_workspace(guild_id, request)
@@ -1096,6 +1099,8 @@ def create_app(
 
     @app.delete("/api/v1/guilds/{guild_id}/rbac/roles/{role_id}", status_code=204, tags=["dashboard"])
     async def delete_dashboard_role(guild_id: int, role_id: int, request: Request) -> Response:
+        if not 1 <= role_id <= MAX_POSTGRES_INTEGER:
+            raise HTTPException(status_code=404, detail="Role not found.")
         workspace = await guild_workspace(guild_id, request)
         if workspace.get("can_manage_rbac") is not True:
             raise HTTPException(status_code=403, detail="Missing the rbac.manage permission in Calypsa.")
@@ -1290,11 +1295,11 @@ def create_app(
     async def update_guild_automod_rule(
         guild_id: int, rule_id: int, payload: AutoModRuleEnabledUpdate, request: Request,
     ) -> dict[str, object]:
+        if not 1 <= rule_id <= MAX_POSTGRES_INTEGER:
+            raise HTTPException(status_code=404, detail="AutoMod rule not found.")
         overview = await guild_overview(guild_id, request)
         if overview.get("can_manage_automod") is not True:
             raise HTTPException(status_code=403, detail="Missing the automod.manage permission in Calypsa.")
-        if rule_id <= 0:
-            raise HTTPException(status_code=404, detail="AutoMod rule not found.")
         session_id = request.cookies.get(SESSION_COOKIE, "")
         store = getattr(app.state, "dashboard_session_store", None)
         if not session_id or store is None:
@@ -1337,11 +1342,11 @@ def create_app(
 
     @app.delete("/api/v1/guilds/{guild_id}/automod/rules/{rule_id}", status_code=204, tags=["dashboard"])
     async def delete_guild_automod_rule(guild_id: int, rule_id: int, request: Request) -> Response:
+        if not 1 <= rule_id <= MAX_POSTGRES_INTEGER:
+            raise HTTPException(status_code=404, detail="AutoMod rule not found.")
         overview = await guild_overview(guild_id, request)
         if overview.get("can_manage_automod") is not True:
             raise HTTPException(status_code=403, detail="Missing the automod.manage permission in Calypsa.")
-        if rule_id <= 0:
-            raise HTTPException(status_code=404, detail="AutoMod rule not found.")
         session_id = request.cookies.get(SESSION_COOKIE, "")
         store = getattr(app.state, "dashboard_session_store", None)
         if not session_id or store is None:
@@ -1476,7 +1481,7 @@ def create_app(
     async def guild_moderation_cases(
         guild_id: int, request: Request,
         limit: int = Query(default=50, ge=1, le=100),
-        before_id: int | None = Query(default=None, ge=1, le=2_147_483_647),
+        before_id: int | None = Query(default=None, ge=1, le=MAX_POSTGRES_INTEGER),
         target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
         action: str | None = Query(default=None, min_length=1, max_length=20),
         status: str | None = Query(default=None, min_length=1, max_length=20),

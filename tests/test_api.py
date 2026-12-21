@@ -2647,3 +2647,29 @@ async def test_dashboard_oauth_rejects_missing_pkce_verifier_cookie_before_token
     assert response.status_code == 303
     assert response.headers["location"] == "/?auth_error=invalid_state"
     assert requests == []
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    [
+        ("POST", "/api/v1/guilds/777/rbac/roles/2147483648/members/123456789", None),
+        ("DELETE", "/api/v1/guilds/777/rbac/roles/2147483648/members/123456789", None),
+        ("PATCH", "/api/v1/guilds/777/rbac/roles/2147483648/permissions", {
+            "permission": "moderation.warn", "enabled": True,
+        }),
+        ("DELETE", "/api/v1/guilds/777/rbac/roles/2147483648", None),
+        ("PATCH", "/api/v1/guilds/777/automod/rules/2147483648", {"enabled": True}),
+        ("DELETE", "/api/v1/guilds/777/automod/rules/2147483648", None),
+    ],
+)
+async def test_dashboard_rejects_oversized_database_path_ids_before_auth_or_queries(method, path, payload):
+    app = create_app()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://dashboard.example.com",
+    ) as client:
+        response = await client.request(method, path, json=payload)
+
+    assert response.status_code == 404

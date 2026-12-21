@@ -974,3 +974,6 @@ Concurrent dashboard requests serialize Discord OAuth refreshes with a PostgreSQ
 
 
 The Discord OAuth PKCE verifier is stored only in a separate signed HttpOnly cookie bound to the random state value; it is never embedded in the authorization URL or browser-visible state parameter.
+
+
+Dashboard RBAC role IDs and AutoMod rule IDs are bounded to PostgreSQL INTEGER before any database lookup; oversized path IDs return the same not-found response rather than reaching the driver.
