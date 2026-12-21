@@ -2727,7 +2727,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify a guild without `logs.view` receives HTTP 403 from CSV export.
 - [x] Preserve shared guild scoping, JSON/export redaction behavior and CSV response contracts.
 - [x] Update README and Operations Runbook with export security guarantees.
-- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1346 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `563eb09`.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1353 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `17251f3`.
 
 
 ## Phase 15 — Production Readiness (Part 288): Verify CSV formula neutralization end to end
@@ -2736,4 +2736,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert the exported cell is apostrophe-prefixed and no raw formula-leading CSV row is emitted.
 - [x] Preserve existing helper-level coverage for all dangerous formula prefixes.
 - [x] Update README and Operations Runbook with the route-level CSV safety guarantee.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1353 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `17251f3`.
+
+
+## Phase 15 — Production Readiness (Part 289): Verify inclusive audit CSV date boundaries
+
+- [x] Add a later event with the same event type as the exact-boundary event.
+- [x] Export with identical UTC `from` and `to` timestamps at the boundary.
+- [x] Assert the event exactly at the boundary is included and the later event is excluded.
+- [x] Update README and Operations Runbook with the inclusive UTC date-filter contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
