@@ -792,3 +792,6 @@ The durable audit outbox also has a dedicated `(status, claimed_at)` index for b
 
 
 Stale audit outbox lease recovery processes the oldest claimed rows first, using `(claimed_at, id)` as a stable bounded-batch order and a matching `(status, claimed_at, id)` index.
+
+
+Per-guild audit-history retention uses a composite `(guild_id, created_at, id)` index matching its bounded oldest-first cleanup query; existing resource-correlation indexes remain intact.

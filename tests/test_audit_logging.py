@@ -2459,3 +2459,14 @@ def test_audit_outbox_stale_lease_index_covers_recovery_filter():
         if item.name == "ix_audit_outbox_status_claimed"
     )
     assert list(index.columns.keys()) == ["status", "claimed_at", "id"]
+
+
+
+def test_audit_history_retention_index_covers_guild_created_order():
+    from calypsa.models import AuditLogEntry
+
+    index = next(
+        item for item in AuditLogEntry.__table__.indexes
+        if item.name == "ix_audit_log_entries_guild_created"
+    )
+    assert list(index.columns.keys()) == ["guild_id", "created_at", "id"]

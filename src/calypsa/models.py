@@ -144,6 +144,7 @@ class AuditLogEntry(Base):
             "ix_audit_log_entries_guild_resource_created",
             "guild_id", "resource_type", "resource_id", "created_at",
         ),
+        Index("ix_audit_log_entries_guild_created", "guild_id", "created_at", "id"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)

@@ -354,3 +354,9 @@ Migration 0038 adds `ix_audit_outbox_status_claimed` on `(status, claimed_at)` f
 ### Deterministic audit lease recovery batches
 
 Expired audit outbox leases are recovered in stable `(claimed_at, id)` order, 100 rows per claim cycle. This prevents large stale backlogs from relying on an unspecified database row order. The matching index is `(status, claimed_at, id)`; ready-row delivery still uses `(status, available_at, id)`.
+
+
+
+### Audit history retention query index
+
+Migration 0040 adds `ix_audit_log_entries_guild_created` on `(guild_id, created_at, id)` to support the retention worker's per-guild oldest-first bounded scan. The existing resource-correlation index is preserved; this migration adds an index only and does not delete or rewrite audit history.

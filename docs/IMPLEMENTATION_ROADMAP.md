@@ -2450,4 +2450,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Extend the stale-lease composite index to `(status, claimed_at, id)` to match the recovery filter and ordering.
 - [x] Add reversible migration 0039 replacing only the stale-lease index; preserve all outbox and attempt records.
 - [x] Update model metadata regression coverage for the exact composite index columns.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1258 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `e3c38f5`.
+
+
+## Phase 15 — Production Readiness (Part 258): Index per-guild audit history retention
+
+- [x] Add a composite `(guild_id, created_at, id)` index matching the retention worker's per-guild filter and stable oldest-first ordering.
+- [x] Preserve the existing audit resource-correlation index and individual lookup indexes.
+- [x] Add reversible migration 0040 that adds only the index and preserves all audit history.
+- [x] Add model metadata regression coverage for the exact composite index columns.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
