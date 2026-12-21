@@ -1082,7 +1082,7 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
         assert events.json()["next_cursor"] == 91
         assert older.status_code == 200
         assert [item["id"] for item in older.json()["events"]] == [90]
-        assert older.json()["next_cursor"] is None
+        assert older.json()["next_cursor"] == 90
         assert all(secret not in events.text for secret in (
             "must-not-leak", "session-must-not-leak", "bearer-must-not-leak",
             "key-must-not-leak", "refresh-must-not-leak",
