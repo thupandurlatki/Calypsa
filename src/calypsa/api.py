@@ -379,7 +379,7 @@ def create_app(
     async def require_dashboard_identity(store: Any, session_id: str):
         """Map invalid cookies and storage outages to consistent HTTP responses."""
         try:
-            identity = await require_dashboard_identity(store, session_id)
+            identity = await store.get_identity(session_id)
         except DashboardSessionError:
             raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
         except SQLAlchemyError:
