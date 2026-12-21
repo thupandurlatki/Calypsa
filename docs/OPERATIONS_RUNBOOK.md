@@ -477,3 +477,9 @@ Migration 0056 adds `ix_audit_log_entries_guild_id_order` on `(guild_id, id)`. T
 ### Event-type-filtered dashboard audit index
 
 Migration 0057 replaces `ix_audit_log_entries_event_type` with `ix_audit_log_entries_guild_event_type_id` on `(guild_id, event_type, id)`. The only production event-type filter is in the guild-scoped dashboard audit listing, which orders by descending ID and supports a before-ID cursor. The new composite covers that query and avoids retaining an event-type-only index; downgrade restores the prior index.
+
+
+
+### Filtered audit keyset pagination verification
+
+The dashboard API tests cover a two-page audit listing with event type, actor, target and date filters all active. The first page returns the newest matching event and the `before_id` continuation returns the next matching event only, guarding the `(guild_id, event_type, id)` index/query contract.

@@ -849,3 +849,6 @@ The dashboard audit-event listing is guild-scoped, paginates with `id < before_i
 
 
 When the dashboard audit listing filters by event type, `(guild_id, event_type, id)` supports the guild/type equality filters and descending-ID cursor order. It replaces the standalone event-type index; the unfiltered listing continues to use `(guild_id, id)`.
+
+
+Dashboard audit listing regression coverage now exercises keyset pagination while event type, actor, target and date filters are active, ensuring the next page stays within the same filtered result set.

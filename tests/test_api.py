@@ -1647,6 +1647,10 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
                 id=28, guild_id=777, event_type="member_banned", actor_id=999,
                 target_id=456, details={}, created_at=datetime(2026, 12, 19, 12, tzinfo=timezone.utc),
             ),
+            SimpleNamespace(
+                id=27, guild_id=777, event_type="member_banned", actor_id=123,
+                target_id=456, details={}, created_at=datetime(2026, 12, 20, 9, tzinfo=timezone.utc),
+            ),
         ]
         databases.append(db)
         return db
@@ -1668,7 +1672,10 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             state = login.cookies["calypsa_oauth_state"]
             await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
             response = await client.get(
-                "/api/v1/guilds/777/audit?event_type=member_banned&actor_id=123&target_id=456&from=2026-12-20T00:00:00Z",
+                "/api/v1/guilds/777/audit?event_type=member_banned&actor_id=123&target_id=456&from=2026-12-20T00:00:00Z&limit=1",
+            )
+            older_filtered = await client.get(
+                "/api/v1/guilds/777/audit?event_type=member_banned&actor_id=123&target_id=456&from=2026-12-20T00:00:00Z&before_id=30&limit=1",
             )
             invalid = await client.get("/api/v1/guilds/777/audit?actor_id=not-a-number")
             invalid_target = await client.get("/api/v1/guilds/777/audit?target_id=0")
@@ -1689,6 +1696,9 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             truncated = await client.get("/api/v1/guilds/777/audit/export?event_type=bulk_export")
         assert response.status_code == 200
         assert [event["id"] for event in response.json()["events"]] == [30]
+        assert response.json()["next_cursor"] == 30
+        assert older_filtered.status_code == 200
+        assert [event["id"] for event in older_filtered.json()["events"]] == [27]
         assert response.json()["filters"]["event_type"] == "member_banned"
         assert response.json()["filters"]["actor_id"] == "123"
         assert response.json()["filters"]["target_id"] == "456"

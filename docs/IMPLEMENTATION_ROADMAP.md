@@ -2624,4 +2624,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve `(guild_id, id)` for unfiltered dashboard history and `(guild_id, created_at, id)` for timestamp history.
 - [x] Add reversible migration 0057 replacing only the index; preserve audit records and API behavior.
 - [x] Add model metadata regression coverage for the exact composite index and absence of the standalone index.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1280 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `e71c089`.
+
+
+## Phase 15 — Production Readiness (Part 277): Verify filtered dashboard audit keyset pagination
+
+- [x] Extend dashboard API fixtures with a second matching audit event.
+- [x] Assert the first page cursor and the next page under simultaneous event-type, actor, target and date filters.
+- [x] Preserve guild isolation, filter metadata, response shape and export behavior.
+- [x] Document the filtered cursor contract in README and Operations Runbook.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
