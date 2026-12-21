@@ -623,3 +623,8 @@ The OAuth security-header regression also covers the logout endpoint's HTTP 204 
 ### OAuth error-response header verification
 
 OAuth state-mismatch redirects and authentication-not-configured HTTP 503 responses must carry the same no-store and defensive security headers as successful login/callback/logout responses. This keeps error and misconfiguration paths from exposing state-bearing redirects or weakening the response policy.
+
+
+### Public health-route header scope
+
+The cache/security middleware intentionally covers `/api/v1/` and `/auth/`, not `/health/live` or `/health/ready`. Regression coverage verifies the public liveness/readiness endpoints remain outside the private-response header policy while retaining their existing status and response bodies.

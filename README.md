@@ -933,3 +933,6 @@ OAuth logout responses are also checked for the no-store and defensive security 
 
 
 OAuth state-mismatch redirects and authentication-not-configured (503) responses are also checked for the no-store and defensive response headers, covering OAuth error paths as well as normal login/callback/logout flows.
+
+
+Public `/health/live` and `/health/ready` responses remain outside the private API/OAuth no-store and defensive-header middleware; regression coverage locks that route scope.
