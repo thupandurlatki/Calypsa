@@ -1746,9 +1746,7 @@ def run() -> None:
     import uvicorn
 
     host, port = api_runtime_settings()
-    forwarded_allow_ips = api_forwarded_allow_ips()
     uvicorn.run(
         "calypsa.api:app", host=host, port=port,
-        proxy_headers=True, forwarded_allow_ips=forwarded_allow_ips,
         log_level="info", access_log=True,
     )
