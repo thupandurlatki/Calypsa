@@ -2302,3 +2302,44 @@ async def test_dashboard_private_route_internal_errors_keep_security_headers():
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["referrer-policy"] == "no-referrer"
     assert response.headers["x-frame-options"] == "DENY"
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limit_ignores_client_supplied_real_ip_header():
+    class RecordingLimiter:
+        def __init__(self) -> None:
+            self.keys: list[str] = []
+
+        async def consume(self, key: str, *, limit: int, window_seconds: int):
+            self.keys.append(key)
+            return True, 0
+
+    limiter = RecordingLimiter()
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        rate_limiter=limiter,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            first = await client.get(
+                "/auth/discord/login",
+                headers={"X-Real-IP": "198.51.100.10"},
+                follow_redirects=False,
+            )
+            second = await client.get(
+                "/auth/discord/login",
+                headers={"X-Real-IP": "203.0.113.99"},
+                follow_redirects=False,
+            )
+
+    assert first.status_code == 302
+    assert second.status_code == 302
+    assert len(limiter.keys) == 2
+    assert limiter.keys[0] == limiter.keys[1] == "oauth_login:127.0.0.1"
