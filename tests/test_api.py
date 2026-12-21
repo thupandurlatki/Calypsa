@@ -1081,6 +1081,8 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             invalid_limit = await client.get("/api/v1/guilds/777/audit?limit=101")
             client.cookies.clear()
             unauthenticated = await client.get("/api/v1/guilds/777/audit")
+            api_prefix = await client.get("/api/v1")
+            auth_prefix = await client.get("/auth")
         assert events.status_code == 200
         assert events.headers["cache-control"] == "no-store"
         assert events.headers["pragma"] == "no-cache"
@@ -1134,7 +1136,10 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
         assert unauthenticated.headers["cache-control"] == "no-store"
         assert unauthenticated.headers["x-content-type-options"] == "nosniff"
         assert unauthenticated.headers["referrer-policy"] == "no-referrer"
-        assert unauthenticated.headers["x-frame-options"] == "DENY"
+        assert unauthenticated.headers["x-frame-options"] == "DENY"        assert api_prefix.status_code == 404
+        assert api_prefix.headers["cache-control"] == "no-store"
+        assert auth_prefix.status_code == 404
+        assert auth_prefix.headers["cache-control"] == "no-store"
     assert databases[0].audit_events[0].guild_id == 777
 
 

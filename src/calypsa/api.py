@@ -233,7 +233,8 @@ def create_app(
     @app.middleware("http")
     async def prevent_dashboard_api_caching(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith(("/api/v1/", "/auth/")):
+        path = request.url.path
+        if any(path == prefix or path.startswith(f"{prefix}/") for prefix in ("/api/v1", "/auth")):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Pragma"] = "no-cache"
             response.headers["X-Content-Type-Options"] = "nosniff"
