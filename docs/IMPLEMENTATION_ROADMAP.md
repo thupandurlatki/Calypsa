@@ -2885,4 +2885,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify authentication-not-configured HTTP 503 responses retain the same policy.
 - [x] Preserve the invalid-state redirect and OAuth configuration error response bodies.
 - [x] Update README and Operations Runbook with OAuth error-path coverage.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1463 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `a567c22`.
+
+
+## Phase 15 — Production Readiness (Part 305): Lock public health-route header scope
+
+- [x] Verify `/health/live` retains its existing response without private API cache/security headers.
+- [x] Verify `/health/ready` retains its existing response without private API cache/security headers.
+- [x] Preserve the middleware scope on `/api/v1/` and `/auth/` only.
+- [x] Update README and Operations Runbook with the public health-route scope.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
