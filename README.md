@@ -997,4 +997,4 @@ The dashboard sign-in screen maps known OAuth callback errors to accessible, gen
 
 
 Dashboard browser mutations are protected by exact Origin validation and Fetch Metadata checks on API write methods and logout. Cross-origin and cross-site browser requests are rejected with HTTP 403, including requests originating from sibling subdomains; the dashboard frontend should continue to proxy the API same-origin.
- The Origin parser also rejects malformed Host/port values and duplicate Origin headers fail-closed.
+ The Origin parser also rejects malformed Host/port values and duplicate Origin headers fail-closed. Origin comparison uses the configured OAuth callback's public origin when available, so HTTPS termination at the private Nginx proxy works without trusting caller-controlled forwarded-protocol headers.

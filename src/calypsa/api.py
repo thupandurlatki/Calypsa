@@ -277,11 +277,19 @@ def create_app(
             origins = request.headers.getlist("origin")
             origin = origins[0] if len(origins) == 1 else None
             fetch_site = request.headers.get("sec-fetch-site", "").strip().casefold()
+            # The API may sit behind a private reverse proxy that terminates
+            # public HTTPS. Do not trust arbitrary forwarded headers from private
+            # callers; use the configured OAuth callback origin as the canonical
+            # browser origin when available.
+            configured_redirect = (
+                oauth_redirect_uri if oauth_redirect_uri is not None
+                else os.getenv("DASHBOARD_OAUTH_REDIRECT_URI", "")
+            ).strip()
             try:
-                request_url = urlsplit(str(request.url))
-                scheme = request_url.scheme.casefold()
-                host = request_url.hostname.casefold() if request_url.hostname else ""
-                port = request_url.port
+                expected_url = urlsplit(configured_redirect) if configured_redirect else urlsplit(str(request.url))
+                scheme = expected_url.scheme.casefold()
+                host = expected_url.hostname.casefold() if expected_url.hostname else ""
+                port = expected_url.port
                 if port == (443 if scheme == "https" else 80):
                     port = None
                 expected = (scheme, host, port) if scheme in {"http", "https"} and host else None

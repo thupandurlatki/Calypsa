@@ -69,3 +69,5 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify dashboard mutation CSRF protections: same-origin write succeeds; cross-origin Origin, cross-site Fetch Metadata and sibling-subdomain requests are rejected with HTTP 403 and private security headers.
 
 - [ ] Verify malformed Host/port values and duplicate Origin headers fail closed with HTTP 403 (no middleware 500).
+
+- [ ] Verify HTTPS browser Origin succeeds through the private HTTP Nginx-to-API hop using the configured OAuth callback origin; do not rely on untrusted forwarded-protocol headers.

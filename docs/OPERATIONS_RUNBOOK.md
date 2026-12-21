@@ -677,4 +677,4 @@ The OAuth PKCE verifier is held only in a separate signed HttpOnly cookie and is
 
 
 Dashboard security: keep the frontend and API same-origin through the Nginx reverse proxy. The API rejects cross-origin Origin values and cross-site Fetch Metadata on mutation routes and logout. Do not add wildcard or permissive credentialed CORS configuration; if a custom frontend domain is introduced, configure the API and reverse proxy so browser requests still use one exact origin and validate it in staging before production.
- The mutation guard also rejects malformed Host/port values and duplicate Origin headers; retain this behavior when changing reverse-proxy Host forwarding.
+ The mutation guard also rejects malformed Host/port values and duplicate Origin headers; retain this behavior when changing reverse-proxy Host forwarding. Keep DASHBOARD_OAUTH_REDIRECT_URI on the same public origin as the frontend: the dashboard mutation guard uses that configured origin when the API is behind the private HTTP reverse-proxy hop, rather than trusting arbitrary forwarded-protocol headers.

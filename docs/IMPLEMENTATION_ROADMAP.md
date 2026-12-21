@@ -3173,3 +3173,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for invalid Host ports and duplicate Origin headers.
 - [x] Preserve the Part 338 same-origin, cross-origin and Fetch Metadata behavior.
 - [x] Update README, Dashboard API documentation, Operations Runbook and release checklist.
+
+
+## Phase 15 — Production Readiness (Part 340): Validate public origins behind private TLS termination
+
+- [x] Use the configured OAuth callback's scheme/host/port as the canonical browser origin when available.
+- [x] Avoid trusting arbitrary X-Forwarded-Proto headers from private-network callers.
+- [x] Preserve direct-origin fallback for local/test deployments without OAuth configuration.
+- [x] Add regression coverage for HTTPS browser requests forwarded over an internal HTTP hop.
+- [x] Update README, Dashboard API documentation, Operations Runbook and release checklist.

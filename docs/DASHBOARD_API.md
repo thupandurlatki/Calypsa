@@ -87,3 +87,6 @@ Unsafe browser mutations (POST, PUT, PATCH, DELETE) under /api/v1 and POST /auth
 
 
 Origin parsing fails closed: malformed Host/port values and duplicate Origin headers are rejected instead of causing middleware exceptions or selecting one ambiguous value.
+
+
+When deployed behind the private Nginx reverse proxy, the API may observe an internal HTTP hop even though the browser uses public HTTPS. Origin validation therefore uses the configured DASHBOARD_OAUTH_REDIRECT_URI origin as its canonical public origin when configured, rather than trusting arbitrary X-Forwarded-Proto values from private-network callers. Keep the OAuth callback on the same public origin as the dashboard frontend.
