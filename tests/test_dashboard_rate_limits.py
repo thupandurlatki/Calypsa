@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from calypsa.dashboard_rate_limits import DashboardRateLimiter
