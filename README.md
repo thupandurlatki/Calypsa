@@ -600,3 +600,12 @@ when an expired assignment's user is not present in the local guild cache.
 A confirmed departed member can be safely retired; transient Discord fetch
 failures retain the durable expiry record for retry instead of silently
 forgetting the assignment. Cached members still use the fast local path.
+
+
+### Phase 14 — Operational Observability (Part 15): temporary-role expiry backlog
+
+The shared status snapshot now reports the count and oldest age of expired
+PostgreSQL temporary-role assignments plus the lifecycle worker state. A
+warning is raised when an overdue record remains for at least 120 seconds, or
+when a previously configured expiry worker is stopped. This makes delayed
+mute/temporary-role cleanup visible without adding another worker or migration.

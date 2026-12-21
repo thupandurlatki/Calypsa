@@ -2107,3 +2107,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Retire an expiry record only when the member has departed or the role is no longer present; retain records after transient Discord API failures.
 - [x] Add regression tests for cached and uncached member resolution.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment; all seven CI jobs passed and the existing Railway worker reports SUCCESS.
+
+
+## Phase 14 — Operational Observability (Part 15): Temporary-role expiry backlog
+
+- [x] Report the number of expired temporary-role records awaiting cleanup and the oldest overdue age.
+- [x] Report whether the existing temporary-role expiry task is running or stopped.
+- [x] Raise a conservative warning for a stopped worker or a backlog at least 120 seconds overdue.
+- [x] Add database snapshot, summary and warning-threshold regression tests; preserve best-effort health behavior.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and Railway worker deployment.

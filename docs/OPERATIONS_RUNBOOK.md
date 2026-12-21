@@ -149,3 +149,13 @@ member-not-found response means the member has left and the expiry record can
 be retired. Other Discord API failures leave the record in PostgreSQL for a
 later retry; inspect worker logs and bot Manage Roles/hierarchy if an expiry
 remains overdue. The existing single worker owns this lifecycle.
+
+
+### Temporary-role expiry telemetry
+
+The staff-only status command reports overdue temporary-role records, the age
+of the oldest overdue record and the existing expiry worker state. A stopped
+worker or a backlog whose oldest record is at least two minutes overdue raises
+a health warning. Check the worker logs, Discord Manage Roles permission and
+role hierarchy before intervening manually; the durable records remain the
+source of truth for retry.

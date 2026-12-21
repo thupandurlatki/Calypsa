@@ -822,3 +822,64 @@ def test_database_pool_utilization_warning_starts_at_ninety_percent():
     assert "database connection pool usage is high (90.0%)" in health_warnings(
         {**base, "pool_utilization_percent": 90.0}
     )
+
+
+
+def test_temporary_role_expiry_backlog_warning_threshold():
+    base = {
+        "database": "connected", "scheduler": "running",
+        "temporary_role_expiry_worker": "running",
+        "temporary_role_expiry_pending": 2,
+        "temporary_role_expiry_oldest_age_seconds": 119,
+    }
+    assert not any("temporary-role expiry backlog" in item for item in health_warnings(base))
+    warnings = health_warnings({**base, "temporary_role_expiry_oldest_age_seconds": 120})
+    assert "temporary-role expiry backlog is overdue (2 records; oldest 120s)" in warnings
+    assert "temporary-role expiry worker is stopped" in health_warnings(
+        {**base, "temporary_role_expiry_worker": "stopped"}
+    )
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_reports_overdue_temporary_role_records():
+    from datetime import UTC, datetime, timedelta
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base, TemporaryDiscordRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    class Database:
+        def __init__(self):
+            self.engine = engine
+
+        async def check_connection(self):
+            return None
+
+        def session(self):
+            return sessions()
+
+    class RunningTask:
+        def done(self):
+            return False
+
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(TemporaryDiscordRole(
+                guild_id=123, user_id=456, role_id=789, granted_by=111,
+                expires_at=datetime.now(UTC) - timedelta(minutes=3),
+            ))
+            await session.commit()
+        bot = SimpleNamespace(
+            started_at=0, latency=0, guilds=[], database=Database(),
+            _scheduled_worker_task=None, _role_expiry_task=RunningTask(),
+        )
+        snapshot = await collect_health_snapshot(bot)
+        assert snapshot["temporary_role_expiry_pending"] == 1
+        assert snapshot["temporary_role_expiry_oldest_age_seconds"] >= 179
+        assert snapshot["temporary_role_expiry_worker"] == "running"
+        assert "Temporary-role expiry: 1 overdue" in health_summary(snapshot)[1]
+    finally:
+        await engine.dispose()
