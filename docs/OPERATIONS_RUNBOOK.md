@@ -378,3 +378,9 @@ Migration 0042 adds `ix_audit_outbox_entry_status` on `(audit_log_entry_id, stat
 ### Guild-scoped audit notification statistics index
 
 Migration 0043 adds `ix_audit_outbox_guild_status_created` on `(guild_id, status, created_at)`. It supports the guild-filtered status aggregation and oldest-pending-age query used by notification reliability diagnostics. Existing guild-created, delivery and retention indexes remain unchanged.
+
+
+
+### Guild-scoped processing-age diagnostics index
+
+Migration 0044 adds `ix_audit_outbox_guild_status_claimed` on `(guild_id, status, claimed_at)` for the minimum claimed-at lookup used by stalled-processing diagnostics. It is separate from the pending-age index and does not change alert thresholds or lease recovery behavior.

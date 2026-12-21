@@ -804,3 +804,6 @@ The audit-history retention worker's correlated active-delivery guard is backed 
 
 
 Guild-scoped audit notification status summaries and pending-backlog age checks are backed by `(guild_id, status, created_at)`, matching the grouped status and oldest-pending queries.
+
+
+The per-guild oldest-processing-age diagnostic uses `(guild_id, status, claimed_at)`, keeping stalled-delivery age lookups aligned with the guild/status filter and minimum claim timestamp.
