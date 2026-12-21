@@ -459,3 +459,9 @@ The `AuditLogEntry.guild_id` model declaration no longer requests an implicit st
 
 
 Compatibility note: the guild-role lookup index remains unchanged. The index cleanup is limited to `AuditLogEntry.guild_id`; PostgreSQL migration autogenerate checks guard against removing unrelated model indexes.
+
+
+
+### Remove standalone audit timestamp index
+
+Migration 0055 drops `ix_audit_log_entries_created_at`. Audit retention, guild history and CSV export all constrain `guild_id` together with `created_at`, and use the retained `(guild_id, created_at, id)` index for filtering and stable ordering. Downgrade recreates the standalone timestamp index. No audit rows are modified.

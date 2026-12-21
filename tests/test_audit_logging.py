@@ -2682,3 +2682,17 @@ def test_audit_composite_indexes_replace_redundant_single_column_indexes():
         "audit_log_entry_id", "status"
     ]
     assert "ix_audit_notification_outbox_audit_log_entry_id" not in outbox_indexes
+
+
+
+def test_audit_guild_created_composite_index_replaces_standalone_created_at_index():
+    from calypsa.models import AuditLogEntry
+
+    indexes = {
+        item.name: list(item.columns.keys())
+        for item in AuditLogEntry.__table__.indexes
+    }
+    assert indexes["ix_audit_log_entries_guild_created"] == [
+        "guild_id", "created_at", "id"
+    ]
+    assert "ix_audit_log_entries_created_at" not in indexes

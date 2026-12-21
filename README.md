@@ -840,3 +840,6 @@ The case-history composite index begins with `moderation_case_id`, so it also se
 
 
 The audit schema avoids standalone indexes that duplicate the leading columns of existing composites: guild-scoped audit history uses its guild/time and guild/resource indexes, while outbox-to-entry lookups use `(audit_log_entry_id, status)`. This keeps the same lookup paths with fewer index writes and less storage.
+
+
+Audit retention, recent-history and CSV export queries all scope timestamps to a guild. Their `(guild_id, created_at, id)` index covers those timestamp filters and ordering, so the unused standalone `created_at` index is removed.

@@ -160,7 +160,7 @@ class AuditLogEntry(Base):
     resource_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     details: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
 

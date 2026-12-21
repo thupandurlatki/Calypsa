@@ -2597,4 +2597,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add model metadata regression coverage for retained composite lookup paths and absence of redundant indexes.
 - [x] Remove the standalone `guild_id` index declaration specifically from `AuditLogEntry`; retain unrelated guild indexes on other models.
 - [x] Preserve the existing `GuildRole.guild_id` index; PostgreSQL autogenerate caught and the migration-chain check exposed the unrelated metadata drift.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1277 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `2c90600`.
+
+
+## Phase 15 — Production Readiness (Part 274): Remove standalone audit timestamp index
+
+- [x] Remove the standalone `created_at` index from `AuditLogEntry`; all current timestamp queries are guild-scoped.
+- [x] Preserve the `(guild_id, created_at, id)` composite for retention, recent history and CSV export filtering/order.
+- [x] Add reversible migration 0055 to drop/recreate only the redundant standalone timestamp index.
+- [x] Add model metadata regression coverage for the retained composite and absent standalone index.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
