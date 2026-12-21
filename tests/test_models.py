@@ -45,3 +45,12 @@ def test_audit_notification_outbox_table_is_registered() -> None:
     assert len(foreign_keys) == 1
     assert foreign_keys[0].target_fullname == "audit_log_entries.id"
     assert foreign_keys[0].ondelete == "CASCADE"
+
+
+def test_giveaway_announcement_state_is_persisted_and_indexed() -> None:
+    from calypsa.models import CommunityGiveaway
+
+    table = Base.metadata.tables["community_giveaways"]
+    assert CommunityGiveaway.__tablename__ == "community_giveaways"
+    assert "announcement_sent_at" in table.columns
+    assert any(index.name == "ix_community_giveaways_announcement_due" for index in table.indexes)

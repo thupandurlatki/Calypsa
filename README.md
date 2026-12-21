@@ -671,3 +671,8 @@ Unexpected guild-cache, member-resolution, role-inspection or database errors ar
 ### Phase 15 — Production readiness (Part 228): Shut down role lifecycle workers cleanly
 
 Calypsa now cancels and awaits its temporary-role expiry and community giveaway background tasks before disposing the shared PostgreSQL engine. This prevents those workers from attempting database operations against a disposed connection pool during graceful shutdown. Both task references are cleared, and no additional worker process or service is introduced.
+
+
+### Phase 15 — Production readiness (Part 229): Recover giveaway announcements
+
+Expired giveaways now retain a durable pending-announcement state after their winner draw. The existing single worker retries updating the original giveaway message until Discord accepts the edit and PostgreSQL records the announcement as delivered. The result field is replaced rather than appended, so retries do not duplicate winners. Reaction entrants are imported through an expiry-only path before the draw; ordinary joins remain closed at the configured end time. No additional worker or Discord message-send side effect is introduced.

@@ -227,3 +227,8 @@ During a normal Calypsa shutdown, the temporary-role expiry and community
 giveaway tasks are cancelled and awaited before the shared database engine is
 disposed. If shutdown is interrupted, rely on the process supervisor to restart
 the single existing bot service; do not start a second worker manually.
+
+
+### Giveaway completion recovery
+
+The existing community worker keeps expired giveaways pending until the original giveaway message is successfully updated and the completion timestamp is persisted. If Discord rejects the edit or the process restarts, the same stored winner list is reused on a later cycle. Check worker logs and the original giveaway message before intervening; do not reroll or create a second announcement manually. Reaction entrants are imported at expiry by the worker, while normal joins close at the deadline.

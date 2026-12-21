@@ -2179,3 +2179,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Clear task references after cancellation and retain the existing single-process worker topology.
 - [x] Add a lifecycle regression test proving both workers are stopped before database disposal.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1215 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `2ca3b9d`.
+
+
+## Phase 15 — Production readiness (Part 229): Make giveaway completion recoverable
+
+- [x] Persist whether an expired giveaway's result has been announced, and index the pending-announcement query.
+- [x] Include already-drawn but unannounced giveaways in the existing worker's due queue so a restart or Discord edit failure cannot silently lose the result.
+- [x] Reuse persisted winners on retries; update the original giveaway message with a replaceable result field rather than creating duplicate announcement messages.
+- [x] Allow the expiry worker to import reaction entrants after the deadline while keeping normal participant joins closed.
+- [x] Preserve the single-worker topology and existing command, permission, help, and audit surfaces; no user-facing command or RBAC change.
+- [ ] Verify migration 0033, Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

@@ -29,18 +29,25 @@ class CommunityWorkflowService:
 
     async def giveaway(self, guild_id: int, giveaway_id: int) -> CommunityGiveaway | None:
         return await self.session.scalar(select(CommunityGiveaway).where(
-            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.id == giveaway_id))
+            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.id == giveaway_id
+        ).with_for_update())
 
     async def due_giveaways(self, limit: int = 50) -> list[CommunityGiveaway]:
         result = await self.session.scalars(select(CommunityGiveaway).where(
-            CommunityGiveaway.ended_at.is_(None), CommunityGiveaway.ends_at <= datetime.now(UTC)
-        ).order_by(CommunityGiveaway.ends_at).limit(limit))
+            CommunityGiveaway.announcement_sent_at.is_(None),
+            CommunityGiveaway.ends_at <= datetime.now(UTC),
+        ).order_by(CommunityGiveaway.ends_at, CommunityGiveaway.id).limit(limit))
         return list(result.all())
 
-    async def join_giveaway(self, guild_id: int, message_id: int, user_id: int) -> bool:
+    async def join_giveaway(
+        self, guild_id: int, message_id: int, user_id: int, *, allow_expired: bool = False,
+    ) -> bool:
         item = await self.session.scalar(select(CommunityGiveaway).where(
-            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.message_id == message_id))
-        if item is None or item.ended_at is not None or item.ends_at <= datetime.now(UTC):
+            CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.message_id == message_id
+        ).with_for_update())
+        if item is None or item.ended_at is not None or (
+            not allow_expired and item.ends_at <= datetime.now(UTC)
+        ):
             return False
         entrants = list(item.entrants or [])
         if user_id in entrants:
@@ -63,6 +70,8 @@ class CommunityWorkflowService:
         return True
 
     async def draw(self, item: CommunityGiveaway, *, reroll: bool = False) -> list[int]:
+        if not reroll and item.ended_at is not None:
+            return list(item.winners or [])
         pool = list(dict.fromkeys(int(x) for x in (item.entrants or [])))
         previous_winners = list(item.winners or [])
         if reroll:
@@ -73,6 +82,17 @@ class CommunityWorkflowService:
             item.ended_at = datetime.now(UTC)
         await self.session.commit()
         return selected
+
+    async def mark_giveaway_announced(self, guild_id: int, giveaway_id: int) -> bool:
+        item = await self.session.scalar(select(CommunityGiveaway).where(
+            CommunityGiveaway.guild_id == guild_id,
+            CommunityGiveaway.id == giveaway_id,
+        ).with_for_update())
+        if item is None or item.ended_at is None or item.announcement_sent_at is not None:
+            return False
+        item.announcement_sent_at = datetime.now(UTC)
+        await self.session.commit()
+        return True
 
     async def configure_tickets(self, guild_id: int, actor_id: int, category_id: int | None,
                                 staff_role_id: int | None, transcript_channel_id: int | None) -> GuildTicketSettings:

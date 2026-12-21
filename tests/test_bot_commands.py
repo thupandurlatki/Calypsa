@@ -287,3 +287,81 @@ async def test_bot_close_cancels_role_expiry_and_community_workers_before_databa
     finally:
         if not bot.is_closed():
             await bot.close()
+
+
+@pytest.mark.asyncio
+async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplicate_result(monkeypatch):
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import discord
+    from calypsa.bot import CalypsaBot
+
+    giveaway = SimpleNamespace(
+        id=77, guild_id=101, channel_id=202, message_id=303, prize="Test prize",
+        ended_at=datetime.now(UTC) - timedelta(seconds=20), winners=[404],
+    )
+    calls = {"edits": 0, "announced": 0, "draws": 0, "sends": 0}
+
+    class Service:
+        def __init__(self, session):
+            pass
+        async def due_giveaways(self):
+            return [giveaway] if calls["announced"] == 0 else []
+        async def giveaway(self, guild_id, giveaway_id):
+            return giveaway
+        async def draw(self, item):
+            calls["draws"] += 1
+            return list(item.winners)
+        async def mark_giveaway_announced(self, guild_id, giveaway_id):
+            calls["announced"] += 1
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    class Message:
+        def __init__(self):
+            self.embeds = [discord.Embed(title="Giveaway", description="Original details")]
+            self.reactions = []
+            self.edited_embeds = []
+        async def edit(self, *, embed):
+            calls["edits"] += 1
+            self.edited_embeds.append(embed.copy())
+            if calls["edits"] == 1:
+                raise discord.HTTPException(
+                    SimpleNamespace(status=503, reason="retry"), "temporary"
+                )
+
+    message = Message()
+
+    class Channel:
+        async def fetch_message(self, message_id):
+            return message
+        async def send(self, *args, **kwargs):
+            calls["sends"] += 1
+
+    channel = Channel()
+    guild = SimpleNamespace(get_channel=lambda channel_id: channel)
+    bot = SimpleNamespace(
+        wait_until_ready=AsyncMock(), is_closed=lambda: False, database=Database(),
+        get_guild=lambda guild_id: guild,
+    )
+
+    async def stop_after_retry(seconds):
+        if calls["edits"] >= 2:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr("calypsa.bot.CommunityWorkflowService", Service)
+    monkeypatch.setattr("calypsa.bot.asyncio.sleep", stop_after_retry)
+    with pytest.raises(asyncio.CancelledError):
+        await CalypsaBot._community_giveaway_loop(bot)
+
+    assert calls == {"edits": 2, "announced": 1, "draws": 0, "sends": 0}
+    assert [field.name for field in message.edited_embeds[-1].fields] == ["Result"]
+    assert message.edited_embeds[-1].fields[0].value == "<@404>"
