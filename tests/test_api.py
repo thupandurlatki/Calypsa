@@ -258,13 +258,10 @@ async def test_dashboard_api_liveness_and_database_readiness_lifecycle():
 
 
 @pytest.mark.asyncio
-async def test_dashboard_auth_readiness_requires_oauth_configuration_and_session_store(monkeypatch):
-    monkeypatch.setattr("calypsa.api.os.getenv", lambda key, default="": {
-        "DISCORD_CLIENT_ID": "client-id",
-        "DISCORD_CLIENT_SECRET": "client-secret",
-        "DASHBOARD_OAUTH_REDIRECT_URI": "https://dashboard.example.com/auth/discord/callback",
-        "DASHBOARD_SESSION_SECRET": "s" * 48,
-    }.get(key, default))
+async def test_dashboard_auth_readiness_requires_oauth_configuration_and_session_store():
+    class Store:
+        async def prune(self, *, batch_size: int) -> int:
+            return 0
     app = create_app(
         database_url="postgresql://localhost/calypsa",
         database_factory=FakeDatabase,
@@ -272,7 +269,7 @@ async def test_dashboard_auth_readiness_requires_oauth_configuration_and_session
         oauth_client_secret="client-secret",
         oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
         session_secret="s" * 48,
-        session_store_factory=lambda _sessions, _secret: object(),
+        session_store_factory=lambda _sessions, _secret: Store(),
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
