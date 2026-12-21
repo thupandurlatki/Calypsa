@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -167,6 +168,57 @@ class DashboardSessionStore:
             row.last_seen_at = current
             await session.commit()
             return True
+
+    async def refresh_tokens(
+        self,
+        session_id: str,
+        *,
+        expected_refresh_token: str,
+        refresh: Callable[[], Awaitable[tuple[str, str, int]]],
+        now: datetime | None = None,
+    ) -> DashboardSessionData | None:
+        """Refresh OAuth credentials once while holding a database row lock.
+
+        The callback runs inside the transaction after SELECT FOR UPDATE. On
+        PostgreSQL, concurrent workers serialize on the session row; a waiter
+        observes the first worker's rotated refresh token and reuses its
+        credentials instead of submitting the single-use token again.
+        """
+        if not expected_refresh_token:
+            raise DashboardSessionError("Expected Discord refresh token is missing.")
+        current = now or datetime.now(UTC)
+        async with self.sessions() as session:
+            row = await session.scalar(select(DashboardSession).where(
+                DashboardSession.session_id_hash == self._session_hash(session_id),
+                DashboardSession.revoked_at.is_(None),
+                DashboardSession.expires_at > current,
+            ).with_for_update())
+            if row is None:
+                return None
+
+            if self._decrypt(row.refresh_token_ciphertext) == expected_refresh_token:
+                access_token, refresh_token, expires_in = await refresh()
+                if (
+                    not isinstance(access_token, str) or not access_token
+                    or not isinstance(refresh_token, str) or not refresh_token
+                    or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+                    or not 1 <= expires_in <= 31_536_000
+                ):
+                    raise DashboardSessionError("Refreshed Discord credentials are invalid.")
+                row.access_token_ciphertext = self._encrypt(access_token)
+                row.refresh_token_ciphertext = self._encrypt(refresh_token)
+                row.access_token_expires_at = current + timedelta(seconds=expires_in)
+            row.last_seen_at = current
+            result = DashboardSessionData(
+                user_id=str(row.discord_user_id),
+                username=row.username,
+                access_token=self._decrypt(row.access_token_ciphertext),
+                refresh_token=self._decrypt(row.refresh_token_ciphertext),
+                access_token_expires_at=row.access_token_expires_at,
+                expires_at=row.expires_at,
+            )
+            await session.commit()
+            return result
 
     async def revoke(self, session_id: str, *, now: datetime | None = None) -> bool:
         current = now or datetime.now(UTC)
