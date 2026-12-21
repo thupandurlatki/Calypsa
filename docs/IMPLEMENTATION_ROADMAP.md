@@ -2745,4 +2745,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Export with identical UTC `from` and `to` timestamps at the boundary.
 - [x] Assert the event exactly at the boundary is included and the later event is excluded.
 - [x] Update README and Operations Runbook with the inclusive UTC date-filter contract.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1360 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `6ef322e`.
+
+
+## Phase 15 — Production Readiness (Part 290): Verify timezone-offset audit export boundaries
+
+- [x] Add an ISO-8601 `+02:00` range representing the same instant as the UTC boundary test.
+- [x] URL-encode the offset sign and verify the API receives a valid offset-aware timestamp.
+- [x] Assert UTC and offset-equivalent exports include the same boundary event and exclude the later event.
+- [x] Update README and Operations Runbook with the timezone-equivalence contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
