@@ -3611,4 +3611,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve query-size, field-count, UTF-8 decoding and duplicate-name protections.
 - [x] Add regression coverage for valid and malformed percent-escape cases.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1611 passed all 7 jobs; Railway deployment b6d10158-d4f4-488c-bba3-81e0c6376e8d succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 381): Reject empty/control query parameters
+
+- [x] Reject empty decoded query parameter names before route dispatch.
+- [x] Reject C0 and C1 control characters in decoded parameter names and values.
+- [x] Preserve valid spaces, percent-encoded UTF-8 values and encoded literal percent signs.
+- [x] Preserve malformed-percent, field-count, byte-length and duplicate-name checks.
+- [x] Add regression coverage for empty names, NUL, CR/LF, DEL, C1 controls and valid spaces.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

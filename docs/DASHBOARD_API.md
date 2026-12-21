@@ -160,3 +160,5 @@ For request `Host` fields, the shared hostname validator also permits a syntacti
 Private `/api/v1` and `/auth` routes require exactly one valid `Host` header. Missing Host returns HTTP 400 (`Host header is required.`); duplicate Host fields remain rejected as ambiguous, and invalid authority or hostname syntax returns HTTP 400 before route dispatch.
 
 The `/api/v1` query parser validates every percent escape before decoding. A percent sign must be followed by exactly two hexadecimal digits; truncated or malformed escapes return HTTP 400 (`Invalid query string.`). Valid percent-encoded values, including `%25` for a literal percent character, remain supported.
+
+After percent decoding, private API query parameters must have non-empty names and may not contain C0/C1 control characters. Empty names and control values such as `%00`, `%0D%0A`, `%7F` or C1 controls return HTTP 400 before route dispatch; ordinary spaces and valid UTF-8 query values remain supported.

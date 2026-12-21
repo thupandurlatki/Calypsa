@@ -741,3 +741,5 @@ A single-label Host such as an internal service alias is accepted when it is syn
 Dashboard API requests must include exactly one valid Host header. HTTP 400 with `Host header is required.` indicates the ingress or client omitted Host; HTTP 400 with an ambiguous/invalid Host detail indicates duplicate or malformed authority metadata. Confirm the reverse proxy forwards the original Host as one field.
 
 HTTP 400 with `Invalid query string.` can indicate a truncated or malformed percent escape in an API query. Ensure clients encode literal percent signs as `%25` and encode non-ASCII query values as valid UTF-8 percent sequences.
+
+HTTP 400 with `Invalid query string.` may indicate empty query parameter names or decoded control characters, in addition to malformed percent escapes and invalid UTF-8. Correct the client query encoding; do not strip or rewrite control characters in an intermediary.

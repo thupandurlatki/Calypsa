@@ -1061,3 +1061,5 @@ Private Host validation permits single-label internal aliases (for example, a pr
 All private `/api/v1` and `/auth` requests must include exactly one Host header. Missing Host is rejected with HTTP 400 before route handling; duplicate and syntactically invalid Host values retain their existing fail-closed responses.
 
 Private dashboard API query strings now reject malformed percent escapes (missing or non-hex digits) with HTTP 400 before query parsing. Correct percent-encoded UTF-8 values and literal percent signs encoded as `%25` remain supported.
+
+The private API query parser rejects empty parameter names and decoded C0/C1 control characters (including NUL, CR/LF, DEL and C1 controls) with HTTP 400. Ordinary spaces and valid UTF-8 percent-encoded query values remain supported.

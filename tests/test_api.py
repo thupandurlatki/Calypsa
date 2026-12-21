@@ -1825,6 +1825,37 @@ async def test_dashboard_get_routes_reject_duplicate_host_headers_before_route_h
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_query_parser_rejects_empty_names_and_decoded_controls():
+    app = create_app()
+
+    @app.get("/api/v1/test/query-controls")
+    async def query_controls_probe(request: Request):
+        return {"value": request.query_params.get("value")}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        valid_space = await client.get("/api/v1/test/query-controls?value=hello%20world")
+        invalid_queries = [
+            await client.get("/api/v1/test/query-controls?=orphan"),
+            await client.get("/api/v1/test/query-controls?value=%00"),
+            await client.get("/api/v1/test/query-controls?value=%0D%0A"),
+            await client.get("/api/v1/test/query-controls?value=%7F"),
+            await client.get("/api/v1/test/query-controls?value=%C2%85"),
+            await client.get("/api/v1/test/query-controls?%00=value"),
+        ]
+
+    assert valid_space.status_code == 200
+    assert valid_space.json() == {"value": "hello world"}
+    for response in invalid_queries:
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid query string."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_query_parser_rejects_malformed_percent_escapes():
     app = create_app()
 

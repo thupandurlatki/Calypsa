@@ -292,7 +292,13 @@ class DashboardRequestLimitsMiddleware:
                 await reject(400, "Invalid query string.")
                 return
             query_names: set[str] = set()
-            for name, _value in query_pairs:
+            for name, value in query_pairs:
+                if not name.strip() or any(
+                    ord(character) < 32 or 0x7F <= ord(character) <= 0x9F
+                    for character in name + value
+                ):
+                    await reject(400, "Invalid query string.")
+                    return
                 if name in query_names:
                     await reject(400, "Duplicate query parameter.")
                     return
