@@ -2606,4 +2606,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the `(guild_id, created_at, id)` composite for retention, recent history and CSV export filtering/order.
 - [x] Add reversible migration 0055 to drop/recreate only the redundant standalone timestamp index.
 - [x] Add model metadata regression coverage for the retained composite and absent standalone index.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1278 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `2a5f246`.
+
+
+## Phase 15 — Production Readiness (Part 275): Index dashboard audit keyset ordering
+
+- [x] Add `(guild_id, id)` for the dashboard audit listing's guild filter, descending ID ordering and `before_id` keyset cursor.
+- [x] Retain `(guild_id, created_at, id)` for date-bounded retention, recent history and CSV export paths.
+- [x] Add reversible migration 0056 with an additive composite index; preserve all audit records and API response behavior.
+- [x] Add model metadata regression coverage for the exact composite key.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.

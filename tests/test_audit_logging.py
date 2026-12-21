@@ -2696,3 +2696,14 @@ def test_audit_guild_created_composite_index_replaces_standalone_created_at_inde
         "guild_id", "created_at", "id"
     ]
     assert "ix_audit_log_entries_created_at" not in indexes
+
+
+
+def test_audit_guild_id_order_index_covers_dashboard_latest_first_cursor_query():
+    from calypsa.models import AuditLogEntry
+
+    index = next(
+        item for item in AuditLogEntry.__table__.indexes
+        if item.name == "ix_audit_log_entries_guild_id_order"
+    )
+    assert list(index.columns.keys()) == ["guild_id", "id"]

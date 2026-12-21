@@ -843,3 +843,6 @@ The audit schema avoids standalone indexes that duplicate the leading columns of
 
 
 Audit retention, recent-history and CSV export queries all scope timestamps to a guild. Their `(guild_id, created_at, id)` index covers those timestamp filters and ordering, so the unused standalone `created_at` index is removed.
+
+
+The dashboard audit-event listing is guild-scoped, paginates with `id < before_id`, and orders by descending ID. Its `(guild_id, id)` index provides an ordered keyset path after removing the standalone guild index, while `(guild_id, created_at, id)` remains dedicated to timestamp history and export queries.

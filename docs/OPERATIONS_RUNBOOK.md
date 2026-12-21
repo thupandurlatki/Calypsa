@@ -465,3 +465,9 @@ Compatibility note: the guild-role lookup index remains unchanged. The index cle
 ### Remove standalone audit timestamp index
 
 Migration 0055 drops `ix_audit_log_entries_created_at`. Audit retention, guild history and CSV export all constrain `guild_id` together with `created_at`, and use the retained `(guild_id, created_at, id)` index for filtering and stable ordering. Downgrade recreates the standalone timestamp index. No audit rows are modified.
+
+
+
+### Dashboard audit event keyset index
+
+Migration 0056 adds `ix_audit_log_entries_guild_id_order` on `(guild_id, id)`. The dashboard audit listing filters by guild, optionally applies `id < before_id`, and orders by `id DESC`; this index replaces the standalone guild lookup index's role in that path without reintroducing a duplicate single-column index. The guild/time index remains responsible for retention, history and CSV date-range paths.
