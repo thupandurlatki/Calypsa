@@ -654,7 +654,7 @@ def create_app(
             configured_redirect = (
                 oauth_redirect_uri if oauth_redirect_uri is not None
                 else os.getenv("DASHBOARD_OAUTH_REDIRECT_URI", "")
-            ).strip()
+            )
             try:
                 request_url = urlsplit(str(request.url))
                 expected_url = urlsplit(configured_redirect) if configured_redirect else request_url
@@ -843,7 +843,7 @@ def create_app(
         redirect_uri = (
             oauth_redirect_uri if oauth_redirect_uri is not None
             else os.getenv("DASHBOARD_OAUTH_REDIRECT_URI", "")
-        ).strip()
+        )
         secret = (
             session_secret if session_secret is not None
             else os.getenv("DASHBOARD_SESSION_SECRET", "")

@@ -3475,3 +3475,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for leading and trailing whitespace.
 - [x] Correct the Part 365 and Part 366 verification records to their actual CI runs/deployments.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+
+
+## Phase 15 — Production Readiness (Part 368): Preserve exact OAuth redirect configuration
+
+- [x] Remove the remaining whitespace normalization from the OAuth callback URI in auth_config.
+- [x] Use the raw configured callback value in mutation Origin validation rather than a trimmed substitute.
+- [x] Preserve existing canonical path, host, port, scheme and delimiter checks.
+- [x] Retain regression coverage for leading and trailing whitespace; these cases must fail closed.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending: Part 367 CI run #1598 exposed that auth_config still trimmed the value before the whitespace guard. Verify the corrective commit in CI and Railway before marking Part 368 complete.

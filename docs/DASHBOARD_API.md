@@ -138,3 +138,5 @@ Any non-empty request body on `/api/v1` or `/auth` must use `application/json` o
 The canonical OAuth callback URI must contain no literal query or fragment delimiter at all, including empty trailing `?` or `#` components.
 
 Leading or trailing whitespace in `DASHBOARD_OAUTH_REDIRECT_URI` is rejected; configuration is not silently trimmed or repaired.
+
+`DASHBOARD_OAUTH_REDIRECT_URI` is treated as an exact security-sensitive value. Leading or trailing whitespace is invalid and is not silently trimmed during OAuth configuration or dashboard Origin validation.

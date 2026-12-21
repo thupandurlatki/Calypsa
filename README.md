@@ -1039,3 +1039,5 @@ The Discord OAuth redirect URI must be an absolute HTTPS URI targeting the exact
 The OAuth redirect URI validator also rejects empty `?` and `#` delimiters; URI components are forbidden even when they carry no query or fragment value.
 
 OAuth redirect URI configuration is no longer silently trimmed; leading or trailing whitespace is rejected so the deployed Discord callback value must match the intended canonical URI exactly.
+
+The configured Discord OAuth callback URI is validated exactly as supplied; Calypsa never trims leading or trailing whitespace from it (or from the value used for dashboard Origin checks). Padded configuration is rejected instead of silently normalized.

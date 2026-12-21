@@ -719,3 +719,5 @@ OAuth configuration failures now include non-canonical redirect URIs: the path m
 Remove empty trailing `?` or `#` delimiters from `DASHBOARD_OAUTH_REDIRECT_URI`; even an empty query/fragment marker is non-canonical and disables OAuth at startup/request validation.
 
 Do not include leading or trailing spaces around `DASHBOARD_OAUTH_REDIRECT_URI`. The API rejects padded values instead of trimming them, so correct the environment variable itself and keep it byte-for-byte canonical.
+
+Set `DASHBOARD_OAUTH_REDIRECT_URI` without leading or trailing whitespace. Calypsa validates the raw configured value rather than trimming it; padded values fail OAuth setup with HTTP 503 and must be corrected at the environment-variable source.
