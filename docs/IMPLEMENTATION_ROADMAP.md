@@ -2540,4 +2540,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Retain the index's leading columns for grouped status and pending-age diagnostics.
 - [x] Add reversible migration 0049 replacing only the composite index; preserve all notification and attempt rows.
 - [x] Update model metadata regression coverage for the exact four-column index.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1268 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `8901c47`.
+
+
+## Phase 15 — Production Readiness (Part 268): Index recent audit attempt diagnostics
+
+- [x] Add `(outbox_id, id)` to support descending latest-attempt lookups for stale-lease recovery and the 20-row notification diagnostic history.
+- [x] Preserve the independent outcome, finish-time and attempt-number indexes for their existing query paths.
+- [x] Add reversible migration 0050 with an index-only change; preserve all audit attempt records.
+- [x] Add model metadata regression coverage for the exact composite index columns.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
