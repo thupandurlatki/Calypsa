@@ -1023,3 +1023,5 @@ Dashboard private routes reject duplicate Content-Type or Content-Encoding field
 Dashboard request bodies have a 30-second total ASGI read deadline (HTTP 408 on timeout); the Nginx frontend enforces a 10-second header-read timeout and 15-second body inactivity timeout to reduce slow-client resource exhaustion.
 
 Dashboard API query strings reject repeated parameter names (including percent-encoded aliases), malformed UTF-8 and more than 64 fields. These checks run before FastAPI route parsing and return HTTP 400 with private no-store/security headers; OAuth callback `code`/`state`/`error` retains its dedicated invalid-state handling.
+
+Dashboard `/api/v1` and `/auth` request paths are capped at 2 KiB of raw path bytes (including percent-encoding) before route matching; larger paths return HTTP 414 with private no-store/security headers. This complements the separate 4 KiB query-string limit.

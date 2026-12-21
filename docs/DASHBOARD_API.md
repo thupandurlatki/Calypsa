@@ -122,3 +122,5 @@ For `/api/v1` and `/auth`, duplicate `Content-Type` or `Content-Encoding` fields
 Private API request bodies must finish streaming within 30 seconds at the ASGI layer; otherwise the API returns HTTP 408 with the private no-store/security headers and does not invoke the route. Nginx additionally applies a 10-second client-header timeout and a 15-second client-body inactivity timeout.
 
 All `/api/v1` query strings are parsed once at the request boundary before route validation. Parameter names must be unique after percent decoding, values must be valid UTF-8, and at most 64 fields are allowed. Duplicate names return HTTP 400 `Duplicate query parameter.`; malformed encoding or excess fields return HTTP 400 `Invalid query string.`. The 4 KiB query-string limit remains in force. OAuth callback parameters continue to use the dedicated invalid-state redirect behavior.
+
+The raw request path for `/api/v1` and `/auth` is limited to 2 KiB before route matching, counting percent-encoded bytes as sent by the client. Oversized paths return HTTP 414 with private no-store/security headers. This is separate from the 4 KiB query-string cap.

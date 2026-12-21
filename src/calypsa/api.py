@@ -57,6 +57,7 @@ SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_POSTGRES_INTEGER = 2_147_483_647
 MAX_DASHBOARD_REQUEST_BODY_BYTES = 64 * 1024
 MAX_DASHBOARD_QUERY_STRING_BYTES = 4 * 1024
+MAX_DASHBOARD_PATH_BYTES = 2 * 1024
 MAX_DASHBOARD_HEADER_BYTES = 16 * 1024
 MAX_DASHBOARD_HEADER_COUNT = 64
 MAX_DASHBOARD_BODY_READ_SECONDS = 30.0
@@ -106,6 +107,8 @@ class DashboardRequestLimitsMiddleware:
             await self.app(scope, receive, send)
             return
 
+        raw_path = scope.get("raw_path")
+        path_bytes = len(raw_path) if isinstance(raw_path, bytes) else len(path.encode("utf-8"))
         async def reject(status_code: int, detail: str) -> None:
             response = JSONResponse(status_code=status_code, content={"detail": detail})
             response.headers["Cache-Control"] = "no-store"
@@ -122,6 +125,10 @@ class DashboardRequestLimitsMiddleware:
         header_bytes = sum(len(name) + len(value) + 4 for name, value in headers)
         if header_bytes > self.max_header_bytes:
             await reject(431, "Request headers are too large.")
+            return
+
+        if path_bytes > MAX_DASHBOARD_PATH_BYTES:
+            await reject(414, "Request URI is too long.")
             return
 
         query_string = scope.get("query_string", b"")

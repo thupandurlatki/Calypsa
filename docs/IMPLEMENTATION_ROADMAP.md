@@ -3387,3 +3387,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the 4 KiB query-string cap and the dedicated OAuth callback duplicate-parameter behavior.
 - [x] Add regression coverage for duplicate keys, encoded duplicates, exact field-count boundary, excess fields and invalid encoding.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1589 passed all 7 jobs; Railway deployment bc19cead-b699-41af-8059-b09b2f2c586d succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 360): Bound dashboard request-path length
+
+- [x] Limit raw private-route path bytes to 2 KiB before FastAPI route matching.
+- [x] Count percent-encoded path octets in the limit to prevent encoding-based bypasses.
+- [x] Return HTTP 414 with private no-store/security headers for oversized paths.
+- [x] Preserve the separate 4 KiB query-string, 16 KiB aggregate-header, 64-field and 64 KiB body boundaries.
+- [x] Add regression coverage for exact boundary, over-limit and percent-encoded paths.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

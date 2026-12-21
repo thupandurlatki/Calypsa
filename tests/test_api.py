@@ -1656,6 +1656,35 @@ async def test_dashboard_private_request_header_count_is_bounded():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_path_length_is_bounded_using_raw_path_bytes():
+    from calypsa.api import MAX_DASHBOARD_PATH_BYTES
+
+    app = create_app()
+
+    @app.get("/api/v1/test/path/{rest:path}")
+    async def path_probe(request: Request):
+        raw_path = request.scope.get("raw_path")
+        return {"bytes": len(raw_path) if isinstance(raw_path, bytes) else len(request.scope["path"].encode("utf-8"))}
+
+    prefix = "/api/v1/test/path/"
+    padding = MAX_DASHBOARD_PATH_BYTES - len(prefix.encode("ascii"))
+    assert padding > 0
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        at_limit = await client.get(prefix + "a" * padding)
+        oversized = await client.get(prefix + "a" * (padding + 1))
+        encoded_oversized = await client.get(prefix + "%61" * (padding // 3 + 1))
+
+    assert at_limit.status_code == 200
+    assert at_limit.json() == {"bytes": MAX_DASHBOARD_PATH_BYTES}
+    assert oversized.status_code == 414
+    assert oversized.json() == {"detail": "Request URI is too long."}
+    assert oversized.headers["cache-control"] == "no-store"
+    assert encoded_oversized.status_code == 414
+
+
+@pytest.mark.asyncio
 async def test_dashboard_api_rejects_duplicate_query_parameter_names_after_decoding():
     app = create_app()
 
