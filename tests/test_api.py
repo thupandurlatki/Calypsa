@@ -1685,7 +1685,8 @@ async def test_dashboard_audit_filters_scope_actor_event_and_date_range():
             invalid_cursor_negative = await client.get("/api/v1/guilds/777/audit?before_id=-1")
             invalid_cursor_overflow = await client.get(
                 "/api/v1/guilds/777/audit?before_id=2147483648",
-            )            max_cursor = await client.get(
+            )
+            max_cursor = await client.get(
                 "/api/v1/guilds/777/audit?before_id=2147483647",
             )
             invalid_limit_zero = await client.get("/api/v1/guilds/777/audit?limit=0")
