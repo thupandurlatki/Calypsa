@@ -3507,3 +3507,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the Part 369 strict media-type/token/parameter validation and 400-versus-415 behavior.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending: CI run #1600 exposed that the whitespace character set included the letter t and trimmed charset to charse. Verify the corrective commit before marking this part complete.
+
+
+## Phase 15 — Production Readiness (Part 371): Correct horizontal-tab Content-Type regression fixture
+
+- [x] Replace the escaped backslash-t test value with an actual Python horizontal-tab escape in the Content-Type fixture.
+- [x] Preserve the Part 370 parser's explicit HTTP optional-whitespace handling using space and HTAB only.
+- [x] Keep the existing quoted/unquoted UTF-8 charset acceptance and malformed parameter rejection coverage.
+- [x] Update the roadmap with the test-fixture correction.
+- [ ] Final verification pending: CI run #1601 showed the regression fixture supplied literal backslash-t characters, not HTAB. Verify the corrected fixture in CI.

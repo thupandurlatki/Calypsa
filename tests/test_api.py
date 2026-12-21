@@ -2052,7 +2052,7 @@ async def test_dashboard_private_content_type_accepts_well_formed_quoted_utf8_ch
         tab_ows = await client.post(
             "/api/v1/test/quoted-charset",
             content=b"{}",
-            headers={"Content-Type": 'application/json; charset\\t=\\t"UTF-8"'},
+            headers={"Content-Type": 'application/json; charset\t=\t"UTF-8"'},
         )
 
     assert response.status_code == 204
