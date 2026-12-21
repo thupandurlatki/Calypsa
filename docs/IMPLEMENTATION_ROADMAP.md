@@ -3293,3 +3293,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep the storage-layer limit aligned with the dashboard session cookie limit.
 - [x] Add regression coverage for the 128-character maximum and 129-character rejection.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1578 passed all 7 jobs; Railway deployment da30ae77-7c89-4f23-87a8-a645773c7265 succeeded. The Discord worker and Postgres are online with no unresolved deployment work.
+
+
+## Phase 15 — Production Readiness (Part 352): Rate-limit all dashboard API routes
+
+- [x] Apply a shared per-client-IP sliding-window bucket to every `/api/v1` route.
+- [x] Set the baseline limit to 120 requests per 60 seconds while preserving stricter OAuth login/callback buckets.
+- [x] Return HTTP 429 with Retry-After and the complete private no-store/security-header policy.
+- [x] Keep liveness/readiness health probes outside the application API bucket.
+- [x] Add regression coverage for the limiter, Retry-After, response headers and health-probe exemption.
+- [x] Document the process-local limitation and single-replica scaling boundary.

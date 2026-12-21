@@ -687,3 +687,5 @@ OAuth callback requests with repeated `code`, `state` or `error` query parameter
 The Discord OAuth callback allows `code` up to 2,048 characters and `state`/`error` up to 128 characters each. Oversized or duplicated values are treated as invalid state before any token exchange. Check upstream URL rewriting if valid Discord callbacks unexpectedly exceed these bounds.
 
 The dashboard session store rejects identifiers shorter than 32 or longer than 128 characters before database access. Keep the HTTP cookie cap and storage-layer cap aligned when changing the generated session token format.
+
+Dashboard API traffic is limited to 120 requests per client IP per minute, in addition to the stricter OAuth login/callback buckets. HTTP 429 responses include `Retry-After`. The limiter is process-local (not distributed across multiple API replicas); retain a single API replica or introduce shared storage before horizontally scaling the dashboard API.
