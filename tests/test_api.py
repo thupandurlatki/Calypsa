@@ -2456,3 +2456,53 @@ async def test_dashboard_rate_limit_uses_railway_real_ip_only_when_explicitly_tr
         "oauth-login:203.0.113.99",
         "oauth-login:127.0.0.1",
     ]
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_identity_routes_return_unauthorized_for_malformed_session_cookie():
+    from calypsa.dashboard_sessions import DashboardSessionError
+
+    class MalformedCookieStore:
+        async def get_identity(self, _session_id: str):
+            raise DashboardSessionError("Invalid dashboard session identifier.")
+
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        app.state.dashboard_session_store = MalformedCookieStore()
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+            cookies={"calypsa_session": "short"},
+        ) as client:
+            current_user = await client.get("/api/v1/me")
+
+    assert current_user.status_code == 401
+    assert current_user.json() == {"detail": "Session is invalid or expired."}
+
+
+@pytest.mark.asyncio
+async def test_dashboard_logout_clears_malformed_session_cookie():
+    from calypsa.dashboard_sessions import DashboardSessionError
+
+    class MalformedCookieStore:
+        async def revoke(self, _session_id: str) -> bool:
+            raise DashboardSessionError("Invalid dashboard session identifier.")
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with app.router.lifespan_context(app):
+        app.state.dashboard_session_store = MalformedCookieStore()
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+            cookies={"calypsa_session": "short"},
+        ) as client:
+            response = await client.post("/auth/logout")
+
+    assert response.status_code == 204
+    assert "calypsa_session" in response.headers.get("set-cookie", "")
