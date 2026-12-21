@@ -257,3 +257,32 @@ async def test_dashboard_session_store_hash_rejects_non_string_identifiers():
         with pytest.raises(DashboardSessionError):
             await store.get_identity(invalid_id)
     await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_revocation_erases_encrypted_oauth_credentials_immediately():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        session_id = "revoke-erases-tokens-" + "v" * 40
+        await store.create(
+            session_id, user_id="123456789", username="revoke-user",
+            access_token="sensitive-access-token",
+            refresh_token="sensitive-refresh-token",
+            expires_in=3600,
+        )
+
+        assert await store.revoke(session_id) is True
+        async with sessions() as session:
+            row = await session.scalar(select(DashboardSession))
+            assert row is not None
+            assert row.revoked_at is not None
+            assert store._decrypt(row.access_token_ciphertext) == ""
+            assert store._decrypt(row.refresh_token_ciphertext) == ""
+            assert row.access_token_expires_at.replace(tzinfo=UTC) == row.revoked_at.replace(tzinfo=UTC)
+    finally:
+        await engine.dispose()

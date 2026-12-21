@@ -243,6 +243,11 @@ class DashboardSessionStore:
             if row is None:
                 return False
             row.revoked_at = current
+            # Remove usable OAuth credentials immediately; retention cleanup can
+            # later delete the revoked metadata row in a bounded batch.
+            row.access_token_ciphertext = self._encrypt("")
+            row.refresh_token_ciphertext = self._encrypt("")
+            row.access_token_expires_at = current
             await session.commit()
             return True
 
