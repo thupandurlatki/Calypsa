@@ -2369,4 +2369,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Allow a reroll with a changed winner snapshot to publish a fresh notification instead of being suppressed by the prior result marker.
 - [x] Preserve spoof-resistant bot-author checks, expected-winner database fencing and user-only allowed mentions.
 - [x] Add regression coverage for reroll notification after a previous bot-authored result marker already exists.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1246 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `01e70b1`.
+
+
+## Phase 15 — Production Readiness (Part 249): Verify large transcript persistence
+
+- [x] Add a database regression test with a transcript larger than the former 400,000-character application cap.
+- [x] Verify exact round-trip equality through ticket close and PostgreSQL-compatible TEXT persistence.
+- [x] Preserve the bounded Discord history scan and full attachment/embed transcript generation.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

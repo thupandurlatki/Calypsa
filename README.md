@@ -761,3 +761,8 @@ Ticket transcript retry detection now trusts a marker only when it appears in a 
 
 
 Giveaway result notifications are idempotent per winner snapshot: retries do not duplicate the same result, rerolls that change the winner list produce a fresh notification, and user-authored messages cannot spoof a successful delivery marker.
+
+
+### Phase 15 — Production Readiness (Part 249): Verify large transcript persistence
+
+A regression test now verifies that ticket closure stores a transcript larger than the former 400,000-character cap without truncation. The bounded history capture remains the control on transcript size.

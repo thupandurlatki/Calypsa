@@ -109,3 +109,31 @@ async def test_ticket_close_persists_transcript_longer_than_previous_column_limi
             assert stored.transcript == transcript
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_close_persists_transcript_larger_than_former_service_cap():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    transcript = "large embed metadata " * 30000
+
+    try:
+        async with sessions() as session:
+            item = await CommunityWorkflowService(session).create_ticket(
+                guild_id=90, channel_id=900, opener_id=91,
+            )
+        async with sessions() as session:
+            current = await CommunityWorkflowService(session).ticket(item.channel_id)
+            assert current is not None
+            assert await CommunityWorkflowService(session).close_ticket(
+                current, actor_id=91, transcript=transcript,
+            )
+        async with sessions() as session:
+            stored = await session.get(CommunityTicket, item.id)
+            assert stored is not None
+            assert stored.transcript == transcript
+            assert len(stored.transcript) > 400000
+    finally:
+        await engine.dispose()

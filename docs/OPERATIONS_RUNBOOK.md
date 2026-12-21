@@ -317,3 +317,8 @@ The archive retry path trusts a ticket transcript marker only in a message autho
 
 
 Giveaway result markers contain a short fingerprint of the winner snapshot and count as delivered only when authored by Calypsa. A reroll with changed winners receives a new marker and notification; retries of the same winner snapshot do not duplicate the message.
+
+
+### Large transcript persistence verification
+
+The ticket service stores the full captured transcript in the TEXT column without a fixed application-level truncation. A regression test verifies exact persistence beyond the former 400,000-character cap; the Discord history scan remains bounded to 200 messages.
