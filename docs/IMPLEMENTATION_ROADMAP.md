@@ -3055,4 +3055,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add an API regression test verifying the revoked session cannot be reused.
 - [x] Update README and dashboard API documentation.
 
-- [x] Final verification: GitHub Actions run #1525 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 9ea81c40971a38ea0b0b65be0270e01aed6213dd. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP is kept false there.
+- [x] Final verification: GitHub Actions run #1527 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 95bc11d3c897b9785156d4ab26aa44ce4e07a248. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP is kept false there.

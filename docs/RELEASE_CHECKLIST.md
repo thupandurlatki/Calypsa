@@ -37,7 +37,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify one representative prefix and slash command for each changed command family.
 - [ ] If the dashboard is separately provisioned, verify API health, OAuth callback, session cookie flags, RBAC and frontend proxy; otherwise explicitly mark dashboard deployment as not provisioned.
 - [ ] If the dashboard is deployed on Railway, verify the OAuth limiter replica constraint and confirm DASHBOARD_TRUST_RAILWAY_X_REAL_IP is enabled only for a trusted Railway ingress boundary.
-- [ ] Verify session refresh serialization, malformed-cookie handling, logout token erasure and database-outage responses.
+- [ ] Verify session refresh serialization, malformed-cookie handling, logout token erasure and database-outage responses.\n- [ ] Verify Discord invalid_grant refresh responses revoke the unusable session and require a fresh sign-in.
 
 ## D. Rollback and closure
 
