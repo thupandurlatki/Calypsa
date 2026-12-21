@@ -538,8 +538,12 @@ def create_app(
             verifier_data = URLSafeTimedSerializer(
                 secret, salt="calypsa-oauth-verifier",
             ).loads(verifier_cookie, max_age=STATE_MAX_AGE)
-        except (BadSignature, SignatureExpired):
+        except SignatureExpired:
             response = RedirectResponse("/?auth_error=expired_state", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+        except BadSignature:
+            response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
             clear_state_cookie(response, secure)
             return response
         verifier_state = verifier_data.get("state") if isinstance(verifier_data, dict) else None

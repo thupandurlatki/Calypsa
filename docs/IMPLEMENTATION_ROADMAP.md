@@ -3118,4 +3118,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression tests proving no token exchange occurs on either path.
 - [x] Update README and dashboard API documentation.
 
+
+## Phase 15 — Production Readiness (Part 334): Distinguish tampered PKCE cookies from expired state
+
+- [x] Map an invalid verifier-cookie signature to HTTP redirect invalid_state, not expired_state.
+- [x] Preserve the distinct expired_state response for a valid signature whose age has elapsed.
+- [x] Clear both temporary cookies and reject before Discord token exchange.
+- [x] Add regression coverage for tampered verifier cookies.
+
 - [x] Final verification: GitHub Actions run #1542 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 6a8d2018d8d38261eee2fd70ff6e94ea070df7f3. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
