@@ -726,3 +726,8 @@ Ticket closure now archives the transcript before marking the ticket closed. If 
 ### Phase 15 — Production readiness (Part 239): Handle ticket channel cleanup failures
 
 If Discord rejects deletion of an already closed ticket channel, Calypsa now records ticket_channel_delete_failed and tells the user the ticket is already closed and archived but needs manual channel cleanup. It does not reopen or discard the archived ticket.
+
+
+### Phase 15 — Production Readiness (Part 240): Archive complete ticket transcripts
+
+Ticket transcript archival now uploads the complete UTF-8 transcript as a text attachment instead of truncating it to a short message excerpt. The stable ticket marker remains in the message content, so retry detection and archive-before-close behavior are preserved.

@@ -2283,4 +2283,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Emit a durable ticket_channel_delete_failed audit event with actor, opener, ticket resource and error category.
 - [x] Tell the user the ticket is already closed/archived but the channel requires manual staff cleanup.
 - [x] Preserve successful closure and transcript archival state; do not reopen the ticket after a channel deletion failure.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1233 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `c89e0b0`.
+
+
+## Phase 15 — Production Readiness (Part 240): Archive complete ticket transcripts
+
+- [x] Replace the truncated 1,800-character transcript excerpt with a UTF-8 text attachment containing the complete retained transcript.
+- [x] Keep the stable ticket marker in the archive message so retries can detect an already-delivered transcript.
+- [x] Preserve the archive-before-close transaction ordering and leave tickets open when file upload fails.
+- [x] Add regression coverage proving the attachment includes content beyond the former message excerpt limit.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

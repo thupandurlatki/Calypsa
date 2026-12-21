@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import io
 from datetime import UTC, datetime, timedelta
 
 import discord
@@ -2147,9 +2148,13 @@ class PrefixCommands(commands.Cog):
                             already_archived = True
                             break
                     if not already_archived:
-                        safe_excerpt = (transcript[:1800] or "No messages recorded.")
+                        transcript_file = discord.File(
+                            io.BytesIO((transcript or "No messages recorded.").encode("utf-8")),
+                            filename=f"ticket-{item.id}-transcript.txt",
+                        )
                         await destination.send(
-                            f"{marker}\n**Ticket transcript · #{item.id}**\n{safe_excerpt}"
+                            f"{marker}\n**Ticket transcript · #{item.id}**",
+                            file=transcript_file,
                         )
                 closed = await service.close_ticket(item, actor.id, transcript)
         except (discord.Forbidden, discord.HTTPException):

@@ -744,7 +744,7 @@ async def test_ticket_archive_failure_keeps_ticket_open_and_channel_intact(monke
         async def history(self, *, limit):
             if False:
                 yield None
-        async def send(self, content):
+        async def send(self, content, *, file):
             raise discord.Forbidden(
                 SimpleNamespace(status=403, reason="Forbidden"), "archive unavailable"
             )
@@ -869,3 +869,83 @@ async def test_ticket_channel_delete_failure_is_audited_and_reported(monkeypatch
     event_types = [call.args[1] for call in audit.await_args_list]
     assert event_types == ["ticket_closed", "ticket_channel_delete_failed"]
     assert any("remove it manually" in call.args[0] for call in ctx.reply.await_args_list)
+
+
+@pytest.mark.asyncio
+async def test_ticket_archive_sends_complete_transcript_as_file(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+        roles = []
+
+    full_content = "support detail " * 400
+
+    class Author:
+        id = 55
+        def __str__(self):
+            return "Requester"
+
+    class TicketChannel:
+        id = 88
+        async def history(self, *, limit, oldest_first):
+            yield SimpleNamespace(
+                created_at=datetime.now(UTC), author=Author(),
+                content=full_content,
+            )
+        delete = AsyncMock()
+
+    class ArchiveChannel:
+        def __init__(self):
+            self.uploaded = None
+        async def history(self, *, limit):
+            if False:
+                yield None
+        async def send(self, content, *, file):
+            self.uploaded = (content, file.filename, file.fp.read())
+
+    item = SimpleNamespace(id=99, opener_id=55, channel_id=88)
+    class Service:
+        def __init__(self, session):
+            pass
+        async def ticket(self, channel_id):
+            return item
+        async def ticket_settings(self, guild_id):
+            return SimpleNamespace(staff_role_id=None, transcript_channel_id=77)
+        async def close_ticket(self, item, actor_id, transcript):
+            assert full_content in transcript
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    archive = ArchiveChannel()
+    guild = SimpleNamespace(
+        id=1, owner_id=999, get_role=lambda role_id: None,
+        get_channel=lambda channel_id: archive,
+    )
+    channel = TicketChannel()
+    ctx = SimpleNamespace(
+        guild=guild, author=Member(), channel=channel, reply=AsyncMock(),
+    )
+    audit = AsyncMock()
+    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=audit))
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+    monkeypatch.setattr("calypsa.prefix_commands.discord.TextChannel", ArchiveChannel)
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+
+    await cog.ticket_close_prefix.callback(cog, ctx)
+
+    assert archive.uploaded is not None
+    marker, filename, payload = archive.uploaded
+    assert "[Calypsa ticket transcript #99]" in marker
+    assert filename == "ticket-99-transcript.txt"
+    assert full_content.encode("utf-8") in payload
+    channel.delete.assert_awaited_once_with(delay=10)

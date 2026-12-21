@@ -282,3 +282,8 @@ Ticket closure is committed only after the transcript archive succeeds. If the c
 ### Failed ticket channel deletion
 
 If Discord rejects deletion after a ticket has been archived and closed, inspect the ticket_channel_delete_failed audit event and restore the bot's channel-management permission or remove the leftover channel manually. The ticket remains closed; do not reopen it solely because channel deletion failed.
+
+
+### Complete ticket transcript attachments
+
+Archived ticket transcripts are attached as UTF-8 text files named with the ticket ID. The message content retains the stable marker used for retry detection. If file upload fails, the ticket remains open and the channel is preserved until archival can be retried.
