@@ -1935,6 +1935,33 @@ async def test_dashboard_api_query_parameter_count_and_encoding_are_bounded():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_routes_reject_noncanonical_raw_paths():
+    app = create_app()
+
+    @app.get("/api/v1/test/path-canonical", status_code=204)
+    async def canonical_path_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        canonical = await client.get("/api/v1/test/path-canonical")
+        percent_encoded = await client.get("/api/v1/%74est/path-canonical")
+        duplicate_slash = await client.get("/api/v1/test//path-canonical")
+        trailing_slash = await client.get("/api/v1/test/path-canonical/")
+
+    assert canonical.status_code == 204
+    for response in (percent_encoded, duplicate_slash, trailing_slash):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Non-canonical request path."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_query_string_size_is_bounded():
     from calypsa.api import MAX_DASHBOARD_QUERY_STRING_BYTES
 

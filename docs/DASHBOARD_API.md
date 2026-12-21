@@ -148,3 +148,5 @@ Content-Type parameter whitespace follows HTTP optional whitespace rules (space 
 OAuth callback host validation accepts IP literals or canonical DNS hostnames. DNS labels must be 1–63 ASCII alphanumeric/hyphen characters, start and end with an alphanumeric character, and the complete DNS name may not exceed 253 characters. Empty labels, trailing dots, numeric final labels and malformed IPv4-like values fail configuration validation with HTTP 503.
 
 The configured OAuth callback URI is validated by one shared canonical validator for both login setup and cookie-authenticated mutation Origin checks. If the configured value is malformed, padded or uses an invalid hostname, dashboard mutations fail closed with HTTP 403 rather than deriving an Origin from a normalized URL.
+
+Private `/api/v1` and `/auth` endpoints accept only canonical ASCII paths. Percent-encoded path representations (even when they decode to a valid route), backslashes, duplicate slashes, dot segments and trailing slashes return HTTP 400 with private no-store/security headers before route dispatch. Query-string percent encoding remains separate and is handled by the existing query parser.

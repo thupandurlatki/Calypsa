@@ -1049,3 +1049,5 @@ The strict Content-Type parser treats only HTTP optional whitespace (space and h
 Discord OAuth callback hosts are validated as either IP literals or canonical DNS names: labels must be 1–63 ASCII alphanumeric/hyphen characters, cannot begin/end with a hyphen, and the full DNS name is capped at 253 characters. Empty labels, numeric final labels, trailing dots and malformed IPv4-like hosts are rejected.
 
 The cookie-authenticated dashboard Origin guard now validates the raw configured OAuth callback URI using the same canonical validator as the login flow. Invalid or padded redirect configuration causes mutations to fail closed instead of relying on URL-parser normalization.
+
+Dashboard `/api/v1` and `/auth` routes require canonical ASCII request paths. Percent-encoded path bytes, backslashes, duplicate slashes, dot segments and trailing slashes are rejected with HTTP 400 before route dispatch, preventing proxy/router path-normalization disagreement.

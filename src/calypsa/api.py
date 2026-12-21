@@ -242,6 +242,23 @@ class DashboardRequestLimitsMiddleware:
             await reject(414, "Request URI is too long.")
             return
 
+        try:
+            canonical_path = path.encode("ascii")
+        except UnicodeEncodeError:
+            await reject(400, "Non-canonical request path.")
+            return
+        raw_path_bytes = raw_path if isinstance(raw_path, bytes) else canonical_path
+        if (
+            raw_path_bytes != canonical_path
+            or b"%" in raw_path_bytes
+            or b"\\" in raw_path_bytes
+            or path.endswith("/")
+            or "//" in path
+            or any(segment in {".", ".."} for segment in path.split("/")[1:])
+        ):
+            await reject(400, "Non-canonical request path.")
+            return
+
         query_string = scope.get("query_string", b"")
         if len(query_string) > MAX_DASHBOARD_QUERY_STRING_BYTES:
             await reject(414, "Request URI is too long.")

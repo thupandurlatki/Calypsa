@@ -3538,4 +3538,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Fail closed on malformed/padded callback configuration instead of relying on urlsplit normalization or a request-derived fallback.
 - [x] Add regression coverage for padded, query-bearing and malformed-host configured callback URIs on dashboard mutations.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1604 passed all 7 jobs; Railway deployment 2fec0178-c3fe-466b-af26-66a0e53c6c68 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 374): Reject non-canonical private request paths
+
+- [x] Require private API/auth raw paths to match their ASCII-decoded ASGI path exactly.
+- [x] Reject percent-encoded path representations, backslashes, duplicate slashes and dot segments.
+- [x] Reject trailing slashes when they do not match the documented canonical route.
+- [x] Preserve existing request-path/query/header/body size limits and normal query-string percent encoding.
+- [x] Add regression tests for a canonical route, percent-encoded equivalent, duplicate slash and trailing slash.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
