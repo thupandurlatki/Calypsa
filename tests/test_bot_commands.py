@@ -292,12 +292,15 @@ async def test_bot_close_cancels_role_expiry_and_community_workers_before_databa
 @pytest.mark.asyncio
 async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplicate_result(monkeypatch):
     import asyncio
+    import hashlib
     from datetime import UTC, datetime, timedelta
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
     import discord
     from calypsa.bot import CalypsaBot
 
+    result_fingerprint = hashlib.sha256("404".encode("ascii")).hexdigest()[:12]
+    result_marker = f"[Calypsa giveaway result #77:{result_fingerprint}]"
     giveaway = SimpleNamespace(
         id=77, guild_id=101, channel_id=202, message_id=303, prize="Test prize",
         ends_at=datetime.now(UTC) - timedelta(minutes=1),
@@ -350,19 +353,19 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
         async def history(self, *, limit):
             # A user can spoof the visible marker; only the bot's own message counts.
             yield SimpleNamespace(
-                content="[Calypsa giveaway result #77]",
+                content="[Calypsa giveaway result #77:spoofed]",
                 author=SimpleNamespace(id=123),
             )
             if calls["sends"]:
                 yield SimpleNamespace(
-                    content="[Calypsa giveaway result #77]",
+                    content=result_marker,
                     author=SimpleNamespace(id=999),
                 )
         async def send(self, *args, **kwargs):
             calls["sends"] += 1
             assert kwargs["allowed_mentions"].users is True
             assert kwargs["allowed_mentions"].roles is False
-            assert "[Calypsa giveaway result #77]" in args[0]
+            assert result_marker in args[0]
             assert "<@404>" in args[0]
 
     channel = Channel()
@@ -1217,3 +1220,83 @@ async def test_ticket_open_audits_orphan_channel_when_cleanup_fails(
     assert kwargs["details"]["cleanup_reason"] == cleanup_reason
     assert kwargs["details"]["error_type"] == "Forbidden"
     assert "manually" in ctx.reply.await_args.args[0]
+
+
+
+@pytest.mark.asyncio
+async def test_giveaway_reroll_sends_new_winner_snapshot_notification(monkeypatch):
+    import asyncio
+    import hashlib
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import discord
+    from calypsa.bot import CalypsaBot
+
+    previous_winners = [10]
+    current_winners = [10, 20]
+    old_fingerprint = hashlib.sha256(",".join(str(uid) for uid in previous_winners).encode("ascii")).hexdigest()[:12]
+    old_marker = f"[Calypsa giveaway result #77:{old_fingerprint}]"
+    giveaway = SimpleNamespace(
+        id=77, guild_id=101, channel_id=202, message_id=303,
+        ends_at=datetime.now(UTC) - timedelta(minutes=2),
+        ended_at=datetime.now(UTC) - timedelta(minutes=1),
+        winners=current_winners, announcement_sent_at=None,
+    )
+    calls = {"sent": [], "marked": 0}
+
+    class Service:
+        def __init__(self, session): pass
+        async def due_giveaways(self, *, after=None, limit=50):
+            return [giveaway] if calls["marked"] == 0 else []
+        async def giveaway(self, guild_id, giveaway_id): return giveaway
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
+            assert expected_winners == current_winners
+            calls["marked"] += 1
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+    class Database:
+        def session(self): return Session()
+
+    class Message:
+        def __init__(self):
+            self.embeds = [discord.Embed(title="Giveaway")]
+            self.reactions = []
+        async def edit(self, *, embed):
+            self.embed = embed
+
+    message = Message()
+    class Channel:
+        async def fetch_message(self, message_id): return message
+        async def history(self, *, limit):
+            yield SimpleNamespace(content=old_marker, author=SimpleNamespace(id=999))
+        async def send(self, content, *, allowed_mentions):
+            calls["sent"].append((content, allowed_mentions))
+
+    channel = Channel()
+    monkeypatch.setattr("calypsa.bot.discord.TextChannel", Channel)
+    guild = SimpleNamespace(get_channel=lambda channel_id: channel)
+    bot = SimpleNamespace(
+        wait_until_ready=AsyncMock(), is_closed=lambda: False, database=Database(),
+        user=SimpleNamespace(id=999), get_guild=lambda guild_id: guild,
+    )
+
+    async def stop_after_mark(seconds):
+        if calls["marked"]:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr("calypsa.bot.CommunityWorkflowService", Service)
+    monkeypatch.setattr("calypsa.bot.asyncio.sleep", stop_after_mark)
+    with pytest.raises(asyncio.CancelledError):
+        await CalypsaBot._community_giveaway_loop(bot)
+
+    assert calls["marked"] == 1
+    assert len(calls["sent"]) == 1
+    new_content, mentions = calls["sent"][0]
+    assert "[Calypsa giveaway result #77:" in new_content
+    assert old_marker != new_content.split("\n", 1)[0]
+    assert "<@10>" in new_content and "<@20>" in new_content
+    assert mentions.users is True and mentions.roles is False and mentions.everyone is False

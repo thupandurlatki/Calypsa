@@ -314,3 +314,6 @@ The worker trusts a giveaway result marker only in a message authored by the cur
 ### Ticket transcript marker integrity
 
 The archive retry path trusts a ticket transcript marker only in a message authored by the current Calypsa bot user. User-authored messages that imitate the marker do not count as successful archival; the worker/close command will still deliver the transcript.
+
+
+Giveaway result markers contain a short fingerprint of the winner snapshot and count as delivered only when authored by Calypsa. A reroll with changed winners receives a new marker and notification; retries of the same winner snapshot do not duplicate the message.

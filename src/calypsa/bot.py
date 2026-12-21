@@ -2,6 +2,7 @@
 from __future__ import annotations
 import asyncio
 import io
+import hashlib
 import logging
 import time
 from datetime import UTC, datetime, timedelta
@@ -718,7 +719,8 @@ class CalypsaBot(commands.Bot):
                                 await message.edit(embed=embed)
                                 # Preserve the winner notification from the original workflow,
                                 # but fence retries with a stable marker in recent channel history.
-                                result_marker = f"[Calypsa giveaway result #{giveaway.id}]"
+                                result_fingerprint = hashlib.sha256(",".join(str(uid) for uid in winners).encode("ascii")).hexdigest()[:12]
+                                result_marker = f"[Calypsa giveaway result #{giveaway.id}:{result_fingerprint}]"
                                 notification_exists = False
                                 async for recent_message in channel.history(limit=100):
                                     if (

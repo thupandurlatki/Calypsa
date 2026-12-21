@@ -2359,4 +2359,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Ignore user-authored messages that imitate the ticket marker so staff or participants cannot suppress required transcript archival.
 - [x] Preserve archive-before-close ordering, full transcript attachments, retry behavior and the existing ticket row lock.
 - [x] Extend transcript archive regression coverage with a spoofed marker authored by a non-bot user.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1245 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `ffb0f65`.
+
+
+## Phase 15 — Production Readiness (Part 248): Notify new winners after giveaway rerolls
+
+- [x] Derive the durable result-notification marker from the giveaway ID and winner snapshot fingerprint.
+- [x] Keep retry detection idempotent for a repeated delivery of the same winner snapshot.
+- [x] Allow a reroll with a changed winner snapshot to publish a fresh notification instead of being suppressed by the prior result marker.
+- [x] Preserve spoof-resistant bot-author checks, expected-winner database fencing and user-only allowed mentions.
+- [x] Add regression coverage for reroll notification after a previous bot-authored result marker already exists.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.

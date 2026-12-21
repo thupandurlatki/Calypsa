@@ -758,3 +758,6 @@ Giveaway notification retry detection now accepts a result marker only when the 
 ### Phase 15 — Production Readiness (Part 247): Prevent spoofed ticket transcript markers
 
 Ticket transcript retry detection now trusts a marker only when it appears in a message authored by the current Calypsa bot. A user-authored message cannot suppress a required transcript upload.
+
+
+Giveaway result notifications are idempotent per winner snapshot: retries do not duplicate the same result, rerolls that change the winner list produce a fresh notification, and user-authored messages cannot spoof a successful delivery marker.
