@@ -918,3 +918,6 @@ PostgreSQL EXPLAIN coverage also verifies the unfiltered guild-scoped audit curs
 
 
 All dashboard `/api/v1/` responses carry `Cache-Control: no-store` and `Pragma: no-cache`, including private audit JSON/CSV and authorization-denied responses, preventing shared or browser caches from retaining session-bound data.
+
+
+Dashboard API responses also include `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY`, alongside the no-store cache policy.

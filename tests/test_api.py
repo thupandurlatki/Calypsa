@@ -1055,10 +1055,14 @@ async def test_dashboard_audit_endpoint_requires_logs_view_and_redacts_sensitive
             invalid_limit = await client.get("/api/v1/guilds/777/audit?limit=101")
         assert events.status_code == 200
         assert events.headers["cache-control"] == "no-store"
-        assert events.headers["pragma"] == "no-cache"
+        assert events.headers["pragma"] == "no-cache"        assert events.headers["x-content-type-options"] == "nosniff"
+        assert events.headers["referrer-policy"] == "no-referrer"
+        assert events.headers["x-frame-options"] == "DENY"
         assert exported.status_code == 200
         assert exported.headers["cache-control"] == "no-store"
-        assert exported.headers["pragma"] == "no-cache"
+        assert exported.headers["pragma"] == "no-cache"        assert exported.headers["x-content-type-options"] == "nosniff"
+        assert exported.headers["referrer-policy"] == "no-referrer"
+        assert exported.headers["x-frame-options"] == "DENY"
         assert "[REDACTED]" in exported.text
         assert "'=1+1" in exported.text
         assert "\\r\\n=1+1" not in exported.text
