@@ -553,3 +553,8 @@ The CSV export applies the same inclusive `from` and `to` timestamps as the JSON
 ### Audit CSV export timezone-offset equivalence
 
 In addition to UTC boundary coverage, the API regression suite supplies an equivalent `+02:00` ISO-8601 range (URL-encoded as `%2B02:00`). It must return the same exact-boundary event as the UTC range. This verifies offset-aware datetime parsing compares instants rather than wall-clock strings.
+
+
+### Invalid audit export date-range handling
+
+The CSV export endpoint shares date-range validation with the JSON audit listing. A request whose `from` timestamp is later than `to` must return HTTP 422 for both routes; export must not silently drop one bound or return a partial file.
