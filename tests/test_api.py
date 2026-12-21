@@ -2342,4 +2342,4 @@ async def test_dashboard_rate_limit_ignores_client_supplied_real_ip_header():
     assert first.status_code == 302
     assert second.status_code == 302
     assert len(limiter.keys) == 2
-    assert limiter.keys[0] == limiter.keys[1] == "oauth_login:127.0.0.1"
+    assert limiter.keys[0] == limiter.keys[1] == "oauth-login:127.0.0.1"
