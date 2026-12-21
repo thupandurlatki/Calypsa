@@ -598,3 +598,8 @@ The PostgreSQL EXPLAIN suite additionally covers the unfiltered guild cursor thr
 ### Dashboard API cache-control policy
 
 Every `/api/v1/` response receives `Cache-Control: no-store` and `Pragma: no-cache` after route handling. This applies to successful JSON responses, CSV attachments and authorization/validation errors, so session-bound dashboard data is not retained by browser or intermediary caches. The middleware intentionally does not change caching behavior for static assets or non-API health/documentation routes.
+
+
+### Dashboard API defensive response headers
+
+Every `/api/v1/` response also sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY`. The policy applies to JSON, CSV and error responses; static assets and non-API routes retain their existing headers.
