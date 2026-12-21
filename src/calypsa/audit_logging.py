@@ -277,6 +277,9 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                     item.status, item.claimed_at = "pending", None
                     item.available_at = now
                     item.last_failure_category = "stale_lease_recovered"
+                # Database.sessions disables autoflush, so persist the reclaimed
+                # row and interrupted attempt before selecting the pending queue.
+                await session.flush()
                 row = await session.scalar(
                     select(AuditNotificationOutbox).where(
                         AuditNotificationOutbox.status == "pending",

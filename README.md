@@ -777,3 +777,6 @@ The giveaway expiry worker isolates transient channel-fetch failures to the affe
 ### Phase 15 — Production Readiness (Part 252): Fence durable audit outbox completions
 
 Durable audit outbox completion is now fenced by the exact attempt number and processing state. A worker whose lease expired cannot update the status or attempt record of a newer worker that reclaimed the same outbox row.
+
+
+Expired audit outbox leases are now explicitly flushed before the worker selects a pending row, so lease recovery works with Calypsa’s shared SQLAlchemy session factory (`autoflush=False`) as well as normal sessions.

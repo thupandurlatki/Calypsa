@@ -2392,3 +2392,48 @@ async def test_stale_audit_outbox_attempt_cannot_finalize_a_reclaimed_attempt():
     finally:
         await client.close()
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_reclaims_expired_lease_with_autoflush_disabled():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select
+    from calypsa.models import AuditNotificationAttempt, AuditNotificationOutbox
+
+    engine, sessions, client, worker, row_id = await _durable_worker_fixture()
+    try:
+        first_claim = await worker._claim()
+        assert first_claim is not None
+        first_attempt = first_claim[3]
+
+        # The shared Database session factory has autoflush=False. Reclaim must
+        # explicitly flush the stale-row transition before selecting pending rows.
+        async with sessions() as session:
+            async with session.begin():
+                row = await session.get(AuditNotificationOutbox, row_id)
+                row.claimed_at = datetime.now(timezone.utc) - timedelta(
+                    seconds=worker.lease_seconds + 30
+                )
+
+        second_claim = await worker._claim()
+        assert second_claim is not None
+        assert second_claim[3] == first_attempt + 1
+
+        async with sessions() as session:
+            row = await session.get(AuditNotificationOutbox, row_id)
+            attempts = list((await session.scalars(
+                select(AuditNotificationAttempt).where(
+                    AuditNotificationAttempt.outbox_id == row_id,
+                ).order_by(AuditNotificationAttempt.attempt_number)
+            )).all())
+            assert row.status == "processing"
+            assert row.attempts == second_claim[3]
+            assert attempts[0].outcome == "interrupted"
+            assert attempts[0].failure_category == "stale_lease_recovered"
+            assert attempts[0].finished_at is not None
+            assert attempts[1].outcome == "processing"
+            assert attempts[1].finished_at is None
+    finally:
+        await client.close()
+        await engine.dispose()

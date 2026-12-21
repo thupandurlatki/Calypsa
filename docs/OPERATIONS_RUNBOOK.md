@@ -333,3 +333,6 @@ A transient Discord channel-fetch failure is isolated to that giveaway record. T
 ### Stale audit outbox worker recovery
 
 Audit outbox finalization must match the row's current processing attempt number and its unfinished attempt record. If a lease expires and another worker reclaims the row, the old worker's completion is rejected; inspect the latest attempt record rather than trusting a stale worker log.
+
+
+Calypsa uses `autoflush=False` for database sessions. The audit outbox worker explicitly flushes stale lease recovery before claiming a pending row; if a lease remains stuck, inspect `claimed_at`, row status and attempt history before changing data manually.

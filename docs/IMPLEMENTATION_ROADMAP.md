@@ -2405,4 +2405,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Ignore stale workers whose lease expired and whose row has since been reclaimed, preventing them from marking a newer attempt delivered/failed.
 - [x] Count delivery/retry/failure metrics only when the current attempt successfully finalizes.
 - [x] Add a regression test proving a stale attempt cannot finalize a newer reclaimed attempt.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1252 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `3697ec4`.
+
+
+## Phase 15 — Production Readiness (Part 253): Flush stale audit lease recovery before reclaim
+
+- [x] Flush the stale processing-row and interrupted-attempt updates before querying the pending outbox queue.
+- [x] Preserve the exact attempt-number fence so a stale worker cannot finalize a newer reclaimed attempt.
+- [x] Keep compatibility with the shared SQLAlchemy session factory configured with autoflush disabled.
+- [x] Add a dedicated regression test that expires a real lease, calls `_claim`, and verifies the next attempt is reclaimed.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
