@@ -401,10 +401,13 @@ def test_dashboard_api_entrypoint_runs_uvicorn_without_discord_credentials(monke
 
     calls = []
     monkeypatch.setattr(api_module, "api_runtime_settings", lambda: ("0.0.0.0", 8123))
+    monkeypatch.setattr(api_module, "api_forwarded_allow_ips", lambda: "192.0.2.0/24")
     monkeypatch.setitem(sys.modules, "uvicorn", SimpleNamespace(run=lambda *args, **kwargs: calls.append((args, kwargs))))
     api_module.run()
     assert calls == [(("calypsa.api:app",), {
-        "host": "0.0.0.0", "port": 8123, "log_level": "info", "access_log": True,
+        "host": "0.0.0.0", "port": 8123, "proxy_headers": True,
+        "forwarded_allow_ips": "192.0.2.0/24",
+        "log_level": "info", "access_log": True,
     })]
 
 
