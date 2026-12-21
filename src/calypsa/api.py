@@ -984,7 +984,7 @@ def create_app(
     async def revoke_dashboard_role_member(
         guild_id: int, role_id: int, user_id: int, request: Request,
     ) -> Response:
-        if role_id <= 0 or user_id <= 0 or user_id > 9223372036854775807:
+        if not 1 <= role_id <= MAX_POSTGRES_INTEGER or not 1 <= user_id <= 9_223_372_036_854_775_807:
             raise HTTPException(status_code=404, detail="Role or member not found.")
         workspace = await guild_workspace(guild_id, request)
         if workspace.get("can_manage_rbac") is not True:
