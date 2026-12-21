@@ -406,9 +406,9 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                 self.failed += 1
             return
         except discord.Forbidden:
-            await self._fail(row_id, channel_id, "forbidden"); return
+            await self._fail(row_id, channel_id, "forbidden", attempt_number=attempts); return
         except discord.NotFound:
-            await self._fail(row_id, channel_id, "not_found"); return
+            await self._fail(row_id, channel_id, "not_found", attempt_number=attempts); return
         except discord.HTTPException as exc:
             await self._http_failure(row_id, channel_id, attempts, exc); return
         except Exception:
