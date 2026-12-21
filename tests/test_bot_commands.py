@@ -300,6 +300,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
 
     giveaway = SimpleNamespace(
         id=77, guild_id=101, channel_id=202, message_id=303, prize="Test prize",
+        ends_at=datetime.now(UTC) - timedelta(minutes=1),
         ended_at=datetime.now(UTC) - timedelta(seconds=20), winners=[404],
     )
     calls = {"edits": 0, "announced": 0, "draws": 0, "sends": 0}
