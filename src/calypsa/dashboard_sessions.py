@@ -73,11 +73,12 @@ class DashboardSessionStore:
     ) -> DashboardSessionData:
         if (
             not isinstance(user_id, str) or not user_id.isdigit()
+            or len(user_id) > 19 or not 1 <= int(user_id) <= 9_223_372_036_854_775_807
             or not isinstance(username, str) or not username
             or not isinstance(access_token, str) or not access_token
             or not isinstance(refresh_token, str) or not refresh_token
         ):
-            raise DashboardSessionError("Discord OAuth session data is incomplete.")
+            raise DashboardSessionError("Discord OAuth session data is incomplete or outside the accepted ID range.")
         if (
             isinstance(expires_in, bool) or not isinstance(expires_in, int)
             or not 1 <= expires_in <= 31_536_000

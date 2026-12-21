@@ -286,3 +286,26 @@ async def test_dashboard_session_revocation_erases_encrypted_oauth_credentials_i
             assert row.access_token_expires_at.replace(tzinfo=UTC) == row.revoked_at.replace(tzinfo=UTC)
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("user_id", ["0", "9223372036854775808", "9" * 20, "not-a-snowflake"])
+async def test_dashboard_session_store_rejects_invalid_discord_user_ids(user_id):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        with pytest.raises(DashboardSessionError):
+            await store.create(
+                "invalid-user-id-session-" + "z" * 40,
+                user_id=user_id,
+                username="invalid-id",
+                access_token="access",
+                refresh_token="refresh",
+                expires_in=3600,
+            )
+    finally:
+        await engine.dispose()
