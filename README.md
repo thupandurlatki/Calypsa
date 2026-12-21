@@ -1001,3 +1001,5 @@ Dashboard browser mutations are protected by exact Origin validation and Fetch M
 Dashboard authentication rejects duplicate session, OAuth-state and PKCE-verifier cookie names (including across split Cookie header fields) rather than relying on parser-specific first/last-value behavior.
 
 Dashboard session and OAuth cookie values are size-bounded before route handling: 128 characters for the session and OAuth state cookies, and 1,024 for the signed PKCE verifier. Oversized credentials are rejected with HTTP 400.
+
+Discord OAuth callbacks reject duplicate code, state or error query parameters, return the generic invalid-state redirect, and clear temporary OAuth cookies without exchanging the authorization code.

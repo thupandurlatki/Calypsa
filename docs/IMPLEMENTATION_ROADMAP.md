@@ -3262,3 +3262,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve duplicate-cookie rejection for same-field and split-header duplicates.
 - [x] Add boundary tests for each maximum and oversized credentials.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1575 passed all 7 jobs; Railway deployment f13a0635-88d8-4e43-839a-81c87574ab5a succeeded. The Discord worker and Postgres are online; as noted under Part 347, the dashboard API itself is not currently launched as a Railway HTTP service.
+
+
+## Phase 15 — Production Readiness (Part 349): Reject ambiguous OAuth callback parameters
+
+- [x] Detect repeated code, state and error query parameters on the Discord OAuth callback.
+- [x] Reject ambiguous callbacks before token exchange and return a generic invalid-state redirect.
+- [x] Clear the temporary OAuth state and PKCE verifier cookies on rejection.
+- [x] Add regression coverage for duplicate authorization code, state and provider error parameters.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

@@ -2880,6 +2880,41 @@ async def test_dashboard_logout_rejects_cross_origin_request_before_revocation()
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "query",
+    [
+        "code=one&code=two&state=oauth-state",
+        "code=one&state=first&state=second",
+        "error=access_denied&error=server_error&state=oauth-state",
+    ],
+)
+async def test_dashboard_oauth_callback_rejects_duplicate_security_parameters(query: str):
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://dashboard.example.com",
+    ) as client:
+        response = await client.get(
+            f"/auth/discord/callback?{query}",
+            headers={"Cookie": "calypsa_oauth_state=oauth-state; calypsa_oauth_verifier=unused"},
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/?auth_error=invalid_state"
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["pragma"] == "no-cache"
+    cleared_cookies = response.headers.get_list("set-cookie")
+    assert any("calypsa_oauth_state" in value and "max-age=0" in value.lower() for value in cleared_cookies)
+    assert any("calypsa_oauth_verifier" in value and "max-age=0" in value.lower() for value in cleared_cookies)
+
+
+@pytest.mark.asyncio
 async def test_dashboard_rejects_duplicate_authentication_cookies():
     app = create_app()
 

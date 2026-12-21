@@ -681,3 +681,5 @@ Dashboard security: keep the frontend and API same-origin through the Nginx reve
 Dashboard authentication requests containing duplicate session, OAuth-state or PKCE-verifier cookie names are rejected with HTTP 400. Investigate browser extensions, reverse proxies or clients that duplicate these cookie fields; do not work around the guard by selecting the first or last credential.
 
 Requests with oversized dashboard credentials are rejected with HTTP 400: session and OAuth-state values are limited to 128 characters; signed PKCE-verifier values are limited to 1,024. Do not increase these limits without checking the token formats emitted by the OAuth flow and updating the boundary tests.
+
+OAuth callback requests with repeated `code`, `state` or `error` query parameters are treated as invalid state. The callback clears the temporary state and PKCE cookies and does not contact Discord's token endpoint. Do not configure an intermediary to merge or rewrite duplicate callback query parameters.

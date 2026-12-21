@@ -268,6 +268,23 @@ def create_app(
             path == prefix or path.startswith(f"{prefix}/")
             for prefix in ("/api/v1", "/auth")
         )
+        if path == "/auth/discord/callback":
+            callback_parameters = {"code", "state", "error"}
+            callback_counts: dict[str, int] = {}
+            for name, _value in request.query_params.multi_items():
+                if name in callback_parameters:
+                    callback_counts[name] = callback_counts.get(name, 0) + 1
+            if any(count > 1 for count in callback_counts.values()):
+                secure = session_cookie_secure(request)
+                response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
+                clear_state_cookie(response, secure)
+                response.headers["Cache-Control"] = "no-store"
+                response.headers["Pragma"] = "no-cache"
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["X-Frame-Options"] = "DENY"
+                return response
+
         if path == "/auth" or path.startswith("/auth/") or path == "/api/v1" or path.startswith("/api/v1/"):
             # Authentication cookies are bearer credentials. Duplicate cookie
             # names are ambiguous because clients and intermediaries may choose

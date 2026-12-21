@@ -100,3 +100,5 @@ The frontend Nginx proxy passes the incoming X-Real-IP header through to the API
 Authentication endpoints reject duplicate `calypsa_session`, `calypsa_oauth_state` or `calypsa_oauth_verifier` cookie names, including duplicates split across multiple `Cookie` header fields. The API returns a generic HTTP 400 with private no-store/security headers before processing the request.
 
 Authentication cookie value limits are 128 characters for `calypsa_session` and `calypsa_oauth_state`, and 1,024 characters for `calypsa_oauth_verifier`. Oversized authentication cookie values are rejected with HTTP 400 before route handling.
+
+The Discord OAuth callback accepts at most one `code`, `state` and `error` query parameter. Duplicate security-sensitive parameters are rejected with the generic `invalid_state` redirect, and both temporary OAuth cookies are cleared before any code exchange.
