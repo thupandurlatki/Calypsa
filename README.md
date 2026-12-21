@@ -879,3 +879,6 @@ CSV audit export regression coverage now exercises actor-only, target-only, and 
 
 
 Audit CSV export boundary tests cover exactly 5,000 matching events and 5,001 matching events. The exact-limit export contains all 5,000 data rows without a truncation header; only the 5,001-row case sets `X-Export-Truncated: true`.
+
+
+Audit CSV export uses the same permission and sensitive-detail redaction path as the JSON audit history. Regression coverage verifies secret-like values nested in audit details never appear in exported CSV and that users without `logs.view` cannot export another guild's audit history.
