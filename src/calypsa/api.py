@@ -149,7 +149,10 @@ class DashboardRequestLimitsMiddleware:
                 await reject(415, "Request content encoding is not supported.")
                 return
 
-        if len(content_lengths) > 1 or len(transfer_encodings) > 1:
+        if len(content_lengths) > 1:
+            await reject(400, "Invalid request body length.")
+            return
+        if len(transfer_encodings) > 1:
             await reject(400, "Invalid request body framing.")
             return
         if content_lengths and transfer_encodings:
