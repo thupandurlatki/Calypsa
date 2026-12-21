@@ -3132,6 +3132,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Expire the browser session cookie when Discord permanently invalidates its refresh token.
 - [x] Preserve the 401 reauthentication response and server-side token erasure.
 - [x] Add regression coverage for Max-Age=0, HttpOnly and Secure cookie attributes.
+- [x] Derive the Secure attribute from validated OAuth configuration in the guild-refresh path.
 - [x] Update README and dashboard API documentation.
 
-- [x] Final verification: GitHub Actions run #1542 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 6a8d2018d8d38261eee2fd70ff6e94ea070df7f3. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
+- [x] Final verification: GitHub Actions run #1546 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit b78c02d0a9ec583a09d65cc95eb2564d581b9b87. Run #1545 caught a missing Secure-flag binding in the invalid_grant path; it was fixed and the full matrix rerun passed. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
