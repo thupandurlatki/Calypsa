@@ -2876,4 +2876,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Assert nosniff, no-referrer and frame-denial headers on logout.
 - [x] Preserve session revocation and cookie-deletion behavior.
 - [x] Update README and Operations Runbook with logout response coverage.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1456 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `4a6a2cc`.
+
+
+## Phase 15 — Production Readiness (Part 304): Verify OAuth error-path security headers
+
+- [x] Verify invalid OAuth state redirects retain no-store and defensive security headers.
+- [x] Verify authentication-not-configured HTTP 503 responses retain the same policy.
+- [x] Preserve the invalid-state redirect and OAuth configuration error response bodies.
+- [x] Update README and Operations Runbook with OAuth error-path coverage.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
