@@ -2583,3 +2583,14 @@ def test_audit_resource_history_index_covers_stable_guild_resource_ordering():
     assert list(index.columns.keys()) == [
         "guild_id", "resource_type", "resource_id", "created_at", "id"
     ]
+
+
+
+def test_audit_case_history_index_covers_case_filter_and_stable_ordering():
+    from calypsa.models import AuditLogEntry
+
+    index = next(
+        item for item in AuditLogEntry.__table__.indexes
+        if item.name == "ix_audit_log_entries_case_created"
+    )
+    assert list(index.columns.keys()) == ["moderation_case_id", "created_at", "id"]

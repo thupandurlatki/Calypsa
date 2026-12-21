@@ -828,3 +828,6 @@ Audit notification diagnostics and stale-lease recovery read attempts for one ou
 
 
 Guild-scoped audit history for a Discord channel or role is ordered by `(created_at DESC, id DESC)`. The resource-history composite index includes the ID tie-breaker, preserving deterministic ordering for entries with identical timestamps.
+
+
+Moderation-case audit history filters audit entries by their case foreign key and orders by `(created_at DESC, id DESC)`. A dedicated `(moderation_case_id, created_at, id)` index supports this bounded history query while retaining the existing guild-wide and resource-specific indexes.

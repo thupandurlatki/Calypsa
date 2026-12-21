@@ -426,3 +426,9 @@ Migration 0050 adds `ix_audit_attempt_outbox_id` on `(outbox_id, id)`. It suppor
 ### Stable resource audit history index
 
 Migration 0051 extends `ix_audit_log_entries_guild_resource_created` to `(guild_id, resource_type, resource_id, created_at, id)`. This matches `recent_for_resource()` filtering and its deterministic descending `(created_at, id)` ordering. The leading guild/resource columns remain unchanged; only the index is replaced and audit history rows are preserved.
+
+
+
+### Moderation-case audit history index
+
+Migration 0052 adds `ix_audit_log_entries_case_created` on `(moderation_case_id, created_at, id)`. It supports `recent_for_case()` when joining a moderation case to its audit history and returning the latest entries in deterministic timestamp/ID order. The existing single-column foreign-key index and other audit indexes remain available; the migration adds an index only and preserves audit records.
