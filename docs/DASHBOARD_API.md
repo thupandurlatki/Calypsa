@@ -104,3 +104,5 @@ Authentication cookie value limits are 128 characters for `calypsa_session` and 
 The Discord OAuth callback accepts at most one `code`, `state` and `error` query parameter. Duplicate security-sensitive parameters are rejected with the generic `invalid_state` redirect, and both temporary OAuth cookies are cleared before any code exchange.
 
 OAuth callback query-value limits are 2,048 characters for `code` and 128 characters each for `state` and `error`. Repeated or oversized values are rejected before token exchange; both temporary OAuth cookies are cleared and the browser receives the generic `invalid_state` redirect.
+
+The server-side session store independently enforces the same 32–128-character bound for opaque session identifiers before hashing or database access, so direct internal callers cannot bypass the HTTP cookie limit.

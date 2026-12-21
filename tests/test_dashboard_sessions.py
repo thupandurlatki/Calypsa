@@ -253,9 +253,10 @@ async def test_dashboard_session_store_hash_rejects_non_string_identifiers():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
-    for invalid_id in (None, 12345, b"x" * 40, "short"):
+    for invalid_id in (None, 12345, b"x" * 40, "short", "x" * 129):
         with pytest.raises(DashboardSessionError):
             await store.get_identity(invalid_id)
+    assert len(store._session_hash("x" * 128)) == 64
     await engine.dispose()
 
 

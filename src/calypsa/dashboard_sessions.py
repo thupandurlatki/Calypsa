@@ -47,7 +47,7 @@ class DashboardSessionStore:
 
     @staticmethod
     def _session_hash(session_id: str) -> str:
-        if not isinstance(session_id, str) or not session_id or len(session_id) < 32:
+        if not isinstance(session_id, str) or not 32 <= len(session_id) <= 128:
             raise DashboardSessionError("Invalid dashboard session identifier.")
         return hashlib.sha256(session_id.encode("utf-8")).hexdigest()
 

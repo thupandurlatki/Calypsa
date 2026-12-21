@@ -3283,3 +3283,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Extend duplicate-parameter regression tests to prove no token exchange occurs with valid state/PKCE cookies.
 - [x] Add boundary tests for session, OAuth-state and PKCE-verifier cookie values.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1577 passed all 7 jobs; Railway deployment 5fdaddd3-49c8-4b76-9db9-a83801bf3ce9 succeeded, with the Discord worker and Postgres online.
+
+
+## Phase 15 — Production Readiness (Part 351): Bound opaque session identifiers in storage
+
+- [x] Enforce a 32–128-character range in the server-side session identifier hash function.
+- [x] Reject overlong identifiers before any database query or write.
+- [x] Keep the storage-layer limit aligned with the dashboard session cookie limit.
+- [x] Add regression coverage for the 128-character maximum and 129-character rejection.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

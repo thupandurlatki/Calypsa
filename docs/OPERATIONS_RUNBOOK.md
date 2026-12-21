@@ -685,3 +685,5 @@ Requests with oversized dashboard credentials are rejected with HTTP 400: sessio
 OAuth callback requests with repeated `code`, `state` or `error` query parameters are treated as invalid state. The callback clears the temporary state and PKCE cookies and does not contact Discord's token endpoint. Do not configure an intermediary to merge or rewrite duplicate callback query parameters.
 
 The Discord OAuth callback allows `code` up to 2,048 characters and `state`/`error` up to 128 characters each. Oversized or duplicated values are treated as invalid state before any token exchange. Check upstream URL rewriting if valid Discord callbacks unexpectedly exceed these bounds.
+
+The dashboard session store rejects identifiers shorter than 32 or longer than 128 characters before database access. Keep the HTTP cookie cap and storage-layer cap aligned when changing the generated session token format.
