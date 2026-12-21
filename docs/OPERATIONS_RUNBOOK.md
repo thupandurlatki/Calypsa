@@ -583,3 +583,8 @@ The export writer uses CRLF (`\r\n`) record terminators. Regression coverage ver
 ### Combined audit index PostgreSQL plan check
 
 The PostgreSQL integration suite checks that migration 0059 created `ix_audit_log_entries_guild_actor_target_id` in the database catalog. It then disables sequential and bitmap scans within a read-only transaction and runs EXPLAIN for the guild/actor/target equality filters plus descending-ID cursor. The plan must name the combined index, proving the production query shape can use the intended access path. SQLite fallback runs skip this PostgreSQL-specific check.
+
+
+### Independent audit filter PostgreSQL plan checks
+
+The PostgreSQL integration plan test covers all three selective audit keyset paths: combined actor+target, actor-only and target-only. For each query it verifies the corresponding index exists in the catalog, disables sequential/bitmap scans locally, and asserts EXPLAIN selects that exact composite index. This ensures the combined index did not replace or regress the independent filter paths.

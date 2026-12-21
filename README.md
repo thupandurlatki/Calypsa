@@ -909,3 +909,6 @@ Audit CSV rows use CRLF line endings. Regression coverage verifies the export co
 
 
 The PostgreSQL integration suite verifies the combined audit actor-target composite index exists after migrations and is selected by an EXPLAIN plan for the guild/actor/target/keyset query path.
+
+
+PostgreSQL integration now verifies that the combined actor-target, actor-only and target-only audit keyset queries can each use their dedicated guild-scoped composite index.

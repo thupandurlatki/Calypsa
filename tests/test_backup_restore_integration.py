@@ -12,41 +12,52 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from calypsa.backups import BackupError, BackupService
 
 @pytest.mark.asyncio
-async def test_postgres_combined_audit_filter_uses_actor_target_index():
+async def test_postgres_audit_filter_indexes_support_keyset_queries():
     database_url = os.getenv("TEST_DATABASE_URL")
     if not database_url:
-        pytest.skip("combined audit index plan requires PostgreSQL integration database")
+        pytest.skip("audit index plans require PostgreSQL integration database")
 
     engine = create_async_engine(database_url)
-    index_name = "ix_audit_log_entries_guild_actor_target_id"
+    index_cases = (
+        (
+            "ix_audit_log_entries_guild_actor_target_id",
+            "guild_id = :guild_id AND actor_id = :actor_id AND target_id = :target_id AND id < :before_id",
+            {"guild_id": 777, "actor_id": 123, "target_id": 456, "before_id": 2_147_483_647},
+        ),
+        (
+            "ix_audit_log_entries_guild_actor_id",
+            "guild_id = :guild_id AND actor_id = :actor_id AND id < :before_id",
+            {"guild_id": 777, "actor_id": 123, "before_id": 2_147_483_647},
+        ),
+        (
+            "ix_audit_log_entries_guild_target_id",
+            "guild_id = :guild_id AND target_id = :target_id AND id < :before_id",
+            {"guild_id": 777, "target_id": 456, "before_id": 2_147_483_647},
+        ),
+    )
     try:
         async with engine.connect() as connection:
             async with connection.begin():
-                exists = await connection.scalar(
-                    text("SELECT to_regclass(:index_name)"),
-                    {"index_name": f"public.{index_name}"},
-                )
-                assert exists is not None
                 await connection.exec_driver_sql("SET LOCAL enable_seqscan = off")
                 await connection.exec_driver_sql("SET LOCAL enable_bitmapscan = off")
-                result = await connection.execute(
-                    text(
-                        "EXPLAIN SELECT id FROM audit_log_entries "
-                        "WHERE guild_id = :guild_id AND actor_id = :actor_id "
-                        "AND target_id = :target_id AND id < :before_id "
-                        "ORDER BY id DESC LIMIT 50"
-                    ),
-                    {
-                        "guild_id": 777,
-                        "actor_id": 123,
-                        "target_id": 456,
-                        "before_id": 2_147_483_647,
-                    },
-                )
-                plan = "\n".join(str(row[0]) for row in result.fetchall())
-                assert index_name in plan, plan
+                for index_name, predicates, parameters in index_cases:
+                    exists = await connection.scalar(
+                        text("SELECT to_regclass(:index_name)"),
+                        {"index_name": f"public.{index_name}"},
+                    )
+                    assert exists is not None, f"missing PostgreSQL index: {index_name}"
+                    result = await connection.execute(
+                        text(
+                            "EXPLAIN SELECT id FROM audit_log_entries WHERE "
+                            f"{predicates} ORDER BY id DESC LIMIT 50"
+                        ),
+                        parameters,
+                    )
+                    plan = "\n".join(str(row[0]) for row in result.fetchall())
+                    assert index_name in plan, plan
     finally:
         await engine.dispose()
+
 
 def _integration_engine(*, concurrent: bool = False):
     database_url = os.getenv("TEST_DATABASE_URL")

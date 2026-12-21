@@ -2808,4 +2808,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Disable sequential/bitmap scans within a read-only transaction and assert the planner selects the combined index.
 - [x] Keep the PostgreSQL-only plan assertion skipped for SQLite fallback environments.
 - [x] Update README and Operations Runbook with the query-plan verification.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1407 passed, 7/7 jobs); verify the existing single Railway worker deployment SUCCESS on commit `11f2758`.
+
+
+## Phase 15 — Production Readiness (Part 297): Verify independent audit filter index plans
+
+- [x] Verify the combined actor-target index exists and is selected for its matching keyset query.
+- [x] Verify the actor-only index exists and is selected for actor-only pagination.
+- [x] Verify the target-only index exists and is selected for target-only pagination.
+- [x] Keep planner settings local to the PostgreSQL integration transaction.
+- [x] Update README and Operations Runbook with all three query-plan paths.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
