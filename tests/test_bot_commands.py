@@ -632,6 +632,7 @@ async def test_ticket_open_emits_audit_event_after_persistence(monkeypatch):
     class Session:
         async def __aenter__(self): return self
         async def __aexit__(self, *args): return False
+        async def scalar(self, statement): return None
 
     class Database:
         def session(self): return Session()
