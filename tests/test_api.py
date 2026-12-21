@@ -2896,3 +2896,33 @@ async def test_dashboard_origin_validation_uses_configured_public_oauth_origin_b
         )
 
     assert response.status_code == 204
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_mutation_rejects_same_site_sibling_host_even_with_canonical_origin():
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+    )
+
+    @app.post("/api/v1/test/sibling-host", status_code=204)
+    async def sibling_host_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://api.private.railway.internal",
+    ) as client:
+        response = await client.post(
+            "/api/v1/test/sibling-host",
+            headers={
+                "Host": "evil.dashboard.example.com",
+                "Origin": "https://dashboard.example.com",
+                "Sec-Fetch-Site": "same-site",
+            },
+        )
+
+    assert response.status_code == 403

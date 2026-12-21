@@ -286,17 +286,29 @@ def create_app(
                 else os.getenv("DASHBOARD_OAUTH_REDIRECT_URI", "")
             ).strip()
             try:
-                expected_url = urlsplit(configured_redirect) if configured_redirect else urlsplit(str(request.url))
+                request_url = urlsplit(str(request.url))
+                expected_url = urlsplit(configured_redirect) if configured_redirect else request_url
                 scheme = expected_url.scheme.casefold()
                 host = expected_url.hostname.casefold() if expected_url.hostname else ""
                 port = expected_url.port
                 if port == (443 if scheme == "https" else 80):
                     port = None
                 expected = (scheme, host, port) if scheme in {"http", "https"} and host else None
+
+                request_host = request_url.hostname.casefold() if request_url.hostname else ""
+                request_port = request_url.port
+                if request_port == (443 if request_url.scheme.casefold() == "https" else 80):
+                    request_port = None
+                request_host_mismatch = (
+                    expected is None
+                    or request_host != expected[1]
+                    or request_port != expected[2]
+                )
             except ValueError:
                 expected = None
+                request_host_mismatch = True
 
-            origin_mismatch = len(origins) > 1 or expected is None
+            origin_mismatch = len(origins) > 1 or expected is None or request_host_mismatch
             if origin is not None:
                 try:
                     parsed_origin = urlsplit(origin)

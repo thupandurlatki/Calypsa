@@ -90,3 +90,6 @@ Origin parsing fails closed: malformed Host/port values and duplicate Origin hea
 
 
 When deployed behind the private Nginx reverse proxy, the API may observe an internal HTTP hop even though the browser uses public HTTPS. Origin validation therefore uses the configured DASHBOARD_OAUTH_REDIRECT_URI origin as its canonical public origin when configured, rather than trusting arbitrary X-Forwarded-Proto values from private-network callers. Keep the OAuth callback on the same public origin as the dashboard frontend.
+
+
+The mutation guard also verifies that the incoming Host authority matches the configured public OAuth origin (including a non-default port). The Nginx proxy preserves the original Host authority with $http_host; do not change it to $host, which can discard a non-default public port.
