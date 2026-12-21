@@ -870,3 +870,6 @@ Dashboard moderation-case keyset cursors are also limited to the positive signed
 
 
 When dashboard audit history filters by both actor and target, the query can use the guild/actor/target/ID composite index to satisfy both equality predicates and descending-ID keyset order together. Separate actor-only and target-only indexes remain in place for their independent filter paths.
+
+
+Regression coverage now checks combined actor-and-target audit pagination separately from the all-filters query: the first page returns the newest matching event and the `before_id` continuation returns the next matching event while excluding rows that match only one of the two filters.
