@@ -2010,3 +2010,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Restrict Nginx template substitution to CALYPSA_API_UPSTREAM so built-in Nginx variables cannot be accidentally expanded.
 - [x] Run the frontend container normally, allowing its official entrypoint to render templates before inspecting the resulting config with docker exec.
 - [ ] Verify dependency audit, correctness lint, rendered proxy/security directives and all CI jobs.
+
+
+## Phase 15 — Production readiness (Part 211 follow-up 3): Exclude the local editable package from the installed-environment audit
+
+- [x] Remove only the repository's editable Calypsa distribution from the audit environment after its dependencies are installed.
+- [x] Keep all third-party runtime and development packages installed for pip-audit scanning.
+- [x] Avoid relying on pip-audit's editable skip handling for locally installed distributions.
+- [ ] Verify dependency audit, Ruff correctness checks, Nginx entrypoint rendering and full CI.

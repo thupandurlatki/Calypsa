@@ -84,8 +84,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]" pip-audit
+      - name: Remove the local editable project before third-party audit
+        run: python -m pip uninstall -y calypsa
       - name: Audit Python dependencies for known vulnerabilities
-        run: pip-audit --strict --skip-editable
+        run: pip-audit --strict
       - name: Run Ruff correctness checks
         run: ruff check --select F src tests
 
