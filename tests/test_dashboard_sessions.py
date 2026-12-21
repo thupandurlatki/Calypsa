@@ -198,3 +198,62 @@ async def test_dashboard_session_refresh_reuses_rotated_credentials_for_stale_re
         assert calls == 1
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("expires_in", [True, False, 1.5, 0, 31_536_001])
+async def test_dashboard_session_store_rejects_non_integer_or_out_of_range_token_lifetimes(expires_in):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        with pytest.raises(DashboardSessionError):
+            await store.create(
+                "strict-lifetime-session-" + "s" * 40,
+                user_id="123456789",
+                username="strict-user",
+                access_token="access",
+                refresh_token="refresh",
+                expires_in=expires_in,
+            )
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_store_update_tokens_rejects_boolean_and_float_lifetimes():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        session_id = "strict-update-session-" + "u" * 40
+        await store.create(
+            session_id, user_id="123456789", username="strict-user",
+            access_token="access", refresh_token="refresh", expires_in=3600,
+        )
+        for invalid_lifetime in (True, False, 3600.5, 0, 31_536_001):
+            with pytest.raises(DashboardSessionError):
+                await store.update_tokens(
+                    session_id,
+                    access_token="new-access",
+                    refresh_token="new-refresh",
+                    expires_in=invalid_lifetime,
+                )
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_store_hash_rejects_non_string_identifiers():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+    for invalid_id in (None, 12345, b"x" * 40, "short"):
+        with pytest.raises(DashboardSessionError):
+            await store.get_identity(invalid_id)
+    await engine.dispose()

@@ -47,7 +47,7 @@ class DashboardSessionStore:
 
     @staticmethod
     def _session_hash(session_id: str) -> str:
-        if not session_id or len(session_id) < 32:
+        if not isinstance(session_id, str) or not session_id or len(session_id) < 32:
             raise DashboardSessionError("Invalid dashboard session identifier.")
         return hashlib.sha256(session_id.encode("utf-8")).hexdigest()
 
@@ -71,9 +71,17 @@ class DashboardSessionStore:
         expires_in: int,
         now: datetime | None = None,
     ) -> DashboardSessionData:
-        if not user_id.isdigit() or not username or not access_token or not refresh_token:
+        if (
+            not isinstance(user_id, str) or not user_id.isdigit()
+            or not isinstance(username, str) or not username
+            or not isinstance(access_token, str) or not access_token
+            or not isinstance(refresh_token, str) or not refresh_token
+        ):
             raise DashboardSessionError("Discord OAuth session data is incomplete.")
-        if not 1 <= expires_in <= 31_536_000:
+        if (
+            isinstance(expires_in, bool) or not isinstance(expires_in, int)
+            or not 1 <= expires_in <= 31_536_000
+        ):
             raise DashboardSessionError("Discord access-token lifetime is outside the accepted range.")
         current = now or datetime.now(UTC)
         access_expires = current + timedelta(seconds=expires_in)
@@ -151,7 +159,12 @@ class DashboardSessionStore:
         expires_in: int,
         now: datetime | None = None,
     ) -> bool:
-        if not access_token or not refresh_token or isinstance(expires_in, bool) or not 1 <= expires_in <= 31_536_000:
+        if (
+            not isinstance(access_token, str) or not access_token
+            or not isinstance(refresh_token, str) or not refresh_token
+            or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+            or not 1 <= expires_in <= 31_536_000
+        ):
             raise DashboardSessionError("Refreshed Discord credentials are invalid.")
         current = now or datetime.now(UTC)
         async with self.sessions() as session:
