@@ -613,3 +613,8 @@ Regression coverage verifies the cache and defensive headers are present not onl
 ### OAuth response cache and security headers
 
 The same `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options` policy applies to `/auth/` OAuth login, callback and logout responses as well as `/api/v1/`. This protects transient OAuth state and session-cookie transitions from browser/intermediary caching. Tests assert the headers on both login redirects and callback redirects.
+
+
+### OAuth logout response header verification
+
+The OAuth security-header regression also covers the logout endpoint's HTTP 204 response, including no-store, no-cache, nosniff, no-referrer and frame-denial headers. This ensures cookie/session teardown responses receive the same protection as login and callback redirects.
