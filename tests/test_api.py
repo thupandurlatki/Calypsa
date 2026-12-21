@@ -461,7 +461,8 @@ async def test_dashboard_discord_oauth_uses_state_pkce_and_issues_token_free_ses
             assert "oauth-secret-token" not in session_value
 
             logout = await client.post("/auth/logout")
-            assert logout.status_code == 204            assert logout.headers["cache-control"] == "no-store"
+            assert logout.status_code == 204
+            assert logout.headers["cache-control"] == "no-store"
             assert logout.headers["pragma"] == "no-cache"
             assert logout.headers["x-content-type-options"] == "nosniff"
             assert logout.headers["referrer-policy"] == "no-referrer"
