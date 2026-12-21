@@ -3152,4 +3152,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add frontend tests for denied, invalid, expired, unavailable and failed OAuth flows.
 - [x] Update README and dashboard API documentation.
 
-- [x] Final verification: GitHub Actions run #1549 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on documentation commit 823e574f597eac2bdb0d604a56074c3fe1a23737. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
+- [x] Final verification: GitHub Actions run #1551 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, dashboard build, security/quality and both container builds); Railway deployment succeeded on commit 8e4e3e6ecbdc3be82133b8d43d4ae05dfecaabc4. The existing worker has no public domain, so DASHBOARD_TRUST_RAILWAY_X_REAL_IP remains false there.
