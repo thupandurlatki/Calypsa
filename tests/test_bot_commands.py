@@ -809,3 +809,63 @@ async def test_ticket_archive_failure_keeps_ticket_open_and_channel_intact(monke
     ctx_channel.delete.assert_not_awaited()
     bot._audit_event.assert_not_awaited()
     assert "remains open" in ctx.reply.await_args.args[0]
+
+
+@pytest.mark.asyncio
+async def test_ticket_channel_delete_failure_is_audited_and_reported(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import discord
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 55
+        roles = []
+
+    class TicketChannel:
+        id = 88
+        async def history(self, *, limit, oldest_first):
+            yield SimpleNamespace(
+                created_at=datetime.now(UTC),
+                author=SimpleNamespace(id=55, __str__=lambda self: "Requester"),
+                content="Please help",
+            )
+        delete = AsyncMock(side_effect=discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden"), "cannot delete"
+        ))
+
+    item = SimpleNamespace(id=99, opener_id=55, channel_id=88)
+    class Service:
+        def __init__(self, session):
+            pass
+        async def ticket(self, channel_id):
+            return item
+        async def ticket_settings(self, guild_id):
+            return SimpleNamespace(staff_role_id=None, transcript_channel_id=None)
+        async def close_ticket(self, item, actor_id, transcript):
+            return True
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    guild = SimpleNamespace(id=1, owner_id=999, get_role=lambda role_id: None)
+    channel = TicketChannel()
+    ctx = SimpleNamespace(
+        guild=guild, author=Member(), channel=channel, reply=AsyncMock(),
+    )
+    audit = AsyncMock()
+    cog = PrefixCommands(SimpleNamespace(database=Database(), _audit_event=audit))
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+
+    await cog.ticket_close_prefix.callback(cog, ctx)
+
+    channel.delete.assert_awaited_once_with(delay=10)
+    event_types = [call.args[1] for call in audit.await_args_list]
+    assert event_types == ["ticket_closed", "ticket_channel_delete_failed"]
+    assert any("remove this channel manually" in call.args[0] for call in ctx.reply.await_args_list)

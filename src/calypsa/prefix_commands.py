@@ -2171,7 +2171,22 @@ class PrefixCommands(commands.Cog):
                 details={"ticket_id": item.id, "transcript_characters": len(transcript)},
             )
         await ctx.reply("Ticket closed. This channel will be removed in 10 seconds.", mention_author=False)
-        await ctx.channel.delete(delay=10)
+        try:
+            await ctx.channel.delete(delay=10)
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            log.exception("Closed ticket channel %s could not be deleted.", ctx.channel.id)
+            if callable(audit_event):
+                await audit_event(
+                    guild, "ticket_channel_delete_failed", actor_id=actor.id,
+                    target_id=item.opener_id, channel_id=ctx.channel.id,
+                    resource_type="community_ticket", resource_id=item.id,
+                    details={"error_type": type(exc).__name__},
+                )
+            await ctx.reply(
+                "The ticket is closed and archived, but I could not delete this channel. "
+                "A staff member can remove it manually.",
+                mention_author=False,
+            )
 
 
     @commands.group(name="blacklist", invoke_without_command=True)

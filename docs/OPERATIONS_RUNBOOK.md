@@ -277,3 +277,8 @@ Successful ticket setup changes are recorded as ticket_settings_configured with 
 ### Ticket transcript archival failures
 
 Ticket closure is committed only after the transcript archive succeeds. If the configured destination is missing or Discord denies history/send access, the ticket stays open and the channel is not deleted. Restore the archive channel permissions and retry the normal ticket-close command. The worker checks for the stable ticket marker before sending again, avoiding duplicate transcripts after an interrupted database commit.
+
+
+### Failed ticket channel deletion
+
+If Discord rejects deletion after a ticket has been archived and closed, inspect the ticket_channel_delete_failed audit event and restore the bot's channel-management permission or remove the leftover channel manually. The ticket remains closed; do not reopen it solely because channel deletion failed.

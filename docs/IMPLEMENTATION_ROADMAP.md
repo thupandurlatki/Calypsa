@@ -2274,4 +2274,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a stable ticket marker and inspect recent archive history before sending, preventing duplicate transcripts when delivery succeeded but the database commit did not.
 - [x] Emit ticket_closed audit only after archive and closure both succeed; retain the full transcript in PostgreSQL.
 - [x] Add a regression test proving archive failure does not close or delete the ticket channel.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1232 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `54b2b97`.
+
+
+## Phase 15 — Production readiness (Part 239): Handle ticket channel cleanup failures
+
+- [x] Catch Discord permission/API failures when deleting a ticket channel after successful archival and database closure.
+- [x] Emit a durable ticket_channel_delete_failed audit event with actor, opener, ticket resource and error category.
+- [x] Tell the user the ticket is already closed/archived but the channel requires manual staff cleanup.
+- [x] Preserve successful closure and transcript archival state; do not reopen the ticket after a channel deletion failure.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
