@@ -2178,4 +2178,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Perform cancellation before disposing the shared PostgreSQL engine so no worker continues against a closed pool.
 - [x] Clear task references after cancellation and retain the existing single-process worker topology.
 - [x] Add a lifecycle regression test proving both workers are stopped before database disposal.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions Tests run #1215 passed, 7/7 jobs); verify the existing single Railway Calypsa worker and PostgreSQL deployment SUCCESS on commit `2ca3b9d`.
