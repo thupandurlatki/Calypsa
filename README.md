@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–13 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -566,3 +566,14 @@ is required.
 ## Operations and release
 
 Before changing production, follow [the operations runbook](docs/OPERATIONS_RUNBOOK.md) and [the release checklist](docs/RELEASE_CHECKLIST.md). Production database migrations are run by the existing Railway Calypsa worker service's single pre-deploy command (`alembic upgrade head`); the dashboard API does not run migrations. Follow the documented release procedure and do not add a parallel migration runner.
+
+
+### Phase 14 — Operational Observability (Part 14): database connection-pool utilization
+
+The staff-only `<prefix>status` and `/status` snapshot reports the configured
+SQLAlchemy connection-pool capacity and current checked-out utilization. A
+warning is raised at 90% utilization, alongside the existing overflow signal,
+so operators can spot connection pressure before requests begin timing out.
+Pool telemetry is best-effort, read-only, and unavailable values do not affect
+command execution. Prefix/slash parity and the existing `logs.view` gate remain
+unchanged; no schema migration is required.

@@ -195,6 +195,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     database_latency_ms: int | str = "n/a"
     pool_checked_out: int | str = "n/a"
     pool_overflow: int | str = "n/a"
+    pool_capacity: int | str = "n/a"
+    pool_utilization: float | str = "n/a"
     if database is None:
         database_state = "not configured"
     else:
@@ -213,6 +215,15 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
                 pool_checked_out = max(0, int(checked_out()))
             if callable(overflow):
                 pool_overflow = int(overflow())
+            settings = getattr(bot, "settings", None)
+            configured_size = getattr(settings, "db_pool_size", None)
+            configured_overflow = getattr(settings, "db_max_overflow", None)
+            if configured_size is not None and configured_overflow is not None:
+                pool_capacity = max(1, int(configured_size) + int(configured_overflow))
+                if isinstance(pool_checked_out, int):
+                    pool_utilization = round(
+                        min(100.0, max(0.0, pool_checked_out / pool_capacity * 100)), 1
+                    )
         except Exception:
             # Pool telemetry is best-effort and must never break the status command.
             pool_checked_out = "unavailable"
@@ -332,6 +343,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "database_latency_ms": database_latency_ms,
         "pool_checked_out": pool_checked_out,
         "pool_overflow": pool_overflow,
+        "pool_capacity": pool_capacity,
+        "pool_utilization_percent": pool_utilization,
         "scheduler": scheduler_state,
         "audit_queue_pending": audit_queue_pending,
         "audit_queue_capacity": audit_queue_capacity,
@@ -433,6 +446,10 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     if overflow is not None and overflow > 0:
         warnings.append(f"database pool overflow is in use ({overflow:.0f})")
 
+    pool_utilization = number("pool_utilization_percent")
+    if pool_utilization is not None and pool_utilization >= 90:
+        warnings.append(f"database connection pool usage is high ({pool_utilization:.1f}%)")
+
     audit_pending = number("audit_queue_pending")
     audit_capacity = number("audit_queue_capacity")
     audit_utilization = number("audit_queue_utilization_percent")
@@ -518,6 +535,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"Database response: {snapshot.get('database_latency_ms', 'n/a')} ms\n"
         f"DB pool checked out: {snapshot.get('pool_checked_out', 'n/a')}\n"
         f"DB pool overflow: {snapshot.get('pool_overflow', 'n/a')}\n"
+        f"DB pool capacity: {snapshot.get('pool_capacity', 'n/a')} "
+        f"({snapshot.get('pool_utilization_percent', 'n/a')}%)\n"
         f"Scheduler worker: {scheduler}\n"
         f"Audit notifications: {snapshot.get('audit_queue_pending', 'n/a')} pending/"
         f"{snapshot.get('audit_queue_capacity', 500)} capacity "

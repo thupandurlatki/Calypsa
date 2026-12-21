@@ -788,3 +788,37 @@ async def test_health_snapshot_includes_container_memory_utilization(monkeypatch
     )
     snapshot = await collect_health_snapshot(bot)
     assert snapshot["container_memory_percent"] == 72.5
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_reports_database_pool_capacity_and_utilization():
+    class Pool:
+        def checkedout(self):
+            return 9
+
+        def overflow(self):
+            return 1
+
+    class Database:
+        engine = SimpleNamespace(pool=Pool())
+
+        async def check_connection(self):
+            return None
+
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=Database(),
+        settings=SimpleNamespace(db_pool_size=8, db_max_overflow=2),
+        _scheduled_worker_task=None,
+    )
+    snapshot = await collect_health_snapshot(bot)
+    assert snapshot["pool_capacity"] == 10
+    assert snapshot["pool_utilization_percent"] == 90.0
+    assert "DB pool capacity: 10 (90.0%)" in health_summary(snapshot)[1]
+
+
+def test_database_pool_utilization_warning_starts_at_ninety_percent():
+    base = {"database": "connected", "scheduler": "running", "pool_utilization_percent": 89.9}
+    assert not any("connection pool usage" in item for item in health_warnings(base))
+    assert "database connection pool usage is high (90.0%)" in health_warnings(
+        {**base, "pool_utilization_percent": 90.0}
+    )

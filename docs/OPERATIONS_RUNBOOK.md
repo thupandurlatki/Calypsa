@@ -112,3 +112,14 @@ Do not run migrations from both bot and API services. Do not use `alembic downgr
 ## 7. Explicitly gated actions
 
 Provisioning new Railway services (which may incur cost), creating public domains, changing Discord OAuth redirects, rotating credentials, applying production migrations, changing PostgreSQL plans, and restoring production data require deliberate owner approval. They are not ordinary code-commit actions.
+
+
+### Database connection-pool pressure
+
+The worker status snapshot reports checked-out connections, active overflow,
+configured pool capacity and utilization. Investigate sustained utilization at
+or above 90% before increasing pool limits: inspect slow queries, leaked or
+long-lived sessions, and worker concurrency first. Pool limits multiply across
+processes, so do not raise them or add worker replicas without checking the
+PostgreSQL connection budget. Missing pool telemetry is non-fatal and appears
+as unavailable rather than being interpreted as zero usage.

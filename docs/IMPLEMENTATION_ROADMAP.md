@@ -2077,3 +2077,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add a validated COMMAND_SYNC_FORCE override for one-off recovery or deliberate forced synchronization.
 - [x] Preserve the existing sync-on-change behavior when commands are added, removed, or their descriptions/options/permissions change.
 - [x] Verify migration 0031, deterministic fingerprinting, persisted hash behavior, Python 3.11/3.12/3.13 matrix and Railway worker startup (GitHub Actions Tests run #1188 passed; Railway deployment SUCCESS).
+
+
+## Phase 14 — Operational Observability (Part 14): Database connection-pool utilization
+
+- [x] Report configured SQLAlchemy pool capacity (base pool size plus maximum overflow) in the shared health snapshot.
+- [x] Calculate bounded checked-out connection utilization without depending on SQLAlchemy private pool attributes.
+- [x] Raise an actionable health warning at 90% utilization while preserving the existing overflow warning.
+- [x] Add snapshot, summary and threshold regression tests; retain best-effort behavior when settings or pool telemetry are unavailable.
+- [x] Preserve prefix/slash status parity, existing `logs.view` authorization and the single-worker Railway topology.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL integration, dashboard/container CI and the existing Railway worker deployment.
