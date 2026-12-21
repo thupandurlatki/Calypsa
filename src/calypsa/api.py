@@ -294,30 +294,68 @@ class DashboardRequestLimitsMiddleware:
                 await reject(400, "Invalid request content metadata.")
                 return
             content_type_parts = raw_content_type.split(";")
-            media_type = content_type_parts[0].strip().casefold()
-            is_json_media_type = (
-                media_type == "application/json"
-                or (
-                    media_type.startswith("application/")
-                    and media_type.endswith("+json")
+            media_type = content_type_parts[0].strip(" \\t").casefold()
+            if media_type.count("/") != 1:
+                await reject(400, "Invalid request content metadata.")
+                return
+            major_type, subtype = media_type.split("/", 1)
+            token_characters = "!#$%&'*+-.^_\u0060|~"
+
+            def is_http_token(value: str) -> bool:
+                return bool(value) and all(
+                    character.isascii()
+                    and (character.isalnum() or character in token_characters)
+                    for character in value
                 )
+
+            if not is_http_token(major_type) or not is_http_token(subtype):
+                await reject(400, "Invalid request content metadata.")
+                return
+            is_json_media_type = (
+                major_type == "application"
+                and (subtype == "json" or subtype.endswith("+json"))
             )
             if not is_json_media_type:
                 await reject(415, "Request body must use a JSON content type.")
                 return
+
             seen_content_type_parameters: set[str] = set()
             for parameter in content_type_parts[1:]:
+                parameter = parameter.strip(" \\t")
                 name, separator, value = parameter.partition("=")
-                parameter_name = name.strip().casefold()
-                parameter_value = value.strip().strip('"').casefold()
+                parameter_name = name.strip(" \\t").casefold()
+                raw_parameter_value = value.strip(" \\t")
                 if (
                     not separator
+                    or value.count("=") != 0
+                    or not is_http_token(parameter_name)
                     or parameter_name != "charset"
                     or parameter_name in seen_content_type_parameters
+                    or not raw_parameter_value
                 ):
                     await reject(400, "Invalid request content metadata.")
                     return
-                if parameter_value != "utf-8":
+                if raw_parameter_value.startswith('"'):
+                    if (
+                        len(raw_parameter_value) < 2
+                        or not raw_parameter_value.endswith('"')
+                        or '"' in raw_parameter_value[1:-1]
+                    ):
+                        await reject(400, "Invalid request content metadata.")
+                        return
+                    parameter_value = raw_parameter_value[1:-1]
+                    if not parameter_value or any(
+                        not character.isascii() or ord(character) < 32 or ord(character) == 127
+                        for character in parameter_value
+                    ):
+                        await reject(400, "Invalid request content metadata.")
+                        return
+                else:
+                    if not is_http_token(raw_parameter_value):
+                        await reject(400, "Invalid request content metadata.")
+                        return
+                    parameter_value = raw_parameter_value
+                if parameter_value.casefold() != "utf-8":
                     await reject(415, "Request body must use UTF-8 JSON.")
                     return
                 seen_content_type_parameters.add(parameter_name)

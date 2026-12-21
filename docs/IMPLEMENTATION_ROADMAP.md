@@ -3484,4 +3484,16 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve existing canonical path, host, port, scheme and delimiter checks.
 - [x] Retain regression coverage for leading and trailing whitespace; these cases must fail closed.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending: Part 367 CI run #1598 exposed that auth_config still trimmed the value before the whitespace guard. Verify the corrective commit in CI and Railway before marking Part 368 complete.
+- [x] Final verification: GitHub Actions run #1599 passed all 7 jobs; Railway deployment c8e5aba0-21d4-4a7d-97bc-da12b0f14c2b succeeded. This corrective commit removed the last redirect-URI trimming points exposed by failed run #1598; Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 369): Parse JSON Content-Type parameters strictly
+
+- [x] Validate media-type type/subtype as HTTP tokens and require exactly one slash.
+- [x] Accept only application/json and application/*+json for non-empty private-route bodies.
+- [x] Accept only one optional UTF-8 charset parameter, with correctly formed quoted or unquoted values.
+- [x] Reject malformed quoting, empty/extra/unknown/duplicate parameters and malformed media-type tokens with HTTP 400.
+- [x] Preserve HTTP 415 for syntactically valid but unsupported media types or charset values.
+- [x] Add regression coverage for malformed parameters, malformed media types and a valid quoted UTF-8 charset.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.

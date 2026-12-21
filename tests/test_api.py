@@ -1996,6 +1996,64 @@ async def test_dashboard_private_nonempty_bodies_require_utf8_json_content_type(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        'application/json; charset="utf-8',
+        'application/json; charset=utf-8"',
+        'application/json; charset="utf-8"junk',
+        "application/json;;charset=utf-8",
+        "application/json; charset=utf-8;",
+        "application/json; charset=utf-8; boundary=x",
+        "application/json; charset=utf-8; charset=utf-8",
+        "application//json",
+        "application/json/extra",
+    ],
+)
+async def test_dashboard_private_content_type_rejects_malformed_media_parameters(content_type: str):
+    app = create_app()
+
+    @app.post("/api/v1/test/content-type-syntax", status_code=204)
+    async def content_type_syntax_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        response = await client.post(
+            "/api/v1/test/content-type-syntax",
+            content=b"{}",
+            headers={"Content-Type": content_type},
+        )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Invalid request content metadata."}
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["pragma"] == "no-cache"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.asyncio
+async def test_dashboard_private_content_type_accepts_well_formed_quoted_utf8_charset():
+    app = create_app()
+
+    @app.post("/api/v1/test/quoted-charset", status_code=204)
+    async def quoted_charset_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        response = await client.post(
+            "/api/v1/test/quoted-charset",
+            content=b"{}",
+            headers={"Content-Type": 'application/json; charset = "UTF-8"'},
+        )
+
+    assert response.status_code == 204
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_content_metadata_rejects_duplicate_and_unsupported_values():
     app = create_app()
 
