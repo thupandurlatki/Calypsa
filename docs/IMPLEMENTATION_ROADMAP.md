@@ -2661,3 +2661,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve valid independent/combined filtering, keyset pagination, guild scoping and response contracts; no schema change.
 - [x] Update README and Operations Runbook with the validation contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 281): Bound audit keyset pagination inputs
+
+- [x] Constrain `before_id` to the positive signed 64-bit range used by PostgreSQL BIGINT IDs.
+- [x] Add API regression coverage for zero, negative and over-BIGINT cursors.
+- [x] Verify page-size validation rejects values below 1 and above 100.
+- [x] Preserve existing descending-ID keyset pagination, filters, guild scoping and export behavior; no schema change.
+- [x] Update README and Operations Runbook with the pagination input contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
