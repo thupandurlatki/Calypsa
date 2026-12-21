@@ -7,6 +7,16 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 class Base(DeclarativeBase):
     """Base for all persistent Calypsa models."""
 
+class DiscordCommandSyncState(Base):
+    """Last successfully synchronized Discord application-command definition hash."""
+    __tablename__ = "discord_command_sync_states"
+    scope: Mapped[str] = mapped_column(String(80), primary_key=True)
+    command_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    synced_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
 class GuildSettings(Base):
     __tablename__ = "guild_settings"
     guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

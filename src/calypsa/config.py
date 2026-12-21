@@ -35,6 +35,7 @@ class Settings:
     audit_outbox_failed_retention_days: int = 90
     audit_outbox_cleanup_interval_seconds: int = 3600
     audit_outbox_cleanup_batch_size: int = 500
+    force_command_sync: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -67,6 +68,10 @@ class Settings:
             raise RuntimeError("Database pool settings must be integers.") from exc
         if pool_size < 1 or max_overflow < 0 or pool_timeout < 1:
             raise RuntimeError("Database pool settings are outside their valid ranges.")
+        raw_force_command_sync = os.getenv("COMMAND_SYNC_FORCE", "false").strip().lower()
+        if raw_force_command_sync not in {"0", "1", "false", "true", "no", "yes"}:
+            raise RuntimeError("COMMAND_SYNC_FORCE must be a boolean (true/false).")
+        force_command_sync = raw_force_command_sync in {"1", "true", "yes"}
         try:
             outbox_delivered_days = int(os.getenv("AUDIT_OUTBOX_DELIVERED_RETENTION_DAYS", "30"))
             outbox_failed_days = int(os.getenv("AUDIT_OUTBOX_FAILED_RETENTION_DAYS", "90"))
@@ -91,4 +96,5 @@ class Settings:
             audit_outbox_failed_retention_days=outbox_failed_days,
             audit_outbox_cleanup_interval_seconds=outbox_cleanup_interval,
             audit_outbox_cleanup_batch_size=outbox_cleanup_batch,
+            force_command_sync=force_command_sync,
         )

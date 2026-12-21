@@ -2067,3 +2067,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - Raise a conservative health warning at 90% utilization and include the metric in the shared status summary.
 - Add cgroup v1/v2 parsing, unlimited-limit, missing-file, threshold and snapshot regression tests.
 - Preserve prefix/slash status parity, existing `logs.view` gating, bounded telemetry and the existing worker topology.
+
+
+## Phase 15 — Production readiness (Part 218): Avoid redundant Discord application-command synchronization
+
+- [x] Hash the complete serialized global or development-guild command tree after all core and prefix-cog commands are registered.
+- [x] Persist the last successfully synchronized hash in PostgreSQL, scoped separately for global and development-guild commands.
+- [x] Skip Discord command PUT requests when the local definitions are unchanged, including documentation-only deployments.
+- [x] Add a validated COMMAND_SYNC_FORCE override for one-off recovery or deliberate forced synchronization.
+- [x] Preserve the existing sync-on-change behavior when commands are added, removed, or their descriptions/options/permissions change.
+- [ ] Verify migration 0031, deterministic fingerprinting, persisted hash behavior, Python matrix and Railway worker startup.

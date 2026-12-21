@@ -69,3 +69,16 @@ def test_audit_outbox_retention_settings_reject_unsafe_values(
     monkeypatch.setenv(name, value)
     with pytest.raises(RuntimeError, match="Audit outbox retention"):
         Settings.from_env()
+
+
+
+def test_command_sync_force_defaults_false_and_is_validated(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("calypsa.config.load_dotenv", lambda: None)
+    monkeypatch.setenv("DISCORD_TOKEN", "test-token")
+    monkeypatch.delenv("COMMAND_SYNC_FORCE", raising=False)
+    assert Settings.from_env().force_command_sync is False
+    monkeypatch.setenv("COMMAND_SYNC_FORCE", "true")
+    assert Settings.from_env().force_command_sync is True
+    monkeypatch.setenv("COMMAND_SYNC_FORCE", "sometimes")
+    with pytest.raises(RuntimeError, match="COMMAND_SYNC_FORCE"):
+        Settings.from_env()

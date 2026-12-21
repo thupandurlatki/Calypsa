@@ -14,6 +14,7 @@ from calypsa.audit_logging import AuditLogService, AuditNotificationDispatcher, 
 from calypsa.automod import AutoModService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
+from calypsa.command_sync import CommandSyncService, command_tree_fingerprint
 from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
@@ -94,14 +95,38 @@ class CalypsaBot(commands.Bot):
             log.warning("DATABASE_URL is not configured; persistence is disabled.")
         register_core_commands(self)
         await self.add_cog(PrefixCommands(self))
+
+        sync_guild = None
+        sync_scope = "global"
         if self.settings.dev_guild_id:
-            guild = discord.Object(id=self.settings.dev_guild_id)
-            self.tree.copy_global_to(guild=guild)
-            synced = await self.tree.sync(guild=guild)
+            sync_guild = discord.Object(id=self.settings.dev_guild_id)
+            self.tree.copy_global_to(guild=sync_guild)
+            sync_scope = f"guild:{self.settings.dev_guild_id}"
+
+        fingerprint = command_tree_fingerprint(self.tree, guild=sync_guild)
+        should_sync = self.settings.force_command_sync or self.database is None
+        if self.database is not None and not should_sync:
+            async with self.database.session() as session:
+                should_sync = not await CommandSyncService(session).is_current(
+                    sync_scope, fingerprint,
+                )
+        if not should_sync:
+            log.info(
+                "Application command definitions unchanged for %s; skipping Discord sync.",
+                sync_scope,
+            )
+            return
+
+        if sync_guild is not None:
+            synced = await self.tree.sync(guild=sync_guild)
             log.info("Synchronized %d development commands.", len(synced))
         else:
             synced = await self.tree.sync()
             log.info("Synchronized %d global commands.", len(synced))
+
+        if self.database is not None:
+            async with self.database.session() as session:
+                await CommandSyncService(session).record_success(sync_scope, fingerprint)
 
     def _start_command_timer(self, identifier: int) -> None:
         now = time.perf_counter()

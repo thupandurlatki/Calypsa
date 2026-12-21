@@ -22,12 +22,15 @@ The currently configured Railway deployment is the existing Discord worker and P
 | `COMMAND_PREFIX` | Optional; default `!` | Prefix command trigger |
 | `LOG_LEVEL` | Optional; default `INFO` | Logging threshold |
 | `DEV_GUILD_ID` | Optional | Guild-scoped slash-command sync for development |
+| `COMMAND_SYNC_FORCE` | Optional; default `false` | Force application-command synchronization even when the persisted command definition hash is unchanged |
 | `HEALTH_ALERT_OWNER_ID` | Optional | Discord user receiving configured health alerts |
 | `DB_POOL_SIZE` | Optional; default `5` | SQLAlchemy pool size |
 | `DB_MAX_OVERFLOW` | Optional; default `10` | Additional pool connections |
 | `DB_POOL_TIMEOUT` | Optional; default `30` | Pool checkout timeout in seconds |
 
 Audit outbox retention can be tuned with `AUDIT_OUTBOX_DELIVERED_RETENTION_DAYS` (30), `AUDIT_OUTBOX_FAILED_RETENTION_DAYS` (90), `AUDIT_OUTBOX_CLEANUP_INTERVAL_SECONDS` (3600), and `AUDIT_OUTBOX_CLEANUP_BATCH_SIZE` (500). The settings loader validates their ranges.
+
+Application commands are synchronized only when their serialized definitions change; the successful hash is stored in PostgreSQL to avoid unnecessary Discord global-command PUT requests on documentation-only or operational restarts. Set `COMMAND_SYNC_FORCE=true` for a one-off forced synchronization, then return it to `false`. Without a database, synchronization runs on every startup.
 
 The Discord application must have the privileged intents required by enabled features (members and message content). Grant only the bot permissions needed for its configured moderation, channel, role and community features.
 
