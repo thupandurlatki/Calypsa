@@ -500,3 +500,8 @@ The dashboard API regression suite verifies actor-only and target-only queries i
 ### Audit actor and target snowflake validation
 
 The dashboard audit JSON listing and CSV export share one filter-validation path. Actor and target IDs must be decimal Discord snowflakes within the signed 64-bit range; zero, non-numeric input, values above `9223372036854775807`, and strings longer than 19 digits are rejected with HTTP 422. Regression coverage exercises invalid actor and target values through both endpoints so export cannot silently diverge from the interactive listing. No schema or migration change is required.
+
+
+### Audit keyset cursor and page-size bounds
+
+The dashboard audit history accepts `before_id` only from 1 through `9223372036854775807`, matching the PostgreSQL BIGINT primary-key range. This upper bound prevents an oversized cursor from reaching the database and causing a driver-level integer overflow. Page size remains constrained to 1–100. Regression tests cover zero, negative and over-BIGINT cursors plus page sizes outside the supported range; FastAPI returns HTTP 422 for each invalid request.
