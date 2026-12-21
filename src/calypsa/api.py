@@ -140,7 +140,7 @@ def _safe_csv_cell(value: object) -> str:
     text = "" if value is None else str(value)
     if not text:
         return text
-    invisible_prefixes = {"\\ufeff", "\\u200b", "\\u200c", "\\u200d"}
+    invisible_prefixes = {"\ufeff", "\u200b", "\u200c", "\u200d"}
     index = 0
     while index < len(text):
         character = text[index]
@@ -149,7 +149,7 @@ def _safe_csv_cell(value: object) -> str:
             continue
         break
     if (
-        text[0] in {"\\t", "\\r", "\\n"}
+        text[0] in {"\t", "\r", "\n"}
         or text[0] in invisible_prefixes
         or (index < len(text) and text[index] in {"=", "+", "-", "@"})
     ):
