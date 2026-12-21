@@ -523,3 +523,8 @@ Migration 0059 adds `ix_audit_log_entries_guild_actor_target_id` on `(guild_id, 
 ### Combined actor-and-target audit pagination regression
 
 The dashboard API test now exercises actor-plus-target filtering without event-type or date filters, then follows the `before_id` cursor. It asserts that the first page contains the newest row matching both IDs and the next page contains the next row matching both IDs, excluding records that match only the actor or only the target. This directly protects the combined-filter query path supported by migration 0059.
+
+
+### Audit CSV export filter parity
+
+CSV export delegates to the same guild-scoped audit filter path as the JSON listing. Regression coverage now checks actor-only, target-only, and combined actor-plus-target exports separately. The fixtures deliberately include rows matching only one side of the combined filter, and assertions ensure those rows appear in the appropriate independent export but never in the combined export.

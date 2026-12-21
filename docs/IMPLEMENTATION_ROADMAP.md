@@ -2699,3 +2699,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Confirm rows matching only actor or only target are excluded across pages.
 - [x] Update README and Operations Runbook with the combined-filter pagination contract.
 - [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+
+
+## Phase 15 — Production Readiness (Part 285): Verify audit CSV export filter parity
+
+- [x] Add actor-only and target-only CSV export requests alongside the combined actor-target export.
+- [x] Assert independent exports include their own matching-only records.
+- [x] Assert the combined export excludes rows matching only the actor or only the target.
+- [x] Preserve shared guild scoping, filter validation, redaction, CSV safety and response headers.
+- [x] Update README and Operations Runbook with the export filter contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL full migration chain and restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
