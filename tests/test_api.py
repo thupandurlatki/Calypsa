@@ -2226,6 +2226,45 @@ async def test_dashboard_private_content_type_accepts_well_formed_quoted_utf8_ch
 
 
 @pytest.mark.asyncio
+async def test_dashboard_json_request_bodies_must_be_valid_utf8():
+    app = create_app()
+
+    @app.post("/api/v1/test/utf8-json")
+    async def utf8_json_probe(request: Request):
+        return {"payload": await request.json()}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        valid_utf8 = await client.post(
+            "/api/v1/test/utf8-json",
+            content='{"name":"café"}'.encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        utf16_body = await client.post(
+            "/api/v1/test/utf8-json",
+            content='{"name":"café"}'.encode("utf-16"),
+            headers={"Content-Type": "application/json"},
+        )
+        invalid_utf8 = await client.post(
+            "/api/v1/test/utf8-json",
+            content=b'{"name":"\xff"}',
+            headers={"Content-Type": "application/json"},
+        )
+
+    assert valid_utf8.status_code == 200
+    assert valid_utf8.json() == {"payload": {"name": "café"}}
+    for response in (utf16_body, invalid_utf8):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Request body must be UTF-8 JSON."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
+
+
+@pytest.mark.asyncio
 async def test_dashboard_safe_methods_reject_nonempty_request_bodies():
     app = create_app()
 

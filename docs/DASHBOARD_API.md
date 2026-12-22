@@ -168,3 +168,5 @@ Strict query parsing applies to both `/api/v1` and `/auth`. Malformed percent es
 Private dashboard routes reject non-empty bodies on GET, HEAD and OPTIONS with HTTP 400 before route dispatch. These methods remain available without a body (including OPTIONS preflight). JSON payloads remain supported on state-changing methods such as POST, PUT, PATCH and DELETE.
 
 The dashboard test toolchain tracks jsdom 31.3+ and its supported Node.js runtime range; dependency audit checks are part of the dashboard CI gate.
+
+All non-empty JSON request bodies on private dashboard routes must be valid UTF-8 bytes. The API rejects malformed UTF-8 and alternate encodings such as UTF-16 with HTTP 400 before route parsing, while preserving valid UTF-8 JSON payloads.

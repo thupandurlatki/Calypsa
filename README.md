@@ -1069,3 +1069,5 @@ The same strict query-string parser now applies to `/auth` as well as `/api/v1`,
 Dashboard `/api/v1` and `/auth` reject non-empty request bodies on GET, HEAD and OPTIONS methods with HTTP 400. Empty-body reads and preflight requests continue to work; state-changing routes retain their JSON-body support.
 
 The dashboard test DOM dependency is pinned to the maintained jsdom 31 line and the supported Node.js engine range is explicit, preventing vulnerable older parse5 versions from re-entering through jsdom.
+
+Non-empty dashboard API/auth JSON request bodies are now byte-validated as strict UTF-8 before route parsing. UTF-16, malformed UTF-8 and other invalid byte sequences are rejected with HTTP 400 instead of being interpreted differently by downstream JSON parsers.

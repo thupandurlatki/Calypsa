@@ -3652,4 +3652,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Align the declared Node.js engine range with jsdom's supported Node.js releases.
 - [x] Keep the dashboard CI dependency audit strict; do not suppress the high-severity GHSA-wp8c-jm64-5g84 finding.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1615 passed all 7 jobs, including a clean npm audit and dashboard tests on jsdom 31.3.0; Railway deployment fc5b8cdf-7b1a-46ed-83d4-2f6dbc055061 succeeded.
+
+
+## Phase 15 — Production Readiness (Part 385): Enforce UTF-8 JSON request bytes
+
+- [x] Validate every non-empty private dashboard request body as strict UTF-8 before route parsing.
+- [x] Reject malformed UTF-8 and UTF-16/other alternate byte encodings with HTTP 400.
+- [x] Preserve the JSON content-type, charset, size and request-framing protections.
+- [x] Add regression coverage for valid UTF-8 JSON, UTF-16 JSON and malformed UTF-8 payloads.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

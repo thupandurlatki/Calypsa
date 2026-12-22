@@ -485,6 +485,13 @@ class DashboardRequestLimitsMiddleware:
                     return
                 seen_content_type_parameters.add(parameter_name)
 
+        if body:
+            try:
+                body.decode("utf-8", errors="strict")
+            except UnicodeDecodeError:
+                await reject(400, "Request body must be UTF-8 JSON.")
+                return
+
         body_sent = False
 
         async def replay_receive() -> dict[str, Any]:
