@@ -3780,4 +3780,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep the five-batch per-cycle ceiling, early stop on partial batches and cooperative yields.
 - [x] Preserve cancellation and retry-on-next-cycle behavior after database errors.
 - [x] Update cleanup-loop regression coverage and operational documentation.
+- [x] Final verification: GitHub Actions run #1647 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `a067a41c-9edd-447b-885d-3b231e554e35` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 397): Retry transient session-cleanup failures promptly
+
+- [x] Distinguish a failed cleanup cycle from a successfully drained or partial cycle.
+- [x] Retry a failed cycle after five minutes instead of waiting the full six-hour interval.
+- [x] Preserve the normal six-hour cadence after successful cycles.
+- [x] Keep cancellation propagation and bounded per-cycle batch limits.
+- [x] Add regression coverage proving transient database failures recover on the next retry.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

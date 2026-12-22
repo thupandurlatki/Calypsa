@@ -717,23 +717,29 @@ def _safe_audit_details(value: Any) -> dict[str, object]:
 
 
 SESSION_CLEANUP_MAX_BATCHES_PER_CYCLE = 5
+SESSION_CLEANUP_RETRY_DELAY_SECONDS = 300
 
 
 async def _dashboard_session_cleanup_loop(store: DashboardSessionStore) -> None:
     while True:
+        cycle_failed = False
         for _ in range(SESSION_CLEANUP_MAX_BATCHES_PER_CYCLE):
             try:
                 pruned = await store.prune(batch_size=500)
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("Dashboard session retention cleanup failed; it will retry next interval.")
+                log.exception("Dashboard session retention cleanup failed; it will retry in five minutes.")
+                cycle_failed = True
                 break
             if pruned < 500:
                 break
             # Yield between full batches so API requests and shutdown can proceed.
             await asyncio.sleep(0)
-        await asyncio.sleep(SESSION_CLEANUP_INTERVAL_SECONDS)
+        await asyncio.sleep(
+            SESSION_CLEANUP_RETRY_DELAY_SECONDS if cycle_failed
+            else SESSION_CLEANUP_INTERVAL_SECONDS
+        )
 
 
 def create_app(

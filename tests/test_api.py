@@ -4646,3 +4646,33 @@ async def test_dashboard_session_cleanup_loop_drains_bounded_batches_and_yields(
         await task
 
     assert store.calls == [500, 500, 500]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_cleanup_loop_retries_transient_database_failure_early(monkeypatch):
+    class RecoveringStore:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def prune(self, *, batch_size: int) -> int:
+            assert batch_size == 500
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("temporary database outage")
+            return 0
+
+    store = RecoveringStore()
+    sleeps: list[float] = []
+
+    async def controlled_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        if seconds != 300:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr("calypsa.api.asyncio.sleep", controlled_sleep)
+    task = asyncio.create_task(_dashboard_session_cleanup_loop(store))
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert store.calls == 2
+    assert sleeps == [300, 21_600]

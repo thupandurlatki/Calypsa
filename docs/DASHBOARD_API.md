@@ -218,7 +218,7 @@ integer values.
 
 The background session-retention worker removes at most five batches of 500
 rows per six-hour cycle. It stops early when a batch is not full, yields between
-full batches, and retries on the next cycle after a database error. This keeps
+full batches, and retries after five minutes following a database error. This keeps
 cleanup bounded while draining larger backlogs faster than one batch per cycle.
 
 

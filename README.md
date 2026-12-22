@@ -1129,7 +1129,7 @@ limits require strict integers, excluding booleans and fractional values.
 The dashboard session-retention worker processes up to five 500-row prune batches
 per six-hour cycle, stopping early when fewer than 500 rows are removed. It
 yields between full batches so request handling and graceful shutdown are not
-starved; failures stop the current cycle and retry at the next scheduled interval.
+starved; failures stop the current cycle and retry after five minutes.
 
 
 ### Phase 15 — Production readiness (Part 396): start session backlog cleanup immediately
