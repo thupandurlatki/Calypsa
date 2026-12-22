@@ -1624,20 +1624,34 @@ def create_app(
             ):
                 diagnostics["invalid_identity"] += 1
                 continue
-            raw_permissions = guild.get("permissions")
-            if (
-                not isinstance(raw_permissions, str)
-                or not raw_permissions.isascii()
-                or not raw_permissions.isdecimal()
-                or len(raw_permissions) > 20
-            ):
-                diagnostics["invalid_permissions"] += 1
-                continue
-            permissions = int(raw_permissions)
-            if permissions > (1 << 64) - 1:
-                diagnostics["invalid_permissions"] += 1
-                continue
             is_owner = guild.get("owner") is True
+            # Discord currently serializes the legacy permissions bitfield as a JSON
+            # integer in some responses, while permissions_new is a stringified uint64.
+            # Prefer the newer full-width field when supplied; accept either safe
+            # representation for the legacy field. Owners need no permission bitfield.
+            raw_permissions = guild.get("permissions_new", guild.get("permissions"))
+            permissions = 0
+            if not is_owner:
+                if isinstance(raw_permissions, str):
+                    if (
+                        not raw_permissions.isascii()
+                        or not raw_permissions.isdecimal()
+                        or len(raw_permissions) > 20
+                    ):
+                        diagnostics["invalid_permissions"] += 1
+                        continue
+                    permissions = int(raw_permissions)
+                elif isinstance(raw_permissions, int) and not isinstance(raw_permissions, bool):
+                    if raw_permissions < 0:
+                        diagnostics["invalid_permissions"] += 1
+                        continue
+                    permissions = raw_permissions
+                else:
+                    diagnostics["invalid_permissions"] += 1
+                    continue
+                if permissions > (1 << 64) - 1:
+                    diagnostics["invalid_permissions"] += 1
+                    continue
             can_manage = is_owner or bool(permissions & (8 | 32))
             if can_manage:
                 icon = guild.get("icon")
