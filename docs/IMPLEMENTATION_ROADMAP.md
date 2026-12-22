@@ -2651,7 +2651,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify first-page and `before_id` continuation results for each filter independently.
 - [x] Preserve combined-filter behavior, guild scoping, permission checks and existing response contracts.
 - [x] Update README and Operations Runbook with the independent-filter coverage.
-- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds: GitHub Actions run #1854 passed all 7/7 jobs. Production deployment succeeded for Worker (`6859dc5f-931e-42f1-9ab1-f8c7f58b25f3`), API (`2a3ff9f4-fd15-43f1-b1c2-74e0d2918f79`) and Dashboard (`424c6662-53a3-4cf4-b2ab-63a6a1bc8693`); Postgres remained online. Verified one running replica per service, bot connected to 2 guilds, scheduled job worker started, and no Railway warnings.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
 
 
 ## Phase 15 — Production Readiness (Part 280): Verify audit snowflake filter boundaries
@@ -4327,4 +4327,4 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Degrade health for overdue queued work (120 seconds), expired worker leases, and delivery-unknown outcomes; keep pending approvals informational.
 - [x] Compatibility pass: preserve the existing per-guild `schedule health` command, dynamic help/usage, RBAC, approval and manual recovery flows, audit events, worker lifecycle/lease behavior, and 90-day bounded retention; no schema, migration, prefix/slash, or permission changes.
 - [x] Update README and Operations Runbook with the global queue-health contract.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds: GitHub Actions run #1854 passed all 7/7 jobs. Production deployment succeeded for Worker (`6859dc5f-931e-42f1-9ab1-f8c7f58b25f3`), API (`2a3ff9f4-fd15-43f1-b1c2-74e0d2918f79`) and Dashboard (`424c6662-53a3-4cf4-b2ab-63a6a1bc8693`); Postgres remained online. Verified one running replica per service, bot connected to 2 guilds, scheduled job worker started, and no Railway warnings.
