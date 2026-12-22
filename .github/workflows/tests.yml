@@ -123,6 +123,7 @@ jobs:
         run: docker build -f Dockerfile.api -t calypsa-api:test .
       - name: Build dashboard frontend image
         run: docker build -f dashboard/Dockerfile -t calypsa-dashboard:test dashboard/
+      # Regression guard: Railway's resolver may be an IPv6 literal.
       - name: Verify IPv6 DNS resolver formatting
         run: |
           grep -Fq '*:*) dns_resolver="[$dns_resolver]" ;;' dashboard/docker-entrypoint.sh
