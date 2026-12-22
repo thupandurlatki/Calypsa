@@ -3997,4 +3997,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Extend refresh integration coverage for an invalid lifetime and preserve the existing oversized-response regression.
 - [x] Preserve atomic session credential replacement and session-store validation as defense in depth.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1736 passed all 7 jobs (dashboard tests/build, dependency audit, Python 3.11/3.12/3.13 unit tests, PostgreSQL migration/restore integration, container builds and Nginx security-policy validation). Railway deployment `cff06ee0-c7ef-4186-bb7b-e2076e1158b5` reached `SUCCESS`; production Calypsa and Postgres services are online with zero warnings, zero critical issues and no pending work.
