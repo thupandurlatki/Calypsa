@@ -1266,3 +1266,6 @@ The anti-raid/anti-nuke event tracker validates its internal API before mutating
 
 
 Security tracker event histories are bounded per key to the maximum supported burst threshold (100 timestamps). Event thresholds are restricted to 1–100 and windows to 1–120 seconds, matching the persisted anti-raid/anti-nuke configuration contracts. High-volume bursts therefore cannot grow one key's timestamp deque without limit.
+
+
+Honeypot messages continue to be deleted individually, but incident persistence and alert delivery are rate-limited to one event per minute per guild/channel. This prevents a burst of messages in the honeypot from generating an unbounded stream of incident rows and Discord alerts; other guilds/channels retain independent cooldowns.

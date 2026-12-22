@@ -612,3 +612,17 @@ def test_security_event_tracker_bounds_event_history_per_key():
     assert len(tracker._events[key]) == 100
     assert tracker.hit(key, threshold=100, window=120, now=25)
     assert len(tracker._events[key]) == 100
+
+
+def test_honeypot_incident_cooldown_is_scoped_to_guild_and_channel():
+    tracker = SecurityEventTracker()
+    first_channel = ("honeypot", 100, 200)
+    second_channel = ("honeypot", 100, 201)
+    other_guild = ("honeypot", 101, 200)
+
+    assert tracker.alert_ready(first_channel, cooldown=60, now=0)
+    # Different members share one channel-level write/alert budget.
+    assert not tracker.alert_ready(first_channel, cooldown=60, now=1)
+    assert tracker.alert_ready(second_channel, cooldown=60, now=1)
+    assert tracker.alert_ready(other_guild, cooldown=60, now=1)
+    assert tracker.alert_ready(first_channel, cooldown=60, now=60)

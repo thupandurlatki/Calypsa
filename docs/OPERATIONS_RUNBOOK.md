@@ -936,3 +936,8 @@ The in-process anti-raid/anti-nuke tracker validates event keys, thresholds, win
 ### Security tracker event-history capacity
 
 Each active tracker key retains at most 100 event timestamps, the maximum supported event threshold. The tracker rejects thresholds outside 1–100 and windows outside 1–120 seconds before updating state. This bounds memory even when one guild/actor generates a sustained burst; the retained most-recent events preserve correct sliding-window decisions for every supported threshold.
+
+
+### Honeypot incident/alert flood control
+
+Every non-allowlisted honeypot message is still processed for deletion (or recorded as a delete failure). To prevent a message burst from generating unbounded database writes and Discord notifications, incident persistence and alert delivery share a 60-second cooldown keyed by guild and configured honeypot channel. During the cooldown, later messages are still deleted but do not create additional incident rows or alerts. Each guild/channel has an independent budget; owner and allowlist bypass behavior is unchanged.

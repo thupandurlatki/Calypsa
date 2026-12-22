@@ -4150,3 +4150,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 
 
 Part 433 follow-up: CI #1773 exposed that the tracker integer validator still used its earlier minimum-only signature and one legacy test expected the old negative-cooldown wording. The service now enforces both threshold/window upper bounds and the test asserts the stable field label; all validation remains before tracker mutation.
+
+
+## Phase 15 — Production Readiness (Part 434): Rate-limit honeypot incident floods
+
+- [x] Keep deleting every non-allowlisted message in the configured honeypot channel.
+- [x] Rate-limit persistent honeypot incident creation and Discord alert delivery to one per 60 seconds per guild/channel.
+- [x] Use a channel-scoped key so multiple users cannot bypass the cooldown by rotating accounts; different guilds/channels remain independent.
+- [x] Add regression coverage for shared channel cooldown, isolation across channels/guilds and cooldown expiry.
+- [x] Compatibility pass: owner/allowlist bypass and delete-result handling remain unchanged; suppressed events still return as handled so messages do not enter command processing; the first event retains the existing incident details and alert path; no prefix/slash command, RBAC, audit configuration, database schema or lifecycle changes.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

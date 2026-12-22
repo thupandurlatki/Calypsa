@@ -378,6 +378,12 @@ class CalypsaBot(commands.Bot):
                     action = "message_already_deleted"
                 except discord.Forbidden:
                     action = "delete_failed_missing_permission"
+                # Continue deleting every offending message, but persist and alert at
+                # most once per minute for this guild/channel to resist notification floods.
+                if not SECURITY_TRACKER.alert_ready(
+                    ("honeypot", message.guild.id, message.channel.id), cooldown=60,
+                ):
+                    return True
                 incident, channel_id = await service.record_incident(
                     message.guild.id, "honeypot_triggered", actor_id=message.author.id,
                     channel_id=message.channel.id,
