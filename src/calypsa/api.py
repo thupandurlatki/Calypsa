@@ -1578,7 +1578,14 @@ def create_app(
             if not isinstance(guild, dict):
                 continue
             guild_id, name = guild.get("id"), guild.get("name")
-            if not isinstance(guild_id, str) or not guild_id.isdigit() or not isinstance(name, str):
+            if (
+                not isinstance(guild_id, str)
+                or not guild_id.isascii()
+                or not guild_id.isdecimal()
+                or len(guild_id) > 19
+                or not 1 <= int(guild_id) <= 9_223_372_036_854_775_807
+                or not isinstance(name, str)
+            ):
                 continue
             try:
                 permissions = int(str(guild.get("permissions", "0")))
