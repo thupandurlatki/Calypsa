@@ -60,3 +60,15 @@ def test_mute_role_settings_table_is_registered() -> None:
     assert GuildMuteRoleSettings.__tablename__ == "guild_mute_role_settings"
     assert GuildMuteRoleSettings.guild_id.primary_key is True
     assert GuildMuteRoleSettings.role_id.nullable is False
+
+
+def test_massban_approval_request_table_is_registered_with_expiry_and_results():
+    from calypsa.models import MassbanApprovalRequest
+
+    assert MassbanApprovalRequest.__tablename__ == "massban_approval_requests"
+    assert MassbanApprovalRequest.target_user_ids.nullable is False
+    assert MassbanApprovalRequest.expires_at.nullable is False
+    assert MassbanApprovalRequest.reviewer_id.nullable is True
+    assert MassbanApprovalRequest.results.nullable is True
+    indexes = {index.name: list(index.columns.keys()) for index in MassbanApprovalRequest.__table__.indexes}
+    assert indexes["ix_massban_approval_guild_status_expiry"] == ["guild_id", "status", "expires_at"]
