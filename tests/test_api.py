@@ -2261,12 +2261,15 @@ async def test_dashboard_safe_methods_reject_nonempty_request_bodies():
 
     for response in (get_with_body, head_with_body, options_with_body):
         assert response.status_code == 400
-        assert response.json() == {"detail": "Request body is not allowed for this method."}
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["pragma"] == "no-cache"
         assert response.headers["x-content-type-options"] == "nosniff"
         assert response.headers["referrer-policy"] == "no-referrer"
         assert response.headers["x-frame-options"] == "DENY"
+    for response in (get_with_body, options_with_body):
+        assert response.json() == {"detail": "Request body is not allowed for this method."}
+    # HTTP semantics suppress response bodies for HEAD, even on an error status.
+    assert head_with_body.content == b""
     assert get_without_body.status_code == 200
     assert options_without_body.status_code == 204
 

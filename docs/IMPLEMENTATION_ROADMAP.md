@@ -3642,5 +3642,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve empty-body GET, HEAD and OPTIONS behavior, including OPTIONS preflight.
 - [x] Preserve JSON payload support on state-changing methods.
 - [x] Return HTTP 400 with the complete private no-store/security-header policy.
-- [x] Add regression coverage for GET, HEAD and OPTIONS body rejection plus valid empty-body requests.
+- [x] Add regression coverage for GET, HEAD and OPTIONS body rejection plus valid empty-body requests; adapt the HEAD assertion to HTTP's body-suppression semantics.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+
+
+## Phase 15 — Production Readiness (Part 384): Remediate dashboard test dependency advisory
+
+- [x] Upgrade jsdom from the vulnerable 26.x line to 31.3+ so parse5 resolves to the fixed 8.1.1+ release.
+- [x] Align the declared Node.js engine range with jsdom's supported Node.js releases.
+- [x] Keep the dashboard CI dependency audit strict; do not suppress the high-severity GHSA-wp8c-jm64-5g84 finding.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.

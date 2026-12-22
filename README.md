@@ -1067,3 +1067,5 @@ The private API query parser rejects empty parameter names and decoded C0/C1 con
 The same strict query-string parser now applies to `/auth` as well as `/api/v1`, rejecting malformed percent escapes, invalid UTF-8, empty names, decoded controls and duplicate parameter names before auth route dispatch. Duplicate OAuth `code`, `state` and `error` values are passed to the callback-specific guard, which returns the generic invalid-state redirect and clears temporary cookies.
 
 Dashboard `/api/v1` and `/auth` reject non-empty request bodies on GET, HEAD and OPTIONS methods with HTTP 400. Empty-body reads and preflight requests continue to work; state-changing routes retain their JSON-body support.
+
+The dashboard test DOM dependency is pinned to the maintained jsdom 31 line and the supported Node.js engine range is explicit, preventing vulnerable older parse5 versions from re-entering through jsdom.

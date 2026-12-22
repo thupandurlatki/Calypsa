@@ -747,3 +747,5 @@ HTTP 400 with `Invalid query string.` may indicate empty query parameter names o
 OAuth and dashboard API query strings share the same strict percent/UTF-8/control parser. HTTP 400 on `/auth` may indicate malformed encoding, empty names or duplicate non-security parameters. Repeated OAuth `code`, `state` or `error` values intentionally receive the generic invalid-state redirect instead, and the callback clears the temporary cookies.
 
 A HTTP 400 response stating that a request body is not allowed for the method indicates a non-empty GET, HEAD or OPTIONS request to a private dashboard route. Check browser clients and intermediaries for accidental body attachment; do not loosen this guard to accommodate malformed read requests.
+
+The dashboard test environment requires Node.js 22.22.2+, 24.15+, or 26+ and uses jsdom 31.3+ so its parse5 dependency includes the upstream fix for GHSA-wp8c-jm64-5g84. Do not downgrade jsdom to the 27.x line or override parse5 to an incompatible ESM major in the CommonJS jsdom dependency chain.
