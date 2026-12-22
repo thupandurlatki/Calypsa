@@ -36,6 +36,8 @@ The Discord application must have the privileged intents required by enabled fea
 
 Voice support dependencies are installed through the `discord.py[voice]` extra in both dependency manifests. This includes the supported voice transport dependencies (PyNaCl and DAVE support); voice features still require the bot's Discord voice permissions and a reachable UDP path. If voice is not enabled in a guild, these packages remain idle.
 
+The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verification requests; keep `httpx` in the main runtime dependency set (not only the development extra) so the production API image can start.
+
 ### Dashboard API (only when separately deployed)
 
 - `DATABASE_URL` — shared PostgreSQL database.
