@@ -14,7 +14,10 @@ import discord
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox, GuildAuditSettings, ModerationCase
+from calypsa.models import (
+    AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox,
+    GuildAuditSettings, ModerationCase, SecurityIncident,
+)
 
 log = logging.getLogger(__name__)
 
@@ -471,24 +474,28 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
 
 
 class AuditOutboxRetentionWorker:
-    """Periodically prune terminal outbox records and expired guild audit history."""
+    """Periodically prune terminal outbox, expired audit history and security incidents."""
 
     def __init__(self, sessions, *, delivered_retention_days: int = 30,
                  failed_retention_days: int = 90, interval_seconds: int = 3600,
-                 batch_size: int = 500, history_default_retention_days: int = 365) -> None:
+                 batch_size: int = 500, history_default_retention_days: int = 365,
+                 security_incident_retention_days: int = 365) -> None:
         self.sessions = sessions
         self.delivered_retention_days = max(1, int(delivered_retention_days))
         self.failed_retention_days = max(self.delivered_retention_days, int(failed_retention_days))
         self.interval_seconds = max(60, int(interval_seconds))
         self.batch_size = max(1, min(5000, int(batch_size)))
         self.history_default_retention_days = max(30, min(3650, int(history_default_retention_days)))
+        self.security_incident_retention_days = max(30, min(3650, int(security_incident_retention_days)))
         self.last_run_at: str | None = None
         self.last_deleted_delivered = 0
         self.last_deleted_failed = 0
         self.last_deleted_history = 0
+        self.last_deleted_security_incidents = 0
         self.total_deleted_delivered = 0
         self.total_deleted_failed = 0
         self.total_deleted_history = 0
+        self.total_deleted_security_incidents = 0
         self.last_error_at: str | None = None
         self._history_guild_cursor = 0
         self._stop_requested = False
@@ -578,6 +585,24 @@ class AuditOutboxRetentionWorker:
                 break
         return deleted
 
+    async def _prune_security_incidents(self, now: datetime) -> int:
+        """Delete one bounded batch of expired security incidents."""
+        cutoff = now - timedelta(days=self.security_incident_retention_days)
+        async with self.sessions() as session:
+            async with session.begin():
+                ids = list((await session.scalars(
+                    select(SecurityIncident.id).where(
+                        SecurityIncident.created_at < cutoff,
+                    ).order_by(SecurityIncident.created_at, SecurityIncident.id)
+                    .with_for_update(skip_locked=True).limit(self.batch_size)
+                )).all())
+                if not ids:
+                    return 0
+                result = await session.execute(
+                    delete(SecurityIncident).where(SecurityIncident.id.in_(ids))
+                )
+                return max(0, int(result.rowcount or 0))
+
     async def cleanup_once(self) -> tuple[int, int]:
         """Delete expired terminal outbox rows and safely expired audit history."""
         now = datetime.now(timezone.utc)
@@ -590,16 +615,19 @@ class AuditOutboxRetentionWorker:
             AuditNotificationOutbox.created_at,
         )
         history = await self._prune_history(now)
+        security_incidents = await self._prune_security_incidents(now)
         self.last_deleted_delivered, self.last_deleted_failed = delivered, failed
         self.last_deleted_history = history
+        self.last_deleted_security_incidents = security_incidents
         self.total_deleted_delivered += delivered
         self.total_deleted_failed += failed
         self.total_deleted_history += history
+        self.total_deleted_security_incidents += security_incidents
         self.last_run_at = now.isoformat(timespec="seconds")
         self.last_error_at = None
         log.info(
-            "Audit retention completed: deleted %d delivered, %d failed outbox row(s), and %d history event(s).",
-            delivered, failed, history,
+            "Audit retention completed: deleted %d delivered, %d failed outbox row(s), %d audit event(s), and %d security incident(s).",
+            delivered, failed, history, security_incidents,
         )
         return delivered, failed
 

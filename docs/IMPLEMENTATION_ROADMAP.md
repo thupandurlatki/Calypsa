@@ -4160,4 +4160,15 @@ Part 433 follow-up: CI #1773 exposed that the tracker integer validator still us
 - [x] Add regression coverage for shared channel cooldown, isolation across channels/guilds and cooldown expiry.
 - [x] Compatibility pass: owner/allowlist bypass and delete-result handling remain unchanged; suppressed events still return as handled so messages do not enter command processing; the first event retains the existing incident details and alert path; no prefix/slash command, RBAC, audit configuration, database schema or lifecycle changes.
 - [x] Update README and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1777 passed all 7 jobs; Railway deployment `f2e61107-c3ed-44d4-b92b-377cc4f75c31` reached `SUCCESS`; both production services remained healthy with zero issues/failures.
+
+
+## Phase 15 — Production Readiness (Part 435): Retain Security incident history safely
+
+- [x] Extend the existing hourly audit-retention worker to prune SecurityIncident rows older than 365 days.
+- [x] Delete incidents in bounded batches ordered by creation time and ID, using row locks with skip-locked semantics.
+- [x] Track last/total incident deletion counts without changing the worker's existing return contract or lifecycle.
+- [x] Add SQLite regression tests for bounded multi-pass cleanup and preservation of incidents inside the retention period.
+- [x] Compatibility pass: bot setup_hook/on_ready/close continue using the same worker/task; permission-gated incident history naturally returns retained rows; no command/RBAC, audit transaction, schema, migration, alert-delivery or scheduler changes.
+- [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.

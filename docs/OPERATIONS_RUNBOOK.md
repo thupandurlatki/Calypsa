@@ -941,3 +941,8 @@ Each active tracker key retains at most 100 event timestamps, the maximum suppor
 ### Honeypot incident/alert flood control
 
 Every non-allowlisted honeypot message is still processed for deletion (or recorded as a delete failure). To prevent a message burst from generating unbounded database writes and Discord notifications, incident persistence and alert delivery share a 60-second cooldown keyed by guild and configured honeypot channel. During the cooldown, later messages are still deleted but do not create additional incident rows or alerts. Each guild/channel has an independent budget; owner and allowlist bypass behavior is unchanged.
+
+
+### Security incident retention
+
+The existing hourly audit-retention worker deletes security incidents older than 365 days, processing at most one configured batch per pass. Cleanup is transactional and ordered by incident timestamp/ID; recent records remain available through the permission-gated `security incidents` command. The retention worker already starts and stops with the bot's existing audit-retention lifecycle, so no additional service or scheduler is required.

@@ -1269,3 +1269,6 @@ Security tracker event histories are bounded per key to the maximum supported bu
 
 
 Honeypot messages continue to be deleted individually, but incident persistence and alert delivery are rate-limited to one event per minute per guild/channel. This prevents a burst of messages in the honeypot from generating an unbounded stream of incident rows and Discord alerts; other guilds/channels retain independent cooldowns.
+
+
+The existing hourly audit-retention worker also prunes security incidents older than 365 days in bounded batches (up to the worker's configured batch size). Recent incidents remain available to the permission-gated history command, while long-running deployments cannot accumulate incident rows indefinitely. The cleanup shares the existing worker lifecycle and does not alter the security schema or alert delivery.

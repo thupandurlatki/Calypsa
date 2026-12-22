@@ -2737,3 +2737,83 @@ def test_audit_actor_and_target_filter_indexes_cover_dashboard_keyset_queries():
     assert indexes["ix_audit_log_entries_guild_target_id"] == [
         "guild_id", "target_id", "id"
     ]
+
+
+@pytest.mark.asyncio
+async def test_security_incident_retention_prunes_expired_rows_in_bounded_batches():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditOutboxRetentionWorker
+    from calypsa.models import Base, SecurityIncident
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime.now(timezone.utc)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async with session.begin():
+                session.add_all([
+                    SecurityIncident(
+                        guild_id=940, event_type="expired_one", details={},
+                        created_at=now - timedelta(days=400),
+                    ),
+                    SecurityIncident(
+                        guild_id=941, event_type="expired_two", details={},
+                        created_at=now - timedelta(days=500),
+                    ),
+                    SecurityIncident(
+                        guild_id=942, event_type="recent", details={},
+                        created_at=now - timedelta(days=100),
+                    ),
+                ])
+        worker = AuditOutboxRetentionWorker(
+            sessions, security_incident_retention_days=365, batch_size=1,
+        )
+        assert await worker.cleanup_once() == (0, 0)
+        assert worker.last_deleted_security_incidents == 1
+        assert worker.total_deleted_security_incidents == 1
+        async with sessions() as session:
+            remaining = list((await session.scalars(
+                select(SecurityIncident).order_by(SecurityIncident.event_type)
+            )).all())
+            assert [row.event_type for row in remaining] == ["expired_two", "recent"]
+
+        assert await worker.cleanup_once() == (0, 0)
+        assert worker.last_deleted_security_incidents == 1
+        assert worker.total_deleted_security_incidents == 2
+        async with sessions() as session:
+            remaining = list((await session.scalars(select(SecurityIncident))).all())
+            assert [row.event_type for row in remaining] == ["recent"]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_security_incident_retention_preserves_rows_inside_retention_period():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditOutboxRetentionWorker
+    from calypsa.models import Base, SecurityIncident
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(SecurityIncident(
+                guild_id=943, event_type="recent", details={},
+                created_at=datetime.now(timezone.utc) - timedelta(days=30),
+            ))
+            await session.commit()
+        worker = AuditOutboxRetentionWorker(sessions, security_incident_retention_days=365)
+        assert await worker.cleanup_once() == (0, 0)
+        assert worker.last_deleted_security_incidents == 0
+        async with sessions() as session:
+            assert len(list((await session.scalars(select(SecurityIncident))).all())) == 1
+    finally:
+        await engine.dispose()
