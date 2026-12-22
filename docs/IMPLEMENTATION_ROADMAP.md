@@ -43,9 +43,9 @@ also implemented (Part 219), with restart-safe expiry (Part 220), manual safety
 recovery (Part 222), and serialized assignment changes (Part 223). Massban
 currently requires confirmation by its requesting moderator; multi-staff
 approval and live Discord guild/channel integration testing remain planned
-follow-ups. The Dashboard API and frontend are deployed; the OAuth callback URI
-has been registered in Discord Developer Portal, while runtime auth readiness
-and a complete end-to-end login still require verification.
+follow-ups. The Dashboard API and frontend are deployed, and the Discord OAuth
+flow is production-verified: `/health/auth-ready` returns HTTP 200, sign-in
+creates a valid session, and manageable server discovery is working.
 
 The moderation service currently supports warn, timeout/mute, kick, ban and softban,
 plus staff statistics grouped by moderator and action. Staff statistics include
@@ -4364,3 +4364,11 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Ensure the troubleshooting guidance no longer instructs operators to reject valid integer permission fields or repeat OAuth authorization without evidence.
 - [x] Compatibility pass: documentation-only; no OAuth/session implementation, API response contract, prefix/slash parity, dynamic help, RBAC, audit, schema/migrations, or Worker lifecycle changes.
 - [x] Production baseline at reconciliation: all four Railway services online with zero reported issues and zero recent failures; Part 448 documentation deployment completed successfully.
+
+
+## Phase 16 — Release verification (Part 450): reconcile current milestone summaries
+
+- [x] Update the README and roadmap opening summaries to reflect the production-verified Discord OAuth/session flow and working manageable-server discovery.
+- [x] Keep the genuinely outstanding multi-staff massban approval and live Discord guild/channel integration work explicitly marked as planned rather than claiming completion.
+- [x] Compatibility pass: documentation-only; no commands, dynamic help, RBAC, audit, API/session behavior, database schema/migrations, or Worker lifecycle changed.
+- [x] Cross-check against the Part 449 production verification record and the user's confirmation that the server list is now correct.
