@@ -265,6 +265,49 @@ async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessio
 
 
 @pytest.mark.asyncio
+async def test_direct_massban_bypass_is_audited_and_uses_moderation_service(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            calls.append((guild.id, actor.id, target.id, action, reason))
+            return SimpleNamespace(case_number=900 + target.id)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(id=100)
+    actor = SimpleNamespace(id=42)
+    targets = [SimpleNamespace(id=11), SimpleNamespace(id=12)]
+    from calypsa.massban_approvals import execute_massban_without_approval
+
+    results = await execute_massban_without_approval(
+        Database(), guild=guild, actor=actor, targets=targets, reason="Emergency cleanup",
+    )
+    assert [item["status"] for item in results] == ["completed", "completed"]
+    assert calls == [
+        (100, 42, 11, "ban", "Emergency cleanup"),
+        (100, 42, 12, "ban", "Emergency cleanup"),
+    ]
+    async with sessions() as session:
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_bypassed",
+        ))
+        assert event is not None
+        assert event.actor_id == 42
+        assert event.details["target_ids"] == [11, 12]
+
+
+@pytest.mark.asyncio
 async def test_approved_massban_executor_uses_reviewer_and_persists_cases(monkeypatch, sessions):
     from types import SimpleNamespace
 
