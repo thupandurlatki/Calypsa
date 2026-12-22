@@ -38,7 +38,7 @@ Voice support remains intentionally disabled in the production worker for now. T
 
 The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verification requests; keep `httpx` in the main runtime dependency set (not only the development extra) so the production API image can start.
 
-### Dashboard API (only when separately deployed)
+### Dashboard API
 
 - `DATABASE_URL` — shared PostgreSQL database.
 - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` — OAuth application credentials.
@@ -51,7 +51,7 @@ The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verifi
 
 Keep the API private/internal. Never expose OAuth client secrets, bot tokens, session secrets or database URLs to the frontend. Keep the API at one replica while its bounded OAuth limiter is process-local. Leave DASHBOARD_TRUST_RAILWAY_X_REAL_IP false unless requests pass through Railway's public edge and all services with private-network access are trusted; private callers can bypass the edge's header sanitization. Even when enabled, duplicate or malformed X-Real-IP headers fall back to the ASGI peer address.
 
-### Dashboard frontend (only when separately deployed)
+### Dashboard frontend
 
 - Build from `dashboard/Dockerfile`, with service root `/dashboard`.
 - Set `CALYPSA_API_UPSTREAM` to the private API URL, including the API port.
