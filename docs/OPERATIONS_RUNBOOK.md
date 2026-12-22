@@ -778,3 +778,10 @@ Rate-limit client identity is canonicalized after selecting either the trusted
 Railway edge address or the ASGI peer. IPv4-mapped IPv6 is collapsed to IPv4
 from either source. A scoped IPv6 peer is classified as unknown; do not
 configure interface-scoped addresses as externally meaningful client IDs.
+
+
+The dashboard limiter relies on a finite, non-decreasing monotonic clock. The
+built-in `time.monotonic` provider is used by default. If a custom clock is
+injected for tests or embedding, non-numeric, boolean, non-finite or backwards
+readings raise a configuration/runtime error before bucket state is changed.
+Do not replace the monotonic clock with wall-clock time.
