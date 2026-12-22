@@ -72,8 +72,7 @@ Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`,
 and `/automod` subcommands.
-Mute uses Discord's native timeout feature. Massban is capped at five members,
-requires requester confirmation and a separate staff approval, and records the request and per-target execution results durably. The configurable
+Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
 moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Live Discord guild/channel integration testing remains a planned follow-up.
 
@@ -122,7 +121,7 @@ Case numbering uses PostgreSQL upsert and row locking.
 
 Warn is currently an internal case record. Timeout is limited to Discord's 28-day
 maximum. Softban is a ban followed by an unban; a failed unban is recorded as
-`partial` and requires staff review. Massban is limited to five members and requires requester confirmation followed by independent approval and execution from a second staff member. Prefix and slash commands expose request listing, private inspection (also available to the requester), review and requester cancellation; requests expire after 24 hours and interrupted executions require manual reconciliation.
+`partial` and requires staff review. Massban is limited to five members. By default, the requester confirms the batch and a different staff member approves and executes it; the explicit `moderation.massban.bypass_approval` permission (together with `moderation.massban`) skips only the second-staff approval, not the confirmation or moderation safety checks. Prefix and slash commands expose request listing, private inspection (also available to the requester), review and requester cancellation; requests expire after 24 hours and interrupted approved executions require manual reconciliation.
 
 ## Railway
 
