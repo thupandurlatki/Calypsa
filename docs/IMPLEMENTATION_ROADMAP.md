@@ -3674,4 +3674,16 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve valid repeated key names in distinct object scopes.
 - [x] Add regression coverage for top-level, nested, escaped-name duplicates and non-standard constants.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1617 passed all 7 jobs; Railway deployment e0fcd630-3d1c-4664-9f9a-65491a8e6471 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 387): Bound JSON scalar and Unicode values
+
+- [x] Reject unpaired UTF-16 surrogate escapes in JSON object keys, strings and nested arrays.
+- [x] Accept valid Unicode surrogate pairs and decode them as their corresponding Unicode scalar.
+- [x] Bound JSON integer tokens to 20 digits before integer conversion.
+- [x] Reject floating-point numeric tokens that overflow to Infinity or -Infinity.
+- [x] Preserve valid signed 64-bit integers and finite JSON numbers.
+- [x] Add regression coverage for unpaired surrogates, integer digit limits, float overflow and valid boundaries.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

@@ -753,3 +753,5 @@ The dashboard test environment requires Node.js 22.22.2+, 24.15+, or 26+ and use
 HTTP 400 with `Request body must be UTF-8 JSON` indicates a non-empty private API body contains malformed UTF-8 or an alternate encoding. Dashboard clients must send UTF-8 JSON; changing Content-Type charset alone does not enable UTF-16 or legacy encodings.
 
 Dashboard JSON requests containing duplicate object member names (including percent/Unicode-escape-equivalent keys) or non-standard numeric constants are rejected with HTTP 400 before route logic. Fix the client payload rather than relying on downstream JSON parser behavior. The recursive check is bounded by the existing 64 KiB body cap.
+
+HTTP 400 for strict JSON scalar validation indicates an unpaired surrogate escape, an integer token over 20 digits, a float outside the finite parser range, a duplicate object member or a non-standard numeric constant. Use well-formed Unicode strings and bounded finite JSON numbers; proper surrogate pairs remain accepted.

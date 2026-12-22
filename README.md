@@ -1073,3 +1073,5 @@ The dashboard test DOM dependency is pinned to the maintained jsdom 31 line and 
 Non-empty dashboard API/auth JSON request bodies are now byte-validated as strict UTF-8 before route parsing. UTF-16, malformed UTF-8 and other invalid byte sequences are rejected with HTTP 400 instead of being interpreted differently by downstream JSON parsers.
 
 The dashboard API also rejects duplicate JSON object member names (including keys that become duplicates after escape decoding) and non-standard numeric constants such as NaN and Infinity. Validation applies recursively before route handling; identical member names in separate nested objects remain valid.
+
+Dashboard JSON validation additionally rejects unpaired UTF-16 surrogate escapes, integers longer than 20 digits and numeric values that overflow to non-finite floats. Valid surrogate pairs and supported 64-bit integer values remain accepted.

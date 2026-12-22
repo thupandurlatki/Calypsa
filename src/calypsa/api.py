@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import ipaddress
 import logging
+import math
 import os
 import secrets
 import unicodedata
@@ -73,6 +74,35 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def _reject_nonstandard_json_constant(value: str) -> None:
     raise _InvalidJSONBody("Non-standard JSON numeric constant.")
+
+
+def _bounded_json_integer(value: str) -> int:
+    digits = value[1:] if value.startswith("-") else value
+    if len(digits) > 20:
+        raise _InvalidJSONBody("JSON integer exceeds the supported digit limit.")
+    return int(value)
+
+
+def _finite_json_float(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise _InvalidJSONBody("JSON number is outside the supported finite range.")
+    return parsed
+
+
+def _validate_json_unicode_scalars(value: Any) -> None:
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            if any(0xD800 <= ord(character) <= 0xDFFF for character in item):
+                raise _InvalidJSONBody("JSON string contains an unpaired surrogate.")
+        elif isinstance(item, dict):
+            for key, child in item.items():
+                pending.append(key)
+                pending.append(child)
+        elif isinstance(item, list):
+            pending.extend(item)
 
 
 MAX_DASHBOARD_PATH_BYTES = 2 * 1024
@@ -510,15 +540,15 @@ class DashboardRequestLimitsMiddleware:
                 await reject(400, "Request body must be UTF-8 JSON.")
                 return
             try:
-                json.loads(
+                parsed_body = json.loads(
                     body_text,
                     object_pairs_hook=_unique_json_object,
                     parse_constant=_reject_nonstandard_json_constant,
+                    parse_int=_bounded_json_integer,
+                    parse_float=_finite_json_float,
                 )
+                _validate_json_unicode_scalars(parsed_body)
             except _InvalidJSONBody:
-                await reject(400, "Invalid JSON request body.")
-                return
-            except RecursionError:
                 await reject(400, "Invalid JSON request body.")
                 return
             except json.JSONDecodeError:
@@ -526,6 +556,9 @@ class DashboardRequestLimitsMiddleware:
                 # malformed JSON syntax; this pass only enforces unambiguous,
                 # standards-compliant JSON values before routing.
                 pass
+            except (RecursionError, ValueError):
+                await reject(400, "Invalid JSON request body.")
+                return
 
         body_sent = False
 

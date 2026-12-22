@@ -2226,6 +2226,54 @@ async def test_dashboard_private_content_type_accepts_well_formed_quoted_utf8_ch
 
 
 @pytest.mark.asyncio
+async def test_dashboard_json_body_rejects_unpaired_surrogates_and_unbounded_numbers():
+    app = create_app()
+
+    @app.post("/api/v1/test/json-scalars")
+    async def json_scalar_probe(request: Request):
+        return {"payload": await request.json()}
+
+    rejected_payloads = [
+        b'{"name":"\\ud800"}',
+        b'{"nested":["valid","\\udfff"]}',
+        b'{"id":' + b"9" * 5000 + b"}",
+        b'{"ratio":1e9999}',
+        b'{"ratio":-1e9999}',
+    ]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        rejected = [
+            await client.post(
+                "/api/v1/test/json-scalars",
+                content=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            for payload in rejected_payloads
+        ]
+        valid_surrogate_pair = await client.post(
+            "/api/v1/test/json-scalars",
+            content=b'{"name":"\\ud83d\\ude00"}',
+            headers={"Content-Type": "application/json"},
+        )
+        valid_integer_boundary = await client.post(
+            "/api/v1/test/json-scalars",
+            content=b'{"id":9223372036854775807}',
+            headers={"Content-Type": "application/json"},
+        )
+
+    for response in rejected:
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid JSON request body."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert valid_surrogate_pair.status_code == 200
+    assert valid_surrogate_pair.json() == {"payload": {"name": "😀"}}
+    assert valid_integer_boundary.status_code == 200
+    assert valid_integer_boundary.json() == {"payload": {"id": 9223372036854775807}}
+
+
+@pytest.mark.asyncio
 async def test_dashboard_json_body_rejects_duplicate_members_and_nonstandard_constants():
     app = create_app()
 
