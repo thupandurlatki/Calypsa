@@ -2373,7 +2373,7 @@ def create_app(
         guild_id: int, request: Request,
         limit: int = Query(default=50, ge=1, le=100),
         before_id: int | None = Query(default=None, ge=1, le=MAX_POSTGRES_INTEGER),
-        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
+        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^[0-9]{1,19}$"),
         action: str | None = Query(default=None, min_length=1, max_length=20),
         status: str | None = Query(default=None, min_length=1, max_length=20),
     ) -> dict[str, object]:
@@ -2450,7 +2450,7 @@ def create_app(
     async def guild_moderation_cases_export(
         guild_id: int,
         request: Request,
-        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
+        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^[0-9]{1,19}$"),
         action: str | None = Query(default=None, min_length=1, max_length=20),
         status: str | None = Query(default=None, min_length=1, max_length=20),
     ) -> Response:
@@ -2484,8 +2484,8 @@ def create_app(
         limit: int = Query(default=50, ge=1, le=100),
         before_id: int | None = Query(default=None, ge=1, le=2_147_483_647),
         event_type: str | None = Query(default=None, min_length=1, max_length=100),
-        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
-        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
+        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^[0-9]{1,19}$"),
+        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^[0-9]{1,19}$"),
         from_at: datetime | None = Query(default=None, alias="from"),
         to_at: datetime | None = Query(default=None, alias="to"),
     ) -> dict[str, object]:
@@ -2583,8 +2583,8 @@ def create_app(
         guild_id: int,
         request: Request,
         event_type: str | None = Query(default=None, min_length=1, max_length=100),
-        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
-        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^\d{1,19}$"),
+        actor_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^[0-9]{1,19}$"),
+        target_id: str | None = Query(default=None, min_length=1, max_length=19, pattern=r"^[0-9]{1,19}$"),
         from_at: datetime | None = Query(default=None, alias="from"),
         to_at: datetime | None = Query(default=None, alias="to"),
     ) -> Response:
