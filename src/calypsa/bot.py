@@ -1152,8 +1152,9 @@ class MassbanConfirmView(discord.ui.View):
         self.targets = targets
         self.reason = reason
         self.bypass_approval = bypass_approval
+        self.confirm.label = "Confirm direct massban" if bypass_approval else "Submit for staff approval"
 
-    @discord.ui.button(label="Confirm direct massban", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Submit for staff approval", style=discord.ButtonStyle.danger)
     async def confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
