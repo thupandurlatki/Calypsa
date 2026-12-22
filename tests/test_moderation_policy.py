@@ -43,6 +43,7 @@ def test_parse_massban_member_ids_accepts_ascii_snowflakes(value, expected):
         ",1",
         "1,",
         "0",
+        "01",
         "-1",
         "+1",
         "１２３",
