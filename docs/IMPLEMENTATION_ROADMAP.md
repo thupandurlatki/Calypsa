@@ -3988,4 +3988,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add callback tests proving invalid lifetimes fail before session creation and are not mislabeled as storage outages.
 - [x] Preserve session-store validation as defense in depth and keep refresh-token lifetime checks aligned.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1725 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `593bbefe-46f0-4f2c-affa-352d0cfb040b` reached `SUCCESS`; production service is live with no staged changes.
