@@ -4063,7 +4063,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression tests for enable and rule-removal audit attribution.
 - [x] Compatibility pass: prefix/slash commands retain shared `automod.manage` authorization and behavior; dynamic help/usage unchanged; AutoMod enforcement, incident history, rate tracking and bot lifecycle unchanged; no schema migration required.
 - [x] Update README and Operations Runbook.
-- [x] Final verification: GitHub Actions run #1769 passed all 7 jobs (security-quality, Python 3.11/3.12/3.13 unit tests, PostgreSQL restore integration, container builds and dashboard build); Railway deployment `f9ac7b0d-f6a9-4bfc-aa93-553954db0363` reached `SUCCESS`, with both production services online and zero issues/failures.
+- [x] Final verification: GitHub Actions run #1769 passed all 7 jobs (security-quality, Python 3.11/3.12/3.13 unit tests, PostgreSQL restore integration, container builds and dashboard build); Railway deployment `f9ac7b0d-f6a9-4bfc-aa93-553954db0363` reached `SUCCESS`, with both production services online and zero issues/failures. A follow-up regression check in run #1770 caught an inaccurate allowlist-removal validation label; Part 431 corrected it and run #1771 passed all 7 jobs.
 
 ## Phase 15 — Production Readiness (Part 426): Harden AutoMod service mutation contracts
 
@@ -4112,7 +4112,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reject invalid input before database access; add parameterized regression tests.
 - [x] Compatibility pass: prefix security commands continue to call the shared service with authenticated actors and existing `security.manage` RBAC; runtime slash security event handlers remain read/detection-only; command usage, audit event contracts, incident tracking, database schema and bot lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1771 passed all 7 jobs; Railway deployment `129c3cea-8d83-4919-ac53-82a23508dd61` reached `SUCCESS`; both production services are online with zero issues/failures.
 
 
 ## Phase 15 — Production Readiness (Part 431): Validate Security incident and lookup contracts

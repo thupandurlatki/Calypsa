@@ -261,7 +261,6 @@ class SecurityService:
         self, guild_id: int, user_id: int, actor_id: int,
     ) -> bool:
         self._validate_configuration_identity(guild_id, actor_id)
-        self._validate_configuration_identity(guild_id, actor_id)
         self._validate_positive_id(user_id, "Member ID")
         result = await self.session.execute(delete(SecurityAllowlist).where(
             SecurityAllowlist.guild_id == guild_id,
