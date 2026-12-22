@@ -978,3 +978,14 @@ Terminal audit-outbox retention is bounded to one configured batch per status (d
 
 
 The health summary also detects a retention worker that remains marked running but has not completed a successful pass for more than twice its configured interval. The snapshot reports the age of the last successful pass and the configured interval; a first pass that has not yet completed is shown as unavailable and does not create a false stale-worker warning.
+
+
+### Discord voice loopback — production verification (2026-12-22)
+
+The live `/voice-test` completed successfully in a standard Discord voice channel:
+
+- DAVE voice connection established.
+- Generated two-second Opus tone played successfully.
+- Calypsa disconnected cleanly after playback.
+
+This confirms the deployed worker's Discord voice handshake and outbound Opus playback path, not merely package installation. If a future deploy changes `discord.py`, PyNaCl, davey, FFmpeg, or voice transport code, rerun the loopback test before treating voice as verified. The worker's Railpack FFmpeg installation is configured with `RAILPACK_DEPLOY_APT_PACKAGES` including `ffmpeg`; keep this runtime package on the Calypsa Worker service.
