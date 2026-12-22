@@ -65,7 +65,7 @@ Keep the API private/internal. Never expose OAuth client secrets, bot tokens, se
 - Production public domain: `calypsa-dashboard-production.up.railway.app` (container port 8080).
 - The API is private; frontend upstream is `http://calypsa-api.railway.internal:8000`.
 - API and frontend healthchecks use `/health/ready`; the API is healthy and the frontend same-origin health proxy has passed.
-- OAuth remains gated until the API `DISCORD_CLIENT_SECRET` is set and the exact callback URL is registered in Discord.
+- The API `DISCORD_CLIENT_SECRET` is linked to the existing Worker secret and the exact callback URI is registered. OAuth is not considered production-verified until `/health/auth-ready` returns HTTP 200 and a complete Discord login establishes a dashboard session.
 
 ## 3. Health and smoke checks
 
