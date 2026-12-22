@@ -595,6 +595,21 @@ class PrefixCommands(commands.Cog):
                     await ctx.reply(f"Member ID {user_id} is not a member of this server.", mention_author=False)
                     return
             targets.append(target)
+        # Member resolution can take time; re-read RBAC immediately before
+        # selecting the direct-execution or second-staff approval path.
+        async with database.session() as session:
+            subject = Subject(
+                guild_id=guild.id, user_id=actor.id,
+                is_guild_owner=(actor.id == guild.owner_id),
+            )
+            rbac = RBACService(session)
+            can_massban = (await rbac.check(subject, "moderation.massban")).allowed
+            bypass = (await rbac.check(
+                subject, "moderation.massban.bypass_approval"
+            )).allowed
+        if not can_massban:
+            await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
+            return
         if bypass:
             results = await execute_massban_without_approval(
                 database, guild=guild, actor=actor, targets=targets, reason=reason,
