@@ -10,7 +10,7 @@ Calypsa RBAC is guild-scoped application authorization. It does not replace Disc
 - **Moderator**: common moderation and channel-maintenance permissions, including the configured timed mute-role workflow.
 - **Trusted**: limited community utility permissions.
 
-Built-in roles are created through `RBACService.ensure_builtin_roles`. Existing built-in roles are not silently overwritten when this method runs again. Administrators can customize grants in the database.
+Built-in roles are created through `RBACService.ensure_builtin_roles`. On each initialization, missing baseline grants are backfilled for existing system roles while administrator-added grants are preserved. Same-named non-system roles are left untouched. The operation is idempotent; it does not overwrite customized grants.
 
 ## Permission keys
 
