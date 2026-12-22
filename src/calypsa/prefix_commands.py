@@ -697,6 +697,9 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
                 return
+            if normalized == "approve" and not await self._allowed(session, guild, actor, "moderation.ban"):
+                await ctx.reply("Missing Calypsa permission: moderation.ban.", mention_author=False)
+                return
         if normalized == "approve":
             if not actor.guild_permissions.ban_members:
                 await ctx.reply("You need Discord Ban Members permission to execute an approved batch.", mention_author=False)
