@@ -300,3 +300,5 @@ The inclusive unsigned 64-bit boundary is tested: `18446744073709551615` is acce
 The authorization-code callback accepts `expires_in` only as a non-boolean integer in the session store's supported range (1–31,536,000 seconds). Out-of-range, negative, zero, boolean and fractional lifetimes are rejected as invalid provider data before a session is written.
 
 OAuth refresh responses must provide `expires_in` as a non-boolean integer from 1 through 31,536,000 seconds. Invalid values are rejected before refreshed credentials are persisted; the API reports a temporary authentication-refresh failure and retains the existing stored credentials.
+
+The session store rechecks the absolute session deadline after obtaining the row lock and after the remote Discord refresh completes. This prevents a queued or slow refresh request from persisting rotated credentials or returning a session after its 30-day absolute expiry.

@@ -881,3 +881,5 @@ When diagnosing permission parsing, the exact unsigned 64-bit maximum `184467440
 If Discord OAuth redirects with `auth_error=oauth_failed` after token exchange, inspect the returned `expires_in` field. It must be an integer (not a boolean or float) from 1 to 31,536,000 seconds. Invalid lifetimes are rejected before session persistence; do not classify them as a database outage.
 
 If a dashboard API request returns `Discord authentication could not be refreshed`, inspect the OAuth refresh response's `expires_in`. Calypsa accepts only a non-boolean integer from 1 through 31,536,000 seconds and rejects invalid values before updating the stored access/refresh-token pair. Treat this as invalid upstream token metadata, not a database outage.
+
+If a dashboard session refresh is delayed near the 30-day absolute session deadline, Calypsa rechecks expiry after the database row lock and after the provider request. A request that crosses the deadline is rejected; it must not revive the session or persist the rotated credentials. Users must authenticate again after absolute expiry.

@@ -1233,3 +1233,5 @@ Regression coverage also confirms the unsigned 64-bit maximum (`1844674407370955
 The Discord OAuth callback validates `expires_in` as a non-boolean integer from 1 through 31,536,000 seconds before attempting session creation. Invalid provider lifetimes are reported as OAuth failures, not session-storage outages.
 
 OAuth refresh responses are validated before session persistence: `expires_in` must be a non-boolean integer from 1 through 31,536,000 seconds. Invalid lifetimes are rejected as an upstream authentication failure without replacing the stored session credentials.
+
+Dashboard OAuth refresh now revalidates the absolute 30-day session deadline after acquiring the session-row lock and again after the Discord refresh request. A request delayed across expiry cannot refresh or revive an expired session.
