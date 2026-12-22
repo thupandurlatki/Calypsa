@@ -4820,7 +4820,9 @@ async def test_bounded_discord_json_reader_caps_decompressed_bytes_and_accepts_e
     suffix = b'"}'
     exact_body = prefix + b"a" * (MAX_DISCORD_OAUTH_RESPONSE_BYTES - len(prefix) - len(suffix)) + suffix
     assert len(exact_body) == MAX_DISCORD_OAUTH_RESPONSE_BYTES
-    exact_payload = await _read_bounded_discord_json(httpx.Response(200, content=exact_body))
+    exact_payload = await _read_bounded_discord_json(httpx.Response(
+        200, content=exact_body, request=httpx.Request("GET", "https://discord.com/api"),
+    ))
     assert len(exact_payload["payload"]) == MAX_DISCORD_OAUTH_RESPONSE_BYTES - len(prefix) - len(suffix)
 
     expanded_body = prefix + b"a" * MAX_DISCORD_OAUTH_RESPONSE_BYTES + suffix
@@ -4828,6 +4830,7 @@ async def test_bounded_discord_json_reader_caps_decompressed_bytes_and_accepts_e
         200,
         headers={"Content-Encoding": "gzip"},
         content=gzip.compress(expanded_body),
+        request=httpx.Request("GET", "https://discord.com/api"),
     )
     with pytest.raises(ValueError, match="size limit"):
         await _read_bounded_discord_json(compressed_response)
