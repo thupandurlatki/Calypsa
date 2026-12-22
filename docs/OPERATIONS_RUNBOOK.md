@@ -865,3 +865,5 @@ For Discord OAuth/API response failures, distinguish malformed `Content-Length` 
 If a Discord guild is missing from the dashboard server list, inspect the upstream guild ID format. Calypsa intentionally ignores IDs that are not positive ASCII decimal snowflakes representable by PostgreSQL BIGINT; do not loosen this validation to accept Unicode digits, signs or out-of-range values.
 
 If a Discord guild is unexpectedly omitted from dashboard discovery, verify that its `permissions` field is a decimal string of at most 20 ASCII digits. Calypsa intentionally ignores negative, signed, Unicode-digit, non-string and overlong bitfields; never relax this boundary because a negative bitfield would set every tested permission bit.
+
+If OAuth redirects with `auth_error=oauth_failed` immediately after Discord returns a profile, inspect the provider user ID. Calypsa requires a positive ASCII decimal ID representable by PostgreSQL signed BIGINT and rejects invalid identities before attempting to create a session. This is distinct from a database/session-store outage.
