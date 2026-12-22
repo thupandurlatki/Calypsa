@@ -627,6 +627,7 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
                 return
             requests = await MassbanApprovalService(session).list_pending(guild_id=guild.id, limit=5)
+            await session.commit()
         if not requests:
             await ctx.reply("There are no massban requests awaiting approval.", mention_author=False)
             return
@@ -669,8 +670,7 @@ class PrefixCommands(commands.Cog):
                 guild_id=guild.id, request_id=request_id, reviewer_id=actor.id,
                 approve=(normalized == "approve"), note=note,
             )
-            if reviewed:
-                await session.commit()
+            await session.commit()
         if not reviewed:
             await ctx.reply(
                 "Request not found, expired, already reviewed, or you are its requester.",
