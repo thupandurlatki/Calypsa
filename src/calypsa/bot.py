@@ -1213,7 +1213,7 @@ class MassbanConfirmView(discord.ui.View):
         )
 
 
-@app_commands.command(name="massban", description="Submit up to five members for independent staff approval.")
+@app_commands.command(name="massban", description="Massban up to five members; approval may be bypassed by RBAC grant.")
 @app_commands.guild_only()
 @app_commands.describe(
     member_ids="1–5 unique positive ASCII decimal Discord snowflake IDs, separated by commas",
