@@ -1458,13 +1458,14 @@ async def test_giveaway_channel_fetch_failure_does_not_starve_later_due_records(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure_stage", ["allowlist", "incident"])
+@pytest.mark.parametrize("failure_stage", ["allowlist", "delete", "incident", "alert"])
 async def test_honeypot_failures_after_channel_match_still_block_command_dispatch(
     monkeypatch, failure_stage,
 ):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
     from calypsa.bot import CalypsaBot
+    from calypsa.security_monitor import SecurityEventTracker
 
     class Session:
         async def __aenter__(self):
@@ -1476,6 +1477,8 @@ async def test_honeypot_failures_after_channel_match_still_block_command_dispatc
     class Database:
         def session(self):
             return Session()
+
+    incident = SimpleNamespace(id=1)
 
     class Service:
         def __init__(self, session):
@@ -1492,15 +1495,25 @@ async def test_honeypot_failures_after_channel_match_still_block_command_dispatc
         async def record_incident(self, *args, **kwargs):
             if failure_stage == "incident":
                 raise RuntimeError("incident store unavailable")
-            raise AssertionError("not reached")
+            return incident, None
+
+    async def send_alert(*args):
+        if failure_stage == "alert":
+            raise RuntimeError("alert delivery failed")
 
     monkeypatch.setattr("calypsa.bot.SecurityService", Service)
+    monkeypatch.setattr("calypsa.bot.SECURITY_TRACKER", SecurityEventTracker())
+    alert = AsyncMock(side_effect=send_alert)
+    monkeypatch.setattr("calypsa.bot.send_security_alert", alert)
+    delete_message = AsyncMock(
+        side_effect=RuntimeError("delete failed") if failure_stage == "delete" else None
+    )
     message = SimpleNamespace(
         id=99103,
         guild=SimpleNamespace(id=99101, owner_id=99104),
         author=SimpleNamespace(id=99105, bot=False),
         channel=SimpleNamespace(id=99102),
-        delete=AsyncMock(),
+        delete=delete_message,
     )
     bot = SimpleNamespace(database=Database())
 
@@ -1508,9 +1521,64 @@ async def test_honeypot_failures_after_channel_match_still_block_command_dispatc
 
     assert handled is True
     if failure_stage == "allowlist":
-        message.delete.assert_not_awaited()
+        delete_message.assert_not_awaited()
     else:
-        message.delete.assert_awaited_once()
+        delete_message.assert_awaited_once()
+    if failure_stage == "alert":
+        alert.assert_awaited_once_with(message.guild, None, incident)
+    else:
+        alert.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bypass", ["owner", "allowlisted"])
+async def test_honeypot_owner_and_allowlist_bypasses_remain_unchanged(monkeypatch, bypass):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.bot import CalypsaBot
+    from calypsa.security_monitor import SecurityEventTracker
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    allowlist = AsyncMock(return_value=bypass == "allowlisted")
+
+    class Service:
+        def __init__(self, session):
+            pass
+
+        async def get_settings(self, guild_id):
+            return SimpleNamespace(honeypot_channel_id=99112)
+
+        async def is_allowlisted(self, guild_id, user_id):
+            return await allowlist(guild_id, user_id)
+
+    monkeypatch.setattr("calypsa.bot.SecurityService", Service)
+    monkeypatch.setattr("calypsa.bot.SECURITY_TRACKER", SecurityEventTracker())
+    message = SimpleNamespace(
+        id=99113,
+        guild=SimpleNamespace(id=99111, owner_id=99114 if bypass == "owner" else 1),
+        author=SimpleNamespace(id=99114, bot=False),
+        channel=SimpleNamespace(id=99112),
+        delete=AsyncMock(),
+    )
+    bot = SimpleNamespace(database=Database())
+
+    assert await CalypsaBot._security_honeypot_message(bot, message) is False
+    message.delete.assert_not_awaited()
+    if bypass == "owner":
+        allowlist.assert_not_awaited()
+    else:
+        allowlist.assert_awaited_once_with(99111, 99114)
+
 
 
 @pytest.mark.asyncio
