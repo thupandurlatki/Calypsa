@@ -140,9 +140,14 @@ class QuarantineService:
         if record is None:
             raise QuarantineError("This member has no active Calypsa quarantine.")
         role = guild.get_role(record.role_id)
-        if role is not None and role in target.roles:
-            if guild.me is None or role >= guild.me.top_role:
-                raise QuarantineError("Calypsa cannot manage the quarantine role due to role hierarchy.")
+        if role is not None:
+            if actor.id != guild.owner_id and role >= actor.top_role:
+                raise QuarantineError(
+                    "You cannot manage the quarantine role because it is at or above your highest role."
+                )
+            if role in target.roles:
+                if guild.me is None or role >= guild.me.top_role:
+                    raise QuarantineError("Calypsa cannot manage the quarantine role due to role hierarchy.")
             try:
                 await target.remove_roles(role, reason=f"Quarantine released by {actor} ({actor.id})")
             except (discord.Forbidden, discord.HTTPException) as exc:
