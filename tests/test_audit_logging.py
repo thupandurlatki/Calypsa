@@ -2820,7 +2820,7 @@ async def test_security_incident_retention_preserves_rows_inside_retention_perio
 
 
 @pytest.mark.asyncio
-async def test_successful_retention_pass_clears_previous_error(monkeypatch):
+async def test_successful_retention_pass_clears_previous_error():
     from unittest.mock import AsyncMock
     from calypsa.audit_logging import AuditOutboxRetentionWorker
 
