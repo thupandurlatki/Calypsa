@@ -42,7 +42,7 @@ the default mute path; the separate configurable role-based mute workflow is
 also implemented (Part 219), with restart-safe expiry (Part 220), manual safety
 recovery (Part 222), and serialized assignment changes (Part 223). Massban
 currently requires confirmation by its requesting moderator; multi-staff
-approval and broader channel-management integration testing remain planned
+approval and live Discord guild/channel integration testing remain planned
 follow-ups. The Dashboard API and frontend are deployed; the OAuth callback URI
 has been registered in Discord Developer Portal, while runtime auth readiness
 and a complete end-to-end login still require verification.
@@ -4343,3 +4343,15 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Record the owner-confirmed Discord OAuth callback registration while keeping runtime readiness and end-to-end login verification open.
 - [x] Compatibility pass: no runtime code, command registration, prefix/slash parity, help, RBAC, audit, database schema, or worker lifecycle changed; verified the existing `/mute-role` group and `mute-role` prefix group remain registered, and all four production services remain healthy.
 - [x] Validation: documentation-only diff; current baseline CI run #1859 passed all jobs. No new application build or migration is required for this documentation reconciliation.
+
+
+## Phase 16 — Release verification (Part 447): channel-management service integration coverage
+
+- [x] Exercise channel lock and unlock against a real SQLite-backed SQLAlchemy session while retaining Discord permission-overwrite objects at the service boundary.
+- [x] Verify the exact original overwrite is restored, saved lock state is deleted only after a successful unlock, and both transitions create correlated audit events.
+- [x] Verify Discord lock failure removes the provisional saved state without emitting a success audit event.
+- [x] Verify Discord unlock failure preserves the saved state and prior lock audit so an operator can retry safely.
+- [x] Verify channel lock requires both Discord channel permission and Calypsa RBAC authorization before mutating Discord or persistence.
+- [x] Verify unlock-all retains saved lock state when the channel is absent from the guild cache.
+- [x] Compatibility pass: no runtime behavior, prefix/slash command registrations, dynamic help, RBAC catalog, audit schema, migration, or worker lifecycle changed; existing command surfaces continue to call the same ChannelManagementService.
+- [ ] Final validation: run the full CI matrix and PostgreSQL/dashboard/container/security jobs before merge. Live Discord guild/channel integration testing remains separate and is not claimed by these service-level tests.

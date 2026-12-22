@@ -71,7 +71,7 @@ and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members
 and requires an ephemeral, moderator-bound confirmation. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
-moderation cases, audit events and restart-safe temporary-role expiry. Multi-staff massban approval and broader channel-management integration
+moderation cases, audit events and restart-safe temporary-role expiry. Multi-staff massban approval and live Discord guild/channel integration
 testing remain planned follow-ups.
 
 Audit records intentionally exclude message body text. Events are retained in PostgreSQL; an optional text channel mirrors new events. Configure it with `/audit channel`, inspect it with `/audit recent`, and disable only Discord notifications with `/audit disable`. Existing deployments must apply `alembic upgrade head` before using audit logging. The bot needs the relevant gateway intents and permission to send messages in the configured log channel.
