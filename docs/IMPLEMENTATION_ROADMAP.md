@@ -3933,4 +3933,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add callback regression tests proving invalid provider IDs fail as OAuth errors and create no session.
 - [x] Share the BIGINT bound with dashboard guild-list validation; preserve valid user/session and guild authorization behavior.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1683 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `6ec62ad9-05ee-470e-a3ea-8186daed4918` reached `SUCCESS`; production service is live with no staged changes.
