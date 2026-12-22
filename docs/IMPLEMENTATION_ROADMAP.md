@@ -3662,4 +3662,16 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the JSON content-type, charset, size and request-framing protections.
 - [x] Add regression coverage for valid UTF-8 JSON, UTF-16 JSON and malformed UTF-8 payloads.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1616 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build with clean npm audit, security/quality and container builds); Railway deployment d4556701-1167-400b-8f09-36d6e16a6b27 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 386): Reject ambiguous JSON object members
+
+- [x] Inspect every non-empty UTF-8 JSON body before route parsing.
+- [x] Reject duplicate member names at every object depth, including escaped names that decode to the same key.
+- [x] Reject non-standard numeric constants NaN, Infinity and -Infinity.
+- [x] Preserve normal FastAPI validation behavior for other malformed JSON syntax.
+- [x] Preserve valid repeated key names in distinct object scopes.
+- [x] Add regression coverage for top-level, nested, escaped-name duplicates and non-standard constants.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

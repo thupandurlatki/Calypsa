@@ -2226,6 +2226,53 @@ async def test_dashboard_private_content_type_accepts_well_formed_quoted_utf8_ch
 
 
 @pytest.mark.asyncio
+async def test_dashboard_json_body_rejects_duplicate_members_and_nonstandard_constants():
+    app = create_app()
+
+    @app.post("/api/v1/test/strict-json")
+    async def strict_json_probe(request: Request):
+        return {"payload": await request.json()}
+
+    ambiguous_payloads = [
+        b'{"role":"moderator","role":"admin"}',
+        b'{"outer":{"enabled":true,"enabled":false}}',
+        b'{"name":"first","na\\u006de":"second"}',
+        b'{"ratio":NaN}',
+        b'{"ratio":Infinity}',
+        b'{"ratio":-Infinity}',
+    ]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        responses = [
+            await client.post(
+                "/api/v1/test/strict-json",
+                content=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            for payload in ambiguous_payloads
+        ]
+        valid_repeated_names_in_separate_objects = await client.post(
+            "/api/v1/test/strict-json",
+            content=b'{"left":{"id":1},"right":{"id":2}}',
+            headers={"Content-Type": "application/json"},
+        )
+
+    for response in responses:
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid JSON request body."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
+    assert valid_repeated_names_in_separate_objects.status_code == 200
+    assert valid_repeated_names_in_separate_objects.json() == {
+        "payload": {"left": {"id": 1}, "right": {"id": 2}},
+    }
+
+
+@pytest.mark.asyncio
 async def test_dashboard_json_request_bodies_must_be_valid_utf8():
     app = create_app()
 

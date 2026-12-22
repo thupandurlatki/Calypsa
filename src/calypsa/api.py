@@ -57,6 +57,24 @@ SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_POSTGRES_INTEGER = 2_147_483_647
 MAX_DASHBOARD_REQUEST_BODY_BYTES = 64 * 1024
 MAX_DASHBOARD_QUERY_STRING_BYTES = 4 * 1024
+
+class _InvalidJSONBody(ValueError):
+    """Raised for duplicate object members or non-standard JSON constants."""
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _InvalidJSONBody("Duplicate JSON object member.")
+        result[key] = value
+    return result
+
+
+def _reject_nonstandard_json_constant(value: str) -> None:
+    raise _InvalidJSONBody("Non-standard JSON numeric constant.")
+
+
 MAX_DASHBOARD_PATH_BYTES = 2 * 1024
 MAX_DASHBOARD_HEADER_BYTES = 16 * 1024
 MAX_DASHBOARD_HEADER_COUNT = 64
@@ -487,10 +505,27 @@ class DashboardRequestLimitsMiddleware:
 
         if body:
             try:
-                body.decode("utf-8", errors="strict")
+                body_text = body.decode("utf-8", errors="strict")
             except UnicodeDecodeError:
                 await reject(400, "Request body must be UTF-8 JSON.")
                 return
+            try:
+                json.loads(
+                    body_text,
+                    object_pairs_hook=_unique_json_object,
+                    parse_constant=_reject_nonstandard_json_constant,
+                )
+            except _InvalidJSONBody:
+                await reject(400, "Invalid JSON request body.")
+                return
+            except RecursionError:
+                await reject(400, "Invalid JSON request body.")
+                return
+            except json.JSONDecodeError:
+                # Preserve FastAPI/Pydantic's normal validation response for
+                # malformed JSON syntax; this pass only enforces unambiguous,
+                # standards-compliant JSON values before routing.
+                pass
 
         body_sent = False
 

@@ -170,3 +170,5 @@ Private dashboard routes reject non-empty bodies on GET, HEAD and OPTIONS with H
 The dashboard test toolchain tracks jsdom 31.3+ and its supported Node.js runtime range; dependency audit checks are part of the dashboard CI gate.
 
 All non-empty JSON request bodies on private dashboard routes must be valid UTF-8 bytes. The API rejects malformed UTF-8 and alternate encodings such as UTF-16 with HTTP 400 before route parsing, while preserving valid UTF-8 JSON payloads.
+
+Before route handling, non-empty UTF-8 JSON bodies are checked recursively for duplicate object member names and non-standard numeric constants (`NaN`, `Infinity`, `-Infinity`). Duplicate members return HTTP 400 rather than relying on parser-specific first/last-wins behavior. Reusing a key in separate objects is valid.

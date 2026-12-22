@@ -751,3 +751,5 @@ A HTTP 400 response stating that a request body is not allowed for the method in
 The dashboard test environment requires Node.js 22.22.2+, 24.15+, or 26+ and uses jsdom 31.3+ so its parse5 dependency includes the upstream fix for GHSA-wp8c-jm64-5g84. Do not downgrade jsdom to the 27.x line or override parse5 to an incompatible ESM major in the CommonJS jsdom dependency chain.
 
 HTTP 400 with `Request body must be UTF-8 JSON` indicates a non-empty private API body contains malformed UTF-8 or an alternate encoding. Dashboard clients must send UTF-8 JSON; changing Content-Type charset alone does not enable UTF-16 or legacy encodings.
+
+Dashboard JSON requests containing duplicate object member names (including percent/Unicode-escape-equivalent keys) or non-standard numeric constants are rejected with HTTP 400 before route logic. Fix the client payload rather than relying on downstream JSON parser behavior. The recursive check is bounded by the existing 64 KiB body cap.
