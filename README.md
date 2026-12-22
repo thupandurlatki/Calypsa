@@ -1227,3 +1227,5 @@ Dashboard security settings accept channel IDs only as positive ASCII decimal sn
 Dashboard moderation and audit query filters (`target_id` and `actor_id`) accept only ASCII decimal snowflakes. Unicode digit lookalikes are rejected with HTTP 422 rather than being coerced into numeric database identifiers.
 
 The dashboard rate limiter computes elapsed age directly instead of comparing timestamps to a subtracted cutoff. This preserves active windows even when an injected finite monotonic clock has a very large numeric origin and subtraction of the window would lose precision.
+
+Regression coverage also confirms the unsigned 64-bit maximum (`18446744073709551615`) remains accepted, while values above it are rejected.
