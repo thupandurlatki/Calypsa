@@ -218,6 +218,11 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController();
     async function loadDashboard() {
+      let requestTimedOut = false;
+      const timeout = window.setTimeout(() => {
+        requestTimedOut = true;
+        controller.abort();
+      }, 15000);
       try {
         const response = await fetch("/api/v1/me", {
           credentials: "same-origin",
