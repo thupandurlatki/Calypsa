@@ -1005,3 +1005,8 @@ Health degrades when a due queued job has waited at least 120 seconds, when a ru
 ### Dashboard guild discovery — current permission format
 
 For a missing server, first check the API's aggregate `Discord dashboard guild list processed` diagnostic. A positive `total` with `invalid_permissions` equal to `total` points to an upstream permission-format mismatch; `manageable` reports how many guilds passed the permission filter. The log intentionally excludes guild names, guild IDs, user IDs and tokens. Current code accepts integer or string legacy `permissions`, prefers string `permissions_new`, and recognizes owners before permission parsing. Only non-owners with Administrator or Manage Server are listed. Do not ask the user to reauthorize repeatedly unless diagnostics indicate a scope/session problem.
+
+
+### Massban member-ID validation
+
+Prefix and slash massban share one parser. Supply one to five unique positive ASCII decimal Discord snowflake IDs, separated by commas. IDs must fit PostgreSQL's signed BIGINT range. Unicode digit lookalikes, signs, zero, empty list entries, duplicates and out-of-range values are rejected before any member fetch or moderation action. The existing explicit confirmation, Calypsa `moderation.massban` RBAC check, Discord permissions, role hierarchy, target exemptions, case creation and per-target audit behavior remain in force.
