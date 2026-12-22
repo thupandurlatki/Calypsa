@@ -869,3 +869,5 @@ If a Discord guild is unexpectedly omitted from dashboard discovery, verify that
 If OAuth redirects with `auth_error=oauth_failed` immediately after Discord returns a profile, inspect the provider user ID. Calypsa requires a positive ASCII decimal ID representable by PostgreSQL signed BIGINT and rejects invalid identities before attempting to create a session. This is distinct from a database/session-store outage.
 
 Calypsa treats Discord permission values as unsigned 64-bit bitfields. A 20-digit decimal string can still be invalid when it exceeds `18446744073709551615`; check the exact upstream value rather than truncating it or testing only its low permission bits.
+
+If a security-settings update returns HTTP 422 for a channel ID, send a positive ASCII decimal snowflake within PostgreSQL signed BIGINT range. Full-width/Arabic-Indic digits, signs, zero and out-of-range IDs are intentionally rejected.
