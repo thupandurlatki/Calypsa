@@ -17,7 +17,7 @@ from calypsa.channel_management import ChannelManagementError, ChannelManagement
 from calypsa.database import Database
 from calypsa.command_sync import CommandSyncService, command_tree_fingerprint
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
-from calypsa.massban_approvals import MassbanApprovalService, execute_approved_massban
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
@@ -1176,6 +1176,12 @@ class MassbanConfirmView(discord.ui.View):
                     reason=self.reason,
                 )
                 await session.commit()
+        except MassbanApprovalError as exc:
+            self.stop()
+            await interaction.followup.send(
+                f"Massban request rejected: {exc}", ephemeral=True
+            )
+            return
         except Exception:
             log.exception("Could not persist massban approval request.")
             self.stop()
@@ -1365,21 +1371,25 @@ async def massban_review_command(
         if interaction.guild.me is None or not interaction.guild.me.guild_permissions.ban_members:
             await interaction.followup.send("Calypsa is missing Discord Ban Members permission.", ephemeral=True)
             return
-    async with client.database.session() as session:
-        subject = Subject(
-            guild_id=interaction.guild.id, user_id=interaction.user.id,
-            is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
-        )
-        if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
-            await interaction.followup.send(
-                "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
+    try:
+        async with client.database.session() as session:
+            subject = Subject(
+                guild_id=interaction.guild.id, user_id=interaction.user.id,
+                is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
             )
-            return
-        reviewed = await MassbanApprovalService(session).review_request(
-            guild_id=interaction.guild.id, request_id=request_id,
-            reviewer_id=interaction.user.id, approve=approve, note=note,
-        )
-        await session.commit()
+            if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
+                )
+                return
+            reviewed = await MassbanApprovalService(session).review_request(
+                guild_id=interaction.guild.id, request_id=request_id,
+                reviewer_id=interaction.user.id, approve=approve, note=note,
+            )
+            await session.commit()
+    except MassbanApprovalError as exc:
+        await interaction.followup.send(f"Massban review rejected: {exc}", ephemeral=True)
+        return
     if not reviewed:
         await interaction.followup.send(
             "Request not found, expired, already reviewed, or you are its requester.",
