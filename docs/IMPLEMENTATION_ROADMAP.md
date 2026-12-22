@@ -4169,6 +4169,9 @@ Part 433 follow-up: CI #1773 exposed that the tracker integer validator still us
 - [x] Delete incidents in bounded batches ordered by creation time and ID, using row locks with skip-locked semantics.
 - [x] Track last/total incident deletion counts without changing the worker's existing return contract or lifecycle.
 - [x] Add SQLite regression tests for bounded multi-pass cleanup and preservation of incidents inside the retention period.
-- [x] Compatibility pass: bot setup_hook/on_ready/close continue using the same worker/task; permission-gated incident history naturally returns retained rows; no command/RBAC, audit transaction, schema, migration, alert-delivery or scheduler changes.
+- [x] Compatibility pass: bot setup_hook/on_ready/close continue using the same worker/task; permission-gated incident history naturally returns retained rows; health snapshots/status summaries expose the new deletion counter; no command/RBAC, audit transaction, schema, migration, alert-delivery or scheduler changes.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.
+
+
+Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup docstring and existing health snapshot/status summary were aligned to expose the new cumulative security-incident deletion metric. The worker's original return tuple and lifecycle remain unchanged.

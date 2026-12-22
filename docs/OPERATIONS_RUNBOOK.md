@@ -946,3 +946,6 @@ Every non-allowlisted honeypot message is still processed for deletion (or recor
 ### Security incident retention
 
 The existing hourly audit-retention worker deletes security incidents older than 365 days, processing at most one configured batch per pass. Cleanup is transactional and ordered by incident timestamp/ID; recent records remain available through the permission-gated `security incidents` command. The retention worker already starts and stops with the bot's existing audit-retention lifecycle, so no additional service or scheduler is required.
+
+
+The `status` health summary also reports the cumulative number of security incident rows removed by retention, alongside delivered/failed outbox rows and audit history events. This uses the existing retention-worker telemetry; it does not add another background task.

@@ -331,6 +331,9 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_retention_deleted_delivered = max(0, int(getattr(retention_worker, "total_deleted_delivered", 0)))
     audit_retention_deleted_failed = max(0, int(getattr(retention_worker, "total_deleted_failed", 0)))
     audit_retention_deleted_history = max(0, int(getattr(retention_worker, "total_deleted_history", 0)))
+    audit_retention_deleted_security_incidents = max(
+        0, int(getattr(retention_worker, "total_deleted_security_incidents", 0))
+    )
     audit_worker_task = getattr(bot, "_audit_notification_task", None)
     audit_worker_state = ("running" if audit_worker_task is not None and not audit_worker_task.done()
                           else "stopped" if audit_worker_task is not None else "starting")
@@ -409,6 +412,7 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_retention_deleted_delivered": audit_retention_deleted_delivered,
         "audit_retention_deleted_failed": audit_retention_deleted_failed,
         "audit_retention_deleted_history": audit_retention_deleted_history,
+        "audit_retention_deleted_security_incidents": audit_retention_deleted_security_incidents,
         "audit_outbox_pending": audit_outbox_pending,
         "audit_outbox_processing": audit_outbox_processing,
         "audit_outbox_failed": audit_outbox_failed,
@@ -611,7 +615,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_retention_worker', 'n/a')} · pruned "
         f"{snapshot.get('audit_retention_deleted_delivered', 'n/a')} delivered / "
         f"{snapshot.get('audit_retention_deleted_failed', 'n/a')} failed / "
-        f"{snapshot.get('audit_retention_deleted_history', 'n/a')} history events · last run "
+        f"{snapshot.get('audit_retention_deleted_history', 'n/a')} history events / "
+        f"{snapshot.get('audit_retention_deleted_security_incidents', 'n/a')} security incidents · last run "
         f"{snapshot.get('audit_retention_last_run', 'n/a')} · oldest "
         f"{snapshot.get('audit_outbox_oldest_age_seconds', 'n/a')}s)"
     )

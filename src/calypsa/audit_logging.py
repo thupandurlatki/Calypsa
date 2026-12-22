@@ -604,7 +604,7 @@ class AuditOutboxRetentionWorker:
                 return max(0, int(result.rowcount or 0))
 
     async def cleanup_once(self) -> tuple[int, int]:
-        """Delete expired terminal outbox rows and safely expired audit history."""
+        """Delete expired terminal outbox rows, audit history and security incidents."""
         now = datetime.now(timezone.utc)
         delivered = await self._prune_status(
             "delivered", now - timedelta(days=self.delivered_retention_days),

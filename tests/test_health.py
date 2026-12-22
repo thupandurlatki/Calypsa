@@ -730,6 +730,7 @@ def test_health_summary_reports_durable_audit_outbox_backlog_and_failures():
 async def test_health_snapshot_reports_pruned_audit_history_count():
     worker = SimpleNamespace(
         total_deleted_delivered=2, total_deleted_failed=3, total_deleted_history=17,
+        total_deleted_security_incidents=9,
         last_run_at="2026-12-20T12:00:00+00:00", last_error_at=None,
     )
     bot = SimpleNamespace(
@@ -739,8 +740,9 @@ async def test_health_snapshot_reports_pruned_audit_history_count():
     )
     snapshot = await collect_health_snapshot(bot)
     assert snapshot["audit_retention_deleted_history"] == 17
+    assert snapshot["audit_retention_deleted_security_incidents"] == 9
     _, details = health_summary(snapshot)
-    assert "17 history events" in details
+    assert "17 history events / 9 security incidents" in details
 
 
 def test_container_memory_usage_reads_cgroup_v2(tmp_path):
