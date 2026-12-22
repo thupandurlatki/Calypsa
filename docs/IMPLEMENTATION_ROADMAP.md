@@ -4263,4 +4263,4 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Verify malformed timestamps safely produce n/a without crashing health collection.
 - [x] Verify the actual worker-configured interval is surfaced rather than relying on the default.
 - [x] Compatibility pass: database-less test/local snapshots remain safe; worker state, retention lifecycle, retry behavior, alert transitions, command surfaces, RBAC and schema remain unchanged.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1795 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `a5994fe2-11ae-42d7-9ae9-9e107b36f542` reached `SUCCESS`; both production services remained healthy with zero issues/failures.
