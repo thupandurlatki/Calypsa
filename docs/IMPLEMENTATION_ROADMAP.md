@@ -4124,4 +4124,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: existing bot event handlers and prefix commands continue using the shared SecurityService; actor attribution, audit transactions, incident alert delivery, RBAC, command usage, schema and lifecycle hooks remain unchanged.
 - [x] Add regression tests for invalid read/write inputs and no-database-access guarantees.
 - [x] Update README and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1771 passed all 7 jobs; Railway deployment `129c3cea-8d83-4919-ac53-82a23508dd61` reached `SUCCESS`; both production services were online with zero issues/failures.
+
+
+## Phase 15 — Production Readiness (Part 432): Validate Security event tracker inputs
+
+- [x] Validate tracker keys as non-empty hashable tuples before dictionary access.
+- [x] Require positive non-boolean integer event thresholds/windows and non-negative integer cooldowns.
+- [x] Reject boolean, non-numeric and non-finite injected clock values before tracker state changes.
+- [x] Add regression coverage for invalid keys, thresholds, windows, cooldowns and clocks, including no-mutation guarantees and valid zero-cooldown behavior.
+- [x] Compatibility pass: confirmed the existing raid detector supplies tuple keys and persisted integer thresholds/windows; alert cooldown callers retain their existing defaults; LRU eviction, paired cooldown cleanup, sliding-window semantics, bot event hooks, alert delivery, RBAC, audit history, command surfaces, schema and lifecycle remain unchanged.
+- [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.

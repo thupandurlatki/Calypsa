@@ -522,3 +522,67 @@ async def test_security_recent_incidents_reject_invalid_limits_before_database(l
     with pytest.raises(SecurityError, match="Incident limit"):
         await SecurityService(session).recent_incidents(10, limit)
     session.scalars.assert_not_awaited()
+
+
+@pytest.mark.parametrize("threshold", [0, -1, True, 1.5, "2"])
+def test_security_event_tracker_rejects_invalid_threshold_without_mutation(threshold):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="threshold"):
+        tracker.hit(("raid", 1), threshold=threshold, window=10, now=0)
+    assert not tracker._events
+
+
+@pytest.mark.parametrize("window", [0, -1, True, 1.5, "10"])
+def test_security_event_tracker_rejects_invalid_window_without_mutation(window):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="window"):
+        tracker.hit(("raid", 1), threshold=2, window=window, now=0)
+    assert not tracker._events
+
+
+@pytest.mark.parametrize("now", [True, float("nan"), float("inf"), float("-inf"), "1"])
+def test_security_event_tracker_rejects_invalid_hit_clock_without_mutation(now):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="time"):
+        tracker.hit(("raid", 1), threshold=2, window=10, now=now)
+    assert not tracker._events
+
+
+@pytest.mark.parametrize("key", [[], (), ["raid", 1], ("raid", [])])
+def test_security_event_tracker_rejects_invalid_hit_keys_without_mutation(key):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="key"):
+        tracker.hit(key, threshold=2, window=10, now=0)
+    assert not tracker._events
+
+
+@pytest.mark.parametrize("cooldown", [-1, True, 1.5, "60"])
+def test_security_event_tracker_rejects_invalid_cooldown_without_mutation(cooldown):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="cooldown"):
+        tracker.alert_ready(("raid", 1), cooldown=cooldown, now=0)
+    assert not tracker._alert_expiry
+
+
+@pytest.mark.parametrize("now", [True, float("nan"), float("inf"), float("-inf"), "1"])
+def test_security_event_tracker_rejects_invalid_alert_clock_without_mutation(now):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="time"):
+        tracker.alert_ready(("raid", 1), cooldown=60, now=now)
+    assert not tracker._alert_expiry
+
+
+@pytest.mark.parametrize("key", [[], (), ["raid", 1], ("raid", [])])
+def test_security_event_tracker_rejects_invalid_alert_keys_without_mutation(key):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="key"):
+        tracker.alert_ready(key, cooldown=60, now=0)
+    assert not tracker._alert_expiry
+
+
+def test_security_event_tracker_accepts_valid_integer_clock_and_zero_cooldown():
+    tracker = SecurityEventTracker()
+    assert not tracker.hit(("raid", 1), threshold=2, window=10, now=0)
+    assert tracker.hit(("raid", 1), threshold=2, window=10, now=1)
+    assert tracker.alert_ready(("raid", 1), cooldown=0, now=1)
+    assert tracker.alert_ready(("raid", 1), cooldown=0, now=1)

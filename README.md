@@ -1260,3 +1260,6 @@ Security configuration service methods reject malformed actor/guild/member/chann
 
 
 Security incident and lookup service methods validate guild/member/actor/target/channel identifiers before database access. Incident event types must be 1–40 character strings, metadata must be a dictionary, and incident-history limits must be integers from 1 to 25 (booleans and fractional values are rejected).
+
+
+The anti-raid/anti-nuke event tracker validates its internal API before mutating state: keys must be non-empty hashable tuples, thresholds and windows must be positive non-boolean integers, cooldowns must be non-negative non-boolean integers, and injected clock values must be finite numbers. Invalid tracker calls fail closed without creating or changing event/cooldown entries.

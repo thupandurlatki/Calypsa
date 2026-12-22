@@ -1,6 +1,7 @@
 """Anti-raid, anti-nuke and honeypot detection primitives."""
 from __future__ import annotations
 
+import math
 import time
 from collections import OrderedDict, deque
 from datetime import UTC, datetime
@@ -27,11 +28,42 @@ class SecurityEventTracker:
         self._alert_expiry: OrderedDict[tuple[object, ...], float] = OrderedDict()
         self._checks = 0
 
+    @staticmethod
+    def _validate_key(key: tuple[object, ...]) -> None:
+        if not isinstance(key, tuple) or not key:
+            raise ValueError("Security tracker key must be a non-empty tuple.")
+        try:
+            hash(key)
+        except TypeError as exc:
+            raise ValueError("Security tracker key must contain only hashable values.") from exc
+
+    @staticmethod
+    def _validate_integer(value: int, label: str, minimum: int) -> None:
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            raise ValueError(f"{label} must be an integer greater than or equal to {minimum}.")
+
+    @staticmethod
+    def _validated_now(now: float | None) -> float:
+        if now is None:
+            return time.monotonic()
+        if isinstance(now, bool) or not isinstance(now, (int, float)):
+            raise ValueError("Tracker time must be a finite number.")
+        try:
+            current = float(now)
+        except (OverflowError, ValueError) as exc:
+            raise ValueError("Tracker time must be a finite number.") from exc
+        if not math.isfinite(current):
+            raise ValueError("Tracker time must be a finite number.")
+        return current
+
     def hit(
         self, key: tuple[object, ...], *, threshold: int, window: int,
         now: float | None = None,
     ) -> bool:
-        current = time.monotonic() if now is None else now
+        self._validate_key(key)
+        self._validate_integer(threshold, "Event threshold", 1)
+        self._validate_integer(window, "Event window", 1)
+        current = self._validated_now(now)
         events = self._events.get(key)
         if events is None:
             if len(self._events) >= self._max_keys:
@@ -57,9 +89,9 @@ class SecurityEventTracker:
         self, key: tuple[object, ...], *, cooldown: int = 60,
         now: float | None = None,
     ) -> bool:
-        current = time.monotonic() if now is None else now
-        if cooldown < 0:
-            raise ValueError("Alert cooldown cannot be negative.")
+        self._validate_key(key)
+        self._validate_integer(cooldown, "Alert cooldown", 0)
+        current = self._validated_now(now)
         expiry = self._alert_expiry.get(key)
         if expiry is not None and current < expiry:
             self._alert_expiry.move_to_end(key)

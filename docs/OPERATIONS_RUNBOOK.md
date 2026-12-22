@@ -926,3 +926,8 @@ Security configuration inputs are validated at the shared service boundary: IDs 
 ### Security incident service input contracts
 
 Security settings and allowlist lookups reject invalid guild/member IDs before querying. Incident writes validate positive guild and optional actor/target/channel IDs, a 1–40 character event type, and dictionary metadata. Incident-history queries require a non-boolean integer limit from 1 to 25. Prefix and event-handler callsites continue to use the same shared service and retain existing authorization and incident delivery behavior.
+
+
+### Security event tracker input validation
+
+The in-process anti-raid/anti-nuke tracker validates event keys, thresholds, windows, cooldowns and optional test clock values before touching its bounded LRU state. Keys must be non-empty hashable tuples; thresholds/windows are positive integers; cooldowns are non-negative integers; boolean/fractional values are rejected; and injected times must be finite numbers. These checks protect internal callers and tests in addition to the validated guild settings. Invalid inputs raise `ValueError` without mutating tracker state.
