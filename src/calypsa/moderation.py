@@ -19,13 +19,14 @@ class ModerationError(Exception):
     """Raised when a moderation action is not safe or not authorized."""
 
 
-def parse_massban_member_ids(value: str) -> list[int]:
+def parse_massban_member_ids(value: object) -> list[int]:
     """Parse 1–5 unique positive ASCII Discord snowflakes within PostgreSQL BIGINT."""
     if not isinstance(value, str):
         raise ModerationError("Provide 1–5 comma-separated ASCII decimal member IDs.")
     raw_ids = [item.strip() for item in value.split(",")]
     if not 1 <= len(raw_ids) <= 5 or any(
-        not item or any(char < "0" or char > "9" for char in item)
+        not item or (len(item) > 1 and item.startswith("0"))
+        or any(char < "0" or char > "9" for char in item)
         for item in raw_ids
     ):
         raise ModerationError("Provide 1–5 comma-separated ASCII decimal member IDs.")
