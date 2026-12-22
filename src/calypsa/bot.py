@@ -17,7 +17,7 @@ from calypsa.channel_management import ChannelManagementError, ChannelManagement
 from calypsa.database import Database
 from calypsa.command_sync import CommandSyncService, command_tree_fingerprint
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
-from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
@@ -1245,7 +1245,9 @@ async def massban_command(
                 user_id=interaction.user.id,
                 is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
             )
-            decision = await RBACService(session).check(subject, "moderation.massban")
+            rbac = RBACService(session)
+            decision = await rbac.check(subject, "moderation.massban")
+            bypass = (await rbac.check(subject, "moderation.massban.bypass_approval")).allowed
             if not decision.allowed:
                 await interaction.response.send_message(
                     "Missing Calypsa permission: moderation.massban.", ephemeral=True
@@ -1269,6 +1271,19 @@ async def massban_command(
             await interaction.response.send_message(
                 "Could not prepare the massban request.", ephemeral=True
             )
+        return
+    if bypass:
+        await interaction.response.defer(ephemeral=True)
+        results = await execute_massban_without_approval(
+            client.database, guild=interaction.guild, actor=interaction.user,
+            targets=targets, reason=clean_reason,
+        )
+        succeeded = sum(item["status"] == "completed" for item in results)
+        lines = [f"• {item['target_id']}: {item['status']}" + (f" (Case #{item['case_number']})" if item.get("case_number") else f" — {item.get('message', '')}") for item in results]
+        await interaction.followup.send(
+            f"Direct massban finished: **{succeeded}/{len(results)}** succeeded. Approval bypass was used and audited.\n" + "\n".join(lines),
+            ephemeral=True,
+        )
         return
     preview = "\n".join(f"• {target} (ID: {target.id})" for target in targets)
     view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason)
