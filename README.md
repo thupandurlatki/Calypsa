@@ -1217,3 +1217,5 @@ Discord OAuth response `Content-Length` metadata is validated before the respons
 Dashboard guild discovery accepts only positive ASCII decimal guild IDs within PostgreSQL's signed BIGINT range. Malformed, Unicode-digit, signed and out-of-range IDs from an upstream guild-list response are ignored rather than exposed as manageable servers.
 
 Dashboard guild discovery also requires Discord's `permissions` bitfield to be a bounded ASCII decimal string. Negative, signed, Unicode-digit, non-string and overlong values are ignored; malformed permission metadata can never be interpreted as granting Manage Server.
+
+Discord OAuth profile IDs are validated as positive ASCII decimal values within PostgreSQL signed BIGINT range before session creation. Invalid IDs fail the OAuth callback as invalid provider data, rather than surfacing later as a session-storage failure.
