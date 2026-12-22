@@ -12,7 +12,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Guild-scoped RBAC with role hierarchy, overrides and exemptions
 - Slash-command management of Calypsa roles: list, create, delete, assign,
   revoke and permission grants, with actor-vs-target priority enforcement
-- Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval, and staff statistics
+- Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass, and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
