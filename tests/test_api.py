@@ -4974,3 +4974,47 @@ async def test_bounded_discord_json_reader_rejects_malformed_content_length_befo
     )
     with pytest.raises(ValueError, match="Content-Length is invalid"):
         await _read_bounded_discord_json(response)
+
+
+@pytest.mark.parametrize(
+    "invalid_user_id",
+    ["０", "0", "+123456789", "9223372036854775808", "12345678901234567890"],
+)
+@pytest.mark.asyncio
+async def test_discord_oauth_rejects_user_ids_outside_postgres_bigint_before_session_creation(invalid_user_id):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "invalid-id-access",
+                "refresh_token": "invalid-id-refresh",
+                "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": invalid_user_id, "username": "invalid-id"})
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            callback = await client.get(
+                "/auth/discord/callback",
+                params={"code": "invalid-id-code", "state": login.cookies["calypsa_oauth_state"]},
+                follow_redirects=False,
+            )
+
+        assert callback.status_code == 303
+        assert callback.headers["location"] == "/?auth_error=oauth_failed"
+        assert app.state.dashboard_session_store.rows == {}
