@@ -161,14 +161,22 @@ class MassbanApprovalService:
         if request is None or len(results) != len(request.target_user_ids):
             return False
         safe_results: list[dict[str, object]] = []
+        seen_targets: set[int] = set()
         for item in results:
             if not isinstance(item, dict) or set(item) - {"target_id", "status", "case_number", "message"}:
                 raise MassbanApprovalError("Execution result contains unsupported fields.")
-            if type(item.get("target_id")) is not int or item["target_id"] not in request.target_user_ids:
+            if (
+                type(item.get("target_id")) is not int
+                or item["target_id"] not in request.target_user_ids
+                or item["target_id"] in seen_targets
+            ):
                 raise MassbanApprovalError("Execution result target does not match the approved request.")
+            seen_targets.add(item["target_id"])
             if item.get("status") not in {"completed", "failed", "skipped", "unknown"}:
                 raise MassbanApprovalError("Execution result status is invalid.")
             safe_results.append(item)
+        if seen_targets != set(request.target_user_ids):
+            raise MassbanApprovalError("Execution results do not cover every approved target.")
         succeeded = sum(1 for item in safe_results if item.get("status") == "completed")
         request.results = safe_results
         request.status = "completed" if succeeded == len(safe_results) else "partial"
