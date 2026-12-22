@@ -28,6 +28,9 @@ if [ -z "$dns_resolver" ]; then
     echo "No DNS resolver found in /etc/resolv.conf." >&2
     exit 1
 fi
+case "$dns_resolver" in
+    *:*) dns_resolver="[$dns_resolver]" ;;
+esac
 export NGINX_DNS_RESOLVER="$dns_resolver"
 envsubst '${CALYPSA_API_UPSTREAM} ${NGINX_DNS_RESOLVER}' < "$template" > "$output"
 exec "$@"

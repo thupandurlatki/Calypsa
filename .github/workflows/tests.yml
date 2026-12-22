@@ -5,9 +5,11 @@ on:
     branches:
       - main
       - "feat/**"
+      - "fix/**"
   pull_request:
     branches:
       - main
+      - feat/core-foundation
 
 permissions:
   contents: read
@@ -122,6 +124,11 @@ jobs:
         run: docker build -f Dockerfile.api -t calypsa-api:test .
       - name: Build dashboard frontend image
         run: docker build -f dashboard/Dockerfile -t calypsa-dashboard:test dashboard/
+      # Regression guard: Railway's resolver may be an IPv6 literal.
+      - name: Verify IPv6 DNS resolver formatting
+        run: |
+          grep -Fq '*:*) dns_resolver="[$dns_resolver]" ;;' dashboard/docker-entrypoint.sh
+          grep -Fq 'NGINX_DNS_RESOLVER="$dns_resolver"' dashboard/docker-entrypoint.sh
       - name: Validate rendered dashboard Nginx configuration and security policy
         run: |
           docker run -d --name calypsa-dashboard-config-test \
