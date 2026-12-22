@@ -1051,11 +1051,19 @@ def create_app(
             railway_ip_headers = request.headers.getlist("x-real-ip")
             railway_client_ip = railway_ip_headers[0].strip() if len(railway_ip_headers) == 1 else ""
             try:
-                ipaddress.ip_address(railway_client_ip)
+                parsed_railway_ip = ipaddress.ip_address(railway_client_ip)
+                if isinstance(parsed_railway_ip, ipaddress.IPv6Address):
+                    # Treat IPv4-mapped IPv6 as the same client as its IPv4
+                    # address so alternate textual families cannot split a
+                    # single client's rate-limit bucket. Scoped IPv6 values
+                    # are interface-local identifiers, not public client IPs.
+                    if parsed_railway_ip.scope_id is not None:
+                        raise ValueError("Scoped IPv6 addresses are not valid client identities.")
+                    parsed_railway_ip = parsed_railway_ip.ipv4_mapped or parsed_railway_ip
             except ValueError:
                 pass
             else:
-                candidate = railway_client_ip
+                candidate = str(parsed_railway_ip)
         try:
             client_ip = str(ipaddress.ip_address((candidate or "unknown").strip()))
         except ValueError:
