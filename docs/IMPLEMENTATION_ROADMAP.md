@@ -33,15 +33,19 @@
 Phases 1–3 are implemented on the `feat/core-foundation` branch: project
 foundation, async SQLAlchemy persistence and Alembic migrations, and the
 guild-scoped RBAC service with slash-command role administration and enforced
-managed-role hierarchy. Phase 4 has its initial moderation service and
-durable case records in place. Phase 5 now has initial purge, reversible channel
-lock/unlock, slowmode, confirmation-gated lockdown and emergency panic commands. Guild-only slash commands for warn, timeout, mute, kick, ban, softban,
-case history, staff statistics and a bounded massban command are implemented.
-Mute uses Discord's native timeout; massban is limited to five members and
-requires confirmation by the requesting moderator. A separate mute-role
-workflow, multi-staff massban approval, integration tests, and live database
-migration verification remain outstanding. Channel-management integration
-testing and production migration verification also remain outstanding.
+managed-role hierarchy. Phase 4 has its initial moderation service and durable case records in place.
+Phase 5 includes purge, reversible channel lock/unlock, slowmode,
+confirmation-gated lockdown and emergency panic commands. Guild-only slash
+commands for warn, timeout, mute, kick, ban, softban, case history, staff
+statistics and bounded massban are implemented. Native Discord timeout remains
+the default mute path; the separate configurable role-based mute workflow is
+also implemented (Part 219), with restart-safe expiry (Part 220), manual safety
+recovery (Part 222), and serialized assignment changes (Part 223). Massban
+currently requires confirmation by its requesting moderator; multi-staff
+approval and broader channel-management integration testing remain planned
+follow-ups. The Dashboard API and frontend are deployed; the OAuth callback URI
+has been registered in Discord Developer Portal, while runtime auth readiness
+and a complete end-to-end login still require verification.
 
 The moderation service currently supports warn, timeout/mute, kick, ban and softban,
 plus staff statistics grouped by moderator and action. Staff statistics include
@@ -4283,7 +4287,8 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Deploy the separate Dashboard API using Dockerfile.api, a private Railway endpoint, shared Postgres and bot-token references, and a private session secret; API healthcheck `/health/ready` passes.
 - [x] Deploy the dashboard frontend from /dashboard using its Nginx Dockerfile and private API upstream; expose it at `https://calypsa-dashboard-production.up.railway.app` after API health checks pass.
 - [x] Configure API `DISCORD_CLIENT_SECRET` as a Railway reference to the existing Worker secret (`${{Calypsa.DISCORD_CLIENT_SECRET}}`); the secret value was not read or exposed.
-- [ ] Register `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback` in the Discord Developer Portal, then verify `/health/auth-ready` and complete an end-to-end OAuth login.
+- [x] Register `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback` in the Discord Developer Portal (owner confirmed saved; the Redirects field displays the exact URI).
+- [ ] Verify `/health/auth-ready` returns HTTP 200, then complete and verify an end-to-end Discord OAuth login and dashboard session.
 - [x] Compatibility/integration pass: preserve the existing single Discord worker and its pre-deploy migration command; keep dashboard API at one replica while its process-local OAuth limiter is used; do not expose API secrets or the API service publicly; verify frontend same-origin /auth, /api and /health proxying through the successful `/health/ready` check.
 
 
@@ -4328,3 +4333,13 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Compatibility pass: preserve the existing per-guild `schedule health` command, dynamic help/usage, RBAC, approval and manual recovery flows, audit events, worker lifecycle/lease behavior, and 90-day bounded retention; no schema, migration, prefix/slash, or permission changes.
 - [x] Update README and Operations Runbook with the global queue-health contract.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds: GitHub Actions run #1854 passed all 7/7 jobs. Production deployment succeeded for Worker (`6859dc5f-931e-42f1-9ab1-f8c7f58b25f3`), API (`2a3ff9f4-fd15-43f1-b1c2-74e0d2918f79`) and Dashboard (`424c6662-53a3-4cf4-b2ab-63a6a1bc8693`); Postgres remained online. Verified one running replica per service, bot connected to 2 guilds, scheduled job worker started, and no Railway warnings.
+
+
+## Maintenance follow-up — current project status reconciliation (Part 446)
+
+- [x] Reconcile the milestone summary with completed role-based mute implementation (Part 219), durable temporary-role expiry (Part 220), manual safety recovery (Part 222), and serialized assignment changes (Part 223).
+- [x] Remove stale README and roadmap claims that the mute-role workflow and production migration verification are still outstanding.
+- [x] Record the remaining multi-staff massban approval and broader channel-management integration-test gaps without implying they are implemented.
+- [x] Record the owner-confirmed Discord OAuth callback registration while keeping runtime readiness and end-to-end login verification open.
+- [x] Compatibility pass: no runtime code, command registration, prefix/slash parity, help, RBAC, audit, database schema, or worker lifecycle changed; verified the existing `/mute-role` group and `mute-role` prefix group remain registered, and all four production services remain healthy.
+- [x] Validation: documentation-only diff; current baseline CI run #1859 passed all jobs. No new application build or migration is required for this documentation reconciliation.
