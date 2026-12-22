@@ -340,6 +340,7 @@ async def test_security_configuration_mutations_record_actor_audit_atomically():
     session = Mock()
     session.get = AsyncMock(return_value=None)
     session.scalar = AsyncMock(return_value=None)
+    session.flush = AsyncMock()
     session.add = Mock()
     session.commit = AsyncMock()
 
