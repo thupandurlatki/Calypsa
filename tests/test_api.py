@@ -838,6 +838,11 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
                 {"id": "17", "name": "Overlong permissions", "owner": False, "permissions": "9" * 21},
                 {"id": "19", "name": "Out-of-range permissions", "owner": False, "permissions": "18446744073709551648"},
                 {"id": "20", "name": "Maximum uint64 permissions", "owner": False, "permissions": "18446744073709551615"},
+                {"id": "21", "name": "Integer Managed", "owner": False, "permissions": 32},
+                {"id": "22", "name": "New Permissions Managed", "owner": False, "permissions": 0, "permissions_new": "32"},
+                {"id": "23", "name": "Owner Without Permissions", "owner": True},
+                {"id": "24", "name": "Boolean Permissions", "owner": False, "permissions": True},
+                {"id": "25", "name": "Negative Integer Permissions", "owner": False, "permissions": -1},
             ])
         return httpx.Response(404)
 
@@ -860,15 +865,18 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
             response = await client.get("/api/v1/guilds")
         assert response.status_code == 200
         assert response.json() == {"guilds": [
+            {"id": "21", "name": "Integer Managed", "icon": None, "is_owner": False, "can_manage": True},
             {"id": "11", "name": "Managed", "icon": None, "is_owner": False, "can_manage": True},
             {"id": "20", "name": "Maximum uint64 permissions", "icon": None, "is_owner": False, "can_manage": True},
+            {"id": "22", "name": "New Permissions Managed", "icon": None, "is_owner": False, "can_manage": True},
+            {"id": "23", "name": "Owner Without Permissions", "icon": None, "is_owner": True, "can_manage": True},
             {"id": "12", "name": "Owned", "icon": None, "is_owner": True, "can_manage": True},
         ]}
         assert "private-access-token" not in response.text
         assert "private-refresh-token" not in response.text
     assert requests[-1].url.path == "/api/users/@me/guilds"
     assert "identify=True guilds=True" in caplog.text
-    assert "total=13" in caplog.text and "manageable=3" in caplog.text
+    assert "total=18" in caplog.text and "manageable=6" in caplog.text
     assert "Managed" not in caplog.text
     assert "123456789" not in caplog.text
 
