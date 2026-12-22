@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import AuditLogEntry, Base, MassbanApprovalRequest
-from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban
 
 
 @pytest_asyncio.fixture
@@ -262,3 +262,60 @@ async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessio
                 guild_id=100, requester_id=42, target_user_ids=[17], reason="Too many",
                 now=now,
             )
+
+
+@pytest.mark.asyncio
+async def test_approved_massban_executor_uses_reviewer_and_persists_cases(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            calls.append((guild.id, actor.id, target.id, action, reason))
+            return SimpleNamespace(case_number=700 + target.id)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100,
+        get_member=lambda target_id: SimpleNamespace(id=target_id),
+        fetch_member=None,
+    )
+    reviewer = SimpleNamespace(id=99)
+    async with sessions() as session:
+        request = await MassbanApprovalService(session).create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Confirmed raid",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await MassbanApprovalService(session).review_request(
+                guild_id=100, request_id=request.id, reviewer_id=reviewer.id,
+                approve=True,
+            )
+    outcome = await execute_approved_massban(
+        Database(), guild=guild, reviewer=reviewer, request_id=request.id,
+    )
+    assert outcome is not None
+    status, results = outcome
+    assert status == "completed"
+    assert [item["status"] for item in results] == ["completed", "completed"]
+    assert calls == [
+        (100, 99, 11, "ban", "Confirmed raid"),
+        (100, 99, 12, "ban", "Confirmed raid"),
+    ]
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "completed"
+        assert stored.results == [
+            {"target_id": 11, "status": "completed", "case_number": 711},
+            {"target_id": 12, "status": "completed", "case_number": 712},
+        ]
