@@ -1012,3 +1012,96 @@ async def test_health_snapshot_calculates_retention_last_success_age(timestamp_m
         assert snapshot["audit_retention_last_run_age_seconds"] >= 7199
         assert any("has not completed a pass" in warning
                    for warning in health_warnings(snapshot))
+
+
+def test_scheduled_job_health_warnings_use_overdue_and_recovery_states():
+    base = {
+        "database": "connected", "scheduler": "running",
+        "scheduled_job_due_queued": 2,
+        "scheduled_job_oldest_due_age_seconds": 119,
+        "scheduled_job_expired_running": 0,
+        "scheduled_job_delivery_unknown": 0,
+    }
+    assert health_warnings(base) == []
+    warnings = health_warnings({
+        **base,
+        "scheduled_job_oldest_due_age_seconds": 120,
+        "scheduled_job_expired_running": 1,
+        "scheduled_job_delivery_unknown": 1,
+    })
+    assert "scheduled-job queue is overdue (2 due; oldest 120s)" in warnings
+    assert "scheduled jobs have expired worker leases (1)" in warnings
+    assert "scheduled message deliveries need operator review (1 outcome unknown)" in warnings
+
+
+@pytest.mark.asyncio
+async def test_health_snapshot_reports_global_scheduled_job_backlog_without_payloads():
+    from datetime import UTC, datetime, timedelta
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base, ScheduledJob
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    class Database:
+        def __init__(self):
+            self.engine = engine
+
+        async def check_connection(self):
+            return None
+
+        def session(self):
+            return sessions()
+
+    now = datetime.now(UTC)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add_all([
+                ScheduledJob(
+                    guild_id=123, job_type="send_message", payload={"content": "private payload"},
+                    status="queued", run_at=now - timedelta(minutes=3),
+                ),
+                ScheduledJob(
+                    guild_id=456, job_type="send_message", payload={"content": "future"},
+                    status="queued", run_at=now + timedelta(hours=1),
+                ),
+                ScheduledJob(
+                    guild_id=789, job_type="send_message", payload={},
+                    status="running", run_at=now - timedelta(minutes=5),
+                    lease_token="lease", lease_expires_at=now - timedelta(minutes=2),
+                ),
+                ScheduledJob(
+                    guild_id=123, job_type="send_message", payload={},
+                    status="delivery_unknown", run_at=now - timedelta(minutes=4),
+                ),
+                ScheduledJob(
+                    guild_id=456, job_type="send_message", payload={},
+                    status="pending_approval", run_at=now + timedelta(hours=2),
+                ),
+                ScheduledJob(
+                    guild_id=789, job_type="send_message", payload={},
+                    status="failed", run_at=now - timedelta(minutes=6),
+                ),
+            ])
+            await session.commit()
+        bot = SimpleNamespace(
+            started_at=0, latency=0, guilds=[], database=Database(),
+            _scheduled_worker_task=SimpleNamespace(done=lambda: False),
+        )
+        snapshot = await collect_health_snapshot(bot)
+        assert snapshot["scheduled_job_due_queued"] == 1
+        assert snapshot["scheduled_job_oldest_due_age_seconds"] >= 179
+        assert snapshot["scheduled_job_pending_approval"] == 1
+        assert snapshot["scheduled_job_expired_running"] == 1
+        assert snapshot["scheduled_job_failed"] == 1
+        assert snapshot["scheduled_job_delivery_unknown"] == 1
+        state, details = health_summary(snapshot)
+        assert state == "Degraded"
+        assert "1 due queued" in details
+        assert "1 expired leases" in details
+        assert "1 delivery outcome unknown" in details
+        assert "private payload" not in details
+    finally:
+        await engine.dispose()
