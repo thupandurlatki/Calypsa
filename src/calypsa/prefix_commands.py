@@ -16,7 +16,7 @@ from calypsa.automod import AutoModService
 from calypsa.audit_logging import AuditLogService
 from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
-from calypsa.moderation import ModerationError, ModerationService
+from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -562,18 +562,15 @@ class PrefixCommands(commands.Cog):
 
     @commands.command(name="massban")
     async def massban_prefix(self, ctx: commands.Context, member_ids: str, confirmation: str, *, reason: str) -> None:
-        """Usage: massban ID,ID CONFIRM reason — maximum five members."""
+        """Usage: massban ID,ID CONFIRM reason — 1–5 unique ASCII snowflake IDs."""
         database, guild, actor = self._database(ctx)
-        ids_raw = [value.strip() for value in member_ids.split(",") if value.strip()]
         if confirmation.upper() != "CONFIRM":
             await ctx.reply("Explicit confirmation is required. Use: `massban ID,ID CONFIRM reason`.", mention_author=False)
             return
-        if not ids_raw or len(ids_raw) > 5 or any(not value.isdecimal() for value in ids_raw):
-            await ctx.reply("Provide 1–5 numeric member IDs separated by commas.", mention_author=False)
-            return
-        ids = [int(value) for value in ids_raw]
-        if len(set(ids)) != len(ids):
-            await ctx.reply("Duplicate member IDs are not allowed.", mention_author=False)
+        try:
+            ids = parse_massban_member_ids(member_ids)
+        except ModerationError as exc:
+            await ctx.reply(str(exc), mention_author=False)
             return
         if not reason.strip() or len(reason) > 1000:
             await ctx.reply("Reason must contain 1–1000 characters.", mention_author=False)
