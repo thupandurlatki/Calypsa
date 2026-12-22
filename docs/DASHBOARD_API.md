@@ -197,3 +197,9 @@ Rate-limit identity normalization also applies to the direct ASGI peer address
 when the Railway header trust flag is disabled or the trusted header is absent
 or invalid. IPv4-mapped IPv6 peers share the corresponding IPv4 bucket; scoped
 IPv6 peers use the unknown fallback identity.
+
+
+The process-local sliding-window limiter requires finite, non-boolean numeric
+clock readings that never move backwards. Invalid injected clock readings are
+rejected before rate-limit bucket state changes; production uses the monotonic
+clock by default.
