@@ -16,7 +16,7 @@ from calypsa.automod import AutoModService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
 from calypsa.command_sync import CommandSyncService, command_tree_fingerprint
-from calypsa.moderation import ModerationError, ModerationService
+from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
@@ -1205,7 +1205,7 @@ class MassbanConfirmView(discord.ui.View):
 @app_commands.command(name="massban", description="Ban up to five members after explicit confirmation.")
 @app_commands.guild_only()
 @app_commands.describe(
-    member_ids="Comma-separated server member IDs (maximum 5)",
+    member_ids="1–5 unique positive ASCII decimal Discord snowflake IDs, separated by commas",
     reason="Reason applied to each ban",
 )
 async def massban_command(
@@ -1218,15 +1218,10 @@ async def massban_command(
     if not isinstance(client, CalypsaBot) or client.database is None:
         await interaction.response.send_message("Database is unavailable.", ephemeral=True)
         return
-    raw_ids = [item.strip() for item in member_ids.split(",") if item.strip()]
-    if not raw_ids or len(raw_ids) > 5 or any(not item.isdecimal() for item in raw_ids):
-        await interaction.response.send_message(
-            "Provide between 1 and 5 comma-separated numeric member IDs.", ephemeral=True
-        )
-        return
-    ids = [int(item) for item in raw_ids]
-    if len(set(ids)) != len(ids):
-        await interaction.response.send_message("Duplicate member IDs are not allowed.", ephemeral=True)
+    try:
+        ids = parse_massban_member_ids(member_ids)
+    except ModerationError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True)
         return
     clean_reason = reason.strip()
     if not clean_reason or len(clean_reason) > 1000:
