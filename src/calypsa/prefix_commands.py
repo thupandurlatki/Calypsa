@@ -563,7 +563,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.command(name="massban")
     async def massban_prefix(self, ctx: commands.Context, member_ids: str, confirmation: str, *, reason: str) -> None:
-        """Usage: massban ID,ID CONFIRM reason — submits a 1–5 target request for independent staff approval."""
+        """Usage: massban ID,ID CONFIRM reason — requests approval unless direct-bypass permission is granted."""
         database, guild, actor = self._database(ctx)
         if confirmation.upper() != "CONFIRM":
             await ctx.reply("Explicit confirmation is required. Use: `massban ID,ID CONFIRM reason`.", mention_author=False)
