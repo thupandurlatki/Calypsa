@@ -807,7 +807,8 @@ async def test_dashboard_oauth_fails_closed_when_database_session_store_is_unava
 
 
 @pytest.mark.asyncio
-async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing_tokens():
+async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing_tokens(caplog):
+    caplog.set_level(20)
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -815,7 +816,7 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
         if request.url.path == "/api/oauth2/token":
             return httpx.Response(200, json={
                 "access_token": "private-access-token", "refresh_token": "private-refresh-token",
-                "expires_in": 3600,
+                "expires_in": 3600, "scope": "identify guilds",
             })
         if request.url.path == "/api/users/@me":
             return httpx.Response(200, json={"id": "123456789", "username": "guild-admin"})
@@ -864,6 +865,10 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
         assert "private-access-token" not in response.text
         assert "private-refresh-token" not in response.text
     assert requests[-1].url.path == "/api/users/@me/guilds"
+    assert "identify=True guilds=True" in caplog.text
+    assert "total=13" in caplog.text and "manageable=3" in caplog.text
+    assert "Managed" not in caplog.text
+    assert "123456789" not in caplog.text
 
 
 @pytest.mark.asyncio
