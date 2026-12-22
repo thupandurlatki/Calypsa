@@ -33,13 +33,15 @@ class MassbanApprovalService:
         now: datetime | None = None,
     ) -> MassbanApprovalRequest:
         current = self._utc(now or datetime.now(UTC))
-        clean_reason = reason.strip()
-        if guild_id <= 0 or requester_id <= 0:
+        if type(guild_id) is not int or type(requester_id) is not int or guild_id <= 0 or requester_id <= 0:
             raise MassbanApprovalError("A valid guild and requester are required.")
+        if not isinstance(reason, str):
+            raise MassbanApprovalError("Reason must be a string.")
+        clean_reason = reason.strip()
         if (
             not isinstance(target_user_ids, list)
             or not 1 <= len(target_user_ids) <= MAX_MASSBAN_TARGETS
-            or any(type(item) is not int or item <= 0 for item in target_user_ids)
+            or any(type(item) is not int or not 1 <= item <= 9_223_372_036_854_775_807 for item in target_user_ids)
             or len(set(target_user_ids)) != len(target_user_ids)
         ):
             raise MassbanApprovalError("Massban requests require 1–5 unique positive member IDs.")
