@@ -1357,18 +1357,19 @@ async def massban_inspect_command(interaction: discord.Interaction, request_id: 
         return
     await interaction.response.defer(ephemeral=True)
     async with client.database.session() as session:
-        subject = Subject(
-            guild_id=interaction.guild.id, user_id=interaction.user.id,
-            is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
-        )
-        if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
-            await interaction.followup.send(
-                "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
-            )
-            return
         request = await MassbanApprovalService(session).get_request(
             guild_id=interaction.guild.id, request_id=request_id,
         )
+        if request is not None and request.requester_id != interaction.user.id:
+            subject = Subject(
+                guild_id=interaction.guild.id, user_id=interaction.user.id,
+                is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
+            )
+            if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
+                )
+                return
     if request is None:
         await interaction.followup.send("Massban request not found in this server.", ephemeral=True)
         return
