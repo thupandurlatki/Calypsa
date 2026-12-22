@@ -294,3 +294,24 @@ def test_security_recovery_prefix_and_slash_commands_have_parity():
     recovery = next(command for command in security_group.commands if command.name == "recovery")
     slash = {command.name for command in recovery.commands}
     assert prefix == slash == {"list", "preview", "request", "confirm", "resolve"}
+
+
+def test_voice_test_is_registered_with_prefix_slash_parity_and_admin_permission():
+    from calypsa.bot import voice_test_command
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.rbac import BUILTIN_ROLE_PERMISSIONS, RBAC_PERMISSION_CATALOG
+
+    assert voice_test_command.name == "voice-test"
+    assert PrefixCommands.voice_test_prefix.name == "voice-test"
+    assert "voice.test" in RBAC_PERMISSION_CATALOG
+    assert "*" in BUILTIN_ROLE_PERMISSIONS["Admin"]
+    assert voice_test_command.guild_only is True
+
+
+def test_voice_test_command_is_in_the_registered_slash_tree():
+    from calypsa.bot import register_core_commands
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_core_commands(type("BotStub", (), {"tree": tree})())
+    assert any(command.name == "voice-test" for command in tree.get_commands())
