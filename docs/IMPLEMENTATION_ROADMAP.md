@@ -3739,3 +3739,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage with explicit ASGI peer addresses for IPv4, mapped IPv6 and scoped IPv6.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1632 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `cfb7a879-b8ee-4173-bb45-b8a6156840c3` reached `SUCCESS`; production Postgres remains `SUCCESS`. The worker's Railway trust flag remains disabled; no public domain or staged changes are configured.
+
+
+## Phase 15 — Production Readiness (Part 393): Validate rate-limiter clock integrity
+
+- [x] Reject boolean, non-numeric, NaN and infinite clock readings.
+- [x] Reject backwards clock movement before mutating any rate-limit bucket.
+- [x] Preserve existing buckets and last accepted timestamp after invalid readings.
+- [x] Add regression tests for non-finite, boolean and backwards clock values.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
