@@ -4317,3 +4317,13 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add startup-only dependency/codec diagnostics without exposing secrets.
 - [x] Add administrator-gated prefix and slash `voice-test` commands with RBAC permission, Connect/Speak checks, existing-session protection, generated Opus playback, and guaranteed disconnect cleanup.
 - [x] Run `/voice-test` in a standard Discord voice channel and verify DAVE connection establishment, successful two-second Opus tone playback, and clean disconnect. Live production voice loopback passed on 2026-12-22; end-to-end voice transport and playback are verified.
+
+
+## Phase 15 — Production Readiness (Part 445): Expose global scheduled-job queue health
+
+- [x] Extend the staff health snapshot with aggregate due-queued, pending-approval, expired-running, failed, and delivery-unknown job counts across all guilds.
+- [x] Report the age of the oldest overdue queued job and oldest pending approval without exposing job payloads, guild IDs, or user IDs.
+- [x] Degrade health for overdue queued work (120 seconds), expired worker leases, and delivery-unknown outcomes; keep pending approvals informational.
+- [x] Compatibility pass: preserve the existing per-guild `schedule health` command, dynamic help/usage, RBAC, approval and manual recovery flows, audit events, worker lifecycle/lease behavior, and 90-day bounded retention; no schema, migration, prefix/slash, or permission changes.
+- [x] Update README and Operations Runbook with the global queue-health contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
