@@ -3729,3 +3729,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage proving equivalent IPv4 and IPv4-mapped IPv6 values share one rate-limit bucket.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1629 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `322bfa7d-e3e0-4815-81f7-3d10a0a65c4f` reached `SUCCESS`; production Postgres remains `SUCCESS`. The production worker keeps `DASHBOARD_TRUST_RAILWAY_X_REAL_IP=false`; no public domain or staged Railway changes are configured.
+
+
+## Phase 15 — Production Readiness (Part 392): Canonicalize ASGI peer IP identities
+
+- [x] Apply IPv4-mapped IPv6 normalization to the final selected client address, not only trusted Railway headers.
+- [x] Apply scoped-IPv6 rejection to the ASGI peer fallback as well as the trusted edge header.
+- [x] Preserve unknown fallback for malformed or non-global peer identity strings.
+- [x] Add regression coverage with explicit ASGI peer addresses for IPv4, mapped IPv6 and scoped IPv6.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
