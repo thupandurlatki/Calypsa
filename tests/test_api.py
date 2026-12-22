@@ -5081,3 +5081,47 @@ async def test_dashboard_snowflake_query_filters_reject_unicode_digits(path):
         response = await client.get(path)
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "invalid_expires_in",
+    [0, -1, 31_536_001, True, 1.5],
+)
+@pytest.mark.asyncio
+async def test_discord_oauth_rejects_invalid_token_lifetime_before_session_creation(invalid_expires_in):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "invalid-lifetime-access",
+                "refresh_token": "invalid-lifetime-refresh",
+                "expires_in": invalid_expires_in,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "invalid-lifetime"})
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            callback = await client.get(
+                "/auth/discord/callback",
+                params={"code": "invalid-lifetime-code", "state": login.cookies["calypsa_oauth_state"]},
+                follow_redirects=False,
+            )
+
+        assert callback.status_code == 303
+        assert callback.headers["location"] == "/?auth_error=oauth_failed"
+        assert app.state.dashboard_session_store.rows == {}
