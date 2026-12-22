@@ -2706,7 +2706,9 @@ def run() -> None:
     import uvicorn
 
     host, port = api_runtime_settings()
+    # Build the ASGI application explicitly: this module exposes create_app(), not a module-level app.
+    application = create_app()
     uvicorn.run(
-        "calypsa.api:app", host=host, port=port,
+        application, host=host, port=port,
         log_level="info", access_log=True,
     )

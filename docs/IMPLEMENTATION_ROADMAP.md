@@ -4284,3 +4284,12 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [ ] Deploy the dashboard frontend from /dashboard using its Nginx Dockerfile and private API upstream; expose it only after API health checks pass.
 - [ ] Complete Discord OAuth configuration with the app's client ID/secret and the exact public dashboard callback URI; verify /health/auth-ready and the full OAuth login flow.
 - [ ] Compatibility/integration pass: preserve the existing single Discord worker and its pre-deploy migration command; keep dashboard API at one replica while its process-local OAuth limiter is used; do not expose API secrets or the API service publicly; verify frontend same-origin /auth, /api and /health proxying.
+
+
+## Maintenance follow-up — Dashboard API Uvicorn entrypoint
+
+- [x] Fix the standalone API entrypoint to pass an explicitly constructed ASGI application to Uvicorn; the module exports create_app() and does not define a module-level app.
+- [x] Add a regression test asserting the entrypoint passes the created application instance, not an unresolved module import string.
+- [x] Require the normal CI suite to validate the runtime image and all supported Python versions before deployment.
+- [x] Compatibility pass: preserve API bind settings, FastAPI lifespan, database/session cleanup lifecycle, OAuth configuration, route behavior, and the existing single worker migration owner.
+- [ ] Redeploy API, verify /health/ready, then redeploy dashboard frontend and verify same-origin API proxying.
