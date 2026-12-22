@@ -4943,3 +4943,27 @@ async def test_bounded_discord_json_reader_rejects_oversized_content_length_with
     )
     with pytest.raises(ValueError, match="size limit"):
         await _read_bounded_discord_json(response)
+
+
+@pytest.mark.parametrize(
+    "content_length",
+    ["", "+12", "-1", "1, 1", "1.0", "１２", "9" * 21],
+)
+@pytest.mark.asyncio
+async def test_bounded_discord_json_reader_rejects_malformed_content_length_before_reading(content_length):
+    class UnreadableBodyStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            raise AssertionError("Malformed Content-Length must be rejected before reading.")
+            yield b""
+
+        async def aclose(self) -> None:
+            return None
+
+    response = httpx.Response(
+        200,
+        headers={"Content-Length": content_length},
+        stream=UnreadableBodyStream(),
+        request=httpx.Request("GET", "https://discord.com/api/oauth2/token"),
+    )
+    with pytest.raises(ValueError, match="Content-Length is invalid"):
+        await _read_bounded_discord_json(response)
