@@ -284,3 +284,5 @@ The bounded Discord response reader validates response `Content-Length` before c
 The Discord guild-list boundary accepts a guild ID only when it is a positive ASCII decimal value within signed PostgreSQL BIGINT range. Unicode digit lookalikes, signed forms, zero and out-of-range values are discarded before dashboard authorization or database access.
 
 Discord guild-list `permissions` values must be bounded ASCII decimal strings (up to 20 digits). Negative or signed values, Unicode digits, non-string values and overlong bitfields are rejected rather than converted with Python's permissive integer parser. This prevents malformed negative bitfields from satisfying Manage Server bit checks.
+
+The Discord OAuth callback validates the profile user ID against PostgreSQL signed BIGINT bounds before attempting session persistence. IDs must be positive ASCII decimal strings of at most 19 digits; malformed or out-of-range provider identities fail OAuth validation and never create a dashboard session.
