@@ -4054,3 +4054,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: prefix/slash command names, descriptions, usage and authorization remain aligned; shared `automod.manage` RBAC remains unchanged; AutoMod message inspection/enforcement, rate tracking, incidents, audit records and lifecycle hooks retain their interfaces.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.
+
+## Phase 15 — Production Readiness (Part 425): Audit AutoMod configuration mutations
+
+- [x] Record actor-attributed audit entries for enable/disable, threshold changes, rule additions/removals and punishment-action policy updates.
+- [x] Commit each audit entry atomically with its configuration mutation; include rule IDs/types/values and changed settings.
+- [x] Pass authenticated actor IDs through prefix and slash rule-removal paths.
+- [x] Add regression tests for enable and rule-removal audit attribution.
+- [x] Compatibility pass: prefix/slash commands retain shared `automod.manage` authorization and behavior; dynamic help/usage unchanged; AutoMod enforcement, incident history, rate tracking and bot lifecycle unchanged; no schema migration required.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

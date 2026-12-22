@@ -1164,7 +1164,7 @@ class PrefixCommands(commands.Cog):
             if rule is None:
                 await ctx.reply("Rule not found.", mention_author=False)
                 return
-            await AutoModService(session).remove_rule(guild.id, rule_id)
+            await AutoModService(session).remove_rule(guild.id, rule_id, actor.id)
         await ctx.reply(f"Removed {expected_type} rule ID `{rule_id}`.", mention_author=False)
 
     @automod_prefix.command(name="rules")

@@ -2475,7 +2475,7 @@ async def automod_status_command(interaction: discord.Interaction) -> None:
     if context is None:
         await interaction.response.send_message("Server database unavailable.", ephemeral=True)
         return
-    client, _, subject = context
+    client, actor, subject = context
     await interaction.response.defer(ephemeral=True)
     if not await _automod_require_manage(interaction, client, subject):
         return
@@ -2673,7 +2673,7 @@ async def _automod_remove_rule(
         if rule is None:
             await interaction.followup.send("Rule not found.", ephemeral=True)
             return
-        removed = await service.remove_rule(interaction.guild.id, rule_id)
+        removed = await service.remove_rule(interaction.guild.id, rule_id, actor.id)
     await interaction.followup.send(
         f"Removed {expected_type} rule ID {rule_id}." if removed else "Rule not found.",
         ephemeral=True,

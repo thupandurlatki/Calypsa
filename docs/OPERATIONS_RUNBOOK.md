@@ -901,3 +901,7 @@ Malformed URL candidates are ignored individually during host extraction. A malf
 ### AutoMod configuration validation
 
 AutoMod setting validation is enforced by the shared service for both prefix and slash commands: spam threshold 2–15, spam window 3–60 seconds, mention limit 1–20, emoji limit 0–50, and attachment limit 0–10. Link/invite switches must be actual booleans. Invalid values are rejected before any database read or write.
+
+### AutoMod configuration audit trail
+
+AutoMod enable/disable, threshold changes, keyword/domain rule additions and removals, and punishment-action policy changes write actor-attributed audit records in the same transaction as the configuration mutation. Prefix and slash commands share this service-level audit path; no separate command-specific logging path is needed.

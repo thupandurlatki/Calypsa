@@ -1245,3 +1245,5 @@ Security monitoring reclaims expired per-key alert cooldown entries during perio
 AutoMod URL host extraction skips malformed URL candidates safely (including invalid bracketed hosts) and continues processing later valid URLs and other message checks instead of aborting the message's AutoMod pass.
 
 AutoMod configuration validates thresholds and switch types inside the shared service, not only at the Discord slash-command boundary. Prefix commands and any internal callers therefore enforce identical ranges and reject booleans masquerading as integers before touching the database.
+
+AutoMod configuration changes are written to the guild audit history in the same database transaction as the setting, rule or punishment-policy update. Records include the acting moderator and the changed configuration details for enable/disable, thresholds, rules and action policies.

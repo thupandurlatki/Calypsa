@@ -125,6 +125,17 @@ class AutoModService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    def _record_configuration_event(
+        self, guild_id: int, actor_id: int, event_type: str,
+        details: dict[str, object],
+    ) -> None:
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type=event_type,
+            actor_id=actor_id,
+            details=details,
+        ))
+
     async def get_settings(self, guild_id: int) -> GuildAutoModSettings | None:
         return await self.session.get(GuildAutoModSettings, guild_id)
 
@@ -136,6 +147,11 @@ class AutoModService:
         else:
             settings.enabled = enabled
             settings.updated_by = actor_id
+        self._record_configuration_event(
+            guild_id, actor_id,
+            "automod_enabled" if enabled else "automod_disabled",
+            {"enabled": enabled},
+        )
         await self.session.commit()
         return settings
 
@@ -173,6 +189,10 @@ class AutoModService:
             if value is not None:
                 setattr(settings, key, value)
         settings.updated_by = actor_id
+        self._record_configuration_event(
+            guild_id, actor_id, "automod_settings_updated",
+            {key: value for key, value in values.items() if value is not None},
+        )
         await self.session.commit()
         return settings
 
@@ -191,16 +211,24 @@ class AutoModService:
             enabled=True, created_by=actor_id,
         )
         self.session.add(rule)
+        self._record_configuration_event(
+            guild_id, actor_id, "automod_rule_added",
+            {"rule_type": rule_type, "value": clean},
+        )
         await self.session.commit()
         return rule
 
-    async def remove_rule(self, guild_id: int, rule_id: int) -> bool:
+    async def remove_rule(self, guild_id: int, rule_id: int, actor_id: int) -> bool:
         rule = await self.session.scalar(select(AutoModRule).where(
             AutoModRule.guild_id == guild_id, AutoModRule.id == rule_id
         ))
         if rule is None:
             return False
         await self.session.delete(rule)
+        self._record_configuration_event(
+            guild_id, actor_id, "automod_rule_removed",
+            {"rule_id": rule_id, "rule_type": rule.rule_type, "value": rule.value},
+        )
         await self.session.commit()
         return True
 
@@ -270,6 +298,13 @@ class AutoModService:
             policy.action = action
             policy.timeout_seconds = timeout_seconds
             policy.updated_by = actor_id
+        self._record_configuration_event(
+            guild_id, actor_id, "automod_action_policy_updated",
+            {
+                "rule_type": rule_type, "action": action,
+                "timeout_seconds": timeout_seconds,
+            },
+        )
         await self.session.commit()
         return policy
 

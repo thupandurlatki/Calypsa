@@ -108,3 +108,60 @@ async def test_automod_configure_accepts_boundary_values_and_boolean_switches() 
     assert settings.block_links is True
     assert settings.block_invites is False
     session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_automod_enable_records_actor_audit_event() -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService
+    from calypsa.models import AuditLogEntry, GuildAutoModSettings
+
+    session = Mock()
+    session.get = AsyncMock(return_value=None)
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    await AutoModService(session).set_enabled(10, 20, True)
+
+    entries = [call.args[0] for call in session.add.call_args_list]
+    event = next(item for item in entries if isinstance(item, AuditLogEntry))
+    settings = next(item for item in entries if isinstance(item, GuildAutoModSettings))
+    assert event.guild_id == 10
+    assert event.actor_id == 20
+    assert event.event_type == "automod_enabled"
+    assert event.details == {"enabled": True}
+    assert settings.enabled is True
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_automod_rule_removal_audit_uses_authenticated_actor() -> None:
+    from unittest.mock import AsyncMock, Mock, call
+    from types import SimpleNamespace
+
+    from calypsa.automod import AutoModService
+    from calypsa.models import AuditLogEntry
+
+    rule = SimpleNamespace(id=7, rule_type="domain", value="example.com")
+    session = Mock()
+    session.scalar = AsyncMock(return_value=rule)
+    session.delete = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    assert await AutoModService(session).remove_rule(10, 7, 20) is True
+
+    event = next(
+        item for item in (entry.args[0] for entry in session.add.call_args_list)
+        if isinstance(item, AuditLogEntry)
+    )
+    assert event.guild_id == 10
+    assert event.actor_id == 20
+    assert event.event_type == "automod_rule_removed"
+    assert event.details == {
+        "rule_id": 7, "rule_type": "domain", "value": "example.com",
+    }
+    session.delete.assert_awaited_once_with(rule)
+    session.commit.assert_awaited_once()
+
