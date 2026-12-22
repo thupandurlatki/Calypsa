@@ -1322,6 +1322,7 @@ async def massban_requests_command(interaction: discord.Interaction) -> None:
             )
             return
         requests = await MassbanApprovalService(session).list_pending(guild_id=interaction.guild.id, limit=5)
+        await session.commit()
     if not requests:
         await interaction.followup.send("There are no massban requests awaiting approval.", ephemeral=True)
         return
@@ -1378,8 +1379,7 @@ async def massban_review_command(
             guild_id=interaction.guild.id, request_id=request_id,
             reviewer_id=interaction.user.id, approve=approve, note=note,
         )
-        if reviewed:
-            await session.commit()
+        await session.commit()
     if not reviewed:
         await interaction.followup.send(
             "Request not found, expired, already reviewed, or you are its requester.",
