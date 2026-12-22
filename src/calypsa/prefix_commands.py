@@ -577,11 +577,14 @@ class PrefixCommands(commands.Cog):
             await ctx.reply("Reason must contain 1–1000 characters.", mention_author=False)
             return
         async with database.session() as session:
-            rbac = RBACService(session)
-            if not (await rbac.check(actor, "moderation.massban")).allowed:
+            if not await self._allowed(session, guild, actor, "moderation.massban"):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
                 return
-            bypass = (await rbac.check(actor, "moderation.massban.bypass_approval")).allowed
+            subject = Subject(
+                guild_id=guild.id, user_id=actor.id,
+                is_guild_owner=(actor.id == guild.owner_id),
+            )
+            bypass = (await RBACService(session).check(subject, "moderation.massban.bypass_approval")).allowed
         targets = []
         for user_id in ids:
             target = guild.get_member(user_id)
