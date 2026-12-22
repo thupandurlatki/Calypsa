@@ -228,10 +228,36 @@ async def test_interrupted_massban_keeps_completed_and_started_target_state_for_
             {"target_id": 11, "status": "completed", "case_number": 8},
             {"target_id": 12, "status": "started"},
         ]
+        await session.commit()
         async with session.begin():
             assert not await service.claim_execution(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
             assert not await service.finish_execution(
                 guild_id=100, request_id=request.id, reviewer_id=99,
+            )
+
+
+@pytest.mark.asyncio
+async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        stale = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11], reason="Expired",
+            now=now - timedelta(days=2),
+        )
+        active = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[12], reason="Active",
+            now=now,
+        )
+        await session.commit()
+        async with session.begin():
+            pending = await service.list_pending(guild_id=100, now=now)
+            assert [item.id for item in pending] == [active.id]
+        assert (await session.get(MassbanApprovalRequest, stale.id)).status == "expired"
+        with pytest.raises(MassbanApprovalError, match="maximum number"):
+            await service.create_request(
+                guild_id=100, requester_id=42, target_user_ids=[13], reason="Too many",
+                now=now,
             )
