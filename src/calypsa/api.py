@@ -721,7 +721,6 @@ SESSION_CLEANUP_MAX_BATCHES_PER_CYCLE = 5
 
 async def _dashboard_session_cleanup_loop(store: DashboardSessionStore) -> None:
     while True:
-        await asyncio.sleep(SESSION_CLEANUP_INTERVAL_SECONDS)
         for _ in range(SESSION_CLEANUP_MAX_BATCHES_PER_CYCLE):
             try:
                 pruned = await store.prune(batch_size=500)
@@ -734,6 +733,7 @@ async def _dashboard_session_cleanup_loop(store: DashboardSessionStore) -> None:
                 break
             # Yield between full batches so API requests and shutdown can proceed.
             await asyncio.sleep(0)
+        await asyncio.sleep(SESSION_CLEANUP_INTERVAL_SECONDS)
 
 
 def create_app(

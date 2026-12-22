@@ -803,3 +803,8 @@ per six-hour background cycle. It stops when a batch is shorter than 500 and
 yields between full batches. If a database error occurs, the current cycle
 stops and the worker retries at the next interval. Startup still performs one
 bounded 500-row prune before the worker begins.
+
+
+The session-retention worker begins its first bounded multi-batch pass
+immediately after the startup prune. It does not wait six hours before
+continuing a larger backlog; later cleanup cycles retain the six-hour interval.

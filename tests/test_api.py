@@ -4635,15 +4635,10 @@ async def test_dashboard_session_cleanup_loop_drains_bounded_batches_and_yields(
             return self.results.pop(0)
 
     store = RecordingStore()
-    interval_sleeps = 0
-
     async def controlled_sleep(seconds: float) -> None:
-        nonlocal interval_sleeps
         if seconds == 0:
             return
-        interval_sleeps += 1
-        if interval_sleeps > 1:
-            raise asyncio.CancelledError
+        raise asyncio.CancelledError
 
     monkeypatch.setattr("calypsa.api.asyncio.sleep", controlled_sleep)
     task = asyncio.create_task(_dashboard_session_cleanup_loop(store))

@@ -1130,3 +1130,12 @@ The dashboard session-retention worker processes up to five 500-row prune batche
 per six-hour cycle, stopping early when fewer than 500 rows are removed. It
 yields between full batches so request handling and graceful shutdown are not
 starved; failures stop the current cycle and retry at the next scheduled interval.
+
+
+### Phase 15 — Production readiness (Part 396): start session backlog cleanup immediately
+
+After the one-batch startup prune, the background retention worker now runs its
+first bounded multi-batch cycle immediately instead of waiting six hours. It
+then sleeps for the normal six-hour interval between subsequent cycles. This
+prevents a large pre-existing backlog from remaining mostly untouched until
+the first scheduled interval while preserving bounded work and cooperative yields.

@@ -220,3 +220,11 @@ The background session-retention worker removes at most five batches of 500
 rows per six-hour cycle. It stops early when a batch is not full, yields between
 full batches, and retries on the next cycle after a database error. This keeps
 cleanup bounded while draining larger backlogs faster than one batch per cycle.
+
+
+### Initial session cleanup cycle
+
+Startup performs one bounded 500-row prune, then the background worker starts
+its first multi-batch cleanup cycle immediately. Later cycles run every six
+hours, with a maximum of five 500-row batches per cycle and a yield between
+full batches.
