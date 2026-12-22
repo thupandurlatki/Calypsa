@@ -1284,26 +1284,27 @@ async def massban_requests_command(interaction: discord.Interaction) -> None:
     if not isinstance(client, CalypsaBot) or client.database is None:
         await interaction.response.send_message("Database is unavailable.", ephemeral=True)
         return
+    await interaction.response.defer(ephemeral=True)
     async with client.database.session() as session:
         subject = Subject(
             guild_id=interaction.guild.id, user_id=interaction.user.id,
             is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
         )
         if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
             )
             return
         requests = await MassbanApprovalService(session).list_pending(guild_id=interaction.guild.id)
     if not requests:
-        await interaction.response.send_message("There are no massban requests awaiting approval.", ephemeral=True)
+        await interaction.followup.send("There are no massban requests awaiting approval.", ephemeral=True)
         return
     lines = [
         f"**#{item.id}** · requester <@{item.requester_id}> · "
         f"{len(item.target_user_ids)} target(s) · expires {discord.utils.format_dt(item.expires_at, style='R')}"
         for item in requests
     ]
-    await interaction.response.send_message(
+    await interaction.followup.send(
         "**Pending massban approvals**\n" + "\n".join(lines), ephemeral=True
     )
 
@@ -1326,13 +1327,14 @@ async def massban_review_command(
     if not isinstance(client, CalypsaBot) or client.database is None:
         await interaction.response.send_message("Database is unavailable.", ephemeral=True)
         return
+    await interaction.response.defer(ephemeral=True)
     approve = decision.value == "approve"
     if approve:
         if not interaction.user.guild_permissions.ban_members:
-            await interaction.response.send_message("You need Discord Ban Members permission to approve and execute.", ephemeral=True)
+            await interaction.followup.send("You need Discord Ban Members permission to approve and execute.", ephemeral=True)
             return
         if interaction.guild.me is None or not interaction.guild.me.guild_permissions.ban_members:
-            await interaction.response.send_message("Calypsa is missing Discord Ban Members permission.", ephemeral=True)
+            await interaction.followup.send("Calypsa is missing Discord Ban Members permission.", ephemeral=True)
             return
     async with client.database.session() as session:
         subject = Subject(
@@ -1340,7 +1342,7 @@ async def massban_review_command(
             is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
         )
         if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
             )
             return
@@ -1351,15 +1353,14 @@ async def massban_review_command(
         if reviewed:
             await session.commit()
     if not reviewed:
-        await interaction.response.send_message(
+        await interaction.followup.send(
             "Request not found, expired, already reviewed, or you are its requester.",
             ephemeral=True,
         )
         return
     if not approve:
-        await interaction.response.send_message(f"Massban request **#{request_id}** rejected.", ephemeral=True)
+        await interaction.followup.send(f"Massban request **#{request_id}** rejected.", ephemeral=True)
         return
-    await interaction.response.defer(ephemeral=True)
     outcome = await execute_approved_massban(
         client.database, guild=interaction.guild,
         reviewer=interaction.user, request_id=request_id,
