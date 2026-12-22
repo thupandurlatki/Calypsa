@@ -451,6 +451,10 @@ async def test_security_configuration_rejects_invalid_actor_and_allowlist_reason
     session.get = AsyncMock()
     with pytest.raises(SecurityError, match="Actor ID"):
         await SecurityService(session).configure_raid(10, True, enabled=True)
+    with pytest.raises(SecurityError, match="Member ID"):
+        await SecurityService(session).add_allowlist(10, True, 20)
+    with pytest.raises(SecurityError, match="Member ID"):
+        await SecurityService(session).remove_allowlist(10, 0, 20)
     with pytest.raises(SecurityError, match="reason"):
         await SecurityService(session).add_allowlist(10, 40, 20, reason=123)
     session.get.assert_not_awaited()

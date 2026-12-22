@@ -116,10 +116,14 @@ class SecurityService:
         ))
 
     @staticmethod
-    def _validate_configuration_identity(guild_id: int, actor_id: int) -> None:
-        for value, label in ((guild_id, "Guild ID"), (actor_id, "Actor ID")):
-            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-                raise SecurityError(f"{label} must be a positive integer.")
+    def _validate_positive_id(value: int, label: str) -> None:
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise SecurityError(f"{label} must be a positive integer.")
+
+    @classmethod
+    def _validate_configuration_identity(cls, guild_id: int, actor_id: int) -> None:
+        cls._validate_positive_id(guild_id, "Guild ID")
+        cls._validate_positive_id(actor_id, "Actor ID")
 
     @staticmethod
     def _validate_optional_integer(value: int | None, label: str, minimum: int, maximum: int) -> None:
@@ -228,7 +232,7 @@ class SecurityService:
         self, guild_id: int, user_id: int, actor_id: int, reason: str | None = None
     ) -> SecurityAllowlist:
         self._validate_configuration_identity(guild_id, actor_id)
-        self._validate_configuration_identity(guild_id, user_id)
+        self._validate_positive_id(user_id, "Member ID")
         if reason is not None and not isinstance(reason, str):
             raise SecurityError("Allowlist reason must be a string or None.")
         if reason is not None and len(reason) > 500:
