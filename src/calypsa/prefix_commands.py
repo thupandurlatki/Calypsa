@@ -648,6 +648,41 @@ class PrefixCommands(commands.Cog):
         except discord.Forbidden:
             await ctx.reply("I could not DM you the pending massban details. Enable DMs and try again.", mention_author=False)
 
+    @commands.command(name="massban-inspect")
+    async def massban_inspect_prefix(self, ctx: commands.Context, request_id: int) -> None:
+        """Inspect a massban request and per-target execution state privately."""
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
+                await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
+                return
+            request = await MassbanApprovalService(session).get_request(
+                guild_id=guild.id, request_id=request_id,
+            )
+        if request is None:
+            await ctx.reply("Massban request not found in this server.", mention_author=False)
+            return
+        result_lines = [
+            f"• `{item.get('target_id')}` — {item.get('status')}"
+            + (f" · Case #{item.get('case_number')}" if item.get("case_number") else "")
+            + (f" · {discord.utils.escape_mentions(str(item.get('message', ''))[:200])}" if item.get("message") else "")
+            for item in (request.results or [])
+        ]
+        body = (
+            f"**Massban request #{request.id}**\n"
+            f"Status: **{request.status}**\n"
+            f"Requester ID: `{request.requester_id}` · Reviewer ID: `{request.reviewer_id or '—'}`\n"
+            f"Targets: {', '.join(str(item) for item in request.target_user_ids)}\n"
+            f"Reason: {discord.utils.escape_mentions(discord.utils.escape_markdown(request.reason[:500]))}\n"
+            f"Expires: {discord.utils.format_dt(request.expires_at, style='R')}\n"
+            + ("**Per-target results**\n" + "\n".join(result_lines) if result_lines else "No target execution has started.")
+        )
+        try:
+            await actor.send(body)
+            await ctx.reply("Massban request details sent to your DMs.", mention_author=False)
+        except discord.Forbidden:
+            await ctx.reply("I could not DM the request details. Enable DMs and try again.", mention_author=False)
+
     @commands.command(name="massban-review")
     async def massban_review_prefix(
         self, ctx: commands.Context, request_id: int, decision: str, *, note: str = "",
