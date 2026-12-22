@@ -486,6 +486,13 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     if pool_utilization is not None and pool_utilization >= 90:
         warnings.append(f"database connection pool usage is high ({pool_utilization:.1f}%)")
 
+    retention_worker = str(snapshot.get("audit_retention_worker", "unknown"))
+    if retention_worker == "stopped":
+        warnings.append("audit retention worker is stopped")
+    retention_error = str(snapshot.get("audit_retention_last_error", "n/a"))
+    if retention_error not in {"", "n/a", "None"}:
+        warnings.append(f"audit retention worker last failed at {retention_error}")
+
     audit_pending = number("audit_queue_pending")
     audit_capacity = number("audit_queue_capacity")
     audit_utilization = number("audit_queue_utilization_percent")
@@ -617,7 +624,8 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_retention_deleted_failed', 'n/a')} failed / "
         f"{snapshot.get('audit_retention_deleted_history', 'n/a')} history events / "
         f"{snapshot.get('audit_retention_deleted_security_incidents', 'n/a')} security incidents · last run "
-        f"{snapshot.get('audit_retention_last_run', 'n/a')} · oldest "
+        f"{snapshot.get('audit_retention_last_run', 'n/a')} · last error "
+        f"{snapshot.get('audit_retention_last_error', 'n/a')} · oldest "
         f"{snapshot.get('audit_outbox_oldest_age_seconds', 'n/a')}s)"
     )
     return state, details

@@ -952,3 +952,6 @@ The `status` health summary also reports the cumulative number of security incid
 
 
 Honeypot handling fails closed after a non-owner message is confirmed to target the configured honeypot channel. If allowlist lookup or subsequent deletion/incident/alert processing raises unexpectedly, the event remains marked handled and is not passed to prefix-command processing. Guild owners and members successfully found on the allowlist still bypass honeypot handling.
+
+
+The health summary degrades if the audit-retention worker is stopped or its most recent cleanup pass failed. A subsequent successful pass clears the error timestamp and restores normal health, while cumulative deletion counters remain visible.

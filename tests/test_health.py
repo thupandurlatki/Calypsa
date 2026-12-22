@@ -885,3 +885,35 @@ async def test_health_snapshot_reports_overdue_temporary_role_records():
         assert "Temporary-role expiry: 1 overdue" in health_summary(snapshot)[1]
     finally:
         await engine.dispose()
+
+
+def test_audit_retention_worker_stopped_degrades_health():
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "audit_retention_worker": "stopped",
+        "audit_retention_last_error": "n/a",
+    }
+    assert health_warnings(snapshot) == ["audit retention worker is stopped"]
+    state, details = health_summary({
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        **snapshot,
+    })
+    assert state == "Degraded"
+    assert "audit retention worker is stopped" in details
+
+
+def test_audit_retention_last_error_degrades_health_until_recovered():
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "audit_retention_worker": "running",
+        "audit_retention_last_error": "2026-12-22T11:30:00+00:00",
+    }
+    assert health_warnings(snapshot) == [
+        "audit retention worker last failed at 2026-12-22T11:30:00+00:00"
+    ]
+    state, details = health_summary({
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        **snapshot,
+    })
+    assert state == "Degraded"
+    assert "last error 2026-12-22T11:30:00+00:00" in details
