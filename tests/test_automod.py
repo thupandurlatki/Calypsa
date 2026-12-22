@@ -1,3 +1,5 @@
+import pytest
+
 from calypsa.automod import (
     MessageRateTracker,
     count_emoji,
