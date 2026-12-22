@@ -5019,3 +5019,40 @@ async def test_discord_oauth_rejects_user_ids_outside_postgres_bigint_before_ses
         assert callback.status_code == 303
         assert callback.headers["location"] == "/?auth_error=oauth_failed"
         assert app.state.dashboard_session_store.rows == {}
+
+
+@pytest.mark.parametrize(
+    "channel_id",
+    ["１２３", "١٢٣", "+123", "0", "9223372036854775808", "12345678901234567890"],
+)
+def test_dashboard_security_channel_ids_require_positive_ascii_snowflakes(channel_id):
+    from pydantic import ValidationError
+    from calypsa.api import SecuritySettingsUpdate
+
+    with pytest.raises(ValidationError):
+        SecuritySettingsUpdate(
+            raid_enabled=False,
+            raid_join_threshold=2,
+            raid_window_seconds=5,
+            anti_nuke_enabled=False,
+            nuke_action_threshold=2,
+            nuke_window_seconds=5,
+            honeypot_channel_id=channel_id,
+            alert_channel_id=None,
+        )
+
+
+def test_dashboard_security_channel_ids_accept_valid_ascii_snowflakes():
+    from calypsa.api import SecuritySettingsUpdate
+
+    payload = SecuritySettingsUpdate(
+        raid_enabled=False,
+        raid_join_threshold=2,
+        raid_window_seconds=5,
+        anti_nuke_enabled=False,
+        nuke_action_threshold=2,
+        nuke_window_seconds=5,
+        honeypot_channel_id="123456789012345678",
+        alert_channel_id=None,
+    )
+    assert payload.honeypot_channel_id == "123456789012345678"
