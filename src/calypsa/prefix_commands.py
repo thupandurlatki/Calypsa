@@ -17,7 +17,7 @@ from calypsa.audit_logging import AuditLogService
 from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
-from calypsa.massban_approvals import MassbanApprovalService, execute_approved_massban
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -590,12 +590,16 @@ class PrefixCommands(commands.Cog):
                     await ctx.reply(f"Member ID {user_id} is not a member of this server.", mention_author=False)
                     return
             targets.append(target)
-        async with database.session() as session:
-            request = await MassbanApprovalService(session).create_request(
-                guild_id=guild.id, requester_id=actor.id,
-                target_user_ids=[target.id for target in targets], reason=reason,
-            )
-            await session.commit()
+        try:
+            async with database.session() as session:
+                request = await MassbanApprovalService(session).create_request(
+                    guild_id=guild.id, requester_id=actor.id,
+                    target_user_ids=[target.id for target in targets], reason=reason,
+                )
+                await session.commit()
+        except MassbanApprovalError as exc:
+            await ctx.reply(f"Massban request rejected: {exc}", mention_author=False)
+            return
         await ctx.reply(
             f"Massban request **#{request.id}** submitted for independent staff approval "
             f"({len(targets)} target(s)). No bans have been executed yet.",
@@ -665,12 +669,16 @@ class PrefixCommands(commands.Cog):
             if guild.me is None or not guild.me.guild_permissions.ban_members:
                 await ctx.reply("Calypsa is missing Discord Ban Members permission.", mention_author=False)
                 return
-        async with database.session() as session:
-            reviewed = await MassbanApprovalService(session).review_request(
-                guild_id=guild.id, request_id=request_id, reviewer_id=actor.id,
-                approve=(normalized == "approve"), note=note,
-            )
-            await session.commit()
+        try:
+            async with database.session() as session:
+                reviewed = await MassbanApprovalService(session).review_request(
+                    guild_id=guild.id, request_id=request_id, reviewer_id=actor.id,
+                    approve=(normalized == "approve"), note=note,
+                )
+                await session.commit()
+        except MassbanApprovalError as exc:
+            await ctx.reply(f"Massban review rejected: {exc}", mention_author=False)
+            return
         if not reviewed:
             await ctx.reply(
                 "Request not found, expired, already reviewed, or you are its requester.",
