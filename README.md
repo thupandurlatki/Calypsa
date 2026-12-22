@@ -1229,3 +1229,5 @@ Dashboard moderation and audit query filters (`target_id` and `actor_id`) accept
 The dashboard rate limiter computes elapsed age directly instead of comparing timestamps to a subtracted cutoff. This preserves active windows even when an injected finite monotonic clock has a very large numeric origin and subtraction of the window would lose precision.
 
 Regression coverage also confirms the unsigned 64-bit maximum (`18446744073709551615`) remains accepted, while values above it are rejected.
+
+The Discord OAuth callback validates `expires_in` as a non-boolean integer from 1 through 31,536,000 seconds before attempting session creation. Invalid provider lifetimes are reported as OAuth failures, not session-storage outages.
