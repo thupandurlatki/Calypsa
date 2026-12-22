@@ -2226,6 +2226,52 @@ async def test_dashboard_private_content_type_accepts_well_formed_quoted_utf8_ch
 
 
 @pytest.mark.asyncio
+async def test_dashboard_safe_methods_reject_nonempty_request_bodies():
+    app = create_app()
+
+    @app.get("/api/v1/test/safe-method-body")
+    async def safe_get_probe():
+        return {"ok": True}
+
+    @app.head("/api/v1/test/safe-method-body")
+    async def safe_head_probe():
+        return None
+
+    @app.options("/api/v1/test/safe-method-body", status_code=204)
+    async def safe_options_probe():
+        return None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        get_with_body = await client.request(
+            "GET", "/api/v1/test/safe-method-body",
+            content=b"{}", headers={"Content-Type": "application/json"},
+        )
+        head_with_body = await client.request(
+            "HEAD", "/api/v1/test/safe-method-body",
+            content=b"{}", headers={"Content-Type": "application/json"},
+        )
+        options_with_body = await client.request(
+            "OPTIONS", "/api/v1/test/safe-method-body",
+            content=b"{}", headers={"Content-Type": "application/json"},
+        )
+        get_without_body = await client.get("/api/v1/test/safe-method-body")
+        options_without_body = await client.options("/api/v1/test/safe-method-body")
+
+    for response in (get_with_body, head_with_body, options_with_body):
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Request body is not allowed for this method."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
+    assert get_without_body.status_code == 200
+    assert options_without_body.status_code == 204
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_content_metadata_rejects_duplicate_and_unsupported_values():
     app = create_app()
 

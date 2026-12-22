@@ -745,3 +745,5 @@ HTTP 400 with `Invalid query string.` can indicate a truncated or malformed perc
 HTTP 400 with `Invalid query string.` may indicate empty query parameter names or decoded control characters, in addition to malformed percent escapes and invalid UTF-8. Correct the client query encoding; do not strip or rewrite control characters in an intermediary.
 
 OAuth and dashboard API query strings share the same strict percent/UTF-8/control parser. HTTP 400 on `/auth` may indicate malformed encoding, empty names or duplicate non-security parameters. Repeated OAuth `code`, `state` or `error` values intentionally receive the generic invalid-state redirect instead, and the callback clears the temporary cookies.
+
+A HTTP 400 response stating that a request body is not allowed for the method indicates a non-empty GET, HEAD or OPTIONS request to a private dashboard route. Check browser clients and intermediaries for accidental body attachment; do not loosen this guard to accommodate malformed read requests.

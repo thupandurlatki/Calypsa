@@ -1065,3 +1065,5 @@ Private dashboard API query strings now reject malformed percent escapes (missin
 The private API query parser rejects empty parameter names and decoded C0/C1 control characters (including NUL, CR/LF, DEL and C1 controls) with HTTP 400. Ordinary spaces and valid UTF-8 percent-encoded query values remain supported.
 
 The same strict query-string parser now applies to `/auth` as well as `/api/v1`, rejecting malformed percent escapes, invalid UTF-8, empty names, decoded controls and duplicate parameter names before auth route dispatch. Duplicate OAuth `code`, `state` and `error` values are passed to the callback-specific guard, which returns the generic invalid-state redirect and clears temporary cookies.
+
+Dashboard `/api/v1` and `/auth` reject non-empty request bodies on GET, HEAD and OPTIONS methods with HTTP 400. Empty-body reads and preflight requests continue to work; state-changing routes retain their JSON-body support.

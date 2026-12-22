@@ -164,3 +164,5 @@ The `/api/v1` query parser validates every percent escape before decoding. A per
 After percent decoding, private API query parameters must have non-empty names and may not contain C0/C1 control characters. Empty names and control values such as `%00`, `%0D%0A`, `%7F` or C1 controls return HTTP 400 before route dispatch; ordinary spaces and valid UTF-8 query values remain supported.
 
 Strict query parsing applies to both `/api/v1` and `/auth`. Malformed percent escapes, invalid UTF-8, empty parameter names, decoded C0/C1 controls and duplicate names return HTTP 400 before route dispatch. The Discord OAuth callback is the deliberate exception for repeated `code`, `state` or `error` parameters: those are handled by the callback-specific invalid-state flow, which clears the temporary OAuth cookies.
+
+Private dashboard routes reject non-empty bodies on GET, HEAD and OPTIONS with HTTP 400 before route dispatch. These methods remain available without a body (including OPTIONS preflight). JSON payloads remain supported on state-changing methods such as POST, PUT, PATCH and DELETE.

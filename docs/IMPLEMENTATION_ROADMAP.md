@@ -3633,4 +3633,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve temporary OAuth cookie clearing and generic error redirects for ambiguous callback security parameters.
 - [x] Add regression coverage for malformed escapes, controls, empty names and duplicate unknown auth parameters.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1613 passed all 7 jobs; Railway deployment def48207-191e-4463-9e97-e6bd983d668f succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 383): Reject bodies on safe dashboard methods
+
+- [x] Reject non-empty request bodies on GET, HEAD and OPTIONS for /api/v1 and /auth before route dispatch.
+- [x] Preserve empty-body GET, HEAD and OPTIONS behavior, including OPTIONS preflight.
+- [x] Preserve JSON payload support on state-changing methods.
+- [x] Return HTTP 400 with the complete private no-store/security-header policy.
+- [x] Add regression coverage for GET, HEAD and OPTIONS body rejection plus valid empty-body requests.
+- [x] Update README, Dashboard API documentation and Operations Runbook.

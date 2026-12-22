@@ -405,6 +405,10 @@ class DashboardRequestLimitsMiddleware:
             await reject(400, "Invalid request body length.")
             return
 
+        if body and str(scope.get("method", "")).upper() in {"GET", "HEAD", "OPTIONS"}:
+            await reject(400, "Request body is not allowed for this method.")
+            return
+
         if body:
             if not content_types:
                 await reject(415, "Request body must use a JSON content type.")
