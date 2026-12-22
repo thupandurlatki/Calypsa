@@ -362,3 +362,42 @@ async def test_approved_massban_executor_uses_reviewer_and_persists_cases(monkey
             {"target_id": 11, "status": "completed", "case_number": 711},
             {"target_id": 12, "status": "completed", "case_number": 712},
         ]
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_marks_unexpected_outcome_unknown(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            calls.append(target.id)
+            if target.id == 11:
+                raise RuntimeError("simulated failure after external API call")
+            return SimpleNamespace(case_number=912)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    from calypsa.massban_approvals import execute_massban_without_approval
+
+    results = await execute_massban_without_approval(
+        Database(),
+        guild=SimpleNamespace(id=100),
+        actor=SimpleNamespace(id=42),
+        targets=[SimpleNamespace(id=11), SimpleNamespace(id=12)],
+        reason="Ambiguous outcome test",
+    )
+
+    assert [item["status"] for item in results] == ["unknown", "completed"]
+    assert results[0]["target_id"] == 11
+    assert "ambiguous" in results[0]["message"].lower()
+    assert results[1]["case_number"] == 912
+    assert calls == [11, 12]
