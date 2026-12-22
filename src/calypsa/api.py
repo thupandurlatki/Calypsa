@@ -1403,6 +1403,20 @@ def create_app(
                 access_token = token_data.get("access_token")
                 if not isinstance(access_token, str) or not access_token:
                     raise ValueError("Discord did not return an access token.")
+                granted_scope = token_data.get("scope")
+                if isinstance(granted_scope, str):
+                    granted_scopes = set(granted_scope.split())
+                    log.info(
+                        "Discord dashboard OAuth scopes received: scope_field_present=true "
+                        "identify=%s guilds=%s",
+                        "identify" in granted_scopes,
+                        "guilds" in granted_scopes,
+                    )
+                else:
+                    log.warning(
+                        "Discord dashboard OAuth token response omitted a valid scope field; "
+                        "requested identify and guilds scopes.",
+                    )
                 async with client.stream(
                     "GET",
                     DISCORD_USER_URL,
@@ -1584,8 +1598,16 @@ def create_app(
             raise HTTPException(status_code=502, detail="Discord returned an invalid server list.")
 
         manageable: list[dict[str, object]] = []
+        diagnostics = {
+            "total": len(guild_data),
+            "non_object": 0,
+            "invalid_identity": 0,
+            "invalid_permissions": 0,
+            "manageable": 0,
+        }
         for guild in guild_data:
             if not isinstance(guild, dict):
+                diagnostics["non_object"] += 1
                 continue
             guild_id, name = guild.get("id"), guild.get("name")
             if (
@@ -1596,6 +1618,7 @@ def create_app(
                 or not 1 <= int(guild_id) <= MAX_POSTGRES_BIGINT
                 or not isinstance(name, str)
             ):
+                diagnostics["invalid_identity"] += 1
                 continue
             raw_permissions = guild.get("permissions")
             if (
@@ -1604,9 +1627,11 @@ def create_app(
                 or not raw_permissions.isdecimal()
                 or len(raw_permissions) > 20
             ):
+                diagnostics["invalid_permissions"] += 1
                 continue
             permissions = int(raw_permissions)
             if permissions > (1 << 64) - 1:
+                diagnostics["invalid_permissions"] += 1
                 continue
             is_owner = guild.get("owner") is True
             can_manage = is_owner or bool(permissions & (8 | 32))
@@ -1619,6 +1644,14 @@ def create_app(
                     "is_owner": is_owner,
                     "can_manage": True,
                 })
+                diagnostics["manageable"] += 1
+        log.info(
+            "Discord dashboard guild list processed: total=%d non_object=%d "
+            "invalid_identity=%d invalid_permissions=%d manageable=%d",
+            diagnostics["total"], diagnostics["non_object"],
+            diagnostics["invalid_identity"], diagnostics["invalid_permissions"],
+            diagnostics["manageable"],
+        )
         manageable.sort(key=lambda item: str(item["name"]).casefold())
         return {"guilds": manageable}
 
