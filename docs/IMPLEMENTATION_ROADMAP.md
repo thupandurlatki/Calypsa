@@ -4288,7 +4288,7 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Deploy the dashboard frontend from /dashboard using its Nginx Dockerfile and private API upstream; expose it at `https://calypsa-dashboard-production.up.railway.app` after API health checks pass.
 - [x] Configure API `DISCORD_CLIENT_SECRET` as a Railway reference to the existing Worker secret (`${{Calypsa.DISCORD_CLIENT_SECRET}}`); the secret value was not read or exposed.
 - [x] Register `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback` in the Discord Developer Portal (owner confirmed saved; the Redirects field displays the exact URI).
-- [ ] Verify `/health/auth-ready` returns HTTP 200, then complete and verify an end-to-end Discord OAuth login and dashboard session.
+- [x] Verify `/health/auth-ready` returns HTTP 200 and complete an end-to-end Discord OAuth login and dashboard session; the signed-in dashboard now lists the user's manageable servers.
 - [x] Compatibility/integration pass: preserve the existing single Discord worker and its pre-deploy migration command; keep dashboard API at one replica while its process-local OAuth limiter is used; do not expose API secrets or the API service publicly; verify frontend same-origin /auth, /api and /health proxying through the successful `/health/ready` check.
 
 
@@ -4340,7 +4340,7 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Reconcile the milestone summary with completed role-based mute implementation (Part 219), durable temporary-role expiry (Part 220), manual safety recovery (Part 222), and serialized assignment changes (Part 223).
 - [x] Remove stale README and roadmap claims that the mute-role workflow and production migration verification are still outstanding.
 - [x] Record the remaining multi-staff massban approval and broader channel-management integration-test gaps without implying they are implemented.
-- [x] Record the owner-confirmed Discord OAuth callback registration while keeping runtime readiness and end-to-end login verification open.
+- [x] Record the owner-confirmed Discord OAuth callback registration, HTTP 200 auth readiness, successful end-to-end OAuth session, and verified manageable-server discovery.
 - [x] Compatibility pass: no runtime code, command registration, prefix/slash parity, help, RBAC, audit, database schema, or worker lifecycle changed; verified the existing `/mute-role` group and `mute-role` prefix group remain registered, and all four production services remain healthy.
 - [x] Validation: documentation-only diff; current baseline CI run #1859 passed all jobs. No new application build or migration is required for this documentation reconciliation.
 
@@ -4355,3 +4355,12 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Verify unlock-all retains saved lock state when the channel is absent from the guild cache.
 - [x] Compatibility pass: no runtime behavior, prefix/slash command registrations, dynamic help, RBAC catalog, audit schema, migration, or worker lifecycle changed; existing command surfaces continue to call the same ChannelManagementService.
 - [x] Final validation: GitHub Actions run #1866 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and container builds). Live Discord guild/channel integration testing remains separate and is not claimed by these service-level tests.
+
+
+## Phase 16 — Release verification (Part 449): reconcile dashboard OAuth and guild discovery documentation
+
+- [x] Close the stale OAuth checklist item using production evidence: `/health/auth-ready` returned HTTP 200, the user completed Discord OAuth sign-in, and the dashboard successfully displayed manageable servers after the permission-format fix.
+- [x] Correct the Dashboard API and Operations Runbook descriptions of Discord guild permissions: prefer `permissions_new`; otherwise accept legacy `permissions` as a non-negative JSON integer or ASCII decimal string; recognize owners independently; retain strict uint64 and Manage Server/Administrator checks for non-owners.
+- [x] Ensure the troubleshooting guidance no longer instructs operators to reject valid integer permission fields or repeat OAuth authorization without evidence.
+- [x] Compatibility pass: documentation-only; no OAuth/session implementation, API response contract, prefix/slash parity, dynamic help, RBAC, audit, schema/migrations, or Worker lifecycle changes.
+- [x] Production baseline at reconciliation: all four Railway services online with zero reported issues and zero recent failures; Part 448 documentation deployment completed successfully.
