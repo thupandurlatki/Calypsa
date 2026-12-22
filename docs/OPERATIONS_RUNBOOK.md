@@ -931,3 +931,8 @@ Security settings and allowlist lookups reject invalid guild/member IDs before q
 ### Security event tracker input validation
 
 The in-process anti-raid/anti-nuke tracker validates event keys, thresholds, windows, cooldowns and optional test clock values before touching its bounded LRU state. Keys must be non-empty hashable tuples; thresholds/windows are positive integers; cooldowns are non-negative integers; boolean/fractional values are rejected; and injected times must be finite numbers. These checks protect internal callers and tests in addition to the validated guild settings. Invalid inputs raise `ValueError` without mutating tracker state.
+
+
+### Security tracker event-history capacity
+
+Each active tracker key retains at most 100 event timestamps, the maximum supported event threshold. The tracker rejects thresholds outside 1–100 and windows outside 1–120 seconds before updating state. This bounds memory even when one guild/actor generates a sustained burst; the retained most-recent events preserve correct sliding-window decisions for every supported threshold.

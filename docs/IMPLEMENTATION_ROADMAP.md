@@ -4136,3 +4136,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: confirmed the existing raid detector supplies tuple keys and persisted integer thresholds/windows; alert cooldown callers retain their existing defaults; LRU eviction, paired cooldown cleanup, sliding-window semantics, bot event hooks, alert delivery, RBAC, audit history, command surfaces, schema and lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.
+
+
+## Phase 15 — Production Readiness (Part 433): Bound per-key Security event history
+
+- [x] Bound each active event key to 100 timestamps, matching the maximum supported raid threshold.
+- [x] Restrict tracker thresholds to 1–100 and windows to 1–120 seconds before state mutation.
+- [x] Preserve sliding-window correctness by retaining the most recent 100 timestamps, sufficient for every supported threshold.
+- [x] Add tests for maximum threshold/window boundaries and sustained bursts exceeding the per-key history cap.
+- [x] Compatibility pass: verified persisted raid/anti-nuke setting ranges (raid threshold 2–100, anti-nuke threshold 2–20, both windows 3–120), existing bot callsites, cooldown LRU pairing/eviction, alert behavior, prefix/slash interfaces, RBAC, audit and incident contracts, database schema and lifecycle hooks.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

@@ -61,15 +61,15 @@ class SecurityEventTracker:
         now: float | None = None,
     ) -> bool:
         self._validate_key(key)
-        self._validate_integer(threshold, "Event threshold", 1)
-        self._validate_integer(window, "Event window", 1)
+        self._validate_integer(threshold, "Event threshold", 1, 100)
+        self._validate_integer(window, "Event window", 1, 120)
         current = self._validated_now(now)
         events = self._events.get(key)
         if events is None:
             if len(self._events) >= self._max_keys:
                 evicted_key, _ = self._events.popitem(last=False)
                 self._alert_expiry.pop(evicted_key, None)
-            events = deque()
+            events = deque(maxlen=100)
             self._events[key] = events
         else:
             self._events.move_to_end(key)

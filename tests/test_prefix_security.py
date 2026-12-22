@@ -586,3 +586,29 @@ def test_security_event_tracker_accepts_valid_integer_clock_and_zero_cooldown():
     assert tracker.hit(("raid", 1), threshold=2, window=10, now=1)
     assert tracker.alert_ready(("raid", 1), cooldown=0, now=1)
     assert tracker.alert_ready(("raid", 1), cooldown=0, now=1)
+
+
+@pytest.mark.parametrize("threshold", [101, 1000])
+def test_security_event_tracker_rejects_thresholds_above_supported_maximum(threshold):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="between 1 and 100"):
+        tracker.hit(("raid", 1), threshold=threshold, window=10, now=0)
+    assert not tracker._events
+
+
+@pytest.mark.parametrize("window", [121, 1000])
+def test_security_event_tracker_rejects_windows_above_supported_maximum(window):
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="between 1 and 120"):
+        tracker.hit(("raid", 1), threshold=2, window=window, now=0)
+    assert not tracker._events
+
+
+def test_security_event_tracker_bounds_event_history_per_key():
+    tracker = SecurityEventTracker()
+    key = ("raid", 123)
+    for index in range(250):
+        tracker.hit(key, threshold=100, window=120, now=index / 10)
+    assert len(tracker._events[key]) == 100
+    assert tracker.hit(key, threshold=100, window=120, now=25)
+    assert len(tracker._events[key]) == 100

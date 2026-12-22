@@ -1263,3 +1263,6 @@ Security incident and lookup service methods validate guild/member/actor/target/
 
 
 The anti-raid/anti-nuke event tracker validates its internal API before mutating state: keys must be non-empty hashable tuples, thresholds and windows must be positive non-boolean integers, cooldowns must be non-negative non-boolean integers, and injected clock values must be finite numbers. Invalid tracker calls fail closed without creating or changing event/cooldown entries.
+
+
+Security tracker event histories are bounded per key to the maximum supported burst threshold (100 timestamps). Event thresholds are restricted to 1–100 and windows to 1–120 seconds, matching the persisted anti-raid/anti-nuke configuration contracts. High-volume bursts therefore cannot grow one key's timestamp deque without limit.
