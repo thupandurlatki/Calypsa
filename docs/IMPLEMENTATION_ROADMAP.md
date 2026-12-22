@@ -4293,3 +4293,19 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Require the normal CI suite to validate the runtime image and all supported Python versions before deployment.
 - [x] Compatibility pass: preserve API bind settings, FastAPI lifespan, database/session cleanup lifecycle, OAuth configuration, route behavior, and the existing single worker migration owner.
 - [ ] Redeploy API, verify /health/ready, then redeploy dashboard frontend and verify same-origin API proxying.
+
+
+## Discord voice dependency support
+
+The worker installs Discord voice runtime dependencies explicitly rather than
+using `discord.py[voice]`. The published voice extra currently constrains
+PyNaCl below 1.6, which would select the older 1.5.0 line. Calypsa instead
+requires `PyNaCl>=1.6.2,<1.7` (includes the libsodium update addressing
+CVE-2025-69277) and `davey>=0.1.4,<0.2.0`, while retaining the existing
+`discord.py` dependency. This keeps the required imports available without
+allowing the voice extra to downgrade PyNaCl.
+
+Voice support is dependency-enabled only after deployment; an actual Discord
+voice join/playback test is still required before declaring end-to-end voice
+support verified. Audio playback additionally requires an Opus-capable source
+or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
