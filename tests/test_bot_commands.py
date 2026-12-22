@@ -1511,3 +1511,66 @@ async def test_honeypot_failures_after_channel_match_still_block_command_dispatc
         message.delete.assert_not_awaited()
     else:
         message.delete.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_honeypot_cooldown_deletes_every_message_but_records_one_incident(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.bot import CalypsaBot
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    incident = SimpleNamespace(id=1)
+    calls = {"incidents": 0}
+
+    class Service:
+        def __init__(self, session):
+            pass
+
+        async def get_settings(self, guild_id):
+            return SimpleNamespace(honeypot_channel_id=99202)
+
+        async def is_allowlisted(self, guild_id, user_id):
+            return False
+
+        async def record_incident(self, *args, **kwargs):
+            calls["incidents"] += 1
+            return incident, None
+
+    send_alert = AsyncMock()
+    monkeypatch.setattr("calypsa.bot.SecurityService", Service)
+    monkeypatch.setattr("calypsa.bot.send_security_alert", send_alert)
+
+    guild = SimpleNamespace(id=99201, owner_id=99200)
+    bot = SimpleNamespace(database=Database())
+    messages = [
+        SimpleNamespace(
+            id=99203 + index,
+            guild=guild,
+            author=SimpleNamespace(id=99300 + index, bot=False),
+            channel=SimpleNamespace(id=99202),
+            delete=AsyncMock(),
+        )
+        for index in range(2)
+    ]
+
+    results = [
+        await CalypsaBot._security_honeypot_message(bot, message)
+        for message in messages
+    ]
+
+    assert results == [True, True]
+    for message in messages:
+        message.delete.assert_awaited_once()
+    assert calls["incidents"] == 1
+    send_alert.assert_awaited_once_with(guild, None, incident)

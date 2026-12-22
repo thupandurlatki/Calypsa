@@ -4185,4 +4185,13 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Add regression tests for allowlist-store and incident-store failures after honeypot channel matching.
 - [x] Compatibility pass: on_message still skips AutoMod/AFK/command processing for handled messages; owner/allowlist semantics, deletion attempts, cooldown, incident details and alert delivery remain unchanged; no prefix/slash, RBAC, audit schema or lifecycle changes.
 - [x] Update README and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1782 passed all 7 jobs; Railway deployment `5dddec61-26a0-487c-b129-3f1467ddd849` reached `SUCCESS`; both production services were healthy with zero issues/failures.
+
+
+## Phase 15 — Production Readiness (Part 437): Verify honeypot flood control end to end
+
+- [x] Add a bot-level regression test that invokes the real honeypot event handler for multiple users in the same guild/channel.
+- [x] Verify every offending message is deleted and marked handled while only the first event persists an incident and sends an alert during the cooldown.
+- [x] Compatibility pass: confirms the tracker cooldown is wired to the bot event path, not only tested in isolation; owner/allowlist handling, command dispatch blocking, incident persistence, alert delivery, RBAC, schema and lifecycle remain unchanged.
+- [x] Keep README and Operations Runbook contracts aligned with the previously documented 60-second per-channel behavior.
 - [ ] Final CI and production verification pending.
