@@ -772,3 +772,9 @@ valid IP literal, canonicalizes IPv4-mapped IPv6 to IPv4, and ignores scoped
 IPv6, bracketed, comma-separated or malformed values by falling back to the
 ASGI peer. This avoids separate rate-limit buckets for equivalent IPv4 and
 IPv4-mapped IPv6 identities. Keep the flag false on the existing worker.
+
+
+Rate-limit client identity is canonicalized after selecting either the trusted
+Railway edge address or the ASGI peer. IPv4-mapped IPv6 is collapsed to IPv4
+from either source. A scoped IPv6 peer is classified as unknown; do not
+configure interface-scoped addresses as externally meaningful client IDs.
