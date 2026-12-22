@@ -50,7 +50,7 @@ The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verifi
 - `DATABASE_URL` — shared PostgreSQL database.
 - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` — OAuth application credentials.
 - `DASHBOARD_OAUTH_REDIRECT_URI` — set to `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback`; register this exact URL in the Discord Developer Portal.
-- `DISCORD_CLIENT_SECRET` — still required on the Calypsa API service before OAuth login can become ready; set it directly in Railway and do not expose it to the frontend.
+- `DISCORD_CLIENT_SECRET` — required on the Calypsa API service before OAuth login can become ready. Prefer a Railway variable reference to the existing Worker secret (`${{Calypsa.DISCORD_CLIENT_SECRET}}`) when both services use the same Discord application; otherwise set the secret in the API service's Railway Variables. Never expose the value to the frontend, chat, logs or source control.
 - `DASHBOARD_SESSION_SECRET` — high-entropy secret of at least 32 characters.
 - `DISCORD_BOT_TOKEN` — private shared-variable reference to the existing bot token, required for member verification during RBAC role assignment.
 - `PORT=8000` — container listener; Railway may provide this automatically.
