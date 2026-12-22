@@ -122,7 +122,7 @@ Case numbering uses PostgreSQL upsert and row locking.
 
 Warn is currently an internal case record. Timeout is limited to Discord's 28-day
 maximum. Softban is a ban followed by an unban; a failed unban is recorded as
-`partial` and requires staff review. Massban is limited to five members and requires requester confirmation followed by independent approval and execution from a second staff member. Prefix and slash commands expose request listing, review and requester cancellation; requests expire after 24 hours and interrupted executions require manual reconciliation.
+`partial` and requires staff review. Massban is limited to five members and requires requester confirmation followed by independent approval and execution from a second staff member. Prefix and slash commands expose request listing, private inspection (also available to the requester), review and requester cancellation; requests expire after 24 hours and interrupted executions require manual reconciliation.
 
 ## Railway
 
