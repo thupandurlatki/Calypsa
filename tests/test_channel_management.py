@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 from types import SimpleNamespace
 
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
-from calypsa.models import AuditLogEntry, Base
+from calypsa.models import AuditLogEntry, Base, ChannelLockState
 
 
 @pytest.mark.asyncio
