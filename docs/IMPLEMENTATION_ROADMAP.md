@@ -4372,3 +4372,12 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Keep the genuinely outstanding multi-staff massban approval and live Discord guild/channel integration work explicitly marked as planned rather than claiming completion.
 - [x] Compatibility pass: documentation-only; no commands, dynamic help, RBAC, audit, API/session behavior, database schema/migrations, or Worker lifecycle changed.
 - [x] Cross-check against the Part 449 production verification record and the user's confirmation that the server list is now correct.
+
+
+## Phase 16 — Release verification (Part 451): unify strict massban member-ID validation
+
+- [x] Add one shared parser for prefix and slash massban input: 1–5 unique positive ASCII decimal snowflakes within PostgreSQL signed BIGINT range.
+- [x] Reject Unicode decimal lookalikes, signs, zero, empty comma-separated entries, duplicates, excessive list sizes and out-of-range IDs before member lookup or moderation.
+- [x] Preserve explicit confirmation, `moderation.massban` RBAC, Discord permission/hierarchy checks, exemptions, durable moderation cases and audit behavior.
+- [x] Compatibility pass: both command surfaces use the same parser; dynamic help remains generated from registered command metadata; no permission catalog, audit schema, database schema/migration or Worker lifecycle changes.
+- [x] Add parser boundary and malformed-input regression tests; update README and Operations Runbook.
