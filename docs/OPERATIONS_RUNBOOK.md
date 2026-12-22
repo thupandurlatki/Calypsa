@@ -989,3 +989,14 @@ The live `/voice-test` completed successfully in a standard Discord voice channe
 - Calypsa disconnected cleanly after playback.
 
 This confirms the deployed worker's Discord voice handshake and outbound Opus playback path, not merely package installation. If a future deploy changes `discord.py`, PyNaCl, davey, FFmpeg, or voice transport code, rerun the loopback test before treating voice as verified. The worker's Railpack FFmpeg installation is configured with `RAILPACK_DEPLOY_APT_PACKAGES` including `ffmpeg`; keep this runtime package on the Calypsa Worker service.
+
+
+## Scheduled-job queue health
+
+The staff health/status summary includes aggregate scheduled-job telemetry across all guilds without returning job payloads or per-guild identifiers:
+
+- Due queued jobs and the age of the oldest overdue job.
+- Pending approvals and their oldest age (informational; approval queues are not automatically treated as failures).
+- Expired running leases, terminal failed jobs, and delivery-unknown message outcomes.
+
+Health degrades when a due queued job has waited at least 120 seconds, when a running lease has expired, or when a Discord message delivery outcome is unknown. Delivery-unknown jobs require operator inspection and explicit resolution; do not retry them automatically because Discord may already have accepted the message. The existing per-guild `schedule health` command, RBAC checks, approval workflow, worker lease semantics, audit events, and bounded 90-day retention remain unchanged.
