@@ -255,3 +255,33 @@ async def test_security_alert_bounds_untrusted_details_to_discord_embed_limits(m
     assert len(embed) <= 6000
     assert channel.kwargs["allowed_mentions"].to_dict() == discord.AllowedMentions.none().to_dict()
 
+
+def test_security_alert_cooldown_entries_expire_and_are_pruned():
+    tracker = SecurityEventTracker()
+    assert tracker.alert_ready(("nuke", 1, 10, "role_delete"), cooldown=60, now=0)
+    assert not tracker.alert_ready(("nuke", 1, 10, "role_delete"), cooldown=60, now=30)
+    assert tracker.alert_ready(("nuke", 1, 10, "role_delete"), cooldown=60, now=60)
+    assert tracker.alert_ready(("nuke", 1, 11, "role_delete"), cooldown=60, now=60)
+
+    # Expired keys are reclaimed during periodic tracker maintenance.
+    for index in range(254):
+        tracker.alert_ready(("nuke", 2, index, "channel_delete"), cooldown=1, now=100)
+    assert len(tracker._alert_expiry) < 257
+    assert ("nuke", 1, 10, "role_delete") not in tracker._alert_expiry
+
+
+def test_security_alert_cooldown_preserves_long_custom_expiry():
+    tracker = SecurityEventTracker()
+    key = ("nuke", 1, 20, "channel_delete")
+    assert tracker.alert_ready(key, cooldown=3600, now=0)
+    for index in range(255):
+        tracker.alert_ready(("other", index), cooldown=1, now=1000)
+    assert not tracker.alert_ready(key, cooldown=3600, now=1001)
+    assert tracker.alert_ready(key, cooldown=3600, now=3600)
+
+
+def test_security_alert_cooldown_rejects_negative_values():
+    tracker = SecurityEventTracker()
+    with pytest.raises(ValueError, match="cooldown cannot be negative"):
+        tracker.alert_ready(("nuke", 1), cooldown=-1, now=0)
+

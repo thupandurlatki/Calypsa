@@ -4027,3 +4027,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: incident persistence/history schema unchanged; alert worker and bot lifecycle interfaces unchanged; prefix/slash security command behavior and RBAC unchanged; audit/incident records remain complete in storage.
 - [x] Update README and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1751 passed all 7 jobs (Python 3.11/3.12/3.13, dashboard build, security quality, PostgreSQL restore integration, and container builds); Railway deployment `5883eb77-8a13-4f66-b398-00b945d61d24` reached `SUCCESS`; production health reports 2 services, 0 issues, 0 failures and no pending work.
+
+## Phase 15 — Production Readiness (Part 422): Reclaim expired security alert cooldowns
+
+- [x] Store alert cooldown expirations and periodically prune expired per-guild/per-actor keys.
+- [x] Preserve caller-specific cooldown duration semantics, including cooldowns longer than the default.
+- [x] Reject negative cooldown configuration and add deterministic expiry/pruning regression tests.
+- [x] Compatibility pass: anti-raid and anti-nuke call signatures and thresholds unchanged; process-local sliding event windows unchanged; security incident persistence, alert dispatch, command parity, RBAC and bot lifecycle unaffected.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

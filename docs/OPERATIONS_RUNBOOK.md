@@ -889,3 +889,7 @@ If a quarantine release is denied with a role-hierarchy message, verify that the
 ### Oversized security incident alerts
 
 Security alert delivery limits untrusted incident metadata to Discord's embed limits (25 fields and 6,000 aggregate characters). If an incident contains more metadata than can fit, the alert includes the core identity fields and the earliest metadata fields that fit; the complete incident remains available in the database-backed incident history. Mention parsing remains disabled for alert delivery.
+
+### Security monitor memory maintenance
+
+The process-local anti-raid/anti-nuke tracker periodically removes expired alert-cooldown keys as well as stale sliding-window event buckets. Custom cooldown durations are retained until their own expiry; a negative cooldown is rejected.

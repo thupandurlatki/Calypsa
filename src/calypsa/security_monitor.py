@@ -21,7 +21,7 @@ class SecurityEventTracker:
 
     def __init__(self) -> None:
         self._events: dict[tuple[object, ...], deque[float]] = defaultdict(deque)
-        self._last_alert: dict[tuple[object, ...], float] = {}
+        self._alert_expiry: dict[tuple[object, ...], float] = {}
         self._checks = 0
 
     def hit(
@@ -47,15 +47,25 @@ class SecurityEventTracker:
         now: float | None = None,
     ) -> bool:
         current = time.monotonic() if now is None else now
-        previous = self._last_alert.get(key)
-        if previous is not None and current - previous < cooldown:
+        if cooldown < 0:
+            raise ValueError("Alert cooldown cannot be negative.")
+        expiry = self._alert_expiry.get(key)
+        if expiry is not None and current < expiry:
             return False
-        self._last_alert[key] = current
+        self._alert_expiry[key] = current + cooldown
+        self._checks += 1
+        if self._checks % 256 == 0:
+            stale = [
+                item for item, expires_at in self._alert_expiry.items()
+                if expires_at <= current
+            ]
+            for item in stale:
+                self._alert_expiry.pop(item, None)
         return True
 
     def clear(self) -> None:
         self._events.clear()
-        self._last_alert.clear()
+        self._alert_expiry.clear()
 
 
 SECURITY_TRACKER = SecurityEventTracker()
