@@ -4535,3 +4535,45 @@ async def test_dashboard_rate_limit_canonicalizes_ipv4_mapped_railway_ip_and_rej
         "oauth-login:127.0.0.1",
         "oauth-login:127.0.0.1",
     ]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limit_canonicalizes_asgi_peer_ipv4_mapped_ipv6():
+    class RecordingLimiter:
+        def __init__(self) -> None:
+            self.keys: list[str] = []
+
+        async def consume(self, key: str, *, limit: int, window_seconds: int):
+            self.keys.append(key)
+            return True, 0
+
+    limiter = RecordingLimiter()
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        rate_limiter=limiter, trust_railway_real_ip=False,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, client=("192.0.2.88", 12345)),
+            base_url="https://dashboard.example.com",
+        ) as ipv4_client:
+            ipv4 = await ipv4_client.get("/auth/discord/login", follow_redirects=False)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, client=("::ffff:192.0.2.88", 12345)),
+            base_url="https://dashboard.example.com",
+        ) as mapped_client:
+            mapped = await mapped_client.get("/auth/discord/login", follow_redirects=False)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, client=("fe80::1%eth0", 12345)),
+            base_url="https://dashboard.example.com",
+        ) as scoped_client:
+            scoped = await scoped_client.get("/auth/discord/login", follow_redirects=False)
+
+    assert ipv4.status_code == mapped.status_code == scoped.status_code == 302
+    assert limiter.keys == [
+        "oauth-login:192.0.2.88",
+        "oauth-login:192.0.2.88",
+        "oauth-login:unknown",
+    ]
