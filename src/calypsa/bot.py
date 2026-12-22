@@ -1849,6 +1849,36 @@ async def lockdown_command(interaction: discord.Interaction) -> None:
     await interaction.followup.send("✅ Full-server lockdown successful.", ephemeral=True)
 
 
+@app_commands.command(name="permissions", description="Show effective Calypsa permissions for yourself or a member.")
+@app_commands.guild_only()
+@app_commands.describe(member="Optional member whose effective permissions you want to inspect")
+async def permissions_command(interaction: discord.Interaction, member: discord.Member | None = None) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    target = member or interaction.user
+    subject = Subject(guild_id=interaction.guild.id, user_id=target.id, is_guild_owner=(target.id == interaction.guild.owner_id))
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            service = RBACService(session)
+            decisions = [(key, await service.check(subject, key)) for key in RBAC_PERMISSION_CATALOG]
+        granted = [(key, decision) for key, decision in decisions if decision.allowed]
+        denied = [(key, decision) for key, decision in decisions if not decision.allowed]
+        lines = [f"Effective Calypsa permissions for {target.mention}", f"Granted: {len(granted)} · Not granted: {len(denied)}"]
+        lines.extend(f"YES {key}" + (f" · via {decision.matched_by}" if decision.matched_by else "") for key, decision in granted)
+        lines.extend(f"NO  {key}" for key, decision in denied)
+        content = "\n".join(lines)
+        for offset in range(0, len(content), 1900):
+            await interaction.followup.send(content[offset:offset + 1900], ephemeral=True)
+    except Exception:
+        log.exception("Could not inspect effective Calypsa permissions.")
+        await interaction.followup.send("Could not load effective permissions.", ephemeral=True)
+
 role_group = app_commands.Group(name="role", description="Manage Calypsa's internal permission roles.")
 
 
