@@ -4008,3 +4008,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: prefix/slash command parity and bot lifecycle are unaffected; dashboard RBAC, permission checks and audit logging are unchanged; session API response shapes and cleanup scheduling remain compatible.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1742 passed all 7 jobs (dashboard tests/build, dependency audit, Python 3.11/3.12/3.13 unit tests, PostgreSQL migration/restore integration, container builds and Nginx security-policy validation). Railway deployment `f4db69a6-ed4d-48d6-88b0-de1456bddb51` reached `SUCCESS`; production Calypsa and Postgres services are online with zero warnings, zero critical issues and no pending work.
+
+## Phase 15 — Production Readiness (Part 420): Enforce actor hierarchy on quarantine release
+
+- [x] Require a non-owner actor to outrank the configured quarantine role before releasing a quarantined member.
+- [x] Preserve the guild-owner exception and independently retain the bot's own role-hierarchy check.
+- [x] Add a regression test proving a lower-ranked actor cannot remove the quarantine role or commit a release record.
+- [x] Preserve the existing `automod.manage` RBAC check and audit event creation on successful release.
+- [x] Compatibility pass: prefix/slash command authorization remains aligned through the shared service guard; command names/help/usage and bot lifecycle are unchanged; audit logging and database schemas require no migration.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
