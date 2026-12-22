@@ -22,6 +22,7 @@ class DashboardRateLimiter:
         self.max_keys = max_keys
         self._buckets: dict[str, deque[float]] = {}
         self._lock = asyncio.Lock()
+        self._last_now: float | None = None
 
     async def consume(
         self, key: str, *, limit: int, window_seconds: int,
@@ -36,7 +37,17 @@ class DashboardRateLimiter:
         async with self._lock:
             # Timestamp inside the critical section so deque order always
             # matches lock acquisition order under concurrent requests.
-            now = self.clock()
+            raw_now = self.clock()
+            if (
+                isinstance(raw_now, bool)
+                or not isinstance(raw_now, (int, float))
+                or not math.isfinite(raw_now)
+            ):
+                raise ValueError("Rate limiter clock must return a finite numeric timestamp.")
+            now = float(raw_now)
+            if self._last_now is not None and now < self._last_now:
+                raise ValueError("Rate limiter clock must be monotonic and cannot move backwards.")
+            self._last_now = now
             cutoff = now - window_seconds
             bucket = self._buckets.get(key)
             if bucket is None:
