@@ -3980,3 +3980,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve owner and RBAC behavior; this part adds boundary coverage without changing runtime logic.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1722 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `698c0f9c-6b25-4247-bc14-53390bd4081e` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 417): Validate OAuth token lifetime before persistence
+
+- [x] Enforce the session store's 1–31,536,000 second `expires_in` range in the OAuth callback.
+- [x] Reject zero, negative, over-one-year, boolean and fractional token lifetimes as invalid provider data.
+- [x] Add callback tests proving invalid lifetimes fail before session creation and are not mislabeled as storage outages.
+- [x] Preserve session-store validation as defense in depth and keep refresh-token lifetime checks aligned.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
