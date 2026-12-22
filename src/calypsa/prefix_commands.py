@@ -635,6 +635,14 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
                 return
+        if normalized == "approve":
+            if not actor.guild_permissions.ban_members:
+                await ctx.reply("You need Discord Ban Members permission to execute an approved batch.", mention_author=False)
+                return
+            if guild.me is None or not guild.me.guild_permissions.ban_members:
+                await ctx.reply("Calypsa is missing Discord Ban Members permission.", mention_author=False)
+                return
+        async with database.session() as session:
             reviewed = await MassbanApprovalService(session).review_request(
                 guild_id=guild.id, request_id=request_id, reviewer_id=actor.id,
                 approve=(normalized == "approve"), note=note,
@@ -649,12 +657,6 @@ class PrefixCommands(commands.Cog):
             return
         if normalized == "reject":
             await ctx.reply(f"Massban request **#{request_id}** rejected.", mention_author=False)
-            return
-        if not actor.guild_permissions.ban_members:
-            await ctx.reply("You need Discord Ban Members permission to execute an approved batch.", mention_author=False)
-            return
-        if guild.me is None or not guild.me.guild_permissions.ban_members:
-            await ctx.reply("Calypsa is missing Discord Ban Members permission.", mention_author=False)
             return
         outcome = await execute_approved_massban(
             database, guild=guild, reviewer=actor, request_id=request_id,
