@@ -3151,7 +3151,7 @@ async def automod_incidents_command(
 
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, status_command, help_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_cancel_command, massban_requests_command, massban_inspect_command, massban_review_command):
+    for command in (ping, status_command, help_command, permissions_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_cancel_command, massban_requests_command, massban_inspect_command, massban_review_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
