@@ -1574,3 +1574,28 @@ async def test_honeypot_cooldown_deletes_every_message_but_records_one_incident(
         message.delete.assert_awaited_once()
     assert calls["incidents"] == 1
     send_alert.assert_awaited_once_with(guild, None, incident)
+
+
+@pytest.mark.asyncio
+async def test_on_message_skips_automod_afk_and_commands_for_handled_honeypot_message():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.bot import CalypsaBot
+
+    message = SimpleNamespace(
+        guild=SimpleNamespace(id=99401),
+        author=SimpleNamespace(bot=False),
+    )
+    bot = SimpleNamespace(
+        _security_honeypot_message=AsyncMock(return_value=True),
+        _automod_message=AsyncMock(return_value=False),
+        _handle_afk_message=AsyncMock(),
+        process_commands=AsyncMock(),
+    )
+
+    await CalypsaBot.on_message(bot, message)
+
+    bot._security_honeypot_message.assert_awaited_once_with(message)
+    bot._automod_message.assert_not_awaited()
+    bot._handle_afk_message.assert_not_awaited()
+    bot.process_commands.assert_not_awaited()

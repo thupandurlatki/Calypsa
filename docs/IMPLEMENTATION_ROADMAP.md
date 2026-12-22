@@ -4192,6 +4192,6 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 
 - [x] Add a bot-level regression test that invokes the real honeypot event handler for multiple users in the same guild/channel.
 - [x] Verify every offending message is deleted and marked handled while only the first event persists an incident and sends an alert during the cooldown.
-- [x] Compatibility pass: confirms the tracker cooldown is wired to the bot event path, not only tested in isolation; owner/allowlist handling, command dispatch blocking, incident persistence, alert delivery, RBAC, schema and lifecycle remain unchanged.
+- [x] Compatibility pass: confirms the tracker cooldown is wired to the bot event path, not only tested in isolation; a separate on_message regression test verifies handled honeypot messages bypass AutoMod, AFK handling and prefix-command dispatch; owner/allowlist handling, incident persistence, alert delivery, RBAC, schema and lifecycle remain unchanged.
 - [x] Keep README and Operations Runbook contracts aligned with the previously documented 60-second per-channel behavior.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1783 passed all 7 jobs; Railway deployment `6b55238f-9dc8-4c10-a627-5af0566fdf88` reached `SUCCESS`; both production services remained healthy with zero issues/failures.
