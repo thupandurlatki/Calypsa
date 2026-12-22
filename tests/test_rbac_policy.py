@@ -122,3 +122,16 @@ def test_moderator_builtin_role_can_review_but_not_initiate_massban_by_default()
     assert "moderation.massban.bypass_approval" not in moderator
     assert "moderation.massban" not in moderator
     assert "moderation.ban" in moderator
+
+
+def test_admin_and_owner_receive_massban_bypass_but_moderator_does_not():
+    from calypsa.rbac import BUILTIN_ROLE_PERMISSIONS
+
+    permission = "moderation.massban.bypass_approval"
+    assert evaluate_permission(
+        permission, set(BUILTIN_ROLE_PERMISSIONS["Admin"])
+    ).allowed
+    assert evaluate_permission(permission, set(), owner=True).allowed
+    assert not evaluate_permission(
+        permission, set(BUILTIN_ROLE_PERMISSIONS["Moderator"])
+    ).allowed
