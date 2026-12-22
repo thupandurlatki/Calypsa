@@ -315,7 +315,7 @@ async def execute_massban_without_approval(
 ) -> list[dict[str, object]]:
     """Execute a permission-gated direct massban and explicitly audit the bypass."""
     from calypsa.models import AuditLogEntry
-    from calypsa.moderation import ModerationError, ModerationService
+    from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
     target_ids = [int(target.id) for target in targets]
     async with database.session() as session:
@@ -335,6 +335,8 @@ async def execute_massban_without_approval(
                 )
                 await session.commit()
             results.append({"target_id": target.id, "status": "completed", "case_number": case.case_number})
+        except ModerationOutcomeUnknown as exc:
+            results.append({"target_id": target.id, "status": "unknown", "message": str(exc)[:300]})
         except ModerationError as exc:
             # ModerationService has recorded a known validation/Discord failure.
             results.append({"target_id": target.id, "status": "failed", "message": str(exc)[:300]})
@@ -361,7 +363,7 @@ async def execute_approved_massban(
     """
     import discord
 
-    from calypsa.moderation import ModerationError, ModerationService
+    from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
     async with database.session() as session:
         request = await MassbanApprovalService(session).claim_execution(
@@ -410,6 +412,10 @@ async def execute_approved_massban(
                 result_status = "completed"
                 result_message = None
                 result_case_number = case.case_number
+            except ModerationOutcomeUnknown as exc:
+                result_status = "unknown"
+                result_message = str(exc)[:300]
+                result_case_number = None
             except ModerationError as exc:
                 result_status = "failed"
                 result_message = str(exc)[:300]
