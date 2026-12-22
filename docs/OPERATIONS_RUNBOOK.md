@@ -871,3 +871,5 @@ If OAuth redirects with `auth_error=oauth_failed` immediately after Discord retu
 Calypsa treats Discord permission values as unsigned 64-bit bitfields. A 20-digit decimal string can still be invalid when it exceeds `18446744073709551615`; check the exact upstream value rather than truncating it or testing only its low permission bits.
 
 If a security-settings update returns HTTP 422 for a channel ID, send a positive ASCII decimal snowflake within PostgreSQL signed BIGINT range. Full-width/Arabic-Indic digits, signs, zero and out-of-range IDs are intentionally rejected.
+
+When a moderation or audit filter returns HTTP 422 for `actor_id` or `target_id`, ensure the value contains only ASCII digits `0`–`9` and is within the 19-digit snowflake bound. Do not replace the strict pattern with Unicode-aware `\d`.
