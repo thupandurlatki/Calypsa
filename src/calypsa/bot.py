@@ -1143,6 +1143,7 @@ class MassbanConfirmView(discord.ui.View):
         actor: discord.Member,
         targets: list[discord.Member],
         reason: str,
+        bypass_approval: bool = False,
     ) -> None:
         super().__init__(timeout=60)
         self.bot = bot
@@ -1150,8 +1151,9 @@ class MassbanConfirmView(discord.ui.View):
         self.actor = actor
         self.targets = targets
         self.reason = reason
+        self.bypass_approval = bypass_approval
 
-    @discord.ui.button(label="Submit for staff approval", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Confirm direct massban", style=discord.ButtonStyle.danger)
     async def confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -1167,6 +1169,25 @@ class MassbanConfirmView(discord.ui.View):
         await interaction.response.defer(ephemeral=True)
         for child in self.children:
             child.disabled = True
+        if self.bypass_approval:
+            try:
+                results = await execute_massban_without_approval(
+                    self.bot.database, guild=self.guild, actor=self.actor,
+                    targets=self.targets, reason=self.reason,
+                )
+            except Exception:
+                log.exception("Direct massban bypass execution failed.")
+                self.stop()
+                await interaction.followup.send("Direct massban failed unexpectedly; inspect audit logs and moderation cases.", ephemeral=True)
+                return
+            succeeded = sum(item["status"] == "completed" for item in results)
+            lines = [f"• {item['target_id']}: {item['status']}" + (f" (Case #{item['case_number']})" if item.get("case_number") else f" — {item.get('message', '')}") for item in results]
+            self.stop()
+            await interaction.followup.send(
+                f"Direct massban finished: **{succeeded}/{len(results)}** succeeded. Approval bypass was used and audited.\\n" + "\\n".join(lines),
+                ephemeral=True,
+            )
+            return
         try:
             async with self.bot.database.session() as session:
                 request = await MassbanApprovalService(session).create_request(
@@ -1272,21 +1293,8 @@ async def massban_command(
                 "Could not prepare the massban request.", ephemeral=True
             )
         return
-    if bypass:
-        await interaction.response.defer(ephemeral=True)
-        results = await execute_massban_without_approval(
-            client.database, guild=interaction.guild, actor=interaction.user,
-            targets=targets, reason=clean_reason,
-        )
-        succeeded = sum(item["status"] == "completed" for item in results)
-        lines = [f"• {item['target_id']}: {item['status']}" + (f" (Case #{item['case_number']})" if item.get("case_number") else f" — {item.get('message', '')}") for item in results]
-        await interaction.followup.send(
-            f"Direct massban finished: **{succeeded}/{len(results)}** succeeded. Approval bypass was used and audited.\n" + "\n".join(lines),
-            ephemeral=True,
-        )
-        return
     preview = "\n".join(f"• {target} (ID: {target.id})" for target in targets)
-    view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason)
+    view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason, bypass_approval=bypass)
     await interaction.response.send_message(
         f"**Confirm massban of {len(targets)} member(s)?**\n{preview}\n"
         f"Reason: {clean_reason}\nThis confirmation expires in 60 seconds.",
