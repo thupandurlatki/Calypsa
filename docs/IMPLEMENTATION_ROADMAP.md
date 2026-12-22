@@ -3887,4 +3887,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Correct Dashboard API and Operations Runbook wording about decompression.
 - [x] Align roadmap terminology for OAuth and guild-list response ceilings.
 - [x] Record verified CI and Railway outcomes for Parts 403–405.
+- [x] Final verification: GitHub Actions run #1658 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment 3adf5ca9-e81a-49ab-87b2-cf9fedc5b870 reached SUCCESS; production Postgres remains SUCCESS. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 407): Preflight declared Discord response sizes
+
+- [x] Validate Content-Length as an ASCII decimal integer.
+- [x] Reject malformed or oversized declared lengths before consuming response bodies.
+- [x] Preserve incremental byte counting for chunked or undeclared responses.
+- [x] Add an unreadable-stream regression test proving preflight rejection occurs first.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

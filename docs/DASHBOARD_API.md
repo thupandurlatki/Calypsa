@@ -273,3 +273,8 @@ Discord API client paths.
 Discord member-verification rate-limit responses normalize Retry-After to a
 finite numeric delay between one and 60 seconds, falling back to five seconds
 for missing or malformed upstream values.
+
+
+When Discord supplies Content-Length, the reader validates it and rejects
+known-oversized responses before consuming the body. Chunked or undeclared
+responses remain protected by the streaming byte counter.

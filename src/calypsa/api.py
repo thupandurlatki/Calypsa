@@ -127,6 +127,16 @@ async def _read_bounded_discord_json(
     content_encoding = response.headers.get("Content-Encoding", "identity").strip().lower()
     if content_encoding not in ("", "identity"):
         raise ValueError("Compressed Discord responses are not accepted.")
+    content_length = response.headers.get("Content-Length")
+    if content_length is not None:
+        if (
+            not content_length.isascii()
+            or not content_length.isdecimal()
+            or len(content_length) > 20
+        ):
+            raise ValueError("Discord response Content-Length is invalid.")
+        if int(content_length) > max_bytes:
+            raise ValueError("Discord response exceeds the accepted size limit.")
     body = bytearray()
     async for chunk in response.aiter_bytes(chunk_size=16 * 1024):
         if len(body) + len(chunk) > max_bytes:

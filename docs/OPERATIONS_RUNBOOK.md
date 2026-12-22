@@ -854,3 +854,8 @@ path.
 The member-verification endpoint clamps Discord Retry-After hints to 1–60
 seconds, rounds fractional delays up, and uses a five-second fallback for
 missing, malformed, negative or non-finite values.
+
+
+The bounded Discord response reader checks a valid Content-Length header before
+reading the stream and immediately rejects bodies declared larger than the
+endpoint limit. Responses without Content-Length are still capped incrementally.

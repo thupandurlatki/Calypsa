@@ -4923,3 +4923,23 @@ async def test_discord_clients_request_identity_encoding():
 )
 def test_discord_retry_after_is_finite_rounded_and_capped(value, expected):
     assert _safe_discord_retry_after(value) == expected
+
+
+@pytest.mark.asyncio
+async def test_bounded_discord_json_reader_rejects_oversized_content_length_without_reading_body():
+    class UnreadableBodyStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            raise AssertionError("An oversized declared body must be rejected before reading.")
+            yield b""
+
+        async def aclose(self) -> None:
+            return None
+
+    response = httpx.Response(
+        200,
+        headers={"Content-Length": str(MAX_DISCORD_OAUTH_RESPONSE_BYTES + 1)},
+        stream=UnreadableBodyStream(),
+        request=httpx.Request("GET", "https://discord.com/api/oauth2/token"),
+    )
+    with pytest.raises(ValueError, match="size limit"):
+        await _read_bounded_discord_json(response)
