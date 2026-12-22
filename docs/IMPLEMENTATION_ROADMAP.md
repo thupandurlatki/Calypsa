@@ -4171,7 +4171,7 @@ Part 433 follow-up: CI #1773 exposed that the tracker integer validator still us
 - [x] Add SQLite regression tests for bounded multi-pass cleanup and preservation of incidents inside the retention period.
 - [x] Compatibility pass: bot setup_hook/on_ready/close continue using the same worker/task; permission-gated incident history naturally returns retained rows; health snapshots/status summaries expose the new deletion counter; no command/RBAC, audit transaction, schema, migration, alert-delivery or scheduler changes.
 - [x] Update README and Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1780 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `270d9c2b-f938-4b41-b9b6-0335ecb27002` reached `SUCCESS`; both production services are healthy with zero issues/failures.
 
 
 Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup docstring and existing health snapshot/status summary were aligned to expose the new cumulative security-incident deletion metric. The worker's original return tuple and lifecycle remain unchanged.
