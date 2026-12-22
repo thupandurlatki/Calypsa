@@ -867,3 +867,5 @@ If a Discord guild is missing from the dashboard server list, inspect the upstre
 If a Discord guild is unexpectedly omitted from dashboard discovery, verify that its `permissions` field is a decimal string of at most 20 ASCII digits. Calypsa intentionally ignores negative, signed, Unicode-digit, non-string and overlong bitfields; never relax this boundary because a negative bitfield would set every tested permission bit.
 
 If OAuth redirects with `auth_error=oauth_failed` immediately after Discord returns a profile, inspect the provider user ID. Calypsa requires a positive ASCII decimal ID representable by PostgreSQL signed BIGINT and rejects invalid identities before attempting to create a session. This is distinct from a database/session-store outage.
+
+Calypsa treats Discord permission values as unsigned 64-bit bitfields. A 20-digit decimal string can still be invalid when it exceeds `18446744073709551615`; check the exact upstream value rather than truncating it or testing only its low permission bits.
