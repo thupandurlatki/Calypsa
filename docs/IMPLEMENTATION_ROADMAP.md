@@ -4090,4 +4090,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add deterministic regression coverage for refresh order and subsequent capacity eviction.
 - [x] Compatibility pass: alert cooldown duration and threshold behavior unchanged; event-window LRU, alert delivery, incident persistence, RBAC and bot lifecycle unchanged.
 - [x] Update Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1765 passed all 7 jobs; Railway deployment `5286d9bc-8576-411d-8adb-47a7922ce560` reached `SUCCESS`; production health reports 2 services, 0 issues, 0 failures and no pending work.
