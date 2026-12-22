@@ -100,3 +100,34 @@ async def test_dashboard_rate_limiter_timestamps_requests_after_lock_acquisition
     assert allowed is True
     assert retry_after == 0
     assert list(limiter._buckets["oauth:192.0.2.22"]) == [100.0]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limiter_rejects_nonfinite_and_backwards_clock_readings():
+    now = [1.0]
+    limiter = DashboardRateLimiter(clock=lambda: now[0])
+
+    assert await limiter.consume("oauth:clock", limit=2, window_seconds=10) == (True, 0)
+
+    now[0] = float("nan")
+    with pytest.raises(ValueError, match="finite numeric timestamp"):
+        await limiter.consume("oauth:clock", limit=2, window_seconds=10)
+
+    now[0] = float("inf")
+    with pytest.raises(ValueError, match="finite numeric timestamp"):
+        await limiter.consume("oauth:clock", limit=2, window_seconds=10)
+
+    now[0] = 0.5
+    with pytest.raises(ValueError, match="monotonic"):
+        await limiter.consume("oauth:clock", limit=2, window_seconds=10)
+
+    # Invalid clock readings must not poison the last accepted timestamp or bucket.
+    now[0] = 2.0
+    assert await limiter.consume("oauth:clock", limit=2, window_seconds=10) == (True, 0)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limiter_rejects_boolean_clock_reading():
+    limiter = DashboardRateLimiter(clock=lambda: True)
+    with pytest.raises(ValueError, match="finite numeric timestamp"):
+        await limiter.consume("oauth:clock", limit=1, window_seconds=10)
