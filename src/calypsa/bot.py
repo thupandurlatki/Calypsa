@@ -1171,7 +1171,27 @@ class MassbanConfirmView(discord.ui.View):
         for child in self.children:
             child.disabled = True
         if self.bypass_approval:
+            # RBAC may have changed while the confirmation view was open.
+            # Re-check both grants at execution time to prevent stale authorization.
             try:
+                async with self.bot.database.session() as session:
+                    subject = Subject(
+                        guild_id=self.guild.id,
+                        user_id=self.actor.id,
+                        is_guild_owner=(self.actor.id == self.guild.owner_id),
+                    )
+                    rbac = RBACService(session)
+                    can_massban = (await rbac.check(subject, "moderation.massban")).allowed
+                    can_bypass = (await rbac.check(
+                        subject, "moderation.massban.bypass_approval"
+                    )).allowed
+                if not can_massban or not can_bypass:
+                    self.stop()
+                    await interaction.followup.send(
+                        "Direct massban cancelled: your massban or approval-bypass permission is no longer available.",
+                        ephemeral=True,
+                    )
+                    return
                 results = await execute_massban_without_approval(
                     self.bot.database, guild=self.guild, actor=self.actor,
                     targets=self.targets, reason=self.reason,
@@ -1185,7 +1205,7 @@ class MassbanConfirmView(discord.ui.View):
             lines = [f"• {item['target_id']}: {item['status']}" + (f" (Case #{item['case_number']})" if item.get("case_number") else f" — {item.get('message', '')}") for item in results]
             self.stop()
             await interaction.followup.send(
-                f"Direct massban finished: **{succeeded}/{len(results)}** succeeded. Approval bypass was used and audited.\\n" + "\\n".join(lines),
+                f"Direct massban finished: **{succeeded}/{len(results)}** succeeded. Approval bypass was used and audited.\n" + "\n".join(lines),
                 ephemeral=True,
             )
             return
