@@ -65,8 +65,13 @@ def extract_hosts(content: str) -> set[str]:
     hosts: set[str] = set()
     for candidate in _URL_RE.findall(content):
         candidate = candidate.rstrip(".,!?;:)")
-        parsed = urlsplit(candidate if "://" in candidate else "//" + candidate)
-        host = parsed.hostname
+        try:
+            parsed = urlsplit(candidate if "://" in candidate else "//" + candidate)
+            host = parsed.hostname
+        except ValueError:
+            # Malformed URL syntax (for example an unmatched IPv6 bracket)
+            # must not abort AutoMod processing for the entire message.
+            continue
         if not host:
             continue
         try:

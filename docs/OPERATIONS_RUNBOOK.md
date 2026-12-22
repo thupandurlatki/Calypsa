@@ -893,3 +893,7 @@ Security alert delivery limits untrusted incident metadata to Discord's embed li
 ### Security monitor memory maintenance
 
 The process-local anti-raid/anti-nuke tracker periodically removes expired alert-cooldown keys as well as stale sliding-window event buckets. Custom cooldown durations are retained until their own expiry; a negative cooldown is rejected.
+
+### AutoMod malformed URL handling
+
+Malformed URL candidates are ignored individually during host extraction. A malformed bracketed host must not abort the full AutoMod message pass or prevent later valid URLs in the same message from being evaluated.

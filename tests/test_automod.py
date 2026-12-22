@@ -40,3 +40,9 @@ def test_message_rate_tracker_uses_a_sliding_window() -> None:
     assert not tracker.hit(1, 2, threshold=3, window=5, now=1)
     assert tracker.hit(1, 2, threshold=3, window=5, now=2)
     assert not tracker.hit(1, 2, threshold=3, window=5, now=10)
+
+
+def test_extract_hosts_skips_malformed_urls_without_skipping_later_valid_urls() -> None:
+    assert extract_hosts(
+        "broken https://[::1 and valid https://sub.example.com/path"
+    ) == {"sub.example.com"}
