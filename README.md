@@ -1275,3 +1275,6 @@ The existing hourly audit-retention worker also prunes security incidents older 
 
 
 Once a non-owner message is confirmed to be in the configured honeypot channel, processing fails closed: database/allowlist, deletion, incident-persistence or alerting errors do not allow the message to continue into prefix-command dispatch. Owner and allowlisted-member bypasses remain intact.
+
+
+Audit retention drains terminal outbox rows in bounded per-status batches each pass; active delivery rows are not eligible for pruning.

@@ -4234,3 +4234,13 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Compatibility pass: stopped-worker and last-error warnings remain intact; the existing worker lifecycle and retry behavior are unchanged; no command, RBAC, schema, migration or environment-variable changes.
 - [x] Update Operations Runbook.
 - [x] Final verification: GitHub Actions run #1791 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `f6a08564-0e52-427c-8d09-115c6b983ecd` reached `SUCCESS`; both production services are healthy with zero issues/failures.
+
+
+## Phase 15 — Production Readiness (Part 442): Bound terminal audit-outbox cleanup per pass
+
+- [x] Change delivered/failed outbox pruning from an unbounded loop over all expired rows to one configured batch per status per cleanup pass.
+- [x] Preserve deterministic timestamp/ID ordering, SKIP LOCKED, and the guard against deleting claimed rows.
+- [x] Add a regression test proving large terminal backlogs drain incrementally across passes.
+- [x] Compatibility pass: cleanup_once() return tuple, cumulative/last-pass counters, worker retry interval, audit-history pruning, security-incident retention, and lifecycle remain unchanged; both statuses retain independent per-pass batch budgets.
+- [x] Update README and Operations Runbook to describe bounded incremental cleanup.
+- [ ] Final CI and production verification pending.

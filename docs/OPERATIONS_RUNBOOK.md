@@ -958,3 +958,6 @@ The health summary degrades if the audit-retention worker is stopped or its most
 
 
 If the database is connected but the retention worker is explicitly reported as `not configured`, health also degrades. The `not configured` state remains non-warning when the database itself is not configured, avoiding false alarms in local/test modes.
+
+
+Terminal audit-outbox retention is bounded to one configured batch per status (delivered and failed) per hourly pass. Larger backlogs drain over subsequent passes rather than keeping the worker in repeated delete transactions; active/claimed rows and rows inside their retention window remain protected.

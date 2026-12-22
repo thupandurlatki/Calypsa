@@ -501,31 +501,27 @@ class AuditOutboxRetentionWorker:
         self._stop_requested = False
 
     async def _prune_status(self, status: str, cutoff: datetime, timestamp_column) -> int:
-        deleted = 0
-        while True:
-            async with self.sessions() as session:
-                async with session.begin():
-                    ids = list((await session.scalars(
-                        select(AuditNotificationOutbox.id).where(
-                            AuditNotificationOutbox.status == status,
-                            timestamp_column.is_not(None),
-                            timestamp_column < cutoff,
-                            AuditNotificationOutbox.claimed_at.is_(None),
-                        ).order_by(timestamp_column, AuditNotificationOutbox.id)
-                        .with_for_update(skip_locked=True).limit(self.batch_size)
-                    )).all())
-                    if not ids:
-                        return deleted
-                    result = await session.execute(
-                        delete(AuditNotificationOutbox).where(
-                            AuditNotificationOutbox.id.in_(ids),
-                            AuditNotificationOutbox.status == status,
-                            AuditNotificationOutbox.claimed_at.is_(None),
-                        )
+        async with self.sessions() as session:
+            async with session.begin():
+                ids = list((await session.scalars(
+                    select(AuditNotificationOutbox.id).where(
+                        AuditNotificationOutbox.status == status,
+                        timestamp_column.is_not(None),
+                        timestamp_column < cutoff,
+                        AuditNotificationOutbox.claimed_at.is_(None),
+                    ).order_by(timestamp_column, AuditNotificationOutbox.id)
+                    .with_for_update(skip_locked=True).limit(self.batch_size)
+                )).all())
+                if not ids:
+                    return 0
+                result = await session.execute(
+                    delete(AuditNotificationOutbox).where(
+                        AuditNotificationOutbox.id.in_(ids),
+                        AuditNotificationOutbox.status == status,
+                        AuditNotificationOutbox.claimed_at.is_(None),
                     )
-                    deleted += max(0, int(result.rowcount or 0))
-                    if len(ids) < self.batch_size:
-                        return deleted
+                )
+                return max(0, int(result.rowcount or 0))
 
     async def _prune_history(self, now: datetime) -> int:
         """Prune a bounded, fair batch while preserving active notification delivery."""

@@ -2837,3 +2837,55 @@ async def test_successful_retention_pass_clears_previous_error():
     worker._prune_status.assert_awaited()
     worker._prune_history.assert_awaited_once()
     worker._prune_security_incidents.assert_awaited_once()
+
+
+
+@pytest.mark.asyncio
+async def test_audit_outbox_retention_deletes_at_most_one_batch_per_status_per_pass():
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select, func
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditOutboxRetentionWorker
+    from calypsa.models import Base, AuditLogEntry, AuditNotificationOutbox
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=40)
+        async with sessions() as session:
+            async with session.begin():
+                for index in range(3):
+                    entry = AuditLogEntry(
+                        guild_id=960, event_type=f"expired_{index}", details={},
+                    )
+                    session.add(entry)
+                    await session.flush()
+                    session.add(AuditNotificationOutbox(
+                        audit_log_entry_id=entry.id, guild_id=960, channel_id=123,
+                        payload={}, status="delivered",
+                        delivered_at=cutoff - timedelta(days=index),
+                        created_at=cutoff - timedelta(days=index),
+                    ))
+        worker = AuditOutboxRetentionWorker(
+            sessions, delivered_retention_days=30, batch_size=1,
+        )
+
+        assert await worker.cleanup_once() == (1, 0)
+        async with sessions() as session:
+            remaining = await session.scalar(
+                select(func.count()).select_from(AuditNotificationOutbox)
+                .where(AuditNotificationOutbox.status == "delivered")
+            )
+            assert remaining == 2
+
+        assert await worker.cleanup_once() == (1, 0)
+        async with sessions() as session:
+            remaining = await session.scalar(
+                select(func.count()).select_from(AuditNotificationOutbox)
+                .where(AuditNotificationOutbox.status == "delivered")
+            )
+            assert remaining == 1
+    finally:
+        await engine.dispose()
