@@ -40,10 +40,9 @@ commands for warn, timeout, mute, kick, ban, softban, case history, staff
 statistics and bounded massban are implemented. Native Discord timeout remains
 the default mute path; the separate configurable role-based mute workflow is
 also implemented (Part 219), with restart-safe expiry (Part 220), manual safety
-recovery (Part 222), and serialized assignment changes (Part 223). Massban
-currently requires confirmation by its requesting moderator; multi-staff
-approval and live Discord guild/channel integration testing remain planned
-follow-ups. The Dashboard API and frontend are deployed, and the Discord OAuth
+recovery (Part 222), and serialized assignment changes (Part 223). Massban now
+uses durable two-person approval (Part 452); live Discord guild/channel
+integration testing remains a planned follow-up. The Dashboard API and frontend are deployed, and the Discord OAuth
 flow is production-verified: `/health/auth-ready` returns HTTP 200, sign-in
 creates a valid session, and manageable server discovery is working.
 
