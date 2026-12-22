@@ -1528,6 +1528,7 @@ def create_app(
                     not isinstance(new_access, str) or not new_access
                     or not isinstance(new_refresh, str) or not new_refresh
                     or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+                    or not 1 <= expires_in <= 31_536_000
                 ):
                     raise ValueError("Discord returned invalid refreshed credentials.")
                 return new_access, new_refresh, expires_in
