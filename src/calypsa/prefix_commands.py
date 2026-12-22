@@ -626,16 +626,22 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
                 return
-            requests = await MassbanApprovalService(session).list_pending(guild_id=guild.id)
+            requests = await MassbanApprovalService(session).list_pending(guild_id=guild.id, limit=10)
         if not requests:
             await ctx.reply("There are no massban requests awaiting approval.", mention_author=False)
             return
         lines = [
-            f"**#{item.id}** · requester <@{item.requester_id}> · "
-            f"{len(item.target_user_ids)} target(s) · expires {discord.utils.format_dt(item.expires_at, style='R')}"
+            f"**#{item.id}** · requester ID `{item.requester_id}` · "
+            f"targets: {', '.join(str(target_id) for target_id in item.target_user_ids)} · "
+            f"expires {discord.utils.format_dt(item.expires_at, style='R')}\n"
+            f"Reason: {discord.utils.escape_mentions(discord.utils.escape_markdown(item.reason[:120]))}"
             for item in requests
         ]
-        await ctx.reply("**Pending massban approvals**\n" + "\n".join(lines), mention_author=False)
+        try:
+            await actor.send("**Pending massban approvals**\n" + "\n".join(lines))
+            await ctx.reply("Pending massban request details were sent to your DMs.", mention_author=False)
+        except discord.Forbidden:
+            await ctx.reply("I could not DM you the pending massban details. Enable DMs and try again.", mention_author=False)
 
     @commands.command(name="massban-review")
     async def massban_review_prefix(
@@ -686,10 +692,20 @@ class PrefixCommands(commands.Cog):
             + (f" · Case #{item['case_number']}" if item.get("case_number") else "")
             for item in results
         )
-        await ctx.reply(
-            f"Massban request **#{request_id}** finished with status **{status}**.\n{summary}",
-            mention_author=False,
-        )
+        try:
+            await actor.send(
+                f"Massban request **#{request_id}** finished with status **{status}**.\n{summary}"
+            )
+            await ctx.reply(
+                f"Massban request **#{request_id}** finished with status **{status}**. Results sent by DM.",
+                mention_author=False,
+            )
+        except discord.Forbidden:
+            await ctx.reply(
+                f"Massban request **#{request_id}** finished with status **{status}**, "
+                "but I could not DM the per-target results. Check the request record and moderation cases.",
+                mention_author=False,
+            )
 
     @commands.command(name="slowmode")
     async def slowmode_prefix(self, ctx: commands.Context, seconds: int) -> None:
