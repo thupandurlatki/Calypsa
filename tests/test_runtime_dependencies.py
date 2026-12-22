@@ -1,5 +1,5 @@
-from pathlib import Path
 import tomllib
+from pathlib import Path
 
 
 def test_httpx_is_a_production_runtime_dependency() -> None:
