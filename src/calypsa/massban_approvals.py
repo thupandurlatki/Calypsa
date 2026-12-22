@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, MassbanApprovalRequest
 
 MASSBAN_APPROVAL_TTL = timedelta(hours=24)
 MAX_MASSBAN_TARGETS = 5
+MAX_PENDING_MASSBAN_REQUESTS_PER_GUILD = 50
+MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER = 5
 
 
 class MassbanApprovalError(ValueError):
@@ -47,6 +49,25 @@ class MassbanApprovalService:
             raise MassbanApprovalError("Massban requests require 1–5 unique positive member IDs.")
         if not clean_reason or len(clean_reason) > 1000:
             raise MassbanApprovalError("Reason must contain 1–1000 characters.")
+        pending_guild_count = await self.session.scalar(
+            select(func.count(MassbanApprovalRequest.id)).where(
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "pending_approval",
+                MassbanApprovalRequest.expires_at > current,
+            )
+        ) or 0
+        pending_requester_count = await self.session.scalar(
+            select(func.count(MassbanApprovalRequest.id)).where(
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.requester_id == requester_id,
+                MassbanApprovalRequest.status == "pending_approval",
+                MassbanApprovalRequest.expires_at > current,
+            )
+        ) or 0
+        if pending_guild_count >= MAX_PENDING_MASSBAN_REQUESTS_PER_GUILD:
+            raise MassbanApprovalError("This server already has too many pending massban requests.")
+        if pending_requester_count >= MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER:
+            raise MassbanApprovalError("You already have the maximum number of pending massban requests.")
         request = MassbanApprovalRequest(
             guild_id=guild_id,
             requester_id=requester_id,
@@ -73,6 +94,21 @@ class MassbanApprovalService:
         if not 1 <= limit <= 100:
             raise MassbanApprovalError("List limit must be between 1 and 100.")
         current = self._utc(now or datetime.now(UTC))
+        expired = list((await self.session.scalars(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "pending_approval",
+                MassbanApprovalRequest.expires_at <= current,
+            ).with_for_update(skip_locked=True)
+        )).all())
+        for request in expired:
+            request.status = "expired"
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="massban_approval_expired",
+                actor_id=None, details={"request_id": request.id},
+            ))
+        if expired:
+            await self.session.flush()
         rows = list((await self.session.scalars(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.guild_id == guild_id,
