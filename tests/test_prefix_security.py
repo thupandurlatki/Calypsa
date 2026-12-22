@@ -459,3 +459,66 @@ async def test_security_configuration_rejects_invalid_actor_and_allowlist_reason
         await SecurityService(session).add_allowlist(10, 40, 20, reason=123)
     session.get.assert_not_awaited()
     session.scalar.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("guild_id", [0, -1, True, 1.5, "10"])
+async def test_security_settings_reject_invalid_guild_ids_before_database(guild_id):
+    from calypsa.security_monitor import SecurityError, SecurityService
+
+    session = Mock()
+    session.get = AsyncMock()
+    with pytest.raises(SecurityError, match="Guild ID"):
+        await SecurityService(session).get_settings(guild_id)
+    session.get.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "guild_id,user_id",
+    [(0, 20), (10, 0), (True, 20), (10, False), (10, 1.5)],
+)
+async def test_security_allowlist_lookup_rejects_invalid_ids_before_database(guild_id, user_id):
+    from calypsa.security_monitor import SecurityError, SecurityService
+
+    session = Mock()
+    session.scalar = AsyncMock()
+    with pytest.raises(SecurityError):
+        await SecurityService(session).is_allowlisted(guild_id, user_id)
+    session.scalar.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"guild_id": 0}, {"event_type": 123}, {"event_type": ""},
+        {"actor_id": True}, {"target_id": -1}, {"channel_id": 1.5},
+        {"details": "not-a-dict"},
+    ],
+)
+async def test_security_incident_rejects_invalid_inputs_before_database(kwargs):
+    from calypsa.security_monitor import SecurityError, SecurityService
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.add = Mock()
+    with pytest.raises(SecurityError):
+        await SecurityService(session).record_incident(
+            kwargs.pop("guild_id", 10), kwargs.pop("event_type", "member_join"),
+            **kwargs,
+        )
+    session.get.assert_not_awaited()
+    session.add.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit", [0, -1, 26, True, 1.5, "10"])
+async def test_security_recent_incidents_reject_invalid_limits_before_database(limit):
+    from calypsa.security_monitor import SecurityError, SecurityService
+
+    session = Mock()
+    session.scalars = AsyncMock()
+    with pytest.raises(SecurityError, match="Incident limit"):
+        await SecurityService(session).recent_incidents(10, limit)
+    session.scalars.assert_not_awaited()

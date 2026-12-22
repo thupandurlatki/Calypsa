@@ -1257,3 +1257,6 @@ Security configuration changes are recorded as actor-attributed audit events in 
 
 
 Security configuration service methods reject malformed actor/guild/member/channel IDs, non-boolean enable flags, boolean/fractional/out-of-range thresholds and windows, and non-string allowlist reasons before database access. This validation applies equally to every command path that uses the shared service.
+
+
+Security incident and lookup service methods validate guild/member/actor/target/channel identifiers before database access. Incident event types must be 1–40 character strings, metadata must be a dictionary, and incident-history limits must be integers from 1 to 25 (booleans and fractional values are rejected).

@@ -921,3 +921,8 @@ Changes made through the shared security service (anti-raid and anti-nuke settin
 
 
 Security configuration inputs are validated at the shared service boundary: IDs must be positive integers (not booleans), enable flags must be booleans, thresholds/windows must be bounded integers (not booleans or fractions), and allowlist reasons must be strings up to 500 characters. Invalid requests are rejected before database access, independent of command adapter.
+
+
+### Security incident service input contracts
+
+Security settings and allowlist lookups reject invalid guild/member IDs before querying. Incident writes validate positive guild and optional actor/target/channel IDs, a 1–40 character event type, and dictionary metadata. Incident-history queries require a non-boolean integer limit from 1 to 25. Prefix and event-handler callsites continue to use the same shared service and retain existing authorization and incident delivery behavior.

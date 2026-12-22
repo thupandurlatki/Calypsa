@@ -91,6 +91,7 @@ class SecurityService:
         self.session = session
 
     async def get_settings(self, guild_id: int) -> GuildSecuritySettings | None:
+        self._validate_positive_id(guild_id, "Guild ID")
         return await self.session.get(GuildSecuritySettings, guild_id)
 
     async def _settings(self, guild_id: int, actor_id: int) -> GuildSecuritySettings:
@@ -222,6 +223,8 @@ class SecurityService:
         return settings
 
     async def is_allowlisted(self, guild_id: int, user_id: int) -> bool:
+        self._validate_positive_id(guild_id, "Guild ID")
+        self._validate_positive_id(user_id, "Member ID")
         result = await self.session.scalar(select(SecurityAllowlist.id).where(
             SecurityAllowlist.guild_id == guild_id,
             SecurityAllowlist.user_id == user_id,
@@ -258,7 +261,8 @@ class SecurityService:
         self, guild_id: int, user_id: int, actor_id: int,
     ) -> bool:
         self._validate_configuration_identity(guild_id, actor_id)
-        self._validate_configuration_identity(guild_id, user_id)
+        self._validate_configuration_identity(guild_id, actor_id)
+        self._validate_positive_id(user_id, "Member ID")
         result = await self.session.execute(delete(SecurityAllowlist).where(
             SecurityAllowlist.guild_id == guild_id,
             SecurityAllowlist.user_id == user_id,
@@ -277,8 +281,16 @@ class SecurityService:
         target_id: int | None = None, channel_id: int | None = None,
         details: dict[str, object] | None = None,
     ) -> tuple[SecurityIncident, int | None]:
-        if not event_type or len(event_type) > 40:
+        self._validate_positive_id(guild_id, "Guild ID")
+        for value, label in (
+            (actor_id, "Actor ID"), (target_id, "Target ID"), (channel_id, "Channel ID"),
+        ):
+            if value is not None:
+                self._validate_positive_id(value, label)
+        if not isinstance(event_type, str) or not 1 <= len(event_type) <= 40:
             raise SecurityError("Security event type must contain 1–40 characters.")
+        if details is not None and not isinstance(details, dict):
+            raise SecurityError("Security incident details must be a dictionary or None.")
         settings = await self.get_settings(guild_id)
         incident = SecurityIncident(
             guild_id=guild_id, event_type=event_type, actor_id=actor_id,
@@ -289,8 +301,9 @@ class SecurityService:
         return incident, settings.alert_channel_id if settings else None
 
     async def recent_incidents(self, guild_id: int, limit: int = 10) -> list[SecurityIncident]:
-        if not 1 <= limit <= 25:
-            raise SecurityError("Incident limit must be between 1 and 25.")
+        self._validate_positive_id(guild_id, "Guild ID")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 25:
+            raise SecurityError("Incident limit must be an integer between 1 and 25.")
         result = await self.session.scalars(
             select(SecurityIncident).where(SecurityIncident.guild_id == guild_id)
             .order_by(SecurityIncident.created_at.desc(), SecurityIncident.id.desc())

@@ -4113,3 +4113,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: prefix security commands continue to call the shared service with authenticated actors and existing `security.manage` RBAC; runtime slash security event handlers remain read/detection-only; command usage, audit event contracts, incident tracking, database schema and bot lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.
+
+
+## Phase 15 — Production Readiness (Part 431): Validate Security incident and lookup contracts
+
+- [x] Validate guild/member IDs for settings and allowlist reads before database access.
+- [x] Validate incident guild/actor/target/channel IDs, event type and metadata before persistence.
+- [x] Reject boolean, fractional, non-integer and out-of-range incident-history limits before querying.
+- [x] Correct allowlist removal to report invalid member IDs as `Member ID`, matching add/lookup validation.
+- [x] Compatibility pass: existing bot event handlers and prefix commands continue using the shared SecurityService; actor attribution, audit transactions, incident alert delivery, RBAC, command usage, schema and lifecycle hooks remain unchanged.
+- [x] Add regression tests for invalid read/write inputs and no-database-access guarantees.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.
