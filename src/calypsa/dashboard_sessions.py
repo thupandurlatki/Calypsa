@@ -59,6 +59,16 @@ class DashboardSessionStore:
             raise DashboardSessionError("Dashboard session timestamp is invalid.") from exc
 
     @staticmethod
+    def _session_is_expired(expires_at: datetime, current: datetime) -> bool:
+        # SQLite drops timezone metadata for DateTime(timezone=True); treat
+        # those persisted UTC values consistently with PostgreSQL timestamps.
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        else:
+            expires_at = expires_at.astimezone(UTC)
+        return expires_at <= current
+
+    @staticmethod
     def _session_hash(session_id: str) -> str:
         if (
             not isinstance(session_id, str)
@@ -232,7 +242,7 @@ class DashboardSessionStore:
             # absolute session deadline after acquiring the row lock instead of
             # relying on the timestamp captured before that wait.
             current = self._current_time(now)
-            if row.expires_at <= current:
+            if self._session_is_expired(row.expires_at, current):
                 return None
 
             if self._decrypt(row.refresh_token_ciphertext) == expected_refresh_token:
@@ -247,7 +257,7 @@ class DashboardSessionStore:
                 # The provider call can itself take several seconds. Never let
                 # a refresh that finishes after absolute expiry revive the row.
                 current = self._current_time(now)
-                if row.expires_at <= current:
+                if self._session_is_expired(row.expires_at, current):
                     return None
                 row.access_token_ciphertext = self._encrypt(access_token)
                 row.refresh_token_ciphertext = self._encrypt(refresh_token)
