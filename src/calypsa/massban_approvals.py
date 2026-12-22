@@ -171,8 +171,10 @@ class MassbanApprovalService:
 
     async def claim_execution(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
+        now: datetime | None = None,
     ) -> MassbanApprovalRequest | None:
-        """Atomically consume an approved request exactly once."""
+        """Atomically consume an approved, unexpired request exactly once."""
+        current = self._utc(now or datetime.now(UTC))
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.id == request_id,
@@ -182,6 +184,17 @@ class MassbanApprovalService:
             ).with_for_update()
         )
         if request is None or request.requester_id == reviewer_id:
+            return None
+        if self._utc(request.expires_at) <= current:
+            request.status = "expired"
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="massban_approval_expired",
+                actor_id=None,
+                target_id=request.requester_id,
+                details={"request_id": request.id, "stage": "approved_unclaimed"},
+            ))
+            await self.session.flush()
             return None
         request.status = "executing"
         request.results = []
@@ -355,6 +368,9 @@ async def execute_approved_massban(
             guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
         )
         if request is None:
+            # Persist an expiry transition made by claim_execution even though
+            # no execution claim was returned.
+            await session.commit()
             return None
         target_ids = list(request.target_user_ids)
         reason = request.reason
