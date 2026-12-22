@@ -70,7 +70,7 @@ honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
-`/kick`, `/ban`, `/softban`, `/massban`, `/case`, `/modstats`, `/audit`,
+`/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-review`, `/case`, `/modstats`, `/audit`,
 and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members,
 requires requester confirmation and a separate staff approval, and records the request and per-target execution results durably. The configurable
