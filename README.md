@@ -1156,3 +1156,11 @@ and the current-user guild list. Guild-member verification uses status-only
 streaming because it does not need the response body. This prevents large
 provider responses from being eagerly buffered in the remaining dashboard
 Discord API paths.
+
+
+### Phase 15 — Production readiness (Part 400): verify decompressed Discord response limits
+
+Regression coverage now verifies that a valid JSON response exactly at the
+64 KiB boundary is accepted, while a compact gzip response that expands beyond
+64 KiB is rejected. The size ceiling therefore applies to the bytes the parser
+actually processes, not merely the compressed network payload.

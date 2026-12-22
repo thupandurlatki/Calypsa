@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -8,7 +9,13 @@ import httpx
 import pytest
 from fastapi import Request
 
-from calypsa.api import _dashboard_session_cleanup_loop, _safe_csv_cell, create_app
+from calypsa.api import (
+    MAX_DISCORD_OAUTH_RESPONSE_BYTES,
+    _dashboard_session_cleanup_loop,
+    _read_bounded_discord_json,
+    _safe_csv_cell,
+    create_app,
+)
 
 
 class FakeDatabase:
@@ -4805,3 +4812,22 @@ async def test_dashboard_api_bounds_refresh_and_guild_list_responses(failure_mod
         assert paths == ["/api/oauth2/token", "/api/users/@me", "/api/oauth2/token"]
     else:
         assert paths == ["/api/oauth2/token", "/api/users/@me", "/api/users/@me/guilds"]
+
+
+@pytest.mark.asyncio
+async def test_bounded_discord_json_reader_caps_decompressed_bytes_and_accepts_exact_limit():
+    prefix = b'{"payload":"'
+    suffix = b'"}'
+    exact_body = prefix + b"a" * (MAX_DISCORD_OAUTH_RESPONSE_BYTES - len(prefix) - len(suffix)) + suffix
+    assert len(exact_body) == MAX_DISCORD_OAUTH_RESPONSE_BYTES
+    exact_payload = await _read_bounded_discord_json(httpx.Response(200, content=exact_body))
+    assert len(exact_payload["payload"]) == MAX_DISCORD_OAUTH_RESPONSE_BYTES - len(prefix) - len(suffix)
+
+    expanded_body = prefix + b"a" * MAX_DISCORD_OAUTH_RESPONSE_BYTES + suffix
+    compressed_response = httpx.Response(
+        200,
+        headers={"Content-Encoding": "gzip"},
+        content=gzip.compress(expanded_body),
+    )
+    with pytest.raises(ValueError, match="size limit"):
+        await _read_bounded_discord_json(compressed_response)

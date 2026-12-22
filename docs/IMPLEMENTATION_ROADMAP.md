@@ -3813,4 +3813,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Use status-only streaming for guild-member verification, which does not consume response bodies.
 - [x] Add regression coverage for oversized refresh and guild-list responses.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1650 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `db1d3b26-2ae0-4bb9-a7ba-47caa93caba0` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 400): Verify decompressed Discord response limits
+
+- [x] Confirm JSON payloads exactly at the 64 KiB response limit are accepted.
+- [x] Confirm compressed payloads expanding beyond 64 KiB are rejected.
+- [x] Exercise the same streaming parser used by token, profile, refresh and guild-list calls.
+- [x] Preserve strict UTF-8, duplicate-member and numeric-value validation.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

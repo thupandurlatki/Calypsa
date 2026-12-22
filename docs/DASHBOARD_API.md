@@ -244,3 +244,7 @@ OAuth refresh and guild-list responses use the same 64 KiB decompressed JSON
 limit and strict parsing as the initial OAuth callback. Guild-member verification
 reads only status and retry metadata; it closes the stream without buffering an
 unused response body.
+
+
+The response-size regression suite covers both the exact 64 KiB accepted
+boundary and compressed responses whose decompressed JSON exceeds the limit.

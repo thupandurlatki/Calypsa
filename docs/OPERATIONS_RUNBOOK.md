@@ -822,3 +822,9 @@ The refresh-token and current-user guild-list endpoints share the OAuth
 callback's 64 KiB bounded JSON reader. Guild-member verification does not need
 a response body and therefore uses status-only streaming, avoiding eager
 buffering of unused Discord response payloads.
+
+
+The 64 KiB provider-response limit is measured after HTTP content decompression.
+A small compressed response cannot expand into an oversized JSON payload; the
+boundary test also confirms that a response exactly at the configured limit is
+accepted.
