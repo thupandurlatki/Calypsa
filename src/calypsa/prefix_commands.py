@@ -602,6 +602,22 @@ class PrefixCommands(commands.Cog):
             mention_author=False,
         )
 
+    @commands.command(name="massban-cancel")
+    async def massban_cancel_prefix(self, ctx: commands.Context, request_id: int) -> None:
+        """Cancel your own massban request while it is still awaiting approval."""
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            cancelled = await MassbanApprovalService(session).cancel_request(
+                guild_id=guild.id, request_id=request_id, requester_id=actor.id,
+            )
+            if cancelled:
+                await session.commit()
+        await ctx.reply(
+            f"Massban request **#{request_id}** cancelled." if cancelled
+            else "Request not found, no longer pending, or it belongs to another requester.",
+            mention_author=False,
+        )
+
     @commands.command(name="massban-requests")
     async def massban_requests_prefix(self, ctx: commands.Context) -> None:
         """List massban requests awaiting a second staff member's review."""
