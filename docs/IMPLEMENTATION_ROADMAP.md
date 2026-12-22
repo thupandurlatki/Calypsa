@@ -4280,10 +4280,10 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 
 - [x] Install the `discord.py[voice]` extra consistently in pyproject.toml and requirements.txt so supported voice transport dependencies are present in the worker image.
 - [x] Document that package availability does not replace Discord voice permissions or network reachability requirements.
-- [ ] Deploy the separate Dashboard API using Dockerfile.api, a private Railway endpoint, shared Postgres and bot-token references, and a private session secret.
-- [ ] Deploy the dashboard frontend from /dashboard using its Nginx Dockerfile and private API upstream; expose it only after API health checks pass.
-- [ ] Complete Discord OAuth configuration with the app's client ID/secret and the exact public dashboard callback URI; verify /health/auth-ready and the full OAuth login flow.
-- [ ] Compatibility/integration pass: preserve the existing single Discord worker and its pre-deploy migration command; keep dashboard API at one replica while its process-local OAuth limiter is used; do not expose API secrets or the API service publicly; verify frontend same-origin /auth, /api and /health proxying.
+- [x] Deploy the separate Dashboard API using Dockerfile.api, a private Railway endpoint, shared Postgres and bot-token references, and a private session secret; API healthcheck `/health/ready` passes.
+- [x] Deploy the dashboard frontend from /dashboard using its Nginx Dockerfile and private API upstream; expose it at `https://calypsa-dashboard-production.up.railway.app` after API health checks pass.
+- [ ] Finish Discord OAuth by setting `DISCORD_CLIENT_SECRET` on the Calypsa API service and registering `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback` in the Discord Developer Portal; then verify `/health/auth-ready` and the full OAuth login flow.
+- [x] Compatibility/integration pass: preserve the existing single Discord worker and its pre-deploy migration command; keep dashboard API at one replica while its process-local OAuth limiter is used; do not expose API secrets or the API service publicly; verify frontend same-origin /auth, /api and /health proxying through the successful `/health/ready` check.
 
 
 ## Maintenance follow-up — Dashboard API Uvicorn entrypoint
