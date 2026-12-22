@@ -4203,4 +4203,4 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Add explicit tests that guild-owner and allowlisted-member bypasses still return unhandled without deleting messages.
 - [x] Compatibility pass: all post-match errors remain handled; successful allowlist bypass and owner bypass remain unaffected; per-channel cooldown, prefix command isolation, alert semantics, RBAC, schema and lifecycle are unchanged.
 - [x] Keep the existing README and Operations Runbook fail-closed/bypass contracts unchanged.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1785 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `f61004fb-0c96-455c-947f-d6b5d359bce3` reached `SUCCESS`; both production services remained healthy with zero issues/failures.
