@@ -3925,3 +3925,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Re-check downstream dashboard RBAC and audit behavior; no prefix/slash commands or bot lifecycle hooks are affected.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1676 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `21e9d73f-f79f-4be9-8612-09eb774bd148` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 411): Validate OAuth user IDs before persistence
+
+- [x] Apply the same positive ASCII decimal and PostgreSQL signed BIGINT boundary to Discord OAuth profile IDs.
+- [x] Reject zero, Unicode digits, signed forms, 20-digit IDs and values above signed BIGINT before session creation.
+- [x] Add callback regression tests proving invalid provider IDs fail as OAuth errors and create no session.
+- [x] Share the BIGINT bound with dashboard guild-list validation; preserve valid user/session and guild authorization behavior.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
