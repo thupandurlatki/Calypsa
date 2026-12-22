@@ -4333,3 +4333,13 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Compatibility pass: preserve the existing per-guild `schedule health` command, dynamic help/usage, RBAC, approval and manual recovery flows, audit events, worker lifecycle/lease behavior, and 90-day bounded retention; no schema, migration, prefix/slash, or permission changes.
 - [x] Update README and Operations Runbook with the global queue-health contract.
 - [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds: GitHub Actions run #1854 passed all 7/7 jobs. Production deployment succeeded for Worker (`6859dc5f-931e-42f1-9ab1-f8c7f58b25f3`), API (`2a3ff9f4-fd15-43f1-b1c2-74e0d2918f79`) and Dashboard (`424c6662-53a3-4cf4-b2ab-63a6a1bc8693`); Postgres remained online. Verified one running replica per service, bot connected to 2 guilds, scheduled job worker started, and no Railway warnings.
+
+
+## Maintenance follow-up — current project status reconciliation (Part 446)
+
+- [x] Reconcile the milestone summary with completed role-based mute implementation (Part 219), durable temporary-role expiry (Part 220), manual safety recovery (Part 222), and serialized assignment changes (Part 223).
+- [x] Remove stale README and roadmap claims that the mute-role workflow and production migration verification are still outstanding.
+- [x] Record the remaining multi-staff massban approval and broader channel-management integration-test gaps without implying they are implemented.
+- [x] Record the owner-confirmed Discord OAuth callback registration while keeping runtime readiness and end-to-end login verification open.
+- [x] Compatibility pass: no runtime code, command registration, prefix/slash parity, help, RBAC, audit, database schema, or worker lifecycle changed; verified the existing `/mute-role` group and `mute-role` prefix group remain registered, and all four production services remain healthy.
+- [x] Validation: documentation-only diff; current baseline CI run #1859 passed all jobs. No new application build or migration is required for this documentation reconciliation.
