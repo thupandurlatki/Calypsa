@@ -955,3 +955,6 @@ Honeypot handling fails closed after a non-owner message is confirmed to target 
 
 
 The health summary degrades if the audit-retention worker is stopped or its most recent cleanup pass failed. A subsequent successful pass clears the error timestamp and restores normal health, while cumulative deletion counters remain visible.
+
+
+If the database is connected but the retention worker is explicitly reported as `not configured`, health also degrades. The `not configured` state remains non-warning when the database itself is not configured, avoiding false alarms in local/test modes.

@@ -489,6 +489,8 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
     retention_worker = str(snapshot.get("audit_retention_worker", "unknown"))
     if retention_worker == "stopped":
         warnings.append("audit retention worker is stopped")
+    elif retention_worker == "not configured" and database == "connected":
+        warnings.append("audit retention worker is not configured")
     retention_error = str(snapshot.get("audit_retention_last_error", "n/a"))
     if retention_error not in {"", "n/a", "None"}:
         warnings.append(f"audit retention worker last failed at {retention_error}")

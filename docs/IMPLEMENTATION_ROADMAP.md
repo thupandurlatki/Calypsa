@@ -4223,4 +4223,14 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Verify the pass still invokes terminal-outbox, audit-history and security-incident pruning while retaining the existing return contract.
 - [x] Compatibility pass: the health warning introduced in Part 439 clears naturally after a successful pass; no worker lifecycle, retry interval, metrics, schema, command or RBAC changes.
 - [x] Keep Operations Runbook recovery guidance aligned with the tested behavior.
+- [x] Final verification: GitHub Actions run #1789 passed all 7 jobs; Railway deployment `6a2d4cba-02fe-4f3e-a248-b978f0d295b7` reached `SUCCESS`; both production services were healthy with zero issues/failures.
+
+
+## Phase 15 — Production Readiness (Part 441): Detect missing retention worker configuration
+
+- [x] Mark health degraded when the database is connected but the audit/security retention worker is explicitly not configured.
+- [x] Preserve non-warning behavior when retention is not configured because the database itself is unavailable/not configured.
+- [x] Add regression coverage for the missing-worker state and health-summary output.
+- [x] Compatibility pass: stopped-worker and last-error warnings remain intact; the existing worker lifecycle and retry behavior are unchanged; no command, RBAC, schema, migration or environment-variable changes.
+- [x] Update Operations Runbook.
 - [ ] Final CI and production verification pending.

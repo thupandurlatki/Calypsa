@@ -917,3 +917,18 @@ def test_audit_retention_last_error_degrades_health_until_recovered():
     })
     assert state == "Degraded"
     assert "last error 2026-12-22T11:30:00+00:00" in details
+
+
+def test_audit_retention_worker_not_configured_with_database_connected_degrades_health():
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "audit_retention_worker": "not configured",
+        "audit_retention_last_error": "n/a",
+    }
+    assert health_warnings(snapshot) == ["audit retention worker is not configured"]
+    state, details = health_summary({
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        **snapshot,
+    })
+    assert state == "Degraded"
+    assert "audit retention worker is not configured" in details
