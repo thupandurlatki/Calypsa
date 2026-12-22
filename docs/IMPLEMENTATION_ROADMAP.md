@@ -41,7 +41,7 @@ statistics and bounded massban are implemented. Native Discord timeout remains
 the default mute path; the separate configurable role-based mute workflow is
 also implemented (Part 219), with restart-safe expiry (Part 220), manual safety
 recovery (Part 222), and serialized assignment changes (Part 223). Massban now
-uses durable two-person approval (Part 452); live Discord guild/channel
+uses durable two-person approval by default, with the explicit `moderation.massban.bypass_approval` permission for direct execution (Part 452); live Discord guild/channel
 integration testing remains a planned follow-up. The Dashboard API and frontend are deployed, and the Discord OAuth
 flow is production-verified: `/health/auth-ready` returns HTTP 200, sign-in
 creates a valid session, and manageable server discovery is working.
@@ -4388,8 +4388,8 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 
 - [x] Add a guild-scoped durable approval request with bounded target list, reason, 24-hour expiry, reviewer metadata, execution state and per-target results.
 - [x] Require a different staff member to review; serialize approval and execution claims with row locks and single-use state transitions.
-- [x] Add a dedicated `moderation.massban.approve` permission; grant it to the built-in Moderator role without granting massban initiation, and retain Admin/owner bypass behavior.
-- [x] Route prefix and slash massban submission through durable approval rather than executing bans after requester confirmation alone.
+- [x] Add dedicated `moderation.massban.approve` and opt-in `moderation.massban.bypass_approval` permissions; grant review to built-in Moderator but do not grant direct-bypass to Moderator; Admin wildcard and guild-owner RBAC bypass include it.
+- [x] Route prefix and slash massban through durable approval by default; holders of `moderation.massban.bypass_approval` plus `moderation.massban` can execute directly through ModerationService, with a dedicated bypass audit event.
 - [x] Add prefix/slash pending-request listing, private request inspection, requester cancellation and approve/reject commands; execute as the reviewer through the existing ModerationService so Discord permissions, Calypsa RBAC, role hierarchy, exemptions, cases and audit remain enforced.
 - [x] Fail closed on interrupted execution: persist `started` and terminal state per target, allow the approving reviewer to resume only an approved-but-unclaimed request, and never automatically replay a batch left in `executing`; require manual reconciliation against Discord and moderation cases.
 - [x] Add service tests for guild scoping, requester self-review prevention, expiry, rejection, single-use review/claim, per-target result recording and cancellation; add model, RBAC and command-registration tests.
