@@ -46,3 +46,8 @@ roles or assign a role to themselves through the command.
 ## Migration
 
 Apply with `alembic upgrade head` after setting `DATABASE_URL`. The RBAC migration is additive and has a downgrade path. Back up production data before applying migrations.
+
+
+## Two-person massban approval
+
+Massban initiation and review are deliberately separate permissions. `moderation.massban` allows a moderator to submit a bounded request; `moderation.massban.approve` allows a different staff member to inspect, approve or reject it. The built-in Moderator role receives `moderation.massban.approve` but does not receive `moderation.massban` by default. The built-in Admin wildcard can request and review, but a requester cannot approve their own request even when they hold both permissions. The reviewer must also hold `moderation.ban` and Discord's Ban Members permission; Calypsa independently revalidates its own Discord Ban Members permission, target exemptions and role hierarchy for each target at execution time. Guild-owner bypass applies to Calypsa RBAC but does not bypass the different-requester/reviewer rule or Discord capability checks.
