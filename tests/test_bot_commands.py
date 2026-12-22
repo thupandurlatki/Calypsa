@@ -14,6 +14,8 @@ from calypsa.bot import (
     case_command,
     kick_command,
     massban_command,
+    massban_requests_command,
+    massban_review_command,
     modstats_command,
     mute_command,
     panic_command,
@@ -37,6 +39,8 @@ def test_expected_application_commands_are_defined() -> None:
             ban_command,
             softban_command,
             massban_command,
+            massban_requests_command,
+            massban_review_command,
             case_command,
             modstats_command,
         )
@@ -50,6 +54,8 @@ def test_expected_application_commands_are_defined() -> None:
         "ban",
         "softban",
         "massban",
+        "massban-requests",
+        "massban-review",
         "case",
         "modstats",
     }
