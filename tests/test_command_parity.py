@@ -121,6 +121,13 @@ async def test_role_permission_autocomplete_filters_known_permissions_and_caps_a
     assert await role_permission_autocomplete(None, "not-a-permission") == []
 
 
+def test_permissions_inspection_command_is_registered_for_prefix_and_slash():
+    from calypsa.bot import permissions_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    assert permissions_command.name == "permissions"
+    assert hasattr(PrefixCommands, "permissions_prefix")
+
 def test_role_permission_group_is_registered_in_slash_command_tree():
     from calypsa.command_parity import register_parity_commands
 
