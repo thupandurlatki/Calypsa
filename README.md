@@ -1249,3 +1249,5 @@ AutoMod configuration validates thresholds and switch types inside the shared se
 AutoMod configuration changes are written to the guild audit history in the same database transaction as the setting, rule or punishment-policy update. Records include the acting moderator and the changed configuration details for enable/disable, thresholds, rules and action policies.
 
 AutoMod service mutations reject invalid boolean states, empty settings updates and non-integer/out-of-range timeout durations before database access, keeping prefix, slash and internal callers under the same validation contract.
+
+The anti-raid/anti-nuke tracker now caps both active event-window keys and alert-cooldown keys, using bounded least-recently-used eviction and clearing an evicted key's paired cooldown state to protect long-running processes from high-cardinality event floods.

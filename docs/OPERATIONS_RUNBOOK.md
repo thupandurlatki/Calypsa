@@ -907,3 +907,7 @@ AutoMod setting validation is enforced by the shared service for both prefix and
 AutoMod enable/disable, threshold changes, keyword/domain rule additions and removals, and punishment-action policy changes write actor-attributed audit records in the same transaction as the configuration mutation. Prefix and slash commands share this service-level audit path; no separate command-specific logging path is needed.
 
 AutoMod's service boundary also rejects non-boolean enable/disable values, empty configuration updates, and boolean/fractional/out-of-range timeout durations before reading or writing database records.
+
+### Security tracker capacity
+
+The process-local security tracker bounds active event keys and alert cooldown keys (default 50,000 each). When capacity is reached, the least-recently-used event key is evicted and its paired cooldown is removed; the tracker continues monitoring new actors without unbounded key growth. Capacity must be a positive integer.

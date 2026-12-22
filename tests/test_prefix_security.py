@@ -289,3 +289,25 @@ def test_security_alert_cooldown_rejects_negative_values():
     with pytest.raises(ValueError, match="cooldown cannot be negative"):
         tracker.alert_ready(("nuke", 1), cooldown=-1, now=0)
 
+
+def test_security_event_tracker_bounds_keys_and_clears_evicted_cooldowns() -> None:
+    tracker = SecurityEventTracker(max_keys=2)
+    first = ("nuke", 1, 10, "role_delete")
+    second = ("nuke", 1, 11, "role_delete")
+    third = ("nuke", 1, 12, "role_delete")
+
+    assert not tracker.hit(first, threshold=2, window=60, now=1)
+    assert tracker.alert_ready(first, cooldown=60, now=1)
+    assert not tracker.hit(second, threshold=2, window=60, now=2)
+    assert not tracker.hit(third, threshold=2, window=60, now=3)
+
+    assert len(tracker._events) == 2
+    assert first not in tracker._events
+    assert first not in tracker._alert_expiry
+    assert list(tracker._events) == [second, third]
+
+
+@pytest.mark.parametrize("capacity", [0, -1, True, 1.5])
+def test_security_event_tracker_rejects_invalid_capacity(capacity: object) -> None:
+    with pytest.raises(ValueError, match="capacity must be a positive integer"):
+        SecurityEventTracker(max_keys=capacity)  # type: ignore[arg-type]

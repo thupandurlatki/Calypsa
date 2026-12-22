@@ -4073,3 +4073,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: prefix/slash ranges and shared RBAC remain aligned; service-level audit events, rule management, message enforcement, incidents, rate tracking and bot lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.
+
+## Phase 15 — Production Readiness (Part 427): Bound security tracker key cardinality
+
+- [x] Cap active anti-raid/anti-nuke event keys and alert cooldown keys with a configurable positive-integer capacity.
+- [x] Use O(1) least-recently-used eviction for event keys and remove paired cooldown state when an event key is evicted.
+- [x] Add regression coverage for eviction, paired-state cleanup and invalid capacity values.
+- [x] Compatibility pass: raid/nuke key shapes, thresholds, sliding-window semantics, alert cooldown semantics for retained keys, incident persistence, RBAC, prefix/slash security commands and bot lifecycle remain unchanged.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

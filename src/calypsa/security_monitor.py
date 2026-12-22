@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from datetime import UTC, datetime
 
 import discord
@@ -19,9 +19,12 @@ class SecurityError(Exception):
 class SecurityEventTracker:
     """Process-local sliding windows and alert cooldowns; stores IDs/timestamps only."""
 
-    def __init__(self) -> None:
-        self._events: dict[tuple[object, ...], deque[float]] = defaultdict(deque)
-        self._alert_expiry: dict[tuple[object, ...], float] = {}
+    def __init__(self, *, max_keys: int = 50_000) -> None:
+        if isinstance(max_keys, bool) or not isinstance(max_keys, int) or max_keys < 1:
+            raise ValueError("Security tracker capacity must be a positive integer.")
+        self._max_keys = max_keys
+        self._events: OrderedDict[tuple[object, ...], deque[float]] = OrderedDict()
+        self._alert_expiry: OrderedDict[tuple[object, ...], float] = OrderedDict()
         self._checks = 0
 
     def hit(
@@ -29,7 +32,15 @@ class SecurityEventTracker:
         now: float | None = None,
     ) -> bool:
         current = time.monotonic() if now is None else now
-        events = self._events[key]
+        events = self._events.get(key)
+        if events is None:
+            if len(self._events) >= self._max_keys:
+                evicted_key, _ = self._events.popitem(last=False)
+                self._alert_expiry.pop(evicted_key, None)
+            events = deque()
+            self._events[key] = events
+        else:
+            self._events.move_to_end(key)
         cutoff = current - window
         while events and events[0] < cutoff:
             events.popleft()
@@ -51,7 +62,10 @@ class SecurityEventTracker:
             raise ValueError("Alert cooldown cannot be negative.")
         expiry = self._alert_expiry.get(key)
         if expiry is not None and current < expiry:
+            self._alert_expiry.move_to_end(key)
             return False
+        if key not in self._alert_expiry and len(self._alert_expiry) >= self._max_keys:
+            self._alert_expiry.popitem(last=False)
         self._alert_expiry[key] = current + cooldown
         self._checks += 1
         if self._checks % 256 == 0:
