@@ -3906,3 +3906,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve valid exact-limit acceptance and preflight rejection of valid oversized declarations.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1666 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `7bc2416d-93b7-4550-83d4-cc244917ef61` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 409): Validate Discord guild identifiers
+
+- [x] Require guild IDs from Discord's guild-list response to be positive ASCII decimal strings.
+- [x] Reject Unicode digit lookalikes, signed IDs, zero and values outside PostgreSQL signed BIGINT range.
+- [x] Add regression coverage using owner-marked malformed guild records to prove they are not exposed as manageable servers.
+- [x] Preserve existing guild ownership/Manage Server checks and downstream RBAC authorization for valid IDs.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
