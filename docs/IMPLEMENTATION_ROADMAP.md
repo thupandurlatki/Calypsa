@@ -4007,4 +4007,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve atomic token rotation, stale-refresh-token reuse, bounded token lifetimes, session revocation and cleanup behavior.
 - [x] Compatibility pass: prefix/slash command parity and bot lifecycle are unaffected; dashboard RBAC, permission checks and audit logging are unchanged; session API response shapes and cleanup scheduling remain compatible.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1742 passed all 7 jobs (dashboard tests/build, dependency audit, Python 3.11/3.12/3.13 unit tests, PostgreSQL migration/restore integration, container builds and Nginx security-policy validation). Railway deployment `f4db69a6-ed4d-48d6-88b0-de1456bddb51` reached `SUCCESS`; production Calypsa and Postgres services are online with zero warnings, zero critical issues and no pending work.
