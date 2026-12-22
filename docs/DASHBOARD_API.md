@@ -228,3 +228,11 @@ Startup performs one bounded 500-row prune, then the background worker starts
 its first multi-batch cleanup cycle immediately. Later cycles run every six
 hours, with a maximum of five 500-row batches per cycle and a yield between
 full batches.
+
+
+### Discord OAuth response limits
+
+OAuth token and profile responses are streamed and capped at 64 KiB after
+decompression. The callback rejects malformed UTF-8, duplicate JSON object
+members, non-standard numeric constants, invalid Unicode scalar values and
+oversized responses before persisting a browser session.

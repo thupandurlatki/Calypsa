@@ -1139,3 +1139,11 @@ first bounded multi-batch cycle immediately instead of waiting six hours. It
 then sleeps for the normal six-hour interval between subsequent cycles. This
 prevents a large pre-existing backlog from remaining mostly untouched until
 the first scheduled interval while preserving bounded work and cooperative yields.
+
+
+### Phase 15 — Production readiness (Part 398): bound and validate Discord OAuth JSON responses
+
+The OAuth callback streams Discord's token and profile responses with a 64 KiB
+decompressed-body ceiling. Both responses must be strict UTF-8 JSON with unique
+object member names, finite standard numbers and valid Unicode scalar values.
+Oversized or ambiguous provider payloads fail closed without creating a session.

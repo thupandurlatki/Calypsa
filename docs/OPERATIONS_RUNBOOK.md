@@ -808,3 +808,11 @@ bounded 500-row prune before the worker begins.
 The session-retention worker begins its first bounded multi-batch pass
 immediately after the startup prune. It does not wait six hours before
 continuing a larger backlog; later cleanup cycles retain the six-hour interval.
+
+
+### Discord OAuth response boundary
+
+The OAuth callback streams the token and current-user profile responses with a
+64 KiB decompressed-body limit. Strict UTF-8 JSON parsing rejects duplicate
+object members, non-standard numeric constants, invalid Unicode scalar values
+and oversized provider payloads. Failed responses do not create a session.

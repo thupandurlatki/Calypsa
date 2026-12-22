@@ -4676,3 +4676,64 @@ async def test_dashboard_session_cleanup_loop_retries_transient_database_failure
 
     assert store.calls == 2
     assert sleeps == [300, 21_600]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure_mode", ["oversized_token", "oversized_profile", "duplicate_token_member"])
+async def test_dashboard_discord_oauth_rejects_unbounded_or_ambiguous_json_responses(failure_mode):
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token":
+            if failure_mode == "oversized_token":
+                return httpx.Response(200, content=b'{"access_token":"' + b"a" * (64 * 1024) + b'"}')
+            if failure_mode == "duplicate_token_member":
+                return httpx.Response(
+                    200,
+                    content=(
+                        b'{"access_token":"first","access_token":"second",'
+                        b'"refresh_token":"refresh","expires_in":3600}'
+                    ),
+                )
+            return httpx.Response(200, json={
+                "access_token": "oauth-secret-token", "refresh_token": "oauth-refresh-token",
+                "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            if failure_mode == "oversized_profile":
+                return httpx.Response(
+                    200, content=b'{"id":"' + b"1" * (64 * 1024) + b'","username":"oversized"}',
+                )
+            return httpx.Response(200, json={"id": "123456789", "username": "bounded-user"})
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            from urllib.parse import parse_qs, urlsplit
+            state = parse_qs(urlsplit(login.headers["location"]).query)["state"][0]
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "one-time-code", "state": state},
+                follow_redirects=False,
+            )
+            assert callback.status_code == 303
+            assert callback.headers["location"] == "/?auth_error=oauth_failed"
+            assert not any("calypsa_session" in value for value in callback.headers.get_list("set-cookie"))
+
+    expected_paths = ["/api/oauth2/token"]
+    if failure_mode == "oversized_profile":
+        expected_paths.append("/api/users/@me")
+    assert [request.url.path for request in requests] == expected_paths

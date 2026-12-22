@@ -105,6 +105,32 @@ def _validate_json_unicode_scalars(value: Any) -> None:
             pending.extend(item)
 
 
+MAX_DISCORD_OAUTH_RESPONSE_BYTES = 64 * 1024
+
+
+async def _read_bounded_discord_json(response: httpx.Response) -> Any:
+    """Read a small, standards-compliant Discord JSON response with a decompressed size cap."""
+    response.raise_for_status()
+    body = bytearray()
+    async for chunk in response.aiter_bytes():
+        if len(body) + len(chunk) > MAX_DISCORD_OAUTH_RESPONSE_BYTES:
+            raise ValueError("Discord OAuth response exceeds the accepted size limit.")
+        body.extend(chunk)
+    try:
+        text = body.decode("utf-8", errors="strict")
+        payload = json.loads(
+            text,
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_nonstandard_json_constant,
+            parse_int=_bounded_json_integer,
+            parse_float=_finite_json_float,
+        )
+        _validate_json_unicode_scalars(payload)
+        return payload
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise ValueError("Discord returned invalid JSON.") from exc
+
+
 MAX_DASHBOARD_PATH_BYTES = 2 * 1024
 MAX_DASHBOARD_HEADER_BYTES = 16 * 1024
 MAX_DASHBOARD_HEADER_COUNT = 64
@@ -1302,7 +1328,8 @@ def create_app(
 
         try:
             async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
-                token_response = await client.post(
+                async with client.stream(
+                    "POST",
                     DISCORD_TOKEN_URL,
                     data={
                         "client_id": client_id,
@@ -1313,20 +1340,19 @@ def create_app(
                         "code_verifier": verifier,
                     },
                     headers={"Content-Type": "application/x-www-form-urlencoded"},
-                )
-                token_response.raise_for_status()
-                token_data = token_response.json()
+                ) as token_response:
+                    token_data = await _read_bounded_discord_json(token_response)
                 if not isinstance(token_data, dict):
                     raise ValueError("Discord returned an invalid token response.")
                 access_token = token_data.get("access_token")
                 if not isinstance(access_token, str) or not access_token:
                     raise ValueError("Discord did not return an access token.")
-                user_response = await client.get(
+                async with client.stream(
+                    "GET",
                     DISCORD_USER_URL,
                     headers={"Authorization": f"Bearer {access_token}"},
-                )
-                user_response.raise_for_status()
-                user_data = user_response.json()
+                ) as user_response:
+                    user_data = await _read_bounded_discord_json(user_response)
                 if not isinstance(user_data, dict):
                     raise ValueError("Discord returned an invalid user profile.")
                 user_id = user_data.get("id")

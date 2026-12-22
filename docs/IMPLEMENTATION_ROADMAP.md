@@ -3791,4 +3791,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Keep cancellation propagation and bounded per-cycle batch limits.
 - [x] Add regression coverage proving transient database failures recover on the next retry.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1648 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `2c32ab94-47bd-4cf4-b242-1609cd621739` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 398): Bound and validate Discord OAuth JSON responses
+
+- [x] Stream Discord token and current-user profile responses rather than eagerly buffering unbounded bodies.
+- [x] Enforce a 64 KiB cap on decompressed response bytes.
+- [x] Require strict UTF-8 and reject duplicate JSON object members.
+- [x] Reject non-standard numeric constants, oversized integers/floats and invalid Unicode scalar values.
+- [x] Add regression tests for oversized token/profile responses and duplicate token fields.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
