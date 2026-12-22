@@ -4768,7 +4768,7 @@ async def test_dashboard_discord_oauth_rejects_unbounded_or_ambiguous_json_respo
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure_mode", ["oversized_refresh", "oversized_guild_list"])
+@pytest.mark.parametrize("failure_mode", ["oversized_refresh", "invalid_refresh_lifetime", "oversized_guild_list"])
 async def test_dashboard_api_bounds_refresh_and_guild_list_responses(failure_mode):
     from datetime import UTC, datetime, timedelta
 
@@ -4779,6 +4779,11 @@ async def test_dashboard_api_bounds_refresh_and_guild_list_responses(failure_mod
         assert request.headers["Accept-Encoding"] == "identity"
         if request.url.path == "/api/oauth2/token":
             if b"grant_type=refresh_token" in request.content:
+                if failure_mode == "invalid_refresh_lifetime":
+                    return httpx.Response(200, json={
+                        "access_token": "refreshed-access", "refresh_token": "refreshed-refresh",
+                        "expires_in": 0,
+                    })
                 return httpx.Response(
                     200, content=b'{"access_token":"' + b"a" * (64 * 1024) + b'"}',
                 )
