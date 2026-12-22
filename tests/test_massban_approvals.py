@@ -124,12 +124,24 @@ async def test_massban_execution_completion_records_per_target_results(sessions)
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
         async with session.begin():
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=11, status="started",
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=11, status="completed", case_number=1,
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=12, status="started",
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=12, status="failed", message="Discord rejected action",
+            )
             assert await service.finish_execution(
                 guild_id=100, request_id=request.id, reviewer_id=99,
-                results=[
-                    {"target_id": 11, "status": "completed", "case_number": 1},
-                    {"target_id": 12, "status": "failed", "message": "Discord rejected action"},
-                ],
             )
         stored = await session.get(MassbanApprovalRequest, request.id)
         assert stored.status == "partial"
@@ -180,3 +192,46 @@ def test_massban_request_rejects_invalid_target_sets(ids):
         await engine.dispose()
 
     asyncio.run(run())
+
+
+@pytest.mark.asyncio
+async def test_interrupted_massban_keeps_completed_and_started_target_state_for_manual_recovery(sessions):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12], reason="Raid",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+            )
+            assert await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            )
+        async with session.begin():
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=11, status="started",
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=11, status="completed", case_number=8,
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=12, status="started",
+            )
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "executing"
+        assert stored.results == [
+            {"target_id": 11, "status": "completed", "case_number": 8},
+            {"target_id": 12, "status": "started"},
+        ]
+        async with session.begin():
+            assert not await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            )
+            assert not await service.finish_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            )
