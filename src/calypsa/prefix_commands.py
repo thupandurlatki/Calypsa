@@ -63,11 +63,6 @@ class PrefixCommands(commands.Cog):
         if state is None or not isinstance(state.channel, discord.VoiceChannel):
             await ctx.reply("Join a standard voice channel first, then run this command again.", mention_author=False)
             return
-        subject = Subject(
-            guild_id=guild.id,
-            user_id=actor.id,
-            is_guild_owner=(actor.id == guild.owner_id),
-        )
         async with database.session() as session:
             allowed = await self._allowed(session, guild, actor, "voice.test")
         if not allowed:
