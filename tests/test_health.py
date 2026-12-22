@@ -932,3 +932,45 @@ def test_audit_retention_worker_not_configured_with_database_connected_degrades_
     })
     assert state == "Degraded"
     assert "audit retention worker is not configured" in details
+
+
+
+def test_audit_retention_worker_warns_when_successful_pass_is_stale():
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "audit_retention_worker": "running",
+        "audit_retention_last_error": "n/a",
+        "audit_retention_last_run_age_seconds": 7201,
+        "audit_retention_interval_seconds": 3600,
+    }
+    assert health_warnings(snapshot) == [
+        "audit retention worker has not completed a pass in 7201 seconds"
+    ]
+    state, details = health_summary({
+        "latency_ms": 20, "guild_count": 1, "uptime_seconds": 10,
+        **snapshot,
+    })
+    assert state == "Degraded"
+    assert "7201s ago; interval 3600s" in details
+
+
+def test_audit_retention_worker_does_not_warn_before_first_successful_pass():
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "audit_retention_worker": "running",
+        "audit_retention_last_error": "n/a",
+        "audit_retention_last_run_age_seconds": "n/a",
+        "audit_retention_interval_seconds": 3600,
+    }
+    assert health_warnings(snapshot) == []
+
+
+def test_audit_retention_worker_stale_threshold_tracks_configured_interval():
+    snapshot = {
+        "database": "connected", "scheduler": "running",
+        "audit_retention_worker": "running",
+        "audit_retention_last_error": "n/a",
+        "audit_retention_last_run_age_seconds": 7200,
+        "audit_retention_interval_seconds": 7200,
+    }
+    assert health_warnings(snapshot) == []

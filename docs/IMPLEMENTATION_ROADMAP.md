@@ -4243,4 +4243,15 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Add a regression test proving large terminal backlogs drain incrementally across passes.
 - [x] Compatibility pass: cleanup_once() return tuple, cumulative/last-pass counters, worker retry interval, audit-history pruning, security-incident retention, and lifecycle remain unchanged; both statuses retain independent per-pass batch budgets.
 - [x] Update README and Operations Runbook to describe bounded incremental cleanup.
+- [x] Final verification: GitHub Actions run #1793 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `e88ec878-1f1f-474e-acdb-6caf50736827` reached `SUCCESS`; both production services remained healthy with zero issues/failures.
+
+
+## Phase 15 — Production Readiness (Part 443): Detect stale audit-retention worker passes
+
+- [x] Expose the configured retention interval and age of the last successful pass in the health snapshot.
+- [x] Degrade health when a running worker has not completed a successful pass for more than twice its configured interval.
+- [x] Avoid false positives before the first successful pass and handle malformed/naive timestamps safely.
+- [x] Add tests for stale-pass detection, first-run behavior and interval-aware thresholds.
+- [x] Compatibility pass: existing stopped/missing/last-error warnings remain; worker scheduling, retry interval, cleanup behavior, counters, commands, RBAC, schema and lifecycle are unchanged.
+- [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.

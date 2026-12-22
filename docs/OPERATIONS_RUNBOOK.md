@@ -961,3 +961,6 @@ If the database is connected but the retention worker is explicitly reported as 
 
 
 Terminal audit-outbox retention is bounded to one configured batch per status (delivered and failed) per hourly pass. Larger backlogs drain over subsequent passes rather than keeping the worker in repeated delete transactions; active/claimed rows and rows inside their retention window remain protected.
+
+
+The health summary also detects a retention worker that remains marked running but has not completed a successful pass for more than twice its configured interval. The snapshot reports the age of the last successful pass and the configured interval; a first pass that has not yet completed is shown as unavailable and does not create a false stale-worker warning.

@@ -1278,3 +1278,6 @@ Once a non-owner message is confirmed to be in the configured honeypot channel, 
 
 
 Audit retention drains terminal outbox rows in bounded per-status batches each pass; active delivery rows are not eligible for pruning.
+
+
+The operational health summary reports the age of the last successful audit-retention pass and warns if a running worker exceeds twice its configured cleanup interval without completing.

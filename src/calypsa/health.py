@@ -328,6 +328,20 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
                              else "stopped" if retention_task is not None else "not configured")
     audit_retention_last_run = getattr(retention_worker, "last_run_at", None) or "n/a"
     audit_retention_last_error = getattr(retention_worker, "last_error_at", None) or "n/a"
+    audit_retention_interval_seconds = max(
+        60, int(getattr(retention_worker, "interval_seconds", 3600))
+    ) if retention_worker is not None else "n/a"
+    audit_retention_last_run_age_seconds: int | str = "n/a"
+    if audit_retention_last_run != "n/a":
+        try:
+            retention_last_run_dt = datetime.fromisoformat(str(audit_retention_last_run))
+            if retention_last_run_dt.tzinfo is None:
+                retention_last_run_dt = retention_last_run_dt.replace(tzinfo=timezone.utc)
+            audit_retention_last_run_age_seconds = max(
+                0, int((datetime.now(timezone.utc) - retention_last_run_dt).total_seconds())
+            )
+        except (TypeError, ValueError, OverflowError):
+            audit_retention_last_run_age_seconds = "n/a"
     audit_retention_deleted_delivered = max(0, int(getattr(retention_worker, "total_deleted_delivered", 0)))
     audit_retention_deleted_failed = max(0, int(getattr(retention_worker, "total_deleted_failed", 0)))
     audit_retention_deleted_history = max(0, int(getattr(retention_worker, "total_deleted_history", 0)))
@@ -408,6 +422,8 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_worker": audit_worker_state,
         "audit_retention_worker": audit_retention_state,
         "audit_retention_last_run": audit_retention_last_run,
+        "audit_retention_last_run_age_seconds": audit_retention_last_run_age_seconds,
+        "audit_retention_interval_seconds": audit_retention_interval_seconds,
         "audit_retention_last_error": audit_retention_last_error,
         "audit_retention_deleted_delivered": audit_retention_deleted_delivered,
         "audit_retention_deleted_failed": audit_retention_deleted_failed,
@@ -491,6 +507,14 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
         warnings.append("audit retention worker is stopped")
     elif retention_worker == "not configured" and database == "connected":
         warnings.append("audit retention worker is not configured")
+    elif retention_worker == "running":
+        last_run_age = number("audit_retention_last_run_age_seconds")
+        retention_interval = number("audit_retention_interval_seconds")
+        if (last_run_age is not None and retention_interval is not None
+                and last_run_age > retention_interval * 2):
+            warnings.append(
+                f"audit retention worker has not completed a pass in {last_run_age:.0f} seconds"
+            )
     retention_error = str(snapshot.get("audit_retention_last_error", "n/a"))
     if retention_error not in {"", "n/a", "None"}:
         warnings.append(f"audit retention worker last failed at {retention_error}")
@@ -626,7 +650,9 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"{snapshot.get('audit_retention_deleted_failed', 'n/a')} failed / "
         f"{snapshot.get('audit_retention_deleted_history', 'n/a')} history events / "
         f"{snapshot.get('audit_retention_deleted_security_incidents', 'n/a')} security incidents · last run "
-        f"{snapshot.get('audit_retention_last_run', 'n/a')} · last error "
+        f"{snapshot.get('audit_retention_last_run', 'n/a')} "
+        f"({snapshot.get('audit_retention_last_run_age_seconds', 'n/a')}s ago; "
+        f"interval {snapshot.get('audit_retention_interval_seconds', 'n/a')}s) · last error "
         f"{snapshot.get('audit_retention_last_error', 'n/a')} · oldest "
         f"{snapshot.get('audit_outbox_oldest_age_seconds', 'n/a')}s)"
     )
