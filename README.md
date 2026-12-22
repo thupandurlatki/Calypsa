@@ -1217,7 +1217,7 @@ Discord OAuth response `Content-Length` metadata is validated before the respons
 
 Dashboard guild discovery accepts only positive ASCII decimal guild IDs within PostgreSQL's signed BIGINT range. Malformed, Unicode-digit, signed and out-of-range IDs from an upstream guild-list response are ignored rather than exposed as manageable servers.
 
-Dashboard guild discovery also requires Discord's `permissions` bitfield to be a bounded ASCII decimal string. Negative, signed, Unicode-digit, non-string and overlong values are ignored; malformed permission metadata can never be interpreted as granting Manage Server.
+Dashboard guild discovery validates Discord permission bitfields as bounded unsigned 64-bit values. It prefers `permissions_new` when Discord supplies it and otherwise accepts the legacy `permissions` field as either an ASCII decimal string or a non-negative JSON integer. Booleans, negative values, signed or Unicode-digit strings, malformed values, overlong strings and values above `2^64 - 1` are rejected. Guild owners are recognized independently of permission metadata; non-owners still require the Administrator or Manage Server bit.
 
 Discord OAuth profile IDs are validated as positive ASCII decimal values within PostgreSQL signed BIGINT range before session creation. Invalid IDs fail the OAuth callback as invalid provider data, rather than surfacing later as a session-storage failure.
 
@@ -1282,3 +1282,8 @@ Audit retention drains terminal outbox rows in bounded per-status batches each p
 
 
 The operational health summary reports the age of the last successful audit-retention pass and warns if a running worker exceeds twice its configured cleanup interval without completing.
+
+
+### Phase 15 — Production readiness (Part 448): Discord guild permission serialization compatibility
+
+The dashboard's current-user guild discovery accepts both Discord permission serialization forms: legacy `permissions` as a non-negative JSON integer or ASCII decimal string, and the newer `permissions_new` decimal string (preferred when present). Owner guilds are recognized before permission parsing; other guilds still require Administrator or Manage Server. Boolean, negative, malformed, non-ASCII, overlong and out-of-range values fail closed. Regression tests cover both formats and owner records without permission metadata. This corrects the older Part 407 implementation note above, which described the initial string-only parser rather than the current production behavior.
