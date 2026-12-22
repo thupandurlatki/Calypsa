@@ -808,6 +808,7 @@ async def test_dashboard_oauth_fails_closed_when_database_session_store_is_unava
 
 @pytest.mark.asyncio
 async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing_tokens(caplog):
+    caplog.set_level(20)
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
