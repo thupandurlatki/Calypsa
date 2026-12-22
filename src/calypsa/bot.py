@@ -1428,6 +1428,11 @@ async def massban_review_command(
                     "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
                 )
                 return
+            if approve and not (await RBACService(session).check(subject, "moderation.ban")).allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.ban.", ephemeral=True
+                )
+                return
             reviewed = await MassbanApprovalService(session).review_request(
                 guild_id=interaction.guild.id, request_id=request_id,
                 reviewer_id=interaction.user.id, approve=approve, note=note,
