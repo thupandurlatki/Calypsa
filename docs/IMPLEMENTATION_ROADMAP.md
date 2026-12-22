@@ -3797,7 +3797,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 ## Phase 15 — Production Readiness (Part 398): Bound and validate Discord OAuth JSON responses
 
 - [x] Stream Discord token and current-user profile responses rather than eagerly buffering unbounded bodies.
-- [x] Enforce a 64 KiB cap on decompressed response bytes.
+- [x] Enforce a 64 KiB cap on identity-encoded response bytes.
 - [x] Require strict UTF-8 and reject duplicate JSON object members.
 - [x] Reject non-standard numeric constants, oversized integers/floats and invalid Unicode scalar values.
 - [x] Add regression tests for oversized token/profile responses and duplicate token fields.
@@ -3816,10 +3816,10 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Final verification: GitHub Actions run #1650 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `db1d3b26-2ae0-4bb9-a7ba-47caa93caba0` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
 
 
-## Phase 15 — Production Readiness (Part 400): Verify decompressed Discord response limits
+## Phase 15 — Production Readiness (Part 400): Verify identity-encoded Discord response limits
 
 - [x] Confirm JSON payloads exactly at the 64 KiB response limit are accepted.
-- [x] Confirm compressed payloads expanding beyond 64 KiB are rejected.
+- [x] Confirm compressed payloads are rejected before parsing.
 - [x] Exercise the same streaming parser used by token, profile, refresh and guild-list calls.
 - [x] Preserve strict UTF-8, duplicate-member and numeric-value validation.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
@@ -3839,9 +3839,9 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 ## Phase 15 — Production Readiness (Part 402): Size guild-list responses for Discord pagination
 
 - [x] Keep token, profile and refresh response bodies capped at 64 KiB.
-- [x] Give the current-user guild-list endpoint a separate 2 MiB decompressed cap.
+- [x] Give the current-user guild-list endpoint a separate 2 MiB identity-encoded response cap.
 - [x] Validate custom response limits as strict positive integers.
-- [x] Preserve streaming enforcement after HTTP content decompression.
+- [x] Preserve streaming enforcement with content compression rejected.
 - [x] Add regression coverage for payloads larger than 64 KiB but within the guild-list cap.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1654 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment b5f89af3-bef4-4f0c-97cf-963007f6f681 reached SUCCESS; production Postgres remains SUCCESS. No staged Railway changes remain.
@@ -3877,4 +3877,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Cap upstream retry hints at 60 seconds.
 - [x] Add parameterized regression coverage for edge cases and extremes.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1657 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment eec0f44e-79c6-4a8c-8559-51736eec6186 reached SUCCESS; production Postgres remains SUCCESS. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 406): Align response-limit documentation with identity-only transport
+
+- [x] Update the API helper docstring to describe identity-encoded byte limits.
+- [x] Correct README wording for Parts 398–403.
+- [x] Correct Dashboard API and Operations Runbook wording about decompression.
+- [x] Align roadmap terminology for OAuth and guild-list response ceilings.
+- [x] Record verified CI and Railway outcomes for Parts 403–405.
 - [ ] Final verification pending.

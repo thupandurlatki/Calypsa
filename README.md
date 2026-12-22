@@ -1158,12 +1158,12 @@ provider responses from being eagerly buffered in the remaining dashboard
 Discord API paths.
 
 
-### Phase 15 — Production readiness (Part 400): verify decompressed Discord response limits
+### Phase 15 — Production readiness (Part 400): verify identity-encoded Discord response limits
 
-Regression coverage now verifies that a valid JSON response exactly at the
-64 KiB boundary is accepted, while a compact gzip response that expands beyond
-64 KiB is rejected. The size ceiling therefore applies to the bytes the parser
-actually processes, not merely the compressed network payload.
+Regression coverage now verifies that a valid identity-encoded JSON response
+exactly at the 64 KiB boundary is accepted, while any gzip response is rejected.
+The size ceiling therefore applies to the bytes read by the parser, and no
+compressed payload is decompressed before enforcement.
 
 
 ### Phase 15 — Production readiness (Part 401): prove status-only Discord member verification
@@ -1178,14 +1178,14 @@ HTTP status and retry metadata, then closes the unused response stream.
 The token, profile and refresh JSON responses remain capped at 64 KiB. The
 current-user guild-list endpoint has a separate 2 MiB identity-encoded response ceiling to
 accommodate Discord's larger paginated guild payloads without removing the
-bounded-memory guarantee. All limits are applied to decoded bytes.
+bounded-memory guarantee. All limits are applied to identity-encoded response bytes.
 
 
 ### Phase 15 — Production readiness (Part 403): prevent compressed-response expansion
 
 All Discord API clients now request identity encoding, and the bounded JSON
 reader rejects any compressed response rather than allowing an upstream
-compression ratio to allocate a large decompressed chunk before the byte cap
+compression ratio to allocate a large decoded chunk before the byte cap
 can run. It also reads identity-encoded data in 16 KiB chunks while retaining
 the 64 KiB and 2 MiB endpoint-specific limits.
 

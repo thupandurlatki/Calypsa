@@ -115,7 +115,7 @@ async def _read_bounded_discord_json(
     require_success: bool = True,
     max_bytes: int = MAX_DISCORD_OAUTH_RESPONSE_BYTES,
 ) -> Any:
-    """Read a standards-compliant Discord JSON response with a decompressed size cap."""
+    """Read a standards-compliant identity-encoded Discord JSON response with a byte cap."""
     if (
         isinstance(max_bytes, bool)
         or not isinstance(max_bytes, int)

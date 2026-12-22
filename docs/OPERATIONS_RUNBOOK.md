@@ -824,10 +824,9 @@ a response body and therefore uses status-only streaming, avoiding eager
 buffering of unused Discord response payloads.
 
 
-The 64 KiB provider-response limit is measured after HTTP content decompression.
-A small compressed response cannot expand into an oversized JSON payload; the
-boundary test also confirms that a response exactly at the configured limit is
-accepted.
+Discord API clients request identity encoding and compressed provider responses
+are rejected before body parsing. The boundary test confirms that an
+identity-encoded response exactly at the configured limit is accepted.
 
 
 Guild-member verification is tested with a response stream that fails if
@@ -844,7 +843,7 @@ endpoints. OAuth token, user-profile and refresh responses remain capped at
 Discord API clients send Accept-Encoding: identity; the bounded response
 reader rejects compressed responses and consumes identity-encoded bodies in
 16 KiB chunks. This prevents compression expansion from allocating a large
-decompressed chunk before the endpoint-specific body limit is enforced.
+decoded chunk before the endpoint-specific body limit is enforced.
 
 
 Integration tests verify that all four Discord API request paths explicitly
