@@ -869,8 +869,8 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
             {"id": "11", "name": "Managed", "icon": None, "is_owner": False, "can_manage": True},
             {"id": "20", "name": "Maximum uint64 permissions", "icon": None, "is_owner": False, "can_manage": True},
             {"id": "22", "name": "New Permissions Managed", "icon": None, "is_owner": False, "can_manage": True},
-            {"id": "23", "name": "Owner Without Permissions", "icon": None, "is_owner": True, "can_manage": True},
             {"id": "12", "name": "Owned", "icon": None, "is_owner": True, "can_manage": True},
+            {"id": "23", "name": "Owner Without Permissions", "icon": None, "is_owner": True, "can_manage": True},
         ]}
         assert "private-access-token" not in response.text
         assert "private-refresh-token" not in response.text
