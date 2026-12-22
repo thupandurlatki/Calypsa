@@ -131,3 +131,14 @@ async def test_dashboard_rate_limiter_rejects_boolean_clock_reading():
     limiter = DashboardRateLimiter(clock=lambda: True)
     with pytest.raises(ValueError, match="finite numeric timestamp"):
         await limiter.consume("oauth:clock", limit=1, window_seconds=10)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limiter_preserves_active_buckets_at_large_finite_clock_origins():
+    now = [1e308]
+    limiter = DashboardRateLimiter(clock=lambda: now[0], max_keys=1)
+
+    assert await limiter.consume("active", limit=1, window_seconds=60) == (True, 0)
+    assert await limiter.consume("active", limit=1, window_seconds=60) == (False, 60)
+    # Capacity cleanup must not mistake the active bucket for an expired one.
+    assert await limiter.consume("new-key", limit=1, window_seconds=60) == (False, 60)
