@@ -3728,4 +3728,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve fail-closed behavior for bracketed addresses, comma-separated forwarding lists, malformed values and duplicate headers.
 - [x] Add regression coverage proving equivalent IPv4 and IPv4-mapped IPv6 values share one rate-limit bucket.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1629 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `322bfa7d-e3e0-4815-81f7-3d10a0a65c4f` reached `SUCCESS`; production Postgres remains `SUCCESS`. The production worker keeps `DASHBOARD_TRUST_RAILWAY_X_REAL_IP=false`; no public domain or staged Railway changes are configured.
