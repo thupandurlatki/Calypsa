@@ -19,6 +19,29 @@ class ModerationError(Exception):
     """Raised when a moderation action is not safe or not authorized."""
 
 
+def parse_massban_member_ids(value: str) -> list[int]:
+    """Parse 1–5 unique positive ASCII Discord snowflakes within PostgreSQL BIGINT."""
+    if not isinstance(value, str):
+        raise ModerationError("Provide 1–5 comma-separated ASCII decimal member IDs.")
+    raw_ids = [item.strip() for item in value.split(",")]
+    if not 1 <= len(raw_ids) <= 5 or any(
+        not item or any(char < "0" or char > "9" for char in item)
+        for item in raw_ids
+    ):
+        raise ModerationError("Provide 1–5 comma-separated ASCII decimal member IDs.")
+    ids: list[int] = []
+    for item in raw_ids:
+        if len(item) > 19:
+            raise ModerationError("Member IDs must be positive Discord snowflakes within the supported range.")
+        user_id = int(item)
+        if not 1 <= user_id <= 9_223_372_036_854_775_807:
+            raise ModerationError("Member IDs must be positive Discord snowflakes within the supported range.")
+        ids.append(user_id)
+    if len(set(ids)) != len(ids):
+        raise ModerationError("Duplicate member IDs are not allowed.")
+    return ids
+
+
 def validate_timeout_duration(duration: timedelta | None) -> None:
     """Validate Discord timeout bounds independently of Discord/network state."""
     if duration is None or duration <= timedelta(0):
