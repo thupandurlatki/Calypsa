@@ -228,6 +228,13 @@ class DashboardSessionStore:
             if row is None:
                 return None
 
+            # A SELECT FOR UPDATE may wait behind another worker. Re-check the
+            # absolute session deadline after acquiring the row lock instead of
+            # relying on the timestamp captured before that wait.
+            current = self._current_time(now)
+            if row.expires_at <= current:
+                return None
+
             if self._decrypt(row.refresh_token_ciphertext) == expected_refresh_token:
                 access_token, refresh_token, expires_in = await refresh()
                 if (
@@ -237,6 +244,11 @@ class DashboardSessionStore:
                     or not 1 <= expires_in <= 31_536_000
                 ):
                     raise DashboardSessionError("Refreshed Discord credentials are invalid.")
+                # The provider call can itself take several seconds. Never let
+                # a refresh that finishes after absolute expiry revive the row.
+                current = self._current_time(now)
+                if row.expires_at <= current:
+                    return None
                 row.access_token_ciphertext = self._encrypt(access_token)
                 row.refresh_token_ciphertext = self._encrypt(refresh_token)
                 row.access_token_expires_at = current + timedelta(seconds=expires_in)
