@@ -4947,7 +4947,7 @@ async def test_bounded_discord_json_reader_rejects_oversized_content_length_with
 
 @pytest.mark.parametrize(
     "content_length",
-    ["", "+12", "-1", "1, 1", "1.0", "１２", "9" * 21],
+    ["", "+12", "-1", "1, 1", "1.0", b"\xff", "9" * 21],
 )
 @pytest.mark.asyncio
 async def test_bounded_discord_json_reader_rejects_malformed_content_length_before_reading(content_length):
