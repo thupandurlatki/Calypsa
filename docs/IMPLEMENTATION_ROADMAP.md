@@ -3942,4 +3942,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for an over-range value whose low bits would otherwise grant Manage Server.
 - [x] Preserve strict ASCII decimal validation and the existing guild ownership/RBAC checks.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1690 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `6427ec14-c0f6-49b9-86cc-829cacd76328` reached `SUCCESS`; production service is live with no staged changes.
