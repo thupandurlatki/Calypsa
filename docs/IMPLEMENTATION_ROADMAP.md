@@ -3971,3 +3971,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Re-check OAuth/API rate-limit integration and limiter configuration; no prefix/slash commands, RBAC, audit events or bot lifecycle hooks are changed.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1711 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `f6580772-cfbd-4428-9cf8-d8bb0308aaa0` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 416): Verify the inclusive permission bitfield ceiling
+
+- [x] Add a positive boundary case for the maximum valid unsigned 64-bit permission value.
+- [x] Confirm the maximum remains eligible for normal Manage Server bit evaluation.
+- [x] Retain the over-range regression case proving values above the ceiling are discarded.
+- [x] Preserve owner and RBAC behavior; this part adds boundary coverage without changing runtime logic.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
