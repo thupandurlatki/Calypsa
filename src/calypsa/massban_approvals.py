@@ -275,6 +275,17 @@ async def execute_approved_massban(
 
     results: list[dict[str, object]] = []
     for target_id in target_ids:
+        async with database.session() as session:
+            marked = await MassbanApprovalService(session).record_target_result(
+                guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
+                target_id=target_id, status="started",
+            )
+            if not marked:
+                await session.rollback()
+                raise MassbanApprovalError(
+                    f"Target {target_id} was already started or the approval claim is no longer valid."
+                )
+            await session.commit()
         try:
             target = guild.get_member(target_id)
             if target is None:
@@ -299,18 +310,6 @@ async def execute_approved_massban(
                 await session.commit()
             results.append(result)
             continue
-
-        async with database.session() as session:
-            marked = await MassbanApprovalService(session).record_target_result(
-                guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
-                target_id=target_id, status="started",
-            )
-            if not marked:
-                await session.rollback()
-                raise MassbanApprovalError(
-                    f"Target {target_id} was already started or the approval claim is no longer valid."
-                )
-            await session.commit()
 
         try:
             async with database.session() as session:
