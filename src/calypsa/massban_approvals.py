@@ -297,6 +297,36 @@ class MassbanApprovalService:
         return value.astimezone(UTC)
 
 
+async def execute_massban_without_approval(
+    database, *, guild, actor, targets: list, reason: str,
+) -> list[dict[str, object]]:
+    """Execute a permission-gated direct massban and explicitly audit the bypass."""
+    from calypsa.models import AuditLogEntry
+    from calypsa.moderation import ModerationService
+
+    target_ids = [int(target.id) for target in targets]
+    async with database.session() as session:
+        session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="massban_approval_bypassed",
+            actor_id=actor.id,
+            details={"target_ids": target_ids, "target_count": len(target_ids), "reason": reason[:500]},
+        ))
+        await session.commit()
+
+    results: list[dict[str, object]] = []
+    for target in targets:
+        try:
+            async with database.session() as session:
+                case = await ModerationService(session).execute(
+                    guild, actor, target, "ban", reason,
+                )
+                await session.commit()
+            results.append({"target_id": target.id, "status": "completed", "case_number": case.case_number})
+        except Exception as exc:
+            results.append({"target_id": target.id, "status": "failed", "message": str(exc)[:300]})
+    return results
+
+
 async def execute_approved_massban(
     database, *, guild, reviewer, request_id: int,
 ) -> tuple[str, list[dict[str, object]]] | None:
