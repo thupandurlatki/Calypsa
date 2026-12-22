@@ -1094,3 +1094,12 @@ forwarding lists and malformed values are not accepted as client identities;
 the limiter falls back to the ASGI peer address. The trust flag remains disabled
 on the existing worker unless the complete ingress/private-caller trust
 boundary has been verified.
+
+
+### Phase 15 — Production readiness (Part 392): canonicalize peer IP rate-limit identities
+
+Client IP rate-limit keys are canonicalized regardless of source. This includes
+the ASGI peer address when Railway header trust is disabled or an untrusted
+header is ignored. IPv4-mapped IPv6 peers share the equivalent IPv4 bucket;
+scoped IPv6 peers are treated as unknown rather than receiving a distinct,
+interface-dependent identity.
