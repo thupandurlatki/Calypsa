@@ -859,3 +859,5 @@ missing, malformed, negative or non-finite values.
 The bounded Discord response reader checks a valid Content-Length header before
 reading the stream and immediately rejects bodies declared larger than the
 endpoint limit. Responses without Content-Length are still capped incrementally.
+
+For Discord OAuth/API response failures, distinguish malformed `Content-Length` from an oversized response: both are rejected before reading the stream. The reader accepts only bounded ASCII decimal length metadata; signs, non-ASCII digits, comma-joined duplicates and overlong values are invalid. Investigate upstream/proxy response framing rather than relaxing this check.
