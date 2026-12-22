@@ -48,13 +48,12 @@ class DashboardRateLimiter:
             if self._last_now is not None and now < self._last_now:
                 raise ValueError("Rate limiter clock must be monotonic and cannot move backwards.")
             self._last_now = now
-            cutoff = now - window_seconds
             bucket = self._buckets.get(key)
             if bucket is None:
                 if len(self._buckets) >= self.max_keys:
                     expired = [
                         existing for existing, timestamps in self._buckets.items()
-                        if not timestamps or timestamps[-1] <= cutoff
+                        if not timestamps or now - timestamps[-1] >= window_seconds
                     ]
                     for existing in expired:
                         self._buckets.pop(existing, None)
@@ -62,7 +61,7 @@ class DashboardRateLimiter:
                         return False, window_seconds
                 bucket = deque()
                 self._buckets[key] = bucket
-            while bucket and bucket[0] <= cutoff:
+            while bucket and now - bucket[0] >= window_seconds:
                 bucket.popleft()
             if len(bucket) >= limit:
                 retry_after = max(1, math.ceil(window_seconds - (now - bucket[0])))
