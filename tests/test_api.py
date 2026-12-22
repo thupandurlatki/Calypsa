@@ -4482,3 +4482,56 @@ def test_dashboard_railway_real_ip_environment_flag_rejects_ambiguous_values(
     monkeypatch.setenv("DASHBOARD_TRUST_RAILWAY_X_REAL_IP", value)
     with pytest.raises(ValueError, match="DASHBOARD_TRUST_RAILWAY_X_REAL_IP"):
         create_app()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_rate_limit_canonicalizes_ipv4_mapped_railway_ip_and_rejects_scoped_ipv6():
+    class RecordingLimiter:
+        def __init__(self) -> None:
+            self.keys: list[str] = []
+
+        async def consume(self, key: str, *, limit: int, window_seconds: int):
+            self.keys.append(key)
+            return True, 0
+
+    limiter = RecordingLimiter()
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        rate_limiter=limiter, trust_railway_real_ip=True,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            ipv4 = await client.get(
+                "/auth/discord/login", headers={"X-Real-IP": "192.0.2.44"},
+                follow_redirects=False,
+            )
+            mapped = await client.get(
+                "/auth/discord/login", headers={"X-Real-IP": "::ffff:192.0.2.44"},
+                follow_redirects=False,
+            )
+            scoped = await client.get(
+                "/auth/discord/login", headers={"X-Real-IP": "fe80::1%eth0"},
+                follow_redirects=False,
+            )
+            bracketed = await client.get(
+                "/auth/discord/login", headers={"X-Real-IP": "[2001:db8::1]"},
+                follow_redirects=False,
+            )
+            list_value = await client.get(
+                "/auth/discord/login", headers={"X-Real-IP": "192.0.2.44, 198.51.100.2"},
+                follow_redirects=False,
+            )
+
+    assert all(response.status_code == 302 for response in (ipv4, mapped, scoped, bracketed, list_value))
+    assert limiter.keys == [
+        "oauth-login:192.0.2.44",
+        "oauth-login:192.0.2.44",
+        "oauth-login:127.0.0.1",
+        "oauth-login:127.0.0.1",
+        "oauth-login:127.0.0.1",
+    ]
