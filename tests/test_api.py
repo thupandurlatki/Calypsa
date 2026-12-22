@@ -827,6 +827,10 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
                 {"id": "１４", "name": "Unicode ID", "owner": True, "permissions": "0"},
                 {"id": "9" * 20, "name": "Out-of-range ID", "owner": True, "permissions": "0"},
                 {"id": "+15", "name": "Signed ID", "owner": True, "permissions": "0"},
+                {"id": "14", "name": "Negative permissions", "owner": False, "permissions": "-1"},
+                {"id": "15", "name": "Unicode permissions", "owner": False, "permissions": "３２"},
+                {"id": "16", "name": "Signed permissions", "owner": False, "permissions": "+32"},
+                {"id": "17", "name": "Overlong permissions", "owner": False, "permissions": "9" * 21},
             ])
         return httpx.Response(404)
 
