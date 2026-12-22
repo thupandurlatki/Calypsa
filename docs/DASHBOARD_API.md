@@ -290,3 +290,5 @@ The Discord OAuth callback validates the profile user ID against PostgreSQL sign
 The guild-list permission bitfield must fit unsigned 64-bit range (`0` through `18446744073709551615`) as well as the ASCII-decimal and 20-digit checks. Values above the 64-bit ceiling are discarded before checking Manage Server bits.
 
 `honeypot_channel_id` and `alert_channel_id` must be positive ASCII decimal Discord snowflakes within signed BIGINT range. The API rejects Unicode digit lookalikes, signed forms, zero and over-range values before applying security settings.
+
+Moderation and audit history query filters `target_id` and `actor_id` use ASCII-only `[0-9]` validation. Unicode decimal characters that Python's `\d` or `int()` might otherwise accept are rejected with HTTP 422.
