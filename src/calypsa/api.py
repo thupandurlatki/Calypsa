@@ -40,6 +40,8 @@ from calypsa.models import (
 from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
 
 log = logging.getLogger(__name__)
+# Uvicorn's default root logging level can suppress application INFO diagnostics.
+log.setLevel(logging.INFO)
 
 
 class DashboardOAuthRefreshInvalid(RuntimeError):
@@ -2743,5 +2745,5 @@ def run() -> None:
     application = create_app()
     uvicorn.run(
         application, host=host, port=port,
-        log_level="info", access_log=True,
+        log_level="info", access_log=False,
     )
