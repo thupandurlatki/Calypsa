@@ -4274,3 +4274,13 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - Aligned the requirements.txt cryptography constraint with the canonical dependency declaration in pyproject.toml.
 - Prefix/slash command surfaces and help text are unchanged; the change is confined to RBAC initialization and dependency metadata.
 - CI must pass across the supported Python matrix, PostgreSQL migration/restore integration, security checks, dashboard checks, and container builds before release.
+
+
+## Maintenance follow-up — voice runtime dependencies and dashboard service provisioning
+
+- [x] Install the `discord.py[voice]` extra consistently in pyproject.toml and requirements.txt so supported voice transport dependencies are present in the worker image.
+- [x] Document that package availability does not replace Discord voice permissions or network reachability requirements.
+- [ ] Deploy the separate Dashboard API using Dockerfile.api, a private Railway endpoint, shared Postgres and bot-token references, and a private session secret.
+- [ ] Deploy the dashboard frontend from /dashboard using its Nginx Dockerfile and private API upstream; expose it only after API health checks pass.
+- [ ] Complete Discord OAuth configuration with the app's client ID/secret and the exact public dashboard callback URI; verify /health/auth-ready and the full OAuth login flow.
+- [ ] Compatibility/integration pass: preserve the existing single Discord worker and its pre-deploy migration command; keep dashboard API at one replica while its process-local OAuth limiter is used; do not expose API secrets or the API service publicly; verify frontend same-origin /auth, /api and /health proxying.

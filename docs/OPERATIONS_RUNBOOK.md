@@ -34,6 +34,10 @@ Application commands are synchronized only when their serialized definitions cha
 
 The Discord application must have the privileged intents required by enabled features (members and message content). Grant only the bot permissions needed for its configured moderation, channel, role and community features.
 
+Voice support remains intentionally disabled in the production worker for now. The current `discord.py[voice]` extra constrains PyNaCl below 1.6, while the security audit flags the available 1.5.0 release and identifies 1.6.2 as the patched version; forcing that newer version would override discord.py's declared compatibility range. Re-enable voice only after upstream publishes a compatible voice extra or a verified compatibility test establishes a safe supported dependency set.
+
+The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verification requests; keep `httpx` in the main runtime dependency set (not only the development extra) so the production API image can start.
+
 ### Dashboard API (only when separately deployed)
 
 - `DATABASE_URL` — shared PostgreSQL database.
