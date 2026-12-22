@@ -4354,4 +4354,4 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Verify channel lock requires both Discord channel permission and Calypsa RBAC authorization before mutating Discord or persistence.
 - [x] Verify unlock-all retains saved lock state when the channel is absent from the guild cache.
 - [x] Compatibility pass: no runtime behavior, prefix/slash command registrations, dynamic help, RBAC catalog, audit schema, migration, or worker lifecycle changed; existing command surfaces continue to call the same ChannelManagementService.
-- [ ] Final validation: run the full CI matrix and PostgreSQL/dashboard/container/security jobs before merge. Live Discord guild/channel integration testing remains separate and is not claimed by these service-level tests.
+- [x] Final validation: GitHub Actions run #1866 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and container builds). Live Discord guild/channel integration testing remains separate and is not claimed by these service-level tests.
