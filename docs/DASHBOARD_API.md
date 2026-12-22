@@ -296,3 +296,5 @@ Moderation and audit history query filters `target_id` and `actor_id` use ASCII-
 The process-local dashboard limiter expires entries using elapsed age (`now - timestamp >= window`) rather than `timestamp <= now - window`. This avoids floating-point precision loss when an injected finite monotonic clock has a very large origin, while preserving the exact expiry boundary and bounded-key cleanup.
 
 The inclusive unsigned 64-bit boundary is tested: `18446744073709551615` is accepted, while an over-range value whose low bits include Manage Server is rejected.
+
+The authorization-code callback accepts `expires_in` only as a non-boolean integer in the session store's supported range (1–31,536,000 seconds). Out-of-range, negative, zero, boolean and fractional lifetimes are rejected as invalid provider data before a session is written.
