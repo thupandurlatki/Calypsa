@@ -42,6 +42,7 @@ RBAC_PERMISSION_CATALOG: tuple[str, ...] = (
     "moderation.timeout",
     "moderation.warn",
     "moderation.warning_policy.manage",
+    "voice.test",
     "rbac.manage",
     "roles.manage",
     "security.*",
