@@ -723,8 +723,13 @@ class SecuritySettingsUpdate(BaseModel):
     def validate_channel_snowflake(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        if not value.isdigit() or not 1 <= int(value) <= 9_223_372_036_854_775_807:
-            raise ValueError("Channel IDs must be positive Discord snowflake strings.")
+        if (
+            not value.isascii()
+            or not value.isdecimal()
+            or len(value) > 19
+            or not 1 <= int(value) <= MAX_POSTGRES_BIGINT
+        ):
+            raise ValueError("Channel IDs must be positive ASCII Discord snowflake strings.")
         return value
 
 
