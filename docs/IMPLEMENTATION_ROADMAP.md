@@ -4316,4 +4316,4 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Pin the DAVE-capable discord.py 2.7.1 line, patched PyNaCl 1.6.2 line, and newest davey 0.1.x line compatible with discord.py 2.7.1.
 - [x] Add startup-only dependency/codec diagnostics without exposing secrets.
 - [x] Add administrator-gated prefix and slash `voice-test` commands with RBAC permission, Connect/Speak checks, existing-session protection, generated Opus playback, and guaranteed disconnect cleanup.
-- [ ] Run `/voice-test` or `<prefix>voice-test` from a standard voice channel in a test guild and confirm audible playback. Production end-to-end voice is not marked verified until this live test succeeds.
+- [x] Run `/voice-test` in a standard Discord voice channel and verify DAVE connection establishment, successful two-second Opus tone playback, and clean disconnect. Live production voice loopback passed on 2026-12-22; end-to-end voice transport and playback are verified.
