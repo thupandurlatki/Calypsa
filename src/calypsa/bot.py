@@ -1437,12 +1437,20 @@ async def massban_review_command(
         await interaction.followup.send(f"Massban review rejected: {exc}", ephemeral=True)
         return
     if not reviewed:
-        await interaction.followup.send(
-            "Request not found, expired, already reviewed, or you are its requester.",
-            ephemeral=True,
-        )
-        return
-    if not approve:
+        existing = None
+        if approve:
+            async with client.database.session() as session:
+                existing = await MassbanApprovalService(session).get_request(
+                    guild_id=interaction.guild.id, request_id=request_id,
+                )
+        if existing is None or existing.status != "approved" or existing.reviewer_id != interaction.user.id:
+            await interaction.followup.send(
+                "Request not found, expired, already reviewed, or you are its requester. "
+                "Only the reviewer who already approved it may resume an unclaimed approval.",
+                ephemeral=True,
+            )
+            return
+    if not approve and reviewed:
         await interaction.followup.send(f"Massban request **#{request_id}** rejected.", ephemeral=True)
         return
     outcome = await execute_approved_massban(
