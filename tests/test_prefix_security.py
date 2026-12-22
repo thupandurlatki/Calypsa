@@ -1,3 +1,8 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
 from calypsa.models import (
@@ -164,3 +169,53 @@ def test_blacklist_model_and_service_are_registered():
     assert callable(ModerationBlacklistService.remove)
     assert callable(ModerationBlacklistService.get)
     assert callable(ModerationBlacklistService.list)
+
+
+@pytest.mark.asyncio
+async def test_quarantine_release_rejects_actor_below_quarantine_role(monkeypatch):
+    import calypsa.security as security_module
+
+    class FakeRole:
+        def __init__(self, role_id: int, position: int):
+            self.id = role_id
+            self.position = position
+
+        def __ge__(self, other):
+            return self.position >= other.position
+
+    quarantine_role = FakeRole(700, 10)
+    actor = SimpleNamespace(id=200, top_role=FakeRole(701, 5))
+    target = SimpleNamespace(id=300, roles=[quarantine_role], remove_roles=AsyncMock())
+    guild = SimpleNamespace(
+        id=100, owner_id=100, me=SimpleNamespace(top_role=FakeRole(702, 100)),
+        get_role=lambda role_id: quarantine_role if role_id == 700 else None,
+    )
+    record = SimpleNamespace(
+        role_id=700, status="active", released_by=None, released_at=None,
+    )
+    session = SimpleNamespace(
+        scalar=AsyncMock(return_value=record),
+        add=Mock(),
+        commit=AsyncMock(),
+    )
+
+    class AllowedRBAC:
+        def __init__(self, _session):
+            pass
+
+        async def check(self, _subject, _permission):
+            return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(security_module, "RBACService", AllowedRBAC)
+
+    with pytest.raises(
+        security_module.QuarantineError,
+        match="at or above your highest role",
+    ):
+        await security_module.QuarantineService(session).release(guild, actor, target)
+
+    target.remove_roles.assert_not_awaited()
+    session.commit.assert_not_awaited()
+    assert record.status == "active"
+    assert record.released_by is None
+
