@@ -3943,3 +3943,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve strict ASCII decimal validation and the existing guild ownership/RBAC checks.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1690 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `6427ec14-c0f6-49b9-86cc-829cacd76328` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 413): Validate dashboard security channel IDs
+
+- [x] Require honeypot and alert channel IDs to be positive ASCII decimal snowflakes.
+- [x] Enforce the shared PostgreSQL signed BIGINT ceiling and reject Unicode digit lookalikes, signs and zero.
+- [x] Add model-validation tests for malformed and valid channel identifiers.
+- [x] Preserve existing settings RBAC, audit logging, prefix/slash bot commands and service lifecycle behavior.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
