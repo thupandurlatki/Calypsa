@@ -2657,7 +2657,7 @@ async def _automod_remove_rule(
     if context is None:
         await interaction.response.send_message("Server database unavailable.", ephemeral=True)
         return
-    client, _, subject = context
+    client, actor, subject = context
     await interaction.response.defer(ephemeral=True)
     if not await _automod_require_manage(interaction, client, subject):
         return
