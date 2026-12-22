@@ -253,5 +253,5 @@ async def test_security_alert_bounds_untrusted_details_to_discord_embed_limits(m
     embed = channel.kwargs["embed"]
     assert len(embed.fields) <= 25
     assert len(embed) <= 6000
-    assert channel.kwargs["allowed_mentions"] == discord.AllowedMentions.none()
+    assert channel.kwargs["allowed_mentions"].to_dict() == discord.AllowedMentions.none().to_dict()
 
