@@ -191,3 +191,9 @@ limit identity. Scoped IPv6 addresses, bracketed values, comma-separated
 forwarding chains and malformed values fall back to the ASGI peer address.
 This does not make arbitrary private callers trustworthy; enable the flag only
 when every path to the API is inside the verified trust boundary.
+
+
+Rate-limit identity normalization also applies to the direct ASGI peer address
+when the Railway header trust flag is disabled or the trusted header is absent
+or invalid. IPv4-mapped IPv6 peers share the corresponding IPv4 bucket; scoped
+IPv6 peers use the unknown fallback identity.
