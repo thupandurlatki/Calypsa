@@ -1344,6 +1344,52 @@ async def massban_requests_command(interaction: discord.Interaction) -> None:
     )
 
 
+@app_commands.command(name="massban-inspect", description="Inspect a massban request and its per-target state.")
+@app_commands.guild_only()
+@app_commands.describe(request_id="Massban request number")
+async def massban_inspect_command(interaction: discord.Interaction, request_id: int) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        subject = Subject(
+            guild_id=interaction.guild.id, user_id=interaction.user.id,
+            is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
+        )
+        if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
+            await interaction.followup.send(
+                "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
+            )
+            return
+        request = await MassbanApprovalService(session).get_request(
+            guild_id=interaction.guild.id, request_id=request_id,
+        )
+    if request is None:
+        await interaction.followup.send("Massban request not found in this server.", ephemeral=True)
+        return
+    result_lines = [
+        f"• `{item.get('target_id')}` — {item.get('status')}"
+        + (f" · Case #{item.get('case_number')}" if item.get("case_number") else "")
+        + (f" · {discord.utils.escape_mentions(str(item.get('message', ''))[:100])}" if item.get("message") else "")
+        for item in (request.results or [])
+    ]
+    body = (
+        f"**Massban request #{request.id}**\n"
+        f"Status: **{request.status}**\n"
+        f"Requester ID: `{request.requester_id}` · Reviewer ID: `{request.reviewer_id or '—'}`\n"
+        f"Targets: {', '.join(str(item) for item in request.target_user_ids)}\n"
+        f"Reason: {discord.utils.escape_mentions(discord.utils.escape_markdown(request.reason[:300]))}\n"
+        f"Expires: {discord.utils.format_dt(request.expires_at, style='R')}\n"
+        + ("**Per-target results**\n" + "\n".join(result_lines) if result_lines else "No target execution has started.")
+    )
+    await interaction.followup.send(body, ephemeral=True)
+
+
 @app_commands.command(name="massban-review", description="Approve or reject a massban request as a second staff member.")
 @app_commands.guild_only()
 @app_commands.choices(decision=[
@@ -3017,7 +3063,7 @@ async def automod_incidents_command(
 
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, status_command, help_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_cancel_command, massban_requests_command, massban_review_command):
+    for command in (ping, status_command, help_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_cancel_command, massban_requests_command, massban_inspect_command, massban_review_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
