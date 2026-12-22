@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from unittest.mock import AsyncMock
 from types import SimpleNamespace
 
-from calypsa.channel_management import ChannelManagementService
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.models import AuditLogEntry, Base
 
 
@@ -119,7 +119,7 @@ async def test_lock_failure_rolls_back_saved_state_and_does_not_emit_success_aud
             )),
         )
         async with sessions() as session:
-            with pytest.raises(Exception, match="Discord rejected the channel lock"):
+            with pytest.raises(ChannelManagementError, match="Discord rejected the channel lock"):
                 await ChannelManagementService(session).lock(channel, actor)
             assert await session.scalar(select(ChannelLockState).where(
                 ChannelLockState.guild_id == guild.id,
@@ -153,7 +153,7 @@ async def test_unlock_failure_preserves_saved_state_and_lock_audit_for_retry():
             channel.set_permissions.side_effect = discord.HTTPException(
                 SimpleNamespace(status=500, reason="Internal Server Error"), "failed"
             )
-            with pytest.raises(Exception, match="Discord rejected the unlock"):
+            with pytest.raises(ChannelManagementError, match="Discord rejected the unlock"):
                 await service.unlock(channel, actor)
             saved = await session.scalar(select(ChannelLockState).where(
                 ChannelLockState.guild_id == guild.id,
@@ -184,7 +184,7 @@ async def test_channel_lock_requires_both_discord_permission_and_calypsa_rbac():
             set_permissions=AsyncMock(),
         )
         async with sessions() as session:
-            with pytest.raises(Exception, match="Missing Calypsa permission: channels.lock"):
+            with pytest.raises(ChannelManagementError, match="Missing Calypsa permission: channels.lock"):
                 await ChannelManagementService(session).lock(channel, actor)
             channel.set_permissions.assert_not_awaited()
             assert await session.scalar(select(ChannelLockState)) is None
