@@ -178,3 +178,5 @@ The strict JSON boundary rejects unpaired surrogate escapes, integer tokens long
 Private dashboard query strings must use non-empty `name=value` fields separated by single ampersands. Bare names such as `?flag`, leading/trailing ampersands and repeated separators are rejected with HTTP 400. Empty values (`?flag=`), additional equals signs inside values, and percent-encoded delimiters remain valid.
 
 Query parameter names on `/api/v1` and `/auth` may not contain whitespace after decoding; encoded spaces, tabs and Unicode whitespace in names return HTTP 400. Whitespace in values remains supported.
+
+Private dashboard query parameter names must be ASCII after decoding. Unicode text remains allowed in values when percent-encoded as UTF-8.

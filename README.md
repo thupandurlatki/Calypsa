@@ -1079,3 +1079,5 @@ Dashboard JSON validation additionally rejects unpaired UTF-16 surrogate escapes
 Dashboard private-route query strings require canonical non-empty `name=value` fields. Bare names and empty `&`-separated fields are rejected with HTTP 400; empty values and encoded delimiters remain valid.
 
 Private dashboard query parameter names may not contain whitespace (including encoded spaces, tabs or Unicode whitespace). Query values may still contain spaces and other valid UTF-8 characters.
+
+Private dashboard query parameter names are restricted to ASCII after percent-decoding; Unicode remains supported in parameter values. This prevents Unicode lookalike names from being interpreted inconsistently by route handlers and intermediaries.

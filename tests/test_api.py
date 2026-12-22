@@ -2074,6 +2074,41 @@ async def test_dashboard_private_routes_reject_noncanonical_raw_paths():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_query_parameter_names_must_be_ascii_but_values_may_be_unicode():
+    app = create_app()
+
+    @app.get("/api/v1/test/query-name-ascii")
+    async def query_name_ascii_probe(request: Request):
+        return {"items": list(request.query_params.multi_items())}
+
+    invalid_queries = [
+        "%C3%A9=value",
+        "%E2%84%AA=value",
+        "na%C3%AFve=value",
+    ]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        invalid = [
+            await client.get("/api/v1/test/query-name-ascii?" + query)
+            for query in invalid_queries
+        ]
+        valid_unicode_value = await client.get(
+            "/api/v1/test/query-name-ascii?name=caf%C3%A9&description=hello+world",
+        )
+
+    for response in invalid:
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid query string."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert valid_unicode_value.status_code == 200
+    assert valid_unicode_value.json() == {
+        "items": [["name", "café"], ["description", "hello world"]],
+    }
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_query_parameter_names_reject_whitespace_but_values_may_contain_it():
     app = create_app()
 

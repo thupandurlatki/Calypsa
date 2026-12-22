@@ -759,3 +759,5 @@ HTTP 400 for strict JSON scalar validation indicates an unpaired surrogate escap
 HTTP 400 `Invalid query string` for a query-shape violation indicates a bare parameter without `=` or an empty field created by a leading, trailing or repeated `&`. Serialize API query parameters using URLSearchParams-style `name=value` pairs; blank values must be explicit (`name=`).
 
 If private dashboard requests receive HTTP 400 for `Invalid query string`, check for whitespace in parameter names. Encode spaces in values normally; do not place spaces or tabs in the key portion before `=`.
+
+HTTP 400 `Invalid query string` also applies when a query parameter name decodes to non-ASCII text. Keep parameter names in the documented ASCII API vocabulary; encode international text in the value portion instead.

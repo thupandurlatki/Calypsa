@@ -348,6 +348,7 @@ class DashboardRequestLimitsMiddleware:
             for name, value in query_pairs:
                 if (
                     not name.strip()
+                    or not name.isascii()
                     or any(character.isspace() for character in name)
                     or any(
                         ord(character) < 32 or 0x7F <= ord(character) <= 0x9F

@@ -3708,4 +3708,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve canonical field, percent-escape, UTF-8, control-character and duplicate-name checks.
 - [x] Add regression coverage for encoded key whitespace and valid value whitespace.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1621 passed all 7 jobs; Railway deployment 8a6d9b1a-c851-49bf-82d8-054f19ecd126 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 390): Restrict query parameter names to ASCII
+
+- [x] Reject decoded non-ASCII characters in private-route query parameter names.
+- [x] Preserve UTF-8/Unicode text in query parameter values.
+- [x] Preserve percent-encoded ASCII key characters and existing duplicate/control/whitespace checks.
+- [x] Add regression coverage for accented and confusable Unicode names plus valid Unicode values.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
