@@ -218,3 +218,64 @@ async def test_automod_action_policy_update_is_audited_atomically() -> None:
     }
     session.commit.assert_awaited_once()
 
+
+@pytest.mark.asyncio
+async def test_automod_set_enabled_rejects_non_boolean_before_database_access() -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    with pytest.raises(ValueError, match="enabled state must be a boolean"):
+        await AutoModService(session).set_enabled(1, 2, 1)  # type: ignore[arg-type]
+
+    session.get.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_automod_configure_rejects_empty_update_before_database_access() -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    with pytest.raises(ValueError, match="at least one AutoMod setting"):
+        await AutoModService(session).configure(1, 2, spam_threshold=None)
+
+    session.get.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timeout_minutes", [True, False, 1.5, 0, 40321])
+async def test_automod_timeout_policy_rejects_invalid_duration_types_and_ranges(
+    timeout_minutes: object,
+) -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService
+
+    session = Mock()
+    session.scalar = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    with pytest.raises(ValueError, match="integer between 1 and 40,320"):
+        await AutoModService(session).configure_action_policy(
+            1, 2, "anti_spam", "timeout", timeout_minutes,  # type: ignore[arg-type]
+        )
+
+    session.scalar.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()

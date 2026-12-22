@@ -4017,7 +4017,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the existing `automod.manage` RBAC check and audit event creation on successful release.
 - [x] Compatibility pass: prefix/slash command authorization remains aligned through the shared service guard; command names/help/usage and bot lifecycle are unchanged; audit logging and database schemas require no migration.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1762 passed all 7 jobs; Railway deployment `c16fa270-7ef7-4099-8724-608a2143d71f` reached `SUCCESS`; production health reports 2 services, 0 issues, 0 failures and no pending work.
 
 ## Phase 15 — Production Readiness (Part 421): Bound security alert embeds
 
@@ -4053,7 +4053,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Validate before database access and add parameterized rejection plus boundary-acceptance tests.
 - [x] Compatibility pass: prefix/slash command names, descriptions, usage and authorization remain aligned; shared `automod.manage` RBAC remains unchanged; AutoMod message inspection/enforcement, rate tracking, incidents, audit records and lifecycle hooks retain their interfaces.
 - [x] Update README and Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1762 passed all 7 jobs; Railway deployment `c16fa270-7ef7-4099-8724-608a2143d71f` reached `SUCCESS`; production health reports 2 services, 0 issues, 0 failures and no pending work.
 
 ## Phase 15 — Production Readiness (Part 425): Audit AutoMod configuration mutations
 
@@ -4062,5 +4062,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Pass authenticated actor IDs through prefix and slash rule-removal paths.
 - [x] Add regression tests for enable and rule-removal audit attribution.
 - [x] Compatibility pass: prefix/slash commands retain shared `automod.manage` authorization and behavior; dynamic help/usage unchanged; AutoMod enforcement, incident history, rate tracking and bot lifecycle unchanged; no schema migration required.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.
+
+## Phase 15 — Production Readiness (Part 426): Harden AutoMod service mutation contracts
+
+- [x] Reject non-boolean AutoMod enable/disable values before database access.
+- [x] Reject empty settings updates and boolean/fractional/out-of-range timeout durations at the shared service boundary.
+- [x] Add regression tests proving invalid mutation inputs do not read or write database state.
+- [x] Compatibility pass: prefix/slash ranges and shared RBAC remain aligned; service-level audit events, rule management, message enforcement, incidents, rate tracking and bot lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.

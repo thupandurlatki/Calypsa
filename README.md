@@ -1247,3 +1247,5 @@ AutoMod URL host extraction skips malformed URL candidates safely (including inv
 AutoMod configuration validates thresholds and switch types inside the shared service, not only at the Discord slash-command boundary. Prefix commands and any internal callers therefore enforce identical ranges and reject booleans masquerading as integers before touching the database.
 
 AutoMod configuration changes are written to the guild audit history in the same database transaction as the setting, rule or punishment-policy update. Records include the acting moderator and the changed configuration details for enable/disable, thresholds, rules and action policies.
+
+AutoMod service mutations reject invalid boolean states, empty settings updates and non-integer/out-of-range timeout durations before database access, keeping prefix, slash and internal callers under the same validation contract.

@@ -140,6 +140,8 @@ class AutoModService:
         return await self.session.get(GuildAutoModSettings, guild_id)
 
     async def set_enabled(self, guild_id: int, actor_id: int, enabled: bool) -> GuildAutoModSettings:
+        if not isinstance(enabled, bool):
+            raise ValueError("AutoMod enabled state must be a boolean.")
         settings = await self.session.get(GuildAutoModSettings, guild_id)
         if settings is None:
             settings = GuildAutoModSettings(guild_id=guild_id, enabled=enabled, updated_by=actor_id)
@@ -170,6 +172,8 @@ class AutoModService:
             "emoji_limit": (0, 50),
             "max_attachments": (0, 10),
         }
+        if not any(value is not None for value in values.values()):
+            raise ValueError("Provide at least one AutoMod setting to update.")
         for key, value in values.items():
             if value is None:
                 continue
@@ -279,8 +283,12 @@ class AutoModService:
         if action not in {"delete", "timeout"}:
             raise ValueError("AutoMod action must be delete or timeout.")
         if action == "timeout":
-            if timeout_minutes is None or not 1 <= timeout_minutes <= 40320:
-                raise ValueError("Timeout duration must be between 1 and 40,320 minutes.")
+            if (
+                isinstance(timeout_minutes, bool)
+                or not isinstance(timeout_minutes, int)
+                or not 1 <= timeout_minutes <= 40320
+            ):
+                raise ValueError("Timeout duration must be an integer between 1 and 40,320 minutes.")
             timeout_seconds = timeout_minutes * 60
         else:
             if timeout_minutes is not None:
