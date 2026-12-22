@@ -40,7 +40,9 @@ from calypsa.models import (
 from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
 
 log = logging.getLogger(__name__)
-# Uvicorn's default root logging level can suppress application INFO diagnostics.
+# Keep application errors on the module logger; send privacy-safe operational diagnostics
+# through Uvicorn's configured console logger so Railway captures them consistently.
+diagnostic_log = logging.getLogger("uvicorn.error")
 log.setLevel(logging.INFO)
 
 
@@ -1408,14 +1410,14 @@ def create_app(
                 granted_scope = token_data.get("scope")
                 if isinstance(granted_scope, str):
                     granted_scopes = set(granted_scope.split())
-                    log.info(
+                    diagnostic_log.info(
                         "Discord dashboard OAuth scopes received: scope_field_present=true "
                         "identify=%s guilds=%s",
                         "identify" in granted_scopes,
                         "guilds" in granted_scopes,
                     )
                 else:
-                    log.warning(
+                    diagnostic_log.warning(
                         "Discord dashboard OAuth token response omitted a valid scope field; "
                         "requested identify and guilds scopes.",
                     )
@@ -1647,7 +1649,7 @@ def create_app(
                     "can_manage": True,
                 })
                 diagnostics["manageable"] += 1
-        log.info(
+        diagnostic_log.info(
             "Discord dashboard guild list processed: total=%d non_object=%d "
             "invalid_identity=%d invalid_permissions=%d manageable=%d",
             diagnostics["total"], diagnostics["non_object"],
