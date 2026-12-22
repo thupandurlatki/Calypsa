@@ -1188,3 +1188,10 @@ reader rejects any compressed response rather than allowing an upstream
 compression ratio to allocate a large decompressed chunk before the byte cap
 can run. It also reads identity-encoded data in 16 KiB chunks while retaining
 the 64 KiB and 2 MiB endpoint-specific limits.
+
+
+### Phase 15 — Production readiness (Part 404): verify identity encoding across all Discord paths
+
+Integration coverage now asserts identity encoding on OAuth token/profile,
+refresh-token, guild-list and guild-member verification requests. The member
+verification test also confirms that the response body remains unread.

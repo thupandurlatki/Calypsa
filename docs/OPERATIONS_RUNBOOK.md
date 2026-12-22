@@ -845,3 +845,8 @@ Discord API clients send Accept-Encoding: identity; the bounded response
 reader rejects compressed responses and consumes identity-encoded bodies in
 16 KiB chunks. This prevents compression expansion from allocating a large
 decompressed chunk before the endpoint-specific body limit is enforced.
+
+
+Integration tests verify that all four Discord API request paths explicitly
+send Accept-Encoding: identity, including the status-only member verification
+path.

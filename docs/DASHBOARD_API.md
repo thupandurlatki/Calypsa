@@ -264,3 +264,8 @@ accommodate larger Discord guild pages while keeping response memory bounded.
 Discord API requests explicitly ask for identity encoding. The response reader
 rejects compressed payloads and processes identity-encoded bodies in 16 KiB
 chunks, avoiding decompression-expansion memory spikes before size enforcement.
+
+
+Identity encoding is asserted in integration tests for OAuth, token refresh,
+guild-list and guild-member verification requests, covering all four outbound
+Discord API client paths.

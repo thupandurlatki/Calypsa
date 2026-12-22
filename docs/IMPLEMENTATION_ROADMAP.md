@@ -3855,4 +3855,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the 64 KiB OAuth/refresh and 2 MiB guild-list endpoint limits.
 - [x] Add regression coverage for compression rejection and outbound identity headers.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1655 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment ef4917d2-fa71-497f-b29e-8d357a8987cc reached SUCCESS; production Postgres remains SUCCESS. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 404): Verify identity encoding across all Discord paths
+
+- [x] Assert identity encoding for OAuth token and profile requests.
+- [x] Assert identity encoding for refresh-token and guild-list requests.
+- [x] Assert identity encoding for status-only guild-member verification.
+- [x] Preserve the unreadable-body stream regression test for member verification.
+- [x] Rename the response-boundary test to match identity-encoded behavior.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

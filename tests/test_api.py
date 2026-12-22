@@ -2841,6 +2841,7 @@ async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
             ])
         if request.url.path == "/api/v10/guilds/777/members/456":
             assert request.headers["Authorization"] == "Bot test-discord-bot-token"
+            assert request.headers["Accept-Encoding"] == "identity"
             return httpx.Response(200, stream=UnreadableBodyStream())
         return httpx.Response(404)
 
@@ -4764,6 +4765,7 @@ async def test_dashboard_api_bounds_refresh_and_guild_list_responses(failure_mod
 
     def handler(request: httpx.Request) -> httpx.Response:
         requests.append(request)
+        assert request.headers["Accept-Encoding"] == "identity"
         if request.url.path == "/api/oauth2/token":
             if b"grant_type=refresh_token" in request.content:
                 return httpx.Response(
@@ -4824,7 +4826,7 @@ async def test_dashboard_api_bounds_refresh_and_guild_list_responses(failure_mod
 
 
 @pytest.mark.asyncio
-async def test_bounded_discord_json_reader_caps_decompressed_bytes_and_accepts_exact_limit():
+async def test_bounded_discord_json_reader_caps_identity_bytes_and_rejects_compression():
     prefix = b'{"payload":"'
     suffix = b'"}'
     exact_body = prefix + b"a" * (MAX_DISCORD_OAUTH_RESPONSE_BYTES - len(prefix) - len(suffix)) + suffix
