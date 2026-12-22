@@ -1207,7 +1207,7 @@ class MassbanConfirmView(discord.ui.View):
         )
 
 
-@app_commands.command(name="massban", description="Ban up to five members after explicit confirmation.")
+@app_commands.command(name="massban", description="Submit up to five members for independent staff approval.")
 @app_commands.guild_only()
 @app_commands.describe(
     member_ids="1–5 unique positive ASCII decimal Discord snowflake IDs, separated by commas",
@@ -1321,13 +1321,15 @@ async def massban_requests_command(interaction: discord.Interaction) -> None:
                 "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
             )
             return
-        requests = await MassbanApprovalService(session).list_pending(guild_id=interaction.guild.id)
+        requests = await MassbanApprovalService(session).list_pending(guild_id=interaction.guild.id, limit=10)
     if not requests:
         await interaction.followup.send("There are no massban requests awaiting approval.", ephemeral=True)
         return
     lines = [
-        f"**#{item.id}** · requester <@{item.requester_id}> · "
-        f"{len(item.target_user_ids)} target(s) · expires {discord.utils.format_dt(item.expires_at, style='R')}"
+        f"**#{item.id}** · requester ID `{item.requester_id}` · "
+        f"targets: {', '.join(str(target_id) for target_id in item.target_user_ids)} · "
+        f"expires {discord.utils.format_dt(item.expires_at, style='R')}\n"
+        f"Reason: {discord.utils.escape_mentions(discord.utils.escape_markdown(item.reason[:120]))}"
         for item in requests
     ]
     await interaction.followup.send(
@@ -1399,7 +1401,7 @@ async def massban_review_command(
         return
     status, results = outcome
     summary = "\n".join(
-        f"• <@{item['target_id']}> — {item['status']}"
+        f"• `{item['target_id']}` — {item['status']}"
         + (f" · Case #{item['case_number']}" if item.get("case_number") else "")
         for item in results
     )
