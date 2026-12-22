@@ -4233,4 +4233,4 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Add regression coverage for the missing-worker state and health-summary output.
 - [x] Compatibility pass: stopped-worker and last-error warnings remain intact; the existing worker lifecycle and retry behavior are unchanged; no command, RBAC, schema, migration or environment-variable changes.
 - [x] Update Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1791 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `f6a08564-0e52-427c-8d09-115c6b983ecd` reached `SUCCESS`; both production services are healthy with zero issues/failures.
