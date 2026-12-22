@@ -2074,6 +2074,56 @@ async def test_dashboard_private_routes_reject_noncanonical_raw_paths():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_query_strings_require_nonempty_key_value_fields():
+    app = create_app()
+
+    @app.get("/api/v1/test/query-shape")
+    async def query_shape_probe(request: Request):
+        return {"items": list(request.query_params.multi_items())}
+
+    invalid_queries = [
+        "flag",
+        "first=1&&second=2",
+        "&first=1",
+        "first=1&",
+        "first=1&&",
+    ]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        invalid_responses = [
+            await client.get("/api/v1/test/query-shape?" + query)
+            for query in invalid_queries
+        ]
+        valid_equals_in_value = await client.get(
+            "/api/v1/test/query-shape?filter=a=b=c&empty=",
+        )
+        valid_encoded_delimiters = await client.get(
+            "/api/v1/test/query-shape?name=a%3Db&value=c%26d",
+        )
+        no_query = await client.get("/api/v1/test/query-shape")
+
+    for response in invalid_responses:
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid query string."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-frame-options"] == "DENY"
+    assert valid_equals_in_value.status_code == 200
+    assert valid_equals_in_value.json() == {
+        "items": [["filter", "a=b=c"], ["empty", ""]],
+    }
+    assert valid_encoded_delimiters.status_code == 200
+    assert valid_encoded_delimiters.json() == {
+        "items": [["name", "a=b"], ["value", "c&d"]],
+    }
+    assert no_query.status_code == 200
+    assert no_query.json() == {"items": []}
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_query_string_size_is_bounded():
     from calypsa.api import MAX_DASHBOARD_QUERY_STRING_BYTES
 

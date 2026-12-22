@@ -318,6 +318,11 @@ class DashboardRequestLimitsMiddleware:
         if len(query_string) > MAX_DASHBOARD_QUERY_STRING_BYTES:
             await reject(414, "Request URI is too long.")
             return
+        if is_dashboard_private and query_string:
+            query_fields = query_string.split(b"&")
+            if any(not field or b"=" not in field for field in query_fields):
+                await reject(400, "Invalid query string.")
+                return
         if is_dashboard_private:
             hex_bytes = frozenset(b"0123456789abcdefABCDEF")
             for index, byte in enumerate(query_string):

@@ -1075,3 +1075,5 @@ Non-empty dashboard API/auth JSON request bodies are now byte-validated as stric
 The dashboard API also rejects duplicate JSON object member names (including keys that become duplicates after escape decoding) and non-standard numeric constants such as NaN and Infinity. Validation applies recursively before route handling; identical member names in separate nested objects remain valid.
 
 Dashboard JSON validation additionally rejects unpaired UTF-16 surrogate escapes, integers longer than 20 digits and numeric values that overflow to non-finite floats. Valid surrogate pairs and supported 64-bit integer values remain accepted.
+
+Dashboard private-route query strings require canonical non-empty `name=value` fields. Bare names and empty `&`-separated fields are rejected with HTTP 400; empty values and encoded delimiters remain valid.

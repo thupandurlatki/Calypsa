@@ -174,3 +174,5 @@ All non-empty JSON request bodies on private dashboard routes must be valid UTF-
 Before route handling, non-empty UTF-8 JSON bodies are checked recursively for duplicate object member names and non-standard numeric constants (`NaN`, `Infinity`, `-Infinity`). Duplicate members return HTTP 400 rather than relying on parser-specific first/last-wins behavior. Reusing a key in separate objects is valid.
 
 The strict JSON boundary rejects unpaired surrogate escapes, integer tokens longer than 20 digits and numeric literals that overflow to non-finite floating-point values. Proper surrogate pairs and supported 64-bit integer values are retained.
+
+Private dashboard query strings must use non-empty `name=value` fields separated by single ampersands. Bare names such as `?flag`, leading/trailing ampersands and repeated separators are rejected with HTTP 400. Empty values (`?flag=`), additional equals signs inside values, and percent-encoded delimiters remain valid.

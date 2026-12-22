@@ -3686,4 +3686,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve valid signed 64-bit integers and finite JSON numbers.
 - [x] Add regression coverage for unpaired surrogates, integer digit limits, float overflow and valid boundaries.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1618 passed all 7 jobs; Railway deployment 848e7654-7cde-41b9-8b17-5d6f27c563d8 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 388): Enforce canonical query field syntax
+
+- [x] Require every private-route query field to contain an explicit equals sign.
+- [x] Reject bare names and empty fields from leading, trailing or repeated ampersands.
+- [x] Preserve empty values, additional equals signs inside values and percent-encoded delimiters.
+- [x] Preserve percent-escape, UTF-8, control-character, field-count, size and duplicate-name protections.
+- [x] Add regression coverage for malformed and valid query field shapes.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
