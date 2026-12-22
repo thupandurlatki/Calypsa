@@ -137,7 +137,7 @@ async def test_automod_enable_records_actor_audit_event() -> None:
 
 @pytest.mark.asyncio
 async def test_automod_rule_removal_audit_uses_authenticated_actor() -> None:
-    from unittest.mock import AsyncMock, Mock, call
+    from unittest.mock import AsyncMock, Mock
     from types import SimpleNamespace
 
     from calypsa.automod import AutoModService
@@ -163,5 +163,58 @@ async def test_automod_rule_removal_audit_uses_authenticated_actor() -> None:
         "rule_id": 7, "rule_type": "domain", "value": "example.com",
     }
     session.delete.assert_awaited_once_with(rule)
+    session.commit.assert_awaited_once()
+
+@pytest.mark.asyncio
+async def test_automod_settings_update_audit_contains_only_changed_values() -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService
+    from calypsa.models import AuditLogEntry
+
+    session = Mock()
+    session.get = AsyncMock(return_value=None)
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    await AutoModService(session).configure(
+        10, 20, spam_threshold=7, block_links=True, emoji_limit=None,
+    )
+
+    event = next(
+        item for item in (entry.args[0] for entry in session.add.call_args_list)
+        if isinstance(item, AuditLogEntry)
+    )
+    assert event.actor_id == 20
+    assert event.event_type == "automod_settings_updated"
+    assert event.details == {"spam_threshold": 7, "block_links": True}
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_automod_action_policy_update_is_audited_atomically() -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService
+    from calypsa.models import AuditLogEntry, AutoModActionPolicy
+
+    session = Mock()
+    session.scalar = AsyncMock(return_value=None)
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    policy = await AutoModService(session).configure_action_policy(
+        10, 20, "anti_spam", "timeout", 15,
+    )
+
+    entries = [entry.args[0] for entry in session.add.call_args_list]
+    event = next(item for item in entries if isinstance(item, AuditLogEntry))
+    stored_policy = next(item for item in entries if isinstance(item, AutoModActionPolicy))
+    assert policy is stored_policy
+    assert event.actor_id == 20
+    assert event.event_type == "automod_action_policy_updated"
+    assert event.details == {
+        "rule_type": "anti_spam", "action": "timeout", "timeout_seconds": 900,
+    }
     session.commit.assert_awaited_once()
 
