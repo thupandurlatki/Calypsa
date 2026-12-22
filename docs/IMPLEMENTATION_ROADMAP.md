@@ -3970,4 +3970,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for a finite monotonic clock at a very large numeric origin and verify active buckets cannot be evicted.
 - [x] Re-check OAuth/API rate-limit integration and limiter configuration; no prefix/slash commands, RBAC, audit events or bot lifecycle hooks are changed.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1711 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `f6580772-cfbd-4428-9cf8-d8bb0308aaa0` reached `SUCCESS`; production service is live with no staged changes.
