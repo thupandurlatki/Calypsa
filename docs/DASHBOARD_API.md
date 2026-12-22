@@ -280,3 +280,5 @@ known-oversized responses before consuming the body. Chunked or undeclared
 responses remain protected by the streaming byte counter.
 
 The bounded Discord response reader validates response `Content-Length` before consuming any bytes. Malformed, non-ASCII, duplicate/comma-joined or overlong declarations are rejected immediately; a valid declaration above the endpoint-specific byte ceiling is also rejected before body reads.
+
+The Discord guild-list boundary accepts a guild ID only when it is a positive ASCII decimal value within signed PostgreSQL BIGINT range. Unicode digit lookalikes, signed forms, zero and out-of-range values are discarded before dashboard authorization or database access.
