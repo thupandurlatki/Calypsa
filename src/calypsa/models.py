@@ -102,6 +102,28 @@ class ModerationCase(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 
+class MassbanApprovalRequest(Base):
+    """Durable second-staff approval request for a bounded massban batch."""
+    __tablename__ = "massban_approval_requests"
+    __table_args__ = (
+        Index("ix_massban_approval_guild_status_expiry", "guild_id", "status", "expires_at"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    requester_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    target_user_ids: Mapped[list[int]] = mapped_column(JSON, nullable=False)
+    reason: Mapped[str] = mapped_column(String(1000), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending_approval", index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    reviewer_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    results: Mapped[list[dict[str, object]] | None] = mapped_column(JSON, nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
 
 class ChannelLockState(Base):
     """Saved @everyone permission overwrite for a channel locked by Calypsa."""
