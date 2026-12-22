@@ -3979,4 +3979,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Retain the over-range regression case proving values above the ceiling are discarded.
 - [x] Preserve owner and RBAC behavior; this part adds boundary coverage without changing runtime logic.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1722 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `698c0f9c-6b25-4247-bc14-53390bd4081e` reached `SUCCESS`; production service is live with no staged changes.
