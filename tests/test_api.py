@@ -5056,3 +5056,26 @@ def test_dashboard_security_channel_ids_accept_valid_ascii_snowflakes():
         alert_channel_id=None,
     )
     assert payload.honeypot_channel_id == "123456789012345678"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/guilds/777/moderation/cases?target_id=１２３",
+        "/api/v1/guilds/777/moderation/cases/export?target_id=１２３",
+        "/api/v1/guilds/777/audit?actor_id=١٢٣",
+        "/api/v1/guilds/777/audit?target_id=١٢٣",
+        "/api/v1/guilds/777/audit/export?actor_id=１２３",
+        "/api/v1/guilds/777/audit/export?target_id=１２３",
+    ],
+)
+@pytest.mark.asyncio
+async def test_dashboard_snowflake_query_filters_reject_unicode_digits(path):
+    app = create_app()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://dashboard.example.com",
+    ) as client:
+        response = await client.get(path)
+
+    assert response.status_code == 422
