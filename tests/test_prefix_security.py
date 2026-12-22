@@ -258,16 +258,20 @@ async def test_security_alert_bounds_untrusted_details_to_discord_embed_limits(m
 
 def test_security_alert_cooldown_entries_expire_and_are_pruned():
     tracker = SecurityEventTracker()
-    assert tracker.alert_ready(("nuke", 1, 10, "role_delete"), cooldown=60, now=0)
-    assert not tracker.alert_ready(("nuke", 1, 10, "role_delete"), cooldown=60, now=30)
-    assert tracker.alert_ready(("nuke", 1, 10, "role_delete"), cooldown=60, now=60)
-    assert tracker.alert_ready(("nuke", 1, 11, "role_delete"), cooldown=60, now=60)
+    key = ("nuke", 1, 10, "role_delete")
+    assert tracker.alert_ready(key, cooldown=60, now=0)
+    assert not tracker.alert_ready(key, cooldown=60, now=30)
+    assert tracker.alert_ready(key, cooldown=60, now=60)
 
-    # Expired keys are reclaimed during periodic tracker maintenance.
-    for index in range(254):
+    stale_key = ("nuke", 1, 11, "role_delete")
+    assert tracker.alert_ready(stale_key, cooldown=60, now=0)
+    for index in range(253):
         tracker.alert_ready(("nuke", 2, index, "channel_delete"), cooldown=1, now=100)
+
+    # The 256th successful check reclaims entries whose own expiry has passed.
+    assert stale_key not in tracker._alert_expiry
+    assert key in tracker._alert_expiry
     assert len(tracker._alert_expiry) < 257
-    assert ("nuke", 1, 10, "role_delete") not in tracker._alert_expiry
 
 
 def test_security_alert_cooldown_preserves_long_custom_expiry():
