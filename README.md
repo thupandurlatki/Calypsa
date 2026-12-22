@@ -1112,3 +1112,13 @@ every consume operation. Non-numeric, boolean, NaN, infinite and backwards
 readings are rejected before any bucket is mutated, preventing corrupted
 window ordering or unbounded/incorrect retry calculations if a custom clock
 provider fails.
+
+
+### Phase 15 — Production readiness (Part 394): enforce canonical dashboard session inputs
+
+Dashboard session IDs must use the same ASCII URL-safe alphabet as the generated
+opaque browser tokens. Discord user IDs are accepted only as ASCII decimal
+snowflakes; Unicode digit lookalikes are rejected at both the OAuth boundary
+and persistent session store. Every injected session timestamp must be
+timezone-aware and is normalized to UTC. Session-prune retention and batch
+limits require strict integers, excluding booleans and fractional values.

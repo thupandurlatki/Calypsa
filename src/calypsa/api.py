@@ -1319,7 +1319,7 @@ def create_app(
                 refresh_token = token_data.get("refresh_token")
                 expires_in = token_data.get("expires_in")
                 if (
-                    not isinstance(user_id, str) or not user_id.isdigit()
+                    not isinstance(user_id, str) or not user_id.isascii() or not user_id.isdigit()
                     or not isinstance(username, str)
                     or not isinstance(refresh_token, str) or not refresh_token
                     or isinstance(expires_in, bool) or not isinstance(expires_in, int)

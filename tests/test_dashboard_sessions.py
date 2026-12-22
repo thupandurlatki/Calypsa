@@ -253,7 +253,7 @@ async def test_dashboard_session_store_hash_rejects_non_string_identifiers():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
-    for invalid_id in (None, 12345, b"x" * 40, "short", "x" * 129):
+    for invalid_id in (None, 12345, b"x" * 40, "short", "x" * 129, "x" * 31 + "é", "x" * 31 + "."):
         with pytest.raises(DashboardSessionError):
             await store.get_identity(invalid_id)
     assert len(store._session_hash("x" * 128)) == 64
@@ -291,7 +291,7 @@ async def test_dashboard_session_revocation_erases_encrypted_oauth_credentials_i
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("user_id", ["0", "9223372036854775808", "9" * 20, "not-a-snowflake"])
+@pytest.mark.parametrize("user_id", ["0", "9223372036854775808", "9" * 20, "not-a-snowflake", "١٢٣٤٥٦٧٨٩", "１２３４５６７８９"])
 async def test_dashboard_session_store_rejects_invalid_discord_user_ids(user_id):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -310,3 +310,63 @@ async def test_dashboard_session_store_rejects_invalid_discord_user_ids(user_id)
             )
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_store_requires_timezone_aware_timestamps_for_all_operations():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        session_id = "timezone-aware-session-" + "t" * 40
+        naive = datetime(2026, 12, 20, 12, 0)
+
+        with pytest.raises(DashboardSessionError, match="timezone-aware"):
+            await store.create(
+                session_id, user_id="123456789", username="timezone-user",
+                access_token="access", refresh_token="refresh", expires_in=3600, now=naive,
+            )
+
+        aware = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+        await store.create(
+            session_id, user_id="123456789", username="timezone-user",
+            access_token="access", refresh_token="refresh", expires_in=3600, now=aware,
+        )
+
+        async def refresh():
+            return "new-access", "new-refresh", 3600
+
+        operations = (
+            store.get(session_id, now=naive),
+            store.get_identity(session_id, now=naive),
+            store.update_tokens(
+                session_id, access_token="new-access", refresh_token="new-refresh",
+                expires_in=3600, now=naive,
+            ),
+            store.refresh_tokens(
+                session_id, expected_refresh_token="refresh", refresh=refresh, now=naive,
+            ),
+            store.revoke(session_id, now=naive),
+            store.prune(now=naive),
+        )
+        for operation in operations:
+            with pytest.raises(DashboardSessionError, match="timezone-aware"):
+                await operation
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_prune_rejects_boolean_and_non_integer_limits():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+    for retention_days in (True, 1.5, 0, 366):
+        with pytest.raises(ValueError, match="retention"):
+            await store.prune(retention_days=retention_days)
+    for batch_size in (True, 1.5, 0, 5001):
+        with pytest.raises(ValueError, match="batch"):
+            await store.prune(batch_size=batch_size)
+    await engine.dispose()

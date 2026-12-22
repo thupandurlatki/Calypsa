@@ -3748,4 +3748,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve existing buckets and last accepted timestamp after invalid readings.
 - [x] Add regression tests for non-finite, boolean and backwards clock values.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1644 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `32fd016e-e0ac-4bb9-9eb6-7fb367916d1f` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 394): Canonicalize dashboard session inputs
+
+- [x] Restrict opaque session identifiers to 32–128 ASCII URL-safe characters.
+- [x] Require Discord user snowflakes to contain ASCII decimal digits at the OAuth boundary and session-store boundary.
+- [x] Require timezone-aware timestamps across create, lookup, refresh, revoke and prune operations; normalize accepted timestamps to UTC.
+- [x] Reject boolean and fractional retention/batch settings.
+- [x] Add regression coverage for Unicode numeric lookalikes, unsafe session IDs and naive timestamps.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

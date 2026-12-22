@@ -785,3 +785,12 @@ built-in `time.monotonic` provider is used by default. If a custom clock is
 injected for tests or embedding, non-numeric, boolean, non-finite or backwards
 readings raise a configuration/runtime error before bucket state is changed.
 Do not replace the monotonic clock with wall-clock time.
+
+
+### Dashboard session input validation
+
+Session IDs are generated as URL-safe opaque tokens and the store rejects
+non-ASCII or non-URL-safe identifiers. Discord user IDs must be ASCII decimal
+snowflakes, not Unicode digit lookalikes. All explicit session timestamps must
+be timezone-aware; the store normalizes them to UTC. Retention days and prune
+batch sizes are strict integers, so booleans and fractional values are rejected.

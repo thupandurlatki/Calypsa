@@ -46,10 +46,28 @@ class DashboardSessionStore:
         self.fernet = Fernet(key)
 
     @staticmethod
+    def _current_time(now: datetime | None = None) -> datetime:
+        if now is None:
+            return datetime.now(UTC)
+        if not isinstance(now, datetime) or now.tzinfo is None:
+            raise DashboardSessionError("Dashboard session timestamps must be timezone-aware.")
+        try:
+            if now.utcoffset() is None:
+                raise DashboardSessionError("Dashboard session timestamps must be timezone-aware.")
+            return now.astimezone(UTC)
+        except (OverflowError, ValueError) as exc:
+            raise DashboardSessionError("Dashboard session timestamp is invalid.") from exc
+
+    @staticmethod
     def _session_hash(session_id: str) -> str:
-        if not isinstance(session_id, str) or not 32 <= len(session_id) <= 128:
+        if (
+            not isinstance(session_id, str)
+            or not 32 <= len(session_id) <= 128
+            or not session_id.isascii()
+            or any(not (character.isalnum() or character in "_-") for character in session_id)
+        ):
             raise DashboardSessionError("Invalid dashboard session identifier.")
-        return hashlib.sha256(session_id.encode("utf-8")).hexdigest()
+        return hashlib.sha256(session_id.encode("ascii")).hexdigest()
 
     def _encrypt(self, value: str) -> str:
         return self.fernet.encrypt(value.encode("utf-8")).decode("ascii")
@@ -72,7 +90,7 @@ class DashboardSessionStore:
         now: datetime | None = None,
     ) -> DashboardSessionData:
         if (
-            not isinstance(user_id, str) or not user_id.isdigit()
+            not isinstance(user_id, str) or not user_id.isascii() or not user_id.isdigit()
             or len(user_id) > 19 or not 1 <= int(user_id) <= 9_223_372_036_854_775_807
             or not isinstance(username, str) or not username
             or not isinstance(access_token, str) or not access_token
@@ -84,7 +102,7 @@ class DashboardSessionStore:
             or not 1 <= expires_in <= 31_536_000
         ):
             raise DashboardSessionError("Discord access-token lifetime is outside the accepted range.")
-        current = now or datetime.now(UTC)
+        current = self._current_time(now)
         access_expires = current + timedelta(seconds=expires_in)
         session_expires = current + timedelta(days=30)
         row = DashboardSession(
@@ -110,7 +128,7 @@ class DashboardSessionStore:
         )
 
     async def get(self, session_id: str, *, now: datetime | None = None) -> DashboardSessionData | None:
-        current = now or datetime.now(UTC)
+        current = self._current_time(now)
         async with self.sessions() as session:
             row = await session.scalar(select(DashboardSession).where(
                 DashboardSession.session_id_hash == self._session_hash(session_id),
@@ -135,7 +153,7 @@ class DashboardSessionStore:
         self, session_id: str, *, now: datetime | None = None,
     ) -> DashboardSessionIdentity | None:
         """Load the browser-visible identity without decrypting OAuth credentials."""
-        current = now or datetime.now(UTC)
+        current = self._current_time(now)
         async with self.sessions() as session:
             row = await session.scalar(select(DashboardSession).where(
                 DashboardSession.session_id_hash == self._session_hash(session_id),
@@ -167,7 +185,7 @@ class DashboardSessionStore:
             or not 1 <= expires_in <= 31_536_000
         ):
             raise DashboardSessionError("Refreshed Discord credentials are invalid.")
-        current = now or datetime.now(UTC)
+        current = self._current_time(now)
         async with self.sessions() as session:
             row = await session.scalar(select(DashboardSession).where(
                 DashboardSession.session_id_hash == self._session_hash(session_id),
@@ -198,9 +216,9 @@ class DashboardSessionStore:
         observes the first worker's rotated refresh token and reuses its
         credentials instead of submitting the single-use token again.
         """
-        if not expected_refresh_token:
+        if not isinstance(expected_refresh_token, str) or not expected_refresh_token:
             raise DashboardSessionError("Expected Discord refresh token is missing.")
-        current = now or datetime.now(UTC)
+        current = self._current_time(now)
         async with self.sessions() as session:
             row = await session.scalar(select(DashboardSession).where(
                 DashboardSession.session_id_hash == self._session_hash(session_id),
@@ -235,7 +253,7 @@ class DashboardSessionStore:
             return result
 
     async def revoke(self, session_id: str, *, now: datetime | None = None) -> bool:
-        current = now or datetime.now(UTC)
+        current = self._current_time(now)
         async with self.sessions() as session:
             row = await session.scalar(select(DashboardSession).where(
                 DashboardSession.session_id_hash == self._session_hash(session_id),
@@ -256,11 +274,19 @@ class DashboardSessionStore:
         self, *, now: datetime | None = None, retention_days: int = 30,
         batch_size: int = 500,
     ) -> int:
-        if not 1 <= retention_days <= 365:
-            raise ValueError("Dashboard session retention must be between 1 and 365 days.")
-        if not 1 <= batch_size <= 5000:
-            raise ValueError("Dashboard session prune batch must be between 1 and 5000.")
-        cutoff = (now or datetime.now(UTC)) - timedelta(days=retention_days)
+        if (
+            isinstance(retention_days, bool)
+            or not isinstance(retention_days, int)
+            or not 1 <= retention_days <= 365
+        ):
+            raise ValueError("Dashboard session retention must be an integer between 1 and 365 days.")
+        if (
+            isinstance(batch_size, bool)
+            or not isinstance(batch_size, int)
+            or not 1 <= batch_size <= 5000
+        ):
+            raise ValueError("Dashboard session prune batch must be an integer between 1 and 5000.")
+        cutoff = self._current_time(now) - timedelta(days=retention_days)
         async with self.sessions() as session:
             result = await session.scalars(
                 select(DashboardSession.session_id_hash).where(

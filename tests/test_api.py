@@ -4577,3 +4577,47 @@ async def test_dashboard_rate_limit_canonicalizes_asgi_peer_ipv4_mapped_ipv6():
         "oauth-login:192.0.2.88",
         "oauth-login:unknown",
     ]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_discord_oauth_rejects_non_ascii_numeric_user_ids():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "oauth-secret-token", "refresh_token": "oauth-refresh-token",
+                "expires_in": 3600, "token_type": "Bearer",
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "١٢٣٤٥٦٧٨٩", "username": "unicode-id"})
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            from urllib.parse import parse_qs, urlsplit
+            state = parse_qs(urlsplit(login.headers["location"]).query)["state"][0]
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "one-time-code", "state": state},
+                follow_redirects=False,
+            )
+            assert callback.status_code == 303
+            assert callback.headers["location"] == "/?auth_error=oauth_failed"
+            assert not any("calypsa_session" in value for value in callback.headers.get_list("set-cookie"))
+    assert [request.url.path for request in requests] == [
+        "/api/oauth2/token", "/api/users/@me",
+    ]

@@ -203,3 +203,12 @@ The process-local sliding-window limiter requires finite, non-boolean numeric
 clock readings that never move backwards. Invalid injected clock readings are
 rejected before rate-limit bucket state changes; production uses the monotonic
 clock by default.
+
+
+### Session input canonicalization
+
+The server-side session store accepts only 32–128 character ASCII URL-safe
+session identifiers and ASCII decimal Discord snowflake IDs. Unicode numeric
+lookalikes are rejected. Injected timestamps must be timezone-aware and are
+normalized to UTC; prune retention and batch-size controls require strict
+integer values.
