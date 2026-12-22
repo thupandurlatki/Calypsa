@@ -863,3 +863,5 @@ endpoint limit. Responses without Content-Length are still capped incrementally.
 For Discord OAuth/API response failures, distinguish malformed `Content-Length` from an oversized response: both are rejected before reading the stream. The reader accepts only bounded ASCII decimal length metadata; signs, non-ASCII digits, comma-joined duplicates and overlong values are invalid. Investigate upstream/proxy response framing rather than relaxing this check.
 
 If a Discord guild is missing from the dashboard server list, inspect the upstream guild ID format. Calypsa intentionally ignores IDs that are not positive ASCII decimal snowflakes representable by PostgreSQL BIGINT; do not loosen this validation to accept Unicode digits, signs or out-of-range values.
+
+If a Discord guild is unexpectedly omitted from dashboard discovery, verify that its `permissions` field is a decimal string of at most 20 ASCII digits. Calypsa intentionally ignores negative, signed, Unicode-digit, non-string and overlong bitfields; never relax this boundary because a negative bitfield would set every tested permission bit.
