@@ -119,5 +119,6 @@ def test_moderator_builtin_role_can_review_but_not_initiate_massban_by_default()
 
     moderator = BUILTIN_ROLE_PERMISSIONS["Moderator"]
     assert "moderation.massban.approve" in moderator
+    assert "moderation.massban.bypass_approval" not in moderator
     assert "moderation.massban" not in moderator
     assert "moderation.ban" in moderator
