@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy import func, select
 
-from calypsa.models import AuditNotificationOutbox, TemporaryDiscordRole
+from calypsa.models import AuditNotificationOutbox, ScheduledJob, TemporaryDiscordRole
 
 
 def process_memory_rss_mb(status_path: str = "/proc/self/status") -> int | str:
@@ -235,6 +235,13 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
     audit_outbox_oldest_age: int | str = "n/a"
     temporary_role_expiry_pending: int | str = "n/a"
     temporary_role_expiry_oldest_age: int | str = "n/a"
+    scheduled_job_due_queued: int | str = "n/a"
+    scheduled_job_oldest_due_age: int | str = "n/a"
+    scheduled_job_pending_approval: int | str = "n/a"
+    scheduled_job_pending_approval_oldest_age: int | str = "n/a"
+    scheduled_job_expired_running: int | str = "n/a"
+    scheduled_job_failed: int | str = "n/a"
+    scheduled_job_delivery_unknown: int | str = "n/a"
     if database is not None:
         try:
             async with database.session() as session:
@@ -266,6 +273,60 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
                         (datetime.now(timezone.utc) - oldest_utc).total_seconds()
                     ))
                 now_utc = datetime.now(timezone.utc)
+                job_counts_result = await session.execute(
+                    select(ScheduledJob.status, func.count(ScheduledJob.id))
+                    .group_by(ScheduledJob.status)
+                )
+                job_counts = {
+                    str(status): int(count) for status, count in job_counts_result.all()
+                }
+                scheduled_job_pending_approval = job_counts.get("pending_approval", 0)
+                scheduled_job_failed = job_counts.get("failed", 0)
+                scheduled_job_delivery_unknown = job_counts.get("delivery_unknown", 0)
+                scheduled_job_due_queued = int(await session.scalar(
+                    select(func.count()).select_from(ScheduledJob).where(
+                        ScheduledJob.status == "queued",
+                        ScheduledJob.run_at <= now_utc,
+                    )
+                ) or 0)
+                scheduled_job_expired_running = int(await session.scalar(
+                    select(func.count()).select_from(ScheduledJob).where(
+                        ScheduledJob.status == "running",
+                        ScheduledJob.lease_expires_at.is_not(None),
+                        ScheduledJob.lease_expires_at <= now_utc,
+                    )
+                ) or 0)
+                oldest_due_job = await session.scalar(
+                    select(func.min(ScheduledJob.run_at)).where(
+                        ScheduledJob.status == "queued",
+                        ScheduledJob.run_at <= now_utc,
+                    )
+                )
+                if oldest_due_job is None:
+                    scheduled_job_oldest_due_age = 0
+                else:
+                    oldest_due_utc = (
+                        oldest_due_job if oldest_due_job.tzinfo is not None
+                        else oldest_due_job.replace(tzinfo=timezone.utc)
+                    )
+                    scheduled_job_oldest_due_age = max(0, int(
+                        (now_utc - oldest_due_utc).total_seconds()
+                    ))
+                oldest_approval = await session.scalar(
+                    select(func.min(ScheduledJob.created_at)).where(
+                        ScheduledJob.status == "pending_approval"
+                    )
+                )
+                if oldest_approval is None:
+                    scheduled_job_pending_approval_oldest_age = 0
+                else:
+                    oldest_approval_utc = (
+                        oldest_approval if oldest_approval.tzinfo is not None
+                        else oldest_approval.replace(tzinfo=timezone.utc)
+                    )
+                    scheduled_job_pending_approval_oldest_age = max(0, int(
+                        (now_utc - oldest_approval_utc).total_seconds()
+                    ))
                 temporary_role_expiry_pending = int(await session.scalar(
                     select(func.count()).select_from(TemporaryDiscordRole).where(
                         TemporaryDiscordRole.expires_at <= now_utc
@@ -433,6 +494,13 @@ async def collect_health_snapshot(bot: Any) -> dict[str, int | str]:
         "audit_outbox_processing": audit_outbox_processing,
         "audit_outbox_failed": audit_outbox_failed,
         "audit_outbox_oldest_age_seconds": audit_outbox_oldest_age,
+        "scheduled_job_due_queued": scheduled_job_due_queued,
+        "scheduled_job_oldest_due_age_seconds": scheduled_job_oldest_due_age,
+        "scheduled_job_pending_approval": scheduled_job_pending_approval,
+        "scheduled_job_pending_approval_oldest_age_seconds": scheduled_job_pending_approval_oldest_age,
+        "scheduled_job_expired_running": scheduled_job_expired_running,
+        "scheduled_job_failed": scheduled_job_failed,
+        "scheduled_job_delivery_unknown": scheduled_job_delivery_unknown,
         "temporary_role_expiry_pending": temporary_role_expiry_pending,
         "temporary_role_expiry_oldest_age_seconds": temporary_role_expiry_oldest_age,
         "temporary_role_expiry_worker": temporary_role_expiry_worker,
@@ -550,6 +618,21 @@ def health_warnings(snapshot: dict[str, int | str]) -> list[str]:
         warnings.append(f"durable audit outbox has pending work ({outbox_pending:.0f}; oldest {outbox_age:.0f}s)")
     if outbox_failed is not None and outbox_failed > 0:
         warnings.append(f"durable audit outbox has failed deliveries ({outbox_failed:.0f} total)")
+    scheduled_due = number("scheduled_job_due_queued")
+    scheduled_due_age = number("scheduled_job_oldest_due_age_seconds")
+    if scheduled_due is not None and scheduled_due > 0 and scheduled_due_age is not None and scheduled_due_age >= 120:
+        warnings.append(
+            f"scheduled-job queue is overdue ({scheduled_due:.0f} due; oldest {scheduled_due_age:.0f}s)"
+        )
+    scheduled_expired = number("scheduled_job_expired_running")
+    if scheduled_expired is not None and scheduled_expired > 0:
+        warnings.append(f"scheduled jobs have expired worker leases ({scheduled_expired:.0f})")
+    scheduled_unknown = number("scheduled_job_delivery_unknown")
+    if scheduled_unknown is not None and scheduled_unknown > 0:
+        warnings.append(
+            f"scheduled message deliveries need operator review ({scheduled_unknown:.0f} outcome unknown)"
+        )
+
     role_expiry_worker = str(snapshot.get("temporary_role_expiry_worker", "unknown"))
     if role_expiry_worker == "stopped":
         warnings.append("temporary-role expiry worker is stopped")
@@ -619,6 +702,13 @@ def health_summary(snapshot: dict[str, int | str]) -> tuple[str, str]:
         f"oldest {snapshot.get('temporary_role_expiry_oldest_age_seconds', 'n/a')}s · "
         f"worker {snapshot.get('temporary_role_expiry_worker', 'n/a')}\n"
         f"Scheduler worker: {scheduler}\n"
+        f"Scheduled jobs: {snapshot.get('scheduled_job_due_queued', 'n/a')} due queued · "
+        f"oldest due {snapshot.get('scheduled_job_oldest_due_age_seconds', 'n/a')}s · "
+        f"{snapshot.get('scheduled_job_pending_approval', 'n/a')} pending approval "
+        f"(oldest {snapshot.get('scheduled_job_pending_approval_oldest_age_seconds', 'n/a')}s) · "
+        f"{snapshot.get('scheduled_job_expired_running', 'n/a')} expired leases · "
+        f"{snapshot.get('scheduled_job_failed', 'n/a')} failed · "
+        f"{snapshot.get('scheduled_job_delivery_unknown', 'n/a')} delivery outcome unknown\n"
         f"Audit notifications: {snapshot.get('audit_queue_pending', 'n/a')} pending/"
         f"{snapshot.get('audit_queue_capacity', 500)} capacity "
         f"({snapshot.get('audit_queue_utilization_percent', 'n/a')}%; "

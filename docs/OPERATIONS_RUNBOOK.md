@@ -50,7 +50,7 @@ The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verifi
 - `DATABASE_URL` — shared PostgreSQL database.
 - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` — OAuth application credentials.
 - `DASHBOARD_OAUTH_REDIRECT_URI` — set to `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback`; register this exact URL in the Discord Developer Portal.
-- `DISCORD_CLIENT_SECRET` — still required on the Calypsa API service before OAuth login can become ready; set it directly in Railway and do not expose it to the frontend.
+- `DISCORD_CLIENT_SECRET` — required on the Calypsa API service before OAuth login can become ready. Prefer a Railway variable reference to the existing Worker secret (`${{Calypsa.DISCORD_CLIENT_SECRET}}`) when both services use the same Discord application; otherwise set the secret in the API service's Railway Variables. Never expose the value to the frontend, chat, logs or source control.
 - `DASHBOARD_SESSION_SECRET` — high-entropy secret of at least 32 characters.
 - `DISCORD_BOT_TOKEN` — private shared-variable reference to the existing bot token, required for member verification during RBAC role assignment.
 - `PORT=8000` — container listener; Railway may provide this automatically.
@@ -989,3 +989,14 @@ The live `/voice-test` completed successfully in a standard Discord voice channe
 - Calypsa disconnected cleanly after playback.
 
 This confirms the deployed worker's Discord voice handshake and outbound Opus playback path, not merely package installation. If a future deploy changes `discord.py`, PyNaCl, davey, FFmpeg, or voice transport code, rerun the loopback test before treating voice as verified. The worker's Railpack FFmpeg installation is configured with `RAILPACK_DEPLOY_APT_PACKAGES` including `ffmpeg`; keep this runtime package on the Calypsa Worker service.
+
+
+## Scheduled-job queue health
+
+The staff health/status summary includes aggregate scheduled-job telemetry across all guilds without returning job payloads or per-guild identifiers:
+
+- Due queued jobs and the age of the oldest overdue job.
+- Pending approvals and their oldest age (informational; approval queues are not automatically treated as failures).
+- Expired running leases, terminal failed jobs, and delivery-unknown message outcomes.
+
+Health degrades when a due queued job has waited at least 120 seconds, when a running lease has expired, or when a Discord message delivery outcome is unknown. Delivery-unknown jobs require operator inspection and explicit resolution; do not retry them automatically because Discord may already have accepted the message. The existing per-guild `schedule health` command, RBAC checks, approval workflow, worker lease semantics, audit events, and bounded 90-day retention remain unchanged.

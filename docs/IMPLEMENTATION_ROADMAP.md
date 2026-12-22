@@ -4282,7 +4282,8 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Document that package availability does not replace Discord voice permissions or network reachability requirements.
 - [x] Deploy the separate Dashboard API using Dockerfile.api, a private Railway endpoint, shared Postgres and bot-token references, and a private session secret; API healthcheck `/health/ready` passes.
 - [x] Deploy the dashboard frontend from /dashboard using its Nginx Dockerfile and private API upstream; expose it at `https://calypsa-dashboard-production.up.railway.app` after API health checks pass.
-- [ ] Finish Discord OAuth by setting `DISCORD_CLIENT_SECRET` on the Calypsa API service and registering `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback` in the Discord Developer Portal; then verify `/health/auth-ready` and the full OAuth login flow.
+- [x] Configure API `DISCORD_CLIENT_SECRET` as a Railway reference to the existing Worker secret (`${{Calypsa.DISCORD_CLIENT_SECRET}}`); the secret value was not read or exposed.
+- [ ] Register `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback` in the Discord Developer Portal, then verify `/health/auth-ready` and complete an end-to-end OAuth login.
 - [x] Compatibility/integration pass: preserve the existing single Discord worker and its pre-deploy migration command; keep dashboard API at one replica while its process-local OAuth limiter is used; do not expose API secrets or the API service publicly; verify frontend same-origin /auth, /api and /health proxying through the successful `/health/ready` check.
 
 
@@ -4292,7 +4293,7 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Add a regression test asserting the entrypoint passes the created application instance, not an unresolved module import string.
 - [x] Require the normal CI suite to validate the runtime image and all supported Python versions before deployment.
 - [x] Compatibility pass: preserve API bind settings, FastAPI lifespan, database/session cleanup lifecycle, OAuth configuration, route behavior, and the existing single worker migration owner.
-- [ ] Redeploy API, verify /health/ready, then redeploy dashboard frontend and verify same-origin API proxying.
+- [x] Redeploy API (`96fd74c5-a36b-413c-976e-268fe7df7771` SUCCESS; `/health/ready` returned 200), then redeploy dashboard frontend (`36e8bc56-6d34-4a9c-a33f-2857f151c38c` SUCCESS); Nginx `/health/ready` returned 200 and the API logs confirmed the same-origin proxy request.
 
 
 ## Discord voice dependency support
@@ -4317,3 +4318,13 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add startup-only dependency/codec diagnostics without exposing secrets.
 - [x] Add administrator-gated prefix and slash `voice-test` commands with RBAC permission, Connect/Speak checks, existing-session protection, generated Opus playback, and guaranteed disconnect cleanup.
 - [x] Run `/voice-test` in a standard Discord voice channel and verify DAVE connection establishment, successful two-second Opus tone playback, and clean disconnect. Live production voice loopback passed on 2026-12-22; end-to-end voice transport and playback are verified.
+
+
+## Phase 15 — Production Readiness (Part 445): Expose global scheduled-job queue health
+
+- [x] Extend the staff health snapshot with aggregate due-queued, pending-approval, expired-running, failed, and delivery-unknown job counts across all guilds.
+- [x] Report the age of the oldest overdue queued job and oldest pending approval without exposing job payloads, guild IDs, or user IDs.
+- [x] Degrade health for overdue queued work (120 seconds), expired worker leases, and delivery-unknown outcomes; keep pending approvals informational.
+- [x] Compatibility pass: preserve the existing per-guild `schedule health` command, dynamic help/usage, RBAC, approval and manual recovery flows, audit events, worker lifecycle/lease behavior, and 90-day bounded retention; no schema, migration, prefix/slash, or permission changes.
+- [x] Update README and Operations Runbook with the global queue-health contract.
+- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
