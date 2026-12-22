@@ -816,3 +816,9 @@ The OAuth callback streams the token and current-user profile responses with a
 64 KiB decompressed-body limit. Strict UTF-8 JSON parsing rejects duplicate
 object members, non-standard numeric constants, invalid Unicode scalar values
 and oversized provider payloads. Failed responses do not create a session.
+
+
+The refresh-token and current-user guild-list endpoints share the OAuth
+callback's 64 KiB bounded JSON reader. Guild-member verification does not need
+a response body and therefore uses status-only streaming, avoiding eager
+buffering of unused Discord response payloads.

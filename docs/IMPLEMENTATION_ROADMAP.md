@@ -3802,4 +3802,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reject non-standard numeric constants, oversized integers/floats and invalid Unicode scalar values.
 - [x] Add regression tests for oversized token/profile responses and duplicate token fields.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1649 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `134e1233-62ff-4ab2-95bb-76d65d2a7986` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 399): Bound all Discord API response handling
+
+- [x] Apply bounded streaming JSON parsing to OAuth refresh-token responses.
+- [x] Apply bounded streaming JSON parsing to current-user guild-list responses.
+- [x] Preserve invalid_grant detection and session revocation behavior for HTTP 400 refresh responses.
+- [x] Use status-only streaming for guild-member verification, which does not consume response bodies.
+- [x] Add regression coverage for oversized refresh and guild-list responses.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

@@ -236,3 +236,11 @@ OAuth token and profile responses are streamed and capped at 64 KiB after
 decompression. The callback rejects malformed UTF-8, duplicate JSON object
 members, non-standard numeric constants, invalid Unicode scalar values and
 oversized responses before persisting a browser session.
+
+
+### Remaining Discord API response handling
+
+OAuth refresh and guild-list responses use the same 64 KiB decompressed JSON
+limit and strict parsing as the initial OAuth callback. Guild-member verification
+reads only status and retry metadata; it closes the stream without buffering an
+unused response body.

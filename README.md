@@ -1147,3 +1147,12 @@ The OAuth callback streams Discord's token and profile responses with a 64 KiB
 decompressed-body ceiling. Both responses must be strict UTF-8 JSON with unique
 object member names, finite standard numbers and valid Unicode scalar values.
 Oversized or ambiguous provider payloads fail closed without creating a session.
+
+
+### Phase 15 — Production readiness (Part 399): bound all Discord API response handling
+
+The 64 KiB streaming JSON boundary now also covers OAuth refresh responses
+and the current-user guild list. Guild-member verification uses status-only
+streaming because it does not need the response body. This prevents large
+provider responses from being eagerly buffered in the remaining dashboard
+Discord API paths.

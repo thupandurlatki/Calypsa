@@ -108,9 +108,12 @@ def _validate_json_unicode_scalars(value: Any) -> None:
 MAX_DISCORD_OAUTH_RESPONSE_BYTES = 64 * 1024
 
 
-async def _read_bounded_discord_json(response: httpx.Response) -> Any:
+async def _read_bounded_discord_json(
+    response: httpx.Response, *, require_success: bool = True,
+) -> Any:
     """Read a small, standards-compliant Discord JSON response with a decompressed size cap."""
-    response.raise_for_status()
+    if require_success:
+        response.raise_for_status()
     body = bytearray()
     async for chunk in response.aiter_bytes():
         if len(body) + len(chunk) > MAX_DISCORD_OAUTH_RESPONSE_BYTES:
@@ -1058,24 +1061,26 @@ def create_app(
             raise HTTPException(status_code=503, detail="Discord member verification is not configured.")
         try:
             async with httpx.AsyncClient(timeout=10, transport=oauth_transport) as client:
-                response = await client.get(
+                async with client.stream(
+                    "GET",
                     f"{app.state.discord_api_base_url}/guilds/{guild_id}/members/{user_id}",
                     headers={"Authorization": f"Bot {bot_token}"},
-                )
+                ) as response:
+                    status_code = response.status_code
+                    retry_after = response.headers.get("Retry-After", "5")
         except httpx.HTTPError:
             log.exception("Discord member verification request failed.")
             raise HTTPException(status_code=503, detail="Discord member verification is temporarily unavailable.") from None
-        if response.status_code == 404:
+        if status_code == 404:
             raise HTTPException(status_code=404, detail="The target user is not a member of this server.")
-        if response.status_code == 429:
-            retry_after = response.headers.get("Retry-After", "5")
+        if status_code == 429:
             raise HTTPException(
                 status_code=503,
                 detail="Discord member verification is rate limited.",
                 headers={"Retry-After": retry_after},
             )
-        if not response.is_success:
-            log.error("Discord member verification returned HTTP %s.", response.status_code)
+        if not 200 <= status_code < 300:
+            log.error("Discord member verification returned HTTP %s.", status_code)
             raise HTTPException(status_code=503, detail="Discord member verification is unavailable.")
 
     async def enforce_dashboard_rate_limit(
@@ -1433,7 +1438,8 @@ def create_app(
         if expiry <= datetime.now(UTC) + timedelta(seconds=60):
             async def refresh_discord_credentials() -> tuple[str, str, int]:
                 async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
-                    refreshed = await client.post(
+                    async with client.stream(
+                        "POST",
                         DISCORD_TOKEN_URL,
                         data={
                             "client_id": client_id,
@@ -1442,16 +1448,20 @@ def create_app(
                             "refresh_token": data.refresh_token,
                         },
                         headers={"Content-Type": "application/x-www-form-urlencoded"},
-                    )
-                    if refreshed.status_code == 400:
-                        try:
-                            error_payload = refreshed.json()
-                        except ValueError:
-                            error_payload = None
-                        if isinstance(error_payload, dict) and error_payload.get("error") == "invalid_grant":
-                            raise DashboardOAuthRefreshInvalid("Discord invalidated the stored refresh token.")
-                    refreshed.raise_for_status()
-                    token_data = refreshed.json()
+                    ) as refreshed:
+                        if refreshed.status_code == 400:
+                            try:
+                                error_payload = await _read_bounded_discord_json(
+                                    refreshed, require_success=False,
+                                )
+                            except ValueError:
+                                error_payload = None
+                            if isinstance(error_payload, dict) and error_payload.get("error") == "invalid_grant":
+                                raise DashboardOAuthRefreshInvalid(
+                                    "Discord invalidated the stored refresh token.",
+                                )
+                            refreshed.raise_for_status()
+                        token_data = await _read_bounded_discord_json(refreshed)
                 if not isinstance(token_data, dict):
                     raise ValueError("Discord returned an invalid refresh response.")
                 new_access = token_data.get("access_token")
@@ -1498,13 +1508,13 @@ def create_app(
 
         try:
             async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
-                response = await client.get(
+                async with client.stream(
+                    "GET",
                     DISCORD_GUILDS_URL,
                     headers={"Authorization": f"Bearer {data.access_token}"},
-                )
-                response.raise_for_status()
-                guild_data = response.json()
-        except httpx.HTTPError:
+                ) as response:
+                    guild_data = await _read_bounded_discord_json(response)
+        except (httpx.HTTPError, ValueError):
             log.exception("Discord dashboard guild lookup failed.")
             raise HTTPException(status_code=502, detail="Discord server list is temporarily unavailable.") from None
         if not isinstance(guild_data, list):

@@ -4737,3 +4737,71 @@ async def test_dashboard_discord_oauth_rejects_unbounded_or_ambiguous_json_respo
     if failure_mode == "oversized_profile":
         expected_paths.append("/api/users/@me")
     assert [request.url.path for request in requests] == expected_paths
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure_mode", ["oversized_refresh", "oversized_guild_list"])
+async def test_dashboard_api_bounds_refresh_and_guild_list_responses(failure_mode):
+    from datetime import UTC, datetime, timedelta
+
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token":
+            if b"grant_type=refresh_token" in request.content:
+                return httpx.Response(
+                    200, content=b'{"access_token":"' + b"a" * (64 * 1024) + b'"}',
+                )
+            return httpx.Response(200, json={
+                "access_token": "initial-access", "refresh_token": "initial-refresh",
+                "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "bounded-user"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(
+                200, content=b'[' + b'{"id":"123","name":"' + b"x" * (64 * 1024) + b'"}]',
+            )
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            from urllib.parse import parse_qs, urlsplit
+            state = parse_qs(urlsplit(login.headers["location"]).query)["state"][0]
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "one-time-code", "state": state},
+                follow_redirects=False,
+            )
+            assert callback.headers["location"] == "/"
+            session_id = client.cookies.get("calypsa_session")
+            assert session_id is not None
+            if failure_mode == "oversized_refresh":
+                store = app.state.dashboard_session_store
+                store.rows[session_id].access_token_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+
+            response = await client.get("/api/v1/guilds")
+            assert response.status_code == 502
+            if failure_mode == "oversized_refresh":
+                assert response.json()["detail"] == "Discord authentication could not be refreshed."
+            else:
+                assert response.json()["detail"] == "Discord server list is temporarily unavailable."
+
+    paths = [request.url.path for request in requests]
+    if failure_mode == "oversized_refresh":
+        assert paths == ["/api/oauth2/token", "/api/users/@me", "/api/oauth2/token"]
+    else:
+        assert paths == ["/api/oauth2/token", "/api/users/@me", "/api/users/@me/guilds"]
