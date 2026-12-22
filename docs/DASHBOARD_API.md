@@ -283,7 +283,7 @@ The bounded Discord response reader validates response `Content-Length` before c
 
 The Discord guild-list boundary accepts a guild ID only when it is a positive ASCII decimal value within signed PostgreSQL BIGINT range. Unicode digit lookalikes, signed forms, zero and out-of-range values are discarded before dashboard authorization or database access.
 
-Discord guild-list `permissions` values must be bounded ASCII decimal strings (up to 20 digits). Negative or signed values, Unicode digits, non-string values and overlong bitfields are rejected rather than converted with Python's permissive integer parser. This prevents malformed negative bitfields from satisfying Manage Server bit checks.
+Discord guild-list permission bitfields are validated as unsigned 64-bit values. Calypsa prefers Discord's `permissions_new` decimal string when present; otherwise it accepts legacy `permissions` as either a non-negative JSON integer or an ASCII decimal string. Booleans, negative integers, signed/Unicode-digit/malformed strings, overlong strings and values above `18446744073709551615` are rejected. Guild owners are accepted independently of permission metadata; non-owners still need the Administrator or Manage Server bit.
 
 The Discord OAuth callback validates the profile user ID against PostgreSQL signed BIGINT bounds before attempting session persistence. IDs must be positive ASCII decimal strings of at most 19 digits; malformed or out-of-range provider identities fail OAuth validation and never create a dashboard session.
 
@@ -304,3 +304,8 @@ OAuth refresh responses must provide `expires_in` as a non-boolean integer from 
 The session store rechecks the absolute session deadline after obtaining the row lock and after the remote Discord refresh completes. This prevents a queued or slow refresh request from persisting rotated credentials or returning a session after its 30-day absolute expiry.
 
 Quarantine release is guarded by the `automod.manage` permission and actor role hierarchy. Guild owners may bypass the actor hierarchy check; other actors must outrank the configured quarantine role. Calypsa must independently outrank that role to remove it from a member.
+
+
+### Discord guild permission serialization compatibility
+
+Discord's current-user guild endpoint can serialize the legacy `permissions` field as either a JSON integer or a decimal string, and may include `permissions_new` as a decimal string. Calypsa prefers `permissions_new` when available and falls back to `permissions`. Both paths are bounded to unsigned 64-bit range and reject booleans, negative values, malformed/non-ASCII strings and overlong values. Guild owners are recognized before permission parsing; all other guilds must still carry Administrator or Manage Server. This behavior is covered by regression tests for integer permissions, `permissions_new`, owner records without a permissions field, booleans, negatives and uint64 overflow.

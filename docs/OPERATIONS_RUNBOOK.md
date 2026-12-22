@@ -878,7 +878,7 @@ For Discord OAuth/API response failures, distinguish malformed `Content-Length` 
 
 If a Discord guild is missing from the dashboard server list, inspect the upstream guild ID format. Calypsa intentionally ignores IDs that are not positive ASCII decimal snowflakes representable by PostgreSQL BIGINT; do not loosen this validation to accept Unicode digits, signs or out-of-range values.
 
-If a Discord guild is unexpectedly omitted from dashboard discovery, verify that its `permissions` field is a decimal string of at most 20 ASCII digits. Calypsa intentionally ignores negative, signed, Unicode-digit, non-string and overlong bitfields; never relax this boundary because a negative bitfield would set every tested permission bit.
+If a Discord guild is unexpectedly omitted from dashboard discovery, inspect the privacy-safe aggregate guild diagnostics in the API logs (`total`, `invalid_permissions`, and `manageable`) before asking the user to repeat OAuth. Discord may serialize legacy `permissions` as either a non-negative JSON integer or an ASCII decimal string, and may supply `permissions_new` as a decimal string; Calypsa prefers `permissions_new` and otherwise parses `permissions`. Owner guilds are accepted independently of permission metadata. Non-owners still require Administrator or Manage Server. Booleans, negative values, malformed/non-ASCII strings, overlong values and values above `18446744073709551615` fail closed. Never weaken these checks.
 
 If OAuth redirects with `auth_error=oauth_failed` immediately after Discord returns a profile, inspect the provider user ID. Calypsa requires a positive ASCII decimal ID representable by PostgreSQL signed BIGINT and rejects invalid identities before attempting to create a session. This is distinct from a database/session-store outage.
 
@@ -1000,3 +1000,8 @@ The staff health/status summary includes aggregate scheduled-job telemetry acros
 - Expired running leases, terminal failed jobs, and delivery-unknown message outcomes.
 
 Health degrades when a due queued job has waited at least 120 seconds, when a running lease has expired, or when a Discord message delivery outcome is unknown. Delivery-unknown jobs require operator inspection and explicit resolution; do not retry them automatically because Discord may already have accepted the message. The existing per-guild `schedule health` command, RBAC checks, approval workflow, worker lease semantics, audit events, and bounded 90-day retention remain unchanged.
+
+
+### Dashboard guild discovery — current permission format
+
+For a missing server, first check the API's aggregate `Discord dashboard guild list processed` diagnostic. A positive `total` with `invalid_permissions` equal to `total` points to an upstream permission-format mismatch; `manageable` reports how many guilds passed the permission filter. The log intentionally excludes guild names, guild IDs, user IDs and tokens. Current code accepts integer or string legacy `permissions`, prefers string `permissions_new`, and recognizes owners before permission parsing. Only non-owners with Administrator or Manage Server are listed. Do not ask the user to reauthorize repeatedly unless diagnostics indicate a scope/session problem.
