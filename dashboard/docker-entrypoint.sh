@@ -23,5 +23,11 @@ if [ ! -r "$template" ]; then
     exit 1
 fi
 
-envsubst '${CALYPSA_API_UPSTREAM}' < "$template" > "$output"
+dns_resolver="$(awk '/^nameserver[[:space:]]+/ { print $2; exit }' /etc/resolv.conf)"
+if [ -z "$dns_resolver" ]; then
+    echo "No DNS resolver found in /etc/resolv.conf." >&2
+    exit 1
+fi
+export NGINX_DNS_RESOLVER="$dns_resolver"
+envsubst '${CALYPSA_API_UPSTREAM} ${NGINX_DNS_RESOLVER}' < "$template" > "$output"
 exec "$@"
