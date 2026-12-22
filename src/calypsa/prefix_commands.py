@@ -1375,9 +1375,9 @@ class PrefixCommands(commands.Cog):
         auth = await self._security_permission(ctx)
         if auth is None:
             return
-        database, guild, _ = auth
+        database, guild, actor = auth
         async with database.session() as session:
-            removed = await SecurityService(session).remove_allowlist(guild.id, target.id)
+            removed = await SecurityService(session).remove_allowlist(guild.id, target.id, actor.id)
         await ctx.reply(
             f"Removed {target.mention} from the security allowlist." if removed
             else "That member was not on the security allowlist.",

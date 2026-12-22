@@ -1251,3 +1251,6 @@ AutoMod configuration changes are written to the guild audit history in the same
 AutoMod service mutations reject invalid boolean states, empty settings updates and non-integer/out-of-range timeout durations before database access, keeping prefix, slash and internal callers under the same validation contract.
 
 The anti-raid/anti-nuke tracker now caps both active event-window keys and alert-cooldown keys, using bounded least-recently-used eviction and clearing an evicted key's paired cooldown state to protect long-running processes from high-cardinality event floods.
+
+
+Security configuration changes are recorded as actor-attributed audit events in the same database transaction as anti-raid, anti-nuke, alert-channel, honeypot and allowlist mutations. Allowlist removal is audited only when a matching entry was actually removed.

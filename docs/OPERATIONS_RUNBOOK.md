@@ -913,3 +913,8 @@ AutoMod's service boundary also rejects non-boolean enable/disable values, empty
 The process-local security tracker bounds active event keys and alert cooldown keys (default 50,000 each). When capacity is reached, the least-recently-used event key is evicted and its paired cooldown is removed; the tracker continues monitoring new actors without unbounded key growth. Capacity must be a positive integer.
 
 When an expired alert cooldown is re-armed, its key is moved to the newest position in the bounded LRU cache so active/recently refreshed cooldown state is not evicted ahead of older untouched entries.
+
+
+### Security configuration audit trail
+
+Changes made through the shared security service (anti-raid and anti-nuke settings, alert and honeypot channels, and security allowlist additions/removals) create actor-attributed `audit_log_entries` rows atomically with the configuration change. A failed configuration transaction therefore cannot leave an orphaned audit event. Removing a member who is not allowlisted does not create a removal event. Prefix security commands retain the shared `security.manage` RBAC guard; runtime incident events remain in the separate security incident history.

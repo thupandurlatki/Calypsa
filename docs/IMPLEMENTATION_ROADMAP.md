@@ -4091,3 +4091,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: alert cooldown duration and threshold behavior unchanged; event-window LRU, alert delivery, incident persistence, RBAC and bot lifecycle unchanged.
 - [x] Update Operations Runbook.
 - [x] Final verification: GitHub Actions run #1765 passed all 7 jobs; Railway deployment `5286d9bc-8576-411d-8adb-47a7922ce560` reached `SUCCESS`; production health reports 2 services, 0 issues, 0 failures and no pending work.
+
+
+## Phase 15 — Production Readiness (Part 429): Audit security configuration mutations
+
+- [x] Record actor-attributed audit events for anti-raid, anti-nuke, alert-channel, honeypot and security allowlist changes.
+- [x] Write audit rows in the same transaction as each security configuration mutation; audit actual allowlist removals only.
+- [x] Pass the authenticated actor ID through the prefix allowlist-removal path.
+- [x] Add regression coverage for actor attribution, event details and removal no-op behavior.
+- [x] Compatibility pass: prefix security commands retain shared `security.manage` RBAC and usage; no slash security command surface exists to drift; incident history and alert delivery remain separate; model schema and lifecycle hooks are unchanged.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

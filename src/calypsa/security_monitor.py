@@ -9,7 +9,7 @@ import discord
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import GuildSecuritySettings, SecurityAllowlist, SecurityIncident
+from calypsa.models import AuditLogEntry, GuildSecuritySettings, SecurityAllowlist, SecurityIncident
 
 
 class SecurityError(Exception):
@@ -102,6 +102,19 @@ class SecurityService:
         settings.updated_by = actor_id
         return settings
 
+    def _record_configuration_audit(
+        self, guild_id: int, actor_id: int, event_type: str,
+        *, target_id: int | None = None, channel_id: int | None = None,
+        details: dict[str, object] | None = None,
+    ) -> None:
+        """Add an actor-attributed audit row to the current mutation transaction."""
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type=event_type, actor_id=actor_id,
+            target_id=target_id, channel_id=channel_id,
+            resource_type="security_configuration", resource_id=guild_id,
+            details=details or {},
+        ))
+
     async def configure_raid(
         self, guild_id: int, actor_id: int, *, enabled: bool | None = None,
         threshold: int | None = None, window: int | None = None,
@@ -117,6 +130,12 @@ class SecurityService:
             settings.raid_join_threshold = threshold
         if window is not None:
             settings.raid_window_seconds = window
+        self._record_configuration_audit(
+            guild_id, actor_id, "security_raid_config_updated",
+            details={"enabled": settings.raid_enabled,
+                     "threshold": settings.raid_join_threshold,
+                     "window_seconds": settings.raid_window_seconds},
+        )
         await self.session.commit()
         return settings
 
@@ -135,6 +154,12 @@ class SecurityService:
             settings.nuke_action_threshold = threshold
         if window is not None:
             settings.nuke_window_seconds = window
+        self._record_configuration_audit(
+            guild_id, actor_id, "security_anti_nuke_config_updated",
+            details={"enabled": settings.anti_nuke_enabled,
+                     "threshold": settings.nuke_action_threshold,
+                     "window_seconds": settings.nuke_window_seconds},
+        )
         await self.session.commit()
         return settings
 
@@ -143,6 +168,10 @@ class SecurityService:
     ) -> GuildSecuritySettings:
         settings = await self._settings(guild_id, actor_id)
         settings.alert_channel_id = channel_id
+        self._record_configuration_audit(
+            guild_id, actor_id, "security_alert_channel_updated",
+            channel_id=channel_id, details={"enabled": channel_id is not None},
+        )
         await self.session.commit()
         return settings
 
@@ -151,6 +180,10 @@ class SecurityService:
     ) -> GuildSecuritySettings:
         settings = await self._settings(guild_id, actor_id)
         settings.honeypot_channel_id = channel_id
+        self._record_configuration_audit(
+            guild_id, actor_id, "security_honeypot_channel_updated",
+            channel_id=channel_id, details={"enabled": channel_id is not None},
+        )
         await self.session.commit()
         return settings
 
@@ -176,16 +209,28 @@ class SecurityService:
             guild_id=guild_id, user_id=user_id, created_by=actor_id, reason=reason,
         )
         self.session.add(item)
+        self._record_configuration_audit(
+            guild_id, actor_id, "security_allowlist_member_added",
+            target_id=user_id, details={"reason_provided": reason is not None},
+        )
         await self.session.commit()
         return item
 
-    async def remove_allowlist(self, guild_id: int, user_id: int) -> bool:
+    async def remove_allowlist(
+        self, guild_id: int, user_id: int, actor_id: int,
+    ) -> bool:
         result = await self.session.execute(delete(SecurityAllowlist).where(
             SecurityAllowlist.guild_id == guild_id,
             SecurityAllowlist.user_id == user_id,
         ))
+        removed = bool(result.rowcount)
+        if removed:
+            self._record_configuration_audit(
+                guild_id, actor_id, "security_allowlist_member_removed",
+                target_id=user_id,
+            )
         await self.session.commit()
-        return bool(result.rowcount)
+        return removed
 
     async def record_incident(
         self, guild_id: int, event_type: str, *, actor_id: int | None = None,

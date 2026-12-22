@@ -328,3 +328,64 @@ def test_security_alert_cooldown_refresh_updates_lru_recency() -> None:
     assert older not in tracker._alert_expiry
     assert refreshed in tracker._alert_expiry
     assert newcomer in tracker._alert_expiry
+
+
+@pytest.mark.asyncio
+async def test_security_configuration_mutations_record_actor_audit_atomically():
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.models import AuditLogEntry
+    from calypsa.security_monitor import SecurityService
+
+    session = Mock()
+    session.get = AsyncMock(return_value=None)
+    session.scalar = AsyncMock(return_value=None)
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    service = SecurityService(session)
+    await service.configure_raid(10, 20, enabled=True, threshold=8, window=15)
+    await service.configure_anti_nuke(10, 21, enabled=True, threshold=4, window=20)
+    await service.set_alert_channel(10, 22, 30)
+    await service.set_honeypot_channel(10, 23, 31)
+    await service.add_allowlist(10, 40, 24, "trusted")
+
+    events = [call.args[0] for call in session.add.call_args_list
+              if isinstance(call.args[0], AuditLogEntry)]
+    assert [item.event_type for item in events] == [
+        "security_raid_config_updated", "security_anti_nuke_config_updated",
+        "security_alert_channel_updated", "security_honeypot_channel_updated",
+        "security_allowlist_member_added",
+    ]
+    assert [item.actor_id for item in events] == [20, 21, 22, 23, 24]
+    assert events[0].details == {"enabled": True, "threshold": 8, "window_seconds": 15}
+    assert events[-1].target_id == 40
+    assert session.commit.await_count == 5
+
+
+@pytest.mark.asyncio
+async def test_security_allowlist_removal_audits_only_actual_removals():
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.models import AuditLogEntry
+    from calypsa.security_monitor import SecurityService
+
+    session = Mock()
+    session.execute = AsyncMock(return_value=SimpleNamespace(rowcount=1))
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    assert await SecurityService(session).remove_allowlist(10, 40, 25) is True
+    event = next(call.args[0] for call in session.add.call_args_list
+                 if isinstance(call.args[0], AuditLogEntry))
+    assert event.event_type == "security_allowlist_member_removed"
+    assert event.actor_id == 25
+    assert event.target_id == 40
+
+    session.reset_mock()
+    session.execute = AsyncMock(return_value=SimpleNamespace(rowcount=0))
+    session.commit = AsyncMock()
+    assert await SecurityService(session).remove_allowlist(10, 40, 25) is False
+    assert not any(isinstance(call.args[0], AuditLogEntry)
+                   for call in session.add.call_args_list)
+    session.commit.assert_awaited_once()
