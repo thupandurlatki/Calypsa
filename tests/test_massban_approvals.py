@@ -35,6 +35,8 @@ async def test_massban_request_is_durable_guild_scoped_and_audited(sessions):
         pending = await service.list_pending(guild_id=100)
         assert [item.id for item in pending] == [request.id]
         assert await service.list_pending(guild_id=200) == []
+        assert (await service.get_request(guild_id=100, request_id=request.id)).id == request.id
+        assert await service.get_request(guild_id=200, request_id=request.id) is None
         event = await session.scalar(select(AuditLogEntry).where(
             AuditLogEntry.guild_id == 100,
             AuditLogEntry.event_type == "massban_approval_requested",
