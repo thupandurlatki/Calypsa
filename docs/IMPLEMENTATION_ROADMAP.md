@@ -3738,4 +3738,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve unknown fallback for malformed or non-global peer identity strings.
 - [x] Add regression coverage with explicit ASGI peer addresses for IPv4, mapped IPv6 and scoped IPv6.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [x] Final verification: GitHub Actions run #1632 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway production deployment verification is pending for the latest documentation commit; the code commit was included in the same branch push and CI passed.
+- [x] Final verification: GitHub Actions run #1632 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `cfb7a879-b8ee-4173-bb45-b8a6156840c3` reached `SUCCESS`; production Postgres remains `SUCCESS`. The worker's Railway trust flag remains disabled; no public domain or staged changes are configured.
