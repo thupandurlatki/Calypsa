@@ -148,8 +148,8 @@ class MassbanApprovalService:
         self, *, guild_id: int, request_id: int, reviewer_id: int,
         results: list[dict[str, object]], now: datetime | None = None,
     ) -> bool:
-        if not isinstance(results, list) or len(results) != MAX_MASSBAN_TARGETS:
-            raise MassbanApprovalError("Execution results must contain one entry per requested target slot.")
+        if not isinstance(results, list) or not 1 <= len(results) <= MAX_MASSBAN_TARGETS:
+            raise MassbanApprovalError("Execution results must contain 1–5 entries.")
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.id == request_id,
@@ -164,6 +164,10 @@ class MassbanApprovalService:
         for item in results:
             if not isinstance(item, dict) or set(item) - {"target_id", "status", "case_number", "message"}:
                 raise MassbanApprovalError("Execution result contains unsupported fields.")
+            if type(item.get("target_id")) is not int or item["target_id"] not in request.target_user_ids:
+                raise MassbanApprovalError("Execution result target does not match the approved request.")
+            if item.get("status") not in {"completed", "failed", "skipped", "unknown"}:
+                raise MassbanApprovalError("Execution result status is invalid.")
             safe_results.append(item)
         succeeded = sum(1 for item in safe_results if item.get("status") == "completed")
         request.results = safe_results
