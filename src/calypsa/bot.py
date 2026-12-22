@@ -31,6 +31,7 @@ from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
 from calypsa.scheduled_worker import ScheduledJobWorker
 from calypsa.health import HealthAlertTracker, collect_health_snapshot, health_summary, monitor_event_loop_lag, record_command_latency, record_command_outcome
+from calypsa.voice_support import run_voice_loopback_test, voice_runtime_report
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +87,14 @@ class CalypsaBot(commands.Bot):
 
     async def setup_hook(self) -> None:
         """Initialize infrastructure before synchronizing application commands."""
+        voice = voice_runtime_report()
+        log.info(
+            "Discord voice runtime preflight: discord.py=%s PyNaCl=%s davey=%s "
+            "PyNaCl-ready=%s DAVE-ready=%s Opus-library-loaded=%s FFmpeg=%s",
+            voice["discord.py"], voice["PyNaCl"], voice["davey"],
+            voice["pynacl_ready"], voice["davey_ready"], voice["opus_loaded"],
+            bool(voice["ffmpeg"]),
+        )
         if self.settings.database_url:
             self.database = Database(
                 self.settings.database_url,
@@ -2002,6 +2011,49 @@ async def ping(interaction: discord.Interaction) -> None:
     await interaction.response.send_message(f"Pong! Gateway latency: **{latency_ms} ms**", ephemeral=True)
 
 
+
+@app_commands.command(
+    name="voice-test",
+    description="Join your current voice channel, play a short test tone, and disconnect.",
+)
+@app_commands.guild_only()
+async def voice_test_command(interaction: discord.Interaction) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    state = interaction.user.voice
+    if state is None or not isinstance(state.channel, discord.VoiceChannel):
+        await interaction.response.send_message(
+            "Join a standard voice channel first, then run this command again.", ephemeral=True
+        )
+        return
+    subject = Subject(
+        guild_id=interaction.guild.id,
+        user_id=interaction.user.id,
+        is_guild_owner=interaction.user.id == interaction.guild.owner_id,
+    )
+    async with client.database.session() as session:
+        allowed = (await RBACService(session).check(subject, "voice.test")).allowed
+    if not allowed:
+        await interaction.response.send_message("Missing Calypsa permission: voice.test.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        result = await run_voice_loopback_test(state.channel)
+    except (RuntimeError, discord.Forbidden, discord.HTTPException, asyncio.TimeoutError) as exc:
+        await interaction.followup.send(f"Voice test failed: {str(exc)[:700]}", ephemeral=True)
+        return
+    except Exception:
+        log.exception("Unexpected voice test failure in guild %s.", interaction.guild.id)
+        await interaction.followup.send("Voice test failed unexpectedly; inspect the worker logs.", ephemeral=True)
+        return
+    await interaction.followup.send(result, ephemeral=True)
+
+
 @app_commands.command(name="status", description="Show Calypsa runtime and service health.")
 @app_commands.guild_only()
 async def status_command(interaction: discord.Interaction) -> None:
@@ -2817,7 +2869,7 @@ async def automod_incidents_command(
 
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, status_command, help_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
+    for command in (ping, status_command, help_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)

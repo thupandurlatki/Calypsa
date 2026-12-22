@@ -29,6 +29,7 @@ from calypsa.models import CommunityTicket
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 from calypsa.help_ui import HelpPaginator, prefix_help_pages
 from calypsa.health import collect_health_snapshot, health_summary
+from calypsa.voice_support import run_voice_loopback_test
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +54,30 @@ class PrefixCommands(commands.Cog):
             is_guild_owner=(actor.id == guild.owner_id),
         )
         return (await RBACService(session).check(subject, permission)).allowed
+
+
+    @commands.command(name="voice-test")
+    async def voice_test_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        state = actor.voice
+        if state is None or not isinstance(state.channel, discord.VoiceChannel):
+            await ctx.reply("Join a standard voice channel first, then run this command again.", mention_author=False)
+            return
+        async with database.session() as session:
+            allowed = await self._allowed(session, guild, actor, "voice.test")
+        if not allowed:
+            await ctx.reply("Missing Calypsa permission: voice.test.", mention_author=False)
+            return
+        try:
+            result = await run_voice_loopback_test(state.channel)
+        except (RuntimeError, discord.Forbidden, discord.HTTPException, asyncio.TimeoutError) as exc:
+            await ctx.reply(f"Voice test failed: {str(exc)[:700]}", mention_author=False)
+            return
+        except Exception:
+            log.exception("Unexpected prefix voice test failure in guild %s.", guild.id)
+            await ctx.reply("Voice test failed unexpectedly; inspect the worker logs.", mention_author=False)
+            return
+        await ctx.reply(result, mention_author=False)
 
     @commands.command(name="ping")
     async def ping_prefix(self, ctx: commands.Context) -> None:
