@@ -4018,3 +4018,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: prefix/slash command authorization remains aligned through the shared service guard; command names/help/usage and bot lifecycle are unchanged; audit logging and database schemas require no migration.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
+
+## Phase 15 — Production Readiness (Part 421): Bound security alert embeds
+
+- [x] Bound security alert metadata by Discord's 25-field and 6,000-character embed limits.
+- [x] Preserve core actor/target/channel fields, truncate metadata safely, and retain mention suppression.
+- [x] Add regression coverage with oversized keys, values and more than 25 metadata entries.
+- [x] Compatibility pass: incident persistence/history schema unchanged; alert worker and bot lifecycle interfaces unchanged; prefix/slash security command behavior and RBAC unchanged; audit/incident records remain complete in storage.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

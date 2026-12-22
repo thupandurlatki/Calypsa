@@ -885,3 +885,7 @@ If a dashboard API request returns `Discord authentication could not be refreshe
 If a dashboard session refresh is delayed near the 30-day absolute session deadline, Calypsa rechecks expiry after the database row lock and after the provider request. A request that crosses the deadline is rejected; it must not revive the session or persist the rotated credentials. Users must authenticate again after absolute expiry.
 
 If a quarantine release is denied with a role-hierarchy message, verify that the acting moderator outranks the configured quarantine role and that Calypsa also outranks it. Guild owners are exempt from the actor-side hierarchy check; the bot-side hierarchy requirement always applies when the role is assigned to the target.
+
+### Oversized security incident alerts
+
+Security alert delivery limits untrusted incident metadata to Discord's embed limits (25 fields and 6,000 aggregate characters). If an incident contains more metadata than can fit, the alert includes the core identity fields and the earliest metadata fields that fit; the complete incident remains available in the database-backed incident history. Mention parsing remains disabled for alert delivery.

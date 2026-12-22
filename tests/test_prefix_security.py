@@ -219,3 +219,39 @@ async def test_quarantine_release_rejects_actor_below_quarantine_role(monkeypatc
     assert record.status == "active"
     assert record.released_by is None
 
+
+@pytest.mark.asyncio
+async def test_security_alert_bounds_untrusted_details_to_discord_embed_limits(monkeypatch):
+    import discord
+    import calypsa.security_monitor as security_module
+
+    class FakeTextChannel:
+        def __init__(self):
+            self.kwargs = None
+
+        async def send(self, **kwargs):
+            self.kwargs = kwargs
+
+    channel = FakeTextChannel()
+    monkeypatch.setattr(security_module.discord, "TextChannel", FakeTextChannel)
+    guild = SimpleNamespace(get_channel=lambda _channel_id: channel)
+    incident = SimpleNamespace(
+        event_type="anti_nuke_threshold",
+        created_at=None,
+        actor_id=1,
+        target_id=2,
+        channel_id=3,
+        details={
+            ("detail_" + str(index)) * 30: ("x" * 2000)
+            for index in range(40)
+        },
+    )
+
+    await security_module.send_security_alert(guild, 99, incident)
+
+    assert channel.kwargs is not None
+    embed = channel.kwargs["embed"]
+    assert len(embed.fields) <= 25
+    assert len(embed) <= 6000
+    assert channel.kwargs["allowed_mentions"] == discord.AllowedMentions.none()
+

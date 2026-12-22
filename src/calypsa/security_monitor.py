@@ -209,8 +209,24 @@ async def send_security_alert(
         embed.add_field(name="Target", value=f"<@{incident.target_id}> ({incident.target_id})", inline=False)
     if incident.channel_id is not None:
         embed.add_field(name="Channel", value=f"<#{incident.channel_id}>", inline=False)
+    # Discord embeds allow at most 25 fields and 6,000 aggregate characters.
+    # Keep the core incident identity fields and fit untrusted metadata into the
+    # remaining field/character budget instead of silently losing the whole alert.
+    remaining_fields = 25 - len(embed.fields)
+    remaining_chars = 5900 - len(embed)
     for key, value in incident.details.items():
-        embed.add_field(name=key.replace("_", " ").title(), value=str(value)[:1024], inline=True)
+        if remaining_fields <= 0 or remaining_chars <= 1:
+            break
+        name = str(key).replace("_", " ").title()[:256] or "Detail"
+        name_budget = min(len(name), max(1, remaining_chars - 1))
+        name = name[:name_budget]
+        value_budget = min(1024, remaining_chars - len(name))
+        if value_budget < 1:
+            break
+        rendered_value = str(value)[:value_budget] or "—"
+        embed.add_field(name=name, value=rendered_value, inline=True)
+        remaining_chars -= len(name) + len(rendered_value)
+        remaining_fields -= 1
     try:
         await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
     except (discord.Forbidden, discord.NotFound, discord.HTTPException):

@@ -1237,3 +1237,5 @@ OAuth refresh responses are validated before session persistence: `expires_in` m
 Dashboard OAuth refresh now revalidates the absolute 30-day session deadline after acquiring the session-row lock and again after the Discord refresh request. A request delayed across expiry cannot refresh or revive an expired session.
 
 Quarantine release operations enforce both Calypsa's `automod.manage` permission and Discord role hierarchy: a non-owner cannot release a member when the configured quarantine role is at or above the actor's highest role. The bot's own role hierarchy is checked independently before removing the role.
+
+Security incident alerts bound metadata to Discord's embed field and aggregate-character limits, preserving the core incident details and preventing oversized metadata from causing the entire alert delivery to be rejected.
