@@ -38,6 +38,7 @@ RBAC_PERMISSION_CATALOG: tuple[str, ...] = (
     "moderation.kick",
     "moderation.massban",
     "moderation.massban.approve",
+    "moderation.massban.bypass_approval",
     "moderation.mute_role.manage",
     "moderation.softban",
     "moderation.timeout",
