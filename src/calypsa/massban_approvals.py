@@ -327,44 +327,41 @@ async def execute_approved_massban(
             if target is None:
                 target = await guild.fetch_member(target_id)
         except discord.NotFound:
-            result = {"target_id": target_id, "status": "skipped", "message": "Member is no longer in this server."}
-            async with database.session() as session:
-                await MassbanApprovalService(session).record_target_result(
-                    guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
-                    target_id=target_id, status="skipped", message=result["message"],
-                )
-                await session.commit()
-            results.append(result)
-            continue
+            result_status = "skipped"
+            result_message = "Member is no longer in this server."
+            result_case_number = None
         except Exception:
-            result = {"target_id": target_id, "status": "unknown", "message": "Member lookup failed; inspect before retrying."}
-            async with database.session() as session:
-                await MassbanApprovalService(session).record_target_result(
-                    guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
-                    target_id=target_id, status="unknown", message=result["message"],
-                )
-                await session.commit()
-            results.append(result)
-            continue
+            result_status = "unknown"
+            result_message = "Member lookup failed; inspect before retrying."
+            result_case_number = None
+        else:
+            try:
+                async with database.session() as session:
+                    case = await ModerationService(session).execute(
+                        guild, reviewer, target, "ban", reason,
+                    )
+                result_status = "completed"
+                result_message = None
+                result_case_number = case.case_number
+            except ModerationError as exc:
+                result_status = "failed"
+                result_message = str(exc)[:300]
+                result_case_number = None
+            except Exception:
+                result_status = "unknown"
+                result_message = "Moderation outcome may be ambiguous; inspect Discord and case history."
+                result_case_number = None
 
-        try:
-            async with database.session() as session:
-                case = await ModerationService(session).execute(
-                    guild, reviewer, target, "ban", reason,
-                )
-            result = {"target_id": target_id, "status": "completed", "case_number": case.case_number}
-        except ModerationError as exc:
-            result = {"target_id": target_id, "status": "failed", "message": str(exc)[:300]}
-        except Exception:
-            result = {
-                "target_id": target_id, "status": "unknown",
-                "message": "Moderation outcome may be ambiguous; inspect Discord and case history.",
-            }
+        result: dict[str, object] = {"target_id": target_id, "status": result_status}
+        if result_case_number is not None:
+            result["case_number"] = result_case_number
+        if result_message:
+            result["message"] = result_message
         async with database.session() as session:
             saved = await MassbanApprovalService(session).record_target_result(
                 guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
-                target_id=target_id, status=result["status"],
-                case_number=result.get("case_number"), message=result.get("message"),
+                target_id=target_id, status=result_status,
+                case_number=result_case_number, message=result_message,
             )
             if not saved:
                 await session.rollback()
