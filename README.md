@@ -44,6 +44,10 @@ The prefix interface mirrors the slash-command feature groups:
 
 Use `!help <command>` for syntax. AutoMod punishment actions remain delete-only unless explicitly configured. Use `!automod actions` to inspect policies and `!automod action-set <rule_type> delete` or `!automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `!warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `!case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `!case-notes` (sent by DM). Prefix massban and lockdown require the explicit
 `CONFIRM` argument and retain the same permission and target/channel safety checks.
+Massban accepts only 1–5 unique positive ASCII decimal Discord snowflake IDs
+within PostgreSQL BIGINT range; Unicode digit lookalikes, signs, zero, duplicates,
+empty list entries and out-of-range values are rejected identically by prefix
+and slash commands.
 When AutoMod is disabled, its per-guild state is briefly cached to avoid opening a
 PostgreSQL session for every ordinary message; changes made through bot commands
 invalidate that cache immediately.
