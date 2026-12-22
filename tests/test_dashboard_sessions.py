@@ -7,7 +7,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
-import calypsa.dashboard_sessions as dashboard_sessions_module
 from calypsa.models import Base, DashboardSession
 
 
@@ -220,13 +219,8 @@ async def test_dashboard_session_refresh_rechecks_expiry_after_waiting_for_row_l
         )
         calls = 0
 
-        class Clock:
-            @staticmethod
-            def now(_tz):
-                return next(clock_values)
-
         clock_values = iter((expires_at - timedelta(seconds=1), expires_at + timedelta(seconds=1)))
-        monkeypatch.setattr(dashboard_sessions_module, "datetime", Clock)
+        monkeypatch.setattr(store, "_current_time", lambda _now=None: next(clock_values))
 
         async def should_not_refresh():
             nonlocal calls
@@ -259,17 +253,12 @@ async def test_dashboard_session_refresh_does_not_persist_tokens_after_absolute_
             expires_in=1, now=created_at,
         )
 
-        class Clock:
-            @staticmethod
-            def now(_tz):
-                return next(clock_values)
-
         clock_values = iter((
             expires_at - timedelta(seconds=2),
             expires_at - timedelta(seconds=1),
             expires_at + timedelta(seconds=1),
         ))
-        monkeypatch.setattr(dashboard_sessions_module, "datetime", Clock)
+        monkeypatch.setattr(store, "_current_time", lambda _now=None: next(clock_values))
 
         async def slow_refresh():
             return "rotated-access", "rotated-refresh", 3600
@@ -278,6 +267,7 @@ async def test_dashboard_session_refresh_does_not_persist_tokens_after_absolute_
             session_id, expected_refresh_token="old-refresh", refresh=slow_refresh,
         )
         assert result is None
+        monkeypatch.undo()
         stored = await store.get(session_id, now=expires_at - timedelta(seconds=1))
         assert stored is not None
         assert stored.access_token == "old-access"
