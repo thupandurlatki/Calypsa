@@ -3934,3 +3934,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Share the BIGINT bound with dashboard guild-list validation; preserve valid user/session and guild authorization behavior.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1683 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `6ec62ad9-05ee-470e-a3ea-8186daed4918` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 412): Enforce unsigned 64-bit permission bounds
+
+- [x] Reject Discord permission bitfields above `2^64 - 1`, even when their low bits include Manage Server.
+- [x] Preserve valid zero and in-range decimal permission values.
+- [x] Add regression coverage for an over-range value whose low bits would otherwise grant Manage Server.
+- [x] Preserve strict ASCII decimal validation and the existing guild ownership/RBAC checks.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
