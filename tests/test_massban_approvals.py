@@ -174,24 +174,15 @@ async def test_massban_requester_can_cancel_only_own_pending_request(sessions):
         assert (await session.get(MassbanApprovalRequest, other.id)).status == "pending_approval"
 
 
-@pytest.mark.parametrize("ids", [[0], [-1], [True], [1, 1], [], [1, 2, 3, 4, 5, 6]])
-def test_massban_request_rejects_invalid_target_sets(ids):
-    import asyncio
-
-    async def run():
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        async with engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
-        factory = async_sessionmaker(engine, expire_on_commit=False)
-        async with factory() as session:
-            with pytest.raises(MassbanApprovalError):
-                await MassbanApprovalService(session).create_request(
-                    guild_id=100, requester_id=42, target_user_ids=ids,
-                    reason="Invalid",
-                )
-        await engine.dispose()
-
-    asyncio.run(run())
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ids", [[0], [-1], [True], [1, 1], [], [1, 2, 3, 4, 5, 6], [2**63]])
+async def test_massban_request_rejects_invalid_target_sets(ids, sessions):
+    async with sessions() as session:
+        with pytest.raises(MassbanApprovalError):
+            await MassbanApprovalService(session).create_request(
+                guild_id=100, requester_id=42, target_user_ids=ids,
+                reason="Invalid",
+            )
 
 
 @pytest.mark.asyncio
