@@ -1274,6 +1274,32 @@ async def massban_command(
     )
 
 
+@app_commands.command(name="massban-cancel", description="Cancel your own pending massban request.")
+@app_commands.guild_only()
+@app_commands.describe(request_id="Your pending massban request number")
+async def massban_cancel_command(interaction: discord.Interaction, request_id: int) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        cancelled = await MassbanApprovalService(session).cancel_request(
+            guild_id=interaction.guild.id, request_id=request_id,
+            requester_id=interaction.user.id,
+        )
+        if cancelled:
+            await session.commit()
+    await interaction.followup.send(
+        f"Massban request **#{request_id}** cancelled." if cancelled
+        else "Request not found, no longer pending, or it belongs to another requester.",
+        ephemeral=True,
+    )
+
+
 @app_commands.command(name="massban-requests", description="List massban requests awaiting independent staff review.")
 @app_commands.guild_only()
 async def massban_requests_command(interaction: discord.Interaction) -> None:
@@ -2979,7 +3005,7 @@ async def automod_incidents_command(
 
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, status_command, help_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_requests_command, massban_review_command):
+    for command in (ping, status_command, help_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_cancel_command, massban_requests_command, massban_review_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
