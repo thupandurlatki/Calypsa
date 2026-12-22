@@ -1321,7 +1321,7 @@ async def massban_requests_command(interaction: discord.Interaction) -> None:
                 "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
             )
             return
-        requests = await MassbanApprovalService(session).list_pending(guild_id=interaction.guild.id, limit=10)
+        requests = await MassbanApprovalService(session).list_pending(guild_id=interaction.guild.id, limit=5)
     if not requests:
         await interaction.followup.send("There are no massban requests awaiting approval.", ephemeral=True)
         return
