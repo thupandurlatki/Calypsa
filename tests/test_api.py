@@ -2086,7 +2086,7 @@ async def test_dashboard_private_query_parameter_names_reject_whitespace_but_val
         "role%20=admin",
         "user+name=admin",
         "role%09=admin",
-        "role=%C2%A0name",
+        "role%C2%A0name=admin",
     ]
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
