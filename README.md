@@ -31,10 +31,10 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
-- General: `help`, `ping`, `status`
+- General: `help`, `ping`, `status`, `permissions [@member]`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `massban-cancel`, `massban-requests`, `massban-inspect`, `massban-review`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
 - Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown slow [seconds]`, `lockdown disable`, `panic`
-- RBAC: `role list/create/delete/assign/revoke/permission`
+- RBAC: `permissions [@member]` (effective permission inspection), `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
 - Quarantine: `quarantine setup/release/disable`
@@ -71,7 +71,7 @@ honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`,
-and `/automod` subcommands.
+`/permissions [member]`, and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
 moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Live Discord guild/channel integration testing remains a planned follow-up.
