@@ -67,6 +67,7 @@ class SecurityEventTracker:
         if key not in self._alert_expiry and len(self._alert_expiry) >= self._max_keys:
             self._alert_expiry.popitem(last=False)
         self._alert_expiry[key] = current + cooldown
+        self._alert_expiry.move_to_end(key)
         self._checks += 1
         if self._checks % 256 == 0:
             stale = [

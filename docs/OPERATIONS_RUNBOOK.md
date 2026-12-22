@@ -911,3 +911,5 @@ AutoMod's service boundary also rejects non-boolean enable/disable values, empty
 ### Security tracker capacity
 
 The process-local security tracker bounds active event keys and alert cooldown keys (default 50,000 each). When capacity is reached, the least-recently-used event key is evicted and its paired cooldown is removed; the tracker continues monitoring new actors without unbounded key growth. Capacity must be a positive integer.
+
+When an expired alert cooldown is re-armed, its key is moved to the newest position in the bounded LRU cache so active/recently refreshed cooldown state is not evicted ahead of older untouched entries.

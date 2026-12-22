@@ -311,3 +311,20 @@ def test_security_event_tracker_bounds_keys_and_clears_evicted_cooldowns() -> No
 def test_security_event_tracker_rejects_invalid_capacity(capacity: object) -> None:
     with pytest.raises(ValueError, match="capacity must be a positive integer"):
         SecurityEventTracker(max_keys=capacity)  # type: ignore[arg-type]
+
+
+def test_security_alert_cooldown_refresh_updates_lru_recency() -> None:
+    tracker = SecurityEventTracker(max_keys=2)
+    refreshed = ("nuke", 1, 10, "role_delete")
+    older = ("nuke", 1, 11, "role_delete")
+    newcomer = ("nuke", 1, 12, "role_delete")
+
+    assert tracker.alert_ready(refreshed, cooldown=1, now=0)
+    assert tracker.alert_ready(older, cooldown=60, now=0)
+    assert tracker.alert_ready(refreshed, cooldown=1, now=2)
+    assert list(tracker._alert_expiry) == [older, refreshed]
+
+    assert tracker.alert_ready(newcomer, cooldown=60, now=3)
+    assert older not in tracker._alert_expiry
+    assert refreshed in tracker._alert_expiry
+    assert newcomer in tracker._alert_expiry

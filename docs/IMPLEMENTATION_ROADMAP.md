@@ -4082,3 +4082,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: raid/nuke key shapes, thresholds, sliding-window semantics, alert cooldown semantics for retained keys, incident persistence, RBAC, prefix/slash security commands and bot lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.
+
+## Phase 15 — Production Readiness (Part 428): Refresh cooldown LRU recency on re-arm
+
+- [x] Move a cooldown key to the newest LRU position whenever its expired cooldown is re-armed.
+- [x] Prevent a recently refreshed active cooldown from being evicted before an older untouched cooldown key.
+- [x] Add deterministic regression coverage for refresh order and subsequent capacity eviction.
+- [x] Compatibility pass: alert cooldown duration and threshold behavior unchanged; event-window LRU, alert delivery, incident persistence, RBAC and bot lifecycle unchanged.
+- [x] Update Operations Runbook.
+- [ ] Final CI and production verification pending.
