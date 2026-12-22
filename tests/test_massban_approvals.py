@@ -474,3 +474,87 @@ async def test_executor_commits_expiry_when_approved_request_is_past_deadline(se
             AuditLogEntry.event_type == "massban_approval_expired",
         ))
         assert event is not None
+
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_preserves_moderation_outcome_unknown(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    from calypsa.moderation import ModerationOutcomeUnknown
+    from calypsa.massban_approvals import execute_massban_without_approval
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            if target.id == 11:
+                raise ModerationOutcomeUnknown("Discord HTTP 503; outcome unknown.")
+            return SimpleNamespace(case_number=913)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    results = await execute_massban_without_approval(
+        Database(), guild=SimpleNamespace(id=100), actor=SimpleNamespace(id=42),
+        targets=[SimpleNamespace(id=11), SimpleNamespace(id=12)], reason="Unknown status",
+    )
+    assert [item["status"] for item in results] == ["unknown", "completed"]
+    assert "503" in results[0]["message"]
+    assert results[1]["case_number"] == 913
+
+
+@pytest.mark.asyncio
+async def test_approved_massban_preserves_moderation_outcome_unknown(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    from calypsa.moderation import ModerationOutcomeUnknown
+    from calypsa.massban_approvals import execute_approved_massban
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            if target.id == 11:
+                raise ModerationOutcomeUnknown("Discord transport timeout; outcome unknown.")
+            return SimpleNamespace(case_number=914)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100,
+        get_member=lambda target_id: SimpleNamespace(id=target_id),
+        fetch_member=None,
+    )
+    reviewer = SimpleNamespace(id=99)
+    async with sessions() as session:
+        request = await MassbanApprovalService(session).create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Unknown outcome handling",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await MassbanApprovalService(session).review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+            )
+
+    outcome = await execute_approved_massban(
+        Database(), guild=guild, reviewer=reviewer, request_id=request.id,
+    )
+    assert outcome is not None
+    status, results = outcome
+    assert status == "partial"
+    assert [item["status"] for item in results] == ["unknown", "completed"]
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "partial"
+        assert stored.results[0]["status"] == "unknown"
