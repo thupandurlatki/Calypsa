@@ -626,7 +626,7 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
                 return
-            requests = await MassbanApprovalService(session).list_pending(guild_id=guild.id, limit=10)
+            requests = await MassbanApprovalService(session).list_pending(guild_id=guild.id, limit=5)
         if not requests:
             await ctx.reply("There are no massban requests awaiting approval.", mention_author=False)
             return
