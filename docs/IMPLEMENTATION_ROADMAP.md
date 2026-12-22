@@ -4135,7 +4135,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for invalid keys, thresholds, windows, cooldowns and clocks, including no-mutation guarantees and valid zero-cooldown behavior.
 - [x] Compatibility pass: confirmed the existing raid detector supplies tuple keys and persisted integer thresholds/windows; alert cooldown callers retain their existing defaults; LRU eviction, paired cooldown cleanup, sliding-window semantics, bot event hooks, alert delivery, RBAC, audit history, command surfaces, schema and lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1775 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `17444596-e702-44de-a904-7fab0e147512` reached `SUCCESS`; both production services are healthy with zero issues/failures.
 
 
 ## Phase 15 — Production Readiness (Part 433): Bound per-key Security event history
@@ -4146,7 +4146,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add tests for maximum threshold/window boundaries and sustained bursts exceeding the per-key history cap.
 - [x] Compatibility pass: verified persisted raid/anti-nuke setting ranges (raid threshold 2–100, anti-nuke threshold 2–20, both windows 3–120), existing bot callsites, cooldown LRU pairing/eviction, alert behavior, prefix/slash interfaces, RBAC, audit and incident contracts, database schema and lifecycle hooks.
 - [x] Update README and Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1775 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `17444596-e702-44de-a904-7fab0e147512` reached `SUCCESS`; both production services are healthy with zero issues/failures.
 
 
 Part 433 follow-up: CI #1773 exposed that the tracker integer validator still used its earlier minimum-only signature and one legacy test expected the old negative-cooldown wording. The service now enforces both threshold/window upper bounds and the test asserts the stable field label; all validation remains before tracker mutation.
