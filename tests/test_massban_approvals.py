@@ -65,6 +65,9 @@ async def test_massban_approval_requires_different_staff_and_is_single_use(sessi
                 note="Reviewed",
             )
             assert not await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+            )
+            assert not await service.review_request(
                 guild_id=100, request_id=request.id, reviewer_id=100, approve=False,
             )
         async with session.begin():
