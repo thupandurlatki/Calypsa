@@ -877,3 +877,5 @@ When a moderation or audit filter returns HTTP 422 for `actor_id` or `target_id`
 If a custom rate-limiter clock uses a large monotonic origin, active buckets remain active until their elapsed age reaches the configured window. Expiry and capacity cleanup use elapsed-age comparisons, not a rounded `now - window` cutoff. Keep custom clocks finite and non-decreasing.
 
 When diagnosing permission parsing, the exact unsigned 64-bit maximum `18446744073709551615` is valid. Values above it are invalid even if their low bits appear to include Manage Server.
+
+If Discord OAuth redirects with `auth_error=oauth_failed` after token exchange, inspect the returned `expires_in` field. It must be an integer (not a boolean or float) from 1 to 31,536,000 seconds. Invalid lifetimes are rejected before session persistence; do not classify them as a database outage.
