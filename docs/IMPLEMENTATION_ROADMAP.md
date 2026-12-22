@@ -4147,3 +4147,6 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: verified persisted raid/anti-nuke setting ranges (raid threshold 2–100, anti-nuke threshold 2–20, both windows 3–120), existing bot callsites, cooldown LRU pairing/eviction, alert behavior, prefix/slash interfaces, RBAC, audit and incident contracts, database schema and lifecycle hooks.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.
+
+
+Part 433 follow-up: CI #1773 exposed that the tracker integer validator still used its earlier minimum-only signature and one legacy test expected the old negative-cooldown wording. The service now enforces both threshold/window upper bounds and the test asserts the stable field label; all validation remains before tracker mutation.

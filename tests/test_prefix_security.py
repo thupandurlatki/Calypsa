@@ -286,7 +286,7 @@ def test_security_alert_cooldown_preserves_long_custom_expiry():
 
 def test_security_alert_cooldown_rejects_negative_values():
     tracker = SecurityEventTracker()
-    with pytest.raises(ValueError, match="cooldown cannot be negative"):
+    with pytest.raises(ValueError, match="Alert cooldown"):
         tracker.alert_ready(("nuke", 1), cooldown=-1, now=0)
 
 

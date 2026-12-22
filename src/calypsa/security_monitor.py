@@ -38,9 +38,18 @@ class SecurityEventTracker:
             raise ValueError("Security tracker key must contain only hashable values.") from exc
 
     @staticmethod
-    def _validate_integer(value: int, label: str, minimum: int) -> None:
-        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
-            raise ValueError(f"{label} must be an integer greater than or equal to {minimum}.")
+    def _validate_integer(
+        value: int, label: str, minimum: int, maximum: int | None = None,
+    ) -> None:
+        if (
+            isinstance(value, bool) or not isinstance(value, int) or value < minimum
+            or (maximum is not None and value > maximum)
+        ):
+            if maximum is not None:
+                requirement = f"an integer between {minimum} and {maximum}"
+            else:
+                requirement = f"an integer greater than or equal to {minimum}"
+            raise ValueError(f"{label} must be {requirement}.")
 
     @staticmethod
     def _validated_now(now: float | None) -> float:
