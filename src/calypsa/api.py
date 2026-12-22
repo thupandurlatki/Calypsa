@@ -1065,7 +1065,12 @@ def create_app(
             else:
                 candidate = str(parsed_railway_ip)
         try:
-            client_ip = str(ipaddress.ip_address((candidate or "unknown").strip()))
+            parsed_client_ip = ipaddress.ip_address((candidate or "unknown").strip())
+            if isinstance(parsed_client_ip, ipaddress.IPv6Address):
+                if parsed_client_ip.scope_id is not None:
+                    raise ValueError("Scoped IPv6 addresses are not valid client identities.")
+                parsed_client_ip = parsed_client_ip.ipv4_mapped or parsed_client_ip
+            client_ip = str(parsed_client_ip)
         except ValueError:
             client_ip = "unknown"
         allowed, retry_after = await app.state.dashboard_rate_limiter.consume(
