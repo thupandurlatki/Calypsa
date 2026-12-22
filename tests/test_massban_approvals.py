@@ -432,3 +432,45 @@ async def test_approved_unclaimed_massban_expires_before_execution(sessions):
         ))
         assert event is not None
         assert event.details == {"request_id": request.id, "stage": "approved_unclaimed"}
+
+
+@pytest.mark.asyncio
+async def test_executor_commits_expiry_when_approved_request_is_past_deadline(sessions):
+    from types import SimpleNamespace
+
+    from calypsa.massban_approvals import execute_approved_massban
+
+    created = datetime.now(UTC) - timedelta(hours=26)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Stale approved request", now=created,
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                approve=True, now=created + timedelta(hours=1),
+            )
+
+    outcome = await execute_approved_massban(
+        Database(),
+        guild=SimpleNamespace(id=100),
+        reviewer=SimpleNamespace(id=99),
+        request_id=request.id,
+    )
+    assert outcome is None
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "expired"
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_expired",
+        ))
+        assert event is not None
