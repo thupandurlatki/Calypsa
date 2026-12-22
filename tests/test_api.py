@@ -832,6 +832,7 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
                 {"id": "16", "name": "Signed permissions", "owner": False, "permissions": "+32"},
                 {"id": "17", "name": "Overlong permissions", "owner": False, "permissions": "9" * 21},
                 {"id": "19", "name": "Out-of-range permissions", "owner": False, "permissions": "18446744073709551648"},
+                {"id": "20", "name": "Maximum uint64 permissions", "owner": False, "permissions": "18446744073709551615"},
             ])
         return httpx.Response(404)
 
@@ -856,6 +857,7 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
         assert response.json() == {"guilds": [
             {"id": "11", "name": "Managed", "icon": None, "is_owner": False, "can_manage": True},
             {"id": "12", "name": "Owned", "icon": None, "is_owner": True, "can_manage": True},
+            {"id": "20", "name": "Maximum uint64 permissions", "icon": None, "is_owner": False, "can_manage": True},
         ]}
         assert "private-access-token" not in response.text
         assert "private-refresh-token" not in response.text
