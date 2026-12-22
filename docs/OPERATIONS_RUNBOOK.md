@@ -761,3 +761,14 @@ HTTP 400 `Invalid query string` for a query-shape violation indicates a bare par
 If private dashboard requests receive HTTP 400 for `Invalid query string`, check for whitespace in parameter names. Encode spaces in values normally; do not place spaces or tabs in the key portion before `=`.
 
 HTTP 400 `Invalid query string` also applies when a query parameter name decodes to non-ASCII text. Keep parameter names in the documented ASCII API vocabulary; encode international text in the value portion instead.
+
+
+### Trusted client IP rate-limit identity
+
+For the dedicated dashboard API only, enable
+`DASHBOARD_TRUST_RAILWAY_X_REAL_IP` after confirming Railway's public edge
+overwrites the header and all private callers are trusted. The API requires one
+valid IP literal, canonicalizes IPv4-mapped IPv6 to IPv4, and ignores scoped
+IPv6, bracketed, comma-separated or malformed values by falling back to the
+ASGI peer. This avoids separate rate-limit buckets for equivalent IPv4 and
+IPv4-mapped IPv6 identities. Keep the flag false on the existing worker.
