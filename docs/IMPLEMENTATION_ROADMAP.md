@@ -4383,3 +4383,17 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add parser boundary and malformed-input regression tests; update README and Operations Runbook.
 
 - [x] Final verification: GitHub Actions run #1920 (`51088630576`) passed all 7/7 jobs on the final PR head. PR #63 merged as `1ac7bf6ae00815ac0a3312d5f499e4f770c5122d`; Railway Worker (`31c6fdf0-d29d-4c09-aa9f-6956d50e908c`), API (`cf71275b-6a4c-4d31-9576-2f2db0ce1605`) and Dashboard (`dc512953-0f04-4c6b-ae57-579f41260b68`) deployments reached `SUCCESS`; Postgres remained online. Final environment health reported all four services online with one running replica each and zero warnings, critical issues or recent failures.
+
+
+## Phase 16 — Release verification (Part 452): durable multi-staff massban approval
+
+- [x] Add a guild-scoped durable approval request with bounded target list, reason, 24-hour expiry, reviewer metadata, execution state and per-target results.
+- [x] Require a different staff member to review; serialize approval and execution claims with row locks and single-use state transitions.
+- [x] Add a dedicated `moderation.massban.approve` permission; grant it to the built-in Moderator role without granting massban initiation, and retain Admin/owner bypass behavior.
+- [x] Route prefix and slash massban submission through durable approval rather than executing bans after requester confirmation alone.
+- [x] Add prefix/slash pending-request listing and approve/reject commands; execute as the reviewer through the existing ModerationService so Discord permissions, Calypsa RBAC, role hierarchy, exemptions, cases and audit remain enforced.
+- [x] Fail closed on interrupted execution: do not automatically replay a batch left in `executing`; require manual reconciliation against Discord and moderation cases.
+- [x] Add service tests for guild scoping, requester self-review prevention, expiry, rejection, single-use review/claim, per-target result recording and cancellation; add model, RBAC and command-registration tests.
+- [x] Compatibility pass: prefix/slash massban and review commands are both registered; dynamic help derives from command metadata; the existing `moderation.massban` and `moderation.ban` checks remain; audit events and moderation cases are preserved; no scheduler or unrelated worker lifecycle changes.
+- [ ] Verify all CI jobs, PostgreSQL migration/restore integration and production deployment before marking this Part complete.
+
