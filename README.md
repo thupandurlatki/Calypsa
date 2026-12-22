@@ -1235,3 +1235,5 @@ The Discord OAuth callback validates `expires_in` as a non-boolean integer from 
 OAuth refresh responses are validated before session persistence: `expires_in` must be a non-boolean integer from 1 through 31,536,000 seconds. Invalid lifetimes are rejected as an upstream authentication failure without replacing the stored session credentials.
 
 Dashboard OAuth refresh now revalidates the absolute 30-day session deadline after acquiring the session-row lock and again after the Discord refresh request. A request delayed across expiry cannot refresh or revive an expired session.
+
+Quarantine release operations enforce both Calypsa's `automod.manage` permission and Discord role hierarchy: a non-owner cannot release a member when the configured quarantine role is at or above the actor's highest role. The bot's own role hierarchy is checked independently before removing the role.
