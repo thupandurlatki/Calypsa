@@ -302,7 +302,7 @@ async def execute_massban_without_approval(
 ) -> list[dict[str, object]]:
     """Execute a permission-gated direct massban and explicitly audit the bypass."""
     from calypsa.models import AuditLogEntry
-    from calypsa.moderation import ModerationService
+    from calypsa.moderation import ModerationError, ModerationService
 
     target_ids = [int(target.id) for target in targets]
     async with database.session() as session:
@@ -322,8 +322,18 @@ async def execute_massban_without_approval(
                 )
                 await session.commit()
             results.append({"target_id": target.id, "status": "completed", "case_number": case.case_number})
-        except Exception as exc:
+        except ModerationError as exc:
+            # ModerationService has recorded a known validation/Discord failure.
             results.append({"target_id": target.id, "status": "failed", "message": str(exc)[:300]})
+        except Exception:
+            # An unexpected error may occur after Discord accepted the ban but
+            # before the case outcome committed. Never mislabel it as a definite
+            # failure: operators must reconcile Discord state and the case.
+            results.append({
+                "target_id": target.id,
+                "status": "unknown",
+                "message": "Outcome may be ambiguous; inspect Discord ban state and moderation case history.",
+            })
     return results
 
 
