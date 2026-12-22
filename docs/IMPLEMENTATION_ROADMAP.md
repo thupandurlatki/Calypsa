@@ -3697,4 +3697,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve percent-escape, UTF-8, control-character, field-count, size and duplicate-name protections.
 - [x] Add regression coverage for malformed and valid query field shapes.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1619 passed all 7 jobs; Railway deployment 2d08b779-2509-4dda-bcbc-089fafe87b11 succeeded. Calypsa and Postgres are online with no pending deployment work.
+
+
+## Phase 15 — Production Readiness (Part 389): Reject whitespace in query parameter names
+
+- [x] Reject decoded whitespace in private-route query parameter names.
+- [x] Cover leading/trailing spaces, embedded spaces, tabs and Unicode whitespace.
+- [x] Continue allowing whitespace in query values.
+- [x] Preserve canonical field, percent-escape, UTF-8, control-character and duplicate-name checks.
+- [x] Add regression coverage for encoded key whitespace and valid value whitespace.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

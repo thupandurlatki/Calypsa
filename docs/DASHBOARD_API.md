@@ -176,3 +176,5 @@ Before route handling, non-empty UTF-8 JSON bodies are checked recursively for d
 The strict JSON boundary rejects unpaired surrogate escapes, integer tokens longer than 20 digits and numeric literals that overflow to non-finite floating-point values. Proper surrogate pairs and supported 64-bit integer values are retained.
 
 Private dashboard query strings must use non-empty `name=value` fields separated by single ampersands. Bare names such as `?flag`, leading/trailing ampersands and repeated separators are rejected with HTTP 400. Empty values (`?flag=`), additional equals signs inside values, and percent-encoded delimiters remain valid.
+
+Query parameter names on `/api/v1` and `/auth` may not contain whitespace after decoding; encoded spaces, tabs and Unicode whitespace in names return HTTP 400. Whitespace in values remains supported.

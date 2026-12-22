@@ -757,3 +757,5 @@ Dashboard JSON requests containing duplicate object member names (including perc
 HTTP 400 for strict JSON scalar validation indicates an unpaired surrogate escape, an integer token over 20 digits, a float outside the finite parser range, a duplicate object member or a non-standard numeric constant. Use well-formed Unicode strings and bounded finite JSON numbers; proper surrogate pairs remain accepted.
 
 HTTP 400 `Invalid query string` for a query-shape violation indicates a bare parameter without `=` or an empty field created by a leading, trailing or repeated `&`. Serialize API query parameters using URLSearchParams-style `name=value` pairs; blank values must be explicit (`name=`).
+
+If private dashboard requests receive HTTP 400 for `Invalid query string`, check for whitespace in parameter names. Encode spaces in values normally; do not place spaces or tabs in the key portion before `=`.

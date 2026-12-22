@@ -1077,3 +1077,5 @@ The dashboard API also rejects duplicate JSON object member names (including key
 Dashboard JSON validation additionally rejects unpaired UTF-16 surrogate escapes, integers longer than 20 digits and numeric values that overflow to non-finite floats. Valid surrogate pairs and supported 64-bit integer values remain accepted.
 
 Dashboard private-route query strings require canonical non-empty `name=value` fields. Bare names and empty `&`-separated fields are rejected with HTTP 400; empty values and encoded delimiters remain valid.
+
+Private dashboard query parameter names may not contain whitespace (including encoded spaces, tabs or Unicode whitespace). Query values may still contain spaces and other valid UTF-8 characters.

@@ -2074,6 +2074,43 @@ async def test_dashboard_private_routes_reject_noncanonical_raw_paths():
 
 
 @pytest.mark.asyncio
+async def test_dashboard_private_query_parameter_names_reject_whitespace_but_values_may_contain_it():
+    app = create_app()
+
+    @app.get("/api/v1/test/query-name-whitespace")
+    async def query_name_whitespace_probe(request: Request):
+        return {"items": list(request.query_params.multi_items())}
+
+    invalid_queries = [
+        "%20role=admin",
+        "role%20=admin",
+        "user+name=admin",
+        "role%09=admin",
+        "role=%C2%A0name",
+    ]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+    ) as client:
+        invalid = [
+            await client.get("/api/v1/test/query-name-whitespace?" + query)
+            for query in invalid_queries
+        ]
+        valid_value_spaces = await client.get(
+            "/api/v1/test/query-name-whitespace?search=two+words&label=%C2%A0",
+        )
+
+    for response in invalid:
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid query string."}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert valid_value_spaces.status_code == 200
+    assert valid_value_spaces.json() == {
+        "items": [["search", "two words"], ["label", "\u00a0"]],
+    }
+
+
+@pytest.mark.asyncio
 async def test_dashboard_private_query_strings_require_nonempty_key_value_fields():
     app = create_app()
 
