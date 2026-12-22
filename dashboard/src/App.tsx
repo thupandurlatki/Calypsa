@@ -241,11 +241,14 @@ export default function App() {
         const guildPayload = (await guildResponse.json()) as { guilds?: DashboardGuild[] };
         setGuilds(Array.isArray(guildPayload.guilds) ? guildPayload.guilds : []);
       } catch (reason) {
-        if (!controller.signal.aborted) {
+        if (requestTimedOut) {
+          setError("The dashboard request timed out. Please retry.");
+        } else if (!controller.signal.aborted) {
           setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
         }
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted || requestTimedOut) setLoading(false);
       }
     }
     void loadDashboard();
