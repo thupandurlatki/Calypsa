@@ -4254,4 +4254,13 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Add tests for stale-pass detection, first-run behavior and interval-aware thresholds.
 - [x] Compatibility pass: existing stopped/missing/last-error warnings remain; worker scheduling, retry interval, cleanup behavior, counters, commands, RBAC, schema and lifecycle are unchanged.
 - [x] Update README and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1794 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `dfa1732d-7d67-4146-a9bb-0396eff0c96a` reached `SUCCESS`; both production services remained healthy with zero issues/failures.
+
+
+## Phase 15 — Production Readiness (Part 444): Verify retention-age telemetry from real worker snapshots
+
+- [x] Add snapshot-level tests proving aware and naive UTC timestamps calculate a stale age and trigger the expected warning.
+- [x] Verify malformed timestamps safely produce n/a without crashing health collection.
+- [x] Verify the actual worker-configured interval is surfaced rather than relying on the default.
+- [x] Compatibility pass: database-less test/local snapshots remain safe; worker state, retention lifecycle, retry behavior, alert transitions, command surfaces, RBAC and schema remain unchanged.
 - [ ] Final CI and production verification pending.

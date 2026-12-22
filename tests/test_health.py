@@ -974,3 +974,41 @@ def test_audit_retention_worker_stale_threshold_tracks_configured_interval():
         "audit_retention_interval_seconds": 7200,
     }
     assert health_warnings(snapshot) == []
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timestamp_mode", ["aware", "naive", "invalid"])
+async def test_health_snapshot_calculates_retention_last_success_age(timestamp_mode):
+    from datetime import datetime, timedelta, timezone
+
+    last_run = datetime.now(timezone.utc) - timedelta(hours=2)
+    if timestamp_mode == "naive":
+        last_run_value = last_run.replace(tzinfo=None).isoformat()
+    elif timestamp_mode == "invalid":
+        last_run_value = "not-a-timestamp"
+    else:
+        last_run_value = last_run.isoformat()
+    worker = SimpleNamespace(
+        interval_seconds=1800,
+        last_run_at=last_run_value,
+        last_error_at=None,
+        total_deleted_delivered=0, total_deleted_failed=0,
+        total_deleted_history=0, total_deleted_security_incidents=0,
+    )
+    bot = SimpleNamespace(
+        started_at=0, latency=0, guilds=[], database=None,
+        _scheduled_worker_task=None,
+        _audit_outbox_retention_worker=worker,
+        _audit_outbox_retention_task=SimpleNamespace(done=lambda: False),
+    )
+
+    snapshot = await collect_health_snapshot(bot)
+
+    assert snapshot["audit_retention_interval_seconds"] == 1800
+    if timestamp_mode == "invalid":
+        assert snapshot["audit_retention_last_run_age_seconds"] == "n/a"
+    else:
+        assert snapshot["audit_retention_last_run_age_seconds"] >= 7199
+        assert any("has not completed a pass" in warning
+                   for warning in health_warnings(snapshot))
