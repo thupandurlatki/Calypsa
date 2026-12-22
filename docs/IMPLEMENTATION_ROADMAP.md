@@ -4045,3 +4045,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Compatibility pass: message-rate tracking, AutoMod policy/action enforcement, prefix/slash command parity, help text, RBAC, audit/incident logging, database schema and bot message lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1756 passed all 7 jobs; Railway deployment `79bec3d9-4c02-4a08-bd49-f39564abd7d7` reached `SUCCESS`; production health reports 2 services, 0 issues, 0 failures and no pending work.
+
+## Phase 15 — Production Readiness (Part 424): Validate AutoMod settings at the service boundary
+
+- [x] Enforce the same numeric ranges for prefix, slash and internal callers in `AutoModService.configure`.
+- [x] Reject booleans masquerading as integers, non-integer values and non-boolean link/invite switches.
+- [x] Validate before database access and add parameterized rejection plus boundary-acceptance tests.
+- [x] Compatibility pass: prefix/slash command names, descriptions, usage and authorization remain aligned; shared `automod.manage` RBAC remains unchanged; AutoMod message inspection/enforcement, rate tracking, incidents, audit records and lifecycle hooks retain their interfaces.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

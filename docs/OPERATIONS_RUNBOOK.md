@@ -897,3 +897,7 @@ The process-local anti-raid/anti-nuke tracker periodically removes expired alert
 ### AutoMod malformed URL handling
 
 Malformed URL candidates are ignored individually during host extraction. A malformed bracketed host must not abort the full AutoMod message pass or prevent later valid URLs in the same message from being evaluated.
+
+### AutoMod configuration validation
+
+AutoMod setting validation is enforced by the shared service for both prefix and slash commands: spam threshold 2–15, spam window 3–60 seconds, mention limit 1–20, emoji limit 0–50, and attachment limit 0–10. Link/invite switches must be actual booleans. Invalid values are rejected before any database read or write.

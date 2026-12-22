@@ -46,3 +46,63 @@ def test_extract_hosts_skips_malformed_urls_without_skipping_later_valid_urls() 
     assert extract_hosts(
         "broken https://[::1 and valid https://sub.example.com/path"
     ) == {"sub.example.com"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("spam_threshold", 1), ("spam_threshold", 16),
+        ("spam_window_seconds", 2), ("spam_window_seconds", 61),
+        ("mention_limit", 0), ("mention_limit", 21),
+        ("emoji_limit", -1), ("emoji_limit", 51),
+        ("max_attachments", -1), ("max_attachments", 11),
+        ("spam_threshold", True), ("emoji_limit", 1.5),
+        ("block_links", 1), ("block_invites", "false"),
+    ],
+)
+async def test_automod_configure_rejects_invalid_values_before_database_access(
+    setting: str, value: object,
+) -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    with pytest.raises(ValueError):
+        await AutoModService(session).configure(1, 2, **{setting: value})
+
+    session.get.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_automod_configure_accepts_boundary_values_and_boolean_switches() -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService
+
+    session = Mock()
+    session.get = AsyncMock(return_value=None)
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    settings = await AutoModService(session).configure(
+        1, 2, spam_threshold=15, spam_window_seconds=3,
+        mention_limit=20, emoji_limit=0, max_attachments=10,
+        block_links=True, block_invites=False,
+    )
+
+    assert settings.spam_threshold == 15
+    assert settings.spam_window_seconds == 3
+    assert settings.mention_limit == 20
+    assert settings.emoji_limit == 0
+    assert settings.max_attachments == 10
+    assert settings.block_links is True
+    assert settings.block_invites is False
+    session.commit.assert_awaited_once()

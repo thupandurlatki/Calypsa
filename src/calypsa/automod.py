@@ -147,6 +147,24 @@ class AutoModService:
         unknown = set(values) - allowed
         if unknown:
             raise ValueError("Unsupported AutoMod setting.")
+        bounds = {
+            "spam_threshold": (2, 15),
+            "spam_window_seconds": (3, 60),
+            "mention_limit": (1, 20),
+            "emoji_limit": (0, 50),
+            "max_attachments": (0, 10),
+        }
+        for key, value in values.items():
+            if value is None:
+                continue
+            if key in bounds:
+                minimum, maximum = bounds[key]
+                if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+                    raise ValueError(
+                        f"{key} must be an integer between {minimum} and {maximum}."
+                    )
+            elif not isinstance(value, bool):
+                raise ValueError(f"{key} must be a boolean.")
         settings = await self.session.get(GuildAutoModSettings, guild_id)
         if settings is None:
             settings = GuildAutoModSettings(guild_id=guild_id, updated_by=actor_id)

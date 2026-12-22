@@ -1243,3 +1243,5 @@ Security incident alerts bound metadata to Discord's embed field and aggregate-c
 Security monitoring reclaims expired per-key alert cooldown entries during periodic tracker maintenance, preventing stale guild/actor keys from accumulating indefinitely in a long-running bot process.
 
 AutoMod URL host extraction skips malformed URL candidates safely (including invalid bracketed hosts) and continues processing later valid URLs and other message checks instead of aborting the message's AutoMod pass.
+
+AutoMod configuration validates thresholds and switch types inside the shared service, not only at the Discord slash-command boundary. Prefix commands and any internal callers therefore enforce identical ranges and reject booleans masquerading as integers before touching the database.
