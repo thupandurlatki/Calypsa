@@ -113,6 +113,10 @@ async def test_role_permission_autocomplete_filters_known_permissions_and_caps_a
     filtered = await role_permission_autocomplete(None, "moderation.")
     assert filtered
     assert all(choice.value.startswith("moderation.") for choice in filtered)
+    massban = await role_permission_autocomplete(None, "moderation.massban")
+    assert {choice.value for choice in massban} == {
+        "moderation.massban", "moderation.massban.approve",
+    }
     assert await role_permission_autocomplete(None, "not-a-permission") == []
 
 
