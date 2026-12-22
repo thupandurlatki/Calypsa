@@ -153,6 +153,22 @@ MAX_DASHBOARD_HEADER_COUNT = 64
 MAX_DASHBOARD_BODY_READ_SECONDS = 30.0
 
 
+DEFAULT_DISCORD_RETRY_AFTER_SECONDS = 5
+MAX_DISCORD_RETRY_AFTER_SECONDS = 60
+
+
+def _safe_discord_retry_after(value: str | None) -> str:
+    if not isinstance(value, str):
+        return str(DEFAULT_DISCORD_RETRY_AFTER_SECONDS)
+    try:
+        seconds = float(value)
+    except (OverflowError, ValueError):
+        return str(DEFAULT_DISCORD_RETRY_AFTER_SECONDS)
+    if not math.isfinite(seconds) or seconds < 0:
+        return str(DEFAULT_DISCORD_RETRY_AFTER_SECONDS)
+    return str(max(1, min(MAX_DISCORD_RETRY_AFTER_SECONDS, math.ceil(seconds))))
+
+
 def _is_valid_dashboard_hostname(hostname: str, *, allow_single_label: bool = False) -> bool:
     """Validate an ASCII DNS hostname or an IP literal without parser normalization."""
     try:
@@ -1083,7 +1099,7 @@ def create_app(
                     headers={"Authorization": f"Bot {bot_token}"},
                 ) as response:
                     status_code = response.status_code
-                    retry_after = response.headers.get("Retry-After", "5")
+                    retry_after = _safe_discord_retry_after(response.headers.get("Retry-After"))
         except httpx.HTTPError:
             log.exception("Discord member verification request failed.")
             raise HTTPException(status_code=503, detail="Discord member verification is temporarily unavailable.") from None

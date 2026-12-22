@@ -1195,3 +1195,11 @@ the 64 KiB and 2 MiB endpoint-specific limits.
 Integration coverage now asserts identity encoding on OAuth token/profile,
 refresh-token, guild-list and guild-member verification requests. The member
 verification test also confirms that the response body remains unread.
+
+
+### Phase 15 — Production readiness (Part 405): bound Discord Retry-After hints
+
+Discord member-verification 429 responses now return a normalized numeric
+Retry-After value. Missing, malformed, negative or non-finite values fall back
+to five seconds; fractional values are rounded up and all hints are capped at
+60 seconds so an upstream header cannot impose an unreasonable client delay.

@@ -850,3 +850,8 @@ decompressed chunk before the endpoint-specific body limit is enforced.
 Integration tests verify that all four Discord API request paths explicitly
 send Accept-Encoding: identity, including the status-only member verification
 path.
+
+
+The member-verification endpoint clamps Discord Retry-After hints to 1–60
+seconds, rounds fractional delays up, and uses a five-second fallback for
+missing, malformed, negative or non-finite values.

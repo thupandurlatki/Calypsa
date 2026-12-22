@@ -15,6 +15,7 @@ from calypsa.api import (
     _dashboard_session_cleanup_loop,
     _read_bounded_discord_json,
     _safe_csv_cell,
+    _safe_discord_retry_after,
     create_app,
 )
 
@@ -4902,3 +4903,23 @@ async def test_discord_clients_request_identity_encoding():
 
     assert requests
     assert all(request.headers["Accept-Encoding"] == "identity" for request in requests)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, "5"),
+        ("", "5"),
+        ("invalid", "5"),
+        ("NaN", "5"),
+        ("inf", "5"),
+        ("-1", "5"),
+        ("0", "1"),
+        ("0.2", "1"),
+        ("1.2", "2"),
+        ("60", "60"),
+        ("999999", "60"),
+    ],
+)
+def test_discord_retry_after_is_finite_rounded_and_capped(value, expected):
+    assert _safe_discord_retry_after(value) == expected

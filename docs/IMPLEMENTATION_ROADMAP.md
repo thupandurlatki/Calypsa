@@ -3866,4 +3866,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve the unreadable-body stream regression test for member verification.
 - [x] Rename the response-boundary test to match identity-encoded behavior.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1656 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment 98bb65dd-5e32-4b6d-8dad-d7dd2bb20858 reached SUCCESS; production Postgres remains SUCCESS. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 405): Bound Discord Retry-After hints
+
+- [x] Normalize Discord Retry-After values as finite numeric seconds.
+- [x] Round fractional delays up to the next whole second.
+- [x] Use a five-second fallback for missing, malformed, negative or non-finite values.
+- [x] Cap upstream retry hints at 60 seconds.
+- [x] Add parameterized regression coverage for edge cases and extremes.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
