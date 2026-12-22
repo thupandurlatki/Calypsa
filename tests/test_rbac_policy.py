@@ -38,3 +38,77 @@ def test_equal_or_lower_priority_actor_cannot_manage_role(
 ) -> None:
     with pytest.raises(PermissionError):
         validate_role_priority(actor_priority, target_priority)
+
+
+@pytest.mark.asyncio
+async def test_builtin_roles_backfill_missing_permissions_without_overwriting_customizations():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.models import Base, GuildRole, RolePermission
+    from calypsa.rbac import BUILTIN_ROLE_PERMISSIONS, RBACService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            # Simulate a pre-existing system role created before newer defaults.
+            moderator = GuildRole(
+                guild_id=950, name="Moderator", priority=50, is_system=True,
+            )
+            # A same-named non-system role must not be silently adopted.
+            trusted_custom = GuildRole(
+                guild_id=950, name="Trusted", priority=25, is_system=False,
+            )
+            session.add_all([moderator, trusted_custom])
+            await session.flush()
+            session.add(RolePermission(
+                role_id=moderator.id, permission="custom.moderator.permission",
+            ))
+            await session.commit()
+
+        async with sessions() as session:
+            service = RBACService(session)
+            await service.ensure_builtin_roles(950)
+            await session.commit()
+
+            moderator = await session.scalar(select(GuildRole).where(
+                GuildRole.guild_id == 950, GuildRole.name == "Moderator",
+            ))
+            moderator_permissions = set((await session.scalars(select(
+                RolePermission.permission,
+            ).where(RolePermission.role_id == moderator.id))).all())
+            assert BUILTIN_ROLE_PERMISSIONS["Moderator"] <= moderator_permissions
+            assert "custom.moderator.permission" in moderator_permissions
+
+            trusted = await session.scalar(select(GuildRole).where(
+                GuildRole.guild_id == 950, GuildRole.name == "Trusted",
+            ))
+            trusted_permissions = set((await session.scalars(select(
+                RolePermission.permission,
+            ).where(RolePermission.role_id == trusted.id))).all())
+            assert trusted.is_system is False
+            assert trusted_permissions == set()
+
+            admin = await session.scalar(select(GuildRole).where(
+                GuildRole.guild_id == 950, GuildRole.name == "Admin",
+            ))
+            admin_permissions = set((await session.scalars(select(
+                RolePermission.permission,
+            ).where(RolePermission.role_id == admin.id))).all())
+            assert BUILTIN_ROLE_PERMISSIONS["Admin"] == admin_permissions
+
+            # Re-running setup is idempotent and does not duplicate grants.
+            await service.ensure_builtin_roles(950)
+            await session.commit()
+            all_grants = list((await session.scalars(select(RolePermission).join(
+                GuildRole, GuildRole.id == RolePermission.role_id,
+            ).where(GuildRole.guild_id == 950))).all())
+            assert len(all_grants) == len(set(
+                (grant.role_id, grant.permission) for grant in all_grants
+            ))
+    finally:
+        await engine.dispose()

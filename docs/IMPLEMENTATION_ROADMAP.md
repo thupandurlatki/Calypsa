@@ -4264,3 +4264,13 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Verify the actual worker-configured interval is surfaced rather than relying on the default.
 - [x] Compatibility pass: database-less test/local snapshots remain safe; worker state, retention lifecycle, retry behavior, alert transitions, command surfaces, RBAC and schema remain unchanged.
 - [x] Final verification: GitHub Actions run #1795 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `a5994fe2-11ae-42d7-9ae9-9e107b36f542` reached `SUCCESS`; both production services remained healthy with zero issues/failures.
+
+
+## Maintenance follow-up — RBAC baseline and dependency consistency
+
+- Existing system roles now receive missing baseline permissions during idempotent initialization; custom grants are preserved.
+- Same-named non-system roles are deliberately not adopted or modified.
+- Added regression coverage for backfill, preservation, non-system collision handling, and repeated initialization.
+- Aligned the requirements.txt cryptography constraint with the canonical dependency declaration in pyproject.toml.
+- Prefix/slash command surfaces and help text are unchanged; the change is confined to RBAC initialization and dependency metadata.
+- CI must pass across the supported Python matrix, PostgreSQL migration/restore integration, security checks, dashboard checks, and container builds before release.
