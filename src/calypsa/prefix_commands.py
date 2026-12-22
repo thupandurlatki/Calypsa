@@ -743,7 +743,7 @@ class PrefixCommands(commands.Cog):
             return
         status, results = outcome
         summary = "\n".join(
-            f"• <@{item['target_id']}> — {item['status']}"
+            f"• `{item['target_id']}` — {item['status']}"
             + (f" · Case #{item['case_number']}" if item.get("case_number") else "")
             for item in results
         )
