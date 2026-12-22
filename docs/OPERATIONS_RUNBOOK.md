@@ -949,3 +949,6 @@ The existing hourly audit-retention worker deletes security incidents older than
 
 
 The `status` health summary also reports the cumulative number of security incident rows removed by retention, alongside delivered/failed outbox rows and audit history events. This uses the existing retention-worker telemetry; it does not add another background task.
+
+
+Honeypot handling fails closed after a non-owner message is confirmed to target the configured honeypot channel. If allowlist lookup or subsequent deletion/incident/alert processing raises unexpectedly, the event remains marked handled and is not passed to prefix-command processing. Guild owners and members successfully found on the allowlist still bypass honeypot handling.

@@ -1272,3 +1272,6 @@ Honeypot messages continue to be deleted individually, but incident persistence 
 
 
 The existing hourly audit-retention worker also prunes security incidents older than 365 days in bounded batches (up to the worker's configured batch size). Recent incidents remain available to the permission-gated history command, while long-running deployments cannot accumulate incident rows indefinitely. The cleanup shares the existing worker lifecycle and does not alter the security schema or alert delivery.
+
+
+Once a non-owner message is confirmed to be in the configured honeypot channel, processing fails closed: database/allowlist, deletion, incident-persistence or alerting errors do not allow the message to continue into prefix-command dispatch. Owner and allowlisted-member bypasses remain intact.

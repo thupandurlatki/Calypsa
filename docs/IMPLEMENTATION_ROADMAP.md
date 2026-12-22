@@ -4175,3 +4175,14 @@ Part 433 follow-up: CI #1773 exposed that the tracker integer validator still us
 
 
 Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup docstring and existing health snapshot/status summary were aligned to expose the new cumulative security-incident deletion metric. The worker's original return tuple and lifecycle remain unchanged.
+
+
+## Phase 15 — Production Readiness (Part 436): Fail closed on honeypot processing errors
+
+- [x] Track when a non-owner message has been confirmed to target the configured honeypot channel.
+- [x] If allowlist lookup or subsequent deletion/incident/alert processing fails, return handled so the message cannot continue into prefix-command dispatch.
+- [x] Preserve explicit owner and allowlisted-member bypasses and existing per-channel incident cooldown behavior.
+- [x] Add regression tests for allowlist-store and incident-store failures after honeypot channel matching.
+- [x] Compatibility pass: on_message still skips AutoMod/AFK/command processing for handled messages; owner/allowlist semantics, deletion attempts, cooldown, incident details and alert delivery remain unchanged; no prefix/slash, RBAC, audit schema or lifecycle changes.
+- [x] Update README and Operations Runbook.
+- [ ] Final CI and production verification pending.

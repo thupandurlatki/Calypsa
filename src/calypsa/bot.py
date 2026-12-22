@@ -361,15 +361,19 @@ class CalypsaBot(commands.Bot):
     async def _security_honeypot_message(self, message: discord.Message) -> bool:
         if message.guild is None or self.database is None or message.author.bot:
             return False
+        handled = False
         try:
             async with self.database.session() as session:
                 service = SecurityService(session)
                 settings = await service.get_settings(message.guild.id)
                 if settings is None or settings.honeypot_channel_id != message.channel.id:
                     return False
-                if message.author.id == message.guild.owner_id or await service.is_allowlisted(
-                    message.guild.id, message.author.id
-                ):
+                if message.author.id == message.guild.owner_id:
+                    return False
+                # Once a non-owner message is confirmed to be in the honeypot,
+                # fail closed if the allowlist read or later handling fails.
+                handled = True
+                if await service.is_allowlisted(message.guild.id, message.author.id):
                     return False
                 try:
                     await message.delete(reason="Calypsa honeypot: non-allowlisted message")
@@ -393,7 +397,7 @@ class CalypsaBot(commands.Bot):
             return True
         except Exception:
             log.exception("Honeypot processing failed for message %s.", message.id)
-            return False
+            return handled
 
     async def _security_audit_actor(
         self, guild: discord.Guild, action: str, target_id: int,

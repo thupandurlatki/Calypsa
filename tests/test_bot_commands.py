@@ -1455,3 +1455,59 @@ async def test_giveaway_channel_fetch_failure_does_not_starve_later_due_records(
     assert calls["fetches"] == [201, 202]
     assert calls["announced"] == [92]
     assert calls["sent"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure_stage", ["allowlist", "incident"])
+async def test_honeypot_failures_after_channel_match_still_block_command_dispatch(
+    monkeypatch, failure_stage,
+):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.bot import CalypsaBot
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    class Service:
+        def __init__(self, session):
+            pass
+
+        async def get_settings(self, guild_id):
+            return SimpleNamespace(honeypot_channel_id=99102)
+
+        async def is_allowlisted(self, guild_id, user_id):
+            if failure_stage == "allowlist":
+                raise RuntimeError("allowlist store unavailable")
+            return False
+
+        async def record_incident(self, *args, **kwargs):
+            if failure_stage == "incident":
+                raise RuntimeError("incident store unavailable")
+            raise AssertionError("not reached")
+
+    monkeypatch.setattr("calypsa.bot.SecurityService", Service)
+    message = SimpleNamespace(
+        id=99103,
+        guild=SimpleNamespace(id=99101, owner_id=99104),
+        author=SimpleNamespace(id=99105, bot=False),
+        channel=SimpleNamespace(id=99102),
+        delete=AsyncMock(),
+    )
+    bot = SimpleNamespace(database=Database())
+
+    handled = await CalypsaBot._security_honeypot_message(bot, message)
+
+    assert handled is True
+    if failure_stage == "allowlist":
+        message.delete.assert_not_awaited()
+    else:
+        message.delete.assert_awaited_once()
