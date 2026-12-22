@@ -34,7 +34,14 @@ Application commands are synchronized only when their serialized definitions cha
 
 The Discord application must have the privileged intents required by enabled features (members and message content). Grant only the bot permissions needed for its configured moderation, channel, role and community features.
 
-Voice support remains intentionally disabled in the production worker for now. The current `discord.py[voice]` extra constrains PyNaCl below 1.6, while the security audit flags the available 1.5.0 release and identifies 1.6.2 as the patched version; forcing that newer version would override discord.py's declared compatibility range. Re-enable voice only after upstream publishes a compatible voice extra or a verified compatibility test establishes a safe supported dependency set.
+Discord voice dependencies are installed explicitly because the published `discord.py[voice]` extra still constrains PyNaCl below 1.6:
+- `discord.py>=2.7.1,<2.8` — DAVE-capable stable release line.
+- `PyNaCl>=1.6.2,<1.7` — patched libsodium build.
+- `davey>=0.1.7,<0.2.0` — newest 0.1.x line compatible with discord.py 2.7.1. Do not upgrade to davey 0.2.x until discord.py updates its DAVE transition handling; davey 0.2.0 changed commit/welcome key-transition semantics.
+
+At worker startup, the runtime preflight logs package versions, PyNaCl/DAVE import readiness, Opus-library status and FFmpeg availability without logging secrets. An administrator with Calypsa `voice.test` permission (granted to the built-in Admin role; guild owners bypass RBAC) can join a standard voice channel and run `/voice-test` or `<prefix>voice-test`. The command verifies the bot's Connect/Speak permissions, refuses to interrupt an existing voice session, joins the caller's channel, plays a generated two-second Opus tone through FFmpeg, and disconnects in a `finally` cleanup path. The existing voice-state audit event captures join/leave activity.
+
+A successful command verifies a real Discord voice handshake (including DAVE negotiation) and outbound Opus playback. Stage channels are intentionally excluded. If FFmpeg is unavailable, the command reports that explicitly; install an FFmpeg build with libopus support before retrying.
 
 The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verification requests; keep `httpx` in the main runtime dependency set (not only the development extra) so the production API image can start.
 
