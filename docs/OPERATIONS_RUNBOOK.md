@@ -794,3 +794,12 @@ non-ASCII or non-URL-safe identifiers. Discord user IDs must be ASCII decimal
 snowflakes, not Unicode digit lookalikes. All explicit session timestamps must
 be timezone-aware; the store normalizes them to UTC. Retention days and prune
 batch sizes are strict integers, so booleans and fractional values are rejected.
+
+
+### Session-retention backlog
+
+The API prunes up to five batches of 500 expired or long-revoked session rows
+per six-hour background cycle. It stops when a batch is shorter than 500 and
+yields between full batches. If a database error occurs, the current cycle
+stops and the worker retries at the next interval. Startup still performs one
+bounded 500-row prune before the worker begins.

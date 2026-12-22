@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi import Request
 
-from calypsa.api import _safe_csv_cell, create_app
+from calypsa.api import _dashboard_session_cleanup_loop, _safe_csv_cell, create_app
 
 
 class FakeDatabase:
@@ -4621,3 +4621,33 @@ async def test_dashboard_discord_oauth_rejects_non_ascii_numeric_user_ids():
     assert [request.url.path for request in requests] == [
         "/api/oauth2/token", "/api/users/@me",
     ]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_cleanup_loop_drains_bounded_batches_and_yields(monkeypatch):
+    class RecordingStore:
+        def __init__(self) -> None:
+            self.results = [500, 500, 123]
+            self.calls: list[int] = []
+
+        async def prune(self, *, batch_size: int) -> int:
+            self.calls.append(batch_size)
+            return self.results.pop(0)
+
+    store = RecordingStore()
+    interval_sleeps = 0
+
+    async def controlled_sleep(seconds: float) -> None:
+        nonlocal interval_sleeps
+        if seconds == 0:
+            return
+        interval_sleeps += 1
+        if interval_sleeps > 1:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr("calypsa.api.asyncio.sleep", controlled_sleep)
+    task = asyncio.create_task(_dashboard_session_cleanup_loop(store))
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert store.calls == [500, 500, 500]

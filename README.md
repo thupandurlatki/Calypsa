@@ -1122,3 +1122,11 @@ snowflakes; Unicode digit lookalikes are rejected at both the OAuth boundary
 and persistent session store. Every injected session timestamp must be
 timezone-aware and is normalized to UTC. Session-prune retention and batch
 limits require strict integers, excluding booleans and fractional values.
+
+
+### Phase 15 — Production readiness (Part 395): drain expired session backlog in bounded cycles
+
+The dashboard session-retention worker processes up to five 500-row prune batches
+per six-hour cycle, stopping early when fewer than 500 rows are removed. It
+yields between full batches so request handling and graceful shutdown are not
+starved; failures stop the current cycle and retry at the next scheduled interval.

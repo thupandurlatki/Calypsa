@@ -3759,4 +3759,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Reject boolean and fractional retention/batch settings.
 - [x] Add regression coverage for Unicode numeric lookalikes, unsafe session IDs and naive timestamps.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1645 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `388a85f7-7efa-4bdf-8afb-8d5a9eb6821c` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 395): Drain expired session backlog in bounded cycles
+
+- [x] Process up to five 500-row cleanup batches per six-hour background cycle.
+- [x] Stop early when a prune batch is shorter than the configured batch size.
+- [x] Yield between full batches so API work and graceful shutdown can proceed.
+- [x] Stop the current cycle on database errors and retry at the next scheduled interval.
+- [x] Add regression coverage for multi-batch draining, bounded batch sizes, yielding and cancellation.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
