@@ -3961,3 +3961,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve valid ASCII filters, RBAC checks, audit visibility and export behavior.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1704 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `dc000830-65c4-4625-a563-eb1983a9814d` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 415): Preserve rate-limit windows at large clock origins
+
+- [x] Replace cutoff timestamp comparisons with elapsed-age comparisons for bucket expiry.
+- [x] Apply the same precision-safe rule to bounded-key capacity cleanup.
+- [x] Preserve the exact sliding-window expiry boundary and retry-after calculation.
+- [x] Add regression coverage for a finite monotonic clock at a very large numeric origin and verify active buckets cannot be evicted.
+- [x] Re-check OAuth/API rate-limit integration and limiter configuration; no prefix/slash commands, RBAC, audit events or bot lifecycle hooks are changed.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
