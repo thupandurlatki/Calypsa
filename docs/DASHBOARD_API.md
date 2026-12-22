@@ -278,3 +278,5 @@ for missing or malformed upstream values.
 When Discord supplies Content-Length, the reader validates it and rejects
 known-oversized responses before consuming the body. Chunked or undeclared
 responses remain protected by the streaming byte counter.
+
+The bounded Discord response reader validates response `Content-Length` before consuming any bytes. Malformed, non-ASCII, duplicate/comma-joined or overlong declarations are rejected immediately; a valid declaration above the endpoint-specific byte ceiling is also rejected before body reads.
