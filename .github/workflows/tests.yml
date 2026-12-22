@@ -131,7 +131,10 @@ jobs:
           docker exec calypsa-dashboard-config-test sh -ec 'set -eux
             nginx -t
             conf=/etc/nginx/conf.d/default.conf
-            grep -Fq "proxy_pass http://127.0.0.1:8000;" "$conf"
+            grep -Fq "calypsa_api_upstream" "$conf"
+            grep -Fq "proxy_pass" "$conf"
+            grep -Fq "resolver " "$conf"
+            grep -Fq "resolver_timeout 3s;" "$conf"
             expected="proxy_set_header Host \$http_host;"
             grep -Fq "$expected" "$conf"
             grep -Fq "proxy_set_header X-Real-IP \$http_x_real_ip;" "$conf"
