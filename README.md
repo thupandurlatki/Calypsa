@@ -1211,3 +1211,5 @@ The bounded response reader now validates Content-Length before consuming a
 body. Invalid declarations and known-oversized identity-encoded responses are
 rejected immediately; responses without a declared length remain protected by
 the streaming byte counter.
+
+Discord OAuth response `Content-Length` metadata is validated before the response stream is read. Non-ASCII digits, signs, comma-joined duplicates, malformed numbers and excessively long declarations are rejected; valid declared sizes above the endpoint cap are rejected without consuming the body.
