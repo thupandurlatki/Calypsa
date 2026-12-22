@@ -3833,4 +3833,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify the unused response stream is closed without parsing or buffering its body.
 - [x] Preserve existing RBAC hierarchy, permission and audit integration behavior.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1653 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `70f97ed7-fd43-41c8-a48e-3030af19608b` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 402): Size guild-list responses for Discord pagination
+
+- [x] Keep token, profile and refresh response bodies capped at 64 KiB.
+- [x] Give the current-user guild-list endpoint a separate 2 MiB decompressed cap.
+- [x] Validate custom response limits as strict positive integers.
+- [x] Preserve streaming enforcement after HTTP content decompression.
+- [x] Add regression coverage for payloads larger than 64 KiB but within the guild-list cap.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.

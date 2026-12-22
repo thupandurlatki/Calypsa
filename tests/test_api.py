@@ -10,6 +10,7 @@ import pytest
 from fastapi import Request
 
 from calypsa.api import (
+    MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES,
     MAX_DISCORD_OAUTH_RESPONSE_BYTES,
     _dashboard_session_cleanup_loop,
     _read_bounded_discord_json,
@@ -4776,7 +4777,7 @@ async def test_dashboard_api_bounds_refresh_and_guild_list_responses(failure_mod
             return httpx.Response(200, json={"id": "123456789", "username": "bounded-user"})
         if request.url.path == "/api/users/@me/guilds":
             return httpx.Response(
-                200, content=b'[' + b'{"id":"123","name":"' + b"x" * (64 * 1024) + b'"}]',
+                200, content=b'[' + b'{"id":"123","name":"' + b"x" * (MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES) + b'"}]',
             )
         return httpx.Response(404)
 
@@ -4842,3 +4843,19 @@ async def test_bounded_discord_json_reader_caps_decompressed_bytes_and_accepts_e
     )
     with pytest.raises(ValueError, match="size limit"):
         await _read_bounded_discord_json(compressed_response)
+
+
+@pytest.mark.asyncio
+async def test_bounded_discord_json_reader_allows_larger_guild_list_limit():
+    prefix = b'{"padding":"'
+    suffix = b'"}'
+    body = prefix + b"x" * (MAX_DISCORD_OAUTH_RESPONSE_BYTES + 1024) + suffix
+    response = httpx.Response(
+        200,
+        content=body,
+        request=httpx.Request("GET", "https://discord.com/api/users/@me/guilds"),
+    )
+    payload = await _read_bounded_discord_json(
+        response, max_bytes=MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES,
+    )
+    assert len(payload["padding"]) == MAX_DISCORD_OAUTH_RESPONSE_BYTES + 1024

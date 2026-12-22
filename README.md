@@ -1171,3 +1171,11 @@ actually processes, not merely the compressed network payload.
 A regression test now supplies a response stream that raises if read. The
 guild-member verification path still succeeds because it consumes only the
 HTTP status and retry metadata, then closes the unused response stream.
+
+
+### Phase 15 — Production readiness (Part 402): size guild-list responses for Discord pagination
+
+The token, profile and refresh JSON responses remain capped at 64 KiB. The
+current-user guild-list endpoint has a separate 2 MiB decompressed ceiling to
+accommodate Discord's larger paginated guild payloads without removing the
+bounded-memory guarantee. All limits are applied to decoded bytes.

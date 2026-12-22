@@ -106,18 +106,28 @@ def _validate_json_unicode_scalars(value: Any) -> None:
 
 
 MAX_DISCORD_OAUTH_RESPONSE_BYTES = 64 * 1024
+MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
 async def _read_bounded_discord_json(
-    response: httpx.Response, *, require_success: bool = True,
+    response: httpx.Response,
+    *,
+    require_success: bool = True,
+    max_bytes: int = MAX_DISCORD_OAUTH_RESPONSE_BYTES,
 ) -> Any:
-    """Read a small, standards-compliant Discord JSON response with a decompressed size cap."""
+    """Read a standards-compliant Discord JSON response with a decompressed size cap."""
+    if (
+        isinstance(max_bytes, bool)
+        or not isinstance(max_bytes, int)
+        or max_bytes < 1
+    ):
+        raise ValueError("Discord response size limit must be a positive integer.")
     if require_success:
         response.raise_for_status()
     body = bytearray()
     async for chunk in response.aiter_bytes():
-        if len(body) + len(chunk) > MAX_DISCORD_OAUTH_RESPONSE_BYTES:
-            raise ValueError("Discord OAuth response exceeds the accepted size limit.")
+        if len(body) + len(chunk) > max_bytes:
+            raise ValueError("Discord response exceeds the accepted size limit.")
         body.extend(chunk)
     try:
         text = body.decode("utf-8", errors="strict")
@@ -1513,7 +1523,9 @@ def create_app(
                     DISCORD_GUILDS_URL,
                     headers={"Authorization": f"Bearer {data.access_token}"},
                 ) as response:
-                    guild_data = await _read_bounded_discord_json(response)
+                    guild_data = await _read_bounded_discord_json(
+                        response, max_bytes=MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES,
+                    )
         except (httpx.HTTPError, ValueError):
             log.exception("Discord dashboard guild lookup failed.")
             raise HTTPException(status_code=502, detail="Discord server list is temporarily unavailable.") from None

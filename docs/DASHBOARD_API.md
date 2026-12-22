@@ -252,3 +252,10 @@ boundary and compressed responses whose decompressed JSON exceeds the limit.
 
 The guild-member verification integration test uses an unreadable response
 stream to ensure the endpoint never buffers or parses a body it does not need.
+
+
+### Guild-list response size
+
+OAuth token, profile and refresh responses remain limited to 64 KiB. The
+current-user guild-list response has a separate 2 MiB decompressed limit to
+accommodate larger Discord guild pages while keeping response memory bounded.

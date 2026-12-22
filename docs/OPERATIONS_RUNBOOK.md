@@ -833,3 +833,9 @@ accepted.
 Guild-member verification is tested with a response stream that fails if
 consumed. The endpoint must rely only on status and retry metadata and close
 the unused body stream.
+
+
+The guild-list response uses a dedicated 2 MiB decompressed-body ceiling because
+Discord can return substantially more guild metadata than the token/profile
+endpoints. OAuth token, user-profile and refresh responses remain capped at
+64 KiB. Both limits are enforced while streaming, after decompression.
