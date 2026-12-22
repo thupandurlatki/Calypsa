@@ -3952,3 +3952,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve existing settings RBAC, audit logging, prefix/slash bot commands and service lifecycle behavior.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1697 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `2e4fc588-507b-4c2d-a648-be947d4843d3` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 414): Enforce ASCII snowflake query filters
+
+- [x] Replace Unicode-aware `\\d` query patterns with explicit ASCII `[0-9]` patterns for moderation and audit actor/target filters.
+- [x] Cover list and CSV export endpoints for both actor and target IDs.
+- [x] Add regression tests proving full-width and Arabic-Indic digits return HTTP 422 before authentication or database access.
+- [x] Preserve valid ASCII filters, RBAC checks, audit visibility and export behavior.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
