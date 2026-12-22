@@ -17,7 +17,7 @@ from calypsa.audit_logging import AuditLogService
 from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
-from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -577,9 +577,11 @@ class PrefixCommands(commands.Cog):
             await ctx.reply("Reason must contain 1–1000 characters.", mention_author=False)
             return
         async with database.session() as session:
-            if not await self._allowed(session, guild, actor, "moderation.massban"):
+            rbac = RBACService(session)
+            if not (await rbac.check(actor, "moderation.massban")).allowed:
                 await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
                 return
+            bypass = (await rbac.check(actor, "moderation.massban.bypass_approval")).allowed
         targets = []
         for user_id in ids:
             target = guild.get_member(user_id)
@@ -590,6 +592,17 @@ class PrefixCommands(commands.Cog):
                     await ctx.reply(f"Member ID {user_id} is not a member of this server.", mention_author=False)
                     return
             targets.append(target)
+        if bypass:
+            results = await execute_massban_without_approval(
+                database, guild=guild, actor=actor, targets=targets, reason=reason,
+            )
+            succeeded = sum(item["status"] == "completed" for item in results)
+            lines = [f"• {item['target_id']}: {item['status']}" + (f" (Case #{item['case_number']})" if item.get("case_number") else f" — {item.get('message', '')}") for item in results]
+            await ctx.reply(
+                f"Direct massban finished: **{succeeded}/{len(results)}** succeeded. Approval bypass was used and audited.\n" + "\n".join(lines),
+                mention_author=False,
+            )
+            return
         try:
             async with database.session() as session:
                 request = await MassbanApprovalService(session).create_request(
