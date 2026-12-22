@@ -4841,7 +4841,7 @@ async def test_bounded_discord_json_reader_caps_decompressed_bytes_and_accepts_e
         content=gzip.compress(expanded_body),
         request=httpx.Request("GET", "https://discord.com/api"),
     )
-    with pytest.raises(ValueError, match="size limit"):
+    with pytest.raises(ValueError, match="Compressed Discord responses"):
         await _read_bounded_discord_json(compressed_response)
 
 
@@ -4859,3 +4859,44 @@ async def test_bounded_discord_json_reader_allows_larger_guild_list_limit():
         response, max_bytes=MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES,
     )
     assert len(payload["padding"]) == MAX_DISCORD_OAUTH_RESPONSE_BYTES + 1024
+
+
+@pytest.mark.asyncio
+async def test_discord_clients_request_identity_encoding():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "identity-access", "refresh_token": "identity-refresh",
+                "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "identity-user"})
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id", oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            from urllib.parse import parse_qs, urlsplit
+            state = parse_qs(urlsplit(login.headers["location"]).query)["state"][0]
+            callback = await client.get(
+                "/auth/discord/callback", params={"code": "one-time-code", "state": state},
+                follow_redirects=False,
+            )
+            assert callback.headers["location"] == "/"
+
+    assert requests
+    assert all(request.headers["Accept-Encoding"] == "identity" for request in requests)

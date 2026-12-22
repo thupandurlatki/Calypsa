@@ -124,8 +124,11 @@ async def _read_bounded_discord_json(
         raise ValueError("Discord response size limit must be a positive integer.")
     if require_success:
         response.raise_for_status()
+    content_encoding = response.headers.get("Content-Encoding", "identity").strip().lower()
+    if content_encoding not in ("", "identity"):
+        raise ValueError("Compressed Discord responses are not accepted.")
     body = bytearray()
-    async for chunk in response.aiter_bytes():
+    async for chunk in response.aiter_bytes(chunk_size=16 * 1024):
         if len(body) + len(chunk) > max_bytes:
             raise ValueError("Discord response exceeds the accepted size limit.")
         body.extend(chunk)
@@ -1070,7 +1073,10 @@ def create_app(
         if not bot_token:
             raise HTTPException(status_code=503, detail="Discord member verification is not configured.")
         try:
-            async with httpx.AsyncClient(timeout=10, transport=oauth_transport) as client:
+            async with httpx.AsyncClient(
+                timeout=10, transport=oauth_transport,
+                headers={"Accept-Encoding": "identity"},
+            ) as client:
                 async with client.stream(
                     "GET",
                     f"{app.state.discord_api_base_url}/guilds/{guild_id}/members/{user_id}",
@@ -1342,7 +1348,10 @@ def create_app(
             return response
 
         try:
-            async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
+            async with httpx.AsyncClient(
+                transport=oauth_transport, timeout=10.0,
+                headers={"Accept-Encoding": "identity"},
+            ) as client:
                 async with client.stream(
                     "POST",
                     DISCORD_TOKEN_URL,
@@ -1447,7 +1456,10 @@ def create_app(
             expiry = expiry.replace(tzinfo=UTC)
         if expiry <= datetime.now(UTC) + timedelta(seconds=60):
             async def refresh_discord_credentials() -> tuple[str, str, int]:
-                async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
+                async with httpx.AsyncClient(
+                transport=oauth_transport, timeout=10.0,
+                headers={"Accept-Encoding": "identity"},
+            ) as client:
                     async with client.stream(
                         "POST",
                         DISCORD_TOKEN_URL,
@@ -1517,7 +1529,10 @@ def create_app(
                 raise HTTPException(status_code=502, detail="Discord authentication could not be refreshed.") from None
 
         try:
-            async with httpx.AsyncClient(transport=oauth_transport, timeout=10.0) as client:
+            async with httpx.AsyncClient(
+                transport=oauth_transport, timeout=10.0,
+                headers={"Accept-Encoding": "identity"},
+            ) as client:
                 async with client.stream(
                     "GET",
                     DISCORD_GUILDS_URL,

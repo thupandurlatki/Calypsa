@@ -1144,7 +1144,7 @@ the first scheduled interval while preserving bounded work and cooperative yield
 ### Phase 15 — Production readiness (Part 398): bound and validate Discord OAuth JSON responses
 
 The OAuth callback streams Discord's token and profile responses with a 64 KiB
-decompressed-body ceiling. Both responses must be strict UTF-8 JSON with unique
+identity-encoded response-body ceiling. Both responses must be strict UTF-8 JSON with unique
 object member names, finite standard numbers and valid Unicode scalar values.
 Oversized or ambiguous provider payloads fail closed without creating a session.
 
@@ -1176,6 +1176,15 @@ HTTP status and retry metadata, then closes the unused response stream.
 ### Phase 15 — Production readiness (Part 402): size guild-list responses for Discord pagination
 
 The token, profile and refresh JSON responses remain capped at 64 KiB. The
-current-user guild-list endpoint has a separate 2 MiB decompressed ceiling to
+current-user guild-list endpoint has a separate 2 MiB identity-encoded response ceiling to
 accommodate Discord's larger paginated guild payloads without removing the
 bounded-memory guarantee. All limits are applied to decoded bytes.
+
+
+### Phase 15 — Production readiness (Part 403): prevent compressed-response expansion
+
+All Discord API clients now request identity encoding, and the bounded JSON
+reader rejects any compressed response rather than allowing an upstream
+compression ratio to allocate a large decompressed chunk before the byte cap
+can run. It also reads identity-encoded data in 16 KiB chunks while retaining
+the 64 KiB and 2 MiB endpoint-specific limits.

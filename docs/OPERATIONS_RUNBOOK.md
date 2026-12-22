@@ -813,7 +813,7 @@ continuing a larger backlog; later cleanup cycles retain the six-hour interval.
 ### Discord OAuth response boundary
 
 The OAuth callback streams the token and current-user profile responses with a
-64 KiB decompressed-body limit. Strict UTF-8 JSON parsing rejects duplicate
+64 KiB identity-encoded response-body limit. Strict UTF-8 JSON parsing rejects duplicate
 object members, non-standard numeric constants, invalid Unicode scalar values
 and oversized provider payloads. Failed responses do not create a session.
 
@@ -835,7 +835,13 @@ consumed. The endpoint must rely only on status and retry metadata and close
 the unused body stream.
 
 
-The guild-list response uses a dedicated 2 MiB decompressed-body ceiling because
+The guild-list response uses a dedicated 2 MiB identity-encoded response-body ceiling because
 Discord can return substantially more guild metadata than the token/profile
 endpoints. OAuth token, user-profile and refresh responses remain capped at
-64 KiB. Both limits are enforced while streaming, after decompression.
+64 KiB. Both limits are enforced while streaming, without content compression.
+
+
+Discord API clients send Accept-Encoding: identity; the bounded response
+reader rejects compressed responses and consumes identity-encoded bodies in
+16 KiB chunks. This prevents compression expansion from allocating a large
+decompressed chunk before the endpoint-specific body limit is enforced.

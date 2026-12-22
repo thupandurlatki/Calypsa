@@ -3844,4 +3844,15 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve streaming enforcement after HTTP content decompression.
 - [x] Add regression coverage for payloads larger than 64 KiB but within the guild-list cap.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1654 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment b5f89af3-bef4-4f0c-97cf-963007f6f681 reached SUCCESS; production Postgres remains SUCCESS. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 403): Prevent compressed-response expansion
+
+- [x] Request identity encoding from all Discord API clients.
+- [x] Reject non-identity Content-Encoding before reading response bodies.
+- [x] Read identity-encoded responses in 16 KiB chunks.
+- [x] Preserve the 64 KiB OAuth/refresh and 2 MiB guild-list endpoint limits.
+- [x] Add regression coverage for compression rejection and outbound identity headers.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
