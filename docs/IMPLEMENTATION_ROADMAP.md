@@ -3989,3 +3989,12 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve session-store validation as defense in depth and keep refresh-token lifetime checks aligned.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1725 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `593bbefe-46f0-4f2c-affa-352d0cfb040b` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 418): Validate OAuth refresh token lifetime before persistence
+
+- [x] Enforce the same 1–31,536,000 second `expires_in` range in the refresh callback before returning credentials to the session store.
+- [x] Reject zero, negative, over-one-year, boolean and fractional refresh lifetimes as invalid provider data.
+- [x] Extend refresh integration coverage for an invalid lifetime and preserve the existing oversized-response regression.
+- [x] Preserve atomic session credential replacement and session-store validation as defense in depth.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
