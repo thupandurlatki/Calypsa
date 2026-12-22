@@ -3898,3 +3898,11 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add an unreadable-stream regression test proving preflight rejection occurs first.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1659 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `7f4a6899-a748-453f-bceb-3c4d157cfdbc` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 408): Cover malformed Discord response lengths
+
+- [x] Add regression cases for empty, signed, negative, comma-joined, decimal, non-ASCII and overlong response Content-Length values.
+- [x] Prove malformed declarations are rejected before the response stream is consumed.
+- [x] Preserve valid exact-limit acceptance and preflight rejection of valid oversized declarations.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
