@@ -180,3 +180,14 @@ Private dashboard query strings must use non-empty `name=value` fields separated
 Query parameter names on `/api/v1` and `/auth` may not contain whitespace after decoding; encoded spaces, tabs and Unicode whitespace in names return HTTP 400. Whitespace in values remains supported.
 
 Private dashboard query parameter names must be ASCII after decoding. Unicode text remains allowed in values when percent-encoded as UTF-8.
+
+
+### Trusted Railway client IP normalization
+
+When `DASHBOARD_TRUST_RAILWAY_X_REAL_IP` is explicitly enabled, the API accepts
+one syntactically valid IP literal from `X-Real-IP`. IPv4-mapped IPv6 literals
+are canonicalized to their IPv4 address so both representations share one rate
+limit identity. Scoped IPv6 addresses, bracketed values, comma-separated
+forwarding chains and malformed values fall back to the ASGI peer address.
+This does not make arbitrary private callers trustworthy; enable the flag only
+when every path to the API is inside the verified trust boundary.
