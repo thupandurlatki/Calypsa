@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
+import calypsa.dashboard_sessions as dashboard_sessions_module
 from calypsa.models import Base, DashboardSession
 
 
@@ -196,6 +197,91 @@ async def test_dashboard_session_refresh_reuses_rotated_credentials_for_stale_re
         assert second is not None and second.access_token == "new-access"
         assert second.refresh_token == "new-refresh"
         assert calls == 1
+    finally:
+        await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_refresh_rechecks_expiry_after_waiting_for_row_lock(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        created_at = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+        expires_at = created_at + timedelta(days=30)
+        session_id = "lock-expiry-session-" + "l" * 40
+        await store.create(
+            session_id, user_id="456", username="lock-expiry-user",
+            access_token="old-access", refresh_token="old-refresh",
+            expires_in=1, now=created_at,
+        )
+        calls = 0
+
+        class Clock:
+            @staticmethod
+            def now(_tz):
+                return next(clock_values)
+
+        clock_values = iter((expires_at - timedelta(seconds=1), expires_at + timedelta(seconds=1)))
+        monkeypatch.setattr(dashboard_sessions_module, "datetime", Clock)
+
+        async def should_not_refresh():
+            nonlocal calls
+            calls += 1
+            return "new-access", "new-refresh", 3600
+
+        result = await store.refresh_tokens(
+            session_id, expected_refresh_token="old-refresh", refresh=should_not_refresh,
+        )
+        assert result is None
+        assert calls == 0
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_session_refresh_does_not_persist_tokens_after_absolute_expiry(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        store = DashboardSessionStore(sessions, "a-long-random-dashboard-secret-value")
+        created_at = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+        expires_at = created_at + timedelta(days=30)
+        session_id = "callback-expiry-session-" + "c" * 40
+        await store.create(
+            session_id, user_id="456", username="callback-expiry-user",
+            access_token="old-access", refresh_token="old-refresh",
+            expires_in=1, now=created_at,
+        )
+
+        class Clock:
+            @staticmethod
+            def now(_tz):
+                return next(clock_values)
+
+        clock_values = iter((
+            expires_at - timedelta(seconds=2),
+            expires_at - timedelta(seconds=1),
+            expires_at + timedelta(seconds=1),
+        ))
+        monkeypatch.setattr(dashboard_sessions_module, "datetime", Clock)
+
+        async def slow_refresh():
+            return "rotated-access", "rotated-refresh", 3600
+
+        result = await store.refresh_tokens(
+            session_id, expected_refresh_token="old-refresh", refresh=slow_refresh,
+        )
+        assert result is None
+        stored = await store.get(session_id, now=expires_at - timedelta(seconds=1))
+        assert stored is not None
+        assert stored.access_token == "old-access"
+        assert stored.refresh_token == "old-refresh"
     finally:
         await engine.dispose()
 
