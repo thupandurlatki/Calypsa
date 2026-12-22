@@ -2651,7 +2651,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Verify first-page and `before_id` continuation results for each filter independently.
 - [x] Preserve combined-filter behavior, guild scoping, permission checks and existing response contracts.
 - [x] Update README and Operations Runbook with the independent-filter coverage.
-- [ ] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds; verify the existing single Railway worker deployment.
+- [x] Verify Python 3.11/3.12/3.13, PostgreSQL restore integration, dashboard build, security/quality and both container builds (GitHub Actions run #1297 passed 7/7 jobs); the subsequent Part 280 production Worker deployment succeeded on commit `0cc5a64`, which includes this Part 279 implementation.
 
 
 ## Phase 15 — Production Readiness (Part 280): Verify audit snowflake filter boundaries
