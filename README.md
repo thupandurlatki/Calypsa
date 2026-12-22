@@ -1081,3 +1081,16 @@ Dashboard private-route query strings require canonical non-empty `name=value` f
 Private dashboard query parameter names may not contain whitespace (including encoded spaces, tabs or Unicode whitespace). Query values may still contain spaces and other valid UTF-8 characters.
 
 Private dashboard query parameter names are restricted to ASCII after percent-decoding; Unicode remains supported in parameter values. This prevents Unicode lookalike names from being interpreted inconsistently by route handlers and intermediaries.
+
+
+### Phase 15 — Production readiness (Part 391): canonicalize trusted Railway client IP identities
+
+When the dedicated dashboard API explicitly trusts Railway's sanitized
+`X-Real-IP`, IPv4-mapped IPv6 values are normalized to their equivalent IPv4
+address before rate-limit bucketing. This prevents one client from receiving
+separate rate-limit buckets by switching between IPv4 and IPv4-mapped IPv6
+notation. Scoped IPv6 identifiers, bracketed addresses, comma-separated
+forwarding lists and malformed values are not accepted as client identities;
+the limiter falls back to the ASGI peer address. The trust flag remains disabled
+on the existing worker unless the complete ingress/private-caller trust
+boundary has been verified.
