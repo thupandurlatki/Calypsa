@@ -3718,4 +3718,4 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve percent-encoded ASCII key characters and existing duplicate/control/whitespace checks.
 - [x] Add regression coverage for accented and confusable Unicode names plus valid Unicode values.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
-- [ ] Final verification pending.
+- [x] Final verification: GitHub Actions run #1622 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests); Railway deployment `81b0e54b-df2c-453c-bea8-df2848c0b9c0` reached `SUCCESS`. Production environment has no staged changes; Calypsa and Postgres deployments are both `SUCCESS`.
