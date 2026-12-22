@@ -1103,3 +1103,12 @@ the ASGI peer address when Railway header trust is disabled or an untrusted
 header is ignored. IPv4-mapped IPv6 peers share the equivalent IPv4 bucket;
 scoped IPv6 peers are treated as unknown rather than receiving a distinct,
 interface-dependent identity.
+
+
+### Phase 15 — Production readiness (Part 393): validate rate-limiter clock integrity
+
+The dashboard sliding-window limiter validates its injected monotonic clock on
+every consume operation. Non-numeric, boolean, NaN, infinite and backwards
+readings are rejected before any bucket is mutated, preventing corrupted
+window ordering or unbounded/incorrect retry calculations if a custom clock
+provider fails.
