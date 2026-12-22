@@ -415,6 +415,7 @@ def test_dashboard_api_entrypoint_runs_uvicorn_without_discord_credentials(monke
     monkeypatch.setattr(api_module, "create_app", lambda: application)
     monkeypatch.setitem(sys.modules, "uvicorn", SimpleNamespace(run=lambda *args, **kwargs: calls.append((args, kwargs))))
     api_module.run()
+    assert api_module.log.level == api_module.logging.INFO
     assert calls == [((application,), {
         "host": "0.0.0.0", "port": 8123, "log_level": "info", "access_log": False,
     })]
