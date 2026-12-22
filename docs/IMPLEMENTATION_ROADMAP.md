@@ -3915,3 +3915,13 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Preserve existing guild ownership/Manage Server checks and downstream RBAC authorization for valid IDs.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
 - [x] Final verification: GitHub Actions run #1669 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `8fc05aba-e6da-4d29-a09f-4edd7ba3d77b` reached `SUCCESS`; production service is live with no staged changes.
+
+## Phase 15 — Production Readiness (Part 410): Validate Discord permission bitfields
+
+- [x] Require the guild-list `permissions` field to be a bounded ASCII decimal string.
+- [x] Reject negative, signed, Unicode-digit, non-string and overlong values before permission-bit checks.
+- [x] Add regression cases proving malformed negative bitfields cannot grant Manage Server access.
+- [x] Preserve owner-based access and valid Discord Manage Server bit checks for valid guild records.
+- [x] Re-check downstream dashboard RBAC and audit behavior; no prefix/slash commands or bot lifecycle hooks are affected.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
+- [ ] Final verification pending.
