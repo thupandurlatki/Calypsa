@@ -401,3 +401,34 @@ async def test_direct_massban_marks_unexpected_outcome_unknown(monkeypatch, sess
     assert "ambiguous" in results[0]["message"].lower()
     assert results[1]["case_number"] == 912
     assert calls == [11, 12]
+
+
+@pytest.mark.asyncio
+async def test_approved_unclaimed_massban_expires_before_execution(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Approved but not claimed", now=now,
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                approve=True, now=now + timedelta(hours=1),
+            )
+        async with session.begin():
+            claimed = await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                now=now + timedelta(hours=25),
+            )
+            assert claimed is None
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "expired"
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_expired",
+        ))
+        assert event is not None
+        assert event.details == {"request_id": request.id, "stage": "approved_unclaimed"}
