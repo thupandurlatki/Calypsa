@@ -286,3 +286,5 @@ The Discord guild-list boundary accepts a guild ID only when it is a positive AS
 Discord guild-list `permissions` values must be bounded ASCII decimal strings (up to 20 digits). Negative or signed values, Unicode digits, non-string values and overlong bitfields are rejected rather than converted with Python's permissive integer parser. This prevents malformed negative bitfields from satisfying Manage Server bit checks.
 
 The Discord OAuth callback validates the profile user ID against PostgreSQL signed BIGINT bounds before attempting session persistence. IDs must be positive ASCII decimal strings of at most 19 digits; malformed or out-of-range provider identities fail OAuth validation and never create a dashboard session.
+
+The guild-list permission bitfield must fit unsigned 64-bit range (`0` through `18446744073709551615`) as well as the ASCII-decimal and 20-digit checks. Values above the 64-bit ceiling are discarded before checking Manage Server bits.
