@@ -1223,3 +1223,5 @@ Discord OAuth profile IDs are validated as positive ASCII decimal values within 
 Discord permission bitfields are additionally capped to unsigned 64-bit range; a 20-digit decimal value above `2^64 - 1` is rejected even if its low bits appear to grant Manage Server.
 
 Dashboard security settings accept channel IDs only as positive ASCII decimal snowflakes within PostgreSQL signed BIGINT range. Unicode digit lookalikes, signed forms, zero and out-of-range values are rejected during request validation.
+
+Dashboard moderation and audit query filters (`target_id` and `actor_id`) accept only ASCII decimal snowflakes. Unicode digit lookalikes are rejected with HTTP 422 rather than being coerced into numeric database identifiers.
