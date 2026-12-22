@@ -856,8 +856,8 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
         assert response.status_code == 200
         assert response.json() == {"guilds": [
             {"id": "11", "name": "Managed", "icon": None, "is_owner": False, "can_manage": True},
-            {"id": "12", "name": "Owned", "icon": None, "is_owner": True, "can_manage": True},
             {"id": "20", "name": "Maximum uint64 permissions", "icon": None, "is_owner": False, "can_manage": True},
+            {"id": "12", "name": "Owned", "icon": None, "is_owner": True, "can_manage": True},
         ]}
         assert "private-access-token" not in response.text
         assert "private-refresh-token" not in response.text
