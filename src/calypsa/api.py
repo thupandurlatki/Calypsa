@@ -1587,10 +1587,15 @@ def create_app(
                 or not isinstance(name, str)
             ):
                 continue
-            try:
-                permissions = int(str(guild.get("permissions", "0")))
-            except ValueError:
+            raw_permissions = guild.get("permissions")
+            if (
+                not isinstance(raw_permissions, str)
+                or not raw_permissions.isascii()
+                or not raw_permissions.isdecimal()
+                or len(raw_permissions) > 20
+            ):
                 continue
+            permissions = int(raw_permissions)
             is_owner = guild.get("owner") is True
             can_manage = is_owner or bool(permissions & (8 | 32))
             if can_manage:
