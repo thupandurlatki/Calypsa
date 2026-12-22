@@ -207,3 +207,68 @@ class MassbanApprovalService:
         if value.tzinfo is None:
             return value.replace(tzinfo=UTC)
         return value.astimezone(UTC)
+
+
+async def execute_approved_massban(
+    database, *, guild, reviewer, request_id: int,
+) -> tuple[str, list[dict[str, object]]] | None:
+    """Claim and execute an approved batch once, using the reviewer as executor.
+
+    A crash after the claim leaves the request in `executing` for manual
+    reconciliation; it is never automatically replayed because Discord bans
+    are external side effects and the last outcome may be ambiguous.
+    """
+    import discord
+
+    from calypsa.moderation import ModerationError, ModerationService
+
+    async with database.session() as session:
+        request = await MassbanApprovalService(session).claim_execution(
+            guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
+        )
+        if request is None:
+            return None
+        target_ids = list(request.target_user_ids)
+        reason = request.reason
+        await session.commit()
+
+    results: list[dict[str, object]] = []
+    for target_id in target_ids:
+        try:
+            target = guild.get_member(target_id)
+            if target is None:
+                target = await guild.fetch_member(target_id)
+        except discord.NotFound:
+            results.append({"target_id": target_id, "status": "skipped", "message": "Member is no longer in this server."})
+            continue
+        except Exception:
+            results.append({"target_id": target_id, "status": "unknown", "message": "Member lookup failed; inspect before retrying."})
+            continue
+        try:
+            async with database.session() as session:
+                case = await ModerationService(session).execute(
+                    guild, reviewer, target, "ban", reason,
+                )
+            results.append({
+                "target_id": target_id, "status": "completed",
+                "case_number": case.case_number,
+            })
+        except ModerationError as exc:
+            results.append({
+                "target_id": target_id, "status": "failed",
+                "message": str(exc)[:300],
+            })
+        except Exception:
+            results.append({
+                "target_id": target_id, "status": "unknown",
+                "message": "Moderation outcome may be ambiguous; inspect Discord and case history.",
+            })
+
+    async with database.session() as session:
+        service = MassbanApprovalService(session)
+        await service.finish_execution(
+            guild_id=guild.id, request_id=request_id,
+            reviewer_id=reviewer.id, results=results,
+        )
+        await session.commit()
+    return ("completed" if all(item["status"] == "completed" for item in results) else "partial", results)
