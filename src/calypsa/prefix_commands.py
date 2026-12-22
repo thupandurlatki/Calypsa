@@ -925,6 +925,24 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.send("✅ Full-server lockdown successful.")
 
+    @commands.command(name="permissions", aliases=["perms", "myperms"])
+    async def permissions_prefix(self, ctx: commands.Context, target: discord.Member | None = None) -> None:
+        """Show effective Calypsa permissions for yourself or another member."""
+        database, guild, actor = self._database(ctx)
+        subject_member = target or actor
+        subject = Subject(guild_id=guild.id, user_id=subject_member.id, is_guild_owner=(subject_member.id == guild.owner_id))
+        from calypsa.rbac import RBAC_PERMISSION_CATALOG
+        async with database.session() as session:
+            service = RBACService(session)
+            decisions = [(key, await service.check(subject, key)) for key in RBAC_PERMISSION_CATALOG]
+        granted = [(key, decision) for key, decision in decisions if decision.allowed]
+        denied = [(key, decision) for key, decision in decisions if not decision.allowed]
+        lines = [f"Effective Calypsa permissions for {subject_member}", f"Granted: {len(granted)} · Not granted: {len(denied)}"]
+        lines.extend(f"YES {key}" + (f" · via {decision.matched_by}" if decision.matched_by else "") for key, decision in granted)
+        lines.extend(f"NO  {key}" for key, decision in denied)
+        output = "\n".join(lines)
+        for offset in range(0, len(output), 1900):
+            await ctx.reply(output[offset:offset + 1900], mention_author=False)
     # RBAC role commands use Calypsa's internal roles, not Discord roles.
     @commands.group(name="role", invoke_without_command=True)
     async def role_prefix(self, ctx: commands.Context) -> None:
