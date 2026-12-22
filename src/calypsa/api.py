@@ -1599,6 +1599,8 @@ def create_app(
             ):
                 continue
             permissions = int(raw_permissions)
+            if permissions > (1 << 64) - 1:
+                continue
             is_owner = guild.get("owner") is True
             can_manage = is_owner or bool(permissions & (8 | 32))
             if can_manage:
