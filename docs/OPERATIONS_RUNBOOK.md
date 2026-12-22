@@ -34,6 +34,8 @@ Application commands are synchronized only when their serialized definitions cha
 
 The Discord application must have the privileged intents required by enabled features (members and message content). Grant only the bot permissions needed for its configured moderation, channel, role and community features.
 
+Voice support dependencies are installed through the `discord.py[voice]` extra in both dependency manifests. This includes the supported voice transport dependencies (PyNaCl and DAVE support); voice features still require the bot's Discord voice permissions and a reachable UDP path. If voice is not enabled in a guild, these packages remain idle.
+
 ### Dashboard API (only when separately deployed)
 
 - `DATABASE_URL` — shared PostgreSQL database.
