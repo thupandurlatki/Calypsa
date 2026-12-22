@@ -298,3 +298,5 @@ The process-local dashboard limiter expires entries using elapsed age (`now - ti
 The inclusive unsigned 64-bit boundary is tested: `18446744073709551615` is accepted, while an over-range value whose low bits include Manage Server is rejected.
 
 The authorization-code callback accepts `expires_in` only as a non-boolean integer in the session store's supported range (1–31,536,000 seconds). Out-of-range, negative, zero, boolean and fractional lifetimes are rejected as invalid provider data before a session is written.
+
+OAuth refresh responses must provide `expires_in` as a non-boolean integer from 1 through 31,536,000 seconds. Invalid values are rejected before refreshed credentials are persisted; the API reports a temporary authentication-refresh failure and retains the existing stored credentials.
