@@ -17,6 +17,7 @@ from calypsa.audit_logging import AuditLogService
 from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
+from calypsa.massban_approvals import MassbanApprovalService, execute_approved_massban
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -562,7 +563,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.command(name="massban")
     async def massban_prefix(self, ctx: commands.Context, member_ids: str, confirmation: str, *, reason: str) -> None:
-        """Usage: massban ID,ID CONFIRM reason — 1–5 unique ASCII snowflake IDs."""
+        """Usage: massban ID,ID CONFIRM reason — submits a 1–5 target request for independent staff approval."""
         database, guild, actor = self._database(ctx)
         if confirmation.upper() != "CONFIRM":
             await ctx.reply("Explicit confirmation is required. Use: `massban ID,ID CONFIRM reason`.", mention_author=False)
@@ -589,23 +590,88 @@ class PrefixCommands(commands.Cog):
                     await ctx.reply(f"Member ID {user_id} is not a member of this server.", mention_author=False)
                     return
             targets.append(target)
+        async with database.session() as session:
+            request = await MassbanApprovalService(session).create_request(
+                guild_id=guild.id, requester_id=actor.id,
+                target_user_ids=[target.id for target in targets], reason=reason,
+            )
+            await session.commit()
         await ctx.reply(
-            f"Massban confirmed for {len(targets)} members by {actor.mention}. Processing…",
+            f"Massban request **#{request.id}** submitted for independent staff approval "
+            f"({len(targets)} target(s)). No bans have been executed yet.",
             mention_author=False,
         )
-        results = []
-        for target in targets:
-            try:
-                async with database.session() as session:
-                    case = await ModerationService(session).execute(guild, actor, target, "ban", reason)
-                results.append(f"OK · {target.mention} · Case #{case.case_number}")
-            except ModerationError as exc:
-                results.append(f"Skipped · {target.mention} · {exc}")
-            except Exception:
-                log.exception("Prefix massban failed for target %s", target.id)
-                results.append(f"Error · {target.mention} · internal error")
-        for start in range(0, len(results), 10):
-            await ctx.send("**Massban results**\n" + "\n".join(results[start:start + 10]))
+
+    @commands.command(name="massban-requests")
+    async def massban_requests_prefix(self, ctx: commands.Context) -> None:
+        """List massban requests awaiting a second staff member's review."""
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
+                await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
+                return
+            requests = await MassbanApprovalService(session).list_pending(guild_id=guild.id)
+        if not requests:
+            await ctx.reply("There are no massban requests awaiting approval.", mention_author=False)
+            return
+        lines = [
+            f"**#{item.id}** · requester <@{item.requester_id}> · "
+            f"{len(item.target_user_ids)} target(s) · expires {discord.utils.format_dt(item.expires_at, style='R')}"
+            for item in requests
+        ]
+        await ctx.reply("**Pending massban approvals**\n" + "\n".join(lines), mention_author=False)
+
+    @commands.command(name="massban-review")
+    async def massban_review_prefix(
+        self, ctx: commands.Context, request_id: int, decision: str, *, note: str = "",
+    ) -> None:
+        """Usage: massban-review REQUEST_ID approve|reject [note] — requester cannot review own request."""
+        database, guild, actor = self._database(ctx)
+        normalized = decision.strip().lower()
+        if normalized not in {"approve", "reject"}:
+            await ctx.reply("Decision must be `approve` or `reject`.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
+                await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
+                return
+            reviewed = await MassbanApprovalService(session).review_request(
+                guild_id=guild.id, request_id=request_id, reviewer_id=actor.id,
+                approve=(normalized == "approve"), note=note,
+            )
+            if reviewed:
+                await session.commit()
+        if not reviewed:
+            await ctx.reply(
+                "Request not found, expired, already reviewed, or you are its requester.",
+                mention_author=False,
+            )
+            return
+        if normalized == "reject":
+            await ctx.reply(f"Massban request **#{request_id}** rejected.", mention_author=False)
+            return
+        if not actor.guild_permissions.ban_members:
+            await ctx.reply("You need Discord Ban Members permission to execute an approved batch.", mention_author=False)
+            return
+        if guild.me is None or not guild.me.guild_permissions.ban_members:
+            await ctx.reply("Calypsa is missing Discord Ban Members permission.", mention_author=False)
+            return
+        outcome = await execute_approved_massban(
+            database, guild=guild, reviewer=actor, request_id=request_id,
+        )
+        if outcome is None:
+            await ctx.reply("The request was approved but could not be claimed for execution. Inspect its state.", mention_author=False)
+            return
+        status, results = outcome
+        summary = "\n".join(
+            f"• <@{item['target_id']}> — {item['status']}"
+            + (f" · Case #{item['case_number']}" if item.get("case_number") else "")
+            for item in results
+        )
+        await ctx.reply(
+            f"Massban request **#{request_id}** finished with status **{status}**.\n{summary}",
+            mention_author=False,
+        )
 
     @commands.command(name="slowmode")
     async def slowmode_prefix(self, ctx: commands.Context, seconds: int) -> None:
