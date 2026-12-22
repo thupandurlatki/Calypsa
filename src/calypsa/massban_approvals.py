@@ -118,6 +118,17 @@ class MassbanApprovalService:
         )).all())
         return rows
 
+    async def get_request(
+        self, *, guild_id: int, request_id: int,
+    ) -> MassbanApprovalRequest | None:
+        """Return one request only within its owning guild."""
+        return await self.session.scalar(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.id == request_id,
+                MassbanApprovalRequest.guild_id == guild_id,
+            )
+        )
+
     async def review_request(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
         approve: bool, note: str | None = None,
