@@ -9,7 +9,7 @@ This runbook describes the implemented deployment topology and a conservative re
 - **Dashboard API:** separate container entrypoint (`Dockerfile.api`, `calypsa-api`); not part of the existing worker process.
 - **Dashboard frontend:** separate Nginx container under `dashboard/Dockerfile`; proxies same-origin `/auth`, `/api` and `/health` requests to the private API.
 
-The currently configured Railway deployment is the existing Discord worker and PostgreSQL. The worker service has one pre-deploy command configured: `alembic upgrade head`. Railway executes it before starting each new worker deployment. The Python bot startup hook checks database connectivity, registers the command tree, and synchronizes Discord application commands only when the persisted definition hash changes; runtime workers start after the Discord gateway connects. Do not create another bot worker. The dashboard API and frontend are not publicly available until their separate services, OAuth settings, domains and secrets are deliberately provisioned. The existing Calypsa worker currently has no public service domain and exposes only its private network endpoint; keep DASHBOARD_TRUST_RAILWAY_X_REAL_IP=false on this worker. Enable the option only on a separately deployed API that receives public-edge traffic, after confirming every private-network caller in that environment is trusted.
+Production currently runs four Railway services: the existing Discord worker, PostgreSQL, a private Dashboard API, and a public Dashboard frontend. The worker remains the only bot process and retains its pre-deploy command `alembic upgrade head`; Railway runs it before each worker deployment. The Python bot startup hook checks database connectivity, registers the command tree, and synchronizes Discord application commands only when the persisted definition hash changes. Do not create another bot worker or another migration runner. The API runs one replica on the private endpoint `calypsa-api.railway.internal:8000`; the frontend runs one replica and is exposed at `https://calypsa-dashboard-production.up.railway.app`. The frontend proxies same-origin `/auth`, `/api`, and `/health` routes to the private API. Both worker and API keep `DASHBOARD_TRUST_RAILWAY_X_REAL_IP=false` because the API receives private-network traffic from Nginx, not the public edge directly.
 
 ## 2. Required and optional configuration
 
@@ -38,11 +38,12 @@ Voice support remains intentionally disabled in the production worker for now. T
 
 The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verification requests; keep `httpx` in the main runtime dependency set (not only the development extra) so the production API image can start.
 
-### Dashboard API (only when separately deployed)
+### Dashboard API
 
 - `DATABASE_URL` — shared PostgreSQL database.
 - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` — OAuth application credentials.
-- `DASHBOARD_OAUTH_REDIRECT_URI` — exact HTTPS callback URL registered in Discord.
+- `DASHBOARD_OAUTH_REDIRECT_URI` — set to `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback`; register this exact URL in the Discord Developer Portal.
+- `DISCORD_CLIENT_SECRET` — still required on the Calypsa API service before OAuth login can become ready; set it directly in Railway and do not expose it to the frontend.
 - `DASHBOARD_SESSION_SECRET` — high-entropy secret of at least 32 characters.
 - `DISCORD_BOT_TOKEN` — private shared-variable reference to the existing bot token, required for member verification during RBAC role assignment.
 - `PORT=8000` — container listener; Railway may provide this automatically.
@@ -50,12 +51,14 @@ The Dashboard API imports `httpx` at runtime for Discord OAuth and member-verifi
 
 Keep the API private/internal. Never expose OAuth client secrets, bot tokens, session secrets or database URLs to the frontend. Keep the API at one replica while its bounded OAuth limiter is process-local. Leave DASHBOARD_TRUST_RAILWAY_X_REAL_IP false unless requests pass through Railway's public edge and all services with private-network access are trusted; private callers can bypass the edge's header sanitization. Even when enabled, duplicate or malformed X-Real-IP headers fall back to the ASGI peer address.
 
-### Dashboard frontend (only when separately deployed)
+### Dashboard frontend
 
 - Build from `dashboard/Dockerfile`, with service root `/dashboard`.
 - Set `CALYPSA_API_UPSTREAM` to the private API URL, including the API port.
-- Add a public domain only after the API is healthy.
-- Configure the exact callback `https://<dashboard-domain>/auth/discord/callback` in Discord and set the same value on the API.
+- Production public domain: `calypsa-dashboard-production.up.railway.app` (container port 8080).
+- The API is private; frontend upstream is `http://calypsa-api.railway.internal:8000`.
+- API and frontend healthchecks use `/health/ready`; the API is healthy and the frontend same-origin health proxy has passed.
+- OAuth remains gated until the API `DISCORD_CLIENT_SECRET` is set and the exact callback URL is registered in Discord.
 
 ## 3. Health and smoke checks
 
