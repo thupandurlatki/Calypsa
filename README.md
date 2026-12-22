@@ -1219,3 +1219,5 @@ Dashboard guild discovery accepts only positive ASCII decimal guild IDs within P
 Dashboard guild discovery also requires Discord's `permissions` bitfield to be a bounded ASCII decimal string. Negative, signed, Unicode-digit, non-string and overlong values are ignored; malformed permission metadata can never be interpreted as granting Manage Server.
 
 Discord OAuth profile IDs are validated as positive ASCII decimal values within PostgreSQL signed BIGINT range before session creation. Invalid IDs fail the OAuth callback as invalid provider data, rather than surfacing later as a session-storage failure.
+
+Discord permission bitfields are additionally capped to unsigned 64-bit range; a 20-digit decimal value above `2^64 - 1` is rejected even if its low bits appear to grant Manage Server.
