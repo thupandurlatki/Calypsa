@@ -2819,6 +2819,14 @@ async def test_dashboard_oauth_login_rate_limit_returns_retry_after():
 
 @pytest.mark.asyncio
 async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
+    class UnreadableBodyStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            raise AssertionError("Guild-member verification must not consume the response body.")
+            yield b""
+
+        async def aclose(self) -> None:
+            return None
+
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/oauth2/token":
             return httpx.Response(200, json={
@@ -2832,7 +2840,7 @@ async def test_dashboard_rbac_role_mutations_use_service_hierarchy_and_audit():
             ])
         if request.url.path == "/api/v10/guilds/777/members/456":
             assert request.headers["Authorization"] == "Bot test-discord-bot-token"
-            return httpx.Response(200, json={"user": {"id": "456"}})
+            return httpx.Response(200, stream=UnreadableBodyStream())
         return httpx.Response(404)
 
     databases: list[FakeDatabase] = []

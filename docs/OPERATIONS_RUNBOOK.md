@@ -828,3 +828,8 @@ The 64 KiB provider-response limit is measured after HTTP content decompression.
 A small compressed response cannot expand into an oversized JSON payload; the
 boundary test also confirms that a response exactly at the configured limit is
 accepted.
+
+
+Guild-member verification is tested with a response stream that fails if
+consumed. The endpoint must rely only on status and retry metadata and close
+the unused body stream.

@@ -1164,3 +1164,10 @@ Regression coverage now verifies that a valid JSON response exactly at the
 64 KiB boundary is accepted, while a compact gzip response that expands beyond
 64 KiB is rejected. The size ceiling therefore applies to the bytes the parser
 actually processes, not merely the compressed network payload.
+
+
+### Phase 15 — Production readiness (Part 401): prove status-only Discord member verification
+
+A regression test now supplies a response stream that raises if read. The
+guild-member verification path still succeeds because it consumes only the
+HTTP status and retry metadata, then closes the unused response stream.

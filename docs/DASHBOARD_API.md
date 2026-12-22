@@ -248,3 +248,7 @@ unused response body.
 
 The response-size regression suite covers both the exact 64 KiB accepted
 boundary and compressed responses whose decompressed JSON exceeds the limit.
+
+
+The guild-member verification integration test uses an unreadable response
+stream to ensure the endpoint never buffers or parses a body it does not need.

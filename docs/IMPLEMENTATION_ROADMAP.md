@@ -3823,4 +3823,14 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Exercise the same streaming parser used by token, profile, refresh and guild-list calls.
 - [x] Preserve strict UTF-8, duplicate-member and numeric-value validation.
 - [x] Update README, Dashboard API documentation and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1652 passed all 7 jobs (container builds, PostgreSQL restore integration, security/quality, dashboard build and dependency audit, and Python 3.11/3.12/3.13 unit tests). Railway deployment `2403a33a-aef5-4ba4-8221-fd3a12a82172` reached `SUCCESS`; production Postgres remains `SUCCESS`. No staged Railway changes remain.
+
+
+## Phase 15 — Production Readiness (Part 401): Prove status-only Discord member verification
+
+- [x] Add a response stream that raises if the endpoint attempts to consume it.
+- [x] Verify successful guild-member checks use only status and retry metadata.
+- [x] Verify the unused response stream is closed without parsing or buffering its body.
+- [x] Preserve existing RBAC hierarchy, permission and audit integration behavior.
+- [x] Update README, Dashboard API documentation and Operations Runbook.
 - [ ] Final verification pending.
