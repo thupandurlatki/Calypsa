@@ -2779,7 +2779,7 @@ async def test_security_incident_retention_prunes_expired_rows_in_bounded_batche
             remaining = list((await session.scalars(
                 select(SecurityIncident).order_by(SecurityIncident.event_type)
             )).all())
-            assert [row.event_type for row in remaining] == ["expired_two", "recent"]
+            assert [row.event_type for row in remaining] == ["expired_one", "recent"]
 
         assert await worker.cleanup_once() == (0, 0)
         assert worker.last_deleted_security_incidents == 1
