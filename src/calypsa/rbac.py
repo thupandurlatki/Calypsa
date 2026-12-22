@@ -107,17 +107,35 @@ class RBACService:
         self.session = session
 
     async def ensure_builtin_roles(self, guild_id: int) -> None:
-        """Create missing baseline roles without overwriting administrator edits."""
+        """Create baseline roles and backfill missing defaults on existing system roles.
+
+        Existing administrator-added permissions are preserved. A same-named
+        non-system role is left untouched to avoid taking ownership of a custom
+        role created by a server administrator.
+        """
+        priorities = {"Trusted": 10, "Moderator": 50, "Admin": 100}
         for name, permissions in BUILTIN_ROLE_PERMISSIONS.items():
             role = await self.session.scalar(
                 select(GuildRole).where(GuildRole.guild_id == guild_id, GuildRole.name == name)
             )
             if role is None:
-                role = GuildRole(guild_id=guild_id, name=name, priority={"Trusted": 10, "Moderator": 50, "Admin": 100}[name], is_system=True)
+                role = GuildRole(
+                    guild_id=guild_id,
+                    name=name,
+                    priority=priorities[name],
+                    is_system=True,
+                )
                 self.session.add(role)
                 await self.session.flush()
-                for permission in permissions:
-                    self.session.add(RolePermission(role_id=role.id, permission=permission))
+            elif not role.is_system:
+                continue
+
+            existing_permissions = set((await self.session.scalars(
+                select(RolePermission.permission).where(RolePermission.role_id == role.id)
+            )).all())
+            missing_permissions = permissions - existing_permissions
+            for permission in missing_permissions:
+                self.session.add(RolePermission(role_id=role.id, permission=permission))
         await self.session.flush()
 
     async def _actor_priority(self, actor: Subject) -> int:
