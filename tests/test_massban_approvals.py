@@ -247,8 +247,13 @@ async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessio
             pending = await service.list_pending(guild_id=100, now=now)
             assert [item.id for item in pending] == [active.id]
         assert (await session.get(MassbanApprovalRequest, stale.id)).status == "expired"
+        for target_id in (13, 14, 15, 16):
+            await service.create_request(
+                guild_id=100, requester_id=42, target_user_ids=[target_id],
+                reason="Additional pending request", now=now,
+            )
         with pytest.raises(MassbanApprovalError, match="maximum number"):
             await service.create_request(
-                guild_id=100, requester_id=42, target_user_ids=[13], reason="Too many",
+                guild_id=100, requester_id=42, target_user_ids=[17], reason="Too many",
                 now=now,
             )
