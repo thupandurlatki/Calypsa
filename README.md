@@ -1221,3 +1221,5 @@ Dashboard guild discovery also requires Discord's `permissions` bitfield to be a
 Discord OAuth profile IDs are validated as positive ASCII decimal values within PostgreSQL signed BIGINT range before session creation. Invalid IDs fail the OAuth callback as invalid provider data, rather than surfacing later as a session-storage failure.
 
 Discord permission bitfields are additionally capped to unsigned 64-bit range; a 20-digit decimal value above `2^64 - 1` is rejected even if its low bits appear to grant Manage Server.
+
+Dashboard security settings accept channel IDs only as positive ASCII decimal snowflakes within PostgreSQL signed BIGINT range. Unicode digit lookalikes, signed forms, zero and out-of-range values are rejected during request validation.
