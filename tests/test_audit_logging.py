@@ -2817,3 +2817,23 @@ async def test_security_incident_retention_preserves_rows_inside_retention_perio
             assert len(list((await session.scalars(select(SecurityIncident))).all())) == 1
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_successful_retention_pass_clears_previous_error(monkeypatch):
+    from unittest.mock import AsyncMock
+    from calypsa.audit_logging import AuditOutboxRetentionWorker
+
+    worker = AuditOutboxRetentionWorker(lambda: None)
+    worker.last_error_at = "2026-12-22T11:30:00+00:00"
+    worker._prune_status = AsyncMock(return_value=0)
+    worker._prune_history = AsyncMock(return_value=0)
+    worker._prune_security_incidents = AsyncMock(return_value=0)
+
+    await worker.cleanup_once()
+
+    assert worker.last_error_at is None
+    assert worker.last_run_at is not None
+    worker._prune_status.assert_awaited()
+    worker._prune_history.assert_awaited_once()
+    worker._prune_security_incidents.assert_awaited_once()

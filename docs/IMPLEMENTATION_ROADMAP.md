@@ -4215,3 +4215,12 @@ Part 435 follow-up: after the retention tests passed in CI #1779, the cleanup do
 - [x] Compatibility pass: the existing worker lifecycle and metrics remain unchanged; no new tasks, environment variables, commands, RBAC permissions, schema changes or migrations; normal unconfigured/no-database states do not generate false retention warnings.
 - [x] Update Operations Runbook.
 - [x] Final verification: GitHub Actions run #1787 passed all 7 jobs (Python 3.11/3.12/3.13, security-quality, PostgreSQL restore integration, container builds and dashboard build). Railway deployment `ddcee0b4-a07c-4a1a-a201-c1a56c0971d9` reached `SUCCESS`; both production services are healthy with zero issues/failures.
+
+
+## Phase 15 — Production Readiness (Part 440): Verify retention health recovery
+
+- [x] Add a worker-level regression test proving a successful cleanup pass clears a previous retention error timestamp.
+- [x] Verify the pass still invokes terminal-outbox, audit-history and security-incident pruning while retaining the existing return contract.
+- [x] Compatibility pass: the health warning introduced in Part 439 clears naturally after a successful pass; no worker lifecycle, retry interval, metrics, schema, command or RBAC changes.
+- [x] Keep Operations Runbook recovery guidance aligned with the tested behavior.
+- [ ] Final CI and production verification pending.
