@@ -1422,6 +1422,7 @@ def create_app(
                     or not isinstance(username, str)
                     or not isinstance(refresh_token, str) or not refresh_token
                     or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+                    or not 1 <= expires_in <= 31_536_000
                 ):
                     raise ValueError("Discord returned an invalid OAuth profile or token response.")
         except (httpx.HTTPError, ValueError, TypeError):
