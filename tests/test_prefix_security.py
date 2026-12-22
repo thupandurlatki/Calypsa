@@ -390,3 +390,68 @@ async def test_security_allowlist_removal_audits_only_actual_removals():
     assert not any(isinstance(call.args[0], AuditLogEntry)
                    for call in session.add.call_args_list)
     session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"enabled": "yes"}, {"enabled": 1}, {"threshold": True},
+        {"threshold": 1.5}, {"threshold": 101}, {"window": False},
+        {"window": 121},
+    ],
+)
+async def test_security_raid_configuration_rejects_invalid_types_and_ranges_before_database(kwargs):
+    from calypsa.security_monitor import SecurityError, SecurityService
+
+    session = Mock()
+    session.get = AsyncMock()
+    with pytest.raises(SecurityError):
+        await SecurityService(session).configure_raid(10, 20, **kwargs)
+    session.get.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"enabled": "false"}, {"enabled": 0}, {"threshold": True},
+        {"threshold": 1.5}, {"threshold": 21}, {"window": False},
+        {"window": 121},
+    ],
+)
+async def test_security_anti_nuke_configuration_rejects_invalid_types_and_ranges_before_database(kwargs):
+    from calypsa.security_monitor import SecurityError, SecurityService
+
+    session = Mock()
+    session.get = AsyncMock()
+    with pytest.raises(SecurityError):
+        await SecurityService(session).configure_anti_nuke(10, 20, **kwargs)
+    session.get.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel_id", [0, -1, True, 1.5, "30"])
+async def test_security_channel_configuration_rejects_invalid_ids_before_database(channel_id):
+    from calypsa.security_monitor import SecurityError, SecurityService
+
+    session = Mock()
+    session.get = AsyncMock()
+    with pytest.raises(SecurityError, match="Channel ID"):
+        await SecurityService(session).set_alert_channel(10, 20, channel_id)
+    session.get.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_security_configuration_rejects_invalid_actor_and_allowlist_reason_before_database():
+    from calypsa.security_monitor import SecurityError, SecurityService
+
+    session = Mock()
+    session.scalar = AsyncMock()
+    session.get = AsyncMock()
+    with pytest.raises(SecurityError, match="Actor ID"):
+        await SecurityService(session).configure_raid(10, True, enabled=True)
+    with pytest.raises(SecurityError, match="reason"):
+        await SecurityService(session).add_allowlist(10, 40, 20, reason=123)
+    session.get.assert_not_awaited()
+    session.scalar.assert_not_awaited()

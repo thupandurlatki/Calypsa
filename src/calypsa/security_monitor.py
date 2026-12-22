@@ -115,14 +115,40 @@ class SecurityService:
             details=details or {},
         ))
 
+    @staticmethod
+    def _validate_configuration_identity(guild_id: int, actor_id: int) -> None:
+        for value, label in ((guild_id, "Guild ID"), (actor_id, "Actor ID")):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise SecurityError(f"{label} must be a positive integer.")
+
+    @staticmethod
+    def _validate_optional_integer(value: int | None, label: str, minimum: int, maximum: int) -> None:
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, int)
+            or not minimum <= value <= maximum
+        ):
+            raise SecurityError(f"{label} must be an integer between {minimum} and {maximum}.")
+
+    @staticmethod
+    def _validate_enabled(enabled: bool | None) -> None:
+        if enabled is not None and not isinstance(enabled, bool):
+            raise SecurityError("Enabled must be a boolean value.")
+
+    @staticmethod
+    def _validate_channel_id(channel_id: int | None) -> None:
+        if channel_id is not None and (
+            isinstance(channel_id, bool) or not isinstance(channel_id, int) or channel_id <= 0
+        ):
+            raise SecurityError("Channel ID must be a positive integer or None.")
+
     async def configure_raid(
         self, guild_id: int, actor_id: int, *, enabled: bool | None = None,
         threshold: int | None = None, window: int | None = None,
     ) -> GuildSecuritySettings:
-        if threshold is not None and not 2 <= threshold <= 100:
-            raise SecurityError("Raid threshold must be between 2 and 100 joins.")
-        if window is not None and not 3 <= window <= 120:
-            raise SecurityError("Raid window must be between 3 and 120 seconds.")
+        self._validate_configuration_identity(guild_id, actor_id)
+        self._validate_enabled(enabled)
+        self._validate_optional_integer(threshold, "Raid threshold", 2, 100)
+        self._validate_optional_integer(window, "Raid window", 3, 120)
         settings = await self._settings(guild_id, actor_id)
         if enabled is not None:
             settings.raid_enabled = enabled
@@ -143,10 +169,10 @@ class SecurityService:
         self, guild_id: int, actor_id: int, *, enabled: bool | None = None,
         threshold: int | None = None, window: int | None = None,
     ) -> GuildSecuritySettings:
-        if threshold is not None and not 2 <= threshold <= 20:
-            raise SecurityError("Anti-nuke threshold must be between 2 and 20 actions.")
-        if window is not None and not 3 <= window <= 120:
-            raise SecurityError("Anti-nuke window must be between 3 and 120 seconds.")
+        self._validate_configuration_identity(guild_id, actor_id)
+        self._validate_enabled(enabled)
+        self._validate_optional_integer(threshold, "Anti-nuke threshold", 2, 20)
+        self._validate_optional_integer(window, "Anti-nuke window", 3, 120)
         settings = await self._settings(guild_id, actor_id)
         if enabled is not None:
             settings.anti_nuke_enabled = enabled
@@ -166,6 +192,8 @@ class SecurityService:
     async def set_alert_channel(
         self, guild_id: int, actor_id: int, channel_id: int | None
     ) -> GuildSecuritySettings:
+        self._validate_configuration_identity(guild_id, actor_id)
+        self._validate_channel_id(channel_id)
         settings = await self._settings(guild_id, actor_id)
         settings.alert_channel_id = channel_id
         self._record_configuration_audit(
@@ -178,6 +206,8 @@ class SecurityService:
     async def set_honeypot_channel(
         self, guild_id: int, actor_id: int, channel_id: int | None
     ) -> GuildSecuritySettings:
+        self._validate_configuration_identity(guild_id, actor_id)
+        self._validate_channel_id(channel_id)
         settings = await self._settings(guild_id, actor_id)
         settings.honeypot_channel_id = channel_id
         self._record_configuration_audit(
@@ -197,6 +227,10 @@ class SecurityService:
     async def add_allowlist(
         self, guild_id: int, user_id: int, actor_id: int, reason: str | None = None
     ) -> SecurityAllowlist:
+        self._validate_configuration_identity(guild_id, actor_id)
+        self._validate_configuration_identity(guild_id, user_id)
+        if reason is not None and not isinstance(reason, str):
+            raise SecurityError("Allowlist reason must be a string or None.")
         if reason is not None and len(reason) > 500:
             raise SecurityError("Allowlist reason cannot exceed 500 characters.")
         existing = await self.session.scalar(select(SecurityAllowlist).where(
@@ -219,6 +253,8 @@ class SecurityService:
     async def remove_allowlist(
         self, guild_id: int, user_id: int, actor_id: int,
     ) -> bool:
+        self._validate_configuration_identity(guild_id, actor_id)
+        self._validate_configuration_identity(guild_id, user_id)
         result = await self.session.execute(delete(SecurityAllowlist).where(
             SecurityAllowlist.guild_id == guild_id,
             SecurityAllowlist.user_id == user_id,

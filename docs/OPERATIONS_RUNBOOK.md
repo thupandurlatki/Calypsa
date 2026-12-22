@@ -918,3 +918,6 @@ When an expired alert cooldown is re-armed, its key is moved to the newest posit
 ### Security configuration audit trail
 
 Changes made through the shared security service (anti-raid and anti-nuke settings, alert and honeypot channels, and security allowlist additions/removals) create actor-attributed `audit_log_entries` rows atomically with the configuration change. A failed configuration transaction therefore cannot leave an orphaned audit event. Removing a member who is not allowlisted does not create a removal event. Prefix security commands retain the shared `security.manage` RBAC guard; runtime incident events remain in the separate security incident history.
+
+
+Security configuration inputs are validated at the shared service boundary: IDs must be positive integers (not booleans), enable flags must be booleans, thresholds/windows must be bounded integers (not booleans or fractions), and allowlist reasons must be strings up to 500 characters. Invalid requests are rejected before database access, independent of command adapter.

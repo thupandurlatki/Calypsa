@@ -4072,7 +4072,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression tests proving invalid mutation inputs do not read or write database state.
 - [x] Compatibility pass: prefix/slash ranges and shared RBAC remain aligned; service-level audit events, rule management, message enforcement, incidents, rate tracking and bot lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1768 passed all 7 jobs; Railway deployment `cf701cf3-9c38-41af-9254-1463a6874352` reached `SUCCESS`; production health reports 2 services, 0 issues and 0 failures.
 
 ## Phase 15 — Production Readiness (Part 427): Bound security tracker key cardinality
 
@@ -4081,7 +4081,7 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Add regression coverage for eviction, paired-state cleanup and invalid capacity values.
 - [x] Compatibility pass: raid/nuke key shapes, thresholds, sliding-window semantics, alert cooldown semantics for retained keys, incident persistence, RBAC, prefix/slash security commands and bot lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
-- [ ] Final CI and production verification pending.
+- [x] Final verification: GitHub Actions run #1768 passed all 7 jobs; Railway deployment `cf701cf3-9c38-41af-9254-1463a6874352` reached `SUCCESS`; production health reports 2 services, 0 issues and 0 failures.
 
 ## Phase 15 — Production Readiness (Part 428): Refresh cooldown LRU recency on re-arm
 
@@ -4100,5 +4100,16 @@ Automatic anti-nuke response remains manual and alert-only; structure recovery i
 - [x] Pass the authenticated actor ID through the prefix allowlist-removal path.
 - [x] Add regression coverage for actor attribution, event details and removal no-op behavior.
 - [x] Compatibility pass: prefix security commands retain shared `security.manage` RBAC and usage; no slash security command surface exists to drift; incident history and alert delivery remain separate; model schema and lifecycle hooks are unchanged.
+- [x] Update README and Operations Runbook.
+- [x] Final verification: GitHub Actions run #1768 passed all 7 jobs; Railway deployment `cf701cf3-9c38-41af-9254-1463a6874352` reached `SUCCESS`; production health reports 2 services, 0 issues and 0 failures.
+
+
+## Phase 15 — Production Readiness (Part 430): Validate Security configuration at the service boundary
+
+- [x] Require positive integer guild, actor and member IDs; reject booleans and non-integers.
+- [x] Require boolean enable flags and bounded integer raid/anti-nuke thresholds and windows.
+- [x] Require positive integer channel IDs or `None` and string allowlist reasons within the existing 500-character limit.
+- [x] Reject invalid input before database access; add parameterized regression tests.
+- [x] Compatibility pass: prefix security commands continue to call the shared service with authenticated actors and existing `security.manage` RBAC; runtime slash security event handlers remain read/detection-only; command usage, audit event contracts, incident tracking, database schema and bot lifecycle remain unchanged.
 - [x] Update README and Operations Runbook.
 - [ ] Final CI and production verification pending.

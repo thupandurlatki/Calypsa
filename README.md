@@ -1254,3 +1254,6 @@ The anti-raid/anti-nuke tracker now caps both active event-window keys and alert
 
 
 Security configuration changes are recorded as actor-attributed audit events in the same database transaction as anti-raid, anti-nuke, alert-channel, honeypot and allowlist mutations. Allowlist removal is audited only when a matching entry was actually removed.
+
+
+Security configuration service methods reject malformed actor/guild/member/channel IDs, non-boolean enable flags, boolean/fractional/out-of-range thresholds and windows, and non-string allowlist reasons before database access. This validation applies equally to every command path that uses the shared service.
