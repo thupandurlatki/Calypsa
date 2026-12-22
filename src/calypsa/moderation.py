@@ -1,8 +1,10 @@
 """Discord moderation actions with RBAC, hierarchy checks and durable cases."""
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
+import aiohttp
 import discord
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -17,6 +19,10 @@ from calypsa.rbac import RBACService, Subject
 
 class ModerationError(Exception):
     """Raised when a moderation action is not safe or not authorized."""
+
+
+class ModerationOutcomeUnknown(ModerationError):
+    """Raised when Discord may have applied an action but its response was lost/ambiguous."""
 
 
 def parse_massban_member_ids(value: object) -> list[int]:
@@ -242,6 +248,21 @@ class ModerationService:
         except ModerationError:
             raise
         except (discord.Forbidden, discord.NotFound, discord.HTTPException) as exc:
+            # Discord 5xx/408 responses can arrive after the remote action was
+            # accepted. Treat those as ambiguous, never as a safe-to-retry failure.
+            if isinstance(exc, discord.HTTPException) and (exc.status == 408 or exc.status >= 500):
+                case.status = "unknown"
+                self.session.add(AuditLogEntry(
+                    guild_id=guild.id, event_type="moderation_action",
+                    actor_id=actor.id, target_id=target.id, moderation_case_id=case.id,
+                    details={"case_number": case_number, "action": action, "status": case.status,
+                             "discord_http_status": exc.status},
+                ))
+                await self.session.commit()
+                raise ModerationOutcomeUnknown(
+                    f"Discord returned HTTP {exc.status}; the action outcome is unknown. "
+                    f"Case #{case_number} requires manual state inspection before retrying."
+                ) from exc
             case.status = "failed"
             self.session.add(AuditLogEntry(
                 guild_id=guild.id, event_type="moderation_action",
@@ -250,6 +271,19 @@ class ModerationService:
             ))
             await self.session.commit()
             raise ModerationError(f"Discord rejected the action; case #{case_number} was marked failed.") from exc
+        except (asyncio.TimeoutError, aiohttp.ClientError) as exc:
+            case.status = "unknown"
+            self.session.add(AuditLogEntry(
+                guild_id=guild.id, event_type="moderation_action",
+                actor_id=actor.id, target_id=target.id, moderation_case_id=case.id,
+                details={"case_number": case_number, "action": action, "status": case.status,
+                         "discord_transport_error": type(exc).__name__},
+            ))
+            await self.session.commit()
+            raise ModerationOutcomeUnknown(
+                f"Discord connection failed during the action; outcome is unknown. "
+                f"Case #{case_number} requires manual state inspection before retrying."
+            ) from exc
 
         self.session.add(AuditLogEntry(
             guild_id=guild.id, event_type="moderation_action",
