@@ -292,3 +292,5 @@ The guild-list permission bitfield must fit unsigned 64-bit range (`0` through `
 `honeypot_channel_id` and `alert_channel_id` must be positive ASCII decimal Discord snowflakes within signed BIGINT range. The API rejects Unicode digit lookalikes, signed forms, zero and over-range values before applying security settings.
 
 Moderation and audit history query filters `target_id` and `actor_id` use ASCII-only `[0-9]` validation. Unicode decimal characters that Python's `\d` or `int()` might otherwise accept are rejected with HTTP 422.
+
+The process-local dashboard limiter expires entries using elapsed age (`now - timestamp >= window`) rather than `timestamp <= now - window`. This avoids floating-point precision loss when an injected finite monotonic clock has a very large origin, while preserving the exact expiry boundary and bounded-key cleanup.
