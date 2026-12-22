@@ -46,3 +46,8 @@ roles or assign a role to themselves through the command.
 ## Migration
 
 Apply with `alembic upgrade head` after setting `DATABASE_URL`. The RBAC migration is additive and has a downgrade path. Back up production data before applying migrations.
+
+
+## Two-person massban approval
+
+Massban initiation and review are deliberately separate permissions. `moderation.massban` allows a moderator to submit a bounded request; `moderation.massban.approve` allows a different staff member to inspect, approve or reject it. The built-in Moderator role receives `moderation.massban.approve` but does not receive `moderation.massban` or `moderation.massban.bypass_approval` by default. `moderation.massban.bypass_approval` is an explicit opt-in permission: a holder who also has `moderation.massban` can execute a massban directly without a second-staff approval request. Direct execution still passes through `ModerationService`, which checks `moderation.ban`, Discord Ban Members permission, target exemptions and role hierarchy and creates normal moderation cases. Every direct bypass writes a `massban_approval_bypassed` audit event with actor and target IDs. Without the bypass permission, the independent reviewer must hold `moderation.massban.approve` and `moderation.ban`, and cannot be the requester. Admin wildcard and guild-owner RBAC bypass include the new permission; Moderator does not receive it by default.

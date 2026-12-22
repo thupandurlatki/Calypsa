@@ -75,3 +75,15 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a same-site sibling hostname is rejected even when the Origin header equals the configured dashboard origin; confirm Nginx preserves Host authority with $http_host.
 
 - [ ] Verify Nginx forwards the Railway edge X-Real-IP value to the API, while API trust remains disabled by default and is enabled only on a dedicated API with a verified private-network trust boundary.
+
+
+## Massban approval release checks
+
+- [ ] Confirm migration revision `0060_massban_approval_request` is present at the single Alembic head and the controlled pre-deploy migration succeeds exactly once.
+- [ ] Verify both prefix and slash command registration for `massban`, `massban-cancel`, `massban-requests`, `massban-inspect` and `massban-review`.
+- [ ] In a non-production test guild with test accounts only, verify requester confirmation creates a pending request without banning anyone; requester self-review is rejected; a distinct Moderator can inspect and approve; and per-target moderation cases/audit outcomes are recorded.
+- [ ] Verify reject, requester cancellation, 24-hour expiry and same-reviewer retry for an approved-but-unclaimed request.
+- [ ] Verify an approved-but-unclaimed request can be resumed by the same reviewer before its original 24-hour deadline, but expires with an audit event and cannot be claimed after that deadline.
+- [ ] In the non-production test guild, verify a test actor with both `moderation.massban` and `moderation.massban.bypass_approval` can execute directly only after explicit confirmation; verify Moderator has no bypass grant by default and direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemptions while recording `massban_approval_bypassed` plus normal per-target cases.
+- [ ] Verify Discord 5xx/408 and transport-timeout outcomes are stored as `unknown` (not definite `failed`) for both direct-bypass and approved execution; verify clear permission/not-found rejections remain `failed`.
+- [ ] Never test massban execution against real production members. For an interrupted `executing` request or any `unknown` target, inspect stored per-target state, Discord ban state and moderation cases; do not replay automatically.

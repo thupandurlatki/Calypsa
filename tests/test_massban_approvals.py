@@ -1,0 +1,560 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from calypsa.models import AuditLogEntry, Base, MassbanApprovalRequest
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban
+
+
+@pytest_asyncio.fixture
+async def sessions():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    yield factory
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_massban_request_is_durable_guild_scoped_and_audited(sessions):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Repeated raids",
+        )
+        await session.commit()
+        assert request.status == "pending_approval"
+        assert request.expires_at > datetime.now(UTC)
+        pending = await service.list_pending(guild_id=100)
+        assert [item.id for item in pending] == [request.id]
+        assert await service.list_pending(guild_id=200) == []
+        assert (await service.get_request(guild_id=100, request_id=request.id)).id == request.id
+        assert await service.get_request(guild_id=200, request_id=request.id) is None
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_requested",
+        ))
+        assert event is not None
+        assert event.actor_id == 42
+        assert event.details == {"request_id": request.id, "target_count": 2}
+
+
+@pytest.mark.asyncio
+async def test_massban_approval_requires_different_staff_and_is_single_use(sessions):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Abuse",
+        )
+        await session.commit()
+        async with session.begin():
+            assert not await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=42, approve=True,
+            )
+            assert not await service.review_request(
+                guild_id=200, request_id=request.id, reviewer_id=99, approve=True,
+            )
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+                note="Reviewed",
+            )
+            assert not await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+            )
+            assert not await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=100, approve=False,
+            )
+        async with session.begin():
+            assert await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            ) is not None
+            assert await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            ) is None
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "executing"
+        assert stored.reviewer_id == 99
+        assert stored.review_note == "Reviewed"
+
+
+@pytest.mark.asyncio
+async def test_massban_rejection_and_expiry_are_terminal(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        rejected = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Spam", now=now,
+        )
+        expired = await service.create_request(
+            guild_id=100, requester_id=43, target_user_ids=[12],
+            reason="Spam", now=now - timedelta(days=2),
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=rejected.id, reviewer_id=99,
+                approve=False, now=now,
+            )
+            assert not await service.review_request(
+                guild_id=100, request_id=expired.id, reviewer_id=99,
+                approve=True, now=now,
+            )
+        assert (await session.get(MassbanApprovalRequest, rejected.id)).status == "rejected"
+        assert (await session.get(MassbanApprovalRequest, expired.id)).status == "expired"
+
+
+@pytest.mark.asyncio
+async def test_massban_execution_completion_records_per_target_results(sessions):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Spam",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+            )
+            assert await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            )
+        async with session.begin():
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=11, status="started",
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=11, status="completed", case_number=1,
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=12, status="started",
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=12, status="failed", message="Discord rejected action",
+            )
+            assert await service.finish_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            )
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "partial"
+        assert len(stored.results) == 2
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.event_type == "massban_execution_partial",
+        ))
+        assert event is not None
+
+
+@pytest.mark.asyncio
+async def test_massban_requester_can_cancel_only_own_pending_request(sessions):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        own = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11], reason="Spam",
+        )
+        other = await service.create_request(
+            guild_id=100, requester_id=43, target_user_ids=[12], reason="Spam",
+        )
+        await session.commit()
+        async with session.begin():
+            assert not await service.cancel_request(
+                guild_id=100, request_id=other.id, requester_id=42,
+            )
+            assert await service.cancel_request(
+                guild_id=100, request_id=own.id, requester_id=42,
+            )
+        assert (await session.get(MassbanApprovalRequest, own.id)).status == "cancelled"
+        assert (await session.get(MassbanApprovalRequest, other.id)).status == "pending_approval"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ids", [[0], [-1], [True], [1, 1], [], [1, 2, 3, 4, 5, 6], [2**63]])
+async def test_massban_request_rejects_invalid_target_sets(ids, sessions):
+    async with sessions() as session:
+        with pytest.raises(MassbanApprovalError):
+            await MassbanApprovalService(session).create_request(
+                guild_id=100, requester_id=42, target_user_ids=ids,
+                reason="Invalid",
+            )
+
+
+@pytest.mark.asyncio
+async def test_interrupted_massban_keeps_completed_and_started_target_state_for_manual_recovery(sessions):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12], reason="Raid",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+            )
+            assert await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            )
+        async with session.begin():
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=11, status="started",
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=11, status="completed", case_number=8,
+            )
+            assert await service.record_target_result(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                target_id=12, status="started",
+            )
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "executing"
+        assert stored.results == [
+            {"target_id": 11, "status": "completed", "case_number": 8},
+            {"target_id": 12, "status": "started"},
+        ]
+        await session.commit()
+        async with session.begin():
+            assert not await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            )
+            assert not await service.finish_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+            )
+
+
+@pytest.mark.asyncio
+async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        stale = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11], reason="Expired",
+            now=now - timedelta(days=2),
+        )
+        active = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[12], reason="Active",
+            now=now,
+        )
+        await session.commit()
+        async with session.begin():
+            pending = await service.list_pending(guild_id=100, now=now)
+            assert [item.id for item in pending] == [active.id]
+        assert (await session.get(MassbanApprovalRequest, stale.id)).status == "expired"
+        for target_id in (13, 14, 15, 16):
+            await service.create_request(
+                guild_id=100, requester_id=42, target_user_ids=[target_id],
+                reason="Additional pending request", now=now,
+            )
+        with pytest.raises(MassbanApprovalError, match="maximum number"):
+            await service.create_request(
+                guild_id=100, requester_id=42, target_user_ids=[17], reason="Too many",
+                now=now,
+            )
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_bypass_is_audited_and_uses_moderation_service(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            calls.append((guild.id, actor.id, target.id, action, reason))
+            return SimpleNamespace(case_number=900 + target.id)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(id=100)
+    actor = SimpleNamespace(id=42)
+    targets = [SimpleNamespace(id=11), SimpleNamespace(id=12)]
+    from calypsa.massban_approvals import execute_massban_without_approval
+
+    results = await execute_massban_without_approval(
+        Database(), guild=guild, actor=actor, targets=targets, reason="Emergency cleanup",
+    )
+    assert [item["status"] for item in results] == ["completed", "completed"]
+    assert calls == [
+        (100, 42, 11, "ban", "Emergency cleanup"),
+        (100, 42, 12, "ban", "Emergency cleanup"),
+    ]
+    async with sessions() as session:
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_bypassed",
+        ))
+        assert event is not None
+        assert event.actor_id == 42
+        assert event.details["target_ids"] == [11, 12]
+
+
+@pytest.mark.asyncio
+async def test_approved_massban_executor_uses_reviewer_and_persists_cases(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            calls.append((guild.id, actor.id, target.id, action, reason))
+            return SimpleNamespace(case_number=700 + target.id)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100,
+        get_member=lambda target_id: SimpleNamespace(id=target_id),
+        fetch_member=None,
+    )
+    reviewer = SimpleNamespace(id=99)
+    async with sessions() as session:
+        request = await MassbanApprovalService(session).create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Confirmed raid",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await MassbanApprovalService(session).review_request(
+                guild_id=100, request_id=request.id, reviewer_id=reviewer.id,
+                approve=True,
+            )
+    outcome = await execute_approved_massban(
+        Database(), guild=guild, reviewer=reviewer, request_id=request.id,
+    )
+    assert outcome is not None
+    status, results = outcome
+    assert status == "completed"
+    assert [item["status"] for item in results] == ["completed", "completed"]
+    assert calls == [
+        (100, 99, 11, "ban", "Confirmed raid"),
+        (100, 99, 12, "ban", "Confirmed raid"),
+    ]
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "completed"
+        assert stored.results == [
+            {"target_id": 11, "status": "completed", "case_number": 711},
+            {"target_id": 12, "status": "completed", "case_number": 712},
+        ]
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_marks_unexpected_outcome_unknown(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            calls.append(target.id)
+            if target.id == 11:
+                raise RuntimeError("simulated failure after external API call")
+            return SimpleNamespace(case_number=912)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    from calypsa.massban_approvals import execute_massban_without_approval
+
+    results = await execute_massban_without_approval(
+        Database(),
+        guild=SimpleNamespace(id=100),
+        actor=SimpleNamespace(id=42),
+        targets=[SimpleNamespace(id=11), SimpleNamespace(id=12)],
+        reason="Ambiguous outcome test",
+    )
+
+    assert [item["status"] for item in results] == ["unknown", "completed"]
+    assert results[0]["target_id"] == 11
+    assert "ambiguous" in results[0]["message"].lower()
+    assert results[1]["case_number"] == 912
+    assert calls == [11, 12]
+
+
+@pytest.mark.asyncio
+async def test_approved_unclaimed_massban_expires_before_execution(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Approved but not claimed", now=now,
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                approve=True, now=now + timedelta(hours=1),
+            )
+        async with session.begin():
+            claimed = await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                now=now + timedelta(hours=25),
+            )
+            assert claimed is None
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "expired"
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_expired",
+        ))
+        assert event is not None
+        assert event.details == {"request_id": request.id, "stage": "approved_unclaimed"}
+
+
+@pytest.mark.asyncio
+async def test_executor_commits_expiry_when_approved_request_is_past_deadline(sessions):
+    from types import SimpleNamespace
+
+    from calypsa.massban_approvals import execute_approved_massban
+
+    created = datetime.now(UTC) - timedelta(hours=26)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Stale approved request", now=created,
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                approve=True, now=created + timedelta(hours=1),
+            )
+
+    outcome = await execute_approved_massban(
+        Database(),
+        guild=SimpleNamespace(id=100),
+        reviewer=SimpleNamespace(id=99),
+        request_id=request.id,
+    )
+    assert outcome is None
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "expired"
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_expired",
+        ))
+        assert event is not None
+
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_preserves_moderation_outcome_unknown(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    from calypsa.moderation import ModerationOutcomeUnknown
+    from calypsa.massban_approvals import execute_massban_without_approval
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            if target.id == 11:
+                raise ModerationOutcomeUnknown("Discord HTTP 503; outcome unknown.")
+            return SimpleNamespace(case_number=913)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    results = await execute_massban_without_approval(
+        Database(), guild=SimpleNamespace(id=100), actor=SimpleNamespace(id=42),
+        targets=[SimpleNamespace(id=11), SimpleNamespace(id=12)], reason="Unknown status",
+    )
+    assert [item["status"] for item in results] == ["unknown", "completed"]
+    assert "503" in results[0]["message"]
+    assert results[1]["case_number"] == 913
+
+
+@pytest.mark.asyncio
+async def test_approved_massban_preserves_moderation_outcome_unknown(monkeypatch, sessions):
+    from types import SimpleNamespace
+
+    from calypsa.moderation import ModerationOutcomeUnknown
+    from calypsa.massban_approvals import execute_approved_massban
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            if target.id == 11:
+                raise ModerationOutcomeUnknown("Discord transport timeout; outcome unknown.")
+            return SimpleNamespace(case_number=914)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100,
+        get_member=lambda target_id: SimpleNamespace(id=target_id),
+        fetch_member=None,
+    )
+    reviewer = SimpleNamespace(id=99)
+    async with sessions() as session:
+        request = await MassbanApprovalService(session).create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Unknown outcome handling",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await MassbanApprovalService(session).review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+            )
+
+    outcome = await execute_approved_massban(
+        Database(), guild=guild, reviewer=reviewer, request_id=request.id,
+    )
+    assert outcome is not None
+    status, results = outcome
+    assert status == "partial"
+    assert [item["status"] for item in results] == ["unknown", "completed"]
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "partial"
+        assert stored.results[0]["status"] == "unknown"

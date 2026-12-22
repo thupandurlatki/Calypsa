@@ -17,6 +17,7 @@ from calypsa.channel_management import ChannelManagementError, ChannelManagement
 from calypsa.database import Database
 from calypsa.command_sync import CommandSyncService, command_tree_fingerprint
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
 from calypsa.models import AutoModRule
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
@@ -1142,6 +1143,7 @@ class MassbanConfirmView(discord.ui.View):
         actor: discord.Member,
         targets: list[discord.Member],
         reason: str,
+        bypass_approval: bool = False,
     ) -> None:
         super().__init__(timeout=60)
         self.bot = bot
@@ -1149,14 +1151,16 @@ class MassbanConfirmView(discord.ui.View):
         self.actor = actor
         self.targets = targets
         self.reason = reason
+        self.bypass_approval = bypass_approval
+        self.confirm.label = "Confirm direct massban" if bypass_approval else "Submit for staff approval"
 
-    @discord.ui.button(label="Confirm massban", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Submit for staff approval", style=discord.ButtonStyle.danger)
     async def confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
         if interaction.user.id != self.actor.id:
             await interaction.response.send_message(
-                "Only the moderator who requested this batch can confirm it.", ephemeral=True
+                "Only the moderator who requested this batch can submit it.", ephemeral=True
             )
             return
         if self.bot.database is None:
@@ -1164,25 +1168,74 @@ class MassbanConfirmView(discord.ui.View):
             self.stop()
             return
         await interaction.response.defer(ephemeral=True)
-        button.disabled = True
         for child in self.children:
             child.disabled = True
-        results: list[str] = []
-        for target in self.targets:
+        if self.bypass_approval:
+            # RBAC may have changed while the confirmation view was open.
+            # Re-check both grants at execution time to prevent stale authorization.
             try:
                 async with self.bot.database.session() as session:
-                    case = await ModerationService(session).execute(
-                        self.guild, self.actor, target, "ban", self.reason
+                    subject = Subject(
+                        guild_id=self.guild.id,
+                        user_id=self.actor.id,
+                        is_guild_owner=(self.actor.id == self.guild.owner_id),
                     )
-                results.append(f"OK · {target} · Case #{case.case_number}")
-            except ModerationError as exc:
-                results.append(f"Skipped · {target} · {exc}")
+                    rbac = RBACService(session)
+                    can_massban = (await rbac.check(subject, "moderation.massban")).allowed
+                    can_bypass = (await rbac.check(
+                        subject, "moderation.massban.bypass_approval"
+                    )).allowed
+                if not can_massban or not can_bypass:
+                    self.stop()
+                    await interaction.followup.send(
+                        "Direct massban cancelled: your massban or approval-bypass permission is no longer available.",
+                        ephemeral=True,
+                    )
+                    return
+                results = await execute_massban_without_approval(
+                    self.bot.database, guild=self.guild, actor=self.actor,
+                    targets=self.targets, reason=self.reason,
+                )
             except Exception:
-                log.exception("Massban failed for target ID %s.", target.id)
-                results.append(f"Error · {target} · unexpected internal error")
+                log.exception("Direct massban bypass execution failed.")
+                self.stop()
+                await interaction.followup.send("Direct massban failed unexpectedly; inspect audit logs and moderation cases.", ephemeral=True)
+                return
+            succeeded = sum(item["status"] == "completed" for item in results)
+            lines = [f"• {item['target_id']}: {item['status']}" + (f" (Case #{item['case_number']})" if item.get("case_number") else f" — {item.get('message', '')}") for item in results]
+            self.stop()
+            await interaction.followup.send(
+                f"Direct massban finished: **{succeeded}/{len(results)}** succeeded. Approval bypass was used and audited.\n" + "\n".join(lines),
+                ephemeral=True,
+            )
+            return
+        try:
+            async with self.bot.database.session() as session:
+                request = await MassbanApprovalService(session).create_request(
+                    guild_id=self.guild.id,
+                    requester_id=self.actor.id,
+                    target_user_ids=[target.id for target in self.targets],
+                    reason=self.reason,
+                )
+                await session.commit()
+        except MassbanApprovalError as exc:
+            self.stop()
+            await interaction.followup.send(
+                f"Massban request rejected: {exc}", ephemeral=True
+            )
+            return
+        except Exception:
+            log.exception("Could not persist massban approval request.")
+            self.stop()
+            await interaction.followup.send(
+                "Could not submit the massban request. No bans were executed.", ephemeral=True
+            )
+            return
         self.stop()
         await interaction.followup.send(
-            "**Massban results**\n" + "\n".join(results), ephemeral=True
+            f"Massban request **#{request.id}** submitted for independent staff approval. "
+            "No bans have been executed yet.",
+            ephemeral=True,
         )
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
@@ -1202,7 +1255,7 @@ class MassbanConfirmView(discord.ui.View):
         )
 
 
-@app_commands.command(name="massban", description="Ban up to five members after explicit confirmation.")
+@app_commands.command(name="massban", description="Massban up to five members; approval may be bypassed by RBAC grant.")
 @app_commands.guild_only()
 @app_commands.describe(
     member_ids="1–5 unique positive ASCII decimal Discord snowflake IDs, separated by commas",
@@ -1234,7 +1287,9 @@ async def massban_command(
                 user_id=interaction.user.id,
                 is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
             )
-            decision = await RBACService(session).check(subject, "moderation.massban")
+            rbac = RBACService(session)
+            decision = await rbac.check(subject, "moderation.massban")
+            bypass = (await rbac.check(subject, "moderation.massban.bypass_approval")).allowed
             if not decision.allowed:
                 await interaction.response.send_message(
                     "Missing Calypsa permission: moderation.massban.", ephemeral=True
@@ -1260,13 +1315,215 @@ async def massban_command(
             )
         return
     preview = "\n".join(f"• {target} (ID: {target.id})" for target in targets)
-    view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason)
+    view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason, bypass_approval=bypass)
     await interaction.response.send_message(
         f"**Confirm massban of {len(targets)} member(s)?**\n{preview}\n"
         f"Reason: {clean_reason}\nThis confirmation expires in 60 seconds.",
         view=view,
         ephemeral=True,
     )
+
+
+@app_commands.command(name="massban-cancel", description="Cancel your own pending massban request.")
+@app_commands.guild_only()
+@app_commands.describe(request_id="Your pending massban request number")
+async def massban_cancel_command(interaction: discord.Interaction, request_id: int) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        cancelled = await MassbanApprovalService(session).cancel_request(
+            guild_id=interaction.guild.id, request_id=request_id,
+            requester_id=interaction.user.id,
+        )
+        if cancelled:
+            await session.commit()
+    await interaction.followup.send(
+        f"Massban request **#{request_id}** cancelled." if cancelled
+        else "Request not found, no longer pending, or it belongs to another requester.",
+        ephemeral=True,
+    )
+
+
+@app_commands.command(name="massban-requests", description="List massban requests awaiting independent staff review.")
+@app_commands.guild_only()
+async def massban_requests_command(interaction: discord.Interaction) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        subject = Subject(
+            guild_id=interaction.guild.id, user_id=interaction.user.id,
+            is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
+        )
+        if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
+            await interaction.followup.send(
+                "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
+            )
+            return
+        requests = await MassbanApprovalService(session).list_pending(guild_id=interaction.guild.id, limit=5)
+        await session.commit()
+    if not requests:
+        await interaction.followup.send("There are no massban requests awaiting approval.", ephemeral=True)
+        return
+    lines = [
+        f"**#{item.id}** · requester ID `{item.requester_id}` · "
+        f"targets: {', '.join(str(target_id) for target_id in item.target_user_ids)} · "
+        f"expires {discord.utils.format_dt(item.expires_at, style='R')}\n"
+        f"Reason: {discord.utils.escape_mentions(discord.utils.escape_markdown(item.reason[:120]))}"
+        for item in requests
+    ]
+    await interaction.followup.send(
+        "**Pending massban approvals**\n" + "\n".join(lines), ephemeral=True
+    )
+
+
+@app_commands.command(name="massban-inspect", description="Inspect a massban request and its per-target state.")
+@app_commands.guild_only()
+@app_commands.describe(request_id="Massban request number")
+async def massban_inspect_command(interaction: discord.Interaction, request_id: int) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session:
+        request = await MassbanApprovalService(session).get_request(
+            guild_id=interaction.guild.id, request_id=request_id,
+        )
+        if request is not None and request.requester_id != interaction.user.id:
+            subject = Subject(
+                guild_id=interaction.guild.id, user_id=interaction.user.id,
+                is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
+            )
+            if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
+                )
+                return
+    if request is None:
+        await interaction.followup.send("Massban request not found in this server.", ephemeral=True)
+        return
+    result_lines = [
+        f"• `{item.get('target_id')}` — {item.get('status')}"
+        + (f" · Case #{item.get('case_number')}" if item.get("case_number") else "")
+        + (f" · {discord.utils.escape_mentions(str(item.get('message', ''))[:100])}" if item.get("message") else "")
+        for item in (request.results or [])
+    ]
+    body = (
+        f"**Massban request #{request.id}**\n"
+        f"Status: **{request.status}**\n"
+        f"Requester ID: `{request.requester_id}` · Reviewer ID: `{request.reviewer_id or '—'}`\n"
+        f"Targets: {', '.join(str(item) for item in request.target_user_ids)}\n"
+        f"Reason: {discord.utils.escape_mentions(discord.utils.escape_markdown(request.reason[:300]))}\n"
+        f"Expires: {discord.utils.format_dt(request.expires_at, style='R')}\n"
+        + ("**Per-target results**\n" + "\n".join(result_lines) if result_lines else "No target execution has started.")
+    )
+    await interaction.followup.send(body, ephemeral=True)
+
+
+@app_commands.command(name="massban-review", description="Approve or reject a massban request as a second staff member.")
+@app_commands.guild_only()
+@app_commands.choices(decision=[
+    app_commands.Choice(name="Approve and execute", value="approve"),
+    app_commands.Choice(name="Reject", value="reject"),
+])
+@app_commands.describe(request_id="Pending massban request number", decision="Review decision", note="Optional review note")
+async def massban_review_command(
+    interaction: discord.Interaction, request_id: int,
+    decision: app_commands.Choice[str], note: str = "",
+) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    approve = decision.value == "approve"
+    if approve:
+        if not interaction.user.guild_permissions.ban_members:
+            await interaction.followup.send("You need Discord Ban Members permission to approve and execute.", ephemeral=True)
+            return
+        if interaction.guild.me is None or not interaction.guild.me.guild_permissions.ban_members:
+            await interaction.followup.send("Calypsa is missing Discord Ban Members permission.", ephemeral=True)
+            return
+    try:
+        async with client.database.session() as session:
+            subject = Subject(
+                guild_id=interaction.guild.id, user_id=interaction.user.id,
+                is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
+            )
+            if not (await RBACService(session).check(subject, "moderation.massban.approve")).allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
+                )
+                return
+            if approve and not (await RBACService(session).check(subject, "moderation.ban")).allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.ban.", ephemeral=True
+                )
+                return
+            reviewed = await MassbanApprovalService(session).review_request(
+                guild_id=interaction.guild.id, request_id=request_id,
+                reviewer_id=interaction.user.id, approve=approve, note=note,
+            )
+            await session.commit()
+    except MassbanApprovalError as exc:
+        await interaction.followup.send(f"Massban review rejected: {exc}", ephemeral=True)
+        return
+    if not reviewed:
+        existing = None
+        if approve:
+            async with client.database.session() as session:
+                existing = await MassbanApprovalService(session).get_request(
+                    guild_id=interaction.guild.id, request_id=request_id,
+                )
+        if existing is None or existing.status != "approved" or existing.reviewer_id != interaction.user.id:
+            await interaction.followup.send(
+                "Request not found, expired, already reviewed, or you are its requester. "
+                "Only the reviewer who already approved it may resume an unclaimed approval.",
+                ephemeral=True,
+            )
+            return
+    if not approve and reviewed:
+        await interaction.followup.send(f"Massban request **#{request_id}** rejected.", ephemeral=True)
+        return
+    outcome = await execute_approved_massban(
+        client.database, guild=interaction.guild,
+        reviewer=interaction.user, request_id=request_id,
+    )
+    if outcome is None:
+        await interaction.followup.send(
+            "The request was approved but could not be claimed for execution. Inspect its state.",
+            ephemeral=True,
+        )
+        return
+    status, results = outcome
+    summary = "\n".join(
+        f"• `{item['target_id']}` — {item['status']}"
+        + (f" · Case #{item['case_number']}" if item.get("case_number") else "")
+        for item in results
+    )
+    await interaction.followup.send(
+        f"Massban request **#{request_id}** finished with status **{status}**.\n{summary}",
+        ephemeral=True,
+    )
+
 
 
 
@@ -1591,6 +1848,36 @@ async def lockdown_command(interaction: discord.Interaction) -> None:
         return
     await interaction.followup.send("✅ Full-server lockdown successful.", ephemeral=True)
 
+
+@app_commands.command(name="permissions", description="Show effective Calypsa permissions for yourself or a member.")
+@app_commands.guild_only()
+@app_commands.describe(member="Optional member whose effective permissions you want to inspect")
+async def permissions_command(interaction: discord.Interaction, member: discord.Member | None = None) -> None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None:
+        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        return
+    target = member or interaction.user
+    subject = Subject(guild_id=interaction.guild.id, user_id=target.id, is_guild_owner=(target.id == interaction.guild.owner_id))
+    await interaction.response.defer(ephemeral=True)
+    try:
+        async with client.database.session() as session:
+            service = RBACService(session)
+            decisions = [(key, await service.check(subject, key)) for key in RBAC_PERMISSION_CATALOG]
+        granted = [(key, decision) for key, decision in decisions if decision.allowed]
+        denied = [(key, decision) for key, decision in decisions if not decision.allowed]
+        lines = [f"Effective Calypsa permissions for {target.mention}", f"Granted: {len(granted)} · Not granted: {len(denied)}"]
+        lines.extend(f"YES {key}" + (f" · via {decision.matched_by}" if decision.matched_by else "") for key, decision in granted)
+        lines.extend(f"NO  {key}" for key, decision in denied)
+        content = "\n".join(lines)
+        for offset in range(0, len(content), 1900):
+            await interaction.followup.send(content[offset:offset + 1900], ephemeral=True)
+    except Exception:
+        log.exception("Could not inspect effective Calypsa permissions.")
+        await interaction.followup.send("Could not load effective permissions.", ephemeral=True)
 
 role_group = app_commands.Group(name="role", description="Manage Calypsa's internal permission roles.")
 
@@ -2864,7 +3151,7 @@ async def automod_incidents_command(
 
 
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, status_command, help_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command):
+    for command in (ping, status_command, help_command, permissions_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_cancel_command, massban_requests_command, massban_inspect_command, massban_review_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)

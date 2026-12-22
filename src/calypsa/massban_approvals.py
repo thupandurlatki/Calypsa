@@ -1,0 +1,456 @@
+"""Durable two-person approval workflow for bounded massban batches."""
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from calypsa.models import AuditLogEntry, MassbanApprovalRequest
+
+MASSBAN_APPROVAL_TTL = timedelta(hours=24)
+MAX_MASSBAN_TARGETS = 5
+MAX_PENDING_MASSBAN_REQUESTS_PER_GUILD = 50
+MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER = 5
+
+
+class MassbanApprovalError(ValueError):
+    """Raised when a massban approval transition is invalid."""
+
+
+class MassbanApprovalService:
+    """Persist and serialize second-staff review of small massban requests.
+
+    Review and execution claims are separate single-use transitions. A request
+    left in `executing` after a process crash is deliberately not auto-replayed:
+    operators must inspect moderation cases before deciding how to recover it.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def create_request(
+        self, *, guild_id: int, requester_id: int,
+        target_user_ids: list[int], reason: str,
+        now: datetime | None = None,
+    ) -> MassbanApprovalRequest:
+        current = self._utc(now or datetime.now(UTC))
+        if type(guild_id) is not int or type(requester_id) is not int or guild_id <= 0 or requester_id <= 0:
+            raise MassbanApprovalError("A valid guild and requester are required.")
+        if not isinstance(reason, str):
+            raise MassbanApprovalError("Reason must be a string.")
+        clean_reason = reason.strip()
+        if (
+            not isinstance(target_user_ids, list)
+            or not 1 <= len(target_user_ids) <= MAX_MASSBAN_TARGETS
+            or any(type(item) is not int or not 1 <= item <= 9_223_372_036_854_775_807 for item in target_user_ids)
+            or len(set(target_user_ids)) != len(target_user_ids)
+        ):
+            raise MassbanApprovalError("Massban requests require 1–5 unique positive member IDs.")
+        if not clean_reason or len(clean_reason) > 1000:
+            raise MassbanApprovalError("Reason must contain 1–1000 characters.")
+        pending_guild_count = await self.session.scalar(
+            select(func.count(MassbanApprovalRequest.id)).where(
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "pending_approval",
+                MassbanApprovalRequest.expires_at > current,
+            )
+        ) or 0
+        pending_requester_count = await self.session.scalar(
+            select(func.count(MassbanApprovalRequest.id)).where(
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.requester_id == requester_id,
+                MassbanApprovalRequest.status == "pending_approval",
+                MassbanApprovalRequest.expires_at > current,
+            )
+        ) or 0
+        if pending_guild_count >= MAX_PENDING_MASSBAN_REQUESTS_PER_GUILD:
+            raise MassbanApprovalError("This server already has too many pending massban requests.")
+        if pending_requester_count >= MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER:
+            raise MassbanApprovalError("You already have the maximum number of pending massban requests.")
+        request = MassbanApprovalRequest(
+            guild_id=guild_id,
+            requester_id=requester_id,
+            target_user_ids=list(target_user_ids),
+            reason=clean_reason,
+            status="pending_approval",
+            expires_at=current + MASSBAN_APPROVAL_TTL,
+        )
+        self.session.add(request)
+        await self.session.flush()
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="massban_approval_requested",
+            actor_id=requester_id,
+            details={"request_id": request.id, "target_count": len(target_user_ids)},
+        ))
+        await self.session.flush()
+        return request
+
+    async def list_pending(
+        self, *, guild_id: int, limit: int = 20,
+        now: datetime | None = None,
+    ) -> list[MassbanApprovalRequest]:
+        if not 1 <= limit <= 100:
+            raise MassbanApprovalError("List limit must be between 1 and 100.")
+        current = self._utc(now or datetime.now(UTC))
+        expired = list((await self.session.scalars(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "pending_approval",
+                MassbanApprovalRequest.expires_at <= current,
+            ).with_for_update(skip_locked=True)
+        )).all())
+        for request in expired:
+            request.status = "expired"
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="massban_approval_expired",
+                actor_id=None, details={"request_id": request.id},
+            ))
+        if expired:
+            await self.session.flush()
+        rows = list((await self.session.scalars(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "pending_approval",
+                MassbanApprovalRequest.expires_at > current,
+            ).order_by(MassbanApprovalRequest.created_at.asc(), MassbanApprovalRequest.id.asc()).limit(limit)
+        )).all())
+        return rows
+
+    async def get_request(
+        self, *, guild_id: int, request_id: int,
+    ) -> MassbanApprovalRequest | None:
+        """Return one request only within its owning guild."""
+        return await self.session.scalar(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.id == request_id,
+                MassbanApprovalRequest.guild_id == guild_id,
+            )
+        )
+
+    async def review_request(
+        self, *, guild_id: int, request_id: int, reviewer_id: int,
+        approve: bool, note: str | None = None,
+        now: datetime | None = None,
+    ) -> bool:
+        current = self._utc(now or datetime.now(UTC))
+        clean_note = (note or "").strip() or None
+        if clean_note is not None and len(clean_note) > 500:
+            raise MassbanApprovalError("Review notes must be 500 characters or fewer.")
+        request = await self.session.scalar(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.id == request_id,
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "pending_approval",
+            ).with_for_update()
+        )
+        if request is None or request.requester_id == reviewer_id:
+            return False
+        if self._utc(request.expires_at) <= current:
+            request.status = "expired"
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="massban_approval_expired",
+                actor_id=None, details={"request_id": request.id},
+            ))
+            await self.session.flush()
+            return False
+        request.status = "approved" if approve else "rejected"
+        request.reviewer_id = reviewer_id
+        request.reviewed_at = current
+        request.review_note = clean_note
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="massban_approval_approved" if approve else "massban_approval_rejected",
+            actor_id=reviewer_id,
+            target_id=request.requester_id,
+            details={"request_id": request.id, "target_count": len(request.target_user_ids)},
+        ))
+        await self.session.flush()
+        return True
+
+    async def claim_execution(
+        self, *, guild_id: int, request_id: int, reviewer_id: int,
+        now: datetime | None = None,
+    ) -> MassbanApprovalRequest | None:
+        """Atomically consume an approved, unexpired request exactly once."""
+        current = self._utc(now or datetime.now(UTC))
+        request = await self.session.scalar(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.id == request_id,
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "approved",
+                MassbanApprovalRequest.reviewer_id == reviewer_id,
+            ).with_for_update()
+        )
+        if request is None or request.requester_id == reviewer_id:
+            return None
+        if self._utc(request.expires_at) <= current:
+            request.status = "expired"
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="massban_approval_expired",
+                actor_id=None,
+                target_id=request.requester_id,
+                details={"request_id": request.id, "stage": "approved_unclaimed"},
+            ))
+            await self.session.flush()
+            return None
+        request.status = "executing"
+        request.results = []
+        await self.session.flush()
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="massban_execution_started",
+            actor_id=reviewer_id, target_id=request.requester_id,
+            details={"request_id": request.id, "target_count": len(request.target_user_ids)},
+        ))
+        await self.session.flush()
+        return request
+
+    async def record_target_result(
+        self, *, guild_id: int, request_id: int, reviewer_id: int,
+        target_id: int, status: str, case_number: int | None = None,
+        message: str | None = None,
+    ) -> bool:
+        """Persist each target's preflight and terminal state before moving on."""
+        if type(target_id) is not int or target_id <= 0:
+            raise MassbanApprovalError("A valid target ID is required.")
+        if status not in {"started", "completed", "failed", "skipped", "unknown"}:
+            raise MassbanApprovalError("Execution result status is invalid.")
+        if case_number is not None and (type(case_number) is not int or case_number <= 0):
+            raise MassbanApprovalError("Case number must be a positive integer.")
+        if message is not None and (not isinstance(message, str) or len(message) > 500):
+            raise MassbanApprovalError("Execution result message must be 500 characters or fewer.")
+        request = await self.session.scalar(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.id == request_id,
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "executing",
+                MassbanApprovalRequest.reviewer_id == reviewer_id,
+            ).with_for_update()
+        )
+        if request is None or target_id not in request.target_user_ids:
+            return False
+        current_results = list(request.results or [])
+        existing = next((item for item in current_results if item.get("target_id") == target_id), None)
+        if existing is not None:
+            if existing.get("status") != "started" or status == "started":
+                return False
+            current_results.remove(existing)
+        elif status != "started":
+            raise MassbanApprovalError("A target must be marked started before recording its outcome.")
+        result: dict[str, object] = {"target_id": target_id, "status": status}
+        if case_number is not None:
+            result["case_number"] = case_number
+        if message:
+            result["message"] = message
+        current_results.append(result)
+        request.results = current_results
+        await self.session.flush()
+        return True
+
+    async def finish_execution(
+        self, *, guild_id: int, request_id: int, reviewer_id: int,
+        now: datetime | None = None,
+    ) -> bool:
+        request = await self.session.scalar(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.id == request_id,
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "executing",
+                MassbanApprovalRequest.reviewer_id == reviewer_id,
+            ).with_for_update()
+        )
+        if request is None:
+            return False
+        results = list(request.results or [])
+        if len(results) != len(request.target_user_ids):
+            return False
+        result_ids = [item.get("target_id") for item in results]
+        if set(result_ids) != set(request.target_user_ids) or len(set(result_ids)) != len(result_ids):
+            return False
+        if any(item.get("status") not in {"completed", "failed", "skipped", "unknown"} for item in results):
+            return False
+        succeeded = sum(1 for item in results if item.get("status") == "completed")
+        request.status = "completed" if succeeded == len(results) else "partial"
+        request.completed_at = self._utc(now or datetime.now(UTC))
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="massban_execution_completed" if request.status == "completed" else "massban_execution_partial",
+            actor_id=reviewer_id, target_id=request.requester_id,
+            details={"request_id": request.id, "completed_count": succeeded, "target_count": len(results)},
+        ))
+        await self.session.flush()
+        return True
+
+    async def cancel_request(
+        self, *, guild_id: int, request_id: int, requester_id: int,
+    ) -> bool:
+        request = await self.session.scalar(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.id == request_id,
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "pending_approval",
+            ).with_for_update()
+        )
+        if request is None or request.requester_id != requester_id:
+            return False
+        request.status = "cancelled"
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="massban_approval_cancelled",
+            actor_id=requester_id, details={"request_id": request.id},
+        ))
+        await self.session.flush()
+        return True
+
+    @staticmethod
+    def _utc(value: datetime) -> datetime:
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
+
+
+async def execute_massban_without_approval(
+    database, *, guild, actor, targets: list, reason: str,
+) -> list[dict[str, object]]:
+    """Execute a permission-gated direct massban and explicitly audit the bypass."""
+    from calypsa.models import AuditLogEntry
+    from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
+
+    target_ids = [int(target.id) for target in targets]
+    async with database.session() as session:
+        session.add(AuditLogEntry(
+            guild_id=guild.id, event_type="massban_approval_bypassed",
+            actor_id=actor.id,
+            details={"target_ids": target_ids, "target_count": len(target_ids), "reason": reason[:500]},
+        ))
+        await session.commit()
+
+    results: list[dict[str, object]] = []
+    for target in targets:
+        try:
+            async with database.session() as session:
+                case = await ModerationService(session).execute(
+                    guild, actor, target, "ban", reason,
+                )
+                await session.commit()
+            results.append({"target_id": target.id, "status": "completed", "case_number": case.case_number})
+        except ModerationOutcomeUnknown as exc:
+            results.append({"target_id": target.id, "status": "unknown", "message": str(exc)[:300]})
+        except ModerationError as exc:
+            # ModerationService has recorded a known validation/Discord failure.
+            results.append({"target_id": target.id, "status": "failed", "message": str(exc)[:300]})
+        except Exception:
+            # An unexpected error may occur after Discord accepted the ban but
+            # before the case outcome committed. Never mislabel it as a definite
+            # failure: operators must reconcile Discord state and the case.
+            results.append({
+                "target_id": target.id,
+                "status": "unknown",
+                "message": "Outcome may be ambiguous; inspect Discord ban state and moderation case history.",
+            })
+    return results
+
+
+async def execute_approved_massban(
+    database, *, guild, reviewer, request_id: int,
+) -> tuple[str, list[dict[str, object]]] | None:
+    """Claim and execute an approved batch once, persisting every target transition.
+
+    A crash after a target is marked started leaves that target visibly ambiguous;
+    the request is never automatically replayed because Discord may have accepted
+    the ban before the worker or database failed.
+    """
+    import discord
+
+    from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
+
+    async with database.session() as session:
+        request = await MassbanApprovalService(session).claim_execution(
+            guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
+        )
+        if request is None:
+            # Persist an expiry transition made by claim_execution even though
+            # no execution claim was returned.
+            await session.commit()
+            return None
+        target_ids = list(request.target_user_ids)
+        reason = request.reason
+        await session.commit()
+
+    results: list[dict[str, object]] = []
+    for target_id in target_ids:
+        async with database.session() as session:
+            marked = await MassbanApprovalService(session).record_target_result(
+                guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
+                target_id=target_id, status="started",
+            )
+            if not marked:
+                await session.rollback()
+                raise MassbanApprovalError(
+                    f"Target {target_id} was already started or the approval claim is no longer valid."
+                )
+            await session.commit()
+        try:
+            target = guild.get_member(target_id)
+            if target is None:
+                target = await guild.fetch_member(target_id)
+        except discord.NotFound:
+            result_status = "skipped"
+            result_message = "Member is no longer in this server."
+            result_case_number = None
+        except Exception:
+            result_status = "unknown"
+            result_message = "Member lookup failed; inspect before retrying."
+            result_case_number = None
+        else:
+            try:
+                async with database.session() as session:
+                    case = await ModerationService(session).execute(
+                        guild, reviewer, target, "ban", reason,
+                    )
+                result_status = "completed"
+                result_message = None
+                result_case_number = case.case_number
+            except ModerationOutcomeUnknown as exc:
+                result_status = "unknown"
+                result_message = str(exc)[:300]
+                result_case_number = None
+            except ModerationError as exc:
+                result_status = "failed"
+                result_message = str(exc)[:300]
+                result_case_number = None
+            except Exception:
+                result_status = "unknown"
+                result_message = "Moderation outcome may be ambiguous; inspect Discord and case history."
+                result_case_number = None
+
+        result: dict[str, object] = {"target_id": target_id, "status": result_status}
+        if result_case_number is not None:
+            result["case_number"] = result_case_number
+        if result_message:
+            result["message"] = result_message
+        async with database.session() as session:
+            saved = await MassbanApprovalService(session).record_target_result(
+                guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
+                target_id=target_id, status=result_status,
+                case_number=result_case_number, message=result_message,
+            )
+            if not saved:
+                await session.rollback()
+                raise MassbanApprovalError(
+                    f"Could not persist the result for target {target_id}; inspect the request before recovery."
+                )
+            await session.commit()
+        results.append(result)
+
+    async with database.session() as session:
+        service = MassbanApprovalService(session)
+        finished = await service.finish_execution(
+            guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
+        )
+        if not finished:
+            await session.rollback()
+            raise MassbanApprovalError("Execution results are incomplete; request remains in manual-review state.")
+        await session.commit()
+    return ("completed" if all(item["status"] == "completed" for item in results) else "partial", results)

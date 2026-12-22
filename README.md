@@ -12,7 +12,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Guild-scoped RBAC with role hierarchy, overrides and exemptions
 - Slash-command management of Calypsa roles: list, create, delete, assign,
   revoke and permission grants, with actor-vs-target priority enforcement
-- Moderation service: warn, timeout/mute, kick, ban, softban and staff statistics
+- Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass, and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
@@ -31,10 +31,10 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
 The prefix interface mirrors the slash-command feature groups:
-- General: `help`, `ping`, `status`
-- Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
+- General: `help`, `ping`, `status`, `permissions [@member]`
+- Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `massban-cancel`, `massban-requests`, `massban-inspect`, `massban-review`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
 - Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown slow [seconds]`, `lockdown disable`, `panic`
-- RBAC: `role list/create/delete/assign/revoke/permission`
+- RBAC: `permissions [@member]` (effective permission inspection), `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
 - Quarantine: `quarantine setup/release/disable`
@@ -70,12 +70,11 @@ honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
-`/kick`, `/ban`, `/softban`, `/massban`, `/case`, `/modstats`, `/audit`,
-and `/automod` subcommands.
-Mute uses Discord's native timeout feature. Massban is capped at five members
-and requires an ephemeral, moderator-bound confirmation. The configurable
+`/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`,
+`/permissions [member]`, and `/automod` subcommands.
+Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
-moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Multi-staff massban approval and live Discord guild/channel integration testing remain planned follow-ups.
+moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Live Discord guild/channel integration testing remains a planned follow-up.
 
 Audit records intentionally exclude message body text. Events are retained in PostgreSQL; an optional text channel mirrors new events. Configure it with `/audit channel`, inspect it with `/audit recent`, and disable only Discord notifications with `/audit disable`. Existing deployments must apply `alembic upgrade head` before using audit logging. The bot needs the relevant gateway intents and permission to send messages in the configured log channel.
 
@@ -122,8 +121,7 @@ Case numbering uses PostgreSQL upsert and row locking.
 
 Warn is currently an internal case record. Timeout is limited to Discord's 28-day
 maximum. Softban is a ban followed by an unban; a failed unban is recorded as
-`partial` and requires staff review. Massban is limited to five members and requires an ephemeral confirmation
-from the requesting moderator. Multi-staff approval is not implemented.
+`partial` and requires staff review. Massban is limited to five members. By default, the requester confirms the batch and a different staff member approves and executes it; the explicit `moderation.massban.bypass_approval` permission (together with `moderation.massban`) skips only the second-staff approval, not the confirmation or moderation safety checks. Prefix and slash commands expose request listing, private inspection (also available to the requester), review and requester cancellation; requests expire after 24 hours and interrupted approved executions require manual reconciliation.
 
 ## Railway
 

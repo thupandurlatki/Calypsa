@@ -40,10 +40,9 @@ commands for warn, timeout, mute, kick, ban, softban, case history, staff
 statistics and bounded massban are implemented. Native Discord timeout remains
 the default mute path; the separate configurable role-based mute workflow is
 also implemented (Part 219), with restart-safe expiry (Part 220), manual safety
-recovery (Part 222), and serialized assignment changes (Part 223). Massban
-currently requires confirmation by its requesting moderator; multi-staff
-approval and live Discord guild/channel integration testing remain planned
-follow-ups. The Dashboard API and frontend are deployed, and the Discord OAuth
+recovery (Part 222), and serialized assignment changes (Part 223). Massban now
+uses durable two-person approval by default, with the explicit `moderation.massban.bypass_approval` permission for direct execution (Part 452); live Discord guild/channel
+integration testing remains a planned follow-up. The Dashboard API and frontend are deployed, and the Discord OAuth
 flow is production-verified: `/health/auth-ready` returns HTTP 200, sign-in
 creates a valid session, and manageable server discovery is working.
 
@@ -4383,3 +4382,17 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add parser boundary and malformed-input regression tests; update README and Operations Runbook.
 
 - [x] Final verification: GitHub Actions run #1920 (`51088630576`) passed all 7/7 jobs on the final PR head. PR #63 merged as `1ac7bf6ae00815ac0a3312d5f499e4f770c5122d`; Railway Worker (`31c6fdf0-d29d-4c09-aa9f-6956d50e908c`), API (`cf71275b-6a4c-4d31-9576-2f2db0ce1605`) and Dashboard (`dc512953-0f04-4c6b-ae57-579f41260b68`) deployments reached `SUCCESS`; Postgres remained online. Final environment health reported all four services online with one running replica each and zero warnings, critical issues or recent failures.
+
+
+## Phase 16 — Release verification (Part 452): durable multi-staff massban approval
+
+- [x] Add a guild-scoped durable approval request with bounded target list, reason, 24-hour expiry, reviewer metadata, execution state and per-target results.
+- [x] Require a different staff member to review; serialize approval and execution claims with row locks and single-use state transitions.
+- [x] Add dedicated `moderation.massban.approve` and opt-in `moderation.massban.bypass_approval` permissions; grant review to built-in Moderator but do not grant direct-bypass to Moderator; Admin wildcard and guild-owner RBAC bypass include it.
+- [x] Route prefix and slash massban through durable approval by default; holders of `moderation.massban.bypass_approval` plus `moderation.massban` can execute directly through ModerationService, with a dedicated bypass audit event.
+- [x] Add prefix/slash pending-request listing, private request inspection, requester cancellation and approve/reject commands; execute as the reviewer through the existing ModerationService so Discord permissions, Calypsa RBAC, role hierarchy, exemptions, cases and audit remain enforced.
+- [x] Fail closed on interrupted execution: persist `started` and terminal state per target, allow the approving reviewer to resume only an approved-but-unclaimed request, and never automatically replay a batch left in `executing`; require manual reconciliation against Discord and moderation cases.
+- [x] Add service tests for guild scoping, requester self-review prevention, expiry, rejection, single-use review/claim, per-target result recording and cancellation; add model, RBAC and command-registration tests.
+- [x] Compatibility pass: prefix/slash massban and review commands are both registered; dynamic help derives from command metadata; the existing `moderation.massban` and `moderation.ban` checks remain; audit events and moderation cases are preserved; no scheduler or unrelated worker lifecycle changes.
+- [ ] Verify all CI jobs, PostgreSQL migration/restore integration and production deployment before marking this Part complete.
+

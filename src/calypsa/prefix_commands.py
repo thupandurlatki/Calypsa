@@ -17,6 +17,7 @@ from calypsa.audit_logging import AuditLogService
 from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
 from calypsa.rbac import RBACService, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -562,7 +563,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.command(name="massban")
     async def massban_prefix(self, ctx: commands.Context, member_ids: str, confirmation: str, *, reason: str) -> None:
-        """Usage: massban ID,ID CONFIRM reason — 1–5 unique ASCII snowflake IDs."""
+        """Usage: massban ID,ID CONFIRM reason — requests approval unless direct-bypass permission is granted."""
         database, guild, actor = self._database(ctx)
         if confirmation.upper() != "CONFIRM":
             await ctx.reply("Explicit confirmation is required. Use: `massban ID,ID CONFIRM reason`.", mention_author=False)
@@ -579,6 +580,11 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "moderation.massban"):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
                 return
+            subject = Subject(
+                guild_id=guild.id, user_id=actor.id,
+                is_guild_owner=(actor.id == guild.owner_id),
+            )
+            bypass = (await RBACService(session).check(subject, "moderation.massban.bypass_approval")).allowed
         targets = []
         for user_id in ids:
             target = guild.get_member(user_id)
@@ -589,23 +595,203 @@ class PrefixCommands(commands.Cog):
                     await ctx.reply(f"Member ID {user_id} is not a member of this server.", mention_author=False)
                     return
             targets.append(target)
+        # Member resolution can take time; re-read RBAC immediately before
+        # selecting the direct-execution or second-staff approval path.
+        async with database.session() as session:
+            subject = Subject(
+                guild_id=guild.id, user_id=actor.id,
+                is_guild_owner=(actor.id == guild.owner_id),
+            )
+            rbac = RBACService(session)
+            can_massban = (await rbac.check(subject, "moderation.massban")).allowed
+            bypass = (await rbac.check(
+                subject, "moderation.massban.bypass_approval"
+            )).allowed
+        if not can_massban:
+            await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
+            return
+        if bypass:
+            results = await execute_massban_without_approval(
+                database, guild=guild, actor=actor, targets=targets, reason=reason,
+            )
+            succeeded = sum(item["status"] == "completed" for item in results)
+            lines = [f"• {item['target_id']}: {item['status']}" + (f" (Case #{item['case_number']})" if item.get("case_number") else f" — {item.get('message', '')}") for item in results]
+            await ctx.reply(
+                f"Direct massban finished: **{succeeded}/{len(results)}** succeeded. Approval bypass was used and audited.\n" + "\n".join(lines),
+                mention_author=False,
+            )
+            return
+        try:
+            async with database.session() as session:
+                request = await MassbanApprovalService(session).create_request(
+                    guild_id=guild.id, requester_id=actor.id,
+                    target_user_ids=[target.id for target in targets], reason=reason,
+                )
+                await session.commit()
+        except MassbanApprovalError as exc:
+            await ctx.reply(f"Massban request rejected: {exc}", mention_author=False)
+            return
         await ctx.reply(
-            f"Massban confirmed for {len(targets)} members by {actor.mention}. Processing…",
+            f"Massban request **#{request.id}** submitted for independent staff approval "
+            f"({len(targets)} target(s)). No bans have been executed yet.",
             mention_author=False,
         )
-        results = []
-        for target in targets:
-            try:
+
+    @commands.command(name="massban-cancel")
+    async def massban_cancel_prefix(self, ctx: commands.Context, request_id: int) -> None:
+        """Cancel your own massban request while it is still awaiting approval."""
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            cancelled = await MassbanApprovalService(session).cancel_request(
+                guild_id=guild.id, request_id=request_id, requester_id=actor.id,
+            )
+            if cancelled:
+                await session.commit()
+        await ctx.reply(
+            f"Massban request **#{request_id}** cancelled." if cancelled
+            else "Request not found, no longer pending, or it belongs to another requester.",
+            mention_author=False,
+        )
+
+    @commands.command(name="massban-requests")
+    async def massban_requests_prefix(self, ctx: commands.Context) -> None:
+        """List massban requests awaiting a second staff member's review."""
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
+                await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
+                return
+            requests = await MassbanApprovalService(session).list_pending(guild_id=guild.id, limit=5)
+            await session.commit()
+        if not requests:
+            await ctx.reply("There are no massban requests awaiting approval.", mention_author=False)
+            return
+        lines = [
+            f"**#{item.id}** · requester ID `{item.requester_id}` · "
+            f"targets: {', '.join(str(target_id) for target_id in item.target_user_ids)} · "
+            f"expires {discord.utils.format_dt(item.expires_at, style='R')}\n"
+            f"Reason: {discord.utils.escape_mentions(discord.utils.escape_markdown(item.reason[:120]))}"
+            for item in requests
+        ]
+        try:
+            await actor.send("**Pending massban approvals**\n" + "\n".join(lines))
+            await ctx.reply("Pending massban request details were sent to your DMs.", mention_author=False)
+        except discord.Forbidden:
+            await ctx.reply("I could not DM you the pending massban details. Enable DMs and try again.", mention_author=False)
+
+    @commands.command(name="massban-inspect")
+    async def massban_inspect_prefix(self, ctx: commands.Context, request_id: int) -> None:
+        """Inspect a massban request and per-target execution state privately."""
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            request = await MassbanApprovalService(session).get_request(
+                guild_id=guild.id, request_id=request_id,
+            )
+            if request is not None and request.requester_id != actor.id:
+                if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
+                    await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
+                    return
+        if request is None:
+            await ctx.reply("Massban request not found in this server.", mention_author=False)
+            return
+        result_lines = [
+            f"• `{item.get('target_id')}` — {item.get('status')}"
+            + (f" · Case #{item.get('case_number')}" if item.get("case_number") else "")
+            + (f" · {discord.utils.escape_mentions(str(item.get('message', ''))[:200])}" if item.get("message") else "")
+            for item in (request.results or [])
+        ]
+        body = (
+            f"**Massban request #{request.id}**\n"
+            f"Status: **{request.status}**\n"
+            f"Requester ID: `{request.requester_id}` · Reviewer ID: `{request.reviewer_id or '—'}`\n"
+            f"Targets: {', '.join(str(item) for item in request.target_user_ids)}\n"
+            f"Reason: {discord.utils.escape_mentions(discord.utils.escape_markdown(request.reason[:500]))}\n"
+            f"Expires: {discord.utils.format_dt(request.expires_at, style='R')}\n"
+            + ("**Per-target results**\n" + "\n".join(result_lines) if result_lines else "No target execution has started.")
+        )
+        try:
+            await actor.send(body)
+            await ctx.reply("Massban request details sent to your DMs.", mention_author=False)
+        except discord.Forbidden:
+            await ctx.reply("I could not DM the request details. Enable DMs and try again.", mention_author=False)
+
+    @commands.command(name="massban-review")
+    async def massban_review_prefix(
+        self, ctx: commands.Context, request_id: int, decision: str, *, note: str = "",
+    ) -> None:
+        """Usage: massban-review REQUEST_ID approve|reject [note] — requester cannot review own request."""
+        database, guild, actor = self._database(ctx)
+        normalized = decision.strip().lower()
+        if normalized not in {"approve", "reject"}:
+            await ctx.reply("Decision must be `approve` or `reject`.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
+                await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
+                return
+            if normalized == "approve" and not await self._allowed(session, guild, actor, "moderation.ban"):
+                await ctx.reply("Missing Calypsa permission: moderation.ban.", mention_author=False)
+                return
+        if normalized == "approve":
+            if not actor.guild_permissions.ban_members:
+                await ctx.reply("You need Discord Ban Members permission to execute an approved batch.", mention_author=False)
+                return
+            if guild.me is None or not guild.me.guild_permissions.ban_members:
+                await ctx.reply("Calypsa is missing Discord Ban Members permission.", mention_author=False)
+                return
+        try:
+            async with database.session() as session:
+                reviewed = await MassbanApprovalService(session).review_request(
+                    guild_id=guild.id, request_id=request_id, reviewer_id=actor.id,
+                    approve=(normalized == "approve"), note=note,
+                )
+                await session.commit()
+        except MassbanApprovalError as exc:
+            await ctx.reply(f"Massban review rejected: {exc}", mention_author=False)
+            return
+        if not reviewed:
+            existing = None
+            if normalized == "approve":
                 async with database.session() as session:
-                    case = await ModerationService(session).execute(guild, actor, target, "ban", reason)
-                results.append(f"OK · {target.mention} · Case #{case.case_number}")
-            except ModerationError as exc:
-                results.append(f"Skipped · {target.mention} · {exc}")
-            except Exception:
-                log.exception("Prefix massban failed for target %s", target.id)
-                results.append(f"Error · {target.mention} · internal error")
-        for start in range(0, len(results), 10):
-            await ctx.send("**Massban results**\n" + "\n".join(results[start:start + 10]))
+                    existing = await MassbanApprovalService(session).get_request(
+                        guild_id=guild.id, request_id=request_id,
+                    )
+            if existing is None or existing.status != "approved" or existing.reviewer_id != actor.id:
+                await ctx.reply(
+                    "Request not found, expired, already reviewed, or you are its requester. "
+                    "Only the reviewer who already approved it may resume an unclaimed approval.",
+                    mention_author=False,
+                )
+                return
+        if normalized == "reject" and reviewed:
+            await ctx.reply(f"Massban request **#{request_id}** rejected.", mention_author=False)
+            return
+        outcome = await execute_approved_massban(
+            database, guild=guild, reviewer=actor, request_id=request_id,
+        )
+        if outcome is None:
+            await ctx.reply("The request was approved but could not be claimed for execution. Inspect its state.", mention_author=False)
+            return
+        status, results = outcome
+        summary = "\n".join(
+            f"• `{item['target_id']}` — {item['status']}"
+            + (f" · Case #{item['case_number']}" if item.get("case_number") else "")
+            for item in results
+        )
+        try:
+            await actor.send(
+                f"Massban request **#{request_id}** finished with status **{status}**.\n{summary}"
+            )
+            await ctx.reply(
+                f"Massban request **#{request_id}** finished with status **{status}**. Results sent by DM.",
+                mention_author=False,
+            )
+        except discord.Forbidden:
+            await ctx.reply(
+                f"Massban request **#{request_id}** finished with status **{status}**, "
+                "but I could not DM the per-target results. Check the request record and moderation cases.",
+                mention_author=False,
+            )
 
     @commands.command(name="slowmode")
     async def slowmode_prefix(self, ctx: commands.Context, seconds: int) -> None:
@@ -739,6 +925,24 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.send("✅ Full-server lockdown successful.")
 
+    @commands.command(name="permissions", aliases=["perms", "myperms"])
+    async def permissions_prefix(self, ctx: commands.Context, target: discord.Member | None = None) -> None:
+        """Show effective Calypsa permissions for yourself or another member."""
+        database, guild, actor = self._database(ctx)
+        subject_member = target or actor
+        subject = Subject(guild_id=guild.id, user_id=subject_member.id, is_guild_owner=(subject_member.id == guild.owner_id))
+        from calypsa.rbac import RBAC_PERMISSION_CATALOG
+        async with database.session() as session:
+            service = RBACService(session)
+            decisions = [(key, await service.check(subject, key)) for key in RBAC_PERMISSION_CATALOG]
+        granted = [(key, decision) for key, decision in decisions if decision.allowed]
+        denied = [(key, decision) for key, decision in decisions if not decision.allowed]
+        lines = [f"Effective Calypsa permissions for {subject_member}", f"Granted: {len(granted)} · Not granted: {len(denied)}"]
+        lines.extend(f"YES {key}" + (f" · via {decision.matched_by}" if decision.matched_by else "") for key, decision in granted)
+        lines.extend(f"NO  {key}" for key, decision in denied)
+        output = "\n".join(lines)
+        for offset in range(0, len(output), 1900):
+            await ctx.reply(output[offset:offset + 1900], mention_author=False)
     # RBAC role commands use Calypsa's internal roles, not Discord roles.
     @commands.group(name="role", invoke_without_command=True)
     async def role_prefix(self, ctx: commands.Context) -> None:
