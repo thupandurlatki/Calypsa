@@ -715,12 +715,20 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(f"Massban review rejected: {exc}", mention_author=False)
             return
         if not reviewed:
-            await ctx.reply(
-                "Request not found, expired, already reviewed, or you are its requester.",
-                mention_author=False,
-            )
-            return
-        if normalized == "reject":
+            existing = None
+            if normalized == "approve":
+                async with database.session() as session:
+                    existing = await MassbanApprovalService(session).get_request(
+                        guild_id=guild.id, request_id=request_id,
+                    )
+            if existing is None or existing.status != "approved" or existing.reviewer_id != actor.id:
+                await ctx.reply(
+                    "Request not found, expired, already reviewed, or you are its requester. "
+                    "Only the reviewer who already approved it may resume an unclaimed approval.",
+                    mention_author=False,
+                )
+                return
+        if normalized == "reject" and reviewed:
             await ctx.reply(f"Massban request **#{request_id}** rejected.", mention_author=False)
             return
         outcome = await execute_approved_massban(
