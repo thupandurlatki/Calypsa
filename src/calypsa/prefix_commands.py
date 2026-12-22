@@ -653,12 +653,13 @@ class PrefixCommands(commands.Cog):
         """Inspect a massban request and per-target execution state privately."""
         database, guild, actor = self._database(ctx)
         async with database.session() as session:
-            if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
-                await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
-                return
             request = await MassbanApprovalService(session).get_request(
                 guild_id=guild.id, request_id=request_id,
             )
+            if request is not None and request.requester_id != actor.id:
+                if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
+                    await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
+                    return
         if request is None:
             await ctx.reply("Massban request not found in this server.", mention_author=False)
             return
