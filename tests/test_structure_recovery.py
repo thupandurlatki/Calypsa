@@ -710,7 +710,7 @@ async def test_structure_recovery_mark_recovered_validates_warning_payload_befor
         "warning as a string, not a list",
         [1],
         ["x" * 501],
-        ["safe"] * 51,
+        ["safe"] * 201,
     ]
     for warnings in invalid_warnings:
         with pytest.raises(StructureRecoveryError):
@@ -819,3 +819,45 @@ async def test_restore_structure_snapshot_rejects_corrupt_payload_before_discord
     guild.create_category.assert_not_awaited()
     guild.get_role.assert_not_called()
     guild.get_channel.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_structure_recovery_can_finalize_after_more_than_fifty_restore_warnings():
+    from datetime import UTC, datetime
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.structure_recovery import StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            snapshot = GuildStructureSnapshot(
+                guild_id=1401,
+                structure_type="channel",
+                structure_id=2402,
+                payload={"name": "rules", "type": "text", "overwrites": []},
+                status="recovering",
+                recovery_started_at=datetime.now(UTC),
+            )
+            session.add(snapshot)
+            await session.commit()
+            snapshot_id = snapshot.id
+
+        warnings = [f"Deleted permission role {index} was skipped." for index in range(104)]
+        async with sessions() as session:
+            recovered = await StructureRecoveryService(session).mark_recovered(
+                1401, snapshot_id, 3403, 4404, warnings=warnings,
+            )
+            assert recovered.status == "recovered"
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 1401,
+                AuditLogEntry.event_type == "structure_recovered",
+                AuditLogEntry.target_id == 4404,
+            ))
+            assert event is not None
+            assert len(event.details["warnings"]) == 10
+            assert event.details["warnings"] == warnings[:10]
+    finally:
+        await engine.dispose()

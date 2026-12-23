@@ -509,12 +509,16 @@ class StructureRecoveryService(StructureSnapshotService):
         new_structure_id = _validate_recovery_id(new_structure_id, "New structure ID")
         clean_warnings: list[str] = []
         if warnings is not None:
-            if not isinstance(warnings, list) or len(warnings) > 50:
-                raise StructureRecoveryError("Recovery warnings must be a list of at most 50 strings.")
-            for warning in warnings[:10]:
+            # A channel may contain up to 100 role overwrites. A valid restore can
+            # therefore produce more than 50 "missing role" warnings; validate
+            # up to 200 bounded entries but persist only the first ten in audit.
+            if not isinstance(warnings, list) or len(warnings) > 200:
+                raise StructureRecoveryError("Recovery warnings must be a list of at most 200 strings.")
+            for index, warning in enumerate(warnings):
                 if not isinstance(warning, str) or len(warning) > 500:
                     raise StructureRecoveryError("Each recovery warning must be a string of at most 500 characters.")
-                clean_warnings.append(warning)
+                if index < 10:
+                    clean_warnings.append(warning)
         snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
             GuildStructureSnapshot.id == snapshot_id,
             GuildStructureSnapshot.guild_id == guild_id,
