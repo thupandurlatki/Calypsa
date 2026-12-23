@@ -300,11 +300,13 @@ async def test_ambiguous_channel_lock_response_retains_recovery_state_and_audits
             default_role=everyone,
         )
         actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        original = discord.PermissionOverwrite(send_messages=True)
+        allow, deny = original.pair()
         channel = SimpleNamespace(
             id=997,
             guild=guild,
             permissions_for=lambda _member: discord.Permissions(manage_channels=True),
-            overwrites_for=lambda _role: discord.PermissionOverwrite(send_messages=True),
+            overwrites_for=lambda _role: original,
             set_permissions=AsyncMock(side_effect=discord.HTTPException(
                 SimpleNamespace(status=status, reason="Ambiguous server response"),
                 "ambiguous",
@@ -319,7 +321,7 @@ async def test_ambiguous_channel_lock_response_retains_recovery_state_and_audits
                 ChannelLockState.channel_id == channel.id,
             ))
             assert saved is not None
-            assert saved.original_overwrite == {"allow": 0, "deny": 0}
+            assert saved.original_overwrite == {"allow": allow.value, "deny": deny.value}
             event = await session.scalar(select(AuditLogEntry).where(
                 AuditLogEntry.guild_id == guild.id,
                 AuditLogEntry.event_type == "channel_lock_outcome_unknown",
