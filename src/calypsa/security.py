@@ -116,8 +116,20 @@ class QuarantineService:
         if not isinstance(member.created_at, datetime) or member.created_at.utcoffset() is None:
             raise QuarantineError("Member creation time must be timezone-aware.")
         settings = await self.session.get(GuildQuarantineSettings, member.guild.id)
-        if settings is None or not settings.enabled:
+        if settings is None:
             return False
+        if type(settings.enabled) is not bool:
+            raise QuarantineError("Stored quarantine enabled flag is malformed.")
+        if not settings.enabled:
+            return False
+        if (
+            type(settings.min_account_age_days) is not int
+            or not 1 <= settings.min_account_age_days <= 365
+        ):
+            raise QuarantineError("Stored quarantine account-age threshold is malformed.")
+        _positive_quarantine_id(settings.quarantine_role_id, "Configured quarantine role ID")
+        if settings.guild_id != member.guild.id:
+            raise QuarantineError("Stored quarantine settings belong to another server.")
         if member.id == member.guild.owner_id or member.bot:
             return False
         if datetime.now(UTC) - member.created_at >= timedelta(days=settings.min_account_age_days):
@@ -148,8 +160,13 @@ class QuarantineService:
             QuarantineRecord.guild_id == member.guild.id,
             QuarantineRecord.user_id == member.id,
         ).with_for_update())
-        if record is not None and record.status in {"active", "pending", "unknown"}:
-            return False
+        if record is not None:
+            if not isinstance(record.status, str) or record.status not in {
+                "active", "pending", "unknown", "failed", "released"
+            }:
+                raise QuarantineError("Stored quarantine record status is malformed.")
+            if record.status in {"active", "pending", "unknown"}:
+                return False
         if record is None:
             record = QuarantineRecord(
                 guild_id=member.guild.id,
@@ -243,6 +260,11 @@ class QuarantineService:
         ).with_for_update())
         if record is None:
             raise QuarantineError("This member has no active Calypsa quarantine.")
+        _positive_quarantine_id(record.role_id, "Stored quarantine role ID")
+        if not isinstance(record.status, str) or record.status not in {
+            "active", "pending", "unknown"
+        }:
+            raise QuarantineError("Stored quarantine record status is malformed.")
         role = guild.get_role(record.role_id)
         if role is not None:
             if actor.id != guild.owner_id and role >= actor.top_role:

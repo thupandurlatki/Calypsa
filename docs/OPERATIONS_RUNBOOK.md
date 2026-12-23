@@ -1064,3 +1064,5 @@ Account-age quarantine persists a pending record before attempting a Discord rol
 Quarantine join processing is serialized per guild/member on PostgreSQL. Active, pending and unknown records suppress duplicate Discord role assignments; a known failed record can be retried on a subsequent screening pass. The PostgreSQL CI integration suite races two join events and verifies one role assignment and one start/success audit pair.
 
 Quarantine disable is authorized inside QuarantineService, not only in the prefix command. It verifies the actor belongs to the selected guild, applies guild-owner bypass correctly, and checks automod.manage before loading or changing settings.
+
+Before account-age screening uses a stored setting, the worker validates the enabled flag, 1–365 integer threshold, configured guild and quarantine-role snowflake. Before release, it validates the saved role ID and recovery status. Corrupt rows fail closed before Discord API calls and are preserved for operator inspection.

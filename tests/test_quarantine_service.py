@@ -301,3 +301,109 @@ async def test_quarantine_disable_rejects_actor_from_another_guild_before_rbac(m
     check.assert_not_awaited()
     session.get.assert_not_awaited()
 
+@pytest.mark.parametrize(
+    ("enabled", "min_age_days", "role_id"),
+    [
+        (1, 30, 102),
+        (True, True, 102),
+        (True, 0, 102),
+        (True, 366, 102),
+        (True, 30.5, 102),
+        (True, 30, True),
+        (True, 30, 0),
+    ],
+)
+@pytest.mark.asyncio
+async def test_quarantine_join_rejects_corrupt_persisted_settings_before_role_or_record_access(
+    enabled, min_age_days, role_id,
+):
+    session = Mock()
+    settings = SimpleNamespace(
+        guild_id=100,
+        enabled=enabled,
+        min_account_age_days=min_age_days,
+        quarantine_role_id=role_id,
+    )
+    session.get = AsyncMock(return_value=settings)
+    session.scalar = AsyncMock()
+    session.add = Mock()
+
+    get_role = Mock()
+    guild = SimpleNamespace(
+        id=100, owner_id=999, me=SimpleNamespace(
+            top_role=SimpleNamespace(__ge__=lambda self, other: False),
+            guild_permissions=SimpleNamespace(manage_roles=True),
+        ),
+        get_role=get_role,
+    )
+    member = SimpleNamespace(
+        id=101, guild=guild, bot=False,
+        created_at=datetime.now(UTC) - timedelta(days=1),
+        add_roles=AsyncMock(),
+    )
+
+    with pytest.raises(QuarantineError, match="Stored quarantine"):
+        await QuarantineService(session).quarantine_if_new(member)
+
+    session.scalar.assert_not_awaited()
+    session.add.assert_not_called()
+    member.add_roles.assert_not_awaited()
+    get_role.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_quarantine_release_rejects_corrupt_saved_role_id_before_discord(monkeypatch):
+    from calypsa.security import RBACService
+
+    guild = SimpleNamespace(id=100, owner_id=101, get_role=Mock())
+    actor = SimpleNamespace(id=101, guild=guild, top_role=object())
+    target = SimpleNamespace(
+        id=102, guild=guild, roles=[], remove_roles=AsyncMock(),
+    )
+    record = SimpleNamespace(
+        role_id=True, status="active", released_by=None, released_at=None,
+    )
+    session = Mock()
+    session.scalar = AsyncMock(return_value=record)
+    session.add = Mock()
+    session.commit = AsyncMock()
+    monkeypatch.setattr(
+        RBACService, "check",
+        AsyncMock(return_value=SimpleNamespace(allowed=True)),
+    )
+
+    with pytest.raises(QuarantineError, match="Stored quarantine role ID"):
+        await QuarantineService(session).release(guild, actor, target)
+
+    guild.get_role.assert_not_called()
+    target.remove_roles.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_quarantine_join_rejects_unknown_persisted_record_state_before_role_assignment(
+    quarantine_sessions,
+):
+    add_roles = AsyncMock()
+    guild, role, member = _new_member_fixture(add_roles=add_roles)
+    async with quarantine_sessions() as session:
+        session.add(GuildQuarantineSettings(
+            guild_id=guild.id, quarantine_role_id=role.id,
+            min_account_age_days=30, enabled=True,
+        ))
+        session.add(QuarantineRecord(
+            guild_id=guild.id, user_id=member.id, role_id=role.id, status="corrupt",
+        ))
+        await session.commit()
+
+        with pytest.raises(QuarantineError, match="record status is malformed"):
+            await QuarantineService(session).quarantine_if_new(member)
+
+        add_roles.assert_not_awaited()
+        stored = await session.scalar(select(QuarantineRecord).where(
+            QuarantineRecord.guild_id == guild.id,
+            QuarantineRecord.user_id == member.id,
+        ))
+        assert stored.status == "corrupt"
+

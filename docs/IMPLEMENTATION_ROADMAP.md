@@ -4600,3 +4600,10 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Enforce `automod.manage` inside the service before loading or mutating settings, rather than relying only on the prefix command.
 - [x] Preserve the owner bypass and remove the duplicate command-layer permission query.
 - [x] Add regressions for unauthorized rejection before DB access, owner bypass, and cross-guild actor rejection.
+
+## Phase 16 — Release verification (Part 492): validate persisted quarantine settings and recovery records
+
+- [x] Require stored account-age settings to have a strict boolean enabled flag, integer threshold in 1–365 days, and positive configured role snowflake before member screening.
+- [x] Reject malformed stored record states rather than reassigning a role from an unknown state.
+- [x] Validate the saved quarantine role ID and record status before any Discord lookup or release action.
+- [x] Add regressions for corrupt settings, corrupt role IDs and unexpected stored record states; no schema migration is required.
