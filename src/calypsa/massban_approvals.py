@@ -370,9 +370,16 @@ class MassbanApprovalService:
         if not _valid_massban_target_ids(target_ids) or target_id not in target_ids:
             return False
         stored_results = request.results
-        current_results = [] if stored_results is None else stored_results
-        if not _valid_massban_result_rows(current_results, target_ids, allow_started=True):
-            return False
+        if stored_results is None:
+            current_results = []
+        else:
+            if not _valid_massban_result_rows(
+                stored_results, target_ids, allow_started=True
+            ):
+                return False
+            # Copy the JSON list before appending. SQLAlchemy's plain JSON
+            # column does not track in-place list mutations.
+            current_results = list(stored_results)
         existing = next((item for item in current_results if item.get("target_id") == target_id), None)
         if existing is not None:
             if existing.get("status") != "started" or status == "started":
