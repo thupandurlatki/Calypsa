@@ -41,7 +41,7 @@ async def _clear_guild(session_factory, guild_id: int) -> None:
 async def _attempt_request(session_factory, *, guild_id: int, requester_id: int, target_id: int) -> bool:
     try:
         async with session_factory() as session, session.begin():
-            await MassbanApprovalService(session).create_request(
+            await MassbanApprovalService(session)._create_request_unchecked(
                 guild_id=guild_id,
                 requester_id=requester_id,
                 target_user_ids=[target_id],
