@@ -1178,3 +1178,11 @@ permission before listing requests or persisting expiry transitions. Request
 inspection is available to the original requester or a member with current
 review permission. Both operations validate actor membership and guild identity;
 do not bypass these service methods from new command or API callers.
+
+
+## Massban pending-list input validation (Part 545)
+
+The pending-list service validates the guild ID and 1–100 limit before its
+RBAC lookup. Invalid caller input must fail without issuing an authorization
+query or processing expired requests. Reviewer authorization remains required
+after validation and before listing or expiry transitions.

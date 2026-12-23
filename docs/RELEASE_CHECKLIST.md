@@ -178,3 +178,9 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify request inspection is limited to the original requester or a currently authorized reviewer.
 - [ ] Verify cross-guild actors and mismatched guild IDs fail closed.
 - [ ] Verify prefix and slash commands pass actor/guild context and preserve requester self-inspection and same-reviewer recovery.
+
+
+## Massban pending-list validation order (Part 545)
+
+- [ ] Verify malformed guild IDs and non-integer/out-of-range limits are rejected before RBAC/database lookup.
+- [ ] Verify valid inputs still require reviewer permission before listing or expiry processing.

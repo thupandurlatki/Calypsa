@@ -218,6 +218,12 @@ class MassbanApprovalService:
             raise MassbanApprovalError("Massban reviewer must belong to the target server.")
         if getattr(guild, "id", None) != guild_id:
             raise MassbanApprovalError("Massban guild identity does not match the request list.")
+        # Validate caller-controlled values before any RBAC/database lookup.
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise MassbanApprovalError("List limit must be an integer between 1 and 100.")
         if not await _massban_rbac_permissions_available(
             self.session, guild, actor, ("moderation.massban.approve",),
         ):

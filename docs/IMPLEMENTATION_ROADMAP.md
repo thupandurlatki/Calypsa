@@ -4755,3 +4755,11 @@ changed.
 - Update prefix and slash call sites to pass Discord actor and guild context.
 - Preserve guild-scoped lookup, requester self-inspection, bounded expiry processing and existing reviewer recovery behavior.
 - Add regression coverage for unauthorized staff reads and requester-owned inspection; no schema, dependency, permission catalog or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 545): validate massban list inputs before authorization lookup
+
+- Validate the guild ID and bounded list limit at the public pending-list service boundary before invoking RBAC or any database lookup.
+- Preserve service-level reviewer authorization, expiry processing, bounded results and command behavior.
+- Add a regression proving malformed list limits fail before RBAC lookup.
+- No schema, dependency, permission catalog or command syntax changes.

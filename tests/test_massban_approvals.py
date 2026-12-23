@@ -333,6 +333,27 @@ async def test_massban_read_service_authorizes_staff_and_allows_requester_inspec
 
 
 @pytest.mark.asyncio
+async def test_massban_pending_list_validates_inputs_before_rbac_lookup(sessions, monkeypatch):
+    from types import SimpleNamespace
+    import calypsa.massban_approvals as approvals_module
+
+    async def unexpected_lookup(*args, **kwargs):
+        raise AssertionError("RBAC lookup must not run for invalid list input")
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        guild = SimpleNamespace(id=100, owner_id=1)
+        actor = SimpleNamespace(id=99, guild=SimpleNamespace(id=100))
+        monkeypatch.setattr(
+            approvals_module, "_massban_rbac_permissions_available", unexpected_lookup,
+        )
+        with pytest.raises(MassbanApprovalError, match="List limit"):
+            await service.list_pending(
+                guild=guild, actor=actor, guild_id=100, limit=True,
+            )
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("ids", [[0], [-1], [True], [1, 1], [], [1, 2, 3, 4, 5, 6], [2**63]])
 async def test_massban_request_rejects_invalid_target_sets(ids, sessions):
     async with sessions() as session:
