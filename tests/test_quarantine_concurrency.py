@@ -62,7 +62,7 @@ async def test_concurrent_quarantine_join_events_assign_role_once():
     )
     guild = SimpleNamespace(
         id=guild_id,
-        owner_id=guild_id + 1,
+        owner_id=guild_id + 10,
         me=bot_member,
         get_role=lambda value: role if value == role_id else None,
     )
