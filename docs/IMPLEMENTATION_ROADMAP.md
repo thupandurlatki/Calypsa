@@ -4799,3 +4799,12 @@ changed.
 - Preserve preflight validation, ephemeral visibility, command permissions, massban confirmation controls and moderation behavior.
 - Add a regression guard that checks each affected command acknowledges before opening its database session.
 - No schema, migration, permission catalog, dependency or prefix-command behavior changes.
+
+
+### Phase 16 — Release verification (Part 550): make AutoMod authorization self-acknowledging
+
+- Harden the shared AutoMod authorization helper so it defers an interaction before its database-backed RBAC lookup when the caller has not already acknowledged it.
+- Preserve already-deferred callers without attempting a second initial response.
+- Keep denial responses ephemeral and retain the existing automod.manage policy and shared authorization boundary.
+- Extend the interaction-order regression test to cover this helper as well as the Part 549 commands.
+- No schema, migration, permission catalog, dependency, command syntax or prefix behavior changes.

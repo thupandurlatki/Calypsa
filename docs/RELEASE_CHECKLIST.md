@@ -215,3 +215,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify status and voice-test defer before opening a database session.
 - [ ] Verify massban defers before RBAC and remote member fetches, and still presents the confirmation view.
 - [ ] Verify all permission-denied responses remain ephemeral and no moderation action occurs before confirmation.
+
+
+## AutoMod authorization interaction guard (Part 550)
+
+- [ ] Verify the shared AutoMod authorization helper defers before its RBAC database session when invoked directly.
+- [ ] Verify an already-deferred caller is not deferred a second time.
+- [ ] Verify missing automod.manage still produces an ephemeral denial and no AutoMod mutation.

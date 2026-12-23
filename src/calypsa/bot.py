@@ -2813,6 +2813,10 @@ def _automod_context(
 async def _automod_require_manage(
     interaction: discord.Interaction, client: CalypsaBot, subject: Subject,
 ) -> bool:
+    # Keep the shared authorization helper safe for future callers too: every
+    # DB-backed check must acknowledge its interaction before opening a session.
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
     async with client.database.session() as session:
         allowed = (await RBACService(session).check(subject, "automod.manage")).allowed
     if not allowed:
@@ -2820,7 +2824,6 @@ async def _automod_require_manage(
             "Missing Calypsa permission: automod.manage.", ephemeral=True
         )
     return allowed
-
 
 @automod_group.command(name="status", description="Show AutoMod configuration and current state.")
 @app_commands.guild_only()

@@ -23,6 +23,7 @@ from calypsa.bot import (
     modstats_command,
     status_command,
     voice_test_command,
+    _automod_require_manage,
     mute_command,
     panic_command,
     ping,
@@ -1690,7 +1691,7 @@ async def test_on_message_skips_automod_afk_and_commands_for_handled_honeypot_me
 
 @pytest.mark.parametrize(
     "command",
-    [lockdown_command, massban_command, status_command, voice_test_command],
+    [lockdown_command, massban_command, status_command, voice_test_command, _automod_require_manage],
 )
 def test_database_bound_slash_commands_defer_before_database_access(command) -> None:
     callback = getattr(command, "callback", command)

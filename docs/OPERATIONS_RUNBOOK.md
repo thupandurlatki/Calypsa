@@ -1223,3 +1223,11 @@ from Discord. Permission failures and the massban confirmation view are delivere
 as ephemeral follow-ups after the defer. This protects the initial three-second
 interaction acknowledgement window without changing authorization or moderation
 policy.
+
+
+## AutoMod authorization interaction guard (Part 550)
+
+The shared AutoMod authorization helper checks whether the Discord interaction
+has already been acknowledged. If not, it defers ephemerally before opening a
+database session for the automod.manage RBAC check. Existing callers that already
+defer are left unchanged, and denied access remains an ephemeral follow-up.
