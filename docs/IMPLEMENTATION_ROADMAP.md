@@ -4817,3 +4817,20 @@ changed.
 - Keep the focused Part 549/550 tests and include the global guard so future database-backed commands cannot silently reintroduce late acknowledgements.
 - Synchronize the README release status, operations runbook and release checklist.
 - No runtime behavior, schema, migration, permission, dependency or prefix-command changes.
+
+
+### Phase 16 — Release verification (Part 552): make massban confirmation one-shot
+
+- Add an in-memory atomic processing claim to the moderator-bound massban confirmation view.
+- Reject repeated confirmation clicks while request submission or direct execution is in flight.
+- Serialize confirmation against cancellation so a racing cancel cannot falsely report success after execution has begun, and a racing confirm cannot proceed after cancellation claims the view.
+- Add asynchronous regressions for duplicate staff-approval submission, duplicate direct-bypass execution, and confirm/cancel races while persistence or execution is paused.
+- Preserve requester identity binding, approval/bypass checks, durable request creation and execution audit behavior; no database schema, migration, permission catalog, dependency or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 553): make channel lockdown confirmation one-shot
+
+- Add the same synchronous processing claim to the moderator-bound full-server lockdown confirmation view.
+- Reject duplicate lockdown executions and arbitrate confirm against cancel before any channel lock operation.
+- Add asynchronous regression coverage that pauses the first channel lock and verifies concurrent confirm/cancel callbacks cannot perform or falsely cancel a second action.
+- Preserve the 60-second view lifetime, moderator binding, per-channel result aggregation and channel-management permission/service checks; no schema, migration, permission catalog, dependency or command syntax changes.

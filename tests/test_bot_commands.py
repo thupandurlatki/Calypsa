@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 
 import pytest
@@ -27,6 +28,8 @@ from calypsa.bot import (
     status_command,
     voice_test_command,
     _automod_require_manage,
+    MassbanConfirmView,
+    ChannelLockdownConfirmView,
     mute_command,
     panic_command,
     ping,
@@ -1735,3 +1738,257 @@ def test_registered_database_bound_slash_commands_ack_before_database_access() -
         checked += 1
 
     assert checked >= 20, "The guard must inspect the registered database-backed command surface"
+
+
+@pytest.mark.asyncio
+async def test_massban_confirmation_is_one_shot_across_concurrent_confirm_and_cancel(
+    monkeypatch,
+) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.massban_approvals import MassbanApprovalService
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+    create_calls = []
+
+    async def create_request(self, **kwargs):
+        create_calls.append(kwargs)
+        started.set()
+        await release.wait()
+        return SimpleNamespace(id=321)
+
+    monkeypatch.setattr(MassbanApprovalService, "create_request", create_request)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def commit(self):
+            return None
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=1001)
+    guild = SimpleNamespace(id=2002, owner_id=9999)
+    bot = SimpleNamespace(database=Database())
+    view = MassbanConfirmView(bot, guild, actor, [SimpleNamespace(id=3003)], "test reason")
+
+    def make_interaction():
+        return SimpleNamespace(
+            user=actor,
+            response=SimpleNamespace(send_message=AsyncMock(), defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+
+    first, duplicate, cancel = (make_interaction() for _ in range(3))
+    first_task = asyncio.create_task(view.confirm.callback(first))
+    await asyncio.wait_for(started.wait(), timeout=1)
+
+    await view.confirm.callback(duplicate)
+    await view.cancel.callback(cancel)
+
+    denial = "This massban confirmation is already being processed."
+    duplicate.response.send_message.assert_awaited_once_with(denial, ephemeral=True)
+    cancel.response.send_message.assert_awaited_once_with(denial, ephemeral=True)
+    assert len(create_calls) == 1
+
+    release.set()
+    await asyncio.wait_for(first_task, timeout=1)
+    first.response.defer.assert_awaited_once_with(ephemeral=True)
+    first.followup.send.assert_awaited_once()
+    assert len(create_calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_massban_cancel_claim_prevents_later_confirmation() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    actor = SimpleNamespace(id=1001)
+    view = MassbanConfirmView(
+        SimpleNamespace(database=object()),
+        SimpleNamespace(id=2002, owner_id=9999),
+        actor,
+        [SimpleNamespace(id=3003)],
+        "test reason",
+    )
+
+    def make_interaction():
+        return SimpleNamespace(
+            user=actor,
+            response=SimpleNamespace(send_message=AsyncMock(), edit_message=AsyncMock()),
+        )
+
+    cancel, confirm = make_interaction(), make_interaction()
+    await view.cancel.callback(cancel)
+    await view.confirm.callback(confirm)
+
+    cancel.response.edit_message.assert_awaited_once()
+    confirm.response.send_message.assert_awaited_once_with(
+        "This massban confirmation is already being processed.", ephemeral=True
+    )
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_confirmation_is_one_shot_during_execution(monkeypatch) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.rbac import RBACService
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+    execution_calls = []
+
+    async def execute(*args, **kwargs):
+        execution_calls.append(kwargs)
+        started.set()
+        await release.wait()
+        return [{"target_id": 3003, "status": "completed", "case_number": 1}]
+
+    monkeypatch.setattr("calypsa.bot.execute_massban_without_approval", execute)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    async def allowed(*args, **kwargs):
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(RBACService, "check", allowed)
+
+    actor = SimpleNamespace(id=1001)
+    guild = SimpleNamespace(id=2002, owner_id=9999)
+    view = MassbanConfirmView(
+        SimpleNamespace(database=Database()), guild, actor,
+        [SimpleNamespace(id=3003)], "test reason", bypass_approval=True,
+    )
+
+    def make_interaction():
+        return SimpleNamespace(
+            user=actor,
+            response=SimpleNamespace(send_message=AsyncMock(), defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+
+    first, duplicate = make_interaction(), make_interaction()
+    first_task = asyncio.create_task(view.confirm.callback(first))
+    await asyncio.wait_for(started.wait(), timeout=1)
+    await view.confirm.callback(duplicate)
+
+    duplicate.response.send_message.assert_awaited_once_with(
+        "This massban confirmation is already being processed.", ephemeral=True
+    )
+    assert len(execution_calls) == 1
+
+    release.set()
+    await asyncio.wait_for(first_task, timeout=1)
+    first.followup.send.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_channel_lockdown_confirmation_is_one_shot_across_component_races(
+    monkeypatch,
+) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.channel_management import ChannelManagementService
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+    lock_calls = []
+
+    async def lock_channel(self, channel, actor):
+        lock_calls.append((channel.id, actor.id))
+        started.set()
+        await release.wait()
+
+    monkeypatch.setattr(ChannelManagementService, "lock", lock_channel)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=1001)
+    channel = SimpleNamespace(id=4004, name="general")
+    view = ChannelLockdownConfirmView(
+        SimpleNamespace(database=Database()),
+        SimpleNamespace(id=2002),
+        actor,
+        [channel],
+    )
+
+    def make_interaction():
+        return SimpleNamespace(
+            user=actor,
+            response=SimpleNamespace(send_message=AsyncMock(), defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+
+    first, duplicate, cancel = (make_interaction() for _ in range(3))
+    first_task = asyncio.create_task(view.confirm.callback(first))
+    await asyncio.wait_for(started.wait(), timeout=1)
+
+    await view.confirm.callback(duplicate)
+    await view.cancel.callback(cancel)
+
+    denial = "This lockdown confirmation is already being processed."
+    duplicate.response.send_message.assert_awaited_once_with(denial, ephemeral=True)
+    cancel.response.send_message.assert_awaited_once_with(denial, ephemeral=True)
+    assert lock_calls == [(channel.id, actor.id)]
+
+    release.set()
+    await asyncio.wait_for(first_task, timeout=1)
+    first.followup.send.assert_awaited_once()
+    assert lock_calls == [(channel.id, actor.id)]
+
+
+@pytest.mark.asyncio
+async def test_channel_lockdown_cancel_claim_prevents_later_confirmation() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    actor = SimpleNamespace(id=1001)
+    view = ChannelLockdownConfirmView(
+        SimpleNamespace(database=object()),
+        SimpleNamespace(id=2002),
+        actor,
+        [SimpleNamespace(id=4004, name="general")],
+    )
+
+    def make_interaction():
+        return SimpleNamespace(
+            user=actor,
+            response=SimpleNamespace(send_message=AsyncMock(), edit_message=AsyncMock()),
+        )
+
+    cancel, confirm = make_interaction(), make_interaction()
+    await view.cancel.callback(cancel)
+    await view.confirm.callback(confirm)
+
+    cancel.response.edit_message.assert_awaited_once()
+    confirm.response.send_message.assert_awaited_once_with(
+        "This lockdown confirmation is already being processed.", ephemeral=True
+    )

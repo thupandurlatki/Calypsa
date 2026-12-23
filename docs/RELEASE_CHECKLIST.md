@@ -229,3 +229,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify CI discovers top-level slash commands and nested command groups.
 - [ ] Verify every discovered callback with direct database-session access defers before that access.
 - [ ] Verify the guard inspects a meaningful minimum number of registered database-backed callbacks.
+
+
+## Confirmation-view one-shot behavior (Parts 552–553)
+
+- [ ] Verify massban duplicate staff-approval clicks create only one request.
+- [ ] Verify massban duplicate direct-bypass clicks start only one execution.
+- [ ] Verify massban confirm/cancel races are rejected after one action claims the view.
+- [ ] Verify full-server lockdown duplicate confirmations apply one channel-lock pass only.
+- [ ] Verify lockdown confirm/cancel races cannot produce conflicting outcomes.
+- [ ] Verify only the originating moderator can confirm or cancel each view.

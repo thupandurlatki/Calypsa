@@ -1239,3 +1239,13 @@ CI now traverses registered top-level slash commands and nested command groups.
 Every callback that directly opens a database session must defer its Discord
 interaction first. This complements the targeted AutoMod and Part 549 checks,
 while leaving command authorization and response visibility unchanged.
+
+
+## Confirmation-view duplicate action guard (Parts 552–553)
+
+Both slash massban and full-server channel lockdown confirmation views claim
+the action synchronously before the first await. Duplicate confirmations and
+racing cancel clicks are rejected while the action is in flight. The one-shot
+claim is local to the bot process and protects component callback dispatch; the
+massban approval/execution services and channel-management service retain their
+own durable or service-level safety checks.

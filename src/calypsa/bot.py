@@ -1153,6 +1153,10 @@ class MassbanConfirmView(discord.ui.View):
         self.targets = targets
         self.reason = reason
         self.bypass_approval = bypass_approval
+        # A View callback can be dispatched concurrently for multiple clicks.
+        # Claim the action synchronously before the first await so only one
+        # callback can submit/execute the batch or race the cancel button.
+        self._processing = False
         self.confirm.label = "Confirm direct massban" if bypass_approval else "Submit for staff approval"
 
     @discord.ui.button(label="Submit for staff approval", style=discord.ButtonStyle.danger)
@@ -1164,10 +1168,19 @@ class MassbanConfirmView(discord.ui.View):
                 "Only the moderator who requested this batch can submit it.", ephemeral=True
             )
             return
+        if self._processing:
+            await interaction.response.send_message(
+                "This massban confirmation is already being processed.", ephemeral=True
+            )
+            return
         if self.bot.database is None:
+            self._processing = True
             await interaction.response.send_message("Database is unavailable.", ephemeral=True)
             self.stop()
             return
+        # There is no await between checking and setting the flag. Competing
+        # confirm/cancel callbacks therefore cannot both claim this view.
+        self._processing = True
         await interaction.response.defer(ephemeral=True)
         for child in self.children:
             child.disabled = True
@@ -1249,6 +1262,12 @@ class MassbanConfirmView(discord.ui.View):
                 "Only the moderator who requested this batch can cancel it.", ephemeral=True
             )
             return
+        if self._processing:
+            await interaction.response.send_message(
+                "This massban confirmation is already being processed.", ephemeral=True
+            )
+            return
+        self._processing = True
         for child in self.children:
             child.disabled = True
         self.stop()
@@ -1549,6 +1568,9 @@ class ChannelLockdownConfirmView(discord.ui.View):
         self.guild = guild
         self.actor = actor
         self.channels = channels
+        # Prevent concurrent confirm/cancel component callbacks from applying
+        # the same multi-channel lockdown more than once.
+        self._processing = False
 
     @discord.ui.button(label="Confirm lockdown", style=discord.ButtonStyle.danger)
     async def confirm(
@@ -1560,10 +1582,18 @@ class ChannelLockdownConfirmView(discord.ui.View):
                 ephemeral=True,
             )
             return
+        if self._processing:
+            await interaction.response.send_message(
+                "This lockdown confirmation is already being processed.", ephemeral=True
+            )
+            return
         if self.bot.database is None:
+            self._processing = True
             await interaction.response.send_message("Database is unavailable.", ephemeral=True)
             self.stop()
             return
+        # Claim synchronously, before any await or channel mutation.
+        self._processing = True
         await interaction.response.defer(ephemeral=True)
         for child in self.children:
             child.disabled = True
@@ -1601,6 +1631,12 @@ class ChannelLockdownConfirmView(discord.ui.View):
                 ephemeral=True,
             )
             return
+        if self._processing:
+            await interaction.response.send_message(
+                "This lockdown confirmation is already being processed.", ephemeral=True
+            )
+            return
+        self._processing = True
         for child in self.children:
             child.disabled = True
         self.stop()
