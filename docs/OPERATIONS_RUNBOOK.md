@@ -1052,3 +1052,5 @@ A requester cancellation also checks the original 24-hour deadline under the req
 Per-target massban result JSON is allowlisted to `target_id`, `status`, and the optional `case_number` / `message` fields. Unknown persisted keys are treated as corrupt execution state; keep the request in manual review and inspect it without exposing or reusing the unexpected fields.
 
 Massban result rows are also status-aware: `started` entries contain only target/status, and only `completed` entries may carry a moderation case number. A failed, skipped or unknown result with a case number is malformed and remains in manual review.
+
+For scheduled Discord messages, once the worker commits the delivery-start marker, the generic failure path is no longer allowed to clear that marker or requeue the message. An ambiguous post-send result must remain running until lease expiry and then become delivery_unknown for explicit operator resolution; it must never be automatically retried as though delivery had not started.

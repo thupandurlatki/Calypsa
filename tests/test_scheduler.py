@@ -915,3 +915,37 @@ async def test_scheduler_listing_health_and_retention_validate_inputs_before_dat
     with pytest.raises(SchedulerError):
         await call(service)
 
+@pytest.mark.asyncio
+async def test_started_scheduled_message_cannot_be_failed_back_into_retry_queue(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="send_message",
+            payload={"channel_id": 55, "content": "Avoid duplicate"},
+            run_at=now - timedelta(seconds=1), max_attempts=3,
+        )
+        await session.commit()
+
+        async with session.begin():
+            claimed = (await service.claim_due(now=now, lease_seconds=30))[0]
+            assert await service.mark_delivery_started(
+                job_id=job.id, lease_token=claimed.lease_token, now=now,
+            )
+            assert not await service.fail(
+                job_id=job.id, lease_token=claimed.lease_token,
+                error="ambiguous post-send error", now=now,
+            )
+
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "running"
+        assert stored.delivery_started_at == now
+        assert stored.lease_token == claimed.lease_token
+        assert stored.attempts == 1
+
+        async with session.begin():
+            assert await service.claim_due(now=now + timedelta(seconds=31)) == []
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "delivery_unknown"
+        assert stored.attempts == 1
+

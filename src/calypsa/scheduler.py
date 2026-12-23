@@ -310,7 +310,7 @@ class SchedulerService:
                 ScheduledJob.status == "running",
                 ScheduledJob.lease_token == lease_token,
                 ScheduledJob.lease_expires_at > current,
-            )
+            ).with_for_update()
         )
         if job is None:
             return False
@@ -352,9 +352,13 @@ class SchedulerService:
                 ScheduledJob.status == "running",
                 ScheduledJob.lease_token == lease_token,
                 ScheduledJob.lease_expires_at > current,
-            )
+            ).with_for_update()
         )
         if job is None:
+            return False
+        # Once a Discord send crossed its durable side-effect boundary, a generic
+        # failure must never requeue it. The worker must resolve it as unknown.
+        if job.job_type == "send_message" and job.delivery_started_at is not None:
             return False
         job.last_error = _safe_error(error or "Unknown job failure")
         job.delivery_started_at = None

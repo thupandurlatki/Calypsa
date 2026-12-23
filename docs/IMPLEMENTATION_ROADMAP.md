@@ -4554,3 +4554,11 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Permit case numbers only on `completed` results; failed/skipped/unknown rows cannot masquerade as completed moderation cases.
 - [x] Preserve bounded result messages for terminal outcomes and the existing allowlisted JSON keys.
 - [x] Add pure parameterized regression coverage for incompatible status/field combinations.
+
+## Phase 16 — Release verification (Part 486): prevent ambiguous scheduled sends from becoming retryable failures
+
+- [x] Serialize scheduled-job completion and failure transitions with row-level locks.
+- [x] Reject generic failure/requeue for a send_message job after its durable delivery-start marker; ambiguous sends must transition to delivery_unknown.
+- [x] Preserve normal bounded failure/retry behavior for non-message jobs and pre-send failures.
+- [x] Add a worker-service regression proving an already-started message becomes delivery_unknown after lease expiry, not requeued.
+- [x] Add PostgreSQL integration coverage racing completion against failure and proving only one terminal transition can win.
