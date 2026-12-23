@@ -527,9 +527,23 @@ class MassbanApprovalService:
         return True
 
     async def cancel_request(
+        self, *, guild, actor, guild_id: int, request_id: int, requester_id: int,
+        now: datetime | None = None,
+    ) -> bool:
+        """Validate the Discord actor before allowing requester-owned cancellation."""
+        if getattr(getattr(actor, "guild", None), "id", None) != getattr(guild, "id", None):
+            raise MassbanApprovalError("Massban requester must belong to the target server.")
+        if getattr(actor, "id", None) != requester_id or getattr(guild, "id", None) != guild_id:
+            raise MassbanApprovalError("Massban requester identity does not match the cancellation.")
+        return await self._cancel_request_unchecked(
+            guild_id=guild_id, request_id=request_id, requester_id=requester_id, now=now,
+        )
+
+    async def _cancel_request_unchecked(
         self, *, guild_id: int, request_id: int, requester_id: int,
         now: datetime | None = None,
     ) -> bool:
+        """Internal state transition; caller must establish requester identity."""
         guild_id = _positive_integer(
             guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
         )

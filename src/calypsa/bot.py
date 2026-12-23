@@ -1340,6 +1340,7 @@ async def massban_cancel_command(interaction: discord.Interaction, request_id: i
     await interaction.response.defer(ephemeral=True)
     async with client.database.session() as session:
         cancelled = await MassbanApprovalService(session).cancel_request(
+            guild=interaction.guild, actor=interaction.user,
             guild_id=interaction.guild.id, request_id=request_id,
             requester_id=interaction.user.id,
         )

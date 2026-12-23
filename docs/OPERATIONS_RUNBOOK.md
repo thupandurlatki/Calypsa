@@ -1159,3 +1159,13 @@ against the explicit request/reviewer IDs. Existing command-layer checks remain
 as early user feedback; the service checks are the authoritative last boundary.
 Guild owners retain the RBAC owner bypass. If authorization fails, no request
 or review decision is written.
+
+
+## Massban cancellation actor binding (Part 543)
+
+The shared cancellation entry point validates that the Discord actor belongs to
+the requested guild and that the actor ID matches the explicit requester ID
+before it reads or changes a request. Cancellation remains requester-owned and
+pending-only; an expired request is marked expired and audited rather than
+cancelled. If identity validation fails, no database transition or audit event
+is written. Prefix and slash commands use the same authorized service method.
