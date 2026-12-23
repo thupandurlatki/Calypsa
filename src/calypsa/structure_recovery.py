@@ -330,8 +330,9 @@ class StructureRecoveryService(StructureSnapshotService):
         return checksum, fingerprint
 
     async def recent(self, guild_id: int, limit: int = 10) -> list[GuildStructureSnapshot]:
-        if not 1 <= limit <= 25:
-            raise ValueError("Structure snapshot limit must be between 1 and 25.")
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 25:
+            raise ValueError("Structure snapshot limit must be an integer between 1 and 25.")
         result = await self.session.scalars(
             select(GuildStructureSnapshot).where(
                 GuildStructureSnapshot.guild_id == guild_id,
