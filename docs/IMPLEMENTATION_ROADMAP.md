@@ -4727,3 +4727,13 @@ changed.
 - Keep expired approvals terminal even when the executor's permissions have been removed; an unexpired request remains approved and unclaimed when RBAC no longer allows execution.
 - Preserve guild-owner semantics, Discord Ban Members checks, existing command preflight, prefix/slash parity, and per-target recovery behavior.
 - Add regressions proving missing direct-ban permission creates no bypass audit and missing approved-execution permission does not consume the request.
+
+
+### Phase 16 — Release verification (Part 542): enforce RBAC for massban requests and reviews
+
+- Enforce `moderation.massban` inside the shared request-creation service before a pending request or audit record is written.
+- Enforce `moderation.massban.approve` inside the shared review service before either approval or rejection is persisted.
+- Additionally require `moderation.ban` when the review decision is approval, so an approver cannot create an executable request without current ban authorization.
+- Validate that the guild, actor and explicit requester/reviewer IDs describe the same server and identity.
+- Preserve guild-owner permission semantics, existing command preflight, self-approval rejection, expiry handling, audit events and prefix/slash shared-service behavior.
+- Add regressions for unauthorized request creation/review and guild-owner authorization.

@@ -1147,3 +1147,15 @@ direct-bypass audit write or approved-request claim. Direct execution requires
 loses either permission before claim, it remains approved and unclaimed for
 operator review; expiry is still processed first. Discord Ban Members and bot
 permissions remain separate mandatory checks.
+
+
+## Massban request and review authorization (Part 542)
+
+The shared request-creation service checks `moderation.massban` immediately
+before persisting a pending request. The shared review service checks
+`moderation.massban.approve` for both approve and reject decisions, and also
+requires `moderation.ban` for approval. Guild and actor identities are checked
+against the explicit request/reviewer IDs. Existing command-layer checks remain
+as early user feedback; the service checks are the authoritative last boundary.
+Guild owners retain the RBAC owner bypass. If authorization fails, no request
+or review decision is written.

@@ -639,6 +639,7 @@ class PrefixCommands(commands.Cog):
         try:
             async with database.session() as session:
                 request = await MassbanApprovalService(session).create_request(
+                    guild=guild, actor=actor,
                     guild_id=guild.id, requester_id=actor.id,
                     target_user_ids=[target.id for target in targets], reason=reason,
                 )
@@ -757,7 +758,8 @@ class PrefixCommands(commands.Cog):
         try:
             async with database.session() as session:
                 reviewed = await MassbanApprovalService(session).review_request(
-                    guild_id=guild.id, request_id=request_id, reviewer_id=actor.id,
+                    guild=guild, actor=actor,
+                    guild_id=guild.id, request_id=request_id,
                     approve=(normalized == "approve"), note=note,
                 )
                 await session.commit()

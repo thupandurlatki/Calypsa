@@ -114,6 +114,25 @@ class MassbanApprovalService:
         self.session = session
 
     async def create_request(
+        self, *, guild, actor, guild_id: int, requester_id: int,
+        target_user_ids: list[int], reason: str,
+        now: datetime | None = None,
+    ) -> MassbanApprovalRequest:
+        """Authorize a requester and create a pending two-person review."""
+        if getattr(getattr(actor, "guild", None), "id", None) != getattr(guild, "id", None):
+            raise MassbanApprovalError("Massban requester must belong to the target server.")
+        if getattr(actor, "id", None) != requester_id or getattr(guild, "id", None) != guild_id:
+            raise MassbanApprovalError("Massban requester identity does not match the request.")
+        if not await _massban_rbac_permissions_available(
+            self.session, guild, actor, ("moderation.massban",),
+        ):
+            raise MassbanApprovalError("Missing Calypsa permission: moderation.massban.")
+        return await self._create_request_unchecked(
+            guild_id=guild_id, requester_id=requester_id,
+            target_user_ids=target_user_ids, reason=reason, now=now,
+        )
+
+    async def _create_request_unchecked(
         self, *, guild_id: int, requester_id: int,
         target_user_ids: list[int], reason: str,
         now: datetime | None = None,
@@ -245,6 +264,28 @@ class MassbanApprovalService:
         )
 
     async def review_request(
+        self, *, guild, actor, guild_id: int, request_id: int, reviewer_id: int,
+        approve: bool, note: str | None = None,
+        now: datetime | None = None,
+    ) -> bool:
+        """Authorize a reviewer immediately before recording the decision."""
+        if getattr(getattr(actor, "guild", None), "id", None) != getattr(guild, "id", None):
+            raise MassbanApprovalError("Massban reviewer must belong to the target server.")
+        if getattr(actor, "id", None) != reviewer_id or getattr(guild, "id", None) != guild_id:
+            raise MassbanApprovalError("Massban reviewer identity does not match the review.")
+        required = ("moderation.massban.approve", "moderation.ban") if approve else ("moderation.massban.approve",)
+        if not await _massban_rbac_permissions_available(
+            self.session, guild, actor, required,
+        ):
+            raise MassbanApprovalError(
+                "Missing Calypsa permission: " + ", ".join(required) + "."
+            )
+        return await self._review_request_unchecked(
+            guild_id=guild_id, request_id=request_id, reviewer_id=reviewer_id,
+            approve=approve, note=note, now=now,
+        )
+
+    async def _review_request_unchecked(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
         approve: bool, note: str | None = None,
         now: datetime | None = None,
