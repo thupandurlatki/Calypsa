@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 457 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 458 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1339,3 +1339,13 @@ expiry/actor pair, or revoking a member who has no assignment no longer creates
 a misleading change event. Real changes retain their existing actor, target,
 event type, details and transaction boundary. No schema migration or
 permission-policy change is introduced.
+
+### Phase 15 — Production readiness (Part 458): prove RBAC checks remain guild-scoped
+
+A regression test constructs a foreign-guild managed role with permission grants
+and role overrides, then supplies that role ID to a subject in another guild.
+The batch evaluator must ignore those foreign records while continuing to honor
+a user-specific override belonging to the subject's own guild. This protects
+the tenant boundary for both the optimized multi-permission lookup and the
+single-permission wrapper, without changing runtime policy or the database
+schema.
