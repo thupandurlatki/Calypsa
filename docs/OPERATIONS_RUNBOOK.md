@@ -1056,3 +1056,5 @@ Massban result rows are also status-aware: `started` entries contain only target
 For scheduled Discord messages, once the worker commits the delivery-start marker, the generic failure path is no longer allowed to clear that marker or requeue the message. An ambiguous post-send result must remain running until lease expiry and then become delivery_unknown for explicit operator resolution; it must never be automatically retried as though delivery had not started.
 
 Channel lock/unlock HTTP failures are classified by outcome certainty. Definite 4xx rejection permits the existing failed-lock cleanup. HTTP 408, 5xx, or an unclassified response is treated as ambiguous: Calypsa retains the original overwrite snapshot and emits a channel_*_outcome_unknown audit event. Operators must inspect the actual Discord overwrite before retrying or restoring; never discard the saved state on an ambiguous response.
+
+Account-age quarantine service methods enforce positive snowflake IDs, a strict integer age threshold and same-guild actor/target boundaries before querying or mutating records. Join screening also requires an aware Discord account-creation timestamp.

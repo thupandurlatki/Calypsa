@@ -4569,3 +4569,11 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] On an ambiguous lock result, retain the original overwrite snapshot and emit a dedicated channel_lock_outcome_unknown audit event.
 - [x] On an ambiguous unlock result, retain the saved restore state and emit channel_unlock_outcome_unknown; do not claim a confirmed rejection.
 - [x] Keep definite client-side lock rejections eligible for cleanup; add regression coverage for 403 vs 408/500 outcomes.
+
+## Phase 16 — Release verification (Part 488): harden quarantine service input and guild boundaries
+
+- [x] Require account-age thresholds to be true integers within 1–365 days.
+- [x] Validate guild/member/actor/role IDs as positive Discord snowflakes before database access.
+- [x] Require timezone-aware Discord member creation timestamps at the quarantine event boundary.
+- [x] Reject actor/target guild mismatches in configure/release before RBAC or persistence operations.
+- [x] Add pre-database regression coverage for invalid IDs, threshold types, naive timestamps and cross-guild objects.

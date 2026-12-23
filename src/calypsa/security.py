@@ -15,6 +15,15 @@ class QuarantineError(Exception):
     """Raised when a quarantine operation is unsafe or unauthorized."""
 
 
+MAX_POSTGRES_BIGINT = 9_223_372_036_854_775_807
+
+
+def _positive_quarantine_id(value: object, field: str) -> int:
+    if type(value) is not int or not 1 <= value <= MAX_POSTGRES_BIGINT:
+        raise QuarantineError(f"{field} must be a positive Discord snowflake.")
+    return value
+
+
 class QuarantineService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -23,8 +32,13 @@ class QuarantineService:
         self, guild: discord.Guild, actor: discord.Member,
         role: discord.Role, min_age_days: int,
     ) -> GuildQuarantineSettings:
-        if not 1 <= min_age_days <= 365:
-            raise QuarantineError("Account-age threshold must be between 1 and 365 days.")
+        _positive_quarantine_id(guild.id, "Guild ID")
+        _positive_quarantine_id(actor.id, "Actor ID")
+        _positive_quarantine_id(role.id, "Role ID")
+        if type(min_age_days) is not int or not 1 <= min_age_days <= 365:
+            raise QuarantineError("Account-age threshold must be an integer between 1 and 365 days.")
+        if getattr(getattr(actor, "guild", None), "id", None) != guild.id:
+            raise QuarantineError("Actor must belong to the configured server.")
         if role.guild.id != guild.id or role.is_default() or role.managed:
             raise QuarantineError("Choose a normal, unmanaged role from this server.")
         bot_member = guild.me
@@ -59,6 +73,8 @@ class QuarantineService:
         return settings
 
     async def disable(self, guild_id: int, actor_id: int) -> None:
+        _positive_quarantine_id(guild_id, "Guild ID")
+        _positive_quarantine_id(actor_id, "Actor ID")
         settings = await self.session.get(GuildQuarantineSettings, guild_id)
         if settings is None:
             raise QuarantineError("Quarantine screening has not been configured.")
@@ -71,6 +87,10 @@ class QuarantineService:
         await self.session.commit()
 
     async def quarantine_if_new(self, member: discord.Member) -> bool:
+        _positive_quarantine_id(member.guild.id, "Guild ID")
+        _positive_quarantine_id(member.id, "Member ID")
+        if not isinstance(member.created_at, datetime) or member.created_at.utcoffset() is None:
+            raise QuarantineError("Member creation time must be timezone-aware.")
         settings = await self.session.get(GuildQuarantineSettings, member.guild.id)
         if settings is None or not settings.enabled:
             return False
@@ -129,6 +149,14 @@ class QuarantineService:
         return False
 
     async def release(self, guild: discord.Guild, actor: discord.Member, target: discord.Member) -> None:
+        _positive_quarantine_id(guild.id, "Guild ID")
+        _positive_quarantine_id(actor.id, "Actor ID")
+        _positive_quarantine_id(target.id, "Target ID")
+        if (
+            getattr(getattr(actor, "guild", None), "id", None) != guild.id
+            or getattr(getattr(target, "guild", None), "id", None) != guild.id
+        ):
+            raise QuarantineError("Actor and target must both belong to the selected server.")
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         if not (await RBACService(self.session).check(subject, "automod.manage")).allowed:
             raise QuarantineError("Missing Calypsa permission: automod.manage.")
