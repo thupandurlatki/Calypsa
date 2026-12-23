@@ -822,3 +822,100 @@ async def test_finish_execution_fails_closed_on_corrupt_persisted_rows(
         assert stored.status == "executing"
         assert stored.results == corrupt_results
 
+@pytest.mark.parametrize(
+    ("field", "corrupt_value"),
+    [
+        ("target_user_ids", {}),
+        ("target_user_ids", []),
+        ("target_user_ids", [11, True]),
+        ("target_user_ids", [11, 11]),
+        ("target_user_ids", [9_223_372_036_854_775_808]),
+        ("reason", ""),
+        ("reason", "   "),
+        ("reason", "x" * 1001),
+    ],
+)
+@pytest.mark.asyncio
+async def test_massban_review_fails_closed_on_corrupt_persisted_request_content(
+    sessions, field, corrupt_value,
+):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Review content integrity",
+        )
+        await session.commit()
+
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        setattr(stored, field, corrupt_value)
+        await session.commit()
+
+        assert not await service.review_request(
+            guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+        )
+        await session.commit()
+
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "pending_approval"
+        assert stored.reviewer_id is None
+        event = await session.scalar(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "massban_approval_approved",
+            )
+        )
+        assert event is None
+
+
+@pytest.mark.parametrize(
+    ("field", "corrupt_value"),
+    [
+        ("target_user_ids", {}),
+        ("target_user_ids", []),
+        ("target_user_ids", [11, False]),
+        ("target_user_ids", [11, 11]),
+        ("target_user_ids", [9_223_372_036_854_775_808]),
+        ("reason", ""),
+        ("reason", "   "),
+        ("reason", "x" * 1001),
+    ],
+)
+@pytest.mark.asyncio
+async def test_massban_execution_claim_fails_closed_on_corrupt_persisted_request_content(
+    sessions, field, corrupt_value,
+):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Execution content integrity",
+        )
+        await session.commit()
+        assert await service.review_request(
+            guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+        )
+        await session.commit()
+
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        setattr(stored, field, corrupt_value)
+        await session.commit()
+
+        assert await service.claim_execution(
+            guild_id=100, request_id=request.id, reviewer_id=99,
+        ) is None
+        await session.commit()
+
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "approved"
+        assert stored.reviewer_id == 99
+        event = await session.scalar(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "massban_execution_started",
+            )
+        )
+        assert event is None
+

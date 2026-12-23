@@ -4430,3 +4430,16 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Keep incomplete, malformed, or ambiguous execution records in the `executing` manual-review state; do not replay or silently repair a possibly executed ban.
 - [x] Add regression coverage for corrupted result payloads at both result-recording and completion boundaries; no database migration or permission change is required.
 
+## Phase 16 — Release verification (Part 468): validate persisted massban content before staff review
+
+- [x] Revalidate stored target IDs as 1–5 unique positive PostgreSQL BIGINT values before approving or rejecting a pending request.
+- [x] Revalidate the persisted reason as non-empty, trimmed text within the existing 1,000-character contract.
+- [x] Leave malformed pending requests untouched and emit no approval/rejection audit event; valid request creation and review behavior remain unchanged.
+- [x] Add parameterized regression coverage for malformed JSON target lists, duplicate/boolean/out-of-range IDs, and invalid reasons.
+
+## Phase 16 — Release verification (Part 469): revalidate massban content at the execution-claim boundary
+
+- [x] Repeat the persisted target-list and reason validation immediately before changing an approved request to `executing`.
+- [x] Keep malformed records in `approved` for operator inspection; do not create an execution-start audit event or invoke moderation.
+- [x] Add regression coverage proving corrupted stored content cannot cross the single-use execution claim even when the record was previously approved.
+- [x] No schema, migration, command, permission or worker-lifecycle changes.

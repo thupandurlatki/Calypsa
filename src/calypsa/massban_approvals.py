@@ -29,6 +29,11 @@ def _valid_massban_target_ids(value: object) -> bool:
     return len(set(value)) == len(value)
 
 
+def _valid_massban_reason(value: object) -> bool:
+    """Validate the persisted moderation reason before approval or execution."""
+    return isinstance(value, str) and 1 <= len(value.strip()) <= 1000
+
+
 def _valid_massban_result_rows(
     value: object, target_ids: list[int], *, allow_started: bool,
 ) -> bool:
@@ -257,6 +262,13 @@ class MassbanApprovalService:
         )
         if request is None or request.requester_id == reviewer_id:
             return False
+        # Do not approve a record whose persisted execution inputs have drifted
+        # from the same contract enforced at request creation.
+        if (
+            not _valid_massban_target_ids(request.target_user_ids)
+            or not _valid_massban_reason(request.reason)
+        ):
+            return False
         if self._utc(request.expires_at) <= current:
             request.status = "expired"
             self.session.add(AuditLogEntry(
@@ -303,6 +315,13 @@ class MassbanApprovalService:
             ).with_for_update()
         )
         if request is None or request.requester_id == reviewer_id:
+            return None
+        # Revalidate immediately before consuming the one-shot execution claim.
+        # Invalid persisted content stays approved for operator inspection.
+        if (
+            not _valid_massban_target_ids(request.target_user_ids)
+            or not _valid_massban_reason(request.reason)
+        ):
             return None
         if self._utc(request.expires_at) <= current:
             request.status = "expired"
