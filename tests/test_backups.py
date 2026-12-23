@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import select
 
 from calypsa.backups import canonical_json, payload_checksum, preview_state_fingerprint
 
