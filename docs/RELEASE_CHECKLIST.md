@@ -18,6 +18,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify `/permissions` and `;permissions` return the same catalog decisions while using the bounded batch RBAC lookup; cover owner bypass, explicit deny/allow precedence and wildcard grants.
 - [ ] Confirm source-level authorization permission literals and channel-management permission mappings are all included in the canonical RBAC catalog.
 - [ ] Verify RBAC shared services reject invalid IDs, booleans, out-of-range priorities, malformed permission strings and naive expiry timestamps before database access.
+- [ ] Verify RBAC permission/assignment/revocation events are written only for actual state transitions and always retain actor/target attribution.
 - [ ] Review the diff and release notes; confirm no unrelated behavior was removed.
 
 ## B. Production database gate (only when applicable)

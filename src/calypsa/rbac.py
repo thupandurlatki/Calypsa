@@ -297,15 +297,19 @@ class RBACService:
                 RolePermission.permission == permission,
             )
         )
+        changed = False
         if enabled and existing is None:
             self.session.add(RolePermission(role_id=role_id, permission=permission))
+            changed = True
         elif not enabled and existing is not None:
             await self.session.delete(existing)
-        self.session.add(AuditLogEntry(
-            guild_id=actor.guild_id, event_type="rbac_permission_change",
-            actor_id=actor.user_id, target_id=role_id,
-            details={"permission": permission, "enabled": enabled},
-        ))
+            changed = True
+        if changed:
+            self.session.add(AuditLogEntry(
+                guild_id=actor.guild_id, event_type="rbac_permission_change",
+                actor_id=actor.user_id, target_id=role_id,
+                details={"permission": permission, "enabled": enabled},
+            ))
         await self.session.flush()
 
     async def _ensure_actor_can_manage_role(self, actor: Subject, role: GuildRole) -> None:
@@ -359,16 +363,23 @@ class RBACService:
         existing = await self.session.scalar(
             select(MemberRoleAssignment).where(MemberRoleAssignment.guild_id == guild_id, MemberRoleAssignment.user_id == user_id, MemberRoleAssignment.role_id == role_id)
         )
+        changed = False
         if existing is None:
-            self.session.add(MemberRoleAssignment(guild_id=guild_id, user_id=user_id, role_id=role_id, granted_by=actor.user_id, expires_at=expires_at))
-        else:
+            self.session.add(MemberRoleAssignment(
+                guild_id=guild_id, user_id=user_id, role_id=role_id,
+                granted_by=actor.user_id, expires_at=expires_at,
+            ))
+            changed = True
+        elif existing.expires_at != expires_at or existing.granted_by != actor.user_id:
             existing.expires_at = expires_at
             existing.granted_by = actor.user_id
-        self.session.add(AuditLogEntry(
-            guild_id=guild_id, event_type="rbac_role_assign", actor_id=actor.user_id,
-            target_id=user_id, details={"role_id": role_id,
-                "expires_at": expires_at.isoformat() if expires_at else None},
-        ))
+            changed = True
+        if changed:
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="rbac_role_assign", actor_id=actor.user_id,
+                target_id=user_id, details={"role_id": role_id,
+                    "expires_at": expires_at.isoformat() if expires_at else None},
+            ))
 
     async def revoke_role(self, guild_id: int, user_id: int, role_id: int, actor: Subject) -> None:
         guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
@@ -379,15 +390,16 @@ class RBACService:
         if role is None:
             raise ValueError("Managed role does not belong to this guild.")
         await self._ensure_actor_can_manage_role(actor, role)
-        await self.session.execute(delete(MemberRoleAssignment).where(
+        result = await self.session.execute(delete(MemberRoleAssignment).where(
             MemberRoleAssignment.guild_id == guild_id,
             MemberRoleAssignment.user_id == user_id,
             MemberRoleAssignment.role_id == role_id,
         ))
-        self.session.add(AuditLogEntry(
-            guild_id=guild_id, event_type="rbac_role_revoke", actor_id=actor.user_id,
-            target_id=user_id, details={"role_id": role_id},
-        ))
+        if result.rowcount is not None and result.rowcount > 0:
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="rbac_role_revoke", actor_id=actor.user_id,
+                target_id=user_id, details={"role_id": role_id},
+            ))
 
     async def check_many(
         self, subject: Subject, permissions: Sequence[str],

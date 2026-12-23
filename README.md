@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 456 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 457 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1329,3 +1329,13 @@ ID collections are bounded and type checked. Temporary role-assignment
 deadlines must be timezone-aware. This keeps prefix, slash and internal callers
 on the same fail-fast contract without changing valid grants, hierarchy policy,
 audit events or database schema.
+
+### Phase 15 — Production readiness (Part 457): audit only real RBAC state transitions
+
+RBAC permission updates, managed-role assignments and revocations now emit
+audit records only when the persisted state actually changes. Repeating an
+already-applied grant, disabling an absent permission, reassigning an identical
+expiry/actor pair, or revoking a member who has no assignment no longer creates
+a misleading change event. Real changes retain their existing actor, target,
+event type, details and transaction boundary. No schema migration or
+permission-policy change is introduced.
