@@ -93,7 +93,7 @@ Use this checklist for every production release. CI success and production appro
 ## Massban approval release checks
 
 - [x] Shared service rejects malformed or out-of-range IDs, boolean/fractional limits, non-boolean review decisions, non-string notes/results and naive timestamps before database access (Part 464).
-- [ ] Verify concurrent request creation cannot exceed the 50-per-guild or 5-per-requester pending caps on PostgreSQL (Part 465 CI integration coverage).
+- [x] Verify concurrent request creation cannot exceed the 50-per-guild or 5-per-requester pending caps on PostgreSQL (Part 465; GitHub Actions run #2196 passed the PostgreSQL concurrency integration job).
 
 - [ ] Confirm migration revision `0060_massban_approval_request` is present at the single Alembic head and the controlled pre-deploy migration succeeds exactly once.
 - [ ] Verify both prefix and slash command registration for `massban`, `massban-cancel`, `massban-requests`, `massban-inspect` and `massban-review`.
