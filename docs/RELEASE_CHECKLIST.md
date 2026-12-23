@@ -108,3 +108,6 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify successful purge and slowmode changes persist actor-attributed channel audit events with exact deleted-count/delay values (Part 466).
 - [x] Verify Discord purge/slowmode errors do not create success audit events and surface as ChannelManagementError (Part 466).
 - [x] Verify purge, lock, unlock and slowmode reject cross-guild actors before Discord side effects; unlock-all preserves saved lock state and creates no success audit (Part 467).
+
+
+- [x] Verify concurrent channel-lock insert conflicts roll back and cannot call Discord permission mutation (Part 468).

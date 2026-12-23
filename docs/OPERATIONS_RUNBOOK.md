@@ -1049,3 +1049,13 @@ guild before checking Discord permissions or mutating state. The same guard
 applies to each restored channel during unlock-all. If an actor/guild mismatch
 is encountered, the channel's saved lock state is retained for a valid
 same-guild moderator to retry; no success audit is emitted.
+
+
+### Concurrent channel-lock requests (Part 468)
+
+Channel lock state has a unique key on (guild_id, channel_id). The service
+checks for existing state first, then treats the database uniqueness result as
+the final concurrency guard. If another request wins the race, the losing
+transaction is rolled back, returned as "already locked", and does not modify
+Discord channel permissions. Operators should inspect the saved lock row before
+attempting manual recovery.

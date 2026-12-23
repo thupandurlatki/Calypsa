@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import discord
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, ChannelLockState
@@ -96,7 +97,15 @@ class ChannelManagementService:
             locked_by=actor.id,
         )
         self.session.add(state)
-        await self.session.commit()
+        try:
+            await self.session.commit()
+        except IntegrityError as exc:
+            # The unique (guild_id, channel_id) constraint is the final guard
+            # against two concurrent lock requests racing past the read check.
+            await self.session.rollback()
+            raise ChannelManagementError(
+                "This channel is already locked by Calypsa."
+            ) from exc
         locked = discord.PermissionOverwrite.from_pair(*original.pair())
         # Apply the relevant deny permissions for each Discord channel family.
         permission_names: tuple[str, ...]

@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 467 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 468 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1438,3 +1438,13 @@ lookups or mutation calls. The unlock-all path is also tested against a
 foreign-guild actor: it reports the failure, preserves the target guild's
 saved lock state and emits no success audit. This locks in the existing
 service-level guild boundary without changing runtime policy or schema.
+
+
+### Phase 16 — Release verification (Part 468): serialize duplicate channel-lock claims
+
+The database's unique (guild_id, channel_id) constraint remains the final
+guard when two lock requests pass the initial existence check concurrently.
+A uniqueness conflict now rolls back the losing transaction and returns the
+normal ChannelManagementError before Discord permissions are modified. A
+regression test simulates the database race and verifies that no Discord
+mutation is attempted. No migration or schema change is required.

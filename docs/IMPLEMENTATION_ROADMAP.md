@@ -4435,3 +4435,12 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Verify cross-guild rejection emits no success audit and does not call Discord channel mutation methods.
 - [x] Compatibility pass: valid same-guild actions, saved-overwrite restoration, RBAC, prefix/slash interfaces, audit schema and worker lifecycle remain unchanged.
 - [x] Test/documentation only; no migration or permission change.
+
+
+## Phase 16 — Release verification (Part 468): serialize duplicate channel-lock claims
+
+- [x] Treat the existing unique (guild_id, channel_id) constraint as the authoritative concurrent-lock guard.
+- [x] Roll back a losing insert transaction and return ChannelManagementError when concurrent lock requests race after the initial read.
+- [x] Prove a uniqueness conflict prevents Discord permission mutation.
+- [x] Compatibility pass: successful lock flow, overwrite restoration, audit ordering, prefix/slash commands, permissions and database schema remain unchanged.
+- [x] No migration or new database constraint is needed.

@@ -400,3 +400,32 @@ async def test_unlock_all_keeps_foreign_actor_from_restoring_another_guild_locks
             channel.set_permissions.assert_not_awaited()
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_lock_unique_constraint_race_rolls_back_before_discord_mutation():
+    from sqlalchemy.exc import IntegrityError
+
+    everyone = object()
+    guild = SimpleNamespace(id=1010, owner_id=1011, me=SimpleNamespace(id=1012), default_role=everyone)
+    actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+    channel = SimpleNamespace(
+        id=1013,
+        guild=guild,
+        overwrites_for=lambda _role: discord.PermissionOverwrite(send_messages=True),
+        set_permissions=AsyncMock(),
+    )
+    session = SimpleNamespace(
+        scalar=AsyncMock(return_value=None),
+        add=AsyncMock(),
+        commit=AsyncMock(side_effect=IntegrityError(
+            "INSERT channel_lock_states", {}, Exception("unique constraint")
+        )),
+        rollback=AsyncMock(),
+    )
+    service = ChannelManagementService(session)
+    service._authorize = AsyncMock(return_value=guild.me)
+    with pytest.raises(ChannelManagementError, match="already locked"):
+        await service.lock(channel, actor)
+    session.rollback.assert_awaited_once()
+    channel.set_permissions.assert_not_awaited()
