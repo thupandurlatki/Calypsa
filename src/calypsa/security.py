@@ -188,6 +188,22 @@ class QuarantineService:
         ))
         await self.session.commit()
 
+        # The pending row is durable before the Discord side effect, so a crash
+        # remains recoverable. Re-lock it in a new transaction and keep that row
+        # lock until the external role operation and its final state are committed.
+        # A concurrent release therefore either wins before this check (and
+        # prevents assignment) or waits until assignment is complete (and then
+        # removes the role); it cannot report "released" while add_roles is still
+        # in flight.
+        record = await self.session.scalar(
+            select(QuarantineRecord).where(
+                QuarantineRecord.guild_id == member.guild.id,
+                QuarantineRecord.user_id == member.id,
+            ).with_for_update().execution_options(populate_existing=True)
+        )
+        if record is None or record.status != "pending":
+            return False
+
         try:
             await member.add_roles(role, reason="Calypsa account-age screening")
         except discord.Forbidden:

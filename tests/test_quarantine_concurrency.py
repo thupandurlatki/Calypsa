@@ -121,3 +121,102 @@ async def test_concurrent_quarantine_join_events_assign_role_once():
         continue_assignment.set()
         await _clear_guild(session_factory, guild_id)
         await engine.dispose()
+
+
+async def test_quarantine_release_waits_for_in_flight_role_assignment():
+    engine = create_async_engine(_database_url(), pool_size=10, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_411
+    user_id = 8_000_000_000_000_000_412
+    role_id = 8_000_000_000_000_000_413
+    started = asyncio.Event()
+    continue_assignment = asyncio.Event()
+    removal_started = asyncio.Event()
+    member_roles: list[FakeRole] = []
+
+    role = FakeRole(role_id)
+    bot_role = FakeRole(role_id + 1)
+    bot_member = SimpleNamespace(
+        top_role=bot_role,
+        guild_permissions=SimpleNamespace(manage_roles=True),
+    )
+    guild = SimpleNamespace(
+        id=guild_id,
+        owner_id=guild_id + 10,
+        me=bot_member,
+        get_role=lambda value: role if value == role_id else None,
+    )
+
+    async def add_roles(_role, *, reason):
+        member_roles.append(_role)
+        started.set()
+        await continue_assignment.wait()
+
+    async def remove_roles(_role, *, reason):
+        removal_started.set()
+        if _role in member_roles:
+            member_roles.remove(_role)
+
+    actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+    member = SimpleNamespace(
+        id=user_id,
+        guild=guild,
+        bot=False,
+        roles=member_roles,
+        created_at=datetime.now(UTC) - timedelta(days=1),
+        add_roles=add_roles,
+        remove_roles=remove_roles,
+    )
+    try:
+        await _clear_guild(session_factory, guild_id)
+        async with session_factory() as session, session.begin():
+            session.add(GuildQuarantineSettings(
+                guild_id=guild_id,
+                quarantine_role_id=role_id,
+                min_account_age_days=30,
+                enabled=True,
+            ))
+
+        async def quarantine_attempt() -> bool:
+            async with session_factory() as session:
+                return await QuarantineService(session).quarantine_if_new(member)
+
+        async def release_attempt() -> None:
+            async with session_factory() as session:
+                await QuarantineService(session).release(guild, actor, member)
+
+        quarantine_task = asyncio.create_task(quarantine_attempt())
+        await asyncio.wait_for(started.wait(), timeout=10)
+        release_task = asyncio.create_task(release_attempt())
+
+        # release() must be blocked on the durable quarantine row until the
+        # role assignment has a committed terminal outcome.
+        await asyncio.sleep(0.2)
+        assert not removal_started.is_set()
+        continue_assignment.set()
+
+        assert await asyncio.wait_for(quarantine_task, timeout=10) is True
+        await asyncio.wait_for(release_task, timeout=10)
+        assert removal_started.is_set()
+        assert member_roles == []
+
+        async with session_factory() as session:
+            stored = await session.scalar(select(QuarantineRecord).where(
+                QuarantineRecord.guild_id == guild_id,
+                QuarantineRecord.user_id == user_id,
+            ))
+            assert stored is not None
+            assert stored.status == "released"
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.target_id == user_id,
+            ).order_by(AuditLogEntry.id))).all())
+            assert [event.event_type for event in events] == [
+                "member_quarantine_started",
+                "member_quarantined",
+                "member_quarantine_released",
+            ]
+    finally:
+        continue_assignment.set()
+        await _clear_guild(session_factory, guild_id)
+        await engine.dispose()
