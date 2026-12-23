@@ -39,3 +39,14 @@ def test_application_catalog_has_all_40_entries_across_two_pages():
     pages = permission_catalog_pages(RBAC_PERMISSION_CATALOG, page_size=20)
     assert len(pages) == 2
     assert {key for page in pages for key in page} == set(RBAC_PERMISSION_CATALOG)
+
+def test_every_catalog_key_is_rendered_on_a_page():
+    rendered = []
+    for page in range(1, 3):
+        _, description, _ = format_permission_catalog_page(
+            RBAC_PERMISSION_CATALOG, page, page_size=20,
+        )
+        assert len(description) <= 4096
+        rendered.append(description)
+    combined = "\\n".join(rendered)
+    assert all(f"`{key}`" in combined for key in RBAC_PERMISSION_CATALOG)
