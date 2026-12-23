@@ -56,7 +56,7 @@ Security configuration is disabled by default and requires the Calypsa `security
 permission. Use `;security status`, `;security raid on 8 10`, `;security nuke on 3 10`,
 `;security alert #security-logs`, `;security honeypot #new-members`, and
 `;security allow add @member reason`. Use `;security allow remove @member` and
-`;security incidents` to manage trusted members and review detections. Use the configured `COMMAND_PREFIX` (default `;`).
+`;security incidents` to manage trusted members and review detections. If you customize `COMMAND_PREFIX`, replace `;` in these examples with your configured prefix.
 
 Anti-raid detects join bursts and sends an alert; it does not automatically lock channels
 or mass-quarantine members. Anti-nuke correlates recent Discord audit-log events for
@@ -205,7 +205,7 @@ Community utilities require database migration `0010_community`. Trusted members
 - `;poll-results <poll_id>` — view current poll totals.
 - `;afk [reason]` — set a persistent AFK status; it clears when you next speak.
 
-Replace `;` with the configured `COMMAND_PREFIX`. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaways and private support tickets are available through the Phase 10 Part 2 commands below.
+If you customize `COMMAND_PREFIX`, replace `;` in these examples with your configured prefix. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaways and private support tickets are available through the Phase 10 Part 2 commands below.
 
 
 ## Giveaways and support tickets (Phase 10 Part 2)
