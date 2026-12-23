@@ -1090,3 +1090,26 @@ actions reject actors from a different guild, and unlock-all preserves saved
 state when an actor/guild mismatch is found. An approved-but-unclaimed massban
 request can only be resumed by the reviewer who approved it; a different
 reviewer must not take over the execution claim.
+
+
+## Operational safeguards from Parts 493–536
+
+Warning escalation and warning-policy updates are serialized so automatic
+escalation cannot race a policy change. Ambiguous warning-escalation outcomes
+must not be replayed automatically; inspect the warning record, audit history
+and Discord state before manual recovery. Warning-policy changes remain
+authorized and audited at the service boundary.
+
+Quarantine release is coordinated with in-flight role assignment, and
+quarantine policy updates are serialized with join screening. Validate stored
+quarantine settings and recovery records before acting on them. A failed or
+ambiguous structure-recovery attempt retains its saved recovery state for
+inspection; validate the snapshot before issuing Discord restore operations.
+
+AutoMod validates persisted timeout policy before execution and preserves
+ambiguous timeout/message-deletion outcomes as unknown rather than assuming
+the Discord side effect failed. Inspect the recorded outcome before retrying.
+RBAC grants, managed-role creation, security allowlist/configuration, role
+lifecycle, ticket settings/open-ticket creation, moderation blacklist and
+giveaway entrant/draw state are protected against concurrent updates by their
+service-level serialization and validation paths.

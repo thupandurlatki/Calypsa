@@ -125,3 +125,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify an approved-but-unclaimed massban execution can only be claimed by its original reviewer.
 - [ ] Compatibility pass: prefix/slash command registration and syntax, dynamic help, RBAC grants, existing advisory-lock serialization, ambiguous Discord outcome recovery, audit events, migrations and worker lifecycle remain unchanged.
 - [ ] No migration, new permission or command syntax change is required.
+
+
+## Previously implemented concurrency and recovery safeguards (Parts 493–536)
+
+- [ ] Verify warning escalation and warning-policy updates remain serialized; never automatically replay an ambiguous escalation.
+- [ ] Verify quarantine release/join processing and policy changes remain coordinated with their persisted role state.
+- [ ] Verify structure-recovery snapshots are validated and ambiguous recovery attempts remain available for manual inspection.
+- [ ] Verify AutoMod stored timeout policies are validated and ambiguous timeout/deletion outcomes remain classified as unknown.
+- [ ] Verify RBAC/managed-role, security allowlist, role-lifecycle, ticket, blacklist and giveaway service mutations retain their concurrency regression coverage.
+- [ ] Verify backup creation retention remains guild-scoped and PostgreSQL-serialized, and stored backup payload validation fails closed.

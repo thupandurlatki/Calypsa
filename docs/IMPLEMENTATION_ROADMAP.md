@@ -4634,3 +4634,63 @@ unlock-all state retention, duplicate lock claims, and the existing approved
 massban retry rule that only the original reviewer may claim execution.
 Prefix/slash command syntax and permissions remain unchanged; no migration or
 dependency change is introduced.
+
+
+## Historical roadmap reconciliation — previously completed Parts 493–536
+
+The following entries were already present in the production source branch but
+were not yet summarized in this roadmap. They are recorded here to keep the
+implementation history aligned with the current code.
+
+### Parts 493–498 — quarantine release and warning-policy safety
+- Part 493: serialize quarantine release with an in-flight role assignment.
+- Part 494: serialize concurrent automatic warning escalations.
+- Part 495: prevent automatic replay after an ambiguous warning-escalation outcome.
+- Part 496: audit explicit warning-escalation rejection outcomes.
+- Part 497: cover duplicate quarantine joins after the in-flight role operation.
+- Part 498: enforce authorization and audit warning-policy configuration changes.
+
+### Parts 499–510 — warning policy, structure recovery and AutoMod
+- Part 499: serialize concurrent warning-policy configuration.
+- Part 500: retain the locked recovery state after an ambiguous structure-recovery attempt.
+- Part 501: preserve ambiguous AutoMod timeout outcomes rather than treating them as definite failures.
+- Part 502: validate persisted AutoMod timeout policy before execution.
+- Parts 503–505: add AutoMod member/recovery-state, warning-policy authorization/audit, and structure-recovery timestamp regression coverage.
+- Part 506: serialize warning escalation with concurrent policy changes.
+- Part 507: serialize concurrent AutoMod configuration writes.
+- Parts 508–510: complete recovery/warning-policy invalid-input coverage, validate structure-recovery service inputs and audit state, and validate saved structure snapshots before Discord restore.
+
+### Parts 511–518 — recovery preflight, quarantine and backup concurrency
+- Parts 511–514: complete strict recovery fixtures, serialize quarantine policy changes with join screening, support bounded full-channel recovery warning sets, and align recovery/quarantine checks with row-locked settings reads.
+- Part 515 (recovery): validate guild and limit inputs in recovery-service listing.
+- Part 516 (recovery): validate recovery preflight and reconciliation inputs.
+- Part 517 (RBAC): make all catalog permissions discoverable through bounded Discord autocomplete search.
+- Part 518 (recovery): complete strict structure-recovery preflight imports.
+- Part 515 (backup): serialize guild backup creation and retention.
+- Part 516 (backup): reject malformed stored backup payloads safely.
+- Part 517 (backup): add the PostgreSQL lock-expression helper import.
+- Part 518 (backup): validate backup unique-key values before set comparisons.
+
+### Parts 519–536 — RBAC and service-level concurrency/input contracts
+- Part 519: validate permission-catalog pagination and permission-key sequences.
+- Part 520: serialize concurrent RBAC role-permission updates.
+- Part 521: serialize concurrent managed-role creation.
+- Part 522: serialize concurrent guild security configuration and allowlist writes.
+- Part 523: serialize role-lifecycle configuration and validate expiry cursors.
+- Parts 524 and 529: repair RBAC/ticket test-session and fixture helpers, including SQLite expiry normalization.
+- Part 525: serialize ticket-settings updates and open-ticket creation.
+- Part 526: serialize moderation-blacklist updates and validate its service inputs.
+- Part 527: validate giveaway state and serialize duplicate registrations.
+- Part 528: validate ticket-lifecycle identities and reconcile concurrent settings updates.
+- Part 530: validate role-lifecycle identifiers and expiry actions.
+- Part 531: verify atomic ticket-settings replacement outcomes.
+- Part 532: repair PostgreSQL role-lifecycle lock helpers.
+- Part 533: classify ambiguous AutoMod message-deletion outcomes.
+- Part 534: attach role-lifecycle validators to the service boundary.
+- Part 535: serialize giveaway draw and reroll against concurrent entrant changes.
+- Part 536: preserve AutoMod delete diagnostics and normalize its SQLite expiry fixture.
+
+Historical note: Parts 515–518 were used in two overlapping change streams
+(recovery/RBAC and backup hardening). Both sets of changes are present in the
+current branch; the duplicate historical labels are retained here rather than
+silently renumbering already-published commits.
