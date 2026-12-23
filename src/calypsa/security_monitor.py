@@ -7,7 +7,7 @@ from collections import OrderedDict, deque
 from datetime import UTC, datetime
 
 import discord
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, GuildSecuritySettings, SecurityAllowlist, SecurityIncident
@@ -131,6 +131,26 @@ class SecurityService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    async def _serialize_guild_settings(self, guild_id: int) -> None:
+        """Serialize first-time and concurrent guild security setting updates on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:security-settings:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
+    async def _serialize_allowlist_member(self, guild_id: int, user_id: int) -> None:
+        """Serialize add/remove operations for one guild member's security allowlist entry."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:security-allowlist:guild:{guild_id}:user:{user_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def get_settings(self, guild_id: int) -> GuildSecuritySettings | None:
         self._validate_positive_id(guild_id, "Guild ID")
         return await self.session.get(GuildSecuritySettings, guild_id)
@@ -195,6 +215,7 @@ class SecurityService:
         self._validate_enabled(enabled)
         self._validate_optional_integer(threshold, "Raid threshold", 2, 100)
         self._validate_optional_integer(window, "Raid window", 3, 120)
+        await self._serialize_guild_settings(guild_id)
         settings = await self._settings(guild_id, actor_id)
         if enabled is not None:
             settings.raid_enabled = enabled
@@ -219,6 +240,7 @@ class SecurityService:
         self._validate_enabled(enabled)
         self._validate_optional_integer(threshold, "Anti-nuke threshold", 2, 20)
         self._validate_optional_integer(window, "Anti-nuke window", 3, 120)
+        await self._serialize_guild_settings(guild_id)
         settings = await self._settings(guild_id, actor_id)
         if enabled is not None:
             settings.anti_nuke_enabled = enabled
@@ -240,6 +262,7 @@ class SecurityService:
     ) -> GuildSecuritySettings:
         self._validate_configuration_identity(guild_id, actor_id)
         self._validate_channel_id(channel_id)
+        await self._serialize_guild_settings(guild_id)
         settings = await self._settings(guild_id, actor_id)
         settings.alert_channel_id = channel_id
         self._record_configuration_audit(
@@ -254,6 +277,7 @@ class SecurityService:
     ) -> GuildSecuritySettings:
         self._validate_configuration_identity(guild_id, actor_id)
         self._validate_channel_id(channel_id)
+        await self._serialize_guild_settings(guild_id)
         settings = await self._settings(guild_id, actor_id)
         settings.honeypot_channel_id = channel_id
         self._record_configuration_audit(
@@ -277,6 +301,7 @@ class SecurityService:
     ) -> SecurityAllowlist:
         self._validate_configuration_identity(guild_id, actor_id)
         self._validate_positive_id(user_id, "Member ID")
+        await self._serialize_allowlist_member(guild_id, user_id)
         if reason is not None and not isinstance(reason, str):
             raise SecurityError("Allowlist reason must be a string or None.")
         if reason is not None and len(reason) > 500:
@@ -303,6 +328,7 @@ class SecurityService:
     ) -> bool:
         self._validate_configuration_identity(guild_id, actor_id)
         self._validate_positive_id(user_id, "Member ID")
+        await self._serialize_allowlist_member(guild_id, user_id)
         result = await self.session.execute(delete(SecurityAllowlist).where(
             SecurityAllowlist.guild_id == guild_id,
             SecurityAllowlist.user_id == user_id,
