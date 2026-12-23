@@ -216,3 +216,27 @@ async def test_unlock_all_retains_lock_state_for_channels_missing_from_guild_cac
             )) is not None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.parametrize("amount", [True, False, 1.5, "2", None, 0, 101])
+@pytest.mark.asyncio
+async def test_purge_rejects_non_integer_or_out_of_range_amount_before_authorization(amount):
+    service = ChannelManagementService(object())
+    service._authorize = AsyncMock()
+    channel = SimpleNamespace(purge=AsyncMock())
+    with pytest.raises(ChannelManagementError, match="integer between 1 and 100"):
+        await service.purge(channel, object(), amount)
+    service._authorize.assert_not_awaited()
+    channel.purge.assert_not_awaited()
+
+
+@pytest.mark.parametrize("seconds", [True, False, 1.5, "30", None, -1, 21601])
+@pytest.mark.asyncio
+async def test_slowmode_rejects_non_integer_or_out_of_range_delay_before_authorization(seconds):
+    service = ChannelManagementService(object())
+    service._authorize = AsyncMock()
+    channel = SimpleNamespace(edit=AsyncMock())
+    with pytest.raises(ChannelManagementError, match="integer between 0 and 21600"):
+        await service.slowmode(channel, object(), seconds)
+    service._authorize.assert_not_awaited()
+    channel.edit.assert_not_awaited()

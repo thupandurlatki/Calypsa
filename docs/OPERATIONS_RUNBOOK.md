@@ -1022,3 +1022,12 @@ The approval transition and execution claim are row-locked and single-use. The r
 ## Massban approval and direct bypass
 
 Massban requires a second staff reviewer by default. To grant an explicitly trusted role direct execution, assign both `moderation.massban` and `moderation.massban.bypass_approval` through the RBAC role-permission controls. Do not grant the bypass permission to the general Moderator role. Direct executions still pass through `ModerationService`, Discord Ban Members and hierarchy checks, exemptions, case creation and per-target audit; the separate `massban_approval_bypassed` audit event records the bypass actor and target IDs. Reviewers still need `moderation.massban.approve` and `moderation.ban` to approve requests created by other staff.
+
+
+## Channel-management service input contracts (Part 465)
+
+The shared service validates numeric arguments independently of Discord command
+parsing. Purge accepts true integers from 1–100; slowmode accepts true integers
+from 0–21,600 seconds. Booleans, floats, strings, nulls and out-of-range values
+are rejected before authorization or Discord/database side effects. This
+contract applies to prefix, slash and internal callers.

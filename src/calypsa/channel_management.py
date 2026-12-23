@@ -56,8 +56,8 @@ class ChannelManagementService:
     async def purge(
         self, channel: discord.TextChannel, actor: discord.Member, amount: int,
     ) -> int:
-        if not 1 <= amount <= 100:
-            raise ChannelManagementError("Purge amount must be between 1 and 100.")
+        if type(amount) is not int or not 1 <= amount <= 100:
+            raise ChannelManagementError("Purge amount must be an integer between 1 and 100.")
         await self._authorize(channel, actor, "purge", "manage_messages")
         if not channel.permissions_for(channel.guild.me).read_message_history:
             raise ChannelManagementError("Bot is missing Discord read_message_history permission.")
@@ -196,8 +196,8 @@ class ChannelManagementService:
     async def slowmode(
         self, channel: discord.TextChannel, actor: discord.Member, seconds: int,
     ) -> None:
-        if not 0 <= seconds <= 21600:
-            raise ChannelManagementError("Slowmode must be between 0 and 21600 seconds.")
+        if type(seconds) is not int or not 0 <= seconds <= 21600:
+            raise ChannelManagementError("Slowmode must be an integer between 0 and 21600 seconds.")
         await self._authorize(channel, actor, "slowmode", "manage_channels")
         try:
             await channel.edit(

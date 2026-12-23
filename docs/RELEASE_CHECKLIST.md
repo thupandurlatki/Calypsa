@@ -100,3 +100,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] In the non-production test guild, verify a test actor with both `moderation.massban` and `moderation.massban.bypass_approval` can execute directly only after explicit confirmation; verify Moderator has no bypass grant by default and direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemptions while recording `massban_approval_bypassed` plus normal per-target cases.
 - [ ] Verify Discord 5xx/408 and transport-timeout outcomes are stored as `unknown` (not definite `failed`) for both direct-bypass and approved execution; verify clear permission/not-found rejections remain `failed`.
 - [ ] Never test massban execution against real production members. For an interrupted `executing` request or any `unknown` target, inspect stored per-target state, Discord ban state and moderation cases; do not replay automatically.
+
+
+## Channel-management release checks
+
+- [x] Shared service rejects boolean, fractional, string, null and out-of-range purge/slowmode arguments before authorization or side effects (Part 465).
+- [ ] Verify successful purge and slowmode changes persist actor-attributed channel audit events.
+- [ ] Verify Discord purge/slowmode errors do not create success audit events and are returned as safe channel-service errors.
+- [ ] Verify channel actions fail closed when actor and channel belong to different guilds.
