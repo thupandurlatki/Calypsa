@@ -51,9 +51,11 @@ async def test_quarantine_disable_rejects_invalid_ids_before_database(field, val
     service = QuarantineService(session)
     guild_id = value if field == "guild_id" else 100
     actor_id = value if field == "actor_id" else 101
+    guild = SimpleNamespace(id=guild_id, owner_id=101)
+    actor = SimpleNamespace(id=actor_id, guild=guild)
 
     with pytest.raises(QuarantineError):
-        await service.disable(guild_id, actor_id)
+        await service.disable(guild, actor)
     session.get.assert_not_awaited()
 
 
