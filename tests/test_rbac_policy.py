@@ -348,3 +348,20 @@ async def test_rbac_exemption_inputs_are_bounded_and_strict_before_database_acce
         await service.add_exemption(950, "user", 9001, "moderation", reason="x" * 501)
     with pytest.raises(ValueError, match="role IDs"):
         await service.is_exempt(950, 9001, [1], "moderation")
+
+
+@pytest.mark.parametrize(
+    "guild_id",
+    [True, False, 0, -1, 1.5, "950", 9_223_372_036_854_775_808],
+)
+@pytest.mark.asyncio
+async def test_list_roles_rejects_invalid_guild_ids_before_database_access(guild_id):
+    class NoDatabaseAccess:
+        def __getattr__(self, name):
+            raise AssertionError(f"Database access attempted through {name}")
+
+    from calypsa.rbac import RBACService
+
+    service = RBACService(NoDatabaseAccess())
+    with pytest.raises(ValueError, match="Guild ID"):
+        await service.list_roles(guild_id)
