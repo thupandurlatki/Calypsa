@@ -107,9 +107,11 @@ async def test_warning_policy_configuration_rejects_malformed_values(field, valu
     try:
         async with sessions() as session:
             service = ModerationService(session)
+            invalid_values = {"enabled": True}
+            invalid_values[field] = value
             with pytest.raises(ValueError, match=message):
                 await service.configure_warning_policy(
-                    guild, owner, enabled=True, **{field: value},
+                    guild, owner, **invalid_values,
                 )
             assert await session.get(GuildWarningPolicy, guild.id) is None
             assert await session.scalar(select(AuditLogEntry.id)) is None

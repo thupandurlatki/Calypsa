@@ -610,7 +610,7 @@ async def test_ambiguous_structure_recovery_keeps_snapshot_locked_for_manual_rec
             assert stored is not None
             assert stored.status == "recovering"
             assert stored.recovery_started_at is not None
-            with pytest.raises(StructureRecoveryError, match="no available structure snapshot"):
+            with pytest.raises(StructureRecoveryError, match="(?i)no available structure snapshot"):
                 await service.create_request(1301, snapshot_id, 3403)
 
             event = await session.scalar(select(AuditLogEntry).where(
