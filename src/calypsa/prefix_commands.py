@@ -18,8 +18,8 @@ from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
-from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.permission_catalog import format_permission_catalog_page
+from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
