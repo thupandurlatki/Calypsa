@@ -539,6 +539,10 @@ class StructureRecoveryService(StructureSnapshotService):
         if snapshot.status == "recovering" and not outcome_unknown:
             snapshot.status = "available"
             snapshot.recovery_started_at = None
+        elif snapshot.status == "recovering" and outcome_unknown and snapshot.recovery_started_at is None:
+            # Repair legacy/incomplete recovery markers so the stuck-recovery
+            # reconciler has a durable age from which to measure its safety TTL.
+            snapshot.recovery_started_at = datetime.now(UTC)
         # For an ambiguous Discord response, keep status=recovering. Existing
         # reconciliation commands can verify the recreated channel/role and
         # finalize it; a fresh authorization must not be allowed to duplicate it.

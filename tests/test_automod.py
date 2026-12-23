@@ -299,8 +299,11 @@ async def test_automod_timeout_policy_rejects_invalid_duration_types_and_ranges(
     ],
     ids=["http-503", "http-408", "async-timeout", "transport-error", "unexpected-error"],
 )
-async def test_automod_timeout_ambiguous_outcomes_are_persisted_as_unknown(error):
+async def test_automod_timeout_ambiguous_outcomes_are_persisted_as_unknown(error, monkeypatch):
+    import discord
     from types import SimpleNamespace
+
+    monkeypatch.setattr(discord, "Member", SimpleNamespace)
     from unittest.mock import AsyncMock, Mock
 
     from calypsa.automod import AutoModService, AutoModViolation
@@ -354,9 +357,11 @@ async def test_automod_timeout_ambiguous_outcomes_are_persisted_as_unknown(error
 
 
 @pytest.mark.asyncio
-async def test_automod_timeout_definitive_forbidden_is_failed():
+async def test_automod_timeout_definitive_forbidden_is_failed(monkeypatch):
     import discord
     from types import SimpleNamespace
+
+    monkeypatch.setattr(discord, "Member", SimpleNamespace)
     from unittest.mock import AsyncMock, Mock
 
     from calypsa.automod import AutoModService, AutoModViolation
@@ -434,8 +439,11 @@ async def test_automod_timeout_revalidates_persisted_duration_before_database_ac
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("timeout_seconds", [60, 2_419_200])
-async def test_automod_timeout_accepts_configured_duration_boundaries(timeout_seconds):
+async def test_automod_timeout_accepts_configured_duration_boundaries(timeout_seconds, monkeypatch):
+    import discord
     from types import SimpleNamespace
+
+    monkeypatch.setattr(discord, "Member", SimpleNamespace)
     from unittest.mock import AsyncMock, Mock
 
     from calypsa.automod import AutoModService, AutoModViolation

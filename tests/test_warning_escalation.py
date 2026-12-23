@@ -17,7 +17,7 @@ from calypsa.models import (
     GuildWarningPolicy,
     ModerationCase,
 )
-from calypsa.moderation import ModerationError, ModerationService
+from calypsa.moderation import ModerationService
 
 
 class FakeRole:

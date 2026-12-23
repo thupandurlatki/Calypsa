@@ -300,6 +300,7 @@ async def test_restore_structure_snapshot_skips_missing_channel_references_safel
 
 @pytest.mark.asyncio
 async def test_structure_recovery_authorization_rejects_wrong_actor_guild_and_mutated_snapshot():
+    from datetime import UTC, datetime
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
 
@@ -593,6 +594,7 @@ async def test_ambiguous_structure_recovery_keeps_snapshot_locked_for_manual_rec
                 structure_id=2302,
                 payload={"name": "rules", "type": "text", "overwrites": []},
                 status="recovering",
+                recovery_started_at=datetime.now(UTC),
             )
             session.add(snapshot)
             await session.commit()
