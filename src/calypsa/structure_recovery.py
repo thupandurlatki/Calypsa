@@ -158,8 +158,9 @@ class StructureSnapshotService:
         return snapshot
 
     async def recent(self, guild_id: int, limit: int = 10) -> list[GuildStructureSnapshot]:
-        if not 1 <= limit <= 25:
-            raise ValueError("Structure snapshot limit must be between 1 and 25.")
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 25:
+            raise ValueError("Structure snapshot limit must be an integer between 1 and 25.")
         result = await self.session.scalars(
             select(GuildStructureSnapshot).where(
                 GuildStructureSnapshot.guild_id == guild_id,
@@ -172,6 +173,32 @@ class StructureSnapshotService:
 
 class StructureRecoveryError(ValueError):
     """Raised when a deleted Discord structure cannot be safely recovered."""
+
+
+MAX_RECOVERY_BIGINT = 9_223_372_036_854_775_807
+MAX_RECOVERY_SNAPSHOT_ID = 2_147_483_647
+
+
+def _validate_recovery_id(
+    value: object, field: str, *, maximum: int = MAX_RECOVERY_BIGINT,
+) -> int:
+    if type(value) is not int or not 1 <= value <= maximum:
+        raise StructureRecoveryError(
+            f"{field} must be a positive integer no greater than {maximum}."
+        )
+    return value
+
+
+def _validate_recovery_token(token: object) -> str:
+    if (
+        not isinstance(token, str)
+        or not token
+        or len(token) > 512
+        or not token.isascii()
+        or any(character.isspace() or ord(character) < 33 for character in token)
+    ):
+        raise StructureRecoveryError("Recovery token must be a non-empty ASCII token.")
+    return token
 
 
 def validate_recovery_preconditions(guild, actor, preview: dict[str, object]) -> list[str]:
@@ -277,6 +304,7 @@ def validate_recovery_resolution(
 class StructureRecoveryService(StructureSnapshotService):
     async def _prune_recovery_requests(self, guild_id: int, *, now: datetime | None = None) -> int:
         """Remove expired or consumed authorization records after a bounded audit window."""
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
         current = now or datetime.now(UTC)
         cutoff = current - timedelta(days=RECOVERY_REQUEST_RETENTION_DAYS)
         result = await self.session.execute(delete(GuildStructureRecoveryRequest).where(
@@ -314,6 +342,10 @@ class StructureRecoveryService(StructureSnapshotService):
         return list(result.all())
 
     async def preview(self, guild_id: int, snapshot_id: int) -> dict[str, object]:
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        snapshot_id = _validate_recovery_id(
+            snapshot_id, "Snapshot ID", maximum=MAX_RECOVERY_SNAPSHOT_ID,
+        )
         snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
             GuildStructureSnapshot.id == snapshot_id,
             GuildStructureSnapshot.guild_id == guild_id,
@@ -338,8 +370,13 @@ class StructureRecoveryService(StructureSnapshotService):
     async def create_request(
         self, guild_id: int, snapshot_id: int, actor_id: int, *, expires_seconds: int = 300,
     ) -> tuple[str, datetime]:
-        if not 60 <= expires_seconds <= 900:
-            raise StructureRecoveryError("Recovery authorization expiry must be between 60 and 900 seconds.")
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        snapshot_id = _validate_recovery_id(
+            snapshot_id, "Snapshot ID", maximum=MAX_RECOVERY_SNAPSHOT_ID,
+        )
+        actor_id = _validate_recovery_id(actor_id, "Actor ID")
+        if type(expires_seconds) is not int or not 60 <= expires_seconds <= 900:
+            raise StructureRecoveryError("Recovery authorization expiry must be an integer between 60 and 900 seconds.")
         snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
             GuildStructureSnapshot.id == snapshot_id,
             GuildStructureSnapshot.guild_id == guild_id,
@@ -379,6 +416,9 @@ class StructureRecoveryService(StructureSnapshotService):
         return token, expires_at
 
     async def cancel_request(self, guild_id: int, actor_id: int, token: str) -> bool:
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        actor_id = _validate_recovery_id(actor_id, "Actor ID")
+        token = _validate_recovery_token(token)
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         request = await self.session.scalar(select(GuildStructureRecoveryRequest).where(
             GuildStructureRecoveryRequest.guild_id == guild_id,
@@ -401,6 +441,9 @@ class StructureRecoveryService(StructureSnapshotService):
     async def inspect_request(
         self, guild_id: int, actor_id: int, token: str,
     ) -> tuple[GuildStructureSnapshot, datetime]:
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        actor_id = _validate_recovery_id(actor_id, "Actor ID")
+        token = _validate_recovery_token(token)
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         now = datetime.now(UTC)
         request = await self.session.scalar(select(GuildStructureRecoveryRequest).where(
@@ -427,6 +470,9 @@ class StructureRecoveryService(StructureSnapshotService):
     async def consume_request(
         self, guild_id: int, actor_id: int, token: str,
     ) -> GuildStructureSnapshot:
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        actor_id = _validate_recovery_id(actor_id, "Actor ID")
+        token = _validate_recovery_token(token)
         snapshot, _ = await self.inspect_request(guild_id, actor_id, token)
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         request = await self.session.scalar(select(GuildStructureRecoveryRequest).where(
@@ -455,6 +501,20 @@ class StructureRecoveryService(StructureSnapshotService):
         self, guild_id: int, snapshot_id: int, actor_id: int,
         new_structure_id: int, *, warnings: list[str] | None = None,
     ) -> GuildStructureSnapshot:
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        snapshot_id = _validate_recovery_id(
+            snapshot_id, "Snapshot ID", maximum=MAX_RECOVERY_SNAPSHOT_ID,
+        )
+        actor_id = _validate_recovery_id(actor_id, "Actor ID")
+        new_structure_id = _validate_recovery_id(new_structure_id, "New structure ID")
+        clean_warnings: list[str] = []
+        if warnings is not None:
+            if not isinstance(warnings, list) or len(warnings) > 50:
+                raise StructureRecoveryError("Recovery warnings must be a list of at most 50 strings.")
+            for warning in warnings[:10]:
+                if not isinstance(warning, str) or len(warning) > 500:
+                    raise StructureRecoveryError("Each recovery warning must be a string of at most 500 characters.")
+                clean_warnings.append(warning)
         snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
             GuildStructureSnapshot.id == snapshot_id,
             GuildStructureSnapshot.guild_id == guild_id,
@@ -473,7 +533,7 @@ class StructureRecoveryService(StructureSnapshotService):
             resource_type=resource_type, resource_id=new_structure_id,
             details={
                 "snapshot_id": snapshot.id, "old_structure_id": snapshot.structure_id,
-                "new_structure_id": new_structure_id, "warnings": (warnings or [])[:10],
+                "new_structure_id": new_structure_id, "warnings": clean_warnings,
             },
         ))
         await self.session.commit()
@@ -482,6 +542,10 @@ class StructureRecoveryService(StructureSnapshotService):
     async def get_recovering_snapshot(
         self, guild_id: int, snapshot_id: int,
     ) -> GuildStructureSnapshot:
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        snapshot_id = _validate_recovery_id(
+            snapshot_id, "Snapshot ID", maximum=MAX_RECOVERY_SNAPSHOT_ID,
+        )
         snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
             GuildStructureSnapshot.id == snapshot_id,
             GuildStructureSnapshot.guild_id == guild_id,
@@ -495,17 +559,26 @@ class StructureRecoveryService(StructureSnapshotService):
         self, guild_id: int, snapshot_id: int, actor_id: int, *,
         resolution: str, new_structure_id: int | None = None,
     ) -> GuildStructureSnapshot:
-        snapshot = await self.get_recovering_snapshot(guild_id, snapshot_id)
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        snapshot_id = _validate_recovery_id(
+            snapshot_id, "Snapshot ID", maximum=MAX_RECOVERY_SNAPSHOT_ID,
+        )
+        actor_id = _validate_recovery_id(actor_id, "Actor ID")
+        if not isinstance(resolution, str) or len(resolution) > 20:
+            raise StructureRecoveryError("Resolution must be release or recovered.")
+        kind = resolution.strip().lower()
+        if kind not in {"release", "recovered"}:
+            raise StructureRecoveryError("Resolution must be release or recovered.")
+        if kind == "recovered":
+            new_structure_id = _validate_recovery_id(new_structure_id, "New structure ID")
         now = datetime.now(UTC)
-        kind = str(resolution).strip().lower()
+        snapshot = await self.get_recovering_snapshot(guild_id, snapshot_id)
         if kind == "release":
             if new_structure_id is not None:
                 raise StructureRecoveryError("Do not provide a new structure ID when releasing a snapshot.")
             snapshot.status = "available"
             snapshot.recovery_started_at = None
         elif kind == "recovered":
-            if new_structure_id is None or int(new_structure_id) <= 0:
-                raise StructureRecoveryError("A valid new structure ID is required to mark recovery complete.")
             snapshot.status = "recovered"
             snapshot.recovery_started_at = None
             snapshot.recovered_by = actor_id
@@ -515,9 +588,9 @@ class StructureRecoveryService(StructureSnapshotService):
         resource_type = "discord_channel" if snapshot.structure_type == "channel" else "discord_role"
         self.session.add(AuditLogEntry(
             guild_id=guild_id, event_type="structure_recovery_reconciled", actor_id=actor_id,
-            target_id=int(new_structure_id) if new_structure_id is not None else snapshot.structure_id,
+            target_id=new_structure_id if new_structure_id is not None else snapshot.structure_id,
             resource_type=resource_type,
-            resource_id=int(new_structure_id) if new_structure_id is not None else snapshot.structure_id,
+            resource_id=new_structure_id if new_structure_id is not None else snapshot.structure_id,
             details={
                 "snapshot_id": snapshot.id, "resolution": kind,
                 "old_structure_id": snapshot.structure_id,
@@ -531,11 +604,23 @@ class StructureRecoveryService(StructureSnapshotService):
         self, guild_id: int, snapshot_id: int, actor_id: int, reason: str,
         *, outcome_unknown: bool = False,
     ) -> None:
-        snapshot = await self.session.get(GuildStructureSnapshot, snapshot_id)
-        if snapshot is None or snapshot.guild_id != guild_id:
-            return
+        guild_id = _validate_recovery_id(guild_id, "Guild ID")
+        snapshot_id = _validate_recovery_id(
+            snapshot_id, "Snapshot ID", maximum=MAX_RECOVERY_SNAPSHOT_ID,
+        )
+        actor_id = _validate_recovery_id(actor_id, "Actor ID")
+        if not isinstance(reason, str) or len(reason) > 2_000:
+            raise StructureRecoveryError("Recovery failure reason must be a string of at most 2,000 characters.")
         if type(outcome_unknown) is not bool:
             raise ValueError("Recovery outcome_unknown flag must be a boolean.")
+        snapshot = await self.session.scalar(select(GuildStructureSnapshot).where(
+            GuildStructureSnapshot.id == snapshot_id,
+            GuildStructureSnapshot.guild_id == guild_id,
+        ).with_for_update())
+        if snapshot is None:
+            return
+        if snapshot.status != "recovering":
+            raise StructureRecoveryError("The structure snapshot is not in a recovery attempt.")
         if snapshot.status == "recovering" and not outcome_unknown:
             snapshot.status = "available"
             snapshot.recovery_started_at = None

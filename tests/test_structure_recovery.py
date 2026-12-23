@@ -646,3 +646,77 @@ def test_structure_recovery_failure_classification_is_conservative():
     assert recovery_outcome_is_ambiguous(asyncio.TimeoutError()) is True
     assert recovery_outcome_is_ambiguous(RuntimeError("unclassified transport failure")) is True
     assert recovery_outcome_is_ambiguous(ValueError("invalid saved payload")) is False
+
+
+@pytest.mark.asyncio
+async def test_structure_recovery_service_rejects_malformed_ids_tokens_and_expiry_before_database_access():
+    from unittest.mock import AsyncMock, Mock
+    from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
+
+    session = Mock()
+    session.scalar = AsyncMock()
+    session.scalars = AsyncMock()
+    session.execute = AsyncMock()
+    session.commit = AsyncMock()
+    session.get = AsyncMock()
+    service = StructureRecoveryService(session)
+
+    invalid_operations = [
+        lambda: service.recent(True),
+        lambda: service.recent(1000, True),
+        lambda: service.preview(1000, True),
+        lambda: service.create_request(1000, 2000, 3000, expires_seconds=True),
+        lambda: service.create_request(1000, 2000, 3000, expires_seconds=60.0),
+        lambda: service.cancel_request(1000, 3000, None),
+        lambda: service.cancel_request(1000, 3000, "invalid token with spaces"),
+        lambda: service.inspect_request(1000, 3000, "token\nwith-linebreak"),
+        lambda: service.consume_request(1000, 3000, 3.14),
+        lambda: service.mark_recovered(1000, 2000, 3000, True),
+        lambda: service.get_recovering_snapshot(1000, "2000"),
+        lambda: service.resolve_recovery_state(
+            1000, 2000, 3000, resolution="recovered", new_structure_id=True,
+        ),
+        lambda: service.resolve_recovery_state(1000, 2000, 3000, resolution=1),
+        lambda: service.record_failure(
+            1000, 2000, 3000, "failure", outcome_unknown=1,
+        ),
+        lambda: service.record_failure(1000, 2000, 3000, None),
+    ]
+
+    for operation in invalid_operations:
+        with pytest.raises((StructureRecoveryError, ValueError)):
+            await operation()
+
+    session.scalar.assert_not_awaited()
+    session.scalars.assert_not_awaited()
+    session.execute.assert_not_awaited()
+    session.commit.assert_not_awaited()
+    session.get.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_structure_recovery_mark_recovered_validates_warning_payload_before_database_access():
+    from unittest.mock import AsyncMock, Mock
+    from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
+
+    session = Mock()
+    session.scalar = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    service = StructureRecoveryService(session)
+
+    invalid_warnings = [
+        "warning as a string, not a list",
+        [1],
+        ["x" * 501],
+        ["safe"] * 51,
+    ]
+    for warnings in invalid_warnings:
+        with pytest.raises(StructureRecoveryError):
+            await service.mark_recovered(
+                1000, 2000, 3000, 4000, warnings=warnings,
+            )
+
+    session.scalar.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
