@@ -155,3 +155,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify invalid batches create no bypass audit and do not start moderation actions.
 - [ ] Compatibility pass: prefix/slash parsing, permission-bypass RBAC, Discord permission checks, actor ownership, audit content, and per-target unknown-outcome recovery remain unchanged.
 - [ ] No migration, new permission, dependency or command syntax change.
+
+
+## Audit service input-boundary checks (Part 541)
+
+- [ ] Validate audit guild/actor/target/channel/resource IDs and outbox/case identifiers before database access.
+- [ ] Reject booleans, floats and coercible strings for page sizes, export windows, retention and cooldown values.
+- [ ] Require actual booleans for alert configuration and delivery result flags.
+- [ ] Validate event/resource type and JSON details before adding an audit row.
+- [ ] Require timezone-aware alert reservation timestamps when finishing a claim.
+- [ ] Compatibility pass: prefix/slash audit commands, RBAC checks, guild-scoped history, CSV bounds, atomic audit/outbox writes, manual retry trail, alert lease fencing and worker lifecycle remain unchanged.
+- [ ] No migration, dependency, new permission or command syntax change.

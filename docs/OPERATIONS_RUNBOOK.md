@@ -1135,3 +1135,16 @@ the target guild are accepted, with a trimmed reason of 1–1,000 characters.
 Malformed, duplicated, oversized or cross-guild target batches are rejected
 without an audit event or Discord side effect. Do not retry a rejected batch
 until the target list and reason have been corrected.
+
+
+## Audit service input contract (Part 541)
+
+Audit history and notification operations validate guild/member/resource IDs
+and outbox/case identifiers at the service boundary. Pagination/export sizes,
+history retention and reliability-alert cooldowns require true integers
+within their documented ranges. Alert configuration and delivery status require
+booleans, and alert completion requires an offset-aware claim timestamp.
+Malformed inputs are rejected before database reads or writes; callers should
+surface the validation message rather than attempting to coerce values.
+The audit event and notification-outbox transaction, manual retry audit trail,
+guild scoping and retention behavior are unchanged.

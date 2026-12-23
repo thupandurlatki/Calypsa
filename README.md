@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 540 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 541 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -30,7 +30,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
 Prefix commands use `COMMAND_PREFIX` (default `;`; for example `;help`).
-The prefix interface mirrors the slash-command feature groups. Browse all 40 registered RBAC keys with `/permission-catalog` or `;permission-catalog [page]`; Discord's autocomplete limit is 25 suggestions per query, so the catalog command provides the complete list. Massban execution revalidates Discord Ban Members permission and validates direct target batches and reasons before writing bypass audit records.
+The audit service rejects malformed guild/member/resource IDs, booleans masquerading as limits, invalid retention/cooldown values and naive alert-claim timestamps before database access (Part 541). The prefix interface mirrors the slash-command feature groups. Browse all 40 registered RBAC keys with `/permission-catalog` or `;permission-catalog [page]`; Discord's autocomplete limit is 25 suggestions per query, so the catalog command provides the complete list. Massban execution revalidates Discord Ban Members permission and validates direct target batches and reasons before writing bypass audit records.
 - General: `help`, `ping`, `status`, `permissions [@member]`, `permission-catalog [page]`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `massban-cancel`, `massban-requests`, `massban-inspect`, `massban-review`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
 - Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown slow [seconds]`, `lockdown disable`, `panic`

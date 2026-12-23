@@ -2889,3 +2889,99 @@ async def test_audit_outbox_retention_deletes_at_most_one_batch_per_status_per_p
             assert remaining == 1
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_service_rejects_malformed_ids_limits_and_values_before_database_access():
+    from datetime import datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.audit_logging import AuditLogService
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.scalar = AsyncMock()
+    session.scalars = AsyncMock()
+    session.execute = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    session.flush = AsyncMock()
+    service = AuditLogService(session)
+
+    invalid_operations = [
+        lambda: service.record(True, "member_join"),
+        lambda: service.record(100, "   "),
+        lambda: service.record(100, "member_join", actor_id=False),
+        lambda: service.record(100, "member_join", details=[]),
+        lambda: service.set_log_channel(100, 0, 200),
+        lambda: service.disable_notifications(100, False),
+        lambda: service.get_settings("100"),
+        lambda: service.failed_notifications(100, True),
+        lambda: service.retry_failed_notification(100, True, 200),
+        lambda: service.notification_diagnostics(100, "1"),
+        lambda: service.configure_history_retention(100, 200, True),
+        lambda: service.configure_reliability_alerts(100, 200, 1, 900),
+        lambda: service.configure_reliability_alerts(100, 200, True, True),
+        lambda: service.claim_reliability_alert(True),
+        lambda: service.finish_reliability_alert(
+            100, delivered=1, expected_claimed_at=datetime.now().astimezone()
+        ),
+        lambda: service.finish_reliability_alert(
+            100, delivered=True, expected_claimed_at=datetime(2026, 1, 1)
+        ),
+        lambda: service.notification_statistics(False),
+        lambda: service.recent(100, 1.5),
+        lambda: service.recent_for_case(100, True),
+        lambda: service.recent_for_resource(100, "discord_channel", "123"),
+        lambda: service.export_csv(100, days=True),
+        lambda: service.emit(SimpleNamespace(id=True), "member_join"),
+    ]
+    for operation in invalid_operations:
+        with pytest.raises(ValueError):
+            await operation()
+
+    session.get.assert_not_awaited()
+    session.scalar.assert_not_awaited()
+    session.scalars.assert_not_awaited()
+    session.execute.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+    session.flush.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_audit_service_accepts_valid_resource_and_retention_boundaries():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import AuditLogEntry, Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            await AuditLogService(session).record(
+                922, "member_join", actor_id=2, target_id=3,
+                resource_type="discord_channel", resource_id=4, details={},
+            )
+            result = await AuditLogService(session).recent_for_resource(
+                922, "discord_channel", 4, limit=25,
+            )
+            assert len(result) == 1
+            settings = await AuditLogService(session).configure_history_retention(
+                922, 2, 3650,
+            )
+            assert settings.audit_history_retention_days == 3650
+            rows = list((await session.scalars(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 922,
+                    AuditLogEntry.event_type == "member_join",
+                )
+            )).all())
+            assert len(rows) == 1
+    finally:
+        await engine.dispose()

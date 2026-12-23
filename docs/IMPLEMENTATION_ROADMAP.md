@@ -4718,3 +4718,17 @@ reasons are rejected without creating a bypass audit row or starting any
 moderation action. This closes the gap between command parsing and the shared
 service boundary; no command syntax, permission key, schema or migration is
 changed.
+
+
+### Phase 16 — Release verification (Part 541): enforce strict audit service input contracts
+
+AuditLogService now validates guild, actor, target, channel, resource, outbox
+and case identifiers as positive integers within their PostgreSQL column
+ranges before database access. Query/export limits, retention windows and
+reliability-alert cooldowns reject booleans and coercible strings/floats;
+reliability-alert enabled/delivery flags must be actual booleans. Event types,
+resource types and JSON details are validated before records are added.
+Finishing an alert reservation requires a timezone-aware claim timestamp.
+Regression coverage proves malformed values fail before reads, writes or
+commits and retains valid boundary behavior. Prefix/slash syntax, RBAC,
+audit/outbox schemas, retry semantics and worker lifecycle are unchanged.

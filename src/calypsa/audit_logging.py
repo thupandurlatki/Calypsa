@@ -654,6 +654,55 @@ class _AuditDiagnosticChannel:
         self.id = channel_id
 
 
+AUDIT_POSTGRES_BIGINT_MAX = 9_223_372_036_854_775_807
+AUDIT_POSTGRES_INTEGER_MAX = 2_147_483_647
+
+
+def _audit_positive_integer(
+    value: object, label: str, *, maximum: int = AUDIT_POSTGRES_BIGINT_MAX,
+) -> int:
+    """Validate a Discord/database identifier without accepting bool or coercion."""
+    if type(value) is not int or not 1 <= value <= maximum:
+        raise ValueError(
+            f"{label} must be a positive integer no greater than {maximum}."
+        )
+    return value
+
+
+def _audit_optional_positive_integer(value: object, label: str) -> int | None:
+    if value is None:
+        return None
+    return _audit_positive_integer(value, label)
+
+
+def _audit_bounded_integer(
+    value: object, label: str, *, minimum: int, maximum: int,
+) -> int:
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise ValueError(f"{label} must be an integer between {minimum} and {maximum}.")
+    return value
+
+
+def _audit_validate_event_type(value: object) -> str:
+    if not isinstance(value, str) or not value.strip() or value != value.strip() or len(value) > 50:
+        raise ValueError("Audit event type must contain 1–50 non-whitespace characters.")
+    return value
+
+
+def _audit_validate_details(value: object) -> dict[str, object]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict) or any(not isinstance(key, str) for key in value):
+        raise ValueError("Audit details must be a dictionary with string keys.")
+    return value
+
+
+def _audit_validate_aware_datetime(value: object, label: str) -> datetime:
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError(f"{label} must be a timezone-aware datetime.")
+    return value
+
+
 class AuditLogService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -664,8 +713,20 @@ class AuditLogService:
         resource_type: str | None = None, resource_id: int | None = None,
         details: dict[str, object] | None = None,
     ) -> AuditLogEntry:
-        if not event_type or len(event_type) > 50:
-            raise ValueError("Audit event type must contain 1–50 characters.")
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        event_type = _audit_validate_event_type(event_type)
+        actor_id = _audit_optional_positive_integer(actor_id, "Actor ID")
+        target_id = _audit_optional_positive_integer(target_id, "Target ID")
+        channel_id = _audit_optional_positive_integer(channel_id, "Channel ID")
+        resource_id = _audit_optional_positive_integer(resource_id, "Resource ID")
+        if resource_type is not None and (
+            not isinstance(resource_type, str)
+            or not resource_type.strip()
+            or resource_type != resource_type.strip()
+            or len(resource_type) > 50
+        ):
+            raise ValueError("Audit resource type must contain 1–50 non-whitespace characters.")
+        details = _audit_validate_details(details)
         entry = AuditLogEntry(
             guild_id=guild_id, event_type=event_type, actor_id=actor_id,
             target_id=target_id, channel_id=channel_id,
@@ -676,6 +737,9 @@ class AuditLogService:
         return entry
 
     async def set_log_channel(self, guild_id: int, channel_id: int, actor_id: int) -> GuildAuditSettings:
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        channel_id = _audit_positive_integer(channel_id, "Channel ID")
+        actor_id = _audit_positive_integer(actor_id, "Actor ID")
         settings = await self.session.get(GuildAuditSettings, guild_id)
         if settings is None:
             settings = GuildAuditSettings(guild_id=guild_id, log_channel_id=channel_id, enabled=True, updated_by=actor_id)
@@ -688,6 +752,8 @@ class AuditLogService:
         return settings
 
     async def disable_notifications(self, guild_id: int, actor_id: int) -> None:
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        actor_id = _audit_positive_integer(actor_id, "Actor ID")
         settings = await self.session.get(GuildAuditSettings, guild_id)
         if settings is None:
             settings = GuildAuditSettings(guild_id=guild_id, enabled=False, updated_by=actor_id)
@@ -698,6 +764,7 @@ class AuditLogService:
         await self.session.commit()
 
     async def get_settings(self, guild_id: int) -> GuildAuditSettings | None:
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
         return await self.session.get(GuildAuditSettings, guild_id)
 
     @staticmethod
@@ -720,8 +787,8 @@ class AuditLogService:
 
     async def failed_notifications(self, guild_id: int, limit: int = 10) -> list[AuditNotificationOutbox]:
         """Return failed notification metadata without exposing serialized payloads."""
-        if not 1 <= limit <= 25:
-            raise ValueError("Failed notification limit must be between 1 and 25.")
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        limit = _audit_bounded_integer(limit, "Failed notification limit", minimum=1, maximum=25)
         result = await self.session.scalars(
             select(AuditNotificationOutbox).where(
                 AuditNotificationOutbox.guild_id == guild_id,
@@ -733,8 +800,11 @@ class AuditLogService:
 
     async def retry_failed_notification(self, guild_id: int, outbox_id: int, actor_id: int) -> dict[str, object] | None:
         """Requeue one failed row and append its operator audit event atomically."""
-        if outbox_id < 1 or actor_id < 1:
-            raise ValueError("Outbox and actor IDs must be positive.")
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        outbox_id = _audit_positive_integer(
+            outbox_id, "Outbox ID", maximum=AUDIT_POSTGRES_INTEGER_MAX,
+        )
+        actor_id = _audit_positive_integer(actor_id, "Actor ID")
         row = await self.session.scalar(
             select(AuditNotificationOutbox).where(
                 AuditNotificationOutbox.id == outbox_id,
@@ -761,6 +831,10 @@ class AuditLogService:
                 "previous_failure": previous_failure, "previous_attempts": previous_attempts}
 
     async def notification_diagnostics(self, guild_id: int, outbox_id: int) -> dict[str, object] | None:
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        outbox_id = _audit_positive_integer(
+            outbox_id, "Outbox ID", maximum=AUDIT_POSTGRES_INTEGER_MAX,
+        )
         row = await self.session.scalar(select(AuditNotificationOutbox).where(
             AuditNotificationOutbox.id == outbox_id, AuditNotificationOutbox.guild_id == guild_id))
         if row is None:
@@ -776,9 +850,11 @@ class AuditLogService:
     async def configure_history_retention(
         self, guild_id: int, actor_id: int, retention_days: int,
     ) -> GuildAuditSettings:
-        days = int(retention_days)
-        if days != 0 and not 30 <= days <= 3650:
-            raise ValueError("Audit history retention must be 0 (disabled) or between 30 and 3,650 days.")
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        actor_id = _audit_positive_integer(actor_id, "Actor ID")
+        days = retention_days
+        if type(days) is not int or (days != 0 and not 30 <= days <= 3650):
+            raise ValueError("Audit history retention must be integer 0 (disabled) or between 30 and 3,650 days.")
         settings = await self.session.get(GuildAuditSettings, guild_id)
         if settings is None:
             settings = GuildAuditSettings(guild_id=guild_id, enabled=False, updated_by=actor_id)
@@ -795,14 +871,21 @@ class AuditLogService:
         return settings
 
     async def configure_reliability_alerts(self, guild_id: int, actor_id: int, enabled: bool, cooldown_seconds: int = 900) -> GuildAuditSettings:
-        if not 60 <= int(cooldown_seconds) <= 86400:
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        actor_id = _audit_positive_integer(actor_id, "Actor ID")
+        if type(enabled) is not bool:
+            raise ValueError("Reliability alert enabled state must be a boolean.")
+        cooldown_seconds = _audit_bounded_integer(
+            cooldown_seconds, "Alert cooldown", minimum=60, maximum=86400,
+        )
+        if not 60 <= cooldown_seconds <= 86400:
             raise ValueError("Alert cooldown must be between 60 and 86400 seconds.")
         settings = await self.session.get(GuildAuditSettings, guild_id)
         if settings is None:
             settings = GuildAuditSettings(guild_id=guild_id, enabled=False, updated_by=actor_id)
             self.session.add(settings)
-        settings.reliability_alerts_enabled = bool(enabled)
-        settings.reliability_alert_cooldown_seconds = int(cooldown_seconds)
+        settings.reliability_alerts_enabled = enabled
+        settings.reliability_alert_cooldown_seconds = cooldown_seconds
         settings.reliability_alert_fingerprint = None
         settings.reliability_alert_status = "idle"
         settings.reliability_alert_claimed_at = None
@@ -813,8 +896,8 @@ class AuditLogService:
             event_type="audit_reliability_alerts_configured",
             actor_id=actor_id,
             details={
-                "enabled": bool(enabled),
-                "cooldown_seconds": int(cooldown_seconds),
+                "enabled": enabled,
+                "cooldown_seconds": cooldown_seconds,
             },
         ))
         await self.session.commit()
@@ -822,6 +905,7 @@ class AuditLogService:
 
     async def claim_reliability_alert(self, guild_id: int) -> dict[str, object] | None:
         """Atomically reserve a guild alert; row locking prevents concurrent replicas claiming it."""
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
         settings = await self.session.scalar(select(GuildAuditSettings).where(
             GuildAuditSettings.guild_id == guild_id).with_for_update())
         if settings is None or not settings.reliability_alerts_enabled or not settings.enabled or settings.log_channel_id is None:
@@ -857,6 +941,12 @@ class AuditLogService:
         self, guild_id: int, *, delivered: bool, expected_claimed_at: datetime,
     ) -> None:
         """Finish only the reservation owned by this worker, fencing stale senders."""
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        if type(delivered) is not bool:
+            raise ValueError("Reliability alert delivery state must be a boolean.")
+        expected_claimed_at = _audit_validate_aware_datetime(
+            expected_claimed_at, "Expected alert claim timestamp",
+        )
         settings = await self.session.scalar(select(GuildAuditSettings).where(
             GuildAuditSettings.guild_id == guild_id).with_for_update())
         if settings is None or settings.reliability_alert_status != "sending":
@@ -876,6 +966,7 @@ class AuditLogService:
         await self.session.commit()
 
     async def notification_statistics(self, guild_id: int) -> dict[str, object]:
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
         status_rows = await self.session.execute(
             select(AuditNotificationOutbox.status, func.count())
             .where(AuditNotificationOutbox.guild_id == guild_id).group_by(AuditNotificationOutbox.status))
@@ -917,8 +1008,8 @@ class AuditLogService:
                 "alerts": alerts}
 
     async def recent(self, guild_id: int, limit: int = 15) -> list[AuditLogEntry]:
-        if not 1 <= limit <= 50:
-            raise ValueError("Audit history limit must be between 1 and 50.")
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        limit = _audit_bounded_integer(limit, "Audit history limit", minimum=1, maximum=50)
         result = await self.session.scalars(
             select(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id)
             .order_by(AuditLogEntry.created_at.desc(), AuditLogEntry.id.desc()).limit(limit)
@@ -929,10 +1020,11 @@ class AuditLogService:
         self, guild_id: int, case_number: int, limit: int = 15,
     ) -> list[AuditLogEntry]:
         """Return only audit events relationally linked to one guild-scoped case."""
-        if case_number < 1:
-            raise ValueError("Moderation case number must be positive.")
-        if not 1 <= limit <= 25:
-            raise ValueError("Case audit history limit must be between 1 and 25.")
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        case_number = _audit_positive_integer(
+            case_number, "Moderation case number", maximum=AUDIT_POSTGRES_INTEGER_MAX,
+        )
+        limit = _audit_bounded_integer(limit, "Case audit history limit", minimum=1, maximum=25)
         result = await self.session.scalars(
             select(AuditLogEntry)
             .join(ModerationCase, AuditLogEntry.moderation_case_id == ModerationCase.id)
@@ -950,13 +1042,14 @@ class AuditLogService:
         self, guild_id: int, resource_type: str, resource_id: int, limit: int = 15,
     ) -> list[AuditLogEntry]:
         """Return recent events linked to one guild-scoped Discord resource."""
-        kind = str(resource_type).strip().lower()
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        if not isinstance(resource_type, str):
+            raise ValueError("Resource type must be discord_channel or discord_role.")
+        kind = resource_type.strip().lower()
         if kind not in {"discord_channel", "discord_role"}:
             raise ValueError("Resource type must be discord_channel or discord_role.")
-        if int(resource_id) <= 0:
-            raise ValueError("Resource ID must be positive.")
-        if not 1 <= limit <= 25:
-            raise ValueError("Resource audit history limit must be between 1 and 25.")
+        resource_id = _audit_positive_integer(resource_id, "Resource ID")
+        limit = _audit_bounded_integer(limit, "Resource audit history limit", minimum=1, maximum=25)
         result = await self.session.scalars(
             select(AuditLogEntry).where(
                 AuditLogEntry.guild_id == guild_id,
@@ -970,10 +1063,9 @@ class AuditLogService:
         self, guild_id: int, *, days: int = 30, limit: int = 1000,
     ) -> tuple[bytes, int, bool]:
         """Export bounded, metadata-only audit history for one guild as UTF-8 CSV."""
-        if not 1 <= days <= 90:
-            raise ValueError("Audit export window must be between 1 and 90 days.")
-        if not 1 <= limit <= 1000:
-            raise ValueError("Audit export limit must be between 1 and 1,000.")
+        guild_id = _audit_positive_integer(guild_id, "Guild ID")
+        days = _audit_bounded_integer(days, "Audit export window", minimum=1, maximum=90)
+        limit = _audit_bounded_integer(limit, "Audit export limit", minimum=1, maximum=1000)
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         result = await self.session.scalars(
             select(AuditLogEntry).where(
@@ -1019,11 +1111,23 @@ class AuditLogService:
         details: dict[str, object] | None = None,
         notification_dispatcher: AuditNotificationDispatcher | None = None,
     ) -> None:
-        if not event_type or len(event_type) > 50:
-            raise ValueError("Audit event type must contain 1–50 characters.")
-        settings = await self.get_settings(guild.id)
+        guild_id = _audit_positive_integer(getattr(guild, "id", None), "Guild ID")
+        event_type = _audit_validate_event_type(event_type)
+        actor_id = _audit_optional_positive_integer(actor_id, "Actor ID")
+        target_id = _audit_optional_positive_integer(target_id, "Target ID")
+        channel_id = _audit_optional_positive_integer(channel_id, "Channel ID")
+        resource_id = _audit_optional_positive_integer(resource_id, "Resource ID")
+        if resource_type is not None and (
+            not isinstance(resource_type, str)
+            or not resource_type.strip()
+            or resource_type != resource_type.strip()
+            or len(resource_type) > 50
+        ):
+            raise ValueError("Audit resource type must contain 1–50 non-whitespace characters.")
+        details = _audit_validate_details(details)
+        settings = await self.get_settings(guild_id)
         entry = AuditLogEntry(
-            guild_id=guild.id, event_type=event_type, actor_id=actor_id,
+            guild_id=guild_id, event_type=event_type, actor_id=actor_id,
             target_id=target_id, channel_id=channel_id,
             resource_type=resource_type, resource_id=resource_id, details=details or {},
         )
@@ -1043,7 +1147,7 @@ class AuditLogService:
                 embed.add_field(name="Channel", value=f"<#{channel_id}>", inline=True)
             await self.session.flush()
             self.session.add(AuditNotificationOutbox(
-                audit_log_entry_id=entry.id, guild_id=guild.id,
+                audit_log_entry_id=entry.id, guild_id=guild_id,
                 channel_id=settings.log_channel_id, payload=embed.to_dict(),
             ))
         await self.session.commit()
