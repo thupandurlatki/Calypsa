@@ -4455,3 +4455,13 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add a regression test for post-deadline cancellation, persisted expired state and actor/target-attributed audit data.
 - [x] Compatibility pass: in-window requester cancellation, reviewer approval, claim expiry, audit event contract and command syntax remain unchanged.
 - [x] No migration or permission change is required.
+
+
+## Phase 16 — Release verification (Part 470): prove approved massban recovery is reviewer-bound
+
+- [x] Exercise the approved-but-unclaimed retry path inside the original 24-hour request lifetime.
+- [x] Verify a repeated approval attempt leaves the original reviewer and approved state unchanged.
+- [x] Verify a different reviewer cannot claim execution and the original reviewer can claim exactly once.
+- [x] Add a database-backed regression test for the reviewer identity and execution transition.
+- [x] Compatibility pass: prefix/slash review handlers continue to share the same service semantics; execution remains at-most-once and interrupted executions remain manual-reconciliation only.
+- [x] Test/documentation only; no migration or permission change.

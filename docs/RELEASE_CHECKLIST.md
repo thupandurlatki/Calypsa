@@ -72,33 +72,35 @@ Use this checklist for every production release. CI success and production appro
 
 ## Current project caveats
 
-- The current Railway topology has the existing Discord worker and PostgreSQL. Dashboard API/frontend provisioning remains a separate, cost-bearing decision requiring OAuth credentials and a public frontend domain.
+- Production topology is four Railway services: one Discord worker, PostgreSQL, a private Dashboard API and the public Dashboard frontend. The frontend is https://calypsa-dashboard-production.up.railway.app; the API remains private at calypsa-api.railway.internal:8000. The worker alone runs the single pre-deploy command `alembic upgrade head`.
 - Production migrations run through the existing Railway worker's single `alembic upgrade head` pre-deploy command. The dashboard API does not run migrations; do not launch a parallel manual runner.
 - CI migration tests use an ephemeral PostgreSQL database and do not modify production data.
 
 
-- [ ] Verify dashboard mutation CSRF protections: same-origin write succeeds; cross-origin Origin, cross-site Fetch Metadata and sibling-subdomain requests are rejected with HTTP 403 and private security headers.
+- [x] Automated regression: same-origin mutation succeeds; cross-origin Origin, cross-site Fetch Metadata and same-site sibling-origin requests fail closed with HTTP 403 and private security headers (tests/test_api.py).
 
-- [ ] Verify malformed Host/port values and duplicate Origin headers fail closed with HTTP 403 (no middleware 500).
+- [x] Automated regression: malformed Host/port and duplicate Host/Origin/Sec-Fetch-Site headers fail closed with expected 400/403 responses and no middleware 500 (tests/test_api.py).
 
-- [ ] Verify HTTPS browser Origin succeeds through the private HTTP Nginx-to-API hop using the configured OAuth callback origin; do not rely on untrusted forwarded-protocol headers.
+- [x] Automated regression: HTTPS Origin succeeds through the private HTTP API hop by matching the configured public OAuth callback origin; arbitrary forwarded-protocol headers are not trusted (tests/test_api.py).
 
-- [ ] Verify a same-site sibling hostname is rejected even when the Origin header equals the configured dashboard origin; confirm Nginx preserves Host authority with $http_host.
+- [x] Automated regression/config check: a same-site sibling Host is rejected despite a canonical Origin, and dashboard/nginx.conf.template forwards the original Host with $http_host (tests/test_api.py).
 
-- [ ] Verify Nginx forwards the Railway edge X-Real-IP value to the API, while API trust remains disabled by default and is enabled only on a dedicated API with a verified private-network trust boundary.
+- [x] Configuration/regression check: Nginx forwards the incoming X-Real-IP header; DASHBOARD_TRUST_RAILWAY_X_REAL_IP defaults to false and invalid/ambiguous values fail closed (tests/test_api.py and dashboard/nginx.conf.template).
 
 
 ## Massban approval release checks
 
 - [x] Shared service rejects malformed or out-of-range IDs, boolean/fractional limits, non-boolean review decisions, non-string notes/results and naive timestamps before database access (Part 464).
 
-- [ ] Confirm migration revision `0060_massban_approval_request` is present at the single Alembic head and the controlled pre-deploy migration succeeds exactly once.
-- [ ] Verify both prefix and slash command registration for `massban`, `massban-cancel`, `massban-requests`, `massban-inspect` and `massban-review`.
-- [ ] In a non-production test guild with test accounts only, verify requester confirmation creates a pending request without banning anyone; requester self-review is rejected; a distinct Moderator can inspect and approve; and per-target moderation cases/audit outcomes are recorded.
-- [ ] Verify reject, requester cancellation, 24-hour expiry and same-reviewer retry for an approved-but-unclaimed request.
+- [x] Confirm migration `0060_massban_approval_request` is the single Alembic head (migration graph regression); Railway worker is configured with the sole `alembic upgrade head` pre-deploy command, and production logs show upgrade from 0059 to 0060 before the worker logged in and connected (2026-12-22 deployment `d98b8bf7-b315-420e-b592-aab257d579bc`).
+- [x] Verify prefix command registration and slash command registration/parity for `massban`, `massban-cancel`, `massban-requests`, `massban-inspect` and `massban-review` (prefix inventory / slash command tests).
+- [x] Automated database-backed tests cover pending request creation without executing bans, requester self-review prevention, distinct-reviewer approval, per-target result persistence and correlated audit records.
+- [ ] Manual staging-only end-to-end check remains outstanding: in a non-production test guild with test accounts only, confirm the prefix and slash confirmation UX and review/inspection flow against Discord, including DMs/ephemeral responses. No live-guild verification is claimed.
+- [x] Automated service tests cover rejection, in-window requester cancellation, 24-hour expiry, post-expiry cancellation transitioning to expired, and same-reviewer approved-unclaimed recovery before the deadline; a different reviewer cannot claim execution (Parts 469–470).
 - [ ] Verify an approved-but-unclaimed request can be resumed by the same reviewer before its original 24-hour deadline, but expires with an audit event and cannot be claimed after that deadline.
-- [ ] In the non-production test guild, verify a test actor with both `moderation.massban` and `moderation.massban.bypass_approval` can execute directly only after explicit confirmation; verify Moderator has no bypass grant by default and direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemptions while recording `massban_approval_bypassed` plus normal per-target cases.
-- [ ] Verify Discord 5xx/408 and transport-timeout outcomes are stored as `unknown` (not definite `failed`) for both direct-bypass and approved execution; verify clear permission/not-found rejections remain `failed`.
+- [x] Automated policy/service tests prove Moderator receives `moderation.massban.approve` but not `moderation.massban.bypass_approval`; direct bypass writes `massban_approval_bypassed` and delegates each ban to ModerationService.
+- [ ] Manual staging-only end-to-end check remains outstanding for the explicit confirmation UI, Discord Ban Members and role hierarchy behavior. Do not test on production members.
+- [x] Automated regression tests preserve Discord 5xx/408 and transport-timeout outcomes as `unknown` for direct and approved execution, while known rejection paths remain `failed` (tests/test_massban_approvals.py).
 - [ ] Never test massban execution against real production members. For an interrupted `executing` request or any `unknown` target, inspect stored per-target state, Discord ban state and moderation cases; do not replay automatically.
 
 
@@ -114,3 +116,11 @@ Use this checklist for every production release. CI success and production appro
 
 
 - [x] Verify a requester cannot cancel a request after its original 24-hour deadline; the request becomes expired and the expiry audit is persisted by both command handlers (Part 469).
+
+
+## Part 470 verification notes
+
+The migration and dashboard security checks above are marked complete from
+source-level regression tests plus the production configuration/log evidence
+recorded in the runbook. Live massban interaction with a non-production Discord
+test guild remains unchecked and must not be inferred from unit/service tests.

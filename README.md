@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 469 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 470 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1458,3 +1458,13 @@ the service changes it to expired and records the normal expiry audit event.
 Prefix and slash handlers commit this expiry transition even though the
 cancellation itself returns false. An injected clock is validated using the
 same timezone-aware contract as the other approval transitions.
+
+
+### Phase 16 — Release verification (Part 470): prove approved massban recovery is reviewer-bound
+
+A regression test now exercises the approved-but-unclaimed retry path within
+the original 24-hour lifetime. Repeating the approval does not rewrite the
+decision, a different reviewer cannot claim execution, and only the original
+reviewer can resume the request. This verifies the service-level invariant
+used by both prefix and slash review commands; no execution is run against
+Discord and no schema or permission change is introduced.

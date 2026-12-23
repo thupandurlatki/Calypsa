@@ -1070,3 +1070,13 @@ audit event instead of recording a cancellation. Both prefix and slash
 handlers commit that state transition. A false cancellation response therefore
 does not mean the request row was left untouched; inspect the request status
 when diagnosing an expired request.
+
+
+### Massban approval recovery and cancellation boundaries (Parts 469–470)
+
+The requester may cancel only before the original 24-hour deadline. If a
+cancellation arrives at or after the deadline while the row is still marked
+pending_approval, the service transitions it to expired and records an expiry
+audit event. Both prefix and slash handlers commit that transition. An
+approved-but-unclaimed request can be resumed only by its original reviewer,
+and only before the same deadline. A different reviewer cannot take over.

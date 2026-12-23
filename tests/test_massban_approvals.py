@@ -670,3 +670,51 @@ async def test_massban_requester_cannot_cancel_after_expiry_and_expiry_is_audite
         assert event.actor_id is None
         assert event.target_id == 42
         assert event.details == {"request_id": request.id, "stage": "requester_cancel"}
+
+
+@pytest.mark.asyncio
+async def test_approved_unclaimed_massban_is_recoverable_only_by_original_reviewer():
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = MassbanApprovalService(session)
+            request = await service.create_request(
+                guild_id=100, requester_id=42, target_user_ids=[11],
+                reason="Reviewer-bound recovery", now=now,
+            )
+            await session.commit()
+            async with session.begin():
+                assert await service.review_request(
+                    guild_id=100, request_id=request.id, reviewer_id=99,
+                    approve=True, now=now + timedelta(hours=1),
+                )
+            async with session.begin():
+                # This is the command's approved-but-unclaimed retry path:
+                # the repeated review does not rewrite the decision.
+                assert not await service.review_request(
+                    guild_id=100, request_id=request.id, reviewer_id=99,
+                    approve=True, now=now + timedelta(hours=2),
+                )
+                existing = await service.get_request(
+                    guild_id=100, request_id=request.id,
+                )
+                assert existing is not None
+                assert existing.status == "approved"
+                assert existing.reviewer_id == 99
+                assert await service.claim_execution(
+                    guild_id=100, request_id=request.id, reviewer_id=100,
+                    now=now + timedelta(hours=2),
+                ) is None
+                claimed = await service.claim_execution(
+                    guild_id=100, request_id=request.id, reviewer_id=99,
+                    now=now + timedelta(hours=2),
+                )
+                assert claimed is not None
+                assert claimed.status == "executing"
+        await engine.dispose()
+    finally:
+        await engine.dispose()
