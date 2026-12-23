@@ -4808,3 +4808,12 @@ changed.
 - Keep denial responses ephemeral and retain the existing automod.manage policy and shared authorization boundary.
 - Extend the interaction-order regression test to cover this helper as well as the Part 549 commands.
 - No schema, migration, permission catalog, dependency, command syntax or prefix behavior changes.
+
+
+### Phase 16 — Release verification (Part 551): enforce early acknowledgement across registered slash commands
+
+- Add a registry-driven regression that traverses top-level application commands and nested command groups.
+- For every registered callback that directly opens a database session, require an initial interaction defer before that access.
+- Keep the focused Part 549/550 tests and include the global guard so future database-backed commands cannot silently reintroduce late acknowledgements.
+- Synchronize the README release status, operations runbook and release checklist.
+- No runtime behavior, schema, migration, permission, dependency or prefix-command changes.

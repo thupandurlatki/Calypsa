@@ -1231,3 +1231,11 @@ The shared AutoMod authorization helper checks whether the Discord interaction
 has already been acknowledged. If not, it defers ephemerally before opening a
 database session for the automod.manage RBAC check. Existing callers that already
 defer are left unchanged, and denied access remains an ephemeral follow-up.
+
+
+## Slash-command acknowledgement regression coverage (Part 551)
+
+CI now traverses registered top-level slash commands and nested command groups.
+Every callback that directly opens a database session must defer its Discord
+interaction first. This complements the targeted AutoMod and Part 549 checks,
+while leaving command authorization and response visibility unchanged.

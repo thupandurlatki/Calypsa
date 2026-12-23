@@ -222,3 +222,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the shared AutoMod authorization helper defers before its RBAC database session when invoked directly.
 - [ ] Verify an already-deferred caller is not deferred a second time.
 - [ ] Verify missing automod.manage still produces an ephemeral denial and no AutoMod mutation.
+
+
+## Registered slash-command acknowledgement guard (Part 551)
+
+- [ ] Verify CI discovers top-level slash commands and nested command groups.
+- [ ] Verify every discovered callback with direct database-session access defers before that access.
+- [ ] Verify the guard inspects a meaningful minimum number of registered database-backed callbacks.

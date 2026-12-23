@@ -1,6 +1,9 @@
 import inspect
 
 import pytest
+from discord import app_commands
+
+import calypsa.bot as bot_module
 
 from calypsa.command_parity import security_group
 
@@ -1697,3 +1700,38 @@ def test_database_bound_slash_commands_defer_before_database_access(command) -> 
     callback = getattr(command, "callback", command)
     source = inspect.getsource(callback)
     assert source.index("interaction.response.defer") < source.index("client.database.session")
+
+
+def _walk_application_group(group):
+    for command in group.commands:
+        yield command
+        if isinstance(command, app_commands.Group):
+            yield from _walk_application_group(command)
+
+
+def test_registered_database_bound_slash_commands_ack_before_database_access() -> None:
+    commands = []
+    for value in vars(bot_module).values():
+        if isinstance(value, app_commands.Group):
+            commands.extend(_walk_application_group(value))
+        elif isinstance(value, app_commands.Command):
+            commands.append(value)
+
+    checked_callbacks = set()
+    checked = 0
+    for command in commands:
+        callback = command.callback
+        if id(callback) in checked_callbacks:
+            continue
+        checked_callbacks.add(id(callback))
+        source = inspect.getsource(callback)
+        database_access = source.find("database.session(")
+        if database_access < 0:
+            continue
+        acknowledgement = source.find("interaction.response.defer")
+        assert 0 <= acknowledgement < database_access, (
+            f"/{command.qualified_name} must defer before opening a database session"
+        )
+        checked += 1
+
+    assert checked >= 20, "The guard must inspect the registered database-backed command surface"
