@@ -12,6 +12,25 @@ class CommunityWorkflowService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    @staticmethod
+    def _validate_id(value: object, label: str, *, maximum: int = 9_223_372_036_854_775_807) -> int:
+        if type(value) is not int or not 1 <= value <= maximum:
+            raise ValueError(f"{label} must be a positive integer no greater than {maximum}.")
+        return value
+
+    async def _serialize_giveaway_message(self, message_id: int) -> None:
+        """Serialize creation for the globally unique Discord giveaway message ID."""
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            return
+        bind = get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:giveaway-message:{message_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def _serialize_ticket_settings(self, guild_id: int) -> None:
         """Serialize first-time and concurrent ticket settings updates for one guild."""
         get_bind = getattr(self.session, "get_bind", None)
@@ -40,13 +59,27 @@ class CommunityWorkflowService:
 
     async def create_giveaway(self, guild_id: int, channel_id: int, message_id: int,
                               host_id: int, prize: str, winners: int, duration: timedelta) -> CommunityGiveaway:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        channel_id = self._validate_id(channel_id, "Channel ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        host_id = self._validate_id(host_id, "Host ID")
+        if not isinstance(prize, str):
+            raise ValueError("Prize must be a string.")
         clean = prize.strip()
         if not clean or len(clean) > 200:
             raise ValueError("Prize must contain 1–200 characters.")
-        if not 1 <= winners <= 10:
-            raise ValueError("Winner count must be between 1 and 10.")
-        if duration < timedelta(minutes=1) or duration > timedelta(days=30):
-            raise ValueError("Duration must be between 1 minute and 30 days.")
+        if type(winners) is not int or not 1 <= winners <= 10:
+            raise ValueError("Winner count must be an integer between 1 and 10.")
+        if not isinstance(duration, timedelta) or not timedelta(minutes=1) <= duration <= timedelta(days=30):
+            raise ValueError("Duration must be a timedelta between 1 minute and 30 days.")
+        await self._serialize_giveaway_message(message_id)
+        existing = await self.session.scalar(
+            select(CommunityGiveaway.id).where(
+                CommunityGiveaway.message_id == message_id,
+            ).limit(1)
+        )
+        if existing is not None:
+            raise ValueError("A giveaway is already registered for this Discord message.")
         item = CommunityGiveaway(guild_id=guild_id, channel_id=channel_id, message_id=message_id,
             host_id=host_id, prize=clean, winner_count=winners, ends_at=datetime.now(UTC) + duration)
         self.session.add(item)
@@ -61,8 +94,14 @@ class CommunityWorkflowService:
     async def due_giveaways(
         self, *, after: tuple[datetime, int] | None = None, limit: int = 50,
     ) -> list[CommunityGiveaway]:
-        if not 1 <= limit <= 500:
-            raise ValueError("Giveaway page size must be between 1 and 500.")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValueError("Giveaway page size must be an integer between 1 and 500.")
+        if after is not None and (
+            not isinstance(after, tuple) or len(after) != 2
+            or not isinstance(after[0], datetime) or after[0].utcoffset() is None
+            or type(after[1]) is not int or not 1 <= after[1] <= 2_147_483_647
+        ):
+            raise ValueError("Giveaway cursor must contain an aware timestamp and positive giveaway ID.")
         statement = select(CommunityGiveaway).where(
             CommunityGiveaway.announcement_sent_at.is_(None),
             CommunityGiveaway.ends_at <= datetime.now(UTC),
@@ -83,6 +122,11 @@ class CommunityWorkflowService:
     async def join_giveaway(
         self, guild_id: int, message_id: int, user_id: int, *, allow_expired: bool = False,
     ) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        if type(allow_expired) is not bool:
+            raise ValueError("allow_expired must be a boolean.")
         item = await self.session.scalar(select(CommunityGiveaway).where(
             CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.message_id == message_id
         ).with_for_update())
@@ -99,6 +143,9 @@ class CommunityWorkflowService:
         return True
 
     async def leave_giveaway(self, guild_id: int, message_id: int, user_id: int) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        user_id = self._validate_id(user_id, "Member ID")
         item = await self.session.scalar(select(CommunityGiveaway).where(
             CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.message_id == message_id
         ).with_for_update())
@@ -112,10 +159,17 @@ class CommunityWorkflowService:
         return True
 
     async def draw(self, item: CommunityGiveaway, *, reroll: bool = False) -> list[int]:
+        if type(reroll) is not bool:
+            raise ValueError("reroll must be a boolean.")
+        if type(item.winner_count) is not int or not 1 <= item.winner_count <= 10:
+            raise ValueError("Stored giveaway winner count is malformed.")
+        if not isinstance(item.entrants, list) or not isinstance(item.winners, list):
+            raise ValueError("Stored giveaway entrants and winners must be lists.")
+        pool_values = [self._validate_id(value, "Entrant ID") for value in item.entrants]
+        previous_winners = [self._validate_id(value, "Winner ID") for value in item.winners]
+        pool = list(dict.fromkeys(pool_values))
         if not reroll and item.ended_at is not None:
-            return list(item.winners or [])
-        pool = list(dict.fromkeys(int(x) for x in (item.entrants or [])))
-        previous_winners = list(item.winners or [])
+            return list(previous_winners)
         if reroll:
             pool = [x for x in pool if x not in set(previous_winners)]
         selected = random.SystemRandom().sample(pool, min(item.winner_count, len(pool))) if pool else []
@@ -132,6 +186,11 @@ class CommunityWorkflowService:
     async def mark_giveaway_announced(
         self, guild_id: int, giveaway_id: int, *, expected_winners: list[int],
     ) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        giveaway_id = self._validate_id(giveaway_id, "Giveaway ID", maximum=2_147_483_647)
+        if not isinstance(expected_winners, list) or len(expected_winners) > 10:
+            raise ValueError("Expected winners must be a list of at most 10 member IDs.")
+        expected_winners = [self._validate_id(value, "Winner ID") for value in expected_winners]
         item = await self.session.scalar(select(CommunityGiveaway).where(
             CommunityGiveaway.guild_id == guild_id,
             CommunityGiveaway.id == giveaway_id,
