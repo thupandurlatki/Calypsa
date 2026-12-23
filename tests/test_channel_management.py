@@ -230,13 +230,13 @@ async def test_unlock_all_retains_lock_state_for_channels_missing_from_guild_cac
 async def test_channel_integer_controls_reject_boolean_and_fractional_values_before_database_access(operation):
     service = ChannelManagementService(object())
     with pytest.raises(ChannelManagementError):
-        await operation(object.__getattribute__(service, "__class__")(object()), object(), object())
+        await operation(service, object(), object())
 
 @pytest.mark.parametrize(
     "corrupt_overwrite",
     [
-        None,
         [],
+        "not-an-object",
         {},
         {"allow": 0},
         {"allow": 0, "deny": 0, "extra": 1},
