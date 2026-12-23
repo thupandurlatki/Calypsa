@@ -977,3 +977,43 @@ async def test_massban_pending_list_expires_old_requests_in_bounded_ordered_batc
         )).all())
         assert len(audit_events) == 105
 
+@pytest.mark.asyncio
+async def test_massban_requester_cannot_cancel_expired_request_and_expiry_is_audited(sessions):
+    created = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    expired_at = created + timedelta(hours=25)
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Expired cancel race", now=created,
+        )
+        await session.commit()
+
+        assert not await service.cancel_request(
+            guild_id=100, request_id=request.id, requester_id=42,
+            now=expired_at,
+        )
+        await session.commit()
+
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "expired"
+        cancelled = await session.scalar(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "massban_approval_cancelled",
+            )
+        )
+        expired = await session.scalar(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "massban_approval_expired",
+            )
+        )
+        assert cancelled is None
+        assert expired is not None
+        assert expired.details == {
+            "request_id": request.id,
+            "stage": "requester_cancel",
+        }
+

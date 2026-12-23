@@ -4533,3 +4533,10 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Process expired requests in deterministic expiry-time/ID order while retaining PostgreSQL `SKIP LOCKED` concurrency behavior.
 - [x] Keep expired rows excluded from capacity counts and pending results; repeated staff list calls continue draining old backlog.
 - [x] Add a regression with 105 expired records proving bounded first-pass work and complete second-pass drainage with one expiry audit per row.
+
+## Phase 16 — Release verification (Part 483): enforce request expiry during requester cancellation
+
+- [x] Evaluate the original 24-hour expiry deadline while holding the pending-request row lock.
+- [x] Convert an overdue cancellation attempt to the audited `expired` terminal state instead of incorrectly reporting it as requester-cancelled.
+- [x] Preserve the existing requester-only cancellation rule for unexpired pending requests.
+- [x] Add regression coverage for the expiry/cancel race, including exact audit attribution and terminal state.

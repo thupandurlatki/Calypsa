@@ -469,6 +469,7 @@ class MassbanApprovalService:
 
     async def cancel_request(
         self, *, guild_id: int, request_id: int, requester_id: int,
+        now: datetime | None = None,
     ) -> bool:
         guild_id = _positive_integer(
             guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
@@ -479,6 +480,7 @@ class MassbanApprovalService:
         requester_id = _positive_integer(
             requester_id, "Requester ID", maximum=MAX_POSTGRES_BIGINT
         )
+        current = _current_time(now)
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.id == request_id,
@@ -487,6 +489,17 @@ class MassbanApprovalService:
             ).with_for_update()
         )
         if request is None or request.requester_id != requester_id:
+            return False
+        if self._utc(request.expires_at) <= current:
+            request.status = "expired"
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="massban_approval_expired",
+                actor_id=None,
+                target_id=request.requester_id,
+                details={"request_id": request.id, "stage": "requester_cancel"},
+            ))
+            await self.session.flush()
             return False
         request.status = "cancelled"
         self.session.add(AuditLogEntry(
