@@ -266,7 +266,7 @@ class RBACService:
         role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
         _validate_subject(actor)
         role = await self.session.scalar(
-            select(GuildRole).where(GuildRole.guild_id == guild_id, GuildRole.id == role_id)
+            select(GuildRole).where(GuildRole.guild_id == guild_id, GuildRole.id == role_id).with_for_update()
         )
         if role is None:
             raise ValueError("Managed role was not found in this guild.")
@@ -288,7 +288,7 @@ class RBACService:
         if not isinstance(enabled, bool):
             raise ValueError("Permission enabled flag must be a boolean.")
         _validate_subject(actor)
-        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id))
+        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id).with_for_update())
         if role is None:
             raise ValueError("Managed role was not found.")
         await self._ensure_actor_can_manage_role(actor, role)
@@ -357,7 +357,7 @@ class RBACService:
         role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
         _validate_subject(actor)
         _validate_expiry(expires_at)
-        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
+        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id).with_for_update())
         if role is None:
             raise ValueError("Managed role does not belong to this guild.")
         await self._ensure_actor_can_manage_role(actor, role)
@@ -387,7 +387,7 @@ class RBACService:
         user_id = _positive_integer(user_id, "User ID", maximum=MAX_POSTGRES_BIGINT)
         role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
         _validate_subject(actor)
-        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
+        role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id).with_for_update())
         if role is None:
             raise ValueError("Managed role does not belong to this guild.")
         await self._ensure_actor_can_manage_role(actor, role)
