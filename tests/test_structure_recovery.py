@@ -684,9 +684,12 @@ async def test_structure_recovery_service_rejects_malformed_ids_tokens_and_expir
         lambda: service.record_failure(1000, 2000, 3000, None),
     ]
 
-    for operation in invalid_operations:
-        with pytest.raises((StructureRecoveryError, ValueError)):
+    for index, operation in enumerate(invalid_operations):
+        try:
             await operation()
+        except (StructureRecoveryError, ValueError):
+            continue
+        pytest.fail(f"Malformed recovery input at case {index} was not rejected before database access.")
 
     session.scalar.assert_not_awaited()
     session.scalars.assert_not_awaited()

@@ -326,8 +326,8 @@ async def test_quarantine_join_rejects_corrupt_persisted_settings_before_role_or
         min_account_age_days=min_age_days,
         quarantine_role_id=role_id,
     )
-    session.get = AsyncMock(return_value=settings)
-    session.scalar = AsyncMock()
+    session.get = AsyncMock()
+    session.scalar = AsyncMock(return_value=settings)
     session.add = Mock()
 
     get_role = Mock()
@@ -347,7 +347,8 @@ async def test_quarantine_join_rejects_corrupt_persisted_settings_before_role_or
     with pytest.raises(QuarantineError, match="quarantine"):
         await QuarantineService(session).quarantine_if_new(member)
 
-    session.scalar.assert_not_awaited()
+    session.scalar.assert_awaited_once()
+    session.get.assert_not_awaited()
     session.add.assert_not_called()
     member.add_roles.assert_not_awaited()
     get_role.assert_not_called()
