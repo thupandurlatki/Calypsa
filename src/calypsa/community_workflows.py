@@ -206,6 +206,14 @@ class CommunityWorkflowService:
 
     async def configure_tickets(self, guild_id: int, actor_id: int, category_id: int | None,
                                 staff_role_id: int | None, transcript_channel_id: int | None) -> GuildTicketSettings:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        if category_id is not None:
+            category_id = self._validate_id(category_id, "Ticket category ID")
+        if staff_role_id is not None:
+            staff_role_id = self._validate_id(staff_role_id, "Ticket staff role ID")
+        if transcript_channel_id is not None:
+            transcript_channel_id = self._validate_id(transcript_channel_id, "Transcript channel ID")
         await self._serialize_ticket_settings(guild_id)
         item = await self.session.get(GuildTicketSettings, guild_id)
         if item is None:
@@ -217,9 +225,13 @@ class CommunityWorkflowService:
         return item
 
     async def ticket_settings(self, guild_id: int) -> GuildTicketSettings | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
         return await self.session.get(GuildTicketSettings, guild_id)
 
     async def create_ticket(self, guild_id: int, channel_id: int, opener_id: int) -> CommunityTicket:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        channel_id = self._validate_id(channel_id, "Ticket channel ID")
+        opener_id = self._validate_id(opener_id, "Ticket opener ID")
         await self._serialize_ticket_opener(guild_id, opener_id)
         item = CommunityTicket(guild_id=guild_id, channel_id=channel_id, opener_id=opener_id)
         self.session.add(item)
@@ -227,14 +239,19 @@ class CommunityWorkflowService:
         return item
 
     async def ticket(self, channel_id: int) -> CommunityTicket | None:
+        channel_id = self._validate_id(channel_id, "Ticket channel ID")
         return await self.session.scalar(select(CommunityTicket).where(
             CommunityTicket.channel_id == channel_id,
             CommunityTicket.status == "open",
         ).with_for_update())
 
     async def close_ticket(self, item: CommunityTicket, actor_id: int, transcript: str) -> bool:
+        ticket_id = self._validate_id(getattr(item, "id", None), "Ticket ID", maximum=2_147_483_647)
+        actor_id = self._validate_id(actor_id, "Ticket closer ID")
+        if not isinstance(transcript, str):
+            raise ValueError("Ticket transcript must be a string.")
         current = await self.session.scalar(select(CommunityTicket).where(
-            CommunityTicket.id == item.id,
+            CommunityTicket.id == ticket_id,
             CommunityTicket.status == "open",
         ).with_for_update())
         if current is None:

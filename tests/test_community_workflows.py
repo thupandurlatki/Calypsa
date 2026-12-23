@@ -242,3 +242,37 @@ async def test_concurrent_open_ticket_creation_keeps_one_open_ticket_per_member(
             await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
             await session.execute(delete(CommunityTicket).where(CommunityTicket.guild_id == guild_id))
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_service_rejects_malformed_ids_and_transcript_types_before_database_access():
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.scalar = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    service = CommunityWorkflowService(session)
+
+    invalid_calls = [
+        lambda: service.configure_tickets(True, 2, None, None, None),
+        lambda: service.configure_tickets(1, False, None, None, None),
+        lambda: service.configure_tickets(1, 2, True, None, None),
+        lambda: service.configure_tickets(1, 2, None, 0, None),
+        lambda: service.configure_tickets(1, 2, None, None, "3"),
+        lambda: service.ticket_settings(True),
+        lambda: service.create_ticket(1, True, 3),
+        lambda: service.create_ticket(1, 2, "3"),
+        lambda: service.ticket(False),
+        lambda: service.close_ticket(SimpleNamespace(id=1), 2, None),
+        lambda: service.close_ticket(SimpleNamespace(id=True), 2, "transcript"),
+    ]
+    for operation in invalid_calls:
+        with pytest.raises(ValueError):
+            await operation()
+
+    session.get.assert_not_awaited()
+    session.scalar.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
