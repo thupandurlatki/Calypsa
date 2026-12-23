@@ -560,7 +560,9 @@ class StructureRecoveryService(StructureSnapshotService):
             resource_type=resource_type, resource_id=new_structure_id,
             details={
                 "snapshot_id": snapshot.id, "old_structure_id": snapshot.structure_id,
-                "new_structure_id": new_structure_id, "warnings": clean_warnings,
+                "new_structure_id": new_structure_id,
+                "warnings": clean_warnings,
+                "warnings_omitted": max(0, len(warnings or []) - len(clean_warnings)),
             },
         ))
         await self.session.commit()

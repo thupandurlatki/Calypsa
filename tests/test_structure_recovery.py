@@ -872,6 +872,7 @@ async def test_structure_recovery_can_finalize_after_more_than_fifty_restore_war
             assert event is not None
             assert len(event.details["warnings"]) == 10
             assert event.details["warnings"] == warnings[:10]
+            assert event.details["warnings_omitted"] == 94
     finally:
         await engine.dispose()
 
