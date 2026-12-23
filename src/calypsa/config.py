@@ -24,7 +24,7 @@ def _database_url(value: str) -> str | None:
 class Settings:
     discord_token: str
     log_level: str = "INFO"
-    command_prefix: str = "!"
+    command_prefix: str = ";"
     dev_guild_id: int | None = None
     database_url: str | None = None
     db_pool_size: int = 5
@@ -43,7 +43,7 @@ class Settings:
         token = os.getenv("DISCORD_TOKEN", "").strip()
         if not token:
             raise RuntimeError("DISCORD_TOKEN is missing. Set it in your deployment environment; never commit bot tokens.")
-        command_prefix = os.getenv("COMMAND_PREFIX", "!").strip()
+        command_prefix = os.getenv("COMMAND_PREFIX", ";").strip()
         if not command_prefix or len(command_prefix) > 5 or any(char.isspace() for char in command_prefix):
             raise RuntimeError("COMMAND_PREFIX must contain 1–5 non-whitespace characters.")
         raw_guild_id = os.getenv("DEV_GUILD_ID", "").strip()

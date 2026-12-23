@@ -12,6 +12,15 @@ def test_non_postgres_database_url_is_rejected() -> None:
     with pytest.raises(RuntimeError, match="PostgreSQL"):
         _database_url("mysql://localhost/app")
 
+def test_command_prefix_defaults_to_semicolon_and_can_be_overridden(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("calypsa.config.load_dotenv", lambda: None)
+    monkeypatch.setenv("DISCORD_TOKEN", "test-token")
+    monkeypatch.delenv("COMMAND_PREFIX", raising=False)
+    assert Settings.from_env().command_prefix == ";"
+    monkeypatch.setenv("COMMAND_PREFIX", "?")
+    assert Settings.from_env().command_prefix == "?"
+
+
 def test_settings_require_discord_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("calypsa.config.load_dotenv", lambda: None)
     monkeypatch.delenv("DISCORD_TOKEN", raising=False)

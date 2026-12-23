@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 452 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -29,7 +29,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once delivery safeguards, manual delivery recovery, bounded retention, operational health diagnostics, and failed-job recovery
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
-Prefix commands use `COMMAND_PREFIX` (default `!`; for example `!help`).
+Prefix commands use `COMMAND_PREFIX` (default `;`; for example `;help`).
 The prefix interface mirrors the slash-command feature groups:
 - General: `help`, `ping`, `status`, `permissions [@member]`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `massban-cancel`, `massban-requests`, `massban-inspect`, `massban-review`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
@@ -42,7 +42,7 @@ The prefix interface mirrors the slash-command feature groups:
 - Automation: `schedule create/list/cancel/requests/approve/reject/inspect/resolve/health`
 - Backup & Recovery: `backup create/list/verify/preview/restore-request/restore-confirm`
 
-Use `!help <command>` for syntax. AutoMod punishment actions remain delete-only unless explicitly configured. Use `!automod actions` to inspect policies and `!automod action-set <rule_type> delete` or `!automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `!warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `!case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `!case-notes` (sent by DM). Prefix massban and lockdown require the explicit
+Use `;help <command>` for syntax. AutoMod punishment actions remain delete-only unless explicitly configured. Use `;automod actions` to inspect policies and `;automod action-set <rule_type> delete` or `;automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `;warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `;case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `;case-notes` (sent by DM). Prefix massban and lockdown require the explicit
 `CONFIRM` argument and retain the same permission and target/channel safety checks.
 Massban accepts only 1–5 unique positive ASCII decimal Discord snowflake IDs
 within PostgreSQL BIGINT range; Unicode digit lookalikes, signs, zero, leading-zero forms, duplicates,
@@ -53,10 +53,10 @@ PostgreSQL session for every ordinary message; changes made through bot commands
 invalidate that cache immediately.
 
 Security configuration is disabled by default and requires the Calypsa `security.manage`
-permission. Use `!security status`, `!security raid on 8 10`, `!security nuke on 3 10`,
-`!security alert #security-logs`, `!security honeypot #new-members`, and
-`!security allow add @member reason`. Use `!security allow remove @member` and
-`!security incidents` to manage trusted members and review detections. Replace `!`
+permission. Use `;security status`, `;security raid on 8 10`, `;security nuke on 3 10`,
+`;security alert #security-logs`, `;security honeypot #new-members`, and
+`;security allow add @member reason`. Use `;security allow remove @member` and
+`;security incidents` to manage trusted members and review detections. Replace `!`
 with the configured `COMMAND_PREFIX`.
 
 Anti-raid detects join bursts and sends an alert; it does not automatically lock channels
@@ -206,7 +206,7 @@ Community utilities require database migration `0010_community`. Trusted members
 - `!poll-results <poll_id>` — view current poll totals.
 - `!afk [reason]` — set a persistent AFK status; it clears when you next speak.
 
-Replace `!` with the configured `COMMAND_PREFIX`. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaways and private support tickets are available through the Phase 10 Part 2 commands below.
+Replace `;` with the configured `COMMAND_PREFIX`. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaways and private support tickets are available through the Phase 10 Part 2 commands below.
 
 
 ## Giveaways and support tickets (Phase 10 Part 2)
