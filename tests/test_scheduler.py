@@ -114,9 +114,9 @@ async def test_fail_uses_bounded_retry_and_eventually_stops(sessions):
         ]
         assert events[0].details["attempts"] == 1
         assert events[0].details["max_attempts"] == 2
-        assert events[0].details["retry_at"] == stored.run_at.isoformat() or events[0].details["retry_at"]
+        assert events[0].details["retry_at"] == stored.run_at.isoformat()
         assert events[1].details["attempts"] == 2
-        assert events[1].details["reason"] if "reason" in events[1].details else True
+        assert "permanent failure" not in str(events[1].details)
 
 
 

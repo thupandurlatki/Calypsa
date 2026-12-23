@@ -22,7 +22,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
 - Channel management: service-level numeric validation, normalized Discord failures, guild isolation and concurrent lock-claim rollback (Parts 465–468); purge, permission-preserving lock/unlock, slowmode and
-  prefix-triggered full-server lockdown, server-wide text-channel slowmode mode (`;lockdown slow [seconds|disable]`), and permission-preserving restoration; regular `;slowmode` and `;unlock` remain channel-scoped
+  prefix-triggered full-server lockdown, server-wide text-channel slowmode mode (`;lockdown slow [seconds|disable]` requires both `channels.lockdown` and per-channel `channels.slowmode`), and permission-preserving restoration; regular `;slowmode` and `;unlock` remain channel-scoped
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
@@ -38,7 +38,7 @@ Prefix commands use `COMMAND_PREFIX` (default `;`; for example `;help`).
 The prefix interface mirrors the slash-command feature groups. Browse all 40 registered RBAC keys with `/permission-catalog` or `;permission-catalog [page]`; Discord's autocomplete limit is 25 suggestions per query, so the catalog command provides the complete list. Massban request, cancellation, review, inspection and listing services validate actor identity and enforce requester/reviewer access at the shared service boundary; execution also revalidates Discord Ban Members and validates direct target batches before bypass audit.
 - General: `help`, `ping`, `status`, `permissions [@member]`, `permission-catalog [page]`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `massban-cancel`, `massban-requests`, `massban-inspect`, `massban-review`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
-- Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown slow [seconds]`, `lockdown disable`, `panic`
+- Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown slow [seconds|disable]`, `lockdown disable`, `panic`
 - RBAC: `permissions [@member]` (effective permission inspection), `permission-catalog [page]` (all registered keys), `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
