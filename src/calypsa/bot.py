@@ -24,7 +24,7 @@ from calypsa.security import QuarantineService
 from calypsa.structure_recovery import StructureSnapshotService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
-from calypsa.permission_catalog import format_permission_catalog_page
+from calypsa.permission_catalog import format_permission_catalog_page, permission_autocomplete_matches
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.community import CommunityService
@@ -2046,7 +2046,7 @@ async def role_revoke_command(
 
 @role_group.command(name="permission", description="Grant or remove a permission from a Calypsa role.")
 @app_commands.guild_only()
-@app_commands.describe(role_id="Calypsa role ID", permission="Permission key such as moderation.warn", enabled="True to grant, false to remove")
+@app_commands.describe(role_id="Calypsa role ID", permission="Search all 40 keys by namespace or permission text", enabled="True to grant, false to remove")
 
 async def role_permission_command(
     interaction: discord.Interaction, role_id: int, permission: str, enabled: bool
@@ -2079,10 +2079,9 @@ async def role_permission_command(
 async def role_permission_autocomplete(
     interaction: discord.Interaction, current: str,
 ) -> list[app_commands.Choice[str]]:
-    """Suggest known RBAC keys; Discord displays up to 25 per query."""
-    query = current.strip().lower()
-    matches = [key for key in RBAC_PERMISSION_CATALOG if query in key.lower()]
-    return [app_commands.Choice(name=key, value=key) for key in matches[:25]]
+    """Search the full RBAC catalog; Discord permits at most 25 choices per response."""
+    matches = permission_autocomplete_matches(RBAC_PERMISSION_CATALOG, current, limit=25)
+    return [app_commands.Choice(name=key, value=key) for key in matches]
 
 
 async def _moderation_command(

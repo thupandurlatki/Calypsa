@@ -3,6 +3,7 @@ import pytest
 from calypsa.permission_catalog import (
     format_permission_catalog_page,
     permission_catalog_pages,
+    permission_autocomplete_matches,
 )
 from calypsa.rbac import RBAC_PERMISSION_CATALOG
 
@@ -51,3 +52,43 @@ def test_every_catalog_key_is_rendered_on_a_page():
         rendered.append(description)
     combined = "\\n".join(rendered)
     assert all(f"`{key}`" in combined for key in RBAC_PERMISSION_CATALOG)
+
+
+def test_permission_autocomplete_respects_discord_limit_and_keeps_all_keys_searchable():
+    assert len(permission_autocomplete_matches(RBAC_PERMISSION_CATALOG, "")) == 25
+    for key in RBAC_PERMISSION_CATALOG:
+        matches = permission_autocomplete_matches(RBAC_PERMISSION_CATALOG, key)
+        assert len(matches) <= 25
+        assert key in matches
+
+
+def test_permission_autocomplete_prioritizes_exact_prefix_and_namespace_matches():
+    catalog = (
+        "moderation.timeout",
+        "security.manage",
+        "moderation.warn",
+        "automation.manage",
+        "logs.view",
+        "moderation.warning_policy.manage",
+    )
+    assert permission_autocomplete_matches(catalog, "moderation.warn")[0] == "moderation.warn"
+    assert permission_autocomplete_matches(catalog, "moderation") == (
+        "moderation.timeout",
+        "moderation.warn",
+        "moderation.warning_policy.manage",
+    )
+    assert permission_autocomplete_matches(catalog, "warning") == (
+        "moderation.warning_policy.manage",
+    )
+
+
+@pytest.mark.parametrize("query", [None, 1, True])
+def test_permission_autocomplete_rejects_non_string_queries(query):
+    with pytest.raises(ValueError, match="query must be a string"):
+        permission_autocomplete_matches(RBAC_PERMISSION_CATALOG, query)
+
+
+@pytest.mark.parametrize("limit", [0, 26, True, 1.5])
+def test_permission_autocomplete_rejects_limits_outside_discord_cap(limit):
+    with pytest.raises(ValueError, match="between 1 and 25"):
+        permission_autocomplete_matches(RBAC_PERMISSION_CATALOG, "mod", limit=limit)
