@@ -326,10 +326,7 @@ class PrefixCommands(commands.Cog):
         database, guild, actor = self._database(ctx)
         try:
             async with database.session() as session:
-                if not await self._allowed(session, guild, actor, "automod.manage"):
-                    await ctx.reply("Missing Calypsa permission: automod.manage.", mention_author=False)
-                    return
-                await QuarantineService(session).disable(guild.id, actor.id)
+                await QuarantineService(session).disable(guild, actor)
             await ctx.reply("Account-age screening disabled. Existing quarantined members remain quarantined.", mention_author=False)
         except QuarantineError as exc:
             await ctx.reply(f"Action denied: {exc}", mention_author=False)

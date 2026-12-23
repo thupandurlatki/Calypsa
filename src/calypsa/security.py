@@ -87,17 +87,26 @@ class QuarantineService:
         await self.session.commit()
         return settings
 
-    async def disable(self, guild_id: int, actor_id: int) -> None:
-        _positive_quarantine_id(guild_id, "Guild ID")
-        _positive_quarantine_id(actor_id, "Actor ID")
-        settings = await self.session.get(GuildQuarantineSettings, guild_id)
+    async def disable(self, guild: discord.Guild, actor: discord.Member) -> None:
+        _positive_quarantine_id(guild.id, "Guild ID")
+        _positive_quarantine_id(actor.id, "Actor ID")
+        if getattr(getattr(actor, "guild", None), "id", None) != guild.id:
+            raise QuarantineError("Actor must belong to the server being configured.")
+        subject = Subject(
+            guild_id=guild.id,
+            user_id=actor.id,
+            is_guild_owner=(actor.id == guild.owner_id),
+        )
+        if not (await RBACService(self.session).check(subject, "automod.manage")).allowed:
+            raise QuarantineError("Missing Calypsa permission: automod.manage.")
+        settings = await self.session.get(GuildQuarantineSettings, guild.id)
         if settings is None:
             raise QuarantineError("Quarantine screening has not been configured.")
         settings.enabled = False
-        settings.updated_by = actor_id
+        settings.updated_by = actor.id
         self.session.add(AuditLogEntry(
-            guild_id=guild_id, event_type="quarantine_screening_disabled",
-            actor_id=actor_id, details={},
+            guild_id=guild.id, event_type="quarantine_screening_disabled",
+            actor_id=actor.id, details={},
         ))
         await self.session.commit()
 

@@ -236,3 +236,68 @@ async def test_ambiguous_quarantine_release_keeps_unknown_recovery_state(monkeyp
         ))
         assert event is not None
 
+@pytest.mark.asyncio
+async def test_quarantine_disable_enforces_rbac_inside_service_before_database(monkeypatch):
+    from calypsa.security import RBACService
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.add = Mock()
+    check = AsyncMock(return_value=SimpleNamespace(allowed=False))
+    monkeypatch.setattr(RBACService, "check", check)
+    guild, actor, _ = _quarantine_fixture()
+
+    with pytest.raises(QuarantineError, match="automod.manage"):
+        await QuarantineService(session).disable(guild, actor)
+
+    check.assert_awaited_once()
+    session.get.assert_not_awaited()
+    session.add.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_quarantine_disable_preserves_guild_owner_rbac_bypass(monkeypatch):
+    from calypsa.security import RBACService
+
+    settings = SimpleNamespace(enabled=True, updated_by=None)
+    session = Mock()
+    session.get = AsyncMock(return_value=settings)
+    session.add = Mock()
+    session.commit = AsyncMock()
+    subjects = []
+
+    async def allow_owner(self, subject, permission):
+        subjects.append(subject)
+        assert permission == "automod.manage"
+        return SimpleNamespace(allowed=subject.is_guild_owner)
+
+    monkeypatch.setattr(RBACService, "check", allow_owner)
+    guild, actor, _ = _quarantine_fixture()
+
+    await QuarantineService(session).disable(guild, actor)
+
+    assert len(subjects) == 1
+    assert subjects[0].is_guild_owner is True
+    assert settings.enabled is False
+    assert settings.updated_by == actor.id
+    session.add.assert_called_once()
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_quarantine_disable_rejects_actor_from_another_guild_before_rbac(monkeypatch):
+    from calypsa.security import RBACService
+
+    session = Mock()
+    session.get = AsyncMock()
+    check = AsyncMock()
+    monkeypatch.setattr(RBACService, "check", check)
+    guild, actor, _ = _quarantine_fixture()
+    actor.guild = SimpleNamespace(id=999)
+
+    with pytest.raises(QuarantineError, match="Actor must belong"):
+        await QuarantineService(session).disable(guild, actor)
+
+    check.assert_not_awaited()
+    session.get.assert_not_awaited()
+

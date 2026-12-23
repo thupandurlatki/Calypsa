@@ -4593,3 +4593,10 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Retain row-level locking on the member's quarantine record and keep SQLite behavior unchanged.
 - [x] Add PostgreSQL integration coverage proving two simultaneous join events produce one role assignment and one start/success audit pair.
 - [x] Correct the existing hierarchy regression fixture to include its real actor/target guild membership, now required by the stricter service boundary.
+
+## Phase 16 — Release verification (Part 491): enforce quarantine-disable RBAC at the service boundary
+
+- [x] Require the quarantine disable service to receive guild/member objects so it can verify same-guild identity and recognize the guild owner.
+- [x] Enforce `automod.manage` inside the service before loading or mutating settings, rather than relying only on the prefix command.
+- [x] Preserve the owner bypass and remove the duplicate command-layer permission query.
+- [x] Add regressions for unauthorized rejection before DB access, owner bypass, and cross-guild actor rejection.

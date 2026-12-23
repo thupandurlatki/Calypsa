@@ -1062,3 +1062,5 @@ Account-age quarantine service methods enforce positive snowflake IDs, a strict 
 Account-age quarantine persists a pending record before attempting a Discord role assignment. HTTP 408/5xx and unexpected transport failures leave an unknown record with an audit event rather than silently losing the member's quarantine state. Staff can use the quarantine release command to remove the configured role from active, pending or unknown records; if a release response is ambiguous, the record stays unknown for inspection and safe reconciliation.
 
 Quarantine join processing is serialized per guild/member on PostgreSQL. Active, pending and unknown records suppress duplicate Discord role assignments; a known failed record can be retried on a subsequent screening pass. The PostgreSQL CI integration suite races two join events and verifies one role assignment and one start/success audit pair.
+
+Quarantine disable is authorized inside QuarantineService, not only in the prefix command. It verifies the actor belongs to the selected guild, applies guild-owner bypass correctly, and checks automod.manage before loading or changing settings.
