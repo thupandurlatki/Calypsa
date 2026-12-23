@@ -19,7 +19,7 @@ Production currently runs four Railway services: the existing Discord worker, Po
 | --- | --- | --- |
 | `DISCORD_TOKEN` | Required | Bot token; secret |
 | `DATABASE_URL` | Required for persistence | PostgreSQL URL; use asyncpg-compatible URL |
-| `COMMAND_PREFIX` | Optional; default `!` | Prefix command trigger |
+| `COMMAND_PREFIX` | Optional; default `;` | Prefix command trigger |
 | `LOG_LEVEL` | Optional; default `INFO` | Logging threshold |
 | `DEV_GUILD_ID` | Optional | Guild-scoped slash-command sync for development |
 | `COMMAND_SYNC_FORCE` | Optional; default `false` | Force application-command synchronization even when the persisted command definition hash is unchanged |
