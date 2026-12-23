@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -300,7 +301,6 @@ async def test_restore_structure_snapshot_skips_missing_channel_references_safel
 
 @pytest.mark.asyncio
 async def test_structure_recovery_authorization_rejects_wrong_actor_guild_and_mutated_snapshot():
-    from datetime import UTC, datetime
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
 
