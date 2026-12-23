@@ -248,3 +248,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cancellation makes no channel changes.
 - [ ] Verify successful full lockdown returns only the success message.
 - [ ] Verify partial failures report counts and a bounded actionable failure preview.
+
+
+## Lockdown confirmation-time authorization (Part 555)
+
+- [ ] Verify revoked `channels.lockdown` prevents all channel changes.
+- [ ] Verify revoked `channels.lock` prevents all channel changes.
+- [ ] Verify RBAC/database revalidation errors fail closed before the first channel lock.
+- [ ] Verify per-channel Discord and Calypsa permission checks remain active during the sweep.

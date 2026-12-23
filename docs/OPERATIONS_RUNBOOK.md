@@ -1260,3 +1260,12 @@ cancel view covering every guild channel and category. No channel mutation occur
 until the requester confirms. A cancellation makes no changes. Full success is
 reported with a single success message; partial failures include counts and a
 bounded failure preview for recovery.
+
+
+## Lockdown confirmation-time authorization (Part 555)
+
+The confirmation callback revalidates both `channels.lockdown` and
+`channels.lock` before beginning the channel sweep. A revoked grant cancels the
+operation without changing any channel. RBAC/database errors also fail closed.
+The channel-management service continues to recheck `channels.lock` and the
+actor's and bot's Discord Manage Channels permissions for each channel.

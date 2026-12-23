@@ -4843,3 +4843,12 @@ changed.
 - Keep cancellation side-effect free; make successful completion return only the concise success message, while partial failures retain actionable details.
 - Update the slash-command description and add regressions that the command only offers the view and that a successful confirmed action emits the single success message.
 - No schema, migration, permission catalog, dependency or prefix command syntax changes.
+
+
+### Phase 16 — Release verification (Part 555): revalidate lockdown grants at confirmation time
+
+- Recheck both `channels.lockdown` and `channels.lock` after the moderator confirms and immediately before the first channel mutation.
+- Fail closed if either grant was revoked during the confirmation window or if the RBAC/database revalidation fails.
+- Preserve the per-channel service's Discord Manage Channels and `channels.lock` checks, channel-by-channel audit records and partial-failure handling.
+- Add regressions for revocation of either grant and RBAC lookup failure proving no channel is mutated.
+- No schema, migration, permission catalog, dependency or command syntax changes.

@@ -1908,6 +1908,12 @@ async def test_channel_lockdown_confirmation_is_one_shot_across_component_races(
     from unittest.mock import AsyncMock
 
     from calypsa.channel_management import ChannelManagementService
+    from calypsa.rbac import RBACService
+
+    async def allowed(self, subject, permission):
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(RBACService, "check", allowed)
 
     started = asyncio.Event()
     release = asyncio.Event()
@@ -2003,3 +2009,111 @@ def test_slash_lockdown_requires_explicit_confirmation_before_channel_mutations(
     assert "interaction.followup.send" in source
     assert "ChannelManagementService(session).lock" not in source
 
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing_permission", ["channels.lockdown", "channels.lock"])
+async def test_lockdown_confirmation_rechecks_both_rbac_grants_before_mutation(
+    missing_permission, monkeypatch,
+) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.channel_management import ChannelManagementService
+    from calypsa.rbac import RBACService
+
+    checked = []
+
+    async def check(self, subject, permission):
+        checked.append(permission)
+        return SimpleNamespace(allowed=permission != missing_permission)
+
+    monkeypatch.setattr(RBACService, "check", check)
+    lock = AsyncMock()
+    monkeypatch.setattr(ChannelManagementService, "lock", lock)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=1001)
+    guild = SimpleNamespace(id=2002, owner_id=9999)
+    view = ChannelLockdownConfirmView(
+        SimpleNamespace(database=Database()),
+        guild,
+        actor,
+        [SimpleNamespace(id=4004, name="general")],
+    )
+    interaction = SimpleNamespace(
+        user=actor,
+        response=SimpleNamespace(send_message=AsyncMock(), defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    await view.confirm.callback(interaction)
+
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True)
+    interaction.followup.send.assert_awaited_once_with(
+        f"Lockdown cancelled: missing Calypsa permission: {missing_permission}. "
+        "No channels were changed.",
+        ephemeral=True,
+    )
+    assert checked[-1] == missing_permission
+    lock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_lockdown_confirmation_fails_closed_when_rbac_revalidation_errors(
+    monkeypatch,
+) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.channel_management import ChannelManagementService
+    from calypsa.rbac import RBACService
+
+    async def broken_check(self, subject, permission):
+        raise RuntimeError("temporary RBAC database failure")
+
+    monkeypatch.setattr(RBACService, "check", broken_check)
+    lock = AsyncMock()
+    monkeypatch.setattr(ChannelManagementService, "lock", lock)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=1001)
+    view = ChannelLockdownConfirmView(
+        SimpleNamespace(database=Database()),
+        SimpleNamespace(id=2002, owner_id=9999),
+        actor,
+        [SimpleNamespace(id=4004, name="general")],
+    )
+    interaction = SimpleNamespace(
+        user=actor,
+        response=SimpleNamespace(send_message=AsyncMock(), defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    await view.confirm.callback(interaction)
+
+    interaction.followup.send.assert_awaited_once_with(
+        "Could not revalidate lockdown permissions. No channels were changed.",
+        ephemeral=True,
+    )
+    lock.assert_not_awaited()

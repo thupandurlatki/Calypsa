@@ -1597,6 +1597,35 @@ class ChannelLockdownConfirmView(discord.ui.View):
         await interaction.response.defer(ephemeral=True)
         for child in self.children:
             child.disabled = True
+        # The requester may have lost lockdown privileges during the 60-second
+        # confirmation window. Revalidate both grants before changing any channel;
+        # the per-channel service will continue rechecking channels.lock itself.
+        try:
+            async with self.bot.database.session() as session:
+                subject = Subject(
+                    guild_id=self.guild.id,
+                    user_id=self.actor.id,
+                    is_guild_owner=(self.actor.id == self.guild.owner_id),
+                )
+                rbac = RBACService(session)
+                for permission in ("channels.lockdown", "channels.lock"):
+                    decision = await rbac.check(subject, permission)
+                    if not decision.allowed:
+                        self.stop()
+                        await interaction.followup.send(
+                            f"Lockdown cancelled: missing Calypsa permission: {permission}. "
+                            "No channels were changed.",
+                            ephemeral=True,
+                        )
+                        return
+        except Exception:
+            log.exception("Could not revalidate lockdown permissions at confirmation time.")
+            self.stop()
+            await interaction.followup.send(
+                "Could not revalidate lockdown permissions. No channels were changed.",
+                ephemeral=True,
+            )
+            return
         locked_count = 0
         failures: list[str] = []
         for channel in self.channels:
