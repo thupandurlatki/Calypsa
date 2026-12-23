@@ -1066,3 +1066,50 @@ Quarantine join processing is serialized per guild/member on PostgreSQL. Active,
 Quarantine disable is authorized inside QuarantineService, not only in the prefix command. It verifies the actor belongs to the selected guild, applies guild-owner bypass correctly, and checks automod.manage before loading or changing settings.
 
 Before account-age screening uses a stored setting, the worker validates the enabled flag, 1–365 integer threshold, configured guild and quarantine-role snowflake. Before release, it validates the saved role ID and recovery status. Corrupt rows fail closed before Discord API calls and are preserved for operator inspection.
+
+
+## Backup and restore service input contract (Part 537)
+
+Backup operations reject malformed guild/actor IDs, backup/request UUIDs and
+restore tokens before database access. List limits, restore authorization
+lifetimes and cleanup batch/retention values must be true integers within
+their documented bounds; a boolean is not treated as an integer. Any injected
+cleanup clock must be timezone-aware. If verification reports an invalid
+payload, do not attempt a restore; preserve the record and investigate the
+stored payload/checksum through the normal database incident process.
+
+
+## Channel and massban recovery boundaries (Part 538)
+
+A purge rejected by Discord is surfaced as a ChannelManagementError and must
+not be recorded as a successful purge audit event. If concurrent channel-lock
+requests collide at the database unique constraint, the losing transaction
+is rolled back before the bot changes Discord permissions; report the channel
+as already locked and inspect the saved lock state before retrying. Channel
+actions reject actors from a different guild, and unlock-all preserves saved
+state when an actor/guild mismatch is found. An approved-but-unclaimed massban
+request can only be resumed by the reviewer who approved it; a different
+reviewer must not take over the execution claim.
+
+
+## Operational safeguards from Parts 493–536
+
+Warning escalation and warning-policy updates are serialized so automatic
+escalation cannot race a policy change. Ambiguous warning-escalation outcomes
+must not be replayed automatically; inspect the warning record, audit history
+and Discord state before manual recovery. Warning-policy changes remain
+authorized and audited at the service boundary.
+
+Quarantine release is coordinated with in-flight role assignment, and
+quarantine policy updates are serialized with join screening. Validate stored
+quarantine settings and recovery records before acting on them. A failed or
+ambiguous structure-recovery attempt retains its saved recovery state for
+inspection; validate the snapshot before issuing Discord restore operations.
+
+AutoMod validates persisted timeout policy before execution and preserves
+ambiguous timeout/message-deletion outcomes as unknown rather than assuming
+the Discord side effect failed. Inspect the recorded outcome before retrying.
+RBAC grants, managed-role creation, security allowlist/configuration, role
+lifecycle, ticket settings/open-ticket creation, moderation blacklist and
+giveaway entrant/draw state are protected against concurrent updates by their
+service-level serialization and validation paths.

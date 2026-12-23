@@ -103,3 +103,35 @@ Use this checklist for every production release. CI success and production appro
 - [ ] In the non-production test guild, verify a test actor with both `moderation.massban` and `moderation.massban.bypass_approval` can execute directly only after explicit confirmation; verify Moderator has no bypass grant by default and direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemptions while recording `massban_approval_bypassed` plus normal per-target cases.
 - [ ] Verify Discord 5xx/408 and transport-timeout outcomes are stored as `unknown` (not definite `failed`) for both direct-bypass and approved execution; verify clear permission/not-found rejections remain `failed`.
 - [ ] Never test massban execution against real production members. For an interrupted `executing` request or any `unknown` target, inspect stored per-target state, Discord ban state and moderation cases; do not replay automatically.
+
+
+## Backup service boundary checks (Part 537)
+
+- [ ] Validate guild/actor IDs, backup/request UUIDs and one-time restore tokens before database access.
+- [ ] Reject boolean and non-integer list, authorization TTL and cleanup bounds.
+- [ ] Reject naive or malformed cleanup timestamps before database access.
+- [ ] Return a controlled invalid-payload result for non-object backup JSON.
+- [ ] Compatibility pass: prefix/slash backup commands continue sharing BackupService; backup checksum, preview fingerprint, actor-bound single-use authorization, additive-only restore, role-ID remapping, audit records, schema and worker lifecycle remain unchanged.
+- [ ] No migration, permission or command change is required.
+
+
+## Channel and massban compatibility regression checks (Part 538)
+
+- [ ] Normalize Discord purge HTTP failures and verify no success audit is written for a failed operation.
+- [ ] Verify purge/slowmode success audit entries preserve actor, channel and action results.
+- [ ] Verify purge, lock, unlock and slowmode reject foreign-guild actors before Discord permission lookups or side effects.
+- [ ] Verify unlock-all retains saved lock rows and emits no success audit when an actor belongs to another guild.
+- [ ] Verify a losing concurrent channel-lock insert rolls back before Discord permission changes.
+- [ ] Verify an approved-but-unclaimed massban execution can only be claimed by its original reviewer.
+- [ ] Compatibility pass: prefix/slash command registration and syntax, dynamic help, RBAC grants, existing advisory-lock serialization, ambiguous Discord outcome recovery, audit events, migrations and worker lifecycle remain unchanged.
+- [ ] No migration, new permission or command syntax change is required.
+
+
+## Previously implemented concurrency and recovery safeguards (Parts 493–536)
+
+- [ ] Verify warning escalation and warning-policy updates remain serialized; never automatically replay an ambiguous escalation.
+- [ ] Verify quarantine release/join processing and policy changes remain coordinated with their persisted role state.
+- [ ] Verify structure-recovery snapshots are validated and ambiguous recovery attempts remain available for manual inspection.
+- [ ] Verify AutoMod stored timeout policies are validated and ambiguous timeout/deletion outcomes remain classified as unknown.
+- [ ] Verify RBAC/managed-role, security allowlist, role-lifecycle, ticket, blacklist and giveaway service mutations retain their concurrency regression coverage.
+- [ ] Verify backup creation retention remains guild-scoped and PostgreSQL-serialized, and stored backup payload validation fails closed.
