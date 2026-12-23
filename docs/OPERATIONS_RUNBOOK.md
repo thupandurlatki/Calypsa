@@ -1048,3 +1048,5 @@ Lock and unlock transitions serialize on a PostgreSQL transaction-scoped advisor
 Each `massban-requests` listing expires at most 100 old pending requests in ascending expiry-time/ID order. Larger expired backlogs drain on subsequent list calls; the list response continues to exclude expired rows and expiry audit events remain one per transitioned request.
 
 A requester cancellation also checks the original 24-hour deadline under the request row lock. An overdue request transitions to `expired` with an expiry audit event; it is never recorded as a requester cancellation after its approval window has elapsed.
+
+Per-target massban result JSON is allowlisted to `target_id`, `status`, and the optional `case_number` / `message` fields. Unknown persisted keys are treated as corrupt execution state; keep the request in manual review and inspect it without exposing or reusing the unexpected fields.

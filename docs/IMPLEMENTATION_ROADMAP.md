@@ -4540,3 +4540,10 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Convert an overdue cancellation attempt to the audited `expired` terminal state instead of incorrectly reporting it as requester-cancelled.
 - [x] Preserve the existing requester-only cancellation rule for unexpired pending requests.
 - [x] Add regression coverage for the expiry/cancel race, including exact audit attribution and terminal state.
+
+## Phase 16 — Release verification (Part 484): enforce an allowlisted schema for persisted massban result rows
+
+- [x] Require each per-target result JSON row to contain `target_id` and `status`, with only the known optional `case_number` and `message` fields.
+- [x] Reject unexpected persisted keys so staff inspection cannot surface unknown internal metadata or secret-bearing fields.
+- [x] Preserve existing status, target identity, case-number and message validation.
+- [x] Add pure regression coverage for missing required keys and unrecognized extra fields; no schema migration is required.

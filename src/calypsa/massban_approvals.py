@@ -48,6 +48,11 @@ def _valid_massban_result_rows(
     for row in value:
         if not isinstance(row, dict):
             return False
+        if (
+            not {"target_id", "status"}.issubset(row)
+            or set(row).difference({"target_id", "status", "case_number", "message"})
+        ):
+            return False
         target_id = row.get("target_id")
         if (
             type(target_id) is not int

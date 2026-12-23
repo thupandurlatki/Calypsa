@@ -1017,3 +1017,36 @@ async def test_massban_requester_cannot_cancel_expired_request_and_expiry_is_aud
             "stage": "requester_cancel",
         }
 
+@pytest.mark.parametrize(
+    "extra_fields",
+    [
+        {"internal_token": "not-for-inspection"},
+        {"moderator_note": "private staff data"},
+        {"payload": {"secret": "unexpected"}},
+        {"debug": None},
+    ],
+)
+def test_massban_result_row_validation_rejects_unrecognized_fields(extra_fields):
+    from calypsa.massban_approvals import _valid_massban_result_rows
+
+    row = {"target_id": 11, "status": "completed", **extra_fields}
+    assert not _valid_massban_result_rows(
+        [row], [11], allow_started=False,
+    )
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"target_id": 11},
+        {"status": "completed"},
+        {"target_id": 11, "status": "completed", "message": "safe", "extra": 1},
+    ],
+)
+def test_massban_result_row_validation_requires_known_identity_and_status_fields(row):
+    from calypsa.massban_approvals import _valid_massban_result_rows
+
+    assert not _valid_massban_result_rows(
+        [row], [11], allow_started=False,
+    )
+
