@@ -1,3 +1,6 @@
+import ast
+from pathlib import Path
+
 import pytest
 
 from calypsa.rbac import (
@@ -225,3 +228,47 @@ def test_builtin_role_permissions_are_represented_in_the_canonical_catalog():
     for permissions in BUILTIN_ROLE_PERMISSIONS.values():
         assert permissions - {"*"} <= catalog
 
+
+def test_literal_rbac_authorization_keys_are_registered():
+    """Keep source-level RBAC checks discoverable through the canonical catalog."""
+    from calypsa.rbac import RBAC_PERMISSION_CATALOG
+
+    catalog = set(RBAC_PERMISSION_CATALOG)
+    source_root = Path(__file__).resolve().parents[1] / "src" / "calypsa"
+    protected_modules = (
+        "api.py",
+        "automod.py",
+        "bot.py",
+        "channel_management.py",
+        "prefix_commands.py",
+        "security.py",
+    )
+    permission_prefixes = (
+        "automation.", "automod.", "backup.", "channels.", "community.",
+        "logs.", "moderation.", "rbac.", "roles.", "security.", "voice.",
+    )
+    referenced = set()
+
+    for module_name in protected_modules:
+        source = (source_root / module_name).read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=module_name)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+            if method not in {"check", "_allowed"}:
+                continue
+            values = list(node.args) + [keyword.value for keyword in node.keywords]
+            for value in values:
+                if (
+                    isinstance(value, ast.Constant)
+                    and isinstance(value.value, str)
+                    and value.value.startswith(permission_prefixes)
+                ):
+                    referenced.add(value.value)
+
+    from calypsa.channel_management import ChannelManagementService
+
+    referenced.update(ChannelManagementService.REQUIRED_PERMISSIONS.values())
+    missing = sorted(referenced - catalog)
+    assert not missing, f"Authorization keys missing from RBAC_PERMISSION_CATALOG: {missing}"
