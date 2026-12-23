@@ -49,7 +49,8 @@ def _valid_massban_result_rows(
             or target_id in seen
         ):
             return False
-        if row.get("status") not in allowed_statuses:
+        status = row.get("status")
+        if not isinstance(status, str) or status not in allowed_statuses:
             return False
         case_number = row.get("case_number")
         if case_number is not None and (

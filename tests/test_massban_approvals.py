@@ -736,6 +736,7 @@ async def test_massban_requester_cannot_approve_own_request_even_with_reviewer_p
             {"target_id": 11, "status": "started"},
         ],
         [{"target_id": 11, "status": "started", "case_number": True}],
+        [{"target_id": 11, "status": []}],
     ],
 )
 @pytest.mark.asyncio
@@ -782,6 +783,10 @@ async def test_record_target_result_fails_closed_on_corrupt_persisted_rows(
         [
             {"target_id": 11, "status": "completed"},
             {"target_id": 12, "status": "completed", "case_number": True},
+        ],
+        [
+            {"target_id": 11, "status": []},
+            {"target_id": 12, "status": "completed"},
         ],
     ],
 )
