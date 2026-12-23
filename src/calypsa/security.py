@@ -43,6 +43,16 @@ class QuarantineService:
             select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
         )
 
+    async def _serialize_quarantine_settings_configuration(self, guild_id: int) -> None:
+        """Serialize concurrent quarantine enable/disable/configure writes for a guild."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:quarantine-settings:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def configure(
         self, guild: discord.Guild, actor: discord.Member,
         role: discord.Role, min_age_days: int,
@@ -68,6 +78,9 @@ class QuarantineService:
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         if not (await RBACService(self.session).check(subject, "automod.manage")).allowed:
             raise QuarantineError("Missing Calypsa permission: automod.manage.")
+        # A guild-scoped transaction lock prevents stale concurrent updates and
+        # duplicate first-time settings creation.
+        await self._serialize_quarantine_settings_configuration(guild.id)
         settings = await self.session.get(GuildQuarantineSettings, guild.id)
         if settings is None:
             settings = GuildQuarantineSettings(
@@ -115,7 +128,14 @@ class QuarantineService:
         _positive_quarantine_id(member.id, "Member ID")
         if not isinstance(member.created_at, datetime) or member.created_at.utcoffset() is None:
             raise QuarantineError("Member creation time must be timezone-aware.")
-        settings = await self.session.get(GuildQuarantineSettings, member.guild.id)
+        # FOR SHARE lets join events for different members proceed together,
+        # while preventing a concurrent configure/disable update from changing
+        # the policy before this event has durably established its pending record.
+        settings = await self.session.scalar(
+            select(GuildQuarantineSettings).where(
+                GuildQuarantineSettings.guild_id == member.guild.id,
+            ).with_for_update(read=True).execution_options(populate_existing=True)
+        )
         if settings is None:
             return False
         if type(settings.enabled) is not bool:

@@ -225,3 +225,83 @@ async def test_quarantine_release_waits_for_in_flight_role_assignment():
         continue_assignment.set()
         await _clear_guild(session_factory, guild_id)
         await engine.dispose()
+
+
+async def test_concurrent_quarantine_configure_and_disable_are_serialized_by_guild():
+    engine = create_async_engine(_database_url(), pool_size=10, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_571
+    actor_id = guild_id + 1
+    old_role_id = guild_id + 2
+    new_role_id = guild_id + 3
+
+    class ConfigRole:
+        def __init__(self, role_id: int, guild):
+            self.id = role_id
+            self.guild = guild
+            self.managed = False
+
+        def is_default(self):
+            return False
+
+        def __ge__(self, other):
+            return False
+
+    guild = SimpleNamespace(id=guild_id, owner_id=actor_id)
+    actor = SimpleNamespace(
+        id=actor_id,
+        guild=guild,
+        top_role=object(),
+    )
+    bot_member = SimpleNamespace(
+        top_role=object(),
+        guild_permissions=SimpleNamespace(manage_roles=True),
+    )
+    guild.me = bot_member
+    new_role = ConfigRole(new_role_id, guild)
+
+    async def configure():
+        async with session_factory() as session:
+            await QuarantineService(session).configure(
+                guild, actor, new_role, min_age_days=30,
+            )
+
+    async def disable():
+        async with session_factory() as session:
+            await QuarantineService(session).disable(guild, actor)
+
+    try:
+        await _clear_guild(session_factory, guild_id)
+        async with session_factory() as session, session.begin():
+            session.add(GuildQuarantineSettings(
+                guild_id=guild_id,
+                quarantine_role_id=old_role_id,
+                min_account_age_days=7,
+                enabled=True,
+            ))
+
+        await asyncio.wait_for(asyncio.gather(configure(), disable()), timeout=15)
+
+        async with session_factory() as session:
+            settings = await session.get(GuildQuarantineSettings, guild_id)
+            assert settings is not None
+            assert settings.quarantine_role_id == new_role_id
+            assert settings.min_account_age_days == 30
+
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.event_type.in_([
+                    "quarantine_configured",
+                    "quarantine_screening_disabled",
+                ]),
+            ).order_by(AuditLogEntry.id))).all())
+            assert [event.event_type for event in events] in (
+                ["quarantine_configured", "quarantine_screening_disabled"],
+                ["quarantine_screening_disabled", "quarantine_configured"],
+            )
+            # The final committed configuration must match the last serialized
+            # audit event rather than an update based on stale settings.
+            assert settings.enabled is (events[-1].event_type == "quarantine_configured")
+    finally:
+        await _clear_guild(session_factory, guild_id)
+        await engine.dispose()
