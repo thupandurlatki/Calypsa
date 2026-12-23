@@ -4,11 +4,11 @@ import asyncio
 import os
 
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.community import CommunityService
-from calypsa.models import Base, GuildCommunitySettings, MemberAFK
+from calypsa.models import GuildCommunitySettings, MemberAFK
 
 
 pytestmark = pytest.mark.asyncio

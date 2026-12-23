@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.community import CommunityService
-from calypsa.models import Base, GuildCommunitySettings, MemberAFK
+from calypsa.models import Base, MemberAFK
 
 
 @pytest.mark.asyncio

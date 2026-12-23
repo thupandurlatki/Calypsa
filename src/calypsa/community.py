@@ -1,7 +1,7 @@
 """Database operations for community utilities."""
 from __future__ import annotations
 from datetime import UTC, datetime, timedelta
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
