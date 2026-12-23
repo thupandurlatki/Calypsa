@@ -508,7 +508,7 @@ async def test_giveaway_reroll_reopens_durable_original_message_announcement():
 
     ended_at = datetime.now(UTC)
     item = SimpleNamespace(
-        guild_id=1, winner_count=1, entrants=[1, 2], winners=[1], ended_at=ended_at,
+        id=1, guild_id=1, winner_count=1, entrants=[1, 2], winners=[1], ended_at=ended_at,
         announcement_sent_at=datetime.now(UTC),
     )
 

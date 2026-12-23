@@ -113,7 +113,12 @@ async def test_temporary_role_cleanup_does_not_delete_a_concurrent_extension():
             )
         async with sessions() as session:
             extended = await session.get(TemporaryDiscordRole, record_id)
-            assert extended is not None and extended.expires_at > original_expiry
+            assert extended is not None
+            extended_expiry = extended.expires_at
+            # SQLite drops timezone metadata from both persisted timestamps.
+            if extended_expiry.utcoffset() is None:
+                extended_expiry = extended_expiry.replace(tzinfo=UTC)
+            assert extended_expiry > original_expiry
             service = RoleLifecycleService(session)
             deleted = await service.delete_temporary_role_record(
                 record_id, expected_expires_at=original_expiry,
