@@ -584,7 +584,6 @@ async def execute_massban_without_approval(
     from calypsa.models import AuditLogEntry
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
-    target_ids = [int(target.id) for target in targets]
     async with database.session() as session:
         session.add(AuditLogEntry(
             guild_id=guild.id, event_type="massban_approval_bypassed",
