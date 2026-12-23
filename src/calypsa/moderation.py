@@ -493,12 +493,26 @@ class ModerationService:
         await self.session.commit()
         return policy
 
+    async def _serialize_warning_escalation(self, guild_id: int, target_id: int) -> None:
+        """Serialize automatic warning escalations for one guild member on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:warning-escalation:guild:{guild_id}:target:{target_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def _maybe_apply_warning_escalation(
         self, guild: discord.Guild, actor: discord.Member, target: discord.Member,
     ) -> None:
         policy = await self.get_warning_policy(guild.id)
         if policy is None or not policy.enabled:
             return
+        # Several completed warnings can cross the threshold together. Serialize
+        # the threshold check and pending-case insert so only one caller can
+        # create the automatic timeout before its durable pending row is visible.
+        await self._serialize_warning_escalation(guild.id, target.id)
         cutoff = datetime.now(UTC) - timedelta(seconds=policy.window_seconds)
         warning_count = await self.session.scalar(
             select(func.count(ModerationCase.id)).where(
