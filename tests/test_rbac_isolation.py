@@ -1,5 +1,6 @@
 import pytest
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import Base, GuildRole, PermissionOverride, RolePermission
@@ -85,5 +86,56 @@ async def test_user_permission_overrides_are_scoped_to_their_guild():
             assert decisions["backup.manage"].reason == "missing_permission"
             assert decisions["channels.lock"].allowed is True
             assert decisions["channels.lock"].reason == "explicit_allow"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_foreign_guild_rbac_manager_grant_cannot_manage_local_role():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            foreign_manager = GuildRole(
+                guild_id=951, name="Foreign manager", priority=100, is_system=False,
+            )
+            local_target = GuildRole(
+                guild_id=950, name="Local target", priority=10, is_system=False,
+            )
+            session.add_all([foreign_manager, local_target])
+            await session.flush()
+            session.add(RolePermission(
+                role_id=foreign_manager.id, permission="rbac.manage",
+            ))
+            await session.commit()
+
+        async with sessions() as session:
+            subject = Subject(
+                guild_id=950, user_id=9001,
+                role_ids=frozenset({foreign_manager.id}),
+            )
+            service = RBACService(session)
+            with pytest.raises(PermissionError, match="Missing rbac.manage"):
+                await service.set_role_permission(
+                    local_target.id, "channels.lock", True, subject,
+                )
+
+            local_grant = await session.scalar(
+                select(RolePermission).where(
+                    RolePermission.role_id == local_target.id,
+                    RolePermission.permission == "channels.lock",
+                )
+            )
+            audit_events = list((await session.scalars(
+                __import__("sqlalchemy").select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 950,
+                    AuditLogEntry.event_type == "rbac_permission_change",
+                )
+            )).all())
+            assert local_grant is None
+            assert audit_events == []
     finally:
         await engine.dispose()
