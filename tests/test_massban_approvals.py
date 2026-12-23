@@ -823,6 +823,7 @@ async def test_massban_requester_cannot_approve_own_request_even_with_reviewer_p
         owner_id=900,
         me=FakeMember(901),
     )
+    requester.guild = guild
     interaction = SimpleNamespace(
         guild=guild,
         user=requester,
