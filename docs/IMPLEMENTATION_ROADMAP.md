@@ -4585,3 +4585,11 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Allow staff release to resolve active, pending or unknown quarantine records, including a no-op removal when Discord never applied the role.
 - [x] Preserve unknown recovery state when a role-removal outcome is ambiguous; never mark the record released without a confirmed result.
 - [x] Add SQLite-backed regressions for ambiguous assignment, pending/unknown release and ambiguous removal.
+
+## Phase 16 — Release verification (Part 490): serialize concurrent account-age quarantine joins
+
+- [x] Serialize member quarantine creation using a PostgreSQL transaction-scoped advisory lock keyed by guild and member.
+- [x] Refuse to repeat a role assignment while an existing record is active, pending or unknown; allow a later retry only after a definite failed state.
+- [x] Retain row-level locking on the member's quarantine record and keep SQLite behavior unchanged.
+- [x] Add PostgreSQL integration coverage proving two simultaneous join events produce one role assignment and one start/success audit pair.
+- [x] Correct the existing hierarchy regression fixture to include its real actor/target guild membership, now required by the stricter service boundary.

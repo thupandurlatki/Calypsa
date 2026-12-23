@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import discord
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, GuildQuarantineSettings, QuarantineRecord
@@ -32,6 +32,16 @@ def _discord_outcome_is_ambiguous(error: discord.HTTPException) -> bool:
 class QuarantineService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def _serialize_member_quarantine(self, guild_id: int, user_id: int) -> None:
+        """Serialize join-screening side effects for one member on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:quarantine-member:{guild_id}:{user_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
 
     async def configure(
         self, guild: discord.Guild, actor: discord.Member,
@@ -121,13 +131,15 @@ class QuarantineService:
             await self.session.commit()
             return False
 
+        # Serialize duplicate member-join events before reading or creating state.
+        await self._serialize_member_quarantine(member.guild.id, member.id)
         # Persist a recoverable in-flight record before the Discord side effect.
         # An interrupted or ambiguous request can then be resolved by staff.
         record = await self.session.scalar(select(QuarantineRecord).where(
             QuarantineRecord.guild_id == member.guild.id,
             QuarantineRecord.user_id == member.id,
         ).with_for_update())
-        if record is not None and record.status == "active":
+        if record is not None and record.status in {"active", "pending", "unknown"}:
             return False
         if record is None:
             record = QuarantineRecord(

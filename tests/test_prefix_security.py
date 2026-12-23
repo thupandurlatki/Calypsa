@@ -190,6 +190,8 @@ async def test_quarantine_release_rejects_actor_below_quarantine_role(monkeypatc
         id=100, owner_id=100, me=SimpleNamespace(top_role=FakeRole(702, 100)),
         get_role=lambda role_id: quarantine_role if role_id == 700 else None,
     )
+    actor.guild = guild
+    target.guild = guild
     record = SimpleNamespace(
         role_id=700, status="active", released_by=None, released_at=None,
     )
