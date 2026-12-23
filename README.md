@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 462 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 463 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1386,3 +1386,12 @@ negative, zero, non-integer, string and out-of-range guild identifiers are
 rejected before the ORM is queried. Valid guild role ordering and prefix/slash
 role-list output remain unchanged. Regression coverage proves invalid values
 fail before database access; no schema or permission changes are introduced.
+
+### Phase 15 — Production readiness (Part 463): isolate RBAC exemptions by guild
+
+A regression test creates a moderation exemption for a user in a foreign guild
+and confirms it does not exempt the same user ID in the current guild. Adding an
+exemption for that user in the current guild then permits the expected result.
+This protects the exemption lookup from cross-server leakage, complementing the
+permission grant, override and role-management isolation tests in Parts 458,
+460 and 461. Test and documentation only.
