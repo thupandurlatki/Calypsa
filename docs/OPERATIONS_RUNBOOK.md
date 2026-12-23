@@ -1269,3 +1269,14 @@ additional confirmation button. Prefix callers use `;lockdown full` or
 `;lockdown CONFIRM`; `;panic CONFIRM` is the prefix panic alias. Every path
 continues to use the shared channel-management service, which rechecks the actor
 and bot permissions and records each channel's saved overwrite/audit state.
+
+
+## Scheduled-job cancellation concurrency (Part 556)
+
+Cancellation locks the matching job row while checking its guild, creator or
+manager scope and pending state. The scheduler worker claims jobs with
+`FOR UPDATE SKIP LOCKED`, so a job cannot be claimed in the gap between
+cancellation's read and status update. If a worker already owns a running
+lease, cancellation is rejected; it never revokes a worker-owned lease or
+attempts to interrupt an external Discord side effect. The existing audit
+event is committed with the cancelled state.

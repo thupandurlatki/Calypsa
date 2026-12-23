@@ -255,3 +255,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify slash commands do not add a confirmation UI; retain the regression for immediate execution.
 - [ ] Verify prefix `;lockdown full`, `;lockdown CONFIRM` and `;panic CONFIRM` remain documented distinctly from slash behavior.
 - [ ] Verify prefix massban remains confirmation-gated.
+
+
+## Scheduled-job cancellation race protection (Part 556)
+
+- [ ] Verify only the creator or an authorized manager can cancel a job in its own guild.
+- [ ] Verify cancellation returns false once a worker has claimed the job.
+- [ ] Verify PostgreSQL cancellation row locking makes a concurrent `FOR UPDATE SKIP LOCKED` worker leave the job unclaimed.
+- [ ] Verify a successful cancellation writes the existing audit event and never clears an active worker lease.

@@ -4845,3 +4845,12 @@ changed.
 - Distinguish prefix syntax: `;lockdown full` / `;lockdown CONFIRM` and `;panic CONFIRM` use the same channel sweep; prefix massban remains explicitly confirmation-gated.
 - Add a regression that command descriptions and the panic callback match the established immediate slash behavior, preserving the existing no-confirmation UI test.
 - No channel mutation policy, permission rules, schema, migration, dependency or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 556): serialize scheduled-job cancellation against worker claims
+
+- Lock the guild-scoped scheduled-job row while verifying ownership and pending state before cancellation.
+- Prevent the scheduler worker's `FOR UPDATE SKIP LOCKED` claim from crossing the cancellation read/update boundary.
+- Preserve creator/manager authorization, queued/pending-approval eligibility and the existing cancellation audit event.
+- Add unit coverage for rejecting cancellation after a worker has claimed a job, plus a PostgreSQL regression that pauses between the cancellation read and update while a worker attempts to claim.
+- No command syntax, RBAC catalog, schema, migration, dependency or lifecycle changes.

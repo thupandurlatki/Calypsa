@@ -198,6 +198,27 @@ async def test_cancel_is_scoped_to_guild_creator_and_queued_state(sessions):
 
 
 @pytest.mark.asyncio
+async def test_cancel_cannot_revoke_a_job_after_worker_claim(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={}, run_at=now,
+            created_by=42,
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = await service.claim_due(now=now)
+            assert [item.id for item in claimed] == [job.id]
+            assert not await service.cancel(
+                guild_id=100, job_id=job.id, actor_id=42,
+            )
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "running"
+        assert stored.lease_token == claimed[0].lease_token
+
+
+@pytest.mark.asyncio
 async def test_enqueue_rejects_invalid_payload_and_limits(sessions):
     async with sessions() as session:
         service = SchedulerService(session)

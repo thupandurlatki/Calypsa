@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 554 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 556 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -14,6 +14,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   revoke and permission grants, with actor-vs-target priority enforcement
 - Slash massban confirmation is requester-bound and one-shot against concurrent confirm/cancel callbacks (Part 552)
 - The ephemeral massban confirmation view marks itself expired and disables both controls when its 60-second window ends; it does not interrupt an action already in progress (Part 553)
+- Scheduled-job cancellation takes a row lock before changing a queued/approval-pending job, so it cannot race a worker's `SKIP LOCKED` claim and leave a cancelled job executing (Part 556)
 - Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass; execution revalidates Discord and Calypsa RBAC permissions, and direct batches/reasons before bypass audit (Parts 539–541), and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Database-bound slash command callbacks acknowledge interactions before RBAC/database work; CI checks this ordering across registered commands.
@@ -1422,3 +1423,15 @@ for the surrounding transaction and does not change approval, review, or
 execution state transitions. Dedicated PostgreSQL integration tests race
 multiple request creators against both limits; SQLite unit behavior remains
 unchanged.
+
+
+### Phase 16 — Release verification (Part 556): serialize scheduled-job cancellation against worker claims
+
+Scheduled-job cancellation now locks the matching guild-scoped job row before
+changing its state. The worker's `FOR UPDATE SKIP LOCKED` claim therefore
+cannot take a job in the interval between cancellation's read and update.
+Cancellation still applies only to queued or approval-pending jobs, retains
+creator/manager checks, and writes the existing cancellation audit event.
+Unit and PostgreSQL concurrency regressions cover claimed-job rejection and the
+read-before-update race. No command syntax, RBAC permission, schema or migration
+change is introduced.
