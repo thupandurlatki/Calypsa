@@ -1311,3 +1311,16 @@ locked row, preventing duplicate terminal events. Audit details contain job
 type and attempt metadata only; inspect the job record for its scrubbed
 diagnostic, and do not expect raw exception text or payload contents in audit
 history.
+
+
+
+## Community destination and AFK persistence (Part 559)
+
+Community suggestion/report destination settings are patched through an atomic
+guild-keyed upsert. Supplying only one destination leaves the other destination
+unchanged, including when two first-time configuration commands arrive together.
+Setting AFK uses an upsert on the guild/member unique key, so repeated or
+concurrent `;afk` commands update one persistent row instead of racing a
+select-then-insert. AFK clearing is an idempotent database delete. No manual
+recovery or migration is required; existing community configuration and AFK
+rows remain compatible.

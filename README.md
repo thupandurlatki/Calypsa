@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 558 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 559 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -207,6 +207,7 @@ Community utilities require database migration `0010_community`. Trusted members
 - `;poll <duration_minutes> <question> | <option 1> | <option 2>` — create a reaction poll (2–10 options, up to 7 days).
 - `;poll-results <poll_id>` — view current poll totals.
 - `;afk [reason]` — set a persistent AFK status; it clears when you next speak.
+- Community destination updates preserve fields not included in a patch, and concurrent first-time settings/AFK writes use conflict-safe PostgreSQL/SQLite upserts (Part 559).
 
 If you customize `COMMAND_PREFIX`, replace `;` in these examples with your configured prefix. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaways and private support tickets are available through the Phase 10 Part 2 commands below.
 
@@ -1461,3 +1462,16 @@ after the attempt limit are failed with an atomic audit event. PostgreSQL
 concurrency coverage verifies two workers cannot create duplicate
 attempt-exhaustion events. Audit records include job identifiers and bounded
 attempt metadata, not raw exception text or payload content.
+
+
+
+### Phase 16 — Release verification (Part 559): race-safe community settings and AFK writes
+
+Community destination configuration now uses atomic PostgreSQL/SQLite upserts.
+A concurrent first-time suggestion-channel and report-channel update can no
+longer fail on the guild primary key or overwrite the other command's
+independent field. AFK creation/update also uses an upsert against its
+guild/member unique key, and clearing is a single idempotent DELETE. Existing
+prefix/slash command syntax, `community.manage` authorization, and AFK message
+behavior are unchanged. SQLite unit tests and PostgreSQL concurrent first-write
+tests cover patch semantics and one-row-per-member state.

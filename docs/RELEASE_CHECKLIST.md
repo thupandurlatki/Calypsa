@@ -284,3 +284,15 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify an expired lease at the attempt limit becomes failed with one audit event.
 - [ ] Verify concurrent PostgreSQL workers cannot duplicate the attempt-exhaustion audit event.
 - [ ] Verify raw error text and job payload contents are not copied into audit details.
+
+
+
+## Community settings and AFK first-write safety (Part 559)
+
+- [ ] Verify setting one community destination preserves the other destination.
+- [ ] Verify clearing one destination does not clear the other destination.
+- [ ] Verify concurrent first-time suggestion/report destination writes both persist without a unique-key failure or hybrid loss.
+- [ ] Verify repeated AFK updates retain one row per guild/member and update the reason.
+- [ ] Verify concurrent first-time AFK writes create exactly one row per guild/member.
+- [ ] Verify AFK clear is idempotent and guild-scoped.
+- [ ] Verify prefix/slash syntax and existing `community.manage` authorization remain unchanged.

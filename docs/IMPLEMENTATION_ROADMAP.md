@@ -4876,3 +4876,15 @@ changed.
 - Keep raw exception text out of audit details; retain the existing scrubbed job diagnostic.
 - Add SQLite unit regressions for retry/failure/recovery events and PostgreSQL concurrency coverage for one-time attempt-exhaustion auditing.
 - No schema, migration, permission, command syntax, or lifecycle changes.
+
+
+
+### Phase 16 — Release verification (Part 559): race-safe community settings and AFK writes
+
+- Replace select-then-insert community destination setup with PostgreSQL/SQLite upserts that update only explicitly supplied fields.
+- Prevent concurrent first-time AFK creation from violating the guild/member unique constraint by using a conflict-safe upsert.
+- Make AFK clearing a single idempotent DELETE and validate caller IDs/reason types before persistence.
+- Add SQLite unit coverage for independent patch semantics, AFK update/clear behavior and malformed inputs.
+- Add PostgreSQL concurrency coverage for simultaneous first-time updates to distinct community destinations and AFK state.
+- Add the PostgreSQL concurrency suite to the main integration workflow.
+- Preserve prefix/slash command syntax and current RBAC requirements; no permission catalog, schema, migration, or new lifecycle task.
