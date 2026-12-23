@@ -25,6 +25,7 @@ from calypsa.structure_recovery import StructureSnapshotService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
+from calypsa.permission_catalog import format_permission_catalog_page
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
@@ -3150,8 +3151,27 @@ async def automod_incidents_command(
     await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 
+@app_commands.command(name="permission-catalog", description="Browse every registered Calypsa RBAC permission.")
+@app_commands.guild_only()
+@app_commands.describe(page="Catalog page (20 permissions per page)")
+async def permission_catalog_command(
+    interaction: discord.Interaction,
+    page: app_commands.Range[int, 1, 100] = 1,
+) -> None:
+    try:
+        title, description, total = format_permission_catalog_page(
+            RBAC_PERMISSION_CATALOG, page, page_size=20,
+        )
+    except ValueError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True)
+        return
+    embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
+    embed.set_footer(text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · use /permission-catalog page:{min(page + 1, total)} for the next page")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
 def register_core_commands(bot: CalypsaBot) -> None:
-    for command in (ping, status_command, help_command, permissions_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_cancel_command, massban_requests_command, massban_inspect_command, massban_review_command):
+    for command in (ping, status_command, help_command, permissions_command, permission_catalog_command, voice_test_command, warn_command, timeout_command, mute_command, kick_command, ban_command, softban_command, case_command, modstats_command, massban_command, massban_cancel_command, massban_requests_command, massban_inspect_command, massban_review_command):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
     bot.tree.add_command(audit_group)
