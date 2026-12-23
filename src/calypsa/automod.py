@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 import discord
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -127,6 +127,16 @@ class AutoModService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    async def _serialize_guild_configuration(self, guild_id: int) -> None:
+        """Serialize first-time AutoMod settings, rules and action-policy writes on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:automod-configuration:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     def _record_configuration_event(
         self, guild_id: int, actor_id: int, event_type: str,
         details: dict[str, object],
@@ -144,6 +154,7 @@ class AutoModService:
     async def set_enabled(self, guild_id: int, actor_id: int, enabled: bool) -> GuildAutoModSettings:
         if not isinstance(enabled, bool):
             raise ValueError("AutoMod enabled state must be a boolean.")
+        await self._serialize_guild_configuration(guild_id)
         settings = await self.session.get(GuildAutoModSettings, guild_id)
         if settings is None:
             settings = GuildAutoModSettings(guild_id=guild_id, enabled=enabled, updated_by=actor_id)
@@ -187,6 +198,7 @@ class AutoModService:
                     )
             elif not isinstance(value, bool):
                 raise ValueError(f"{key} must be a boolean.")
+        await self._serialize_guild_configuration(guild_id)
         settings = await self.session.get(GuildAutoModSettings, guild_id)
         if settings is None:
             settings = GuildAutoModSettings(guild_id=guild_id, updated_by=actor_id)
@@ -205,6 +217,7 @@ class AutoModService:
     async def add_rule(self, guild_id: int, rule_type: str, value: str,
                        actor_id: int) -> AutoModRule:
         clean = normalize_rule_value(rule_type, value)
+        await self._serialize_guild_configuration(guild_id)
         existing = await self.session.scalar(select(AutoModRule).where(
             AutoModRule.guild_id == guild_id,
             AutoModRule.rule_type == rule_type,
@@ -225,6 +238,7 @@ class AutoModService:
         return rule
 
     async def remove_rule(self, guild_id: int, rule_id: int, actor_id: int) -> bool:
+        await self._serialize_guild_configuration(guild_id)
         rule = await self.session.scalar(select(AutoModRule).where(
             AutoModRule.guild_id == guild_id, AutoModRule.id == rule_id
         ))
@@ -297,6 +311,7 @@ class AutoModService:
                 raise ValueError("A timeout duration is only valid for the timeout action.")
             timeout_seconds = None
 
+        await self._serialize_guild_configuration(guild_id)
         policy = await self.get_action_policy(guild_id, rule_type)
         if policy is None:
             policy = AutoModActionPolicy(
