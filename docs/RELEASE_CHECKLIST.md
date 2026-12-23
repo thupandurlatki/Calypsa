@@ -200,3 +200,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cross-guild actors cannot write per-target execution results.
 - [ ] Verify a caller cannot finalize an execution using a different reviewer ID.
 - [ ] Verify valid reviewer context can still persist completed, failed and unknown outcomes after the Discord action.
+
+
+## Direct massban preflight order (Part 548)
+
+- [ ] Verify invalid actor/guild identifiers and cross-guild actors fail before permission checks.
+- [ ] Verify invalid target batches and blank/oversized reasons fail before Discord permission inspection and RBAC/database access.
+- [ ] Verify valid direct bypass still requires actor/bot Discord Ban Members and Calypsa moderation.ban before writing the bypass audit.

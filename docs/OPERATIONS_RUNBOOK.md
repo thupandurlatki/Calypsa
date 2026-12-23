@@ -1205,3 +1205,11 @@ original reviewer actor. The service rejects a cross-guild actor or mismatched
 reviewer identity before touching execution state. Result persistence is not
 re-authorized against current RBAC after a Discord action, so an already-started
 target outcome can still be recorded for recovery even if permissions change.
+
+
+## Direct massban preflight order (Part 548)
+
+The direct bypass service validates the guild ID, actor ID and actor's guild
+membership, then validates the full target batch and reason before checking
+Discord Ban Members or querying Calypsa RBAC. Invalid input must not trigger a
+permission lookup, database access, bypass audit or moderation request.
