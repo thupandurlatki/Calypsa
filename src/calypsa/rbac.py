@@ -170,7 +170,12 @@ class RBACService:
 
     async def _serialize_role_creation(self, guild_id: int) -> None:
         """Serialize same-guild role name checks and inserts on PostgreSQL."""
-        bind = self.session.get_bind()
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            # Lightweight service fakes used by API unit tests have no dialect.
+            # Production AsyncSession always exposes get_bind().
+            return
+        bind = get_bind()
         if bind.dialect.name != "postgresql":
             return
         lock_name = f"calypsa:rbac-role-creation:guild:{guild_id}"

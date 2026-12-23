@@ -160,7 +160,12 @@ async def test_due_temporary_roles_keyset_pages_do_not_skip_equal_expiries():
                     break
                 collected.extend(item.id for item in page)
                 last = page[-1]
-                cursor = (last.expires_at, last.id)
+                # SQLite drops timezone offsets on round-trip while PostgreSQL
+                # returns TIMESTAMPTZ as aware. Normalize the test cursor to UTC.
+                last_expiry = last.expires_at
+                if last_expiry.utcoffset() is None:
+                    last_expiry = last_expiry.replace(tzinfo=UTC)
+                cursor = (last_expiry, last.id)
             assert len(collected) == 205
             assert len(set(collected)) == 205
             assert collected == sorted(collected)
