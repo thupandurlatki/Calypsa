@@ -109,6 +109,7 @@ async def test_fail_uses_bounded_retry_and_eventually_stops(sessions):
             ).order_by(AuditLogEntry.id)
         )).all())
         assert [event.event_type for event in events] == [
+            "scheduled_job_created",
             "scheduled_job_retry_scheduled",
             "scheduled_job_failed",
         ]
