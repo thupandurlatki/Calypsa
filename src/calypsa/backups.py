@@ -221,6 +221,12 @@ class BackupService:
                     values = tuple(row[name] for name in key)
                     if any(value is None for value in values):
                         continue
+                    if any(
+                        not isinstance(value, (str, int, float, bool))
+                        or (isinstance(value, float) and not math.isfinite(value))
+                        for value in values
+                    ):
+                        return item, False, f"Invalid unique-key value in {table}."
                     if values in seen_by_key[key]:
                         return item, False, f"Duplicate unique-key values in {table}."
                     seen_by_key[key].add(values)
