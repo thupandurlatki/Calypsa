@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 461 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 462 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1377,3 +1377,12 @@ must not be able to mutate a local managed role, create a local permission grant
 or produce a local RBAC audit event. This covers the management-authority and
 role-hierarchy path in addition to the permission-read isolation tests from
 Parts 458 and 460. No runtime code, schema or grant changes.
+
+### Phase 15 — Production readiness (Part 462): validate guild IDs before RBAC role listing
+
+The shared `RBACService.list_roles` read path now applies the same positive
+PostgreSQL BIGINT validation as RBAC mutations and permission checks. Boolean,
+negative, zero, non-integer, string and out-of-range guild identifiers are
+rejected before the ORM is queried. Valid guild role ordering and prefix/slash
+role-list output remain unchanged. Regression coverage proves invalid values
+fail before database access; no schema or permission changes are introduced.

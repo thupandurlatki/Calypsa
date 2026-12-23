@@ -254,6 +254,7 @@ class RBACService:
         return role
 
     async def list_roles(self, guild_id: int) -> list[GuildRole]:
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
         result = await self.session.scalars(
             select(GuildRole).where(GuildRole.guild_id == guild_id)
             .order_by(GuildRole.priority.desc(), GuildRole.name.asc())
