@@ -71,6 +71,10 @@ class MassbanApprovalService:
             raise MassbanApprovalError("Massban requests require 1–5 unique positive member IDs.")
         if not clean_reason or len(clean_reason) > 1000:
             raise MassbanApprovalError("Reason must contain 1–1000 characters.")
+        # Serialize capacity checks per guild until this transaction commits.
+        # Without a transaction-scoped lock, concurrent requests can all observe
+        # the same remaining capacity and oversubscribe either pending-request cap.
+        await self._lock_pending_request_capacity(guild_id)
         pending_guild_count = await self.session.scalar(
             select(func.count(MassbanApprovalRequest.id)).where(
                 MassbanApprovalRequest.guild_id == guild_id,
@@ -108,6 +112,17 @@ class MassbanApprovalService:
         ))
         await self.session.flush()
         return request
+
+    async def _lock_pending_request_capacity(self, guild_id: int) -> None:
+        """Serialize pending-capacity checks for one guild on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            # SQLite-backed unit tests do not exercise concurrent production writes.
+            return
+        lock_name = f"calypsa:massban-pending-capacity:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
 
     async def list_pending(
         self, *, guild_id: int, limit: int = 20,

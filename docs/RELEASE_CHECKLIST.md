@@ -70,11 +70,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Record commit, migration revision, Railway deployment ID, CI run and smoke-test outcome.
 - [ ] Update the implementation roadmap with verified status only.
 
-## Current project caveats
+## Current project topology and caveats
 
-- The current Railway topology has the existing Discord worker and PostgreSQL. Dashboard API/frontend provisioning remains a separate, cost-bearing decision requiring OAuth credentials and a public frontend domain.
-- Production migrations run through the existing Railway worker's single `alembic upgrade head` pre-deploy command. The dashboard API does not run migrations; do not launch a parallel manual runner.
-- CI migration tests use an ephemeral PostgreSQL database and do not modify production data.
+- Production runs four Railway services: the existing Discord worker, PostgreSQL, the private Dashboard API, and the public Dashboard frontend. The worker remains the only Discord bot process.
+- The Dashboard API runs one replica at `calypsa-api.railway.internal:8000`; the public frontend is `https://calypsa-dashboard-production.up.railway.app` and proxies same-origin API/auth/health routes.
+- Production migrations run only through the existing worker's single `alembic upgrade head` pre-deploy command. The API does not run migrations; never launch a parallel migration runner.
+- The API and worker keep `DASHBOARD_TRUST_RAILWAY_X_REAL_IP=false` for the current private Nginx-to-API hop. Do not enable forwarded-IP trust without a separately verified ingress boundary.
+- CI migration and concurrency tests use an ephemeral PostgreSQL database and do not modify production data.
 
 
 - [ ] Verify dashboard mutation CSRF protections: same-origin write succeeds; cross-origin Origin, cross-site Fetch Metadata and sibling-subdomain requests are rejected with HTTP 403 and private security headers.
@@ -91,6 +93,7 @@ Use this checklist for every production release. CI success and production appro
 ## Massban approval release checks
 
 - [x] Shared service rejects malformed or out-of-range IDs, boolean/fractional limits, non-boolean review decisions, non-string notes/results and naive timestamps before database access (Part 464).
+- [ ] Verify concurrent request creation cannot exceed the 50-per-guild or 5-per-requester pending caps on PostgreSQL (Part 465 CI integration coverage).
 
 - [ ] Confirm migration revision `0060_massban_approval_request` is present at the single Alembic head and the controlled pre-deploy migration succeeds exactly once.
 - [ ] Verify both prefix and slash command registration for `massban`, `massban-cancel`, `massban-requests`, `massban-inspect` and `massban-review`.
