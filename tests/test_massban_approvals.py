@@ -1136,8 +1136,14 @@ async def test_approved_unclaimed_massban_is_recoverable_only_by_original_review
             assert claimed.status == "executing"
 
 
+@pytest.mark.parametrize(
+    ("actor_guild_id", "actor_can_ban", "bot_can_ban"),
+    [(100, False, True), (101, True, True), (100, True, False)],
+)
 @pytest.mark.asyncio
-async def test_direct_massban_rechecks_discord_permissions_before_audit(sessions):
+async def test_direct_massban_rechecks_discord_permissions_before_audit(
+    sessions, actor_guild_id, actor_can_ban, bot_can_ban,
+):
     from types import SimpleNamespace
 
     class Database:
@@ -1145,11 +1151,12 @@ async def test_direct_massban_rechecks_discord_permissions_before_audit(sessions
             return sessions()
 
     guild = SimpleNamespace(
-        id=100, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+        id=100, owner_id=500,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=bot_can_ban)),
     )
     actor = SimpleNamespace(
-        id=42, guild=SimpleNamespace(id=100),
-        guild_permissions=SimpleNamespace(ban_members=False),
+        id=42, guild=SimpleNamespace(id=actor_guild_id),
+        guild_permissions=SimpleNamespace(ban_members=actor_can_ban),
     )
     with pytest.raises(MassbanApprovalError, match="Discord Ban Members"):
         await execute_massban_without_approval(
@@ -1158,6 +1165,22 @@ async def test_direct_massban_rechecks_discord_permissions_before_audit(sessions
         )
     async with sessions() as session:
         assert await session.scalar(select(AuditLogEntry)) is None
+
+
+def test_massban_permission_gate_preserves_guild_owner_bypass():
+    from types import SimpleNamespace
+
+    from calypsa.massban_approvals import _discord_ban_permissions_available
+
+    guild = SimpleNamespace(
+        id=100, owner_id=42,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    owner = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=False),
+    )
+    assert _discord_ban_permissions_available(guild, owner)
 
 
 @pytest.mark.asyncio

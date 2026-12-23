@@ -537,7 +537,8 @@ def _discord_ban_permissions_available(guild, actor) -> bool:
     if getattr(actor_guild, "id", None) != getattr(guild, "id", None):
         return False
     actor_permissions = getattr(actor, "guild_permissions", None)
-    if not getattr(actor_permissions, "ban_members", False):
+    is_guild_owner = getattr(actor, "id", None) == getattr(guild, "owner_id", None)
+    if not is_guild_owner and not getattr(actor_permissions, "ban_members", False):
         return False
     bot_member = getattr(guild, "me", None)
     bot_permissions = getattr(bot_member, "guild_permissions", None)
