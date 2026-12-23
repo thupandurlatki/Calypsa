@@ -10,15 +10,29 @@ from calypsa.models import AuditLogEntry, GuildAutoRole, ReactionRole, Temporary
 class RoleLifecycleError(ValueError):
     """Invalid role lifecycle configuration or operation."""
 
+    @staticmethod
+    def _validate_id(value: object, label: str, *, maximum: int = 9_223_372_036_854_775_807) -> int:
+        if type(value) is not int or not 1 <= value <= maximum:
+            raise RoleLifecycleError(f"{label} must be a positive integer no greater than {maximum}.")
+        return value
+
+    @staticmethod
+    def _validate_optional_id(value: object | None, label: str) -> int | None:
+        if value is None:
+            return None
+        return RoleLifecycleError._validate_id(value, label)
+
 class RoleLifecycleService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def _serialize_autorole_configuration(self, guild_id: int) -> None:
         """Serialize first-time autorole setup and clear/update operations on PostgreSQL."""
-        bind = self.session.get_bind()
-        if bind.dialect.name != "postgresql":
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
             return
+        bind = get_bind()
+        if bind.dialect.name != "postgresql":
         lock_name = f"calypsa:autorole-configuration:guild:{guild_id}"
         await self.session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
@@ -37,6 +51,9 @@ class RoleLifecycleService:
         )
 
     async def set_autorole(self, guild_id: int, role_id: int, actor_id: int) -> GuildAutoRole:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        role_id = self._validate_id(role_id, "Role ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
         await self._serialize_autorole_configuration(guild_id)
         item = await self.session.get(GuildAutoRole, guild_id)
         if item is None:
@@ -53,6 +70,8 @@ class RoleLifecycleService:
         return item
 
     async def clear_autorole(self, guild_id: int, actor_id: int | None = None) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        actor_id = self._validate_optional_id(actor_id, "Actor ID")
         await self._serialize_autorole_configuration(guild_id)
         item = await self.session.get(GuildAutoRole, guild_id)
         if item is None:
@@ -67,10 +86,18 @@ class RoleLifecycleService:
         return True
 
     async def get_autorole(self, guild_id: int) -> GuildAutoRole | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
         return await self.session.get(GuildAutoRole, guild_id)
 
     async def add_reaction_role(self, guild_id: int, channel_id: int, message_id: int,
                                 emoji: str, role_id: int, actor_id: int) -> ReactionRole:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        channel_id = self._validate_id(channel_id, "Channel ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        role_id = self._validate_id(role_id, "Role ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        if not isinstance(emoji, str):
+            raise RoleLifecycleError("Emoji must be a string.")
         emoji = emoji.strip()
         if not emoji or len(emoji) > 100:
             raise RoleLifecycleError("Emoji must contain 1–100 characters.")
@@ -95,7 +122,14 @@ class RoleLifecycleService:
     async def remove_reaction_role(
         self, guild_id: int, message_id: int, emoji: str, actor_id: int | None = None,
     ) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        actor_id = self._validate_optional_id(actor_id, "Actor ID")
+        if not isinstance(emoji, str):
+            raise RoleLifecycleError("Emoji must be a string.")
         clean_emoji = emoji.strip()
+        if not clean_emoji or len(clean_emoji) > 100:
+            raise RoleLifecycleError("Emoji must contain 1–100 characters.")
         await self._serialize_reaction_role_configuration(guild_id, message_id, clean_emoji)
         item = await self.session.scalar(select(ReactionRole).where(
             ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
@@ -112,20 +146,32 @@ class RoleLifecycleService:
         return True
 
     async def find_reaction_role(self, guild_id: int, message_id: int, emoji: str) -> ReactionRole | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        if not isinstance(emoji, str) or not emoji.strip() or len(emoji.strip()) > 100:
+            raise RoleLifecycleError("Emoji must contain 1–100 characters.")
+        emoji = emoji.strip()
         return await self.session.scalar(select(ReactionRole).where(
             ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
             ReactionRole.emoji == emoji))
 
     async def grant_temporary_role(self, guild_id: int, user_id: int, role_id: int,
                                    actor_id: int, duration: timedelta) -> TemporaryDiscordRole:
-        if duration < timedelta(minutes=1) or duration > timedelta(days=30):
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        role_id = self._validate_id(role_id, "Role ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        if not isinstance(duration, timedelta) or not timedelta(minutes=1) <= duration <= timedelta(days=30):
             raise RoleLifecycleError("Temporary role duration must be between 1 minute and 30 days.")
         expiry = datetime.now(UTC) + duration
         values = {
             "guild_id": guild_id, "user_id": user_id, "role_id": role_id,
             "granted_by": actor_id, "expires_at": expiry,
         }
-        dialect = self.session.get_bind().dialect.name
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            raise RoleLifecycleError("Database dialect information is unavailable for temporary role persistence.")
+        dialect = get_bind().dialect.name
         if dialect in {"postgresql", "sqlite"}:
             insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
             statement = insert_statement(TemporaryDiscordRole).values(**values).on_conflict_do_update(
@@ -181,7 +227,7 @@ class RoleLifecycleService:
             if (
                 not isinstance(after, tuple) or len(after) != 2
                 or not isinstance(after[0], datetime) or after[0].utcoffset() is None
-                or type(after[1]) is not int or after[1] <= 0
+                or type(after[1]) is not int or not 1 <= after[1] <= 2_147_483_647
             ):
                 raise RoleLifecycleError("Temporary role expiry cursor must contain an aware timestamp and positive record ID.")
             last_expiry, last_id = after
@@ -203,11 +249,15 @@ class RoleLifecycleService:
         self, record_id: int, now: datetime | None = None,
     ) -> TemporaryDiscordRole | None:
         """Lock and re-check one expiry row before its Discord role is removed."""
+        record_id = self._validate_id(record_id, "Temporary role record ID", maximum=2_147_483_647)
+        cutoff = now or datetime.now(UTC)
+        if not isinstance(cutoff, datetime) or cutoff.utcoffset() is None:
+            raise RoleLifecycleError("Temporary role expiry cutoff must be timezone-aware.")
         return await self.session.scalar(
             select(TemporaryDiscordRole)
             .where(
                 TemporaryDiscordRole.id == record_id,
-                TemporaryDiscordRole.expires_at <= (now or datetime.now(UTC)),
+                TemporaryDiscordRole.expires_at <= cutoff,
             )
             .with_for_update()
         )
@@ -215,6 +265,12 @@ class RoleLifecycleService:
     async def delete_temporary_role_record(
         self, record_id: int, *, expected_expires_at: datetime | None = None,
     ) -> bool:
+        record_id = self._validate_id(record_id, "Temporary role record ID", maximum=2_147_483_647)
+        if expected_expires_at is not None and (
+            not isinstance(expected_expires_at, datetime)
+            or expected_expires_at.utcoffset() is None
+        ):
+            raise RoleLifecycleError("Expected expiry timestamp must be timezone-aware.")
         item = await self.session.get(TemporaryDiscordRole, record_id)
         if item is None:
             return False

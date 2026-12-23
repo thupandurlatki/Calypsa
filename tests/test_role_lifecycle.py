@@ -218,3 +218,47 @@ async def test_due_temporary_roles_rejects_boolean_float_and_naive_expiry_inputs
             await service.due_temporary_roles(after=cursor)
 
     session.scalars.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_role_lifecycle_service_rejects_malformed_ids_and_values_before_database_access():
+    from datetime import datetime, timedelta
+    from unittest.mock import AsyncMock, Mock
+    from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.scalar = AsyncMock()
+    session.scalars = AsyncMock()
+    session.execute = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    session.delete = AsyncMock()
+    service = RoleLifecycleService(session)
+
+    invalid_calls = [
+        lambda: service.set_autorole(True, 2, 3),
+        lambda: service.clear_autorole(1, actor_id=False),
+        lambda: service.get_autorole("1"),
+        lambda: service.add_reaction_role(1, 2, 3, None, 4, 5),
+        lambda: service.add_reaction_role(1, True, 3, "✅", 4, 5),
+        lambda: service.remove_reaction_role(1, 2, None),
+        lambda: service.find_reaction_role(1, 2, True),
+        lambda: service.grant_temporary_role(1, 2, 3, 4, 60),
+        lambda: service.grant_temporary_role(1, 2, 3, 4, timedelta(seconds=30)),
+        lambda: service.lock_due_temporary_role(True),
+        lambda: service.lock_due_temporary_role(1, datetime.now()),
+        lambda: service.delete_temporary_role_record(True),
+        lambda: service.delete_temporary_role_record(1, expected_expires_at=datetime.now()),
+    ]
+    for operation in invalid_calls:
+        with pytest.raises((RoleLifecycleError, ValueError)):
+            await operation()
+
+    session.get.assert_not_awaited()
+    session.scalar.assert_not_awaited()
+    session.scalars.assert_not_awaited()
+    session.execute.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+    session.delete.assert_not_awaited()
