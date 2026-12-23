@@ -273,3 +273,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify ordinary `;slowmode <seconds>` remains channel-scoped and does not require `channels.lockdown`.
 - [ ] Verify dynamic prefix help states both RBAC permissions required by global slowmode.
 - [ ] Verify `;lockdown slow disable` is documented as disabling slowmode, not restoring saved permission overwrites.
+
+
+
+## Scheduled-job retry and failure audit trail (Part 558)
+
+- [ ] Verify a retryable handler failure writes one `scheduled_job_retry_scheduled` event with attempt and next-run metadata.
+- [ ] Verify a final handler failure writes one `scheduled_job_failed` event.
+- [ ] Verify an expired lease reclaimed below the attempt limit writes one `scheduled_job_lease_reclaimed` event.
+- [ ] Verify an expired lease at the attempt limit becomes failed with one audit event.
+- [ ] Verify concurrent PostgreSQL workers cannot duplicate the attempt-exhaustion audit event.
+- [ ] Verify raw error text and job payload contents are not copied into audit details.

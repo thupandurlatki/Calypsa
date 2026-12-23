@@ -1296,3 +1296,18 @@ Do not confuse `;lockdown slow disable` with `;lockdown disable`: the former
 turns off text-channel slowmode, while the latter restores the saved
 `@everyone` permission overwrites from full-server channel lockdown. Slash
 `/unlock-all` is the equivalent of the latter.
+
+
+
+## Scheduled-job retry and failure audit events (Part 558)
+
+The audit history records `scheduled_job_retry_scheduled` when a handler failure
+queues another bounded attempt, `scheduled_job_failed` when attempts are
+exhausted, and `scheduled_job_lease_reclaimed` when a worker recovers an
+expired lease for another attempt. When an expired lease has already reached
+the maximum attempt count, the worker locks the row and atomically records
+`scheduled_job_failed` with the terminal state. Concurrent workers skip the
+locked row, preventing duplicate terminal events. Audit details contain job
+type and attempt metadata only; inspect the job record for its scrubbed
+diagnostic, and do not expect raw exception text or payload contents in audit
+history.

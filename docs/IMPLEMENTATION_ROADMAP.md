@@ -4865,3 +4865,14 @@ changed.
 - Add a regression that denies the global command before it reaches the channel sweep, and verify dynamic prefix help describes both required permissions.
 - Correct README restoration wording: `;lockdown slow disable` only disables text-channel slowmode; `;lockdown disable` restores saved channel permission overwrites.
 - No schema, migration, catalog, command syntax, or lifecycle changes.
+
+
+
+### Phase 16 — Release verification (Part 558): audit scheduler retries and failure transitions
+
+- Record a durable audit event when a handler failure schedules a bounded retry or moves the job to terminal failure.
+- Record successful recovery of an expired worker lease as a new attempt.
+- Replace the bulk terminal lease-expiry update with row-locked, skip-locked transitions so each exhausted job gets exactly one audit event alongside the failed state.
+- Keep raw exception text out of audit details; retain the existing scrubbed job diagnostic.
+- Add SQLite unit regressions for retry/failure/recovery events and PostgreSQL concurrency coverage for one-time attempt-exhaustion auditing.
+- No schema, migration, permission, command syntax, or lifecycle changes.

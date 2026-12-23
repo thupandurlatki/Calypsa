@@ -149,3 +149,56 @@ async def test_cancel_row_lock_prevents_worker_claim_between_read_and_update():
         resume.set()
         await _clear_guild(session_factory, guild_id)
         await engine.dispose()
+
+
+
+async def test_concurrent_exhausted_lease_creates_one_failure_audit_event():
+    engine = create_async_engine(_database_url(), pool_size=10, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_358
+    now = datetime.now(UTC)
+    try:
+        await _clear_guild(session_factory, guild_id)
+        async with session_factory() as session, session.begin():
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild_id,
+                job_type="reminder",
+                payload={},
+                run_at=now - timedelta(seconds=1),
+                max_attempts=1,
+            )
+            job_id = job.id
+
+        async with session_factory() as session, session.begin():
+            claimed = (await SchedulerService(session).claim_due(
+                now=now, lease_seconds=30,
+            ))[0]
+            assert claimed.attempts == 1
+
+        async def recover_expired_lease() -> list[int]:
+            async with session_factory() as session, session.begin():
+                result = await SchedulerService(session).claim_due(
+                    now=now + timedelta(seconds=31),
+                )
+                return [item.id for item in result]
+
+        outcomes = await asyncio.gather(
+            recover_expired_lease(),
+            recover_expired_lease(),
+        )
+        assert outcomes == [[], []]
+
+        async with session_factory() as session:
+            stored = await session.get(ScheduledJob, job_id)
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.event_type == "scheduled_job_failed",
+            ))).all())
+            assert stored.status == "failed"
+            assert stored.lease_token is None
+            assert len(events) == 1
+            assert events[0].details["job_id"] == job_id
+            assert events[0].details["reason"] == "worker_lease_expired"
+    finally:
+        await _clear_guild(session_factory, guild_id)
+        await engine.dispose()

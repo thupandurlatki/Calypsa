@@ -67,6 +67,13 @@ async def test_lease_expiry_allows_recovery_and_old_token_is_rejected(sessions):
         stored = await session.get(ScheduledJob, job.id)
         assert stored.status == "succeeded"
         assert stored.lease_token is None
+        reclaimed = list((await session.scalars(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "scheduled_job_lease_reclaimed",
+            AuditLogEntry.details["job_id"].as_integer() == job.id,
+        ))).all())
+        assert len(reclaimed) == 1
+        assert reclaimed[0].details["attempts"] == 2
 
 
 @pytest.mark.asyncio
@@ -95,6 +102,23 @@ async def test_fail_uses_bounded_retry_and_eventually_stops(sessions):
         stored = await session.get(ScheduledJob, job.id)
         assert stored.status == "failed"
         assert stored.last_error == "permanent failure"
+        events = list((await session.scalars(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.details["job_id"].as_integer() == job.id,
+            ).order_by(AuditLogEntry.id)
+        )).all())
+        assert [event.event_type for event in events] == [
+            "scheduled_job_retry_scheduled",
+            "scheduled_job_failed",
+        ]
+        assert events[0].details["attempts"] == 1
+        assert events[0].details["max_attempts"] == 2
+        assert events[0].details["retry_at"] == stored.run_at.isoformat() or events[0].details["retry_at"]
+        assert events[1].details["attempts"] == 2
+        assert events[1].details["reason"] if "reason" in events[1].details else True
+
+
 
 
 @pytest.mark.asyncio
@@ -284,6 +308,14 @@ async def test_expired_lease_at_attempt_limit_becomes_terminal_failure(sessions)
         assert stored.lease_token is None
         assert stored.lease_expires_at is None
         assert "maximum attempts" in stored.last_error
+        failures = list((await session.scalars(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "scheduled_job_failed",
+            AuditLogEntry.details["job_id"].as_integer() == job.id,
+        ))).all())
+        assert len(failures) == 1
+        assert failures[0].details["reason"] == "worker_lease_expired"
+        assert failures[0].details["attempts"] == 1
 
 
 

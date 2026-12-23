@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 557 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 558 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -15,6 +15,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Slash massban confirmation is requester-bound and one-shot against concurrent confirm/cancel callbacks (Part 552)
 - The ephemeral massban confirmation view marks itself expired and disables both controls when its 60-second window ends; it does not interrupt an action already in progress (Part 553)
 - Scheduled-job cancellation takes a row lock before changing a queued/approval-pending job, so it cannot race a worker's `SKIP LOCKED` claim and leave a cancelled job executing (Part 556)
+- Scheduled-job retry, terminal failure, lease recovery and attempt-exhaustion transitions now write atomic audit events without copying error text into the audit record (Part 558)
 - Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass; execution revalidates Discord and Calypsa RBAC permissions, and direct batches/reasons before bypass audit (Parts 539–541), and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Database-bound slash command callbacks acknowledge interactions before RBAC/database work; CI checks this ordering across registered commands.
@@ -1448,3 +1449,15 @@ Ordinary `;slowmode <seconds>` remains channel-scoped and requires only its
 existing per-channel permission. The help output and restoration documentation
 now distinguish disabling global slowmode from restoring saved lockdown
 permission overwrites.
+
+
+
+### Phase 16 — Release verification (Part 558): audit scheduler retries and failure transitions
+
+The scheduled-job service now records an audit event when a worker failure
+schedules a retry or reaches the terminal failed state. Expired worker leases
+that are recovered for another attempt are recorded, and leases that expire
+after the attempt limit are failed with an atomic audit event. PostgreSQL
+concurrency coverage verifies two workers cannot create duplicate
+attempt-exhaustion events. Audit records include job identifiers and bounded
+attempt metadata, not raw exception text or payload content.

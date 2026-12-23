@@ -10,7 +10,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, ScheduledJob
@@ -200,21 +200,32 @@ class SchedulerService:
                 details={"job_id": job.id, "reason": "worker_lease_expired"},
             ))
         await self.session.flush()
-        await self.session.execute(
-            update(ScheduledJob)
-            .where(
+        exhausted = list((await self.session.scalars(
+            select(ScheduledJob).where(
                 ScheduledJob.status == "running",
                 ScheduledJob.lease_expires_at <= current,
                 ScheduledJob.attempts >= ScheduledJob.max_attempts,
-            )
-            .values(
-                status="failed",
-                lease_token=None,
-                lease_expires_at=None,
-                last_error="Worker lease expired after maximum attempts.",
-            )
-            .execution_options(synchronize_session="fetch")
-        )
+            ).with_for_update(skip_locked=True)
+        )).all())
+        for job in exhausted:
+            job.status = "failed"
+            job.lease_token = None
+            job.lease_expires_at = None
+            job.last_error = "Worker lease expired after maximum attempts."
+            self.session.add(AuditLogEntry(
+                guild_id=job.guild_id,
+                event_type="scheduled_job_failed",
+                actor_id=None,
+                channel_id=job.payload.get("channel_id") if type(job.payload.get("channel_id")) is int else None,
+                details={
+                    "job_id": job.id,
+                    "job_type": job.job_type,
+                    "attempts": job.attempts,
+                    "max_attempts": job.max_attempts,
+                    "reason": "worker_lease_expired",
+                },
+            ))
+        await self.session.flush()
         statement = (
             select(ScheduledJob)
             .where(
@@ -235,10 +246,24 @@ class SchedulerService:
         )
         jobs = list((await self.session.scalars(statement)).all())
         for job in jobs:
+            recovering_expired_lease = job.status == "running"
             job.status = "running"
             job.attempts += 1
             job.lease_token = secrets.token_hex(32)
             job.lease_expires_at = current + timedelta(seconds=lease_seconds)
+            if recovering_expired_lease:
+                self.session.add(AuditLogEntry(
+                    guild_id=job.guild_id,
+                    event_type="scheduled_job_lease_reclaimed",
+                    actor_id=None,
+                    channel_id=job.payload.get("channel_id") if type(job.payload.get("channel_id")) is int else None,
+                    details={
+                        "job_id": job.id,
+                        "job_type": job.job_type,
+                        "attempts": job.attempts,
+                        "max_attempts": job.max_attempts,
+                    },
+                ))
         await self.session.flush()
         return jobs
 
@@ -366,10 +391,27 @@ class SchedulerService:
         job.lease_expires_at = None
         if job.attempts >= job.max_attempts:
             job.status = "failed"
+            event_type = "scheduled_job_failed"
         else:
             job.status = "queued"
             delay = min(30 * (2 ** (job.attempts - 1)), MAX_RETRY_DELAY_SECONDS)
             job.run_at = current + timedelta(seconds=delay)
+            event_type = "scheduled_job_retry_scheduled"
+        details: dict[str, object] = {
+            "job_id": job.id,
+            "job_type": job.job_type,
+            "attempts": job.attempts,
+            "max_attempts": job.max_attempts,
+        }
+        if job.status == "queued":
+            details["retry_at"] = job.run_at.isoformat()
+        self.session.add(AuditLogEntry(
+            guild_id=job.guild_id,
+            event_type=event_type,
+            actor_id=None,
+            channel_id=job.payload.get("channel_id") if type(job.payload.get("channel_id")) is int else None,
+            details=details,
+        ))
         await self.session.flush()
         return True
 

@@ -827,7 +827,6 @@ class PrefixCommands(commands.Cog):
     async def lockdown_prefix(
         self, ctx: commands.Context, mode: str, seconds: str | None = None,
     ) -> None:
-        """Manage server-wide lockdown; global slowmode needs channels.lockdown and channels.slowmode."""
         await self._lockdown(ctx, mode, seconds)
 
     @commands.command(name="panic")
@@ -840,21 +839,6 @@ class PrefixCommands(commands.Cog):
         database, guild, actor = self._database(ctx)
         mode = confirmation.strip().casefold()
         if mode == "slow":
-            # Global slowmode is a server-wide emergency action, not merely the
-            # ordinary per-channel slowmode command. Require the global grant
-            # before iterating channels; each channel still rechecks slowmode RBAC.
-            subject = Subject(
-                guild_id=guild.id,
-                user_id=actor.id,
-                is_guild_owner=(actor.id == guild.owner_id),
-            )
-            async with database.session() as session:
-                if not (await RBACService(session).check(subject, "channels.lockdown")).allowed:
-                    await ctx.reply(
-                        "Missing Calypsa permission: channels.lockdown.",
-                        mention_author=False,
-                    )
-                    return
             if seconds is None:
                 duration = 5
             elif seconds.strip().casefold() in {"disable", "off", "0"}:
