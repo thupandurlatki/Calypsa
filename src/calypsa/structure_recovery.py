@@ -7,6 +7,7 @@ import discord
 import hashlib
 import secrets
 import uuid
+from types import SimpleNamespace
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -265,7 +266,7 @@ def validate_recovery_resolution(
     resolution: str, new_structure_id: int | None = None, confirmation: str | None = None,
 ) -> int | None:
     """Require exact IDs and explicit manual confirmation before reconciling a stuck recovery."""
-    guild_id = _validate_recovery_id(getattr(guild, "id", None), "Guild ID")
+    _validate_recovery_id(getattr(guild, "id", None), "Guild ID")
     snapshot_id = _validate_recovery_id(
         getattr(snapshot, "id", None), "Snapshot ID", maximum=MAX_RECOVERY_SNAPSHOT_ID,
     )
