@@ -4854,3 +4854,14 @@ changed.
 - Preserve creator/manager authorization, queued/pending-approval eligibility and the existing cancellation audit event.
 - Add unit coverage for rejecting cancellation after a worker has claimed a job, plus a PostgreSQL regression that pauses between the cancellation read and update while a worker attempts to claim.
 - No command syntax, RBAC catalog, schema, migration, dependency or lifecycle changes.
+
+
+
+### Phase 16 — Release verification (Part 557): enforce global lockdown permission for server-wide slowmode
+
+- Require `channels.lockdown` before prefix `;lockdown slow [seconds|disable]` enumerates or changes any server text channel.
+- Preserve the shared per-channel authorization for `channels.slowmode` and Discord Manage Channels on every channel update.
+- Keep ordinary `;slowmode <seconds>` channel-scoped with its existing `channels.slowmode` grant; do not expand built-in Moderator permissions.
+- Add a regression that denies the global command before it reaches the channel sweep, and verify dynamic prefix help describes both required permissions.
+- Correct README restoration wording: `;lockdown slow disable` only disables text-channel slowmode; `;lockdown disable` restores saved channel permission overwrites.
+- No schema, migration, catalog, command syntax, or lifecycle changes.

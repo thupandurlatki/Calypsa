@@ -111,3 +111,20 @@ def test_runtime_status_is_discoverable_in_dynamic_prefix_and_slash_help():
     slash_pages = slash_help_pages(tree, ";")
     slash_rendered = "\\n".join(field.value for page in slash_pages for field in page.fields)
     assert "`/status`" in slash_rendered
+
+
+
+def test_global_lockdown_help_explains_both_required_permissions():
+    from types import SimpleNamespace
+
+    from calypsa.prefix_commands import PrefixCommands
+
+    bot = SimpleNamespace(commands=[PrefixCommands.lockdown_prefix])
+    pages = prefix_help_pages(bot, ";")
+    rendered = "\\n".join(
+        field.value for page in pages for field in page.fields
+    )
+    assert "` ;lockdown" not in rendered
+    assert "`;lockdown" in rendered
+    assert "channels.lockdown" in rendered
+    assert "channels.slowmode" in rendered

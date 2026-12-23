@@ -263,3 +263,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cancellation returns false once a worker has claimed the job.
 - [ ] Verify PostgreSQL cancellation row locking makes a concurrent `FOR UPDATE SKIP LOCKED` worker leave the job unclaimed.
 - [ ] Verify a successful cancellation writes the existing audit event and never clears an active worker lease.
+
+
+
+## Server-wide slowmode authorization boundary (Part 557)
+
+- [ ] Verify prefix `;lockdown slow [seconds|disable]` checks `channels.lockdown` before enumerating or changing any text channels.
+- [ ] Verify every channel update still checks `channels.slowmode` and both actor/bot Discord Manage Channels permissions.
+- [ ] Verify ordinary `;slowmode <seconds>` remains channel-scoped and does not require `channels.lockdown`.
+- [ ] Verify dynamic prefix help states both RBAC permissions required by global slowmode.
+- [ ] Verify `;lockdown slow disable` is documented as disabling slowmode, not restoring saved permission overwrites.

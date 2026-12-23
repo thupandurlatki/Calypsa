@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -628,3 +629,42 @@ def test_honeypot_incident_cooldown_is_scoped_to_guild_and_channel():
     assert tracker.alert_ready(second_channel, cooldown=60, now=1)
     assert tracker.alert_ready(other_guild, cooldown=60, now=1)
     assert tracker.alert_ready(first_channel, cooldown=60, now=60)
+
+
+
+@pytest.mark.asyncio
+async def test_global_lockdown_slow_requires_server_lockdown_permission(monkeypatch):
+    import calypsa.prefix_commands as prefix_module
+
+    observed = []
+
+    class FakeDatabase:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    class DenyGlobalLockdown:
+        def __init__(self, _session):
+            pass
+
+        async def check(self, subject, permission):
+            observed.append((subject.guild_id, subject.user_id, permission))
+            return SimpleNamespace(allowed=False)
+
+    database = FakeDatabase()
+    guild = SimpleNamespace(id=710, owner_id=711, text_channels=[])
+    actor = SimpleNamespace(id=712)
+    ctx = SimpleNamespace(reply=AsyncMock(), send=AsyncMock())
+
+    cog = PrefixCommands(SimpleNamespace(database=database))
+    cog._database = lambda _ctx: (database, guild, actor)
+    monkeypatch.setattr(prefix_module, "RBACService", DenyGlobalLockdown)
+
+    await cog._lockdown(ctx, "slow", "5")
+
+    assert observed == [(guild.id, actor.id, "channels.lockdown")]
+    ctx.reply.assert_awaited_once_with(
+        "Missing Calypsa permission: channels.lockdown.",
+        mention_author=False,
+    )
+    ctx.send.assert_not_awaited()

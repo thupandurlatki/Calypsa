@@ -1280,3 +1280,19 @@ cancellation's read and status update. If a worker already owns a running
 lease, cancellation is rejected; it never revokes a worker-owned lease or
 attempts to interrupt an external Discord side effect. The existing audit
 event is committed with the cancelled state.
+
+
+
+## Server-wide slowmode authorization and recovery (Part 557)
+
+Prefix `;lockdown slow [seconds|disable]` is a server-wide operation and
+requires `channels.lockdown` before it enumerates or updates channels. Each
+text-channel change still independently checks the actor's Discord Manage
+Channels permission, the bot's Discord Manage Channels permission, and
+Calypsa's `channels.slowmode` grant. An ordinary `;slowmode <seconds>`
+remains scoped to the current channel and does not require `channels.lockdown`.
+
+Do not confuse `;lockdown slow disable` with `;lockdown disable`: the former
+turns off text-channel slowmode, while the latter restores the saved
+`@everyone` permission overwrites from full-server channel lockdown. Slash
+`/unlock-all` is the equivalent of the latter.

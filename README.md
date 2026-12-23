@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 556 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 557 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -551,7 +551,7 @@ existing per-channel lock state remains the source of truth for restoration.
 
 
 ### Full-server lockdown restoration
-Use `;lockdown disable` and `;lockdown slow disable` to restore the original saved `@everyone` permission overwrites for every channel locked by Calypsa. The equivalent slash command is `/unlock-all`. Failed or deleted-channel restorations are reported, and saved state is retained whenever restoration fails.
+Use `;lockdown disable` to restore the original saved `@everyone` permission overwrites for every channel locked by Calypsa. The equivalent slash command is `/unlock-all`. Failed or deleted-channel restorations are reported, and saved state is retained whenever restoration fails. Use `;lockdown slow disable` separately to turn off server-wide slowmode on text channels; this does not change channel permission overwrites.
 
 
 ### Phase 14 — Operational Observability (Part 12): command execution latency
@@ -1435,3 +1435,16 @@ creator/manager checks, and writes the existing cancellation audit event.
 Unit and PostgreSQL concurrency regressions cover claimed-job rejection and the
 read-before-update race. No command syntax, RBAC permission, schema or migration
 change is introduced.
+
+
+
+### Phase 16 — Release verification (Part 557): enforce global lockdown permission for server-wide slowmode
+
+Prefix `;lockdown slow [seconds|disable]` now requires the actor's
+`channels.lockdown` grant before it touches the server's text-channel list.
+Each channel operation still goes through the shared channel-management service
+and separately requires `channels.slowmode` plus Discord Manage Channels.
+Ordinary `;slowmode <seconds>` remains channel-scoped and requires only its
+existing per-channel permission. The help output and restoration documentation
+now distinguish disabling global slowmode from restoring saved lockdown
+permission overwrites.
