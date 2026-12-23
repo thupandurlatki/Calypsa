@@ -1506,3 +1506,12 @@ and AFK lookups. Existing text/duration limits remain enforced at the shared
 persistence boundary. Suggestion reviews use a row lock to serialize concurrent
 staff updates. Prefix command syntax, current community permissions and stored
 data remain unchanged; no migration is required.
+
+
+### Phase 16 — Release verification (Part 563): accurate audit outbox pending counts
+
+The durable audit worker now flushes the claimed row's processing state
+before refreshing its pending-count metric. With production's autoflush-
+disabled sessions, this prevents the row currently being delivered from being
+counted as pending a second time. A regression test covers a two-row queue;
+delivery and retry semantics are unchanged and no migration is required.

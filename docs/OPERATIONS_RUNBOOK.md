@@ -1357,3 +1357,13 @@ staff suggestion reviews validate reviewer/status inputs and serialize updates
 with a row lock. AFK lookups validate their guild and requested member IDs.
 This is a service-layer hardening change only: no migration, manual recovery,
 or deployment setting change is required.
+
+
+## Audit outbox pending-count accuracy (Part 563)
+
+The durable audit worker now flushes a row's processing transition before
+querying the remaining pending queue size. This matters because production
+sessions disable autoflush: without the explicit flush, the metric could count
+the row already claimed by the worker as still pending. Delivery, retry and
+lease recovery behavior are unchanged; no migration or manual operation is
+required.

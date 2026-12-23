@@ -2889,3 +2889,49 @@ async def test_audit_outbox_retention_deletes_at_most_one_batch_per_status_per_p
             assert remaining == 1
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_durable_worker_pending_count_excludes_the_row_it_just_claimed():
+    from sqlalchemy import select
+    from calypsa.models import AuditLogEntry, AuditNotificationOutbox
+
+    engine, sessions, client, worker, first_row_id = await _durable_worker_fixture()
+    try:
+        async with sessions() as session:
+            async with session.begin():
+                entry = AuditLogEntry(
+                    guild_id=1, event_type="pending_metric_test", details={},
+                )
+                session.add(entry)
+                await session.flush()
+                second = AuditNotificationOutbox(
+                    audit_log_entry_id=entry.id,
+                    guild_id=1,
+                    channel_id=123,
+                    payload=discord.Embed(title="Still pending").to_dict(),
+                )
+                session.add(second)
+                await session.flush()
+                second_row_id = second.id
+
+        claim = await worker._claim()
+        assert claim is not None
+        assert claim[0] == first_row_id
+        assert worker.pending == 1
+
+        async with sessions() as session:
+            claimed = await session.get(AuditNotificationOutbox, first_row_id)
+            remaining = await session.get(AuditNotificationOutbox, second_row_id)
+            assert claimed is not None and claimed.status == "processing"
+            assert remaining is not None and remaining.status == "pending"
+            pending_rows = list((await session.scalars(
+                select(AuditNotificationOutbox).where(
+                    AuditNotificationOutbox.status == "pending",
+                )
+            )).all())
+            assert [item.id for item in pending_rows] == [second_row_id]
+    finally:
+        await client.close()
+        await engine.dispose()

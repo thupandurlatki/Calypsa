@@ -305,6 +305,10 @@ class DurableAuditNotificationWorker(AuditNotificationDispatcher):
                 session.add(AuditNotificationAttempt(
                     outbox_id=row.id, attempt_number=row.attempts, outcome="processing", started_at=now,
                 ))
+                # The shared session factory disables autoflush. Persist the row's
+                # processing transition before counting pending records; otherwise
+                # this just-claimed row is still visible as pending to the SQL query.
+                await session.flush()
                 self._durable_pending = int(await session.scalar(
                     select(func.count()).select_from(AuditNotificationOutbox).where(
                         AuditNotificationOutbox.status == "pending"

@@ -4915,3 +4915,11 @@ changed.
 - Lock suggestion rows during staff review updates so concurrent reviews serialize consistently.
 - Add focused unit tests for malformed inputs and SQLite persistence/lookup behavior.
 - Preserve existing prefix command syntax, community permissions, message formats, and schema; no migration is required.
+
+
+### Phase 16 — Release verification (Part 563): accurate audit outbox pending counts
+
+- Flush the audit outbox row's processing transition and attempt record before querying the remaining pending count.
+- Prevent a claimed row from being counted as pending when the shared SQLAlchemy session factory has autoflush disabled.
+- Add a regression using an autoflush-disabled worker with two records; one claim must leave exactly one pending record in the metric.
+- Preserve delivery order, lease recovery, attempt fencing, retries, audit events, and schema; no migration is required.

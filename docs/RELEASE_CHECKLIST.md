@@ -328,3 +328,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify AFK lookup rejects non-list or malformed member IDs.
 - [ ] Verify prefix command syntax, RBAC requirements, embeds, and existing stored rows remain compatible.
 - [ ] Verify no schema migration is introduced.
+
+
+## Audit outbox pending-count accuracy (Part 563)
+
+- [ ] Verify the worker flushes the processing transition before recounting pending rows.
+- [ ] Verify claiming one of two pending rows reports exactly one remaining pending row with autoflush disabled.
+- [ ] Verify the claimed row remains processing and the other row remains pending.
+- [ ] Verify attempt numbering, delivery ordering, lease recovery, and retry behavior remain unchanged.
+- [ ] Verify no migration, permission, or command changes are introduced.
