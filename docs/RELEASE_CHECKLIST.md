@@ -107,4 +107,4 @@ Use this checklist for every production release. CI success and production appro
 - [x] Shared service rejects boolean, fractional, string, null and out-of-range purge/slowmode arguments before authorization or side effects (Part 465).
 - [x] Verify successful purge and slowmode changes persist actor-attributed channel audit events with exact deleted-count/delay values (Part 466).
 - [x] Verify Discord purge/slowmode errors do not create success audit events and surface as ChannelManagementError (Part 466).
-- [ ] Verify channel actions fail closed when actor and channel belong to different guilds.
+- [x] Verify purge, lock, unlock and slowmode reject cross-guild actors before Discord side effects; unlock-all preserves saved lock state and creates no success audit (Part 467).

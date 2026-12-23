@@ -332,3 +332,71 @@ async def test_channel_success_audit_records_purge_and_slowmode_values():
             assert all(entry.actor_id == actor.id for entry in entries)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.parametrize("action", ["purge", "lock", "unlock", "slowmode"])
+@pytest.mark.asyncio
+async def test_channel_mutations_reject_actor_from_another_guild_before_side_effects(action):
+    target_guild = SimpleNamespace(id=1001)
+    foreign_guild = SimpleNamespace(id=1002)
+    actor = SimpleNamespace(id=1003, guild=foreign_guild)
+    channel = SimpleNamespace(
+        id=1004,
+        guild=target_guild,
+        purge=AsyncMock(),
+        edit=AsyncMock(),
+        set_permissions=AsyncMock(),
+        permissions_for=AsyncMock(),
+    )
+    service = ChannelManagementService(object())
+    with pytest.raises(ChannelManagementError, match="same server"):
+        if action == "purge":
+            await service.purge(channel, actor, 1)
+        elif action == "lock":
+            await service.lock(channel, actor)
+        elif action == "unlock":
+            await service.unlock(channel, actor)
+        else:
+            await service.slowmode(channel, actor, 0)
+    channel.purge.assert_not_awaited()
+    channel.edit.assert_not_awaited()
+    channel.set_permissions.assert_not_awaited()
+    channel.permissions_for.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_unlock_all_keeps_foreign_actor_from_restoring_another_guild_locks():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        target_guild = SimpleNamespace(id=1005)
+        foreign_guild = SimpleNamespace(id=1006)
+        actor = SimpleNamespace(id=1007, guild=foreign_guild)
+        channel = SimpleNamespace(
+            id=1008, name="protected-channel", guild=target_guild,
+            set_permissions=AsyncMock(),
+            permissions_for=AsyncMock(),
+        )
+        target_guild.get_channel = lambda _channel_id: channel
+        async with sessions() as session:
+            session.add(ChannelLockState(
+                guild_id=target_guild.id, channel_id=channel.id,
+                original_overwrite={"allow": 0, "deny": 0}, locked_by=1009,
+            ))
+            await session.commit()
+            restored, failures = await ChannelManagementService(session).unlock_all(
+                target_guild, actor,
+            )
+            assert restored == 0
+            assert len(failures) == 1 and "same server" in failures[0]
+            saved = await session.scalar(select(ChannelLockState).where(
+                ChannelLockState.guild_id == target_guild.id,
+                ChannelLockState.channel_id == channel.id,
+            ))
+            assert saved is not None
+            assert await session.scalar(select(AuditLogEntry)) is None
+            channel.set_permissions.assert_not_awaited()
+    finally:
+        await engine.dispose()

@@ -4426,3 +4426,12 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add SQLite-backed service tests for purge failure, slowmode failure and successful audit outcomes.
 - [x] Compatibility pass: valid prefix/slash service flows, RBAC, Discord permission checks, lock/unlock rollback behavior, database schema and worker lifecycle remain unchanged.
 - [x] No migration or permission change is required.
+
+
+## Phase 16 — Release verification (Part 467): prove channel actions are guild-isolated
+
+- [x] Verify purge, lock, unlock and slowmode reject an actor whose guild differs from the channel guild before permission lookups or Discord side effects.
+- [x] Verify unlock-all preserves a guild's saved channel-lock state when invoked by an actor from another guild.
+- [x] Verify cross-guild rejection emits no success audit and does not call Discord channel mutation methods.
+- [x] Compatibility pass: valid same-guild actions, saved-overwrite restoration, RBAC, prefix/slash interfaces, audit schema and worker lifecycle remain unchanged.
+- [x] Test/documentation only; no migration or permission change.

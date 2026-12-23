@@ -1040,3 +1040,12 @@ ChannelManagementError to the command layer. The service records success audit
 events only after the corresponding Discord operation succeeds. Purge and
 slowmode success entries retain the actor, channel and action-specific result;
 failed requests must not appear as successful audit events.
+
+
+### Channel-management guild boundary (Part 467)
+
+Every service action validates that the actor and channel belong to the same
+guild before checking Discord permissions or mutating state. The same guard
+applies to each restored channel during unlock-all. If an actor/guild mismatch
+is encountered, the channel's saved lock state is retained for a valid
+same-guild moderator to retry; no success audit is emitted.

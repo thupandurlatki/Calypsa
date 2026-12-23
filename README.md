@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 466 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 467 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1428,3 +1428,13 @@ Discord request never produces a success audit record. Regression tests cover
 purge/slowmode failure behavior and confirm successful actions retain their
 actor-attributed channel audit details and deleted-count/slowmode values.
 No command, permission or schema change is introduced.
+
+
+### Phase 16 — Release verification (Part 467): prove channel actions are guild-isolated
+
+Regression tests now exercise purge, lock, unlock and slowmode with an actor
+from a different guild. Every operation must fail before Discord permission
+lookups or mutation calls. The unlock-all path is also tested against a
+foreign-guild actor: it reports the failure, preserves the target guild's
+saved lock state and emits no success audit. This locks in the existing
+service-level guild boundary without changing runtime policy or schema.
