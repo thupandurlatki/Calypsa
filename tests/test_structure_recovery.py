@@ -434,13 +434,23 @@ def test_recovery_state_resolution_requires_explicit_confirmation_and_existing_r
     from types import SimpleNamespace
     from calypsa.structure_recovery import StructureRecoveryError, validate_recovery_resolution
 
+    from unittest.mock import Mock
+
     snapshot = SimpleNamespace(
         id=55, structure_type="channel", structure_id=2055,
-        payload={"name": "rules", "type": "text"},
+        payload={
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": None, "overwrites": [], "nsfw": False,
+            "slowmode_delay": 0, "topic_omitted": True,
+            "member_overwrites_omitted": 0,
+        },
     )
     guild = SimpleNamespace(
-        get_channel=lambda channel_id: None,
+        id=100,
+        get_channel=Mock(return_value=None),
+        get_role=Mock(return_value=None),
         channels=[],
+        roles=[],
     )
     with pytest.raises(StructureRecoveryError):
         validate_recovery_resolution(guild, snapshot, resolution="release", confirmation="wrong")
@@ -864,3 +874,103 @@ async def test_structure_recovery_can_finalize_after_more_than_fifty_restore_war
             assert event.details["warnings"] == warnings[:10]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("structure_type", "preview"),
+    [
+        ("channel", {"structure_id": True, "payload": {
+            "name": "rules", "type": "text", "position": 1,
+            "category_id": None, "overwrites": [],
+        }}),
+        ("channel", {"structure_id": 200, "payload": {
+            "name": "rules", "type": "news", "position": 1,
+            "category_id": None, "overwrites": [],
+        }}),
+        ("channel", {"structure_id": 200, "payload": {
+            "name": "rules", "type": "text", "position": 1,
+            "category_id": True, "overwrites": [],
+        }}),
+        ("channel", {"structure_id": 200, "payload": {
+            "name": "rules", "type": "text", "position": 1,
+            "category_id": None, "overwrites": [
+                {"role_id": 300, "allow": True, "deny": 0},
+            ],
+        }}),
+        ("role", {"structure_id": 200, "payload": {
+            "name": "Moderator", "permissions": 0, "colour": 0,
+            "hoist": 1, "mentionable": False, "position": 1,
+        }}),
+    ],
+)
+def test_recovery_preconditions_reject_malformed_preview_before_discord_lookups(
+    structure_type, preview,
+):
+    from unittest.mock import Mock
+    from calypsa.structure_recovery import StructureRecoveryError, validate_recovery_preconditions
+
+    guild = SimpleNamespace(
+        id=100,
+        owner_id=101,
+        me=SimpleNamespace(
+            top_role=SimpleNamespace(position=50),
+            guild_permissions=SimpleNamespace(manage_channels=True, manage_roles=True),
+        ),
+        get_channel=Mock(return_value=None),
+        get_role=Mock(return_value=None),
+    )
+    actor = SimpleNamespace(
+        id=101,
+        guild=guild,
+        top_role=SimpleNamespace(position=50),
+        guild_permissions=SimpleNamespace(manage_channels=True, manage_roles=True),
+    )
+    with pytest.raises(StructureRecoveryError):
+        validate_recovery_preconditions(
+            guild, actor, {"structure_type": structure_type, **preview},
+        )
+    guild.get_channel.assert_not_called()
+    guild.get_role.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("resolution", "new_structure_id", "confirmation"),
+    [
+        (1, None, None),
+        ("recovered", True, None),
+        ("recovered", 3055.0, None),
+        ("recovered", 2055, None),
+        ("release", True, "RELEASE-55"),
+        ("release", None, True),
+    ],
+)
+def test_recovery_resolution_rejects_coercible_or_mismatched_inputs_before_lookup(
+    resolution, new_structure_id, confirmation,
+):
+    from unittest.mock import Mock
+    from calypsa.structure_recovery import StructureRecoveryError, validate_recovery_resolution
+
+    snapshot = SimpleNamespace(
+        id=55,
+        structure_type="channel",
+        structure_id=2055,
+        payload={
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": None, "overwrites": [], "nsfw": False,
+            "slowmode_delay": 0,
+        },
+    )
+    guild = SimpleNamespace(
+        id=100,
+        get_channel=Mock(return_value=None),
+        get_role=Mock(return_value=None),
+        channels=[],
+        roles=[],
+    )
+    with pytest.raises(StructureRecoveryError):
+        validate_recovery_resolution(
+            guild, snapshot, resolution=resolution,
+            new_structure_id=new_structure_id, confirmation=confirmation,
+        )
+    guild.get_channel.assert_not_called()
+    guild.get_role.assert_not_called()

@@ -202,49 +202,58 @@ def _validate_recovery_token(token: object) -> str:
 
 
 def validate_recovery_preconditions(guild, actor, preview: dict[str, object]) -> list[str]:
-    """Validate permissions and report role/category references that may be skipped."""
-    structure_type = str(preview.get("structure_type", ""))
-    structure_id = int(preview.get("structure_id", 0))
-    payload = preview.get("payload", {})
-    if not isinstance(payload, dict):
-        raise StructureRecoveryError("The stored structure snapshot payload is invalid.")
+    """Validate identities, the complete stored payload, and permissions before recovery."""
+    guild_id = _validate_recovery_id(getattr(guild, "id", None), "Guild ID")
+    actor_id = _validate_recovery_id(getattr(actor, "id", None), "Actor ID")
+    if getattr(getattr(actor, "guild", None), "id", None) != guild_id:
+        raise StructureRecoveryError("The recovery actor must belong to the selected server.")
+    if not isinstance(preview, dict):
+        raise StructureRecoveryError("The recovery preview must be an object.")
+    structure_type = preview.get("structure_type")
+    if not isinstance(structure_type, str) or structure_type not in {"channel", "role"}:
+        raise StructureRecoveryError("This structure type is not supported for recovery.")
+    structure_id = _validate_recovery_id(preview.get("structure_id"), "Original structure ID")
+    payload = _validated_structure_payload(SimpleNamespace(
+        structure_type=structure_type,
+        payload=preview.get("payload"),
+    ))
+
     if structure_type == "channel":
         if guild.get_channel(structure_id) is not None:
             raise StructureRecoveryError("The original channel still exists; recovery is not needed.")
         if guild.me is None or not guild.me.guild_permissions.manage_channels:
             raise StructureRecoveryError("Calypsa needs Manage Channels to restore this channel.")
-        if actor.id != guild.owner_id and not actor.guild_permissions.manage_channels:
+        if actor_id != guild.owner_id and not actor.guild_permissions.manage_channels:
             raise StructureRecoveryError("You need Manage Channels to request this recovery.")
-    elif structure_type == "role":
+    else:
         if guild.get_role(structure_id) is not None:
             raise StructureRecoveryError("The original role still exists; recovery is not needed.")
         if guild.me is None or not guild.me.guild_permissions.manage_roles:
             raise StructureRecoveryError("Calypsa needs Manage Roles to restore this role.")
-        if actor.id != guild.owner_id and not actor.guild_permissions.manage_roles:
+        if actor_id != guild.owner_id and not actor.guild_permissions.manage_roles:
             raise StructureRecoveryError("You need Manage Roles to request this recovery.")
-        permissions = discord.Permissions(int(payload.get("permissions", 0)))
-        if permissions.administrator and actor.id != guild.owner_id:
+        permissions = discord.Permissions(payload["permissions"])
+        if permissions.administrator and actor_id != guild.owner_id:
             raise StructureRecoveryError("Only the server owner may recover a role with Administrator permission.")
-        position = int(payload.get("position", 1))
+        position = payload["position"]
         if position >= guild.me.top_role.position:
             raise StructureRecoveryError("Move Calypsa's highest role above the saved role position before recovery.")
-        if actor.id != guild.owner_id and position >= actor.top_role.position:
+        if actor_id != guild.owner_id and position >= actor.top_role.position:
             raise StructureRecoveryError("Your highest role must be above the saved role position.")
-    else:
-        raise StructureRecoveryError("This structure type is not supported for recovery.")
+
     warnings: list[str] = []
     if structure_type == "channel":
-        omitted_members = int(payload.get("member_overwrites_omitted", 0))
+        omitted_members = payload.get("member_overwrites_omitted", 0)
         if omitted_members:
             warnings.append(f"{omitted_members} member-specific permission overwrite(s) were intentionally not stored.")
-        if payload.get("topic_omitted"):
+        if preview["payload"].get("topic_omitted"):
             warnings.append("The original channel topic was intentionally not stored and will not be restored.")
-        category_id = payload.get("category_id")
-        if category_id and guild.get_channel(int(category_id)) is None:
+        category_id = payload["category_id"]
+        if category_id is not None and guild.get_channel(category_id) is None:
             warnings.append("The original category no longer exists; the channel will be restored without a category.")
         missing_roles = [
-            item.get("role_id") for item in payload.get("overwrites", [])
-            if guild.get_role(int(item.get("role_id", 0))) is None and int(item.get("role_id", 0)) != guild.id
+            item["role_id"] for item in payload["overwrites"]
+            if item["role_id"] != guild_id and guild.get_role(item["role_id"]) is None
         ]
         if missing_roles:
             warnings.append(f"{len(missing_roles)} deleted role overwrite(s) will be skipped.")
@@ -255,46 +264,58 @@ def validate_recovery_resolution(
     guild: discord.Guild, snapshot: GuildStructureSnapshot, *,
     resolution: str, new_structure_id: int | None = None, confirmation: str | None = None,
 ) -> int | None:
-    """Require an explicit manual assertion before releasing a stuck recovery."""
-    kind = str(resolution).strip().lower()
+    """Require exact IDs and explicit manual confirmation before reconciling a stuck recovery."""
+    guild_id = _validate_recovery_id(getattr(guild, "id", None), "Guild ID")
+    snapshot_id = _validate_recovery_id(
+        getattr(snapshot, "id", None), "Snapshot ID", maximum=MAX_RECOVERY_SNAPSHOT_ID,
+    )
+    original_id = _validate_recovery_id(getattr(snapshot, "structure_id", None), "Original structure ID")
+    if type(resolution) is not str or len(resolution) > 20:
+        raise StructureRecoveryError("Resolution must be release or recovered.")
+    kind = resolution.strip().lower()
+    if kind not in {"release", "recovered"}:
+        raise StructureRecoveryError("Resolution must be release or recovered.")
+    payload = _validated_structure_payload(snapshot)
+
     if kind == "recovered":
-        if new_structure_id is None or int(new_structure_id) <= 0:
-            raise StructureRecoveryError("Provide the ID of the structure that was recreated.")
+        resolved_id = _validate_recovery_id(new_structure_id, "New structure ID")
+        if resolved_id == original_id:
+            raise StructureRecoveryError("The recreated resource must have a different ID from the deleted structure.")
         if snapshot.structure_type == "channel":
-            resource = guild.get_channel(int(new_structure_id))
+            resource = guild.get_channel(resolved_id)
             if resource is None:
                 raise StructureRecoveryError("That channel ID does not exist in this server.")
             actual_type = getattr(getattr(resource, "type", None), "name", "")
-            if actual_type != snapshot.payload.get("type"):
+            if actual_type != payload["type"]:
                 raise StructureRecoveryError("The channel type does not match the saved snapshot.")
-            if resource.name != snapshot.payload.get("name"):
+            if resource.name != payload["name"]:
                 raise StructureRecoveryError("The channel name does not match the saved snapshot.")
         else:
-            resource = guild.get_role(int(new_structure_id))
+            resource = guild.get_role(resolved_id)
             if resource is None:
                 raise StructureRecoveryError("That role ID does not exist in this server.")
-            if resource.name != snapshot.payload.get("name"):
+            if resource.name != payload["name"]:
                 raise StructureRecoveryError("The role name does not match the saved snapshot.")
-        return int(new_structure_id)
-    if kind != "release":
-        raise StructureRecoveryError("Resolution must be release or recovered.")
+        return resolved_id
+
     if new_structure_id is not None:
         raise StructureRecoveryError("Do not provide a new structure ID when releasing a snapshot.")
-    if confirmation != f"RELEASE-{snapshot.id}":
-        raise StructureRecoveryError(f"Type RELEASE-{snapshot.id} exactly to release this stuck snapshot.")
+    expected_confirmation = f"RELEASE-{snapshot_id}"
+    if type(confirmation) is not str or confirmation != expected_confirmation:
+        raise StructureRecoveryError(f"Type {expected_confirmation} exactly to release this stuck snapshot.")
     if snapshot.structure_type == "channel":
-        if guild.get_channel(snapshot.structure_id) is not None:
+        if guild.get_channel(original_id) is not None:
             raise StructureRecoveryError("The original channel ID is present; this snapshot cannot be released.")
-        name = str(snapshot.payload.get("name", ""))
-        expected_type = str(snapshot.payload.get("type", ""))
+        name = payload["name"]
+        expected_type = payload["type"]
         candidates = [
             channel for channel in guild.channels
             if channel.name == name and getattr(getattr(channel, "type", None), "name", "") == expected_type
         ]
     else:
-        if guild.get_role(snapshot.structure_id) is not None:
+        if guild.get_role(original_id) is not None:
             raise StructureRecoveryError("The original role ID is present; this snapshot cannot be released.")
-        name = str(snapshot.payload.get("name", ""))
+        name = payload["name"]
         candidates = [role for role in guild.roles if role.name == name]
     if candidates:
         raise StructureRecoveryError("A resource with the saved name already exists; use recovered with its new ID instead.")
