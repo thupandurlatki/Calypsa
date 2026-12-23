@@ -1,6 +1,8 @@
 """Metadata-only snapshots of deleted Discord roles and channels."""
 from __future__ import annotations
 
+import asyncio
+import aiohttp
 import discord
 import hashlib
 import secrets
@@ -16,6 +18,19 @@ from calypsa.backups import payload_checksum, preview_state_fingerprint
 SUPPORTED_CHANNEL_TYPES = frozenset({"text", "voice", "category"})
 MAX_STRUCTURE_SNAPSHOTS_PER_GUILD = 500
 RECOVERY_REQUEST_RETENTION_DAYS = 30
+
+
+def recovery_outcome_is_ambiguous(error: BaseException) -> bool:
+    """Return whether Discord may have created the resource before its response was lost."""
+    if isinstance(error, discord.HTTPException):
+        status = getattr(error, "status", None)
+        return isinstance(status, int) and (status == 408 or status >= 500)
+    if isinstance(error, (asyncio.TimeoutError, aiohttp.ClientError, ConnectionError, OSError)):
+        return True
+    # Validation errors are raised before the Discord create request. Any
+    # unclassified post-request failure is conservative: retain the snapshot
+    # for manual reconciliation rather than allowing a duplicate recreation.
+    return not isinstance(error, (ValueError, TypeError, StructureRecoveryError))
 
 
 def serialize_deleted_channel(channel: discord.abc.GuildChannel) -> dict[str, object] | None:
@@ -514,19 +529,33 @@ class StructureRecoveryService(StructureSnapshotService):
 
     async def record_failure(
         self, guild_id: int, snapshot_id: int, actor_id: int, reason: str,
+        *, outcome_unknown: bool = False,
     ) -> None:
         snapshot = await self.session.get(GuildStructureSnapshot, snapshot_id)
         if snapshot is None or snapshot.guild_id != guild_id:
             return
-        if snapshot.status == "recovering":
+        if type(outcome_unknown) is not bool:
+            raise ValueError("Recovery outcome_unknown flag must be a boolean.")
+        if snapshot.status == "recovering" and not outcome_unknown:
             snapshot.status = "available"
             snapshot.recovery_started_at = None
+        # For an ambiguous Discord response, keep status=recovering. Existing
+        # reconciliation commands can verify the recreated channel/role and
+        # finalize it; a fresh authorization must not be allowed to duplicate it.
+        event_type = (
+            "structure_recovery_outcome_unknown"
+            if outcome_unknown else "structure_recovery_failed"
+        )
         self.session.add(AuditLogEntry(
-            guild_id=guild_id, event_type="structure_recovery_failed", actor_id=actor_id,
+            guild_id=guild_id, event_type=event_type, actor_id=actor_id,
             target_id=snapshot.structure_id,
             resource_type="discord_channel" if snapshot.structure_type == "channel" else "discord_role",
             resource_id=snapshot.structure_id,
-            details={"snapshot_id": snapshot.id, "reason": str(reason)[:500]},
+            details={
+                "snapshot_id": snapshot.id,
+                "reason": str(reason)[:500],
+                "outcome": "unknown" if outcome_unknown else "failed",
+            },
         ))
         await self.session.commit()
 

@@ -573,3 +573,74 @@ async def test_recovery_request_retention_prunes_only_old_records_in_the_current
             assert {item.request_id for item in remaining} == {"recent-expired", "other-old"}
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_structure_recovery_keeps_snapshot_locked_for_manual_reconciliation():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            snapshot = GuildStructureSnapshot(
+                guild_id=1301,
+                structure_type="channel",
+                structure_id=2302,
+                payload={"name": "rules", "type": "text", "overwrites": []},
+                status="recovering",
+            )
+            session.add(snapshot)
+            await session.commit()
+            snapshot_id = snapshot.id
+
+        async with sessions() as session:
+            service = StructureRecoveryService(session)
+            await service.record_failure(
+                1301, snapshot_id, 3403, "Discord HTTP 503 after create request",
+                outcome_unknown=True,
+            )
+            stored = await session.get(GuildStructureSnapshot, snapshot_id)
+            assert stored is not None
+            assert stored.status == "recovering"
+            assert stored.recovery_started_at is not None
+            with pytest.raises(StructureRecoveryError, match="no available structure snapshot"):
+                await service.create_request(1301, snapshot_id, 3403)
+
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 1301,
+                AuditLogEntry.event_type == "structure_recovery_outcome_unknown",
+            ))
+            assert event is not None
+            assert event.details["outcome"] == "unknown"
+    finally:
+        await engine.dispose()
+
+
+def test_structure_recovery_failure_classification_is_conservative():
+    import asyncio
+    import discord
+    from calypsa.structure_recovery import recovery_outcome_is_ambiguous
+
+    http_408 = discord.HTTPException(
+        SimpleNamespace(status=408, reason="Request Timeout", headers={}),
+        {"message": "request timed out"},
+    )
+    http_503 = discord.HTTPException(
+        SimpleNamespace(status=503, reason="Service Unavailable", headers={}),
+        {"message": "server error"},
+    )
+    http_403 = discord.Forbidden(
+        SimpleNamespace(status=403, reason="Forbidden", headers={}),
+        {"message": "forbidden"},
+    )
+    assert recovery_outcome_is_ambiguous(http_408) is True
+    assert recovery_outcome_is_ambiguous(http_503) is True
+    assert recovery_outcome_is_ambiguous(http_403) is False
+    assert recovery_outcome_is_ambiguous(asyncio.TimeoutError()) is True
+    assert recovery_outcome_is_ambiguous(RuntimeError("unclassified transport failure")) is True
+    assert recovery_outcome_is_ambiguous(ValueError("invalid saved payload")) is False
