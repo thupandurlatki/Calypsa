@@ -513,6 +513,9 @@ async def test_giveaway_reroll_reopens_durable_original_message_announcement():
     )
 
     class Session:
+        async def scalar(self, statement):
+            return item
+
         async def commit(self):
             return None
 
