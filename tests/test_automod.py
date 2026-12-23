@@ -405,3 +405,73 @@ async def test_automod_timeout_definitive_forbidden_is_failed():
     assert case_number == 1
     assert case.status == "failed"
     assert session.commit.await_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timeout_seconds", [True, False, 0, 59, 2_419_201, 1.5, "600"])
+async def test_automod_timeout_revalidates_persisted_duration_before_database_access(timeout_seconds):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService, AutoModViolation
+
+    session = Mock()
+    session.execute = AsyncMock()
+    session.scalar = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    message = SimpleNamespace(guild=None, author=SimpleNamespace())
+
+    result, case_number = await AutoModService(session)._apply_automod_timeout(
+        message, AutoModViolation("anti_spam", "Spam."), timeout_seconds,
+    )
+    assert (result, case_number) == ("timeout_skipped", None)
+    session.execute.assert_not_awaited()
+    session.scalar.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timeout_seconds", [60, 2_419_200])
+async def test_automod_timeout_accepts_configured_duration_boundaries(timeout_seconds):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService, AutoModViolation
+    from calypsa.models import ModerationCase
+
+    class Role:
+        def __init__(self, position):
+            self.position = position
+        def __le__(self, other):
+            return self.position <= other.position
+
+    bot = SimpleNamespace(
+        id=2003,
+        top_role=Role(100),
+        guild_permissions=SimpleNamespace(moderate_members=True),
+    )
+    target = SimpleNamespace(id=2002, top_role=Role(10))
+    async def timeout(duration, *, reason):
+        return None
+    target.timeout = timeout
+    guild = SimpleNamespace(id=2000, me=bot)
+    target.guild = guild
+    message = SimpleNamespace(guild=guild, author=target)
+    counter = SimpleNamespace(last_case_number=0)
+    session = Mock()
+    session.execute = AsyncMock()
+    session.scalar = AsyncMock(return_value=counter)
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    result, case_number = await AutoModService(session)._apply_automod_timeout(
+        message, AutoModViolation("anti_spam", "Spam."), timeout_seconds,
+    )
+    case = next(item for item in (call.args[0] for call in session.add.call_args_list)
+                 if isinstance(item, ModerationCase))
+    assert result == "timeout_applied"
+    assert case_number == 1
+    assert case.duration_seconds == timeout_seconds
+    assert case.status == "completed"

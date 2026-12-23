@@ -322,6 +322,13 @@ class AutoModService:
         self, message: discord.Message, violation: AutoModViolation,
         timeout_seconds: int,
     ) -> tuple[str, int | None]:
+        if (
+            type(timeout_seconds) is not int
+            or not 60 <= timeout_seconds <= 40_320 * 60
+        ):
+            # Revalidate persisted action-policy values at the point of use;
+            # malformed storage must never create an unbounded/instant timeout.
+            return "timeout_skipped", None
         guild = message.guild
         target = message.author
         bot_member = guild.me if guild else None
