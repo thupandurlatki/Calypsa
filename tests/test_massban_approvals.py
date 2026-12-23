@@ -223,23 +223,23 @@ async def test_massban_execution_completion_records_per_target_results(sessions)
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
         async with session.begin():
-            assert await service.record_target_result(
+            assert await service._record_target_result_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 target_id=11, status="started",
             )
-            assert await service.record_target_result(
+            assert await service._record_target_result_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 target_id=11, status="completed", case_number=1,
             )
-            assert await service.record_target_result(
+            assert await service._record_target_result_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 target_id=12, status="started",
             )
-            assert await service.record_target_result(
+            assert await service._record_target_result_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 target_id=12, status="failed", message="Discord rejected action",
             )
-            assert await service.finish_execution(
+            assert await service._finish_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
         stored = await session.get(MassbanApprovalRequest, request.id)
@@ -298,6 +298,27 @@ async def test_massban_cancel_service_rejects_spoofed_or_cross_guild_actor(sessi
             )
         stored = await session.get(MassbanApprovalRequest, request.id)
         assert stored.status == "pending_approval"
+
+
+@pytest.mark.asyncio
+async def test_massban_execution_result_writes_reject_spoofed_or_cross_guild_actor(sessions):
+    from types import SimpleNamespace
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        guild = SimpleNamespace(id=100, owner_id=1)
+        actor = SimpleNamespace(id=99, guild=SimpleNamespace(id=100))
+        with pytest.raises(MassbanApprovalError, match="belong to the target server"):
+            await service.record_target_result(
+                guild=guild, actor=SimpleNamespace(id=99, guild=SimpleNamespace(id=101)),
+                guild_id=100, request_id=1, reviewer_id=99,
+                target_id=11, status="started",
+            )
+        with pytest.raises(MassbanApprovalError, match="identity does not match"):
+            await service.finish_execution(
+                guild=guild, actor=actor, guild_id=100,
+                request_id=1, reviewer_id=98,
+            )
 
 
 @pytest.mark.asyncio
@@ -455,15 +476,15 @@ async def test_interrupted_massban_keeps_completed_and_started_target_state_for_
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
         async with session.begin():
-            assert await service.record_target_result(
+            assert await service._record_target_result_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 target_id=11, status="started",
             )
-            assert await service.record_target_result(
+            assert await service._record_target_result_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 target_id=11, status="completed", case_number=8,
             )
-            assert await service.record_target_result(
+            assert await service._record_target_result_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 target_id=12, status="started",
             )
@@ -478,7 +499,7 @@ async def test_interrupted_massban_keeps_completed_and_started_target_state_for_
             assert not await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
-            assert not await service.finish_execution(
+            assert not await service._finish_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
 
@@ -929,25 +950,25 @@ async def test_massban_service_rejects_invalid_inputs_before_database_access():
         )
     )
     await assert_rejected(
-        lambda: service.record_target_result(
+        lambda: service._record_target_result_unchecked(
             guild_id=100, request_id=1, reviewer_id=99,
             target_id=11, status=[],
         )
     )
     await assert_rejected(
-        lambda: service.record_target_result(
+        lambda: service._record_target_result_unchecked(
             guild_id=100, request_id=1, reviewer_id=99,
             target_id=11, status="completed", case_number=True,
         )
     )
     await assert_rejected(
-        lambda: service.record_target_result(
+        lambda: service._record_target_result_unchecked(
             guild_id=100, request_id=1, reviewer_id=99,
             target_id=11, status="completed", message=123,
         )
     )
     await assert_rejected(
-        lambda: service.finish_execution(
+        lambda: service._finish_execution_unchecked(
             guild_id=100, request_id=1, reviewer_id=99,
             now=datetime(2026, 12, 22, 12),
         )
@@ -1088,7 +1109,7 @@ async def test_record_target_result_fails_closed_on_corrupt_persisted_rows(
         stored.results = corrupt_results
         await session.commit()
 
-        assert not await service.record_target_result(
+        assert not await service._record_target_result_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99,
             target_id=11, status="completed",
         )
@@ -1139,7 +1160,7 @@ async def test_finish_execution_fails_closed_on_corrupt_persisted_rows(
         stored.results = corrupt_results
         await session.commit()
 
-        assert not await service.finish_execution(
+        assert not await service._finish_execution_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99,
         )
         await session.commit()

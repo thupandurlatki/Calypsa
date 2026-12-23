@@ -193,3 +193,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify bot Ban Members permission is rechecked immediately before claim.
 - [ ] Verify malformed request IDs fail before RBAC/database access.
 - [ ] Verify only the original reviewer can claim an approved request and expiry is still persisted first.
+
+
+## Massban result persistence identity (Part 547)
+
+- [ ] Verify cross-guild actors cannot write per-target execution results.
+- [ ] Verify a caller cannot finalize an execution using a different reviewer ID.
+- [ ] Verify valid reviewer context can still persist completed, failed and unknown outcomes after the Discord action.
