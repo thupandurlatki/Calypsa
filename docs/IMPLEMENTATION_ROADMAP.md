@@ -4763,3 +4763,13 @@ changed.
 - Preserve service-level reviewer authorization, expiry processing, bounded results and command behavior.
 - Add a regression proving malformed list limits fail before RBAC lookup.
 - No schema, dependency, permission catalog or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 546): enforce permissions at the massban execution-claim boundary
+
+- Replace caller-supplied permission booleans on the public execution-claim method with Discord guild/actor context.
+- Validate actor membership, guild identity and request ID before permission lookup.
+- Re-check Calypsa reviewer/ban RBAC and Discord Ban Members for both reviewer and bot immediately before consuming the one-shot claim.
+- Keep the raw state transition in a private helper for trusted internal tests; update the execution orchestrator to use the authorized service method.
+- Add regressions for denied RBAC leaving approvals unclaimed, cross-guild actor rejection, and invalid request IDs failing before RBAC.
+- Preserve expiry-first behavior, reviewer-bound recovery, per-target manual recovery and audit events; no schema, migration, dependency, permission-catalog or command syntax changes.
