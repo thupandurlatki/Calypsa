@@ -1,6 +1,8 @@
 """Database-backed AutoMod rules and message enforcement."""
 from __future__ import annotations
 
+import asyncio
+import aiohttp
 import re
 import time
 import unicodedata
@@ -361,9 +363,25 @@ class AutoModService:
             await target.timeout(timeout, reason=f"AutoMod case #{case_number}: {violation.reason}"[:512])
             case.status = "completed"
             result = "timeout_applied"
-        except (discord.Forbidden, discord.NotFound, discord.HTTPException):
+        except (discord.Forbidden, discord.NotFound):
+            # A definitive Discord rejection is safe to classify as failed.
             case.status = "failed"
             result = "timeout_failed"
+        except discord.HTTPException as exc:
+            if exc.status == 408 or exc.status >= 500:
+                case.status = "unknown"
+                result = "timeout_unknown"
+            else:
+                case.status = "failed"
+                result = "timeout_failed"
+        except (asyncio.TimeoutError, aiohttp.ClientError):
+            case.status = "unknown"
+            result = "timeout_unknown"
+        except Exception:
+            # The pending case is already durable and the request reached the
+            # external side-effect boundary. Conservatively require inspection.
+            case.status = "unknown"
+            result = "timeout_unknown"
         await self.session.commit()
         return result, case_number
 

@@ -279,3 +279,129 @@ async def test_automod_timeout_policy_rejects_invalid_duration_types_and_ranges(
     session.scalar.assert_not_awaited()
     session.add.assert_not_called()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        __import__("discord").HTTPException(
+            __import__("types").SimpleNamespace(status=503, reason="Service Unavailable", headers={}),
+            {"message": "Discord server error"},
+        ),
+        __import__("discord").HTTPException(
+            __import__("types").SimpleNamespace(status=408, reason="Request Timeout", headers={}),
+            {"message": "Discord request timeout"},
+        ),
+        __import__("asyncio").TimeoutError(),
+        __import__("aiohttp").ClientError("connection reset"),
+        RuntimeError("unclassified response failure"),
+    ],
+    ids=["http-503", "http-408", "async-timeout", "transport-error", "unexpected-error"],
+)
+async def test_automod_timeout_ambiguous_outcomes_are_persisted_as_unknown(error):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService, AutoModViolation
+    from calypsa.models import ModerationCase
+
+    bot = SimpleNamespace(
+        id=1003,
+        top_role=SimpleNamespace(position=100),
+        guild_permissions=SimpleNamespace(moderate_members=True),
+    )
+    target = SimpleNamespace(
+        id=1002,
+        top_role=SimpleNamespace(position=10),
+    )
+
+    async def timeout(duration, *, reason):
+        raise error
+
+    target.timeout = timeout
+
+    class Role:
+        def __init__(self, position):
+            self.position = position
+
+        def __le__(self, other):
+            return self.position <= other.position
+
+    bot.top_role = Role(100)
+    target.top_role = Role(10)
+    guild = SimpleNamespace(id=1000, me=bot)
+    target.guild = guild
+    message = SimpleNamespace(guild=guild, author=target)
+    counter = SimpleNamespace(last_case_number=0)
+    session = Mock()
+    session.execute = AsyncMock()
+    session.scalar = AsyncMock(return_value=counter)
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    result, case_number = await AutoModService(session)._apply_automod_timeout(
+        message,
+        AutoModViolation("anti_spam", "Message rate exceeded."),
+        600,
+    )
+    case = next(item for item in (call.args[0] for call in session.add.call_args_list)
+                 if isinstance(item, ModerationCase))
+    assert result == "timeout_unknown"
+    assert case_number == 1
+    assert case.status == "unknown"
+    assert session.commit.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_automod_timeout_definitive_forbidden_is_failed():
+    import discord
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService, AutoModViolation
+    from calypsa.models import ModerationCase
+
+    bot = SimpleNamespace(
+        id=1013,
+        top_role=SimpleNamespace(position=100),
+        guild_permissions=SimpleNamespace(moderate_members=True),
+    )
+    target = SimpleNamespace(
+        id=1012,
+        top_role=SimpleNamespace(position=10),
+    )
+
+    async def timeout(duration, *, reason):
+        raise discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden", headers={}),
+            {"message": "Missing permission"},
+        )
+
+    target.timeout = timeout
+    class Role:
+        def __init__(self, position):
+            self.position = position
+        def __le__(self, other):
+            return self.position <= other.position
+    bot.top_role = Role(100)
+    target.top_role = Role(10)
+    guild = SimpleNamespace(id=1010, me=bot)
+    target.guild = guild
+    message = SimpleNamespace(guild=guild, author=target)
+    counter = SimpleNamespace(last_case_number=0)
+    session = Mock()
+    session.execute = AsyncMock()
+    session.scalar = AsyncMock(return_value=counter)
+    session.add = Mock()
+    session.commit = AsyncMock()
+
+    result, case_number = await AutoModService(session)._apply_automod_timeout(
+        message, AutoModViolation("anti_spam", "Spam."), 600,
+    )
+    case = next(item for item in (call.args[0] for call in session.add.call_args_list)
+                 if isinstance(item, ModerationCase))
+    assert result == "timeout_failed"
+    assert case_number == 1
+    assert case.status == "failed"
+    assert session.commit.await_count == 2
