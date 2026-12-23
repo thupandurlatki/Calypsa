@@ -293,8 +293,10 @@ async def test_rbac_mutations_reject_invalid_inputs_before_database_access():
         def __getattr__(self, name):
             raise AssertionError(f"Database access attempted through {name}")
 
-    service = __import__("calypsa.rbac", fromlist=["RBACService"]).RBACService(NoDatabaseAccess())
-    actor = __import__("calypsa.rbac", fromlist=["Subject"]).Subject(
+    from calypsa.rbac import RBACService, Subject
+
+    service = RBACService(NoDatabaseAccess())
+    actor = Subject(
         guild_id=950, user_id=9001, is_guild_owner=True,
     )
 
@@ -308,7 +310,7 @@ async def test_rbac_mutations_reject_invalid_inputs_before_database_access():
         await service.revoke_role(950, 0, 1, actor)
     with pytest.raises(ValueError, match="role IDs"):
         await service.check_many(
-            __import__("calypsa.rbac", fromlist=["Subject"]).Subject(
+            Subject(
                 guild_id=950, user_id=9002, role_ids=(1,),
             ),
             ("moderation.ban",),

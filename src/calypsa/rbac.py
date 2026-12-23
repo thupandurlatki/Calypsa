@@ -169,13 +169,13 @@ class RBACService:
         self.session = session
 
     async def ensure_builtin_roles(self, guild_id: int) -> None:
-        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
         """Create baseline roles and backfill missing defaults on existing system roles.
 
         Existing administrator-added permissions are preserved. A same-named
         non-system role is left untouched to avoid taking ownership of a custom
         role created by a server administrator.
         """
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
         priorities = {"Trusted": 10, "Moderator": 50, "Admin": 100}
         for name, permissions in BUILTIN_ROLE_PERMISSIONS.items():
             role = await self.session.scalar(
