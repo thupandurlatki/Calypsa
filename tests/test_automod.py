@@ -483,3 +483,98 @@ async def test_automod_timeout_accepts_configured_duration_boundaries(timeout_se
     assert case_number == 1
     assert case.duration_seconds == timeout_seconds
     assert case.status == "completed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        __import__("discord").HTTPException(
+            __import__("types").SimpleNamespace(status=503, reason="Service Unavailable", headers={}),
+            {"message": "Discord server error"},
+        ),
+        __import__("discord").HTTPException(
+            __import__("types").SimpleNamespace(status=408, reason="Request Timeout", headers={}),
+            {"message": "Discord request timeout"},
+        ),
+        __import__("asyncio").TimeoutError(),
+        __import__("aiohttp").ClientError("connection reset"),
+        RuntimeError("unexpected transport wrapper failure"),
+    ],
+    ids=["http-503", "http-408", "async-timeout", "transport-error", "unexpected-error"],
+)
+async def test_automod_message_delete_ambiguous_outcome_is_recorded_without_false_failure(error):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService, AutoModViolation
+    from calypsa.models import AuditLogEntry, AutoModIncident
+
+    message = SimpleNamespace(
+        id=7001,
+        guild=SimpleNamespace(id=7002),
+        author=SimpleNamespace(id=7003),
+        channel=SimpleNamespace(id=7004),
+        attachments=[],
+    )
+    message.delete = AsyncMock(side_effect=error)
+    session = Mock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    service = AutoModService(session)
+    service.inspect_message = AsyncMock(
+        return_value=AutoModViolation("anti_link", "External links are blocked."),
+    )
+    service.get_action_policy = AsyncMock(return_value=None)
+
+    await service.enforce_message(message)
+
+    records = [call.args[0] for call in session.add.call_args_list]
+    incident = next(item for item in records if isinstance(item, AutoModIncident))
+    audit = next(item for item in records if isinstance(item, AuditLogEntry))
+    assert incident.action == "delete_outcome_unknown"
+    assert incident.details["message_delete_action"] == "delete_outcome_unknown"
+    assert incident.details["message_delete_error"] is not None
+    assert audit.details["action"] == "delete_outcome_unknown"
+    assert audit.details["message_delete_error"] == incident.details["message_delete_error"]
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_automod_message_delete_definitive_permission_rejection_stays_failed():
+    import discord
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from calypsa.automod import AutoModService, AutoModViolation
+    from calypsa.models import AutoModIncident
+
+    message = SimpleNamespace(
+        id=7101,
+        guild=SimpleNamespace(id=7102),
+        author=SimpleNamespace(id=7103),
+        channel=SimpleNamespace(id=7104),
+        attachments=[],
+    )
+    message.delete = AsyncMock(side_effect=discord.Forbidden(
+        SimpleNamespace(status=403, reason="Forbidden", headers={}),
+        {"message": "Missing permission"},
+    ))
+    session = Mock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    service = AutoModService(session)
+    service.inspect_message = AsyncMock(
+        return_value=AutoModViolation("anti_link", "External links are blocked."),
+    )
+    service.get_action_policy = AsyncMock(return_value=None)
+
+    await service.enforce_message(message)
+
+    incident = next(
+        call.args[0] for call in session.add.call_args_list
+        if isinstance(call.args[0], AutoModIncident)
+    )
+    assert incident.action == "delete_failed_missing_permission"
+    assert incident.details["message_delete_action"] == "delete_failed_missing_permission"
+    assert incident.details["message_delete_error"] is None

@@ -486,10 +486,24 @@ class AutoModService:
             action = "already_deleted"
         except discord.Forbidden:
             action = "delete_failed_missing_permission"
-        except discord.HTTPException:
-            action = "delete_failed"
+        except discord.HTTPException as exc:
+            if exc.status == 408 or exc.status >= 500:
+                action = "delete_outcome_unknown"
+                delete_error = f"discord_http_{exc.status}"
+            else:
+                action = "delete_failed"
+                delete_error = f"discord_http_{exc.status}"
+        except (asyncio.TimeoutError, aiohttp.ClientError, ConnectionError, OSError) as exc:
+            action = "delete_outcome_unknown"
+            delete_error = type(exc).__name__
+        except Exception as exc:
+            # A delete request may have reached Discord even if a wrapper or
+            # transport failed unexpectedly. Preserve an explicit unknown state.
+            action = "delete_outcome_unknown"
+            delete_error = type(exc).__name__
 
         delete_action = action
+        delete_error: str | None = None
         case_number = None
         policy = await self.get_action_policy(message.guild.id, violation.rule_type)
         if policy is not None and policy.action == "timeout" and policy.timeout_seconds:
@@ -508,6 +522,7 @@ class AutoModService:
             details={
                 "rule_id": violation.rule_id,
                 "message_delete_action": delete_action,
+                "message_delete_error": delete_error,
                 "attachment_count": len(message.attachments),
             },
         ))
@@ -521,6 +536,7 @@ class AutoModService:
                 "rule_type": violation.rule_type,
                 "rule_id": violation.rule_id,
                 "action": action,
+                "message_delete_error": delete_error,
             },
         ))
         await self.session.commit()
