@@ -1899,3 +1899,59 @@ async def test_direct_massban_confirmation_is_one_shot_during_execution(monkeypa
     first.followup.send.assert_awaited_once()
 
 
+
+
+@pytest.mark.asyncio
+async def test_massban_confirmation_timeout_marks_message_expired_and_disables_controls() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    actor = SimpleNamespace(id=1001)
+    view = MassbanConfirmView(
+        SimpleNamespace(database=object()),
+        SimpleNamespace(id=2002, owner_id=9999),
+        actor,
+        [SimpleNamespace(id=3003)],
+        "test reason",
+    )
+    message = SimpleNamespace(edit=AsyncMock())
+    view.message = message
+
+    await view.on_timeout()
+
+    message.edit.assert_awaited_once_with(
+        content="Massban confirmation expired. No bans were executed.",
+        view=view,
+    )
+    assert view._processing is True
+    assert all(child.disabled for child in view.children)
+
+
+@pytest.mark.asyncio
+async def test_massban_confirmation_timeout_does_not_interrupt_in_flight_action() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    actor = SimpleNamespace(id=1001)
+    view = MassbanConfirmView(
+        SimpleNamespace(database=object()),
+        SimpleNamespace(id=2002, owner_id=9999),
+        actor,
+        [SimpleNamespace(id=3003)],
+        "test reason",
+    )
+    message = SimpleNamespace(edit=AsyncMock())
+    view.message = message
+    view._processing = True
+
+    await view.on_timeout()
+
+    message.edit.assert_not_awaited()
+    assert view._processing is True
+
+
+def test_massban_command_stores_the_ephemeral_confirmation_message() -> None:
+    callback = getattr(massban_command, "callback", massban_command)
+    source = inspect.getsource(callback)
+    assert "wait=True" in source
+    assert "view.message = confirmation_message" in source

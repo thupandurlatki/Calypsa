@@ -4827,3 +4827,12 @@ changed.
 - Add asynchronous regressions for duplicate staff-approval submission, duplicate direct-bypass execution, and confirm/cancel races while persistence or execution is paused.
 - Preserve requester identity binding, approval/bypass checks, durable request creation and execution audit behavior; no database schema, migration, permission catalog, dependency or command syntax changes.
 
+
+
+### Phase 16 — Release verification (Part 553): make expired massban confirmations visibly expire
+
+- Retain the ephemeral confirmation message returned by Discord and edit it when its 60-second view expires.
+- Disable both confirmation controls and state clearly that no bans were executed after an untouched view expires.
+- Do not expire or edit a view while its one-shot processing claim is already active; long-running request submission/direct execution can finish normally.
+- Add regressions for expiry rendering, disabled controls, active-operation protection and retention of the sent message handle.
+- No schema, migration, permission catalog, dependency or command syntax changes.

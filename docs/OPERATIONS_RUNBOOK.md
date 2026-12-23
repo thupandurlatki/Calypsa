@@ -1249,3 +1249,12 @@ direct execution is running. The same guard arbitrates against the cancel button
 so concurrent component callbacks cannot both submit and cancel the same view.
 This in-memory guard is scoped to the originating bot process; durable approval
 and execution-claim services remain authoritative for cross-process safety.
+
+
+## Massban confirmation expiry behavior (Part 553)
+
+The slash massban command keeps the returned ephemeral message handle. When the
+60-second confirmation window expires without an action, the view disables its
+controls and edits the message to say that the confirmation expired and no bans
+were executed. The timeout handler does nothing while a confirmation is already
+being processed, so it cannot interrupt a request or direct execution in flight.

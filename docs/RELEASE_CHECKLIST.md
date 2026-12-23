@@ -238,3 +238,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cancel is rejected once confirmation processing has claimed the view.
 - [ ] Verify confirm is rejected once cancellation has claimed the view.
 - [ ] Verify only the original requester can confirm or cancel and current approval/bypass checks remain active.
+
+
+## Massban confirmation expiry (Part 553)
+
+- [ ] Verify an untouched confirmation view edits its ephemeral message to an expired/no-bans-executed state.
+- [ ] Verify both buttons are disabled after expiry.
+- [ ] Verify expiry does not interrupt a confirmation already in progress.
+- [ ] Verify the slash command retains the returned ephemeral message handle.

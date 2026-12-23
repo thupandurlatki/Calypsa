@@ -1157,7 +1157,26 @@ class MassbanConfirmView(discord.ui.View):
         # Claim the action synchronously before the first await so only one
         # callback can submit/execute the batch or race the cancel button.
         self._processing = False
+        self.message: discord.WebhookMessage | None = None
         self.confirm.label = "Confirm direct massban" if bypass_approval else "Submit for staff approval"
+
+    async def on_timeout(self) -> None:
+        """Mark the ephemeral confirmation as expired instead of leaving stale buttons."""
+        if self._processing:
+            return
+        self._processing = True
+        for child in self.children:
+            child.disabled = True
+        self.stop()
+        if self.message is None:
+            return
+        try:
+            await self.message.edit(
+                content="Massban confirmation expired. No bans were executed.",
+                view=self,
+            )
+        except discord.HTTPException:
+            log.warning("Could not update the expired massban confirmation message.")
 
     @discord.ui.button(label="Submit for staff approval", style=discord.ButtonStyle.danger)
     async def confirm(
@@ -1339,12 +1358,14 @@ async def massban_command(
         return
     preview = "\n".join(f"• {target} (ID: {target.id})" for target in targets)
     view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason, bypass_approval=bypass)
-    await interaction.followup.send(
+    confirmation_message = await interaction.followup.send(
         f"**Confirm massban of {len(targets)} member(s)?**\n{preview}\n"
         f"Reason: {clean_reason}\nThis confirmation expires in 60 seconds.",
         view=view,
         ephemeral=True,
+        wait=True,
     )
+    view.message = confirmation_message
 
 
 @app_commands.command(name="massban-cancel", description="Cancel your own pending massban request.")
