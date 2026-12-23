@@ -486,7 +486,11 @@ class RBACService:
         scope = _bounded_text(scope, "Exemption scope", maximum=100)
         if created_by is not None:
             created_by = _positive_integer(created_by, "Exemption creator ID", maximum=MAX_POSTGRES_BIGINT)
-        if reason is not None:
-            reason = _bounded_text(reason, "Exemption reason", maximum=500)
+        if reason is not None and (
+            not isinstance(reason, str)
+            or len(reason) > 500
+            or any(ord(character) < 32 for character in reason)
+        ):
+            raise ValueError("Exemption reason must be a string of at most 500 printable characters.")
         self.session.add(PermissionExemption(guild_id=guild_id, subject_type=subject_type, subject_id=subject_id, scope=scope, created_by=created_by, reason=reason))
         await self.session.flush()

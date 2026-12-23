@@ -299,6 +299,12 @@ async def test_rbac_mutations_reject_invalid_inputs_before_database_access():
     actor = Subject(
         guild_id=950, user_id=9001, is_guild_owner=True,
     )
+    assert await service.check_many(actor, ()) == {}
+    owner_decisions = await service.check_many(
+        actor, ("moderation.ban", "channels.lock", "moderation.ban"),
+    )
+    assert tuple(owner_decisions) == ("moderation.ban", "channels.lock")
+    assert all(decision.allowed for decision in owner_decisions.values())
 
     with pytest.raises(ValueError, match="priority"):
         await service.create_role(950, "Valid role", True, actor)
