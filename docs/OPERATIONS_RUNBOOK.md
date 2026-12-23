@@ -1213,3 +1213,13 @@ The direct bypass service validates the guild ID, actor ID and actor's guild
 membership, then validates the full target batch and reason before checking
 Discord Ban Members or querying Calypsa RBAC. Invalid input must not trigger a
 permission lookup, database access, bypass audit or moderation request.
+
+
+## Database-bound slash interaction acknowledgement (Part 549)
+
+Lockdown, status, voice-test and massban acknowledge their Discord interaction
+before database-backed RBAC checks. Massban also defers before fetching members
+from Discord. Permission failures and the massban confirmation view are delivered
+as ephemeral follow-ups after the defer. This protects the initial three-second
+interaction acknowledgement window without changing authorization or moderation
+policy.

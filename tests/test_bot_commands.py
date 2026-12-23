@@ -1,3 +1,5 @@
+import inspect
+
 import pytest
 
 from calypsa.command_parity import security_group
@@ -19,6 +21,8 @@ from calypsa.bot import (
     massban_inspect_command,
     massban_review_command,
     modstats_command,
+    status_command,
+    voice_test_command,
     mute_command,
     panic_command,
     ping,
@@ -1682,3 +1686,13 @@ async def test_on_message_skips_automod_afk_and_commands_for_handled_honeypot_me
     bot._automod_message.assert_not_awaited()
     bot._handle_afk_message.assert_not_awaited()
     bot.process_commands.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [lockdown_command, massban_command, status_command, voice_test_command],
+)
+def test_database_bound_slash_commands_defer_before_database_access(command) -> None:
+    callback = getattr(command, "callback", command)
+    source = inspect.getsource(callback)
+    assert source.index("interaction.response.defer") < source.index("client.database.session")

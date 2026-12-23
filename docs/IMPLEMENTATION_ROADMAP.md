@@ -4790,3 +4790,12 @@ changed.
 - Validate target batch and reason before inspecting Discord permissions, querying RBAC/DB, persisting the bypass audit, or invoking moderation.
 - Add regressions proving malformed IDs, cross-guild actors, empty/foreign target sets and blank reasons fail before permission or database access.
 - Preserve the existing 1–5 unique target rule, ban permission checks, bypass audit and per-target outcome handling; no schema, migration, dependency, permission catalog or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 549): acknowledge database-bound slash commands early
+
+- Defer the initial Discord interaction before database-backed RBAC checks in lockdown, status and voice-test commands.
+- Defer massban before RBAC lookups and remote member fetches; send permission errors and the confirmation view through the deferred follow-up.
+- Preserve preflight validation, ephemeral visibility, command permissions, massban confirmation controls and moderation behavior.
+- Add a regression guard that checks each affected command acknowledges before opening its database session.
+- No schema, migration, permission catalog, dependency or prefix-command behavior changes.

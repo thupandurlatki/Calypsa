@@ -1282,6 +1282,9 @@ async def massban_command(
     if not clean_reason or len(clean_reason) > 1000:
         await interaction.response.send_message("Reason must contain 1–1000 characters.", ephemeral=True)
         return
+    # Permission checks and member fetches can involve database/network I/O.
+    # Defer first so a slow guild or database cannot expire the initial response.
+    await interaction.response.defer(ephemeral=True)
     try:
         async with client.database.session() as session:
             subject = Subject(
@@ -1293,7 +1296,7 @@ async def massban_command(
             decision = await rbac.check(subject, "moderation.massban")
             bypass = (await rbac.check(subject, "moderation.massban.bypass_approval")).allowed
             if not decision.allowed:
-                await interaction.response.send_message(
+                await interaction.followup.send(
                     "Missing Calypsa permission: moderation.massban.", ephemeral=True
                 )
                 return
@@ -1304,21 +1307,20 @@ async def massban_command(
                 try:
                     target = await interaction.guild.fetch_member(user_id)
                 except discord.NotFound:
-                    await interaction.response.send_message(
+                    await interaction.followup.send(
                         f"Member ID {user_id} is not in this server.", ephemeral=True
                     )
                     return
             targets.append(target)
     except Exception:
         log.exception("Could not prepare massban confirmation.")
-        if not interaction.response.is_done():
-            await interaction.response.send_message(
-                "Could not prepare the massban request.", ephemeral=True
-            )
+        await interaction.followup.send(
+            "Could not prepare the massban request.", ephemeral=True
+        )
         return
     preview = "\n".join(f"• {target} (ID: {target.id})" for target in targets)
     view = MassbanConfirmView(client, interaction.guild, interaction.user, targets, clean_reason, bypass_approval=bypass)
-    await interaction.response.send_message(
+    await interaction.followup.send(
         f"**Confirm massban of {len(targets)} member(s)?**\n{preview}\n"
         f"Reason: {clean_reason}\nThis confirmation expires in 60 seconds.",
         view=view,
@@ -1808,6 +1810,9 @@ async def lockdown_command(interaction: discord.Interaction) -> None:
             "Bot is missing Discord manage_channels permission.", ephemeral=True
         )
         return
+    # Acknowledge before database-backed RBAC checks; Discord requires an initial
+    # interaction response promptly, even when PostgreSQL is under load.
+    await interaction.response.defer(ephemeral=True)
     try:
         async with client.database.session() as session:
             subject = Subject(
@@ -1819,21 +1824,20 @@ async def lockdown_command(interaction: discord.Interaction) -> None:
             for permission in ("channels.lockdown", "channels.lock"):
                 decision = await rbac.check(subject, permission)
                 if not decision.allowed:
-                    await interaction.response.send_message(
+                    await interaction.followup.send(
                         f"Missing Calypsa permission: {permission}.", ephemeral=True
                     )
                     return
     except Exception:
         log.exception("Could not authorize lockdown request.")
-        await interaction.response.send_message("Could not authorize lockdown.", ephemeral=True)
+        await interaction.followup.send("Could not authorize lockdown.", ephemeral=True)
         return
     # Include categories and every guild channel type. Threads inherit their
     # parent's permissions and are therefore covered by the parent overwrite.
     channels = list(interaction.guild.channels)
     if not channels:
-        await interaction.response.send_message("No server channels were found.", ephemeral=True)
+        await interaction.followup.send("No server channels were found.", ephemeral=True)
         return
-    await interaction.response.defer(ephemeral=True)
     locked_count = 0
     failures: list[str] = []
     for channel in channels:
@@ -2324,12 +2328,12 @@ async def voice_test_command(interaction: discord.Interaction) -> None:
         user_id=interaction.user.id,
         is_guild_owner=interaction.user.id == interaction.guild.owner_id,
     )
+    await interaction.response.defer(ephemeral=True)
     async with client.database.session() as session:
         allowed = (await RBACService(session).check(subject, "voice.test")).allowed
     if not allowed:
-        await interaction.response.send_message("Missing Calypsa permission: voice.test.", ephemeral=True)
+        await interaction.followup.send("Missing Calypsa permission: voice.test.", ephemeral=True)
         return
-    await interaction.response.defer(ephemeral=True)
     try:
         result = await run_voice_loopback_test(state.channel)
     except (RuntimeError, discord.Forbidden, discord.HTTPException, asyncio.TimeoutError) as exc:
@@ -2357,12 +2361,12 @@ async def status_command(interaction: discord.Interaction) -> None:
         user_id=interaction.user.id,
         is_guild_owner=interaction.user.id == interaction.guild.owner_id,
     )
+    await interaction.response.defer(ephemeral=True)
     async with client.database.session() as session:
         allowed = (await RBACService(session).check(subject, "logs.view")).allowed
     if not allowed:
-        await interaction.response.send_message("Missing Calypsa permission: logs.view.", ephemeral=True)
+        await interaction.followup.send("Missing Calypsa permission: logs.view.", ephemeral=True)
         return
-    await interaction.response.defer(ephemeral=True)
     snapshot = await collect_health_snapshot(client)
     state, details = health_summary(snapshot)
     embed = discord.Embed(

@@ -207,3 +207,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify invalid actor/guild identifiers and cross-guild actors fail before permission checks.
 - [ ] Verify invalid target batches and blank/oversized reasons fail before Discord permission inspection and RBAC/database access.
 - [ ] Verify valid direct bypass still requires actor/bot Discord Ban Members and Calypsa moderation.ban before writing the bypass audit.
+
+
+## Database-bound slash interaction acknowledgement (Part 549)
+
+- [ ] Verify lockdown defers before its database-backed RBAC checks and reports denial ephemerally.
+- [ ] Verify status and voice-test defer before opening a database session.
+- [ ] Verify massban defers before RBAC and remote member fetches, and still presents the confirmation view.
+- [ ] Verify all permission-denied responses remain ephemeral and no moderation action occurs before confirmation.
