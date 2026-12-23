@@ -10,8 +10,15 @@ from calypsa.models import AuditLogEntry, GuildAutoRole, ReactionRole, Temporary
 class RoleLifecycleError(ValueError):
     """Invalid role lifecycle configuration or operation."""
 
+
+class RoleLifecycleService:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
     @staticmethod
-    def _validate_id(value: object, label: str, *, maximum: int = 9_223_372_036_854_775_807) -> int:
+    def _validate_id(
+        value: object, label: str, *, maximum: int = 9_223_372_036_854_775_807,
+    ) -> int:
         if type(value) is not int or not 1 <= value <= maximum:
             raise RoleLifecycleError(f"{label} must be a positive integer no greater than {maximum}.")
         return value
@@ -20,11 +27,7 @@ class RoleLifecycleError(ValueError):
     def _validate_optional_id(value: object | None, label: str) -> int | None:
         if value is None:
             return None
-        return RoleLifecycleError._validate_id(value, label)
-
-class RoleLifecycleService:
-    def __init__(self, session: AsyncSession) -> None:
-        self.session = session
+        return RoleLifecycleService._validate_id(value, label)
 
     async def _serialize_autorole_configuration(self, guild_id: int) -> None:
         """Serialize first-time autorole setup and clear/update operations on PostgreSQL."""
