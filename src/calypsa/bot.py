@@ -3151,7 +3151,10 @@ async def automod_incidents_command(
     await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 
-@app_commands.command(name="permission-catalog", description="Browse every registered Calypsa RBAC permission.")
+@app_commands.command(
+    name="permission-catalog",
+    description="Browse every registered Calypsa RBAC permission.",
+)
 @app_commands.guild_only()
 @app_commands.describe(page="Catalog page (20 permissions per page)")
 async def permission_catalog_command(
@@ -3166,7 +3169,10 @@ async def permission_catalog_command(
         await interaction.response.send_message(str(exc), ephemeral=True)
         return
     embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
-    embed.set_footer(text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · use /permission-catalog page:{min(page + 1, total)} for the next page")
+    embed.set_footer(
+        text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · "
+        f"next page: /permission-catalog page:{min(page + 1, total)}"
+    )
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
