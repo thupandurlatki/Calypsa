@@ -227,7 +227,7 @@ class PrefixCommands(commands.Cog):
                 policy = await AutoModService(session).configure_action_policy(
                     guild.id, actor.id, rule_type.casefold(), action.casefold(), timeout_minutes,
                 )
-            except ValueError as exc:
+            except (ValueError, ModerationError) as exc:
                 await ctx.reply(str(exc), mention_author=False)
                 return
         if policy.action == "timeout":
@@ -527,7 +527,7 @@ class PrefixCommands(commands.Cog):
                 return
             try:
                 policy = await ModerationService(session).configure_warning_policy(
-                    guild.id, actor.id, enabled=True, threshold=threshold,
+                    guild, actor, enabled=True, threshold=threshold,
                     timeout_minutes=timeout_minutes, window_days=window_days,
                 )
             except ValueError as exc:
@@ -551,7 +551,7 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply("Warning escalation is already disabled.", mention_author=False)
                 return
             await ModerationService(session).configure_warning_policy(
-                guild.id, actor.id, enabled=False, threshold=current.threshold,
+                guild, actor, enabled=False, threshold=current.threshold,
                 timeout_minutes=max(1, current.timeout_seconds // 60),
                 window_days=max(1, current.window_seconds // 86400),
             )

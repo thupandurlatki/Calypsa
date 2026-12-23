@@ -472,16 +472,41 @@ class ModerationService:
         return await self.session.get(GuildWarningPolicy, guild_id)
 
     async def configure_warning_policy(
-        self, guild_id: int, actor_id: int, *, enabled: bool,
+        self, guild: discord.Guild, actor: discord.Member, *, enabled: bool,
         threshold: int = 3, window_days: int = 30, timeout_minutes: int = 60,
     ) -> GuildWarningPolicy:
-        if not 2 <= threshold <= 10:
-            raise ValueError("Warning threshold must be between 2 and 10.")
-        if not 1 <= window_days <= 90:
-            raise ValueError("Warning window must be between 1 and 90 days.")
-        if not 1 <= timeout_minutes <= 40320:
-            raise ValueError("Escalation timeout must be between 1 and 40,320 minutes.")
+        guild_id = getattr(guild, "id", None)
+        actor_id = getattr(actor, "id", None)
+        if type(guild_id) is not int or not 1 <= guild_id <= 9_223_372_036_854_775_807:
+            raise ValueError("Guild ID must be a positive PostgreSQL BIGINT.")
+        if type(actor_id) is not int or not 1 <= actor_id <= 9_223_372_036_854_775_807:
+            raise ValueError("Actor ID must be a positive PostgreSQL BIGINT.")
+        if getattr(getattr(actor, "guild", None), "id", None) != guild_id:
+            raise ModerationError("Actor must belong to the server whose warning policy is being configured.")
+        if type(enabled) is not bool:
+            raise ValueError("Warning policy enabled flag must be a boolean.")
+        if type(threshold) is not int or not 2 <= threshold <= 10:
+            raise ValueError("Warning threshold must be an integer between 2 and 10.")
+        if type(window_days) is not int or not 1 <= window_days <= 90:
+            raise ValueError("Warning window must be an integer between 1 and 90 days.")
+        if type(timeout_minutes) is not int or not 1 <= timeout_minutes <= 40320:
+            raise ValueError("Escalation timeout must be an integer between 1 and 40,320 minutes.")
+
+        subject = Subject(
+            guild_id=guild_id,
+            user_id=actor_id,
+            is_guild_owner=(actor_id == guild.owner_id),
+        )
+        if not (await self.rbac.check(subject, "moderation.warning_policy.manage")).allowed:
+            raise ModerationError("Missing Calypsa permission: moderation.warning_policy.manage.")
+
         policy = await self.session.get(GuildWarningPolicy, guild_id)
+        previous = None if policy is None else {
+            "enabled": policy.enabled,
+            "threshold": policy.threshold,
+            "window_days": policy.window_seconds // 86400,
+            "timeout_minutes": policy.timeout_seconds // 60,
+        }
         if policy is None:
             policy = GuildWarningPolicy(guild_id=guild_id)
             self.session.add(policy)
@@ -490,6 +515,18 @@ class ModerationService:
         policy.window_seconds = window_days * 86400
         policy.timeout_seconds = timeout_minutes * 60
         policy.updated_by = actor_id
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="moderation_warning_policy_configured",
+            actor_id=actor_id,
+            details={
+                "previous": previous,
+                "enabled": enabled,
+                "threshold": threshold,
+                "window_days": window_days,
+                "timeout_minutes": timeout_minutes,
+            },
+        ))
         await self.session.commit()
         return policy
 
