@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 460 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 461 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1368,3 +1368,12 @@ permission in the subject's current guild, while a user-level override in the
 current guild still takes effect. This complements Part 458's foreign-role
 grant and role-override test and protects the guild boundary for both subject
 types accepted by the RBAC override model. Test and documentation only.
+
+### Phase 15 — Production readiness (Part 461): isolate RBAC management authority by guild
+
+A regression test gives a subject in one guild the ID of a high-priority role
+from another guild, where that foreign role holds `rbac.manage`. The subject
+must not be able to mutate a local managed role, create a local permission grant
+or produce a local RBAC audit event. This covers the management-authority and
+role-hierarchy path in addition to the permission-read isolation tests from
+Parts 458 and 460. No runtime code, schema or grant changes.
