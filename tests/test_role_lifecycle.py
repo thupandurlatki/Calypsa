@@ -105,6 +105,9 @@ async def test_temporary_role_cleanup_does_not_delete_a_concurrent_extension():
             )
             record_id = original.id
             original_expiry = original.expires_at
+            # SQLite's DateTime type discards timezone metadata on round-trip.
+            if original_expiry.utcoffset() is None:
+                original_expiry = original_expiry.replace(tzinfo=UTC)
             await service.grant_temporary_role(
                 952, 5003, 8003, 9004, timedelta(minutes=30),
             )

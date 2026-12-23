@@ -480,6 +480,7 @@ class AutoModService:
         if violation is None or message.guild is None:
             return violation
         action = "deleted"
+        delete_error: str | None = None
         try:
             await message.delete(reason=f"Calypsa AutoMod: {violation.reason}")
         except discord.NotFound:
@@ -503,7 +504,6 @@ class AutoModService:
             delete_error = type(exc).__name__
 
         delete_action = action
-        delete_error: str | None = None
         case_number = None
         policy = await self.get_action_policy(message.guild.id, violation.rule_type)
         if policy is not None and policy.action == "timeout" and policy.timeout_seconds:
