@@ -1050,3 +1050,5 @@ Each `massban-requests` listing expires at most 100 old pending requests in asce
 A requester cancellation also checks the original 24-hour deadline under the request row lock. An overdue request transitions to `expired` with an expiry audit event; it is never recorded as a requester cancellation after its approval window has elapsed.
 
 Per-target massban result JSON is allowlisted to `target_id`, `status`, and the optional `case_number` / `message` fields. Unknown persisted keys are treated as corrupt execution state; keep the request in manual review and inspect it without exposing or reusing the unexpected fields.
+
+Massban result rows are also status-aware: `started` entries contain only target/status, and only `completed` entries may carry a moderation case number. A failed, skipped or unknown result with a case number is malformed and remains in manual review.

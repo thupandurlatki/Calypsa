@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import AuditLogEntry, Base, MassbanApprovalRequest
-from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban
+from calypsa.massban_approvals import MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS, MassbanApprovalError, MassbanApprovalService, execute_approved_massban
 
 
 @pytest_asyncio.fixture
@@ -1048,5 +1048,22 @@ def test_massban_result_row_validation_requires_known_identity_and_status_fields
 
     assert not _valid_massban_result_rows(
         [row], [11], allow_started=False,
+    )
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"target_id": 11, "status": "started", "message": "must not be set yet"},
+        {"target_id": 11, "status": "started", "case_number": 7},
+        {"target_id": 11, "status": "failed", "case_number": 7},
+        {"target_id": 11, "status": "skipped", "case_number": 7},
+        {"target_id": 11, "status": "unknown", "case_number": 7},
+    ],
+)
+def test_massban_result_row_validation_rejects_status_incompatible_fields(row):
+    from calypsa.massban_approvals import _valid_massban_result_rows
+
+    assert not _valid_massban_result_rows(
+        [row], [11], allow_started=True,
     )
 

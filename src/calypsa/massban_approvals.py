@@ -63,6 +63,10 @@ def _valid_massban_result_rows(
         status = row.get("status")
         if not isinstance(status, str) or status not in allowed_statuses:
             return False
+        if status == "started" and set(row).difference({"target_id", "status"}):
+            return False
+        if "case_number" in row and status != "completed":
+            return False
         case_number = row.get("case_number")
         if case_number is not None and (
             type(case_number) is not int

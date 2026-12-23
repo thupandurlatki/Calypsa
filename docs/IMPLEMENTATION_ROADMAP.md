@@ -4547,3 +4547,10 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Reject unexpected persisted keys so staff inspection cannot surface unknown internal metadata or secret-bearing fields.
 - [x] Preserve existing status, target identity, case-number and message validation.
 - [x] Add pure regression coverage for missing required keys and unrecognized extra fields; no schema migration is required.
+
+## Phase 16 — Release verification (Part 485): enforce status-specific massban result fields
+
+- [x] Require `started` rows to contain only the target ID and status; they cannot carry a message or case number before the moderation action.
+- [x] Permit case numbers only on `completed` results; failed/skipped/unknown rows cannot masquerade as completed moderation cases.
+- [x] Preserve bounded result messages for terminal outcomes and the existing allowlisted JSON keys.
+- [x] Add pure parameterized regression coverage for incompatible status/field combinations.
