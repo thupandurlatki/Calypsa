@@ -1125,3 +1125,13 @@ approval is recorded, the approved request remains unclaimed; restore the
 required Discord permission, inspect the approval and then retry with the
 original reviewer. Do not create a second request just to bypass the retained
 approval record.
+
+
+## Direct massban batch validation (Part 540)
+
+Direct massban validates the complete target list and reason before recording
+the permission-bypass audit event. Only 1–5 unique positive member IDs from
+the target guild are accepted, with a trimmed reason of 1–1,000 characters.
+Malformed, duplicated, oversized or cross-guild target batches are rejected
+without an audit event or Discord side effect. Do not retry a rejected batch
+until the target list and reason have been corrected.

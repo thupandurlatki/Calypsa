@@ -545,6 +545,33 @@ def _discord_ban_permissions_available(guild, actor) -> bool:
     return bool(getattr(bot_permissions, "ban_members", False))
 
 
+def _validated_direct_massban_inputs(guild, targets: object, reason: object) -> tuple[list[int], str]:
+    """Validate a direct batch before recording its bypass audit or banning members."""
+    if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 1000:
+        raise MassbanApprovalError("Massban reason must contain 1–1000 characters.")
+    if (
+        not isinstance(targets, list)
+        or not 1 <= len(targets) <= MAX_MASSBAN_TARGETS
+    ):
+        raise MassbanApprovalError("Direct massban requires 1–5 target members.")
+    target_ids: list[int] = []
+    for target in targets:
+        target_id = getattr(target, "id", None)
+        target_guild_id = getattr(getattr(target, "guild", None), "id", None)
+        if (
+            type(target_id) is not int
+            or not 1 <= target_id <= MAX_POSTGRES_BIGINT
+            or target_guild_id != guild.id
+        ):
+            raise MassbanApprovalError(
+                "Every direct massban target must be a valid member of this server."
+            )
+        if target_id in target_ids:
+            raise MassbanApprovalError("Direct massban targets must be unique.")
+        target_ids.append(target_id)
+    return target_ids, reason.strip()
+
+
 async def execute_massban_without_approval(
     database, *, guild, actor, targets: list, reason: str,
 ) -> list[dict[str, object]]:
@@ -553,6 +580,7 @@ async def execute_massban_without_approval(
         raise MassbanApprovalError(
             "Direct massban requires the actor and Calypsa to have Discord Ban Members permission in this server."
         )
+    target_ids, clean_reason = _validated_direct_massban_inputs(guild, targets, reason)
     from calypsa.models import AuditLogEntry
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
@@ -561,7 +589,7 @@ async def execute_massban_without_approval(
         session.add(AuditLogEntry(
             guild_id=guild.id, event_type="massban_approval_bypassed",
             actor_id=actor.id,
-            details={"target_ids": target_ids, "target_count": len(target_ids), "reason": reason[:500]},
+            details={"target_ids": target_ids, "target_count": len(target_ids), "reason": clean_reason[:500]},
         ))
         await session.commit()
 
@@ -570,7 +598,7 @@ async def execute_massban_without_approval(
         try:
             async with database.session() as session:
                 case = await ModerationService(session).execute(
-                    guild, actor, target, "ban", reason,
+                    guild, actor, target, "ban", clean_reason,
                 )
                 await session.commit()
             results.append({"target_id": target.id, "status": "completed", "case_number": case.case_number})
