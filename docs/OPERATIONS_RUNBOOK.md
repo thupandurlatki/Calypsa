@@ -1196,3 +1196,12 @@ Calypsa reviewer/ban RBAC and Discord Ban Members for both reviewer and bot
 before transitioning an approved request to executing. Missing permissions
 leave an unexpired approval approved and unclaimed. Do not call the private
 unchecked transition from command, API or other untrusted entry points.
+
+
+## Massban result persistence identity (Part 547)
+
+Per-target result writes and final completion now require the Discord guild and
+original reviewer actor. The service rejects a cross-guild actor or mismatched
+reviewer identity before touching execution state. Result persistence is not
+re-authorized against current RBAC after a Discord action, so an already-started
+target outcome can still be recorded for recovery even if permissions change.

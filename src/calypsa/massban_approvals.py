@@ -475,11 +475,23 @@ class MassbanApprovalService:
         return request
 
     async def record_target_result(
+        self, *, guild, actor, guild_id: int, request_id: int, reviewer_id: int,
+        target_id: int, status: str, case_number: int | None = None,
+        message: str | None = None,
+    ) -> bool:
+        """Bind result persistence to the actual reviewer and target guild."""
+        self._validate_execution_actor(guild=guild, actor=actor, guild_id=guild_id, reviewer_id=reviewer_id)
+        return await self._record_target_result_unchecked(
+            guild_id=guild_id, request_id=request_id, reviewer_id=reviewer_id,
+            target_id=target_id, status=status, case_number=case_number, message=message,
+        )
+
+    async def _record_target_result_unchecked(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
         target_id: int, status: str, case_number: int | None = None,
         message: str | None = None,
     ) -> bool:
-        """Persist each target's preflight and terminal state before moving on."""
+        """Internal persistence transition after a Discord operation."""
         guild_id = _positive_integer(
             guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
         )
@@ -546,9 +558,20 @@ class MassbanApprovalService:
         return True
 
     async def finish_execution(
+        self, *, guild, actor, guild_id: int, request_id: int, reviewer_id: int,
+        now: datetime | None = None,
+    ) -> bool:
+        """Bind the terminal execution transition to its Discord reviewer."""
+        self._validate_execution_actor(guild=guild, actor=actor, guild_id=guild_id, reviewer_id=reviewer_id)
+        return await self._finish_execution_unchecked(
+            guild_id=guild_id, request_id=request_id, reviewer_id=reviewer_id, now=now,
+        )
+
+    async def _finish_execution_unchecked(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
         now: datetime | None = None,
     ) -> bool:
+        """Internal terminal transition after every target result is persisted."""
         guild_id = _positive_integer(
             guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
         )
@@ -647,6 +670,15 @@ class MassbanApprovalService:
         ))
         await self.session.flush()
         return True
+
+    @staticmethod
+    def _validate_execution_actor(*, guild, actor, guild_id: int, reviewer_id: int) -> None:
+        if getattr(getattr(actor, "guild", None), "id", None) != getattr(guild, "id", None):
+            raise MassbanApprovalError("Massban executor must belong to the target server.")
+        if getattr(guild, "id", None) != guild_id or getattr(actor, "id", None) != reviewer_id:
+            raise MassbanApprovalError("Massban executor identity does not match the execution record.")
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        _positive_integer(reviewer_id, "Reviewer ID", maximum=MAX_POSTGRES_BIGINT)
 
     @staticmethod
     def _utc(value: datetime) -> datetime:
@@ -794,6 +826,7 @@ async def execute_approved_massban(
     for target_id in target_ids:
         async with database.session() as session:
             marked = await MassbanApprovalService(session).record_target_result(
+                guild=guild, actor=reviewer,
                 guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
                 target_id=target_id, status="started",
             )
@@ -844,6 +877,7 @@ async def execute_approved_massban(
             result["message"] = result_message
         async with database.session() as session:
             saved = await MassbanApprovalService(session).record_target_result(
+                guild=guild, actor=reviewer,
                 guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
                 target_id=target_id, status=result_status,
                 case_number=result_case_number, message=result_message,
@@ -859,6 +893,7 @@ async def execute_approved_massban(
     async with database.session() as session:
         service = MassbanApprovalService(session)
         finished = await service.finish_execution(
+            guild=guild, actor=reviewer,
             guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
         )
         if not finished:

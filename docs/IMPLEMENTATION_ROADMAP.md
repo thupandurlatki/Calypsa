@@ -4773,3 +4773,12 @@ changed.
 - Keep the raw state transition in a private helper for trusted internal tests; update the execution orchestrator to use the authorized service method.
 - Add regressions for denied RBAC leaving approvals unclaimed, cross-guild actor rejection, and invalid request IDs failing before RBAC.
 - Preserve expiry-first behavior, reviewer-bound recovery, per-target manual recovery and audit events; no schema, migration, dependency, permission-catalog or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 547): bind massban result persistence to the reviewer actor
+
+- Require Discord guild and reviewer context for public per-target result writes and terminal completion.
+- Validate actor guild membership, guild ID and reviewer identity before any database lookup or state mutation.
+- Keep the low-level result/completion transitions private for trusted internal fixtures; update the execution orchestrator to pass its validated guild/reviewer context.
+- Add regressions for cross-guild actor and reviewer-ID spoofing.
+- Preserve result persistence after Discord moderation calls, one-shot reviewer binding, ambiguous outcome handling and manual recovery; no schema, migration, permission catalog or command syntax changes.
