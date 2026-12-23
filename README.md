@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 454 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 455 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1306,3 +1306,14 @@ explicit allows and wildcard role grants. The number of database reads no
 longer grows with the 40 catalog entries. Prefix/slash output ordering,
 dynamic help, authorization policy and read-only behavior are unchanged; no
 migration or additional dependency is required.
+
+### Phase 15 — Production readiness (Part 455): prevent RBAC catalog drift
+
+A regression test now parses the source-level authorization calls used by the
+dashboard API, AutoMod, bot commands, channel management, prefix commands and
+security service. It also includes the channel-management permission map and
+built-in role grants. Every literal permission key used by those protected
+paths must exist in the canonical RBAC catalog, so a future feature cannot
+silently add a permission that is missing from permission discovery. This is
+a test-only guard: no production behavior, grants, database schema or runtime
+dependency changes.
