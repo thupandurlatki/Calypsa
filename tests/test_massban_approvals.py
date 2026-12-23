@@ -79,10 +79,10 @@ async def test_massban_approval_requires_different_staff_and_is_single_use(sessi
                 guild_id=100, request_id=request.id, reviewer_id=100, approve=False,
             )
         async with session.begin():
-            assert await service.claim_execution(
+            assert await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             ) is not None
-            assert await service.claim_execution(
+            assert await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             ) is None
         stored = await session.get(MassbanApprovalRequest, request.id)
@@ -132,7 +132,7 @@ async def test_massban_claim_keeps_approved_request_unclaimed_without_rbac_permi
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
             )
         async with session.begin():
-            claimed = await service.claim_execution(
+            claimed = await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 rbac_permission_available=False,
             )
@@ -219,7 +219,7 @@ async def test_massban_execution_completion_records_per_target_results(sessions)
             assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
             )
-            assert await service.claim_execution(
+            assert await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
         async with session.begin():
@@ -301,6 +301,81 @@ async def test_massban_cancel_service_rejects_spoofed_or_cross_guild_actor(sessi
 
 
 @pytest.mark.asyncio
+async def test_massban_execution_claim_revalidates_actor_and_permissions_at_service_boundary(
+    sessions, monkeypatch,
+):
+    from types import SimpleNamespace
+    import calypsa.massban_approvals as approvals_module
+
+    async def deny(*args, **kwargs):
+        return False
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service._create_request_unchecked(
+            guild_id=100, requester_id=42, target_user_ids=[11], reason="Approved batch",
+        )
+        await session.commit()
+        assert await service._review_request_unchecked(
+            guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+        )
+        await session.commit()
+        guild = SimpleNamespace(
+            id=100, owner_id=1,
+            me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+        )
+        actor = SimpleNamespace(
+            id=99, guild=SimpleNamespace(id=100),
+            guild_permissions=SimpleNamespace(ban_members=True),
+        )
+        monkeypatch.setattr(
+            approvals_module, "_massban_rbac_permissions_available", deny,
+        )
+        assert await service.claim_execution(
+            guild=guild, actor=actor, guild_id=100, request_id=request.id,
+        ) is None
+        await session.commit()
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored is not None and stored.status == "approved"
+
+        foreign_actor = SimpleNamespace(
+            id=99, guild=SimpleNamespace(id=101),
+            guild_permissions=SimpleNamespace(ban_members=True),
+        )
+        with pytest.raises(MassbanApprovalError, match="belong to the target server"):
+            await service.claim_execution(
+                guild=guild, actor=foreign_actor, guild_id=100, request_id=request.id,
+            )
+
+
+@pytest.mark.asyncio
+async def test_massban_execution_claim_validates_request_id_before_rbac(sessions, monkeypatch):
+    from types import SimpleNamespace
+    import calypsa.massban_approvals as approvals_module
+
+    async def unexpected_lookup(*args, **kwargs):
+        raise AssertionError("RBAC must not run for invalid request IDs")
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        guild = SimpleNamespace(
+            id=100, owner_id=1,
+            me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+        )
+        actor = SimpleNamespace(
+            id=99, guild=SimpleNamespace(id=100),
+            guild_permissions=SimpleNamespace(ban_members=True),
+        )
+        monkeypatch.setattr(
+            approvals_module, "_massban_rbac_permissions_available", unexpected_lookup,
+        )
+        with pytest.raises(MassbanApprovalError, match="Request ID"):
+            await service.claim_execution(
+                guild=guild, actor=actor, guild_id=100, request_id=True,
+            )
+
+
+@pytest.mark.asyncio
 async def test_massban_read_service_authorizes_staff_and_allows_requester_inspection(sessions, monkeypatch):
     from types import SimpleNamespace
     import calypsa.massban_approvals as approvals_module
@@ -376,7 +451,7 @@ async def test_interrupted_massban_keeps_completed_and_started_target_state_for_
             assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
             )
-            assert await service.claim_execution(
+            assert await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
         async with session.begin():
@@ -400,7 +475,7 @@ async def test_interrupted_massban_keeps_completed_and_started_target_state_for_
         ]
         await session.commit()
         async with session.begin():
-            assert not await service.claim_execution(
+            assert not await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             )
             assert not await service.finish_execution(
@@ -639,7 +714,7 @@ async def test_approved_unclaimed_massban_expires_before_execution(sessions):
                 approve=True, now=now + timedelta(hours=1),
             )
         async with session.begin():
-            claimed = await service.claim_execution(
+            claimed = await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 now=now + timedelta(hours=25),
             )
@@ -844,7 +919,7 @@ async def test_massban_service_rejects_invalid_inputs_before_database_access():
         )
     )
     await assert_rejected(
-        lambda: service.claim_execution(
+        lambda: service._claim_execution_unchecked(
             guild_id=100, request_id=1, reviewer_id=True,
         )
     )
@@ -999,7 +1074,7 @@ async def test_record_target_result_fails_closed_on_corrupt_persisted_rows(
             guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
         )
         await session.commit()
-        assert await service.claim_execution(
+        assert await service._claim_execution_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99,
         ) is not None
         await session.commit()
@@ -1050,7 +1125,7 @@ async def test_finish_execution_fails_closed_on_corrupt_persisted_rows(
             guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
         )
         await session.commit()
-        assert await service.claim_execution(
+        assert await service._claim_execution_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99,
         ) is not None
         await session.commit()
@@ -1147,7 +1222,7 @@ async def test_massban_execution_claim_fails_closed_on_corrupt_persisted_request
         setattr(stored, field, corrupt_value)
         await session.commit()
 
-        assert await service.claim_execution(
+        assert await service._claim_execution_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99,
         ) is None
         await session.commit()
@@ -1338,11 +1413,11 @@ async def test_approved_unclaimed_massban_is_recoverable_only_by_original_review
             assert existing is not None
             assert existing.status == "approved"
             assert existing.reviewer_id == 99
-            assert await service.claim_execution(
+            assert await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=100,
                 now=now + timedelta(hours=2),
             ) is None
-            claimed = await service.claim_execution(
+            claimed = await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 now=now + timedelta(hours=2),
             )

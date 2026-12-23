@@ -383,11 +383,40 @@ class MassbanApprovalService:
         return True
 
     async def claim_execution(
+        self, *, guild, actor, guild_id: int, request_id: int,
+        now: datetime | None = None,
+    ) -> MassbanApprovalRequest | None:
+        """Revalidate the real reviewer and both permission systems before claiming."""
+        if getattr(getattr(actor, "guild", None), "id", None) != getattr(guild, "id", None):
+            raise MassbanApprovalError("Massban executor must belong to the target server.")
+        if getattr(guild, "id", None) != guild_id:
+            raise MassbanApprovalError("Massban guild identity does not match the execution claim.")
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        request_id = _positive_integer(
+            request_id, "Request ID", maximum=MAX_POSTGRES_INTEGER
+        )
+        reviewer_id = _positive_integer(
+            getattr(actor, "id", None), "Reviewer ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        rbac_available = await _massban_rbac_permissions_available(
+            self.session, guild, actor,
+            ("moderation.massban.approve", "moderation.ban"),
+        )
+        discord_available = _discord_ban_permissions_available(guild, actor)
+        return await self._claim_execution_unchecked(
+            guild_id=guild_id, request_id=request_id, reviewer_id=reviewer_id,
+            permission_available=discord_available,
+            rbac_permission_available=rbac_available, now=now,
+        )
+
+    async def _claim_execution_unchecked(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
         now: datetime | None = None, permission_available: bool = True,
         rbac_permission_available: bool = True,
     ) -> MassbanApprovalRequest | None:
-        """Atomically consume an approved, unexpired request exactly once."""
+        """Internal single-use state transition after permission validation."""
         guild_id = _positive_integer(
             guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
         )
@@ -748,14 +777,9 @@ async def execute_approved_massban(
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
     async with database.session() as session:
-        rbac_permission_available = await _massban_rbac_permissions_available(
-            session, guild, reviewer,
-            ("moderation.massban.approve", "moderation.ban"),
-        )
         request = await MassbanApprovalService(session).claim_execution(
-            guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
-            permission_available=_discord_ban_permissions_available(guild, reviewer),
-            rbac_permission_available=rbac_permission_available,
+            guild=guild, actor=reviewer,
+            guild_id=guild.id, request_id=request_id,
         )
         if request is None:
             # Persist an expiry transition made by claim_execution even though

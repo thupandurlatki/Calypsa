@@ -1186,3 +1186,13 @@ The pending-list service validates the guild ID and 1–100 limit before its
 RBAC lookup. Invalid caller input must fail without issuing an authorization
 query or processing expired requests. Reviewer authorization remains required
 after validation and before listing or expiry transitions.
+
+
+## Massban execution claim authorization (Part 546)
+
+The public execution-claim service requires the actual Discord guild and reviewer
+object. It validates reviewer membership and identifiers, then re-checks
+Calypsa reviewer/ban RBAC and Discord Ban Members for both reviewer and bot
+before transitioning an approved request to executing. Missing permissions
+leave an unexpired approval approved and unclaimed. Do not call the private
+unchecked transition from command, API or other untrusted entry points.

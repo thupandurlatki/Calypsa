@@ -184,3 +184,12 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify malformed guild IDs and non-integer/out-of-range limits are rejected before RBAC/database lookup.
 - [ ] Verify valid inputs still require reviewer permission before listing or expiry processing.
+
+
+## Massban execution-claim boundary (Part 546)
+
+- [ ] Verify the public claim method rejects an actor from another guild.
+- [ ] Verify missing reviewer RBAC or Discord Ban Members does not consume an approved request.
+- [ ] Verify bot Ban Members permission is rechecked immediately before claim.
+- [ ] Verify malformed request IDs fail before RBAC/database access.
+- [ ] Verify only the original reviewer can claim an approved request and expiry is still persisted first.
