@@ -4923,3 +4923,11 @@ changed.
 - Prevent a claimed row from being counted as pending when the shared SQLAlchemy session factory has autoflush disabled.
 - Add a regression using an autoflush-disabled worker with two records; one claim must leave exactly one pending record in the metric.
 - Preserve delivery order, lease recovery, attempt fencing, retries, audit events, and schema; no migration is required.
+
+
+### Phase 16 — Release verification (Part 564): validate giveaway lookup identifiers
+
+- Validate guild and giveaway IDs at the shared giveaway lookup boundary before database access.
+- Reject booleans, non-integers, zero/negative values, BIGINT overflow and giveaway IDs outside the SQL INTEGER range.
+- Add a regression proving malformed identifiers are rejected before the database query.
+- Preserve guild scoping, row locking, command syntax, permissions and existing data; no migration is required.

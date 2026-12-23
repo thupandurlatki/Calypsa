@@ -89,6 +89,10 @@ class CommunityWorkflowService:
         return item
 
     async def giveaway(self, guild_id: int, giveaway_id: int) -> CommunityGiveaway | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        giveaway_id = self._validate_id(
+            giveaway_id, "Giveaway ID", maximum=2_147_483_647,
+        )
         return await self.session.scalar(select(CommunityGiveaway).where(
             CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.id == giveaway_id
         ).with_for_update())

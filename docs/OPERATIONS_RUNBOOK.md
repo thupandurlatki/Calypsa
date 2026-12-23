@@ -1367,3 +1367,11 @@ sessions disable autoflush: without the explicit flush, the metric could count
 the row already claimed by the worker as still pending. Delivery, retry and
 lease recovery behavior are unchanged; no migration or manual operation is
 required.
+
+
+## Giveaway lookup identifier validation (Part 564)
+
+The shared giveaway lookup now validates the guild snowflake and 32-bit
+giveaway primary key before querying. Malformed values are rejected without a
+database call. Normal guild-scoped retrieval and row locking are unchanged; no
+migration, manual recovery, or deployment setting change is required.

@@ -15,6 +15,31 @@ from calypsa.models import AuditLogEntry, Base, CommunityGiveaway
 
 
 @pytest.mark.asyncio
+async def test_giveaway_lookup_rejects_malformed_identifiers_before_database_access():
+    session = Mock()
+    session.scalar = AsyncMock()
+    service = CommunityWorkflowService(session)
+
+    invalid_calls = [
+        lambda: service.giveaway(True, 1),
+        lambda: service.giveaway(1, True),
+        lambda: service.giveaway(0, 1),
+        lambda: service.giveaway(1, 0),
+        lambda: service.giveaway(-1, 1),
+        lambda: service.giveaway(1, -1),
+        lambda: service.giveaway("1", 1),
+        lambda: service.giveaway(1, "1"),
+        lambda: service.giveaway(9_223_372_036_854_775_808, 1),
+        lambda: service.giveaway(1, 2_147_483_648),
+    ]
+    for operation in invalid_calls:
+        with pytest.raises(ValueError):
+            await operation()
+
+    session.scalar.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_giveaway_creation_validates_types_and_bounds_before_database_access():
     session = Mock()
     session.scalar = AsyncMock()

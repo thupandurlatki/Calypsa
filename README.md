@@ -1515,3 +1515,12 @@ before refreshing its pending-count metric. With production's autoflush-
 disabled sessions, this prevents the row currently being delivered from being
 counted as pending a second time. A regression test covers a two-row queue;
 delivery and retry semantics are unchanged and no migration is required.
+
+
+### Phase 16 — Release verification (Part 564): validate giveaway lookup identifiers
+
+The giveaway lookup service now validates both the guild ID and the giveaway
+primary key before building its database query. Boolean, non-integer,
+non-positive, and out-of-range IDs fail at the service boundary. Guild scoping,
+row locking, command syntax and permissions remain unchanged; no migration is
+required.

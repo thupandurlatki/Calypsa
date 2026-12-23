@@ -337,3 +337,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the claimed row remains processing and the other row remains pending.
 - [ ] Verify attempt numbering, delivery ordering, lease recovery, and retry behavior remain unchanged.
 - [ ] Verify no migration, permission, or command changes are introduced.
+
+
+## Giveaway lookup identifier validation (Part 564)
+
+- [ ] Verify boolean, non-integer, zero and negative guild IDs are rejected before querying.
+- [ ] Verify boolean, non-integer, zero, negative and out-of-range giveaway IDs are rejected before querying.
+- [ ] Verify valid lookups remain scoped to the requested guild and use the existing row lock.
+- [ ] Verify command syntax, permissions, stored rows and schema remain unchanged.
