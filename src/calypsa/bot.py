@@ -1213,6 +1213,7 @@ class MassbanConfirmView(discord.ui.View):
         try:
             async with self.bot.database.session() as session:
                 request = await MassbanApprovalService(session).create_request(
+                    guild=self.guild, actor=self.actor,
                     guild_id=self.guild.id,
                     requester_id=self.actor.id,
                     target_user_ids=[target.id for target in self.targets],
@@ -1480,6 +1481,7 @@ async def massban_review_command(
                 )
                 return
             reviewed = await MassbanApprovalService(session).review_request(
+                guild=interaction.guild, actor=interaction.user,
                 guild_id=interaction.guild.id, request_id=request_id,
                 reviewer_id=interaction.user.id, approve=approve, note=note,
             )
