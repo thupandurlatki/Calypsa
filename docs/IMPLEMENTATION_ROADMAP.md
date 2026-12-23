@@ -4396,3 +4396,13 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Compatibility pass: prefix/slash massban and review commands are both registered; dynamic help derives from command metadata; the existing `moderation.massban` and `moderation.ban` checks remain; audit events and moderation cases are preserved; no scheduler or unrelated worker lifecycle changes.
 - [ ] Verify all CI jobs, PostgreSQL migration/restore integration and production deployment before marking this Part complete.
 
+
+
+## Phase 16 — Release verification (Part 464): strict massban approval service input contracts
+
+- [x] Validate guild, requester, reviewer and target IDs as positive PostgreSQL BIGINT values before database access.
+- [x] Validate request and case IDs against PostgreSQL INTEGER bounds; reject booleans and other integer lookalikes.
+- [x] Require strict boolean approval decisions, integer list limits, bounded string notes/results and timezone-aware injected timestamps.
+- [x] Add regression coverage across every shared MassbanApprovalService entry point, proving malformed inputs fail before any session/database method is reached.
+- [x] Compatibility pass: valid approval/rejection, reviewer-only execution claims, per-target state persistence, audit attribution, timeout/unknown handling, prefix/slash command registration, dynamic help, RBAC grants, schema and worker lifecycle remain unchanged.
+- [x] No migration or new permission is required.

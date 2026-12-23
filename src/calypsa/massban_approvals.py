@@ -12,10 +12,28 @@ MASSBAN_APPROVAL_TTL = timedelta(hours=24)
 MAX_MASSBAN_TARGETS = 5
 MAX_PENDING_MASSBAN_REQUESTS_PER_GUILD = 50
 MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER = 5
+MAX_POSTGRES_BIGINT = 9_223_372_036_854_775_807
+MAX_POSTGRES_INTEGER = 2_147_483_647
 
 
 class MassbanApprovalError(ValueError):
     """Raised when a massban approval transition is invalid."""
+
+
+def _positive_integer(value: object, field: str, *, maximum: int) -> int:
+    if type(value) is not int or not 1 <= value <= maximum:
+        raise MassbanApprovalError(
+            f"{field} must be a positive integer no greater than {maximum}."
+        )
+    return value
+
+
+def _current_time(value: datetime | None) -> datetime:
+    if value is None:
+        return datetime.now(UTC)
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise MassbanApprovalError("Current time must be a timezone-aware datetime.")
+    return value.astimezone(UTC)
 
 
 class MassbanApprovalService:
@@ -34,9 +52,13 @@ class MassbanApprovalService:
         target_user_ids: list[int], reason: str,
         now: datetime | None = None,
     ) -> MassbanApprovalRequest:
-        current = self._utc(now or datetime.now(UTC))
-        if type(guild_id) is not int or type(requester_id) is not int or guild_id <= 0 or requester_id <= 0:
-            raise MassbanApprovalError("A valid guild and requester are required.")
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        requester_id = _positive_integer(
+            requester_id, "Requester ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        current = _current_time(now)
         if not isinstance(reason, str):
             raise MassbanApprovalError("Reason must be a string.")
         clean_reason = reason.strip()
@@ -91,9 +113,12 @@ class MassbanApprovalService:
         self, *, guild_id: int, limit: int = 20,
         now: datetime | None = None,
     ) -> list[MassbanApprovalRequest]:
-        if not 1 <= limit <= 100:
-            raise MassbanApprovalError("List limit must be between 1 and 100.")
-        current = self._utc(now or datetime.now(UTC))
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise MassbanApprovalError("List limit must be an integer between 1 and 100.")
+        current = _current_time(now)
         expired = list((await self.session.scalars(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.guild_id == guild_id,
@@ -122,6 +147,12 @@ class MassbanApprovalService:
         self, *, guild_id: int, request_id: int,
     ) -> MassbanApprovalRequest | None:
         """Return one request only within its owning guild."""
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        request_id = _positive_integer(
+            request_id, "Request ID", maximum=MAX_POSTGRES_INTEGER
+        )
         return await self.session.scalar(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.id == request_id,
@@ -134,7 +165,20 @@ class MassbanApprovalService:
         approve: bool, note: str | None = None,
         now: datetime | None = None,
     ) -> bool:
-        current = self._utc(now or datetime.now(UTC))
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        request_id = _positive_integer(
+            request_id, "Request ID", maximum=MAX_POSTGRES_INTEGER
+        )
+        reviewer_id = _positive_integer(
+            reviewer_id, "Reviewer ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        if not isinstance(approve, bool):
+            raise MassbanApprovalError("Approval decision must be a boolean.")
+        if note is not None and not isinstance(note, str):
+            raise MassbanApprovalError("Review note must be a string or None.")
+        current = _current_time(now)
         clean_note = (note or "").strip() or None
         if clean_note is not None and len(clean_note) > 500:
             raise MassbanApprovalError("Review notes must be 500 characters or fewer.")
@@ -174,7 +218,16 @@ class MassbanApprovalService:
         now: datetime | None = None,
     ) -> MassbanApprovalRequest | None:
         """Atomically consume an approved, unexpired request exactly once."""
-        current = self._utc(now or datetime.now(UTC))
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        request_id = _positive_integer(
+            request_id, "Request ID", maximum=MAX_POSTGRES_INTEGER
+        )
+        reviewer_id = _positive_integer(
+            reviewer_id, "Reviewer ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        current = _current_time(now)
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.id == request_id,
@@ -213,13 +266,29 @@ class MassbanApprovalService:
         message: str | None = None,
     ) -> bool:
         """Persist each target's preflight and terminal state before moving on."""
-        if type(target_id) is not int or target_id <= 0:
-            raise MassbanApprovalError("A valid target ID is required.")
-        if status not in {"started", "completed", "failed", "skipped", "unknown"}:
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        request_id = _positive_integer(
+            request_id, "Request ID", maximum=MAX_POSTGRES_INTEGER
+        )
+        reviewer_id = _positive_integer(
+            reviewer_id, "Reviewer ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        target_id = _positive_integer(
+            target_id, "Target ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        if not isinstance(status, str) or status not in {
+            "started", "completed", "failed", "skipped", "unknown"
+        }:
             raise MassbanApprovalError("Execution result status is invalid.")
-        if case_number is not None and (type(case_number) is not int or case_number <= 0):
-            raise MassbanApprovalError("Case number must be a positive integer.")
-        if message is not None and (not isinstance(message, str) or len(message) > 500):
+        if case_number is not None:
+            _positive_integer(
+                case_number, "Case number", maximum=MAX_POSTGRES_INTEGER
+            )
+        if message is not None and (
+            not isinstance(message, str) or len(message) > 500
+        ):
             raise MassbanApprovalError("Execution result message must be 500 characters or fewer.")
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
@@ -253,6 +322,16 @@ class MassbanApprovalService:
         self, *, guild_id: int, request_id: int, reviewer_id: int,
         now: datetime | None = None,
     ) -> bool:
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        request_id = _positive_integer(
+            request_id, "Request ID", maximum=MAX_POSTGRES_INTEGER
+        )
+        reviewer_id = _positive_integer(
+            reviewer_id, "Reviewer ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        current = _current_time(now)
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.id == request_id,
@@ -273,7 +352,7 @@ class MassbanApprovalService:
             return False
         succeeded = sum(1 for item in results if item.get("status") == "completed")
         request.status = "completed" if succeeded == len(results) else "partial"
-        request.completed_at = self._utc(now or datetime.now(UTC))
+        request.completed_at = current
         self.session.add(AuditLogEntry(
             guild_id=guild_id,
             event_type="massban_execution_completed" if request.status == "completed" else "massban_execution_partial",
@@ -286,6 +365,15 @@ class MassbanApprovalService:
     async def cancel_request(
         self, *, guild_id: int, request_id: int, requester_id: int,
     ) -> bool:
+        guild_id = _positive_integer(
+            guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
+        )
+        request_id = _positive_integer(
+            request_id, "Request ID", maximum=MAX_POSTGRES_INTEGER
+        )
+        requester_id = _positive_integer(
+            requester_id, "Requester ID", maximum=MAX_POSTGRES_BIGINT
+        )
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
                 MassbanApprovalRequest.id == request_id,
