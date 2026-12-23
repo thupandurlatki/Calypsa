@@ -4620,3 +4620,17 @@ aware. Malformed non-object backup payloads return a controlled integrity
 failure instead of raising an attribute error. Prefix and slash backup commands
 continue to share the same service; no schema, permission or command change
 is introduced.
+
+
+### Phase 16 — Release verification (Part 538): preserve channel and massban recovery boundaries
+
+Channel purge now translates Discord HTTP failures into the existing
+ChannelManagementError contract and cannot emit a success audit for a rejected
+Discord operation. The channel-lock insert also rolls back and returns the
+normal already-locked service error when the database uniqueness constraint
+wins a concurrent race, before changing Discord permissions. Regression tests
+cover purge/slowmode audit outcomes, cross-guild rejection for channel actions,
+unlock-all state retention, duplicate lock claims, and the existing approved
+massban retry rule that only the original reviewer may claim execution.
+Prefix/slash command syntax and permissions remain unchanged; no migration or
+dependency change is introduced.

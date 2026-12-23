@@ -1067,3 +1067,39 @@ def test_massban_result_row_validation_rejects_status_incompatible_fields(row):
         [row], [11], allow_started=True,
     )
 
+
+
+@pytest.mark.asyncio
+async def test_approved_unclaimed_massban_is_recoverable_only_by_original_reviewer(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Reviewer-bound recovery", now=now,
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                approve=True, now=now + timedelta(hours=1),
+            )
+        async with session.begin():
+            assert not await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                approve=True, now=now + timedelta(hours=2),
+            )
+            existing = await service.get_request(guild_id=100, request_id=request.id)
+            assert existing is not None
+            assert existing.status == "approved"
+            assert existing.reviewer_id == 99
+            assert await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=100,
+                now=now + timedelta(hours=2),
+            ) is None
+            claimed = await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                now=now + timedelta(hours=2),
+            )
+            assert claimed is not None
+            assert claimed.status == "executing"

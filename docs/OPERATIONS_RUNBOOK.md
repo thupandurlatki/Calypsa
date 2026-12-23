@@ -1077,3 +1077,16 @@ their documented bounds; a boolean is not treated as an integer. Any injected
 cleanup clock must be timezone-aware. If verification reports an invalid
 payload, do not attempt a restore; preserve the record and investigate the
 stored payload/checksum through the normal database incident process.
+
+
+## Channel and massban recovery boundaries (Part 538)
+
+A purge rejected by Discord is surfaced as a ChannelManagementError and must
+not be recorded as a successful purge audit event. If concurrent channel-lock
+requests collide at the database unique constraint, the losing transaction
+is rolled back before the bot changes Discord permissions; report the channel
+as already locked and inspect the saved lock state before retrying. Channel
+actions reject actors from a different guild, and unlock-all preserves saved
+state when an actor/guild mismatch is found. An approved-but-unclaimed massban
+request can only be resumed by the reviewer who approved it; a different
+reviewer must not take over the execution claim.

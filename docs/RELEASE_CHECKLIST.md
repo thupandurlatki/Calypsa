@@ -113,3 +113,15 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Return a controlled invalid-payload result for non-object backup JSON.
 - [ ] Compatibility pass: prefix/slash backup commands continue sharing BackupService; backup checksum, preview fingerprint, actor-bound single-use authorization, additive-only restore, role-ID remapping, audit records, schema and worker lifecycle remain unchanged.
 - [ ] No migration, permission or command change is required.
+
+
+## Channel and massban compatibility regression checks (Part 538)
+
+- [ ] Normalize Discord purge HTTP failures and verify no success audit is written for a failed operation.
+- [ ] Verify purge/slowmode success audit entries preserve actor, channel and action results.
+- [ ] Verify purge, lock, unlock and slowmode reject foreign-guild actors before Discord permission lookups or side effects.
+- [ ] Verify unlock-all retains saved lock rows and emits no success audit when an actor belongs to another guild.
+- [ ] Verify a losing concurrent channel-lock insert rolls back before Discord permission changes.
+- [ ] Verify an approved-but-unclaimed massban execution can only be claimed by its original reviewer.
+- [ ] Compatibility pass: prefix/slash command registration and syntax, dynamic help, RBAC grants, existing advisory-lock serialization, ambiguous Discord outcome recovery, audit events, migrations and worker lifecycle remain unchanged.
+- [ ] No migration, new permission or command syntax change is required.

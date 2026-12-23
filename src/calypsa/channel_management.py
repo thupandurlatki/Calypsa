@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import discord
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, ChannelLockState
@@ -77,9 +78,14 @@ class ChannelManagementService:
         await self._authorize(channel, actor, "purge", "manage_messages")
         if not channel.permissions_for(channel.guild.me).read_message_history:
             raise ChannelManagementError("Bot is missing Discord read_message_history permission.")
-        deleted = await channel.purge(
-            limit=amount, reason=f"Requested by {actor} ({actor.id})"
-        )
+        try:
+            deleted = await channel.purge(
+                limit=amount, reason=f"Requested by {actor} ({actor.id})"
+            )
+        except discord.HTTPException as exc:
+            raise ChannelManagementError(
+                "Discord rejected the purge operation."
+            ) from exc
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_purge",
             resource_type="discord_channel", resource_id=channel.id,
@@ -110,7 +116,15 @@ class ChannelManagementService:
             locked_by=actor.id,
         )
         self.session.add(state)
-        await self.session.commit()
+        try:
+            await self.session.commit()
+        except IntegrityError as exc:
+            # Keep the database uniqueness constraint as the final guard even
+            # when a caller races outside the PostgreSQL advisory-lock path.
+            await self.session.rollback()
+            raise ChannelManagementError(
+                "This channel is already locked by Calypsa."
+            ) from exc
         locked = discord.PermissionOverwrite.from_pair(*original.pair())
         # Apply the relevant deny permissions for each Discord channel family.
         permission_names: tuple[str, ...]
