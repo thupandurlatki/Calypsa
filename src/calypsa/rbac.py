@@ -402,12 +402,10 @@ class RBACService:
             MemberRoleAssignment.user_id == user_id,
             MemberRoleAssignment.role_id == role_id,
         ))
-        deleted = (
-            existing is not None
-            and (result is None or (
-                result.rowcount is not None and result.rowcount > 0
-            ))
-        )
+        if result is None or result.rowcount is None or result.rowcount < 0:
+            deleted = existing is not None
+        else:
+            deleted = result.rowcount > 0
         if deleted:
             self.session.add(AuditLogEntry(
                 guild_id=guild_id, event_type="rbac_role_revoke", actor_id=actor.user_id,
