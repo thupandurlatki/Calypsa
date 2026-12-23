@@ -272,3 +272,71 @@ def test_literal_rbac_authorization_keys_are_registered():
     referenced.update(ChannelManagementService.REQUIRED_PERMISSIONS.values())
     missing = sorted(referenced - catalog)
     assert not missing, f"Authorization keys missing from RBAC_PERMISSION_CATALOG: {missing}"
+
+
+@pytest.mark.parametrize(
+    "actor_priority,target_priority",
+    [(True, 1), (1, True), (-1, 0), (0, 1001), (1.5, 1)],
+)
+def test_role_priority_rejects_booleans_non_integers_and_out_of_range_values(
+    actor_priority, target_priority,
+):
+    with pytest.raises(ValueError):
+        validate_role_priority(actor_priority, target_priority)
+
+
+@pytest.mark.asyncio
+async def test_rbac_mutations_reject_invalid_inputs_before_database_access():
+    from datetime import datetime
+
+    class NoDatabaseAccess:
+        def __getattr__(self, name):
+            raise AssertionError(f"Database access attempted through {name}")
+
+    service = __import__("calypsa.rbac", fromlist=["RBACService"]).RBACService(NoDatabaseAccess())
+    actor = __import__("calypsa.rbac", fromlist=["Subject"]).Subject(
+        guild_id=950, user_id=9001, is_guild_owner=True,
+    )
+
+    with pytest.raises(ValueError, match="priority"):
+        await service.create_role(950, "Valid role", True, actor)
+    with pytest.raises(ValueError, match="enabled flag"):
+        await service.set_role_permission(1, "moderation.ban", 1, actor)
+    with pytest.raises(ValueError, match="User ID"):
+        await service.assign_role(950, True, 1, actor)
+    with pytest.raises(ValueError, match="User ID"):
+        await service.revoke_role(950, 0, 1, actor)
+    with pytest.raises(ValueError, match="role IDs"):
+        await service.check_many(
+            __import__("calypsa.rbac", fromlist=["Subject"]).Subject(
+                guild_id=950, user_id=9002, role_ids=(1,),
+            ),
+            ("moderation.ban",),
+        )
+    with pytest.raises(ValueError, match="sequence"):
+        await service.check_many(actor, "moderation.ban")
+    with pytest.raises(ValueError, match="timezone-aware"):
+        await service.assign_role(
+            950, 9002, 1, actor, expires_at=datetime(2030, 1, 1),
+        )
+
+
+@pytest.mark.asyncio
+async def test_rbac_exemption_inputs_are_bounded_and_strict_before_database_access():
+    class NoDatabaseAccess:
+        def __getattr__(self, name):
+            raise AssertionError(f"Database access attempted through {name}")
+
+    from calypsa.rbac import RBACService
+
+    service = RBACService(NoDatabaseAccess())
+    with pytest.raises(ValueError, match="Guild ID"):
+        await service.add_exemption(0, "user", 9001, "moderation")
+    with pytest.raises(ValueError, match="subject_type"):
+        await service.add_exemption(950, True, 9001, "moderation")
+    with pytest.raises(ValueError, match="scope"):
+        await service.add_exemption(950, "user", 9001, " ")
+    with pytest.raises(ValueError, match="reason"):
+        await service.add_exemption(950, "user", 9001, "moderation", reason="x" * 501)
+    with pytest.raises(ValueError, match="role IDs"):
+        await service.is_exempt(950, 9001, [1], "moderation")
