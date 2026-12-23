@@ -31,7 +31,7 @@ async def sessions():
 async def test_massban_request_is_durable_guild_scoped_and_audited(sessions):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11, 12],
             reason="Repeated raids",
         )
@@ -56,26 +56,26 @@ async def test_massban_request_is_durable_guild_scoped_and_audited(sessions):
 async def test_massban_approval_requires_different_staff_and_is_single_use(sessions):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11, 12],
             reason="Abuse",
         )
         await session.commit()
         async with session.begin():
-            assert not await service.review_request(
+            assert not await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=42, approve=True,
             )
-            assert not await service.review_request(
+            assert not await service._review_request_unchecked(
                 guild_id=200, request_id=request.id, reviewer_id=99, approve=True,
             )
-            assert await service.review_request(
+            assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
                 note="Reviewed",
             )
-            assert not await service.review_request(
+            assert not await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
             )
-            assert not await service.review_request(
+            assert not await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=100, approve=False,
             )
         async with session.begin():
@@ -96,21 +96,21 @@ async def test_massban_rejection_and_expiry_are_terminal(sessions):
     now = datetime(2026, 12, 22, 12, tzinfo=UTC)
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        rejected = await service.create_request(
+        rejected = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Spam", now=now,
         )
-        expired = await service.create_request(
+        expired = await service._create_request_unchecked(
             guild_id=100, requester_id=43, target_user_ids=[12],
             reason="Spam", now=now - timedelta(days=2),
         )
         await session.commit()
         async with session.begin():
-            assert await service.review_request(
+            assert await service._review_request_unchecked(
                 guild_id=100, request_id=rejected.id, reviewer_id=99,
                 approve=False, now=now,
             )
-            assert not await service.review_request(
+            assert not await service._review_request_unchecked(
                 guild_id=100, request_id=expired.id, reviewer_id=99,
                 approve=True, now=now,
             )
@@ -122,13 +122,13 @@ async def test_massban_rejection_and_expiry_are_terminal(sessions):
 async def test_massban_claim_keeps_approved_request_unclaimed_without_rbac_permission(sessions):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="RBAC revalidation",
         )
         await session.commit()
         async with session.begin():
-            assert await service.review_request(
+            assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
             )
         async with session.begin():
@@ -143,16 +143,80 @@ async def test_massban_claim_keeps_approved_request_unclaimed_without_rbac_permi
 
 
 @pytest.mark.asyncio
+async def test_massban_request_service_requires_rbac_before_persisting(sessions):
+    from types import SimpleNamespace
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    async with sessions() as session:
+        guild = SimpleNamespace(id=100, owner_id=999)
+        actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+        with pytest.raises(MassbanApprovalError, match="moderation.massban"):
+            await MassbanApprovalService(session).create_request(
+                guild=guild, actor=actor, guild_id=100, requester_id=42,
+                target_user_ids=[11], reason="Unauthorized request",
+            )
+        assert await session.scalar(select(MassbanApprovalRequest)) is None
+
+
+@pytest.mark.asyncio
+async def test_massban_review_service_requires_rbac_before_decision(sessions):
+    from types import SimpleNamespace
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service._create_request_unchecked(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Review authorization",
+        )
+        await session.commit()
+        guild = SimpleNamespace(id=100, owner_id=999)
+        actor = SimpleNamespace(id=99, guild=SimpleNamespace(id=100))
+        async with session.begin():
+            with pytest.raises(MassbanApprovalError, match="moderation.massban.approve"):
+                await MassbanApprovalService(session).review_request(
+                    guild=guild, actor=actor, guild_id=100, request_id=request.id,
+                    reviewer_id=99, approve=False,
+                )
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "pending_approval"
+
+
+@pytest.mark.asyncio
+async def test_massban_owner_can_create_and_reject_request_through_service(sessions):
+    from types import SimpleNamespace
+
+    async with sessions() as session:
+        guild = SimpleNamespace(id=100, owner_id=42)
+        actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+        request = await MassbanApprovalService(session).create_request(
+            guild=guild, actor=actor, guild_id=100, requester_id=42,
+            target_user_ids=[11], reason="Owner RBAC bypass",
+        )
+        await session.commit()
+        reviewer_guild = SimpleNamespace(id=100, owner_id=99)
+        reviewer = SimpleNamespace(id=99, guild=SimpleNamespace(id=100))
+        async with session.begin():
+            reviewed = await MassbanApprovalService(session).review_request(
+                guild=reviewer_guild, actor=reviewer, guild_id=100,
+                request_id=request.id, reviewer_id=99, approve=False,
+            )
+            assert reviewed is True
+
+
+@pytest.mark.asyncio
 async def test_massban_execution_completion_records_per_target_results(sessions):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11, 12],
             reason="Spam",
         )
         await session.commit()
         async with session.begin():
-            assert await service.review_request(
+            assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
             )
             assert await service.claim_execution(
@@ -191,10 +255,10 @@ async def test_massban_execution_completion_records_per_target_results(sessions)
 async def test_massban_requester_can_cancel_only_own_pending_request(sessions):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        own = await service.create_request(
+        own = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11], reason="Spam",
         )
-        other = await service.create_request(
+        other = await service._create_request_unchecked(
             guild_id=100, requester_id=43, target_user_ids=[12], reason="Spam",
         )
         await session.commit()
@@ -214,7 +278,7 @@ async def test_massban_requester_can_cancel_only_own_pending_request(sessions):
 async def test_massban_request_rejects_invalid_target_sets(ids, sessions):
     async with sessions() as session:
         with pytest.raises(MassbanApprovalError):
-            await MassbanApprovalService(session).create_request(
+            await MassbanApprovalService(session)._create_request_unchecked(
                 guild_id=100, requester_id=42, target_user_ids=ids,
                 reason="Invalid",
             )
@@ -224,12 +288,12 @@ async def test_massban_request_rejects_invalid_target_sets(ids, sessions):
 async def test_interrupted_massban_keeps_completed_and_started_target_state_for_manual_recovery(sessions):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11, 12], reason="Raid",
         )
         await session.commit()
         async with session.begin():
-            assert await service.review_request(
+            assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
             )
             assert await service.claim_execution(
@@ -269,11 +333,11 @@ async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessio
     now = datetime(2026, 12, 22, 12, tzinfo=UTC)
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        stale = await service.create_request(
+        stale = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11], reason="Expired",
             now=now - timedelta(days=2),
         )
-        active = await service.create_request(
+        active = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[12], reason="Active",
             now=now,
         )
@@ -283,12 +347,12 @@ async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessio
             assert [item.id for item in pending] == [active.id]
         assert (await session.get(MassbanApprovalRequest, stale.id)).status == "expired"
         for target_id in (13, 14, 15, 16):
-            await service.create_request(
+            await service._create_request_unchecked(
                 guild_id=100, requester_id=42, target_user_ids=[target_id],
                 reason="Additional pending request", now=now,
             )
         with pytest.raises(MassbanApprovalError, match="maximum number"):
-            await service.create_request(
+            await service._create_request_unchecked(
                 guild_id=100, requester_id=42, target_user_ids=[17], reason="Too many",
                 now=now,
             )
@@ -402,13 +466,13 @@ async def test_approved_massban_executor_uses_reviewer_and_persists_cases(monkey
         guild_permissions=SimpleNamespace(ban_members=True),
     )
     async with sessions() as session:
-        request = await MassbanApprovalService(session).create_request(
+        request = await MassbanApprovalService(session)._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11, 12],
             reason="Confirmed raid",
         )
         await session.commit()
         async with session.begin():
-            assert await MassbanApprovalService(session).review_request(
+            assert await MassbanApprovalService(session)._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=reviewer.id,
                 approve=True,
             )
@@ -484,13 +548,13 @@ async def test_approved_unclaimed_massban_expires_before_execution(sessions):
     now = datetime(2026, 12, 22, 12, tzinfo=UTC)
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Approved but not claimed", now=now,
         )
         await session.commit()
         async with session.begin():
-            assert await service.review_request(
+            assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 approve=True, now=now + timedelta(hours=1),
             )
@@ -524,13 +588,13 @@ async def test_executor_commits_expiry_when_approved_request_is_past_deadline(se
 
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Stale approved request", now=created,
         )
         await session.commit()
         async with session.begin():
-            assert await service.review_request(
+            assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 approve=True, now=created + timedelta(hours=1),
             )
@@ -627,13 +691,13 @@ async def test_approved_massban_preserves_moderation_outcome_unknown(monkeypatch
         guild_permissions=SimpleNamespace(ban_members=True),
     )
     async with sessions() as session:
-        request = await MassbanApprovalService(session).create_request(
+        request = await MassbanApprovalService(session)._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11, 12],
             reason="Unknown outcome handling",
         )
         await session.commit()
         async with session.begin():
-            assert await MassbanApprovalService(session).review_request(
+            assert await MassbanApprovalService(session)._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
             )
 
@@ -666,15 +730,15 @@ async def test_massban_service_rejects_invalid_inputs_before_database_access():
         "reason": "Validation test",
     }
     await assert_rejected(
-        lambda: service.create_request(**{**valid_request, "guild_id": True})
+        lambda: service._create_request_unchecked(**{**valid_request, "guild_id": True})
     )
     await assert_rejected(
-        lambda: service.create_request(
+        lambda: service._create_request_unchecked(
             **{**valid_request, "requester_id": 9_223_372_036_854_775_808}
         )
     )
     await assert_rejected(
-        lambda: service.create_request(
+        lambda: service._create_request_unchecked(
             **valid_request, now=datetime(2026, 12, 22, 12)
         )
     )
@@ -684,18 +748,18 @@ async def test_massban_service_rejects_invalid_inputs_before_database_access():
         lambda: service.get_request(guild_id=100, request_id=True)
     )
     await assert_rejected(
-        lambda: service.review_request(
+        lambda: service._review_request_unchecked(
             guild_id=100, request_id=1, reviewer_id=99, approve=1
         )
     )
     await assert_rejected(
-        lambda: service.review_request(
+        lambda: service._review_request_unchecked(
             guild_id=100, request_id=1, reviewer_id=99,
             approve=True, note=123,
         )
     )
     await assert_rejected(
-        lambda: service.review_request(
+        lambda: service._review_request_unchecked(
             guild_id=100, request_id=1, reviewer_id=True, approve=True,
         )
     )
@@ -782,7 +846,7 @@ async def test_massban_requester_cannot_approve_own_request_even_with_reviewer_p
     monkeypatch.setattr(bot_module, "execute_approved_massban", execute)
 
     async with sessions() as session:
-        request = await MassbanApprovalService(session).create_request(
+        request = await MassbanApprovalService(session)._create_request_unchecked(
             guild_id=100,
             requester_id=requester.id,
             target_user_ids=[11, 12],
@@ -835,12 +899,12 @@ async def test_record_target_result_fails_closed_on_corrupt_persisted_rows(
 ):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Corrupt result regression",
         )
         await session.commit()
-        assert await service.review_request(
+        assert await service._review_request_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
         )
         await session.commit()
@@ -886,12 +950,12 @@ async def test_finish_execution_fails_closed_on_corrupt_persisted_rows(
 ):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11, 12],
             reason="Corrupt result completion regression",
         )
         await session.commit()
-        assert await service.review_request(
+        assert await service._review_request_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
         )
         await session.commit()
@@ -931,7 +995,7 @@ async def test_massban_review_fails_closed_on_corrupt_persisted_request_content(
 ):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Review content integrity",
         )
@@ -941,7 +1005,7 @@ async def test_massban_review_fails_closed_on_corrupt_persisted_request_content(
         setattr(stored, field, corrupt_value)
         await session.commit()
 
-        assert not await service.review_request(
+        assert not await service._review_request_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
         )
         await session.commit()
@@ -978,12 +1042,12 @@ async def test_massban_execution_claim_fails_closed_on_corrupt_persisted_request
 ):
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Execution content integrity",
         )
         await session.commit()
-        assert await service.review_request(
+        assert await service._review_request_unchecked(
             guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
         )
         await session.commit()
@@ -1019,7 +1083,7 @@ async def test_massban_pending_list_expires_old_requests_in_bounded_ordered_batc
         # already expired at the next request's capacity check.
         for index in range(105):
             created_at = now - timedelta(days=105 - index)
-            requests.append(await service.create_request(
+            requests.append(await service._create_request_unchecked(
                 guild_id=100,
                 requester_id=42,
                 target_user_ids=[10_000 + index],
@@ -1073,7 +1137,7 @@ async def test_massban_requester_cannot_cancel_expired_request_and_expiry_is_aud
     expired_at = created + timedelta(hours=25)
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Expired cancel race", now=created,
         )
@@ -1164,18 +1228,18 @@ async def test_approved_unclaimed_massban_is_recoverable_only_by_original_review
     now = datetime(2026, 12, 22, 12, tzinfo=UTC)
     async with sessions() as session:
         service = MassbanApprovalService(session)
-        request = await service.create_request(
+        request = await service._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Reviewer-bound recovery", now=now,
         )
         await session.commit()
         async with session.begin():
-            assert await service.review_request(
+            assert await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 approve=True, now=now + timedelta(hours=1),
             )
         async with session.begin():
-            assert not await service.review_request(
+            assert not await service._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 approve=True, now=now + timedelta(hours=2),
             )
@@ -1262,13 +1326,13 @@ async def test_approved_massban_does_not_consume_claim_after_bot_permission_is_r
         guild_permissions=SimpleNamespace(ban_members=True),
     )
     async with sessions() as session:
-        request = await MassbanApprovalService(session).create_request(
+        request = await MassbanApprovalService(session)._create_request_unchecked(
             guild_id=100, requester_id=42, target_user_ids=[11],
             reason="Permission removed after approval",
         )
         await session.commit()
         async with session.begin():
-            assert await MassbanApprovalService(session).review_request(
+            assert await MassbanApprovalService(session)._review_request_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=reviewer.id,
                 approve=True,
             )
