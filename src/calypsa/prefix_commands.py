@@ -678,7 +678,7 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
                 await ctx.reply("Missing Calypsa permission: moderation.massban.approve.", mention_author=False)
                 return
-            requests = await MassbanApprovalService(session).list_pending(guild_id=guild.id, limit=5)
+            requests = await MassbanApprovalService(session).list_pending(guild=guild, actor=actor, guild_id=guild.id, limit=5)
             await session.commit()
         if not requests:
             await ctx.reply("There are no massban requests awaiting approval.", mention_author=False)
@@ -702,7 +702,7 @@ class PrefixCommands(commands.Cog):
         database, guild, actor = self._database(ctx)
         async with database.session() as session:
             request = await MassbanApprovalService(session).get_request(
-                guild_id=guild.id, request_id=request_id,
+                guild=guild, actor=actor, guild_id=guild.id, request_id=request_id,
             )
             if request is not None and request.requester_id != actor.id:
                 if not await self._allowed(session, guild, actor, "moderation.massban.approve"):
@@ -772,7 +772,7 @@ class PrefixCommands(commands.Cog):
             if normalized == "approve":
                 async with database.session() as session:
                     existing = await MassbanApprovalService(session).get_request(
-                        guild_id=guild.id, request_id=request_id,
+                        guild=guild, actor=actor, guild_id=guild.id, request_id=request_id,
                     )
             if existing is None or existing.status != "approved" or existing.reviewer_id != actor.id:
                 await ctx.reply(

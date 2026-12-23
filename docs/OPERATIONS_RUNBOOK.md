@@ -1169,3 +1169,12 @@ before it reads or changes a request. Cancellation remains requester-owned and
 pending-only; an expired request is marked expired and audited rather than
 cancelled. If identity validation fails, no database transition or audit event
 is written. Prefix and slash commands use the same authorized service method.
+
+
+## Massban request read authorization (Part 544)
+
+The shared pending-list operation requires current moderation.massban.approve
+permission before listing requests or persisting expiry transitions. Request
+inspection is available to the original requester or a member with current
+review permission. Both operations validate actor membership and guild identity;
+do not bypass these service methods from new command or API callers.

@@ -4746,3 +4746,12 @@ changed.
 - Retain a clearly private unchecked state-transition helper for internal tests/fixtures; command entry points must use the authorized public method.
 - Update both prefix and slash command call sites and add regressions proving cross-guild and spoofed requester identities cannot cancel a request.
 - No schema, permission catalog, dependency or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 544): authorize massban request reads
+
+- Require moderation.massban.approve at the shared pending-list boundary before listing or processing expiry transitions.
+- Restrict request inspection to the original requester or an actor with current reviewer permission; validate actor/guild identity before returning request data.
+- Update prefix and slash call sites to pass Discord actor and guild context.
+- Preserve guild-scoped lookup, requester self-inspection, bounded expiry processing and existing reviewer recovery behavior.
+- Add regression coverage for unauthorized staff reads and requester-owned inspection; no schema, dependency, permission catalog or command syntax changes.

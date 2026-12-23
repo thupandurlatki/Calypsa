@@ -170,3 +170,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a caller cannot spoof a different requester ID to cancel another member's request.
 - [ ] Verify both prefix and slash cancellation commands pass the current Discord guild and actor to the shared service.
 - [ ] Preserve requester-only ownership, pending-only transition, expiry audit and existing confirmation/review behavior.
+
+
+## Massban request read authorization checks (Part 544)
+
+- [ ] Verify pending-request listing requires moderation.massban.approve at the service boundary before expiry processing or result disclosure.
+- [ ] Verify request inspection is limited to the original requester or a currently authorized reviewer.
+- [ ] Verify cross-guild actors and mismatched guild IDs fail closed.
+- [ ] Verify prefix and slash commands pass actor/guild context and preserve requester self-inspection and same-reviewer recovery.

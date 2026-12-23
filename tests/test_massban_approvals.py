@@ -38,11 +38,11 @@ async def test_massban_request_is_durable_guild_scoped_and_audited(sessions):
         await session.commit()
         assert request.status == "pending_approval"
         assert request.expires_at > datetime.now(UTC)
-        pending = await service.list_pending(guild_id=100)
+        pending = await service._list_pending_unchecked(guild_id=100)
         assert [item.id for item in pending] == [request.id]
-        assert await service.list_pending(guild_id=200) == []
-        assert (await service.get_request(guild_id=100, request_id=request.id)).id == request.id
-        assert await service.get_request(guild_id=200, request_id=request.id) is None
+        assert await service._list_pending_unchecked(guild_id=200) == []
+        assert (await service._get_request_unchecked(guild_id=100, request_id=request.id)).id == request.id
+        assert await service._get_request_unchecked(guild_id=200, request_id=request.id) is None
         event = await session.scalar(select(AuditLogEntry).where(
             AuditLogEntry.guild_id == 100,
             AuditLogEntry.event_type == "massban_approval_requested",
@@ -301,6 +301,38 @@ async def test_massban_cancel_service_rejects_spoofed_or_cross_guild_actor(sessi
 
 
 @pytest.mark.asyncio
+async def test_massban_read_service_authorizes_staff_and_allows_requester_inspection(sessions, monkeypatch):
+    from types import SimpleNamespace
+    import calypsa.massban_approvals as approvals_module
+
+    async def deny(*args, **kwargs):
+        return False
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service._create_request_unchecked(
+            guild_id=100, requester_id=42, target_user_ids=[11], reason="Spam",
+        )
+        await session.commit()
+        guild = SimpleNamespace(id=100, owner_id=1)
+        requester = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+        reviewer = SimpleNamespace(id=99, guild=SimpleNamespace(id=100))
+        monkeypatch.setattr(approvals_module, "_massban_rbac_permissions_available", deny)
+
+        own = await service.get_request(
+            guild=guild, actor=requester, guild_id=100, request_id=request.id,
+        )
+        assert own is not None and own.id == request.id
+        with pytest.raises(MassbanApprovalError, match="moderation.massban.approve"):
+            await service.get_request(
+                guild=guild, actor=reviewer, guild_id=100, request_id=request.id,
+            )
+        with pytest.raises(MassbanApprovalError, match="moderation.massban.approve"):
+            await service.list_pending(guild=guild, actor=reviewer, guild_id=100)
+        assert await service._get_request_unchecked(guild_id=100, request_id=request.id) is not None
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("ids", [[0], [-1], [True], [1, 1], [], [1, 2, 3, 4, 5, 6], [2**63]])
 async def test_massban_request_rejects_invalid_target_sets(ids, sessions):
     async with sessions() as session:
@@ -370,7 +402,7 @@ async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessio
         )
         await session.commit()
         async with session.begin():
-            pending = await service.list_pending(guild_id=100, now=now)
+            pending = await service._list_pending_unchecked(guild_id=100, now=now)
             assert [item.id for item in pending] == [active.id]
         assert (await session.get(MassbanApprovalRequest, stale.id)).status == "expired"
         for target_id in (13, 14, 15, 16):
@@ -769,10 +801,10 @@ async def test_massban_service_rejects_invalid_inputs_before_database_access():
             **valid_request, now=datetime(2026, 12, 22, 12)
         )
     )
-    await assert_rejected(lambda: service.list_pending(guild_id=True))
-    await assert_rejected(lambda: service.list_pending(guild_id=100, limit=True))
+    await assert_rejected(lambda: service._list_pending_unchecked(guild_id=True))
+    await assert_rejected(lambda: service._list_pending_unchecked(guild_id=100, limit=True))
     await assert_rejected(
-        lambda: service.get_request(guild_id=100, request_id=True)
+        lambda: service._get_request_unchecked(guild_id=100, request_id=True)
     )
     await assert_rejected(
         lambda: service._review_request_unchecked(
@@ -1130,7 +1162,7 @@ async def test_massban_pending_list_expires_old_requests_in_bounded_ordered_batc
             ))
         await session.commit()
 
-        assert await service.list_pending(guild_id=100, now=now) == []
+        assert await service._list_pending_unchecked(guild_id=100, now=now) == []
         await session.flush()
         expired = list((await session.scalars(
             select(MassbanApprovalRequest).where(
@@ -1151,7 +1183,7 @@ async def test_massban_pending_list_expires_old_requests_in_bounded_ordered_batc
         assert len(still_pending) == 5
         assert [item.id for item in expired] == [item.id for item in requests[:100]]
 
-        assert await service.list_pending(guild_id=100, now=now) == []
+        assert await service._list_pending_unchecked(guild_id=100, now=now) == []
         await session.commit()
 
         remaining = list((await session.scalars(
@@ -1281,7 +1313,7 @@ async def test_approved_unclaimed_massban_is_recoverable_only_by_original_review
                 guild_id=100, request_id=request.id, reviewer_id=99,
                 approve=True, now=now + timedelta(hours=2),
             )
-            existing = await service.get_request(guild_id=100, request_id=request.id)
+            existing = await service._get_request_unchecked(guild_id=100, request_id=request.id)
             assert existing is not None
             assert existing.status == "approved"
             assert existing.reviewer_id == 99
