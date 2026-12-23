@@ -148,3 +148,97 @@ def test_giveaway_due_index_covers_keyset_ordering():
         if item.name == "ix_community_giveaways_announcement_due"
     )
     assert list(index.columns.keys()) == ["announcement_sent_at", "ends_at", "id"]
+
+
+@pytest.mark.asyncio
+async def test_ticket_settings_parallel_first_updates_merge_without_lost_fields():
+    import asyncio
+    import os
+    from sqlalchemy import delete
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, GuildTicketSettings
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is required for PostgreSQL concurrency coverage.")
+    engine = create_async_engine(url, pool_size=10, max_overflow=0)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_741
+    actor_id = guild_id + 1
+    try:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
+            await session.execute(delete(GuildTicketSettings).where(GuildTicketSettings.guild_id == guild_id))
+
+        async def configure(category_id, staff_role_id, transcript_channel_id):
+            async with sessions() as session:
+                await CommunityWorkflowService(session).configure_tickets(
+                    guild_id, actor_id, category_id, staff_role_id, transcript_channel_id,
+                )
+
+        await asyncio.wait_for(asyncio.gather(
+            configure(1001, None, None),
+            configure(None, 1002, 1003),
+        ), timeout=15)
+
+        async with sessions() as session:
+            settings = await session.get(GuildTicketSettings, guild_id)
+            assert settings is not None
+            assert settings.category_id == 1001
+            assert settings.staff_role_id == 1002
+            assert settings.transcript_channel_id == 1003
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
+            await session.execute(delete(GuildTicketSettings).where(GuildTicketSettings.guild_id == guild_id))
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_open_ticket_creation_keeps_one_open_ticket_per_member():
+    import asyncio
+    import os
+    from sqlalchemy import delete, select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is required for PostgreSQL concurrency coverage.")
+    engine = create_async_engine(url, pool_size=10, max_overflow=0)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_751
+    opener_id = guild_id + 1
+
+    async def create(channel_id):
+        async with sessions() as session:
+            return await CommunityWorkflowService(session).create_ticket(
+                guild_id, channel_id, opener_id,
+            )
+
+    try:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
+            await session.execute(delete(CommunityTicket).where(CommunityTicket.guild_id == guild_id))
+
+        outcomes = await asyncio.wait_for(asyncio.gather(
+            create(guild_id + 10), create(guild_id + 11),
+            return_exceptions=True,
+        ), timeout=15)
+        assert sum(not isinstance(item, BaseException) for item in outcomes) == 1
+        errors = [item for item in outcomes if isinstance(item, BaseException)]
+        assert len(errors) == 1
+        assert isinstance(errors[0], IntegrityError)
+
+        async with sessions() as session:
+            tickets = list((await session.scalars(select(CommunityTicket).where(
+                CommunityTicket.guild_id == guild_id,
+                CommunityTicket.opener_id == opener_id,
+                CommunityTicket.status == "open",
+            ))).all())
+            assert len(tickets) == 1
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
+            await session.execute(delete(CommunityTicket).where(CommunityTicket.guild_id == guild_id))
+        await engine.dispose()

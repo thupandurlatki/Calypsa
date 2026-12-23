@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 from datetime import UTC, datetime, timedelta
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import CommunityGiveaway, CommunityTicket, GuildTicketSettings
 
@@ -11,6 +11,32 @@ from calypsa.models import CommunityGiveaway, CommunityTicket, GuildTicketSettin
 class CommunityWorkflowService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def _serialize_ticket_settings(self, guild_id: int) -> None:
+        """Serialize first-time and concurrent ticket settings updates for one guild."""
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            return
+        bind = get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:ticket-settings:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
+    async def _serialize_ticket_opener(self, guild_id: int, opener_id: int) -> None:
+        """Serialize open-ticket creation attempts for the same guild member."""
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            return
+        bind = get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:ticket-opener:guild:{guild_id}:user:{opener_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
 
     async def create_giveaway(self, guild_id: int, channel_id: int, message_id: int,
                               host_id: int, prize: str, winners: int, duration: timedelta) -> CommunityGiveaway:
@@ -121,6 +147,7 @@ class CommunityWorkflowService:
 
     async def configure_tickets(self, guild_id: int, actor_id: int, category_id: int | None,
                                 staff_role_id: int | None, transcript_channel_id: int | None) -> GuildTicketSettings:
+        await self._serialize_ticket_settings(guild_id)
         item = await self.session.get(GuildTicketSettings, guild_id)
         if item is None:
             item = GuildTicketSettings(guild_id=guild_id)
@@ -134,6 +161,7 @@ class CommunityWorkflowService:
         return await self.session.get(GuildTicketSettings, guild_id)
 
     async def create_ticket(self, guild_id: int, channel_id: int, opener_id: int) -> CommunityTicket:
+        await self._serialize_ticket_opener(guild_id, opener_id)
         item = CommunityTicket(guild_id=guild_id, channel_id=channel_id, opener_id=opener_id)
         self.session.add(item)
         await self.session.commit()
