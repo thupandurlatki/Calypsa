@@ -24,8 +24,8 @@ from calypsa.security import QuarantineService
 from calypsa.structure_recovery import StructureSnapshotService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
-from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.permission_catalog import format_permission_catalog_page
+from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
