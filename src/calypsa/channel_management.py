@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import discord
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, ChannelLockState
@@ -53,6 +53,16 @@ class ChannelManagementService:
             )
         return bot_member
 
+    async def _serialize_channel_lock_state(self, guild_id: int, channel_id: int) -> None:
+        """Serialize lock/unlock transitions for one channel on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:channel-lock:{guild_id}:{channel_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def purge(
         self, channel: discord.TextChannel, actor: discord.Member, amount: int,
     ) -> int:
@@ -75,6 +85,7 @@ class ChannelManagementService:
 
     async def lock(self, channel: discord.abc.GuildChannel, actor: discord.Member) -> None:
         await self._authorize(channel, actor, "lock", "manage_channels")
+        await self._serialize_channel_lock_state(channel.guild.id, channel.id)
         existing = await self.session.scalar(
             select(ChannelLockState).where(
                 ChannelLockState.guild_id == channel.guild.id,
@@ -140,11 +151,12 @@ class ChannelManagementService:
 
     async def unlock(self, channel: discord.abc.GuildChannel, actor: discord.Member) -> None:
         await self._authorize(channel, actor, "unlock", "manage_channels")
+        await self._serialize_channel_lock_state(channel.guild.id, channel.id)
         state = await self.session.scalar(
             select(ChannelLockState).where(
                 ChannelLockState.guild_id == channel.guild.id,
                 ChannelLockState.channel_id == channel.id,
-            )
+            ).with_for_update()
         )
         if state is None:
             raise ChannelManagementError("No saved Calypsa lock state exists for this channel.")

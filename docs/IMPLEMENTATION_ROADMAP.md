@@ -4513,3 +4513,16 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Reject booleans, negative values, values above unsigned 64-bit range, missing/extra fields and non-object JSON.
 - [x] Preserve the corrupt saved record and do not call Discord or emit a successful unlock audit when the record is malformed.
 - [x] Add parameterized regression coverage; no migration is required.
+
+## Phase 16 — Release verification (Part 480): serialize channel lock and unlock transitions
+
+- [x] Add a PostgreSQL transaction-scoped advisory lock keyed by guild and channel for both lock and unlock state transitions.
+- [x] Retain row-level locking when loading a saved unlock record; keep SQLite behavior unchanged.
+- [x] Prevent two staff commands from applying the same channel overwrite twice or racing the saved lock state.
+- [x] Add PostgreSQL-backed concurrent lock/unlock integration coverage and run it in the dedicated database CI job.
+
+## Phase 16 — Release verification (Part 481): prove concurrent channel transitions are single-use
+
+- [x] Race two lock attempts for one channel and assert exactly one persisted lock and one Discord overwrite call.
+- [x] Race two unlock attempts and assert exactly one saved overwrite restoration and one unlock audit.
+- [x] Confirm the original permission overwrite is restored exactly; no schema migration or additional permission is required.

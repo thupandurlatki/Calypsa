@@ -1039,3 +1039,7 @@ semantics.
 Manual retry/recovery and staff review inputs are validated at the scheduler service boundary; malformed IDs, decisions, confirmation values, notes or naive timestamps are rejected before the job row is loaded.
 
 When unlocking a channel, Calypsa validates the saved `allow`/`deny` overwrite bitfields as unsigned 64-bit integers before calling Discord. A malformed row is retained and no unlock audit is emitted; inspect it manually rather than forcing a restore.
+### Concurrent channel lock state
+
+Lock and unlock transitions serialize on a PostgreSQL transaction-scoped advisory lock keyed by guild and channel. Concurrent duplicate lock or unlock commands result in at most one Discord overwrite operation and one corresponding audit event. A missing saved state after another staff member completes an unlock is a normal already-unlocked outcome.
+
