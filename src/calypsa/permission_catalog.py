@@ -9,8 +9,12 @@ def permission_catalog_pages(
     catalog: Sequence[str], *, page_size: int = 20,
 ) -> tuple[tuple[str, ...], ...]:
     """Return stable pages covering every unique permission key exactly once."""
-    if page_size < 1:
-        raise ValueError("page_size must be positive")
+    if type(page_size) is not int or page_size < 1:
+        raise ValueError("page_size must be a positive integer.")
+    if not isinstance(catalog, Sequence) or isinstance(catalog, (str, bytes, bytearray)):
+        raise ValueError("catalog must be a sequence of permission-key strings.")
+    if any(not isinstance(key, str) or not key or key != key.strip() for key in catalog):
+        raise ValueError("catalog entries must be non-empty, trimmed permission-key strings.")
     keys = tuple(sorted(set(catalog)))
     return tuple(
         keys[offset:offset + page_size]
@@ -22,6 +26,8 @@ def format_permission_catalog_page(
     catalog: Sequence[str], page: int, *, page_size: int = 20,
 ) -> tuple[str, str, int]:
     """Build a Discord-safe title/description and total-page count."""
+    if type(page) is not int:
+        raise ValueError("page must be an integer.")
     pages = permission_catalog_pages(catalog, page_size=page_size)
     total = max(1, len(pages))
     if page < 1 or page > total:

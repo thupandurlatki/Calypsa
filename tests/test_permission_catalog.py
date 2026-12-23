@@ -92,3 +92,21 @@ def test_permission_autocomplete_rejects_non_string_queries(query):
 def test_permission_autocomplete_rejects_limits_outside_discord_cap(limit):
     with pytest.raises(ValueError, match="between 1 and 25"):
         permission_autocomplete_matches(RBAC_PERMISSION_CATALOG, "mod", limit=limit)
+
+
+@pytest.mark.parametrize("page_size", [True, False, 1.5, "20", 0, -1])
+def test_catalog_rejects_non_integer_or_non_positive_page_sizes(page_size):
+    with pytest.raises(ValueError, match="positive integer"):
+        permission_catalog_pages(("logs.view",), page_size=page_size)
+
+
+@pytest.mark.parametrize("page", [True, False, 1.5, "1", None])
+def test_catalog_page_rejects_non_integer_page_values(page):
+    with pytest.raises(ValueError, match="page must be an integer"):
+        format_permission_catalog_page(("logs.view",), page)
+
+
+@pytest.mark.parametrize("catalog", ["logs.view", [None], [""], [" logs.view"], [1]])
+def test_catalog_rejects_malformed_catalog_sequences(catalog):
+    with pytest.raises(ValueError, match="catalog"):
+        permission_catalog_pages(catalog)
