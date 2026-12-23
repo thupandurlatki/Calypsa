@@ -116,6 +116,16 @@ class BackupService:
         self.session = session
 
     async def create(self, guild_id: int, actor_id: int) -> GuildBackup:
+        # Backup retention is a guild-wide invariant. Serialize PostgreSQL
+        # creators before reading configuration or pruning so concurrent
+        # transactions cannot each retain an over-limit snapshot set.
+        bind = self.session.get_bind()
+        if bind.dialect.name == "postgresql":
+            await self.session.execute(
+                select(func.pg_advisory_xact_lock(
+                    func.hashtextextended(f"calypsa:guild-backup:{guild_id}", 0)
+                ))
+            )
         payload: dict[str, Any] = {"schema_version": BACKUP_SCHEMA_VERSION, "guild_id": str(guild_id), "tables": {}}
         for model in CONFIG_MODELS:
             if model is RolePermission:
