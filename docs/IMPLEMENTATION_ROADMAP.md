@@ -4443,3 +4443,17 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Keep malformed records in `approved` for operator inspection; do not create an execution-start audit event or invoke moderation.
 - [x] Add regression coverage proving corrupted stored content cannot cross the single-use execution claim even when the record was previously approved.
 - [x] No schema, migration, command, permission or worker-lifecycle changes.
+
+## Phase 16 — Release verification (Part 470): require a durable send boundary before message completion
+
+- [x] Require every `send_message` job to have a persisted delivery-start marker and a valid positive PostgreSQL BIGINT Discord message ID before it can transition to `succeeded`.
+- [x] Reject boolean, zero, negative and out-of-range message IDs without completing the job.
+- [x] Keep non-message handler return values separate from Discord message metadata in the worker finalization path.
+- [x] Add service and worker regressions for pre-send completion attempts, invalid IDs and custom handler results.
+
+## Phase 16 — Release verification (Part 471): restrict delivery-unknown to ambiguous started Discord sends
+
+- [x] Allow `delivery_unknown` only for a running `send_message` job that has crossed the persisted delivery-start boundary.
+- [x] Reject attempts to label other job types or not-yet-started messages as delivery-unknown.
+- [x] Preserve the existing lease requirement, explicit manual resolution, duplicate-risk confirmation and automatic lease-expiry handling.
+- [x] Add regression coverage for message and non-message jobs before and after the external side-effect marker.

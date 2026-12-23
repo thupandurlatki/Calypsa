@@ -230,9 +230,11 @@ class SchedulerService:
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
+                ScheduledJob.job_type == "send_message",
                 ScheduledJob.status == "running",
                 ScheduledJob.lease_token == lease_token,
                 ScheduledJob.lease_expires_at > current,
+                ScheduledJob.delivery_started_at.is_not(None),
             ).with_for_update()
         )
         if job is None:
@@ -256,6 +258,11 @@ class SchedulerService:
         now: datetime | None = None,
     ) -> bool:
         current = _utc(now or datetime.now(UTC))
+        if delivered_message_id is not None and (
+            type(delivered_message_id) is not int
+            or not 1 <= delivered_message_id <= 9_223_372_036_854_775_807
+        ):
+            raise SchedulerError("Delivered message ID must be a positive PostgreSQL BIGINT.")
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
@@ -266,6 +273,12 @@ class SchedulerService:
         )
         if job is None:
             return False
+        if job.job_type == "send_message" and (
+            job.delivery_started_at is None or delivered_message_id is None
+        ):
+            return False
+        if job.job_type != "send_message" and delivered_message_id is not None:
+            raise SchedulerError("Only send_message jobs can store a delivered message ID.")
         job.status = "succeeded"
         job.lease_token = None
         job.lease_expires_at = None

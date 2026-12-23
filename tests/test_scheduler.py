@@ -631,3 +631,119 @@ async def test_health_summary_empty_guild_is_zeroed(sessions):
         assert summary["oldest_due_queued_at"] is None
         assert summary["oldest_due_age_seconds"] is None
         assert summary["oldest_pending_approval_age_seconds"] is None
+
+@pytest.mark.asyncio
+async def test_send_message_completion_requires_started_delivery_and_valid_message_id(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="send_message",
+            payload={"channel_id": 55, "content": "Hello"},
+            run_at=now - timedelta(seconds=1),
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = (await service.claim_due(now=now))[0]
+            token = claimed.lease_token
+            assert not await service.complete(
+                job_id=job.id, lease_token=token, delivered_message_id=700,
+                now=now,
+            )
+            assert await service.mark_delivery_started(
+                job_id=job.id, lease_token=token, now=now,
+            )
+            assert not await service.complete(
+                job_id=job.id, lease_token=token, delivered_message_id=None,
+                now=now,
+            )
+            with pytest.raises(SchedulerError, match="positive PostgreSQL BIGINT"):
+                await service.complete(
+                    job_id=job.id, lease_token=token, delivered_message_id=True,
+                    now=now,
+                )
+            with pytest.raises(SchedulerError, match="positive PostgreSQL BIGINT"):
+                await service.complete(
+                    job_id=job.id, lease_token=token, delivered_message_id=0,
+                    now=now,
+                )
+            with pytest.raises(SchedulerError, match="positive PostgreSQL BIGINT"):
+                await service.complete(
+                    job_id=job.id, lease_token=token,
+                    delivered_message_id=9_223_372_036_854_775_808,
+                    now=now,
+                )
+            assert await service.complete(
+                job_id=job.id, lease_token=token, delivered_message_id=701,
+                now=now,
+            )
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "succeeded"
+        assert stored.delivered_message_id == 701
+        assert stored.delivered_at == now
+
+
+@pytest.mark.asyncio
+async def test_non_message_jobs_cannot_claim_message_delivery_metadata(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={},
+            run_at=now - timedelta(seconds=1),
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = (await service.claim_due(now=now))[0]
+            with pytest.raises(SchedulerError, match="Only send_message"):
+                await service.complete(
+                    job_id=job.id, lease_token=claimed.lease_token,
+                    delivered_message_id=777, now=now,
+                )
+            assert await service.complete(
+                job_id=job.id, lease_token=claimed.lease_token, now=now,
+            )
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "succeeded"
+        assert stored.delivered_message_id is None
+
+
+@pytest.mark.asyncio
+async def test_only_started_send_message_jobs_can_be_marked_delivery_unknown(sessions):
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        message = await service.enqueue(
+            guild_id=100, job_type="send_message",
+            payload={"channel_id": 55, "content": "Hello"},
+            run_at=now - timedelta(seconds=1),
+        )
+        other = await service.enqueue(
+            guild_id=100, job_type="reminder", payload={},
+            run_at=now - timedelta(seconds=1),
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = await service.claim_due(now=now)
+            by_id = {job.id: job for job in claimed}
+            assert not await service.mark_delivery_unknown(
+                job_id=message.id, lease_token=by_id[message.id].lease_token,
+                error="ambiguous", now=now,
+            )
+            assert not await service.mark_delivery_unknown(
+                job_id=other.id, lease_token=by_id[other.id].lease_token,
+                error="ambiguous", now=now,
+            )
+            assert await service.mark_delivery_started(
+                job_id=message.id, lease_token=by_id[message.id].lease_token,
+                now=now,
+            )
+            assert await service.mark_delivery_unknown(
+                job_id=message.id, lease_token=by_id[message.id].lease_token,
+                error="ambiguous", now=now,
+            )
+        stored_message = await session.get(ScheduledJob, message.id)
+        stored_other = await session.get(ScheduledJob, other.id)
+        assert stored_message.status == "delivery_unknown"
+        assert stored_other.status == "running"
+

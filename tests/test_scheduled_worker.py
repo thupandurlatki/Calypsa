@@ -191,3 +191,33 @@ async def test_ambiguous_discord_send_error_is_not_automatically_retried():
                 assert await SchedulerService(session).claim_due() == []
     finally:
         await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_custom_non_message_handler_result_is_not_stored_as_discord_message_id():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    bot = SimpleNamespace(get_guild=lambda guild_id: None)
+    worker = ScheduledJobWorker(bot, database)
+    worker.register("custom_task", _return_custom_reference)
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="custom_task", payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+            )
+            await session.commit()
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "succeeded"
+            assert stored.delivered_message_id is None
+    finally:
+        await engine.dispose()
+
+
+async def _return_custom_reference(guild_id: int, payload: dict[str, object], job_id: int) -> int:
+    return 777
+

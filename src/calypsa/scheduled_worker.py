@@ -134,7 +134,9 @@ class ScheduledJobWorker:
                     accepted = await service.complete(
                         job_id=job.id,
                         lease_token=job.lease_token,
-                        delivered_message_id=delivered_message_id,
+                        delivered_message_id=(
+                            delivered_message_id if job.job_type == "send_message" else None
+                        ),
                     )
                 else:
                     accepted = await service.fail(
