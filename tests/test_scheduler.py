@@ -113,11 +113,12 @@ async def test_fail_uses_bounded_retry_and_eventually_stops(sessions):
             "scheduled_job_retry_scheduled",
             "scheduled_job_failed",
         ]
-        assert events[0].details["attempts"] == 1
-        assert events[0].details["max_attempts"] == 2
-        assert events[0].details["retry_at"] == stored.run_at.isoformat()
-        assert events[1].details["attempts"] == 2
-        assert "permanent failure" not in str(events[1].details)
+        assert events[1].details["attempts"] == 1
+        assert events[1].details["max_attempts"] == 2
+        assert events[1].details["retry_at"] == stored.run_at.isoformat()
+        assert events[2].details["attempts"] == 2
+        assert events[2].details["max_attempts"] == 2
+        assert "permanent failure" not in str(events[2].details)
 
 
 
