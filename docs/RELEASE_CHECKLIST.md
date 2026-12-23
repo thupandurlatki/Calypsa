@@ -158,3 +158,7 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify direct massban rechecks `moderation.ban` before writing its bypass audit event; missing permission must leave no bypass audit.
 - [ ] Verify approved massban rechecks `moderation.massban.approve` and `moderation.ban` before consuming its execution claim; missing permission leaves the request approved and unclaimed, while expiry is still persisted first.
+
+- [ ] Verify unauthorized massban request creation is rejected by the shared service before request/audit persistence.
+- [ ] Verify unauthorized massban approval/rejection is rejected before review state changes; approval additionally requires `moderation.ban`.
+- [ ] Verify cross-guild or mismatched actor IDs fail closed and guild-owner authorization remains intact.
