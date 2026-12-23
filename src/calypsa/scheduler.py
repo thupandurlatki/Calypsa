@@ -409,7 +409,8 @@ class SchedulerService:
         return True
 
     async def list_pending_approvals(self, *, guild_id: int, limit: int = 20) -> list[ScheduledJob]:
-        if not 1 <= limit <= 100:
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        if type(limit) is not int or not 1 <= limit <= 100:
             raise SchedulerError("List limit must be between 1 and 100.")
         result = await self.session.scalars(
             select(ScheduledJob).where(
@@ -422,8 +423,11 @@ class SchedulerService:
     async def list_jobs(
         self, *, guild_id: int, created_by: int | None = None, limit: int = 20
     ) -> list[ScheduledJob]:
-        if not 1 <= limit <= 100:
-            raise SchedulerError("List limit must be between 1 and 100.")
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        if created_by is not None:
+            _positive_integer(created_by, "Creator ID", maximum=MAX_POSTGRES_BIGINT)
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise SchedulerError("List limit must be an integer between 1 and 100.")
         statement = select(ScheduledJob).where(ScheduledJob.guild_id == guild_id)
         if created_by is not None:
             statement = statement.where(ScheduledJob.created_by == created_by)
@@ -434,7 +438,8 @@ class SchedulerService:
 
     async def get_health_summary(self, *, guild_id: int, now: datetime | None = None) -> dict[str, object]:
         """Return aggregate operational health for one guild, without exposing payloads."""
-        current = _utc(now or datetime.now(UTC))
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        current = datetime.now(UTC) if now is None else _aware_datetime(now, "Health snapshot time")
         rows = await self.session.execute(
             select(ScheduledJob.status, func.count(ScheduledJob.id))
             .where(ScheduledJob.guild_id == guild_id)
@@ -497,6 +502,8 @@ class SchedulerService:
 
     async def get_job(self, *, guild_id: int, job_id: int) -> ScheduledJob | None:
         """Fetch one job without allowing cross-guild enumeration."""
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
         return await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.guild_id == guild_id,
@@ -632,11 +639,12 @@ class SchedulerService:
         explicit operator review. Pending approvals and running/queued jobs are
         never eligible for retention cleanup.
         """
-        if not 1 <= batch_size <= 500:
-            raise SchedulerError("Cleanup batch size must be between 1 and 500.")
-        if not 7 <= retention_days <= 3650:
-            raise SchedulerError("Job retention must be between 7 and 3650 days.")
-        cutoff = _utc(now or datetime.now(UTC)) - timedelta(days=retention_days)
+        if type(batch_size) is not int or not 1 <= batch_size <= 500:
+            raise SchedulerError("Cleanup batch size must be an integer between 1 and 500.")
+        if type(retention_days) is not int or not 7 <= retention_days <= 3650:
+            raise SchedulerError("Job retention must be an integer between 7 and 3650 days.")
+        current = datetime.now(UTC) if now is None else _aware_datetime(now, "Cleanup time")
+        cutoff = current - timedelta(days=retention_days)
         eligible_statuses = ("succeeded", "failed", "cancelled", "rejected")
         eligible_ids = select(ScheduledJob.id).where(
             ScheduledJob.status.in_(eligible_statuses),

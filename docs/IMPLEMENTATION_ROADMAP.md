@@ -4486,3 +4486,17 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Reject non-string review/retry/resolution notes and non-string/unhashable action or confirmation values with stable service errors.
 - [x] Require timezone-aware retry and delivery-resolution timestamps.
 - [x] Add parameterized no-database regression tests across review, retry, resolve and cancellation entry points.
+
+## Phase 16 — Release verification (Part 476): validate scheduler list, lookup and health query inputs
+
+- [x] Validate guild IDs, creator filters and job IDs against their PostgreSQL column ranges before querying.
+- [x] Reject boolean/non-integer pagination limits and require timezone-aware injected health snapshot clocks.
+- [x] Preserve guild-scoped list/get queries and aggregate health response shapes.
+- [x] Add parameterized tests proving malformed query inputs fail before database access.
+
+## Phase 16 — Release verification (Part 477): enforce strict scheduled-job retention bounds
+
+- [x] Reject boolean/non-integer cleanup batch sizes and retention periods.
+- [x] Require timezone-aware injected cleanup clocks before calculating the retention cutoff.
+- [x] Preserve the existing terminal-state allowlist, deterministic ordering, bounded batch deletion and retained audit history.
+- [x] Add pre-database regression coverage for malformed cleanup options.

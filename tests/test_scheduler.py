@@ -888,3 +888,30 @@ async def test_scheduler_review_and_recovery_operations_validate_inputs_before_d
     with pytest.raises(SchedulerError):
         await call(service)
 
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda service: service.list_pending_approvals(guild_id=True),
+        lambda service: service.list_pending_approvals(guild_id=100, limit=True),
+        lambda service: service.list_jobs(guild_id=True),
+        lambda service: service.list_jobs(guild_id=100, created_by=True),
+        lambda service: service.list_jobs(guild_id=100, limit=False),
+        lambda service: service.get_health_summary(guild_id=True),
+        lambda service: service.get_health_summary(
+            guild_id=100, now=datetime(2026, 12, 20, 12)
+        ),
+        lambda service: service.get_job(guild_id=True, job_id=1),
+        lambda service: service.get_job(guild_id=100, job_id=True),
+        lambda service: service.cleanup_terminal_jobs(batch_size=True),
+        lambda service: service.cleanup_terminal_jobs(retention_days=True),
+        lambda service: service.cleanup_terminal_jobs(
+            now=datetime(2026, 12, 20, 12)
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_scheduler_listing_health_and_retention_validate_inputs_before_database_access(call):
+    service = SchedulerService(object())
+    with pytest.raises(SchedulerError):
+        await call(service)
+
