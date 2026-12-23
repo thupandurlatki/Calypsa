@@ -167,10 +167,11 @@ async def test_backup_service_rejects_invalid_ids_and_limits_before_database_acc
 @pytest.mark.asyncio
 async def test_restore_token_and_uuid_inputs_are_validated_before_database_access():
     service = BackupService(_NoDatabaseAccess())
-    with pytest.raises(BackupError, match="Restore token is malformed"):
-        await service.consume_restore_request(
-            8301, 9301, "00000000-0000-4000-8000-000000000001", "invalid token"
-        )
+    for invalid_token in ("", "x" * 129, None):
+        with pytest.raises(BackupError, match="Restore token must be a non-empty string"):
+            await service.consume_restore_request(
+                8301, 9301, "00000000-0000-4000-8000-000000000001", invalid_token
+            )
     with pytest.raises(BackupError, match="canonical UUID"):
         await service.create_restore_request(8301, 9301, "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")
 

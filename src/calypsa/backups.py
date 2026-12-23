@@ -46,14 +46,13 @@ def _validate_uuid_identifier(value: Any, label: str) -> None:
 
 
 def _validate_restore_token(value: Any) -> None:
-    """Validate the opaque URL-safe token shape before hashing or querying."""
-    if (
-        not isinstance(value, str)
-        or not 32 <= len(value) <= 128
-        or not value.isascii()
-        or any(not (character.isalnum() or character in "_-") for character in value)
-    ):
-        raise BackupError("Restore token is malformed.")
+    """Validate token input bounds without changing invalid-token authorization semantics.
+
+    A wrong but non-empty token must continue through the normal hash comparison so
+    callers receive the existing generic invalid-authorization error.
+    """
+    if not isinstance(value, str) or not 1 <= len(value) <= 128:
+        raise BackupError("Restore token must be a non-empty string of at most 128 characters.")
 
 
 
