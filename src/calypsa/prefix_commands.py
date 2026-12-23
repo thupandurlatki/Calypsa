@@ -952,7 +952,8 @@ class PrefixCommands(commands.Cog):
         from calypsa.rbac import RBAC_PERMISSION_CATALOG
         async with database.session() as session:
             service = RBACService(session)
-            decisions = [(key, await service.check(subject, key)) for key in RBAC_PERMISSION_CATALOG]
+            decision_map = await service.check_many(subject, RBAC_PERMISSION_CATALOG)
+            decisions = [(key, decision_map[key]) for key in RBAC_PERMISSION_CATALOG]
         granted = [(key, decision) for key, decision in decisions if decision.allowed]
         denied = [(key, decision) for key, decision in decisions if not decision.allowed]
         lines = [f"Effective Calypsa permissions for {subject_member}", f"Granted: {len(granted)} · Not granted: {len(denied)}"]

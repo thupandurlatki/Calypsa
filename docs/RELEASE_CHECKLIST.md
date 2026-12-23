@@ -15,6 +15,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Confirm API and frontend container builds pass.
 - [ ] Review the migration graph and ensure there is one Alembic head.
 - [ ] Complete the compatibility pass: prefix/slash parity, help/usage, RBAC, audit logging, tests, docs and lifecycle hooks.
+- [ ] Verify `/permissions` and `;permissions` return the same catalog decisions while using the bounded batch RBAC lookup; cover owner bypass, explicit deny/allow precedence and wildcard grants.
 - [ ] Review the diff and release notes; confirm no unrelated behavior was removed.
 
 ## B. Production database gate (only when applicable)

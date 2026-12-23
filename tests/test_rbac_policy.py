@@ -135,3 +135,93 @@ def test_admin_and_owner_receive_massban_bypass_but_moderator_does_not():
     assert not evaluate_permission(
         permission, set(BUILTIN_ROLE_PERMISSIONS["Moderator"])
     ).allowed
+
+
+@pytest.mark.asyncio
+async def test_check_many_batches_queries_and_matches_single_permission_checks():
+    from sqlalchemy import event
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.models import (
+        Base,
+        GuildRole,
+        MemberRoleAssignment,
+        PermissionOverride,
+        RolePermission,
+    )
+    from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    select_statements = []
+
+    def count_selects(connection, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().lower().startswith("select"):
+            select_statements.append(statement)
+
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            moderator = GuildRole(
+                guild_id=9500, name="Moderator", priority=50, is_system=True,
+            )
+            session.add(moderator)
+            await session.flush()
+            session.add_all([
+                RolePermission(role_id=moderator.id, permission="moderation.*"),
+                RolePermission(role_id=moderator.id, permission="logs.view"),
+                MemberRoleAssignment(
+                    guild_id=9500, user_id=9501, role_id=moderator.id,
+                    granted_by=9502, expires_at=None,
+                ),
+                PermissionOverride(
+                    guild_id=9500, subject_type="user", subject_id=9501,
+                    permission="moderation.ban", allowed=False,
+                ),
+                PermissionOverride(
+                    guild_id=9500, subject_type="role", subject_id=moderator.id,
+                    permission="moderation.ban", allowed=True,
+                ),
+                PermissionOverride(
+                    guild_id=9500, subject_type="user", subject_id=9501,
+                    permission="backup.manage", allowed=True,
+                ),
+            ])
+            await session.commit()
+
+        subject = Subject(guild_id=9500, user_id=9501)
+        async with sessions() as session:
+            service = RBACService(session)
+            event.listen(engine.sync_engine, "before_cursor_execute", count_selects)
+            batch = await service.check_many(subject, RBAC_PERMISSION_CATALOG)
+            event.remove(engine.sync_engine, "before_cursor_execute", count_selects)
+
+            assert len(batch) == len(RBAC_PERMISSION_CATALOG)
+            assert len(select_statements) == 3
+
+            individual = {
+                permission: await service.check(subject, permission)
+                for permission in RBAC_PERMISSION_CATALOG
+            }
+            assert batch == individual
+
+            assert batch["moderation.kick"].allowed is True
+            assert batch["moderation.kick"].matched_by == "moderation.*"
+            assert batch["moderation.ban"].allowed is False
+            assert batch["moderation.ban"].reason == "explicit_deny"
+            assert batch["backup.manage"].allowed is True
+            assert batch["backup.manage"].reason == "explicit_allow"
+            assert batch["security.manage"].allowed is False
+    finally:
+        await engine.dispose()
+
+
+def test_builtin_role_permissions_are_represented_in_the_canonical_catalog():
+    from calypsa.rbac import BUILTIN_ROLE_PERMISSIONS, RBAC_PERMISSION_CATALOG
+
+    catalog = set(RBAC_PERMISSION_CATALOG)
+    for permissions in BUILTIN_ROLE_PERMISSIONS.values():
+        assert permissions - {"*"} <= catalog
+
