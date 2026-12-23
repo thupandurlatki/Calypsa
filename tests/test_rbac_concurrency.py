@@ -81,3 +81,46 @@ async def test_concurrent_managed_role_permission_grants_serialize_without_dupli
     finally:
         await _clear_guild(session_factory, guild_id)
         await engine.dispose()
+
+
+async def test_concurrent_managed_role_creation_returns_one_clean_duplicate_error():
+    engine = create_async_engine(_database_url(), pool_size=10, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_611
+    actor_id = guild_id + 1
+    subject = Subject(guild_id=guild_id, user_id=actor_id, is_guild_owner=True)
+
+    async def create_role():
+        async with session_factory() as session:
+            role = await RBACService(session).create_role(
+                guild_id, "Operations", 25, subject,
+            )
+            await session.commit()
+            return role.id
+
+    try:
+        await _clear_guild(session_factory, guild_id)
+        results = await asyncio.wait_for(asyncio.gather(
+            create_role(), create_role(), return_exceptions=True,
+        ), timeout=15)
+        successful = [item for item in results if isinstance(item, int)]
+        errors = [item for item in results if isinstance(item, BaseException)]
+        assert len(successful) == 1
+        assert len(errors) == 1
+        assert isinstance(errors[0], ValueError)
+        assert "already exists" in str(errors[0])
+
+        async with session_factory() as session:
+            roles = list((await session.scalars(select(GuildRole).where(
+                GuildRole.guild_id == guild_id,
+                GuildRole.name == "Operations",
+            ))).all())
+            assert len(roles) == 1
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.event_type == "rbac_role_create",
+            ))).all())
+            assert len(events) == 1
+    finally:
+        await _clear_guild(session_factory, guild_id)
+        await engine.dispose()

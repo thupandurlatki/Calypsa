@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AuditLogEntry, GuildRole, MemberRoleAssignment, PermissionExemption, PermissionOverride, RolePermission
 
@@ -168,6 +168,16 @@ class RBACService:
     def __init__(self, session: AsyncSession):
         self.session = session
 
+    async def _serialize_role_creation(self, guild_id: int) -> None:
+        """Serialize same-guild role name checks and inserts on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:rbac-role-creation:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def ensure_builtin_roles(self, guild_id: int) -> None:
         """Create baseline roles and backfill missing defaults on existing system roles.
 
@@ -244,6 +254,15 @@ class RBACService:
         actor_priority = await self._actor_priority(actor)
         if not actor.is_guild_owner:
             validate_role_priority(actor_priority, priority)
+        await self._serialize_role_creation(guild_id)
+        existing = await self.session.scalar(
+            select(GuildRole.id).where(
+                GuildRole.guild_id == guild_id,
+                GuildRole.name == clean_name,
+            ).limit(1)
+        )
+        if existing is not None:
+            raise ValueError("A managed role with that name already exists in this guild.")
         role = GuildRole(guild_id=guild_id, name=clean_name, priority=priority)
         self.session.add(role)
         await self.session.flush()
