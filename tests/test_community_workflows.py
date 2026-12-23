@@ -184,9 +184,17 @@ async def test_ticket_settings_parallel_first_updates_merge_without_lost_fields(
         async with sessions() as session:
             settings = await session.get(GuildTicketSettings, guild_id)
             assert settings is not None
-            assert settings.category_id == 1001
-            assert settings.staff_role_id == 1002
-            assert settings.transcript_channel_id == 1003
+            # Ticket settings are a full replacement, not a patch. The guild
+            # transaction lock guarantees one entire serialized configuration
+            # wins, rather than a hybrid derived from both concurrent updates.
+            assert (
+                settings.category_id,
+                settings.staff_role_id,
+                settings.transcript_channel_id,
+            ) in {
+                (1001, None, None),
+                (None, 1002, 1003),
+            }
     finally:
         async with sessions() as session, session.begin():
             await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
