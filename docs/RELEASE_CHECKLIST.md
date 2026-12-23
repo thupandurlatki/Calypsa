@@ -5,6 +5,7 @@ Use this checklist for every production release. CI success and production appro
 ## A. Source and CI gate
 
 - [ ] Confirm the intended branch and commit are correct.
+- [ ] Confirm the default command prefix is `;` consistently across config, `.env.example`, README and the operations runbook.
 - [ ] Confirm no secrets, credentials, private URLs or local environment files are committed.
 - [ ] Confirm Python 3.11, 3.12 and 3.13 unit-test jobs pass.
 - [ ] Confirm dashboard tests and production build pass.
