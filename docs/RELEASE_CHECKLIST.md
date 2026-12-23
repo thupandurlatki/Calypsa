@@ -135,3 +135,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify AutoMod stored timeout policies are validated and ambiguous timeout/deletion outcomes remain classified as unknown.
 - [ ] Verify RBAC/managed-role, security allowlist, role-lifecycle, ticket, blacklist and giveaway service mutations retain their concurrency regression coverage.
 - [ ] Verify backup creation retention remains guild-scoped and PostgreSQL-serialized, and stored backup payload validation fails closed.
+
+
+## Massban permission-drift regression checks (Part 539)
+
+- [ ] Verify direct bypass re-checks actor and bot Discord Ban Members permissions before the bypass audit event.
+- [ ] Verify cross-guild actors fail closed before any audit or moderation side effect.
+- [ ] Verify approved massban remains approved/unclaimed when the bot loses Ban Members after review.
+- [ ] Verify the original reviewer can resume only after the Discord permission precondition is restored.
+- [ ] Compatibility pass: slash/prefix preflight, RBAC checks, direct-bypass permission, approval single-use claim, per-target audit/results, and moderation outcome-unknown handling remain aligned.
+- [ ] No migration, new permission, dependency or command syntax change.

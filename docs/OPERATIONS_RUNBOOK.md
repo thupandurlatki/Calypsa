@@ -1113,3 +1113,15 @@ RBAC grants, managed-role creation, security allowlist/configuration, role
 lifecycle, ticket settings/open-ticket creation, moderation blacklist and
 giveaway entrant/draw state are protected against concurrent updates by their
 service-level serialization and validation paths.
+
+
+## Massban execution permission drift (Part 539)
+
+The shared execution functions re-check Discord Ban Members permission for
+both the acting member and Calypsa in the target guild. A direct bypass attempt
+is rejected before the bypass audit is written if either side lacks permission
+or the actor belongs to another guild. If the bot loses Ban Members after an
+approval is recorded, the approved request remains unclaimed; restore the
+required Discord permission, inspect the approval and then retry with the
+original reviewer. Do not create a second request just to bypass the retained
+approval record.

@@ -4694,3 +4694,15 @@ Historical note: Parts 515–518 were used in two overlapping change streams
 (recovery/RBAC and backup hardening). Both sets of changes are present in the
 current branch; the duplicate historical labels are retained here rather than
 silently renumbering already-published commits.
+
+
+### Phase 16 — Release verification (Part 539): revalidate Discord massban permissions at execution
+
+Both massban execution paths now re-check that the acting reviewer/requester
+and Calypsa still hold Discord Ban Members permission in the target server at
+the shared execution boundary. Direct bypass requests fail before writing the
+bypass audit event when permissions are missing or the actor belongs to a
+different guild. Approved requests retain their approved, unclaimed state if
+the bot's Discord permission was removed after review; the one-shot execution
+claim is not consumed. Prefix and slash command preflight checks remain in
+place, with no permission-catalog, migration or command syntax change.

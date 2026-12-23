@@ -525,10 +525,27 @@ class MassbanApprovalService:
         return value.astimezone(UTC)
 
 
+def _discord_ban_permissions_available(guild, actor) -> bool:
+    """Fail closed when the actor or bot lost Discord Ban Members permission."""
+    actor_guild = getattr(actor, "guild", None)
+    if getattr(actor_guild, "id", None) != getattr(guild, "id", None):
+        return False
+    actor_permissions = getattr(actor, "guild_permissions", None)
+    if not getattr(actor_permissions, "ban_members", False):
+        return False
+    bot_member = getattr(guild, "me", None)
+    bot_permissions = getattr(bot_member, "guild_permissions", None)
+    return bool(getattr(bot_permissions, "ban_members", False))
+
+
 async def execute_massban_without_approval(
     database, *, guild, actor, targets: list, reason: str,
 ) -> list[dict[str, object]]:
     """Execute a permission-gated direct massban and explicitly audit the bypass."""
+    if not _discord_ban_permissions_available(guild, actor):
+        raise MassbanApprovalError(
+            "Direct massban requires the actor and Calypsa to have Discord Ban Members permission in this server."
+        )
     from calypsa.models import AuditLogEntry
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
@@ -576,6 +593,10 @@ async def execute_approved_massban(
     the request is never automatically replayed because Discord may have accepted
     the ban before the worker or database failed.
     """
+    if not _discord_ban_permissions_available(guild, reviewer):
+        # Do not consume the one-shot approval claim if Discord permissions
+        # changed after the reviewer approved the request.
+        return None
     import discord
 
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
