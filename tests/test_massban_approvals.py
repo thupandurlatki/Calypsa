@@ -919,3 +919,61 @@ async def test_massban_execution_claim_fails_closed_on_corrupt_persisted_request
         )
         assert event is None
 
+@pytest.mark.asyncio
+async def test_massban_pending_list_expires_old_requests_in_bounded_ordered_batches(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        requests = []
+        # Space creations exactly one day apart so each earlier request is
+        # already expired at the next request's capacity check.
+        for index in range(105):
+            created_at = now - timedelta(days=105 - index)
+            requests.append(await service.create_request(
+                guild_id=100,
+                requester_id=42,
+                target_user_ids=[10_000 + index],
+                reason="Expired backlog fixture",
+                now=created_at,
+            ))
+        await session.commit()
+
+        assert await service.list_pending(guild_id=100, now=now) == []
+        await session.flush()
+        expired = list((await session.scalars(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.guild_id == 100,
+                MassbanApprovalRequest.status == "expired",
+            ).order_by(
+                MassbanApprovalRequest.expires_at.asc(),
+                MassbanApprovalRequest.id.asc(),
+            )
+        )).all())
+        still_pending = list((await session.scalars(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.guild_id == 100,
+                MassbanApprovalRequest.status == "pending_approval",
+            ).order_by(MassbanApprovalRequest.id.asc())
+        )).all())
+        assert len(expired) == MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS
+        assert len(still_pending) == 5
+        assert [item.id for item in expired] == [item.id for item in requests[:100]]
+
+        assert await service.list_pending(guild_id=100, now=now) == []
+        await session.commit()
+
+        remaining = list((await session.scalars(
+            select(MassbanApprovalRequest.id).where(
+                MassbanApprovalRequest.guild_id == 100,
+                MassbanApprovalRequest.status == "pending_approval",
+            )
+        )).all())
+        assert remaining == []
+        audit_events = list((await session.scalars(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "massban_approval_expired",
+            )
+        )).all())
+        assert len(audit_events) == 105
+

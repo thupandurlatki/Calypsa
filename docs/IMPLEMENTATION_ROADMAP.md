@@ -4526,3 +4526,10 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Race two lock attempts for one channel and assert exactly one persisted lock and one Discord overwrite call.
 - [x] Race two unlock attempts and assert exactly one saved overwrite restoration and one unlock audit.
 - [x] Confirm the original permission overwrite is restored exactly; no schema migration or additional permission is required.
+
+## Phase 16 — Release verification (Part 482): bound expired massban approval backlog processing
+
+- [x] Limit each pending-list expiry sweep to 100 expired requests.
+- [x] Process expired requests in deterministic expiry-time/ID order while retaining PostgreSQL `SKIP LOCKED` concurrency behavior.
+- [x] Keep expired rows excluded from capacity counts and pending results; repeated staff list calls continue draining old backlog.
+- [x] Add a regression with 105 expired records proving bounded first-pass work and complete second-pass drainage with one expiry audit per row.

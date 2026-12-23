@@ -14,6 +14,7 @@ MAX_PENDING_MASSBAN_REQUESTS_PER_GUILD = 50
 MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER = 5
 MAX_POSTGRES_BIGINT = 9_223_372_036_854_775_807
 MAX_POSTGRES_INTEGER = 2_147_483_647
+MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS = 100
 
 
 
@@ -195,7 +196,10 @@ class MassbanApprovalService:
                 MassbanApprovalRequest.guild_id == guild_id,
                 MassbanApprovalRequest.status == "pending_approval",
                 MassbanApprovalRequest.expires_at <= current,
-            ).with_for_update(skip_locked=True)
+            ).order_by(
+                MassbanApprovalRequest.expires_at.asc(),
+                MassbanApprovalRequest.id.asc(),
+            ).limit(MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS).with_for_update(skip_locked=True)
         )).all())
         for request in expired:
             request.status = "expired"

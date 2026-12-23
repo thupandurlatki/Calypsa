@@ -1043,3 +1043,6 @@ When unlocking a channel, Calypsa validates the saved `allow`/`deny` overwrite b
 
 Lock and unlock transitions serialize on a PostgreSQL transaction-scoped advisory lock keyed by guild and channel. Concurrent duplicate lock or unlock commands result in at most one Discord overwrite operation and one corresponding audit event. A missing saved state after another staff member completes an unlock is a normal already-unlocked outcome.
 
+### Massban approval expiry maintenance
+
+Each `massban-requests` listing expires at most 100 old pending requests in ascending expiry-time/ID order. Larger expired backlogs drain on subsequent list calls; the list response continues to exclude expired rows and expiry audit events remain one per transitioned request.
