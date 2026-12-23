@@ -160,3 +160,146 @@ async def test_concurrent_giveaway_creation_for_same_message_returns_one_clean_d
                 AuditLogEntry.guild_id == guild_id,
             ))
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_giveaway_draw_serializes_with_concurrent_entrant_join():
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is required for PostgreSQL concurrency coverage.")
+    engine = create_async_engine(url, pool_size=10, max_overflow=0)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_791
+    channel_id = guild_id + 1
+    message_id = guild_id + 2
+    host_id = guild_id + 3
+    existing_entrant = guild_id + 4
+    new_entrant = guild_id + 5
+
+    try:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+            ))
+            await session.execute(delete(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+            ))
+            session.add(CommunityGiveaway(
+                guild_id=guild_id,
+                channel_id=channel_id,
+                message_id=message_id,
+                host_id=host_id,
+                prize="Concurrency draw",
+                winner_count=1,
+                ends_at=datetime.now(UTC) - timedelta(seconds=1),
+                entrants=[existing_entrant],
+                winners=[],
+            ))
+
+        async def join() -> bool:
+            async with sessions() as session:
+                return await CommunityWorkflowService(session).join_giveaway(
+                    guild_id, message_id, new_entrant, allow_expired=True,
+                )
+
+        async def draw() -> list[int]:
+            async with sessions() as session:
+                service = CommunityWorkflowService(session)
+                item = await service.giveaway(guild_id, (await session.scalar(
+                    select(CommunityGiveaway.id).where(
+                        CommunityGiveaway.guild_id == guild_id,
+                        CommunityGiveaway.message_id == message_id,
+                    )
+                )))
+                assert item is not None
+                return await service.draw(item)
+
+        joined, winners = await asyncio.wait_for(asyncio.gather(join(), draw()), timeout=15)
+
+        async with sessions() as session:
+            stored = await session.scalar(select(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.message_id == message_id,
+            ))
+            assert stored is not None
+            assert stored.ended_at is not None
+            assert (new_entrant in stored.entrants) is joined
+            assert set(winners).issubset(set(stored.entrants))
+            assert winners == stored.winners
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+            ))
+            await session.execute(delete(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+            ))
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_giveaway_draw_calls_share_one_committed_result():
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is required for PostgreSQL concurrency coverage.")
+    engine = create_async_engine(url, pool_size=10, max_overflow=0)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_801
+    channel_id = guild_id + 1
+    message_id = guild_id + 2
+    host_id = guild_id + 3
+    entrants = [guild_id + i for i in range(10, 16)]
+
+    async def draw_once() -> list[int]:
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            giveaway_id = await session.scalar(select(CommunityGiveaway.id).where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.message_id == message_id,
+            ))
+            item = await service.giveaway(guild_id, giveaway_id)
+            assert item is not None
+            return await service.draw(item)
+
+    try:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+            ))
+            await session.execute(delete(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+            ))
+            session.add(CommunityGiveaway(
+                guild_id=guild_id,
+                channel_id=channel_id,
+                message_id=message_id,
+                host_id=host_id,
+                prize="Concurrent draw",
+                winner_count=2,
+                ends_at=datetime.now(UTC) - timedelta(seconds=1),
+                entrants=entrants,
+                winners=[],
+            ))
+
+        first, second = await asyncio.wait_for(asyncio.gather(
+            draw_once(), draw_once(),
+        ), timeout=15)
+        assert first == second
+        assert len(first) == 2
+        async with sessions() as session:
+            stored = await session.scalar(select(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.message_id == message_id,
+            ))
+            assert stored is not None
+            assert stored.winners == first
+            assert stored.ended_at is not None
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+            ))
+            await session.execute(delete(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+            ))
+        await engine.dispose()

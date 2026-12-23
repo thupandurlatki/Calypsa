@@ -161,25 +161,47 @@ class CommunityWorkflowService:
     async def draw(self, item: CommunityGiveaway, *, reroll: bool = False) -> list[int]:
         if type(reroll) is not bool:
             raise ValueError("reroll must be a boolean.")
+        guild_id = self._validate_id(getattr(item, "guild_id", None), "Guild ID")
+        giveaway_id = self._validate_id(
+            getattr(item, "id", None), "Giveaway ID", maximum=2_147_483_647,
+        )
         if type(item.winner_count) is not int or not 1 <= item.winner_count <= 10:
             raise ValueError("Stored giveaway winner count is malformed.")
         if not isinstance(item.entrants, list) or not isinstance(item.winners, list):
             raise ValueError("Stored giveaway entrants and winners must be lists.")
-        pool_values = [self._validate_id(value, "Entrant ID") for value in item.entrants]
-        previous_winners = [self._validate_id(value, "Winner ID") for value in item.winners]
+        # Reload under a row lock instead of trusting a possibly stale ORM object.
+        # This serializes draw/reroll against concurrent entrant join/leave calls.
+        locked = await self.session.scalar(
+            select(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.id == giveaway_id,
+            ).with_for_update().execution_options(populate_existing=True)
+        )
+        if locked is None:
+            raise ValueError("The giveaway no longer exists.")
+        if type(locked.winner_count) is not int or not 1 <= locked.winner_count <= 10:
+            raise ValueError("Stored giveaway winner count is malformed.")
+        if not isinstance(locked.entrants, list) or not isinstance(locked.winners, list):
+            raise ValueError("Stored giveaway entrants and winners must be lists.")
+        pool_values = [self._validate_id(value, "Entrant ID") for value in locked.entrants]
+        previous_winners = [self._validate_id(value, "Winner ID") for value in locked.winners]
         pool = list(dict.fromkeys(pool_values))
-        if not reroll and item.ended_at is not None:
+        if not reroll and locked.ended_at is not None:
             return list(previous_winners)
         if reroll:
+            if locked.ended_at is None:
+                raise ValueError("A giveaway must be ended before it can be rerolled.")
+            if locked.announcement_sent_at is None:
+                raise ValueError("The current giveaway result must be announced before another reroll.")
             pool = [x for x in pool if x not in set(previous_winners)]
-        selected = random.SystemRandom().sample(pool, min(item.winner_count, len(pool))) if pool else []
-        item.winners = previous_winners + selected if reroll else selected
+        selected = random.SystemRandom().sample(pool, min(locked.winner_count, len(pool))) if pool else []
+        locked.winners = previous_winners + selected if reroll else selected
         if reroll:
             # The existing worker republishes the updated winner list on the original
             # giveaway message; keep it pending until that idempotent edit succeeds.
-            item.announcement_sent_at = None
+            locked.announcement_sent_at = None
         else:
-            item.ended_at = datetime.now(UTC)
+            locked.ended_at = datetime.now(UTC)
         await self.session.commit()
         return selected
 
