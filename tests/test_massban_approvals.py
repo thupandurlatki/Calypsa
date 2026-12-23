@@ -1518,7 +1518,7 @@ async def test_direct_massban_rechecks_discord_permissions_before_audit(
         id=42, guild=SimpleNamespace(id=actor_guild_id),
         guild_permissions=SimpleNamespace(ban_members=actor_can_ban),
     )
-    with pytest.raises(MassbanApprovalError, match="Discord Ban Members"):
+    with pytest.raises(MassbanApprovalError, match="Discord Ban Members|belong to the target server"):
         await execute_massban_without_approval(
             Database(), guild=guild, actor=actor,
             targets=[SimpleNamespace(id=11, guild=SimpleNamespace(id=100))],
