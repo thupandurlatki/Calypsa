@@ -4836,3 +4836,12 @@ changed.
 - Do not expire or edit a view while its one-shot processing claim is already active; long-running request submission/direct execution can finish normally.
 - Add regressions for expiry rendering, disabled controls, active-operation protection and retention of the sent message handle.
 - No schema, migration, permission catalog, dependency or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 554): align lockdown command descriptions and documentation
+
+- Correct the slash `/panic` description to state that it immediately invokes the same guarded full-server lockdown as `/lockdown`.
+- Clarify that both slash commands run after Discord Manage Channels and Calypsa RBAC checks, without an additional button confirmation.
+- Distinguish prefix syntax: `;lockdown full` / `;lockdown CONFIRM` and `;panic CONFIRM` use the same channel sweep; prefix massban remains explicitly confirmation-gated.
+- Add a regression that command descriptions and the panic callback match the established immediate slash behavior, preserving the existing no-confirmation UI test.
+- No channel mutation policy, permission rules, schema, migration, dependency or command syntax changes.

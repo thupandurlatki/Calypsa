@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 553 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 554 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -20,7 +20,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
 - Channel management: service-level numeric validation, normalized Discord failures, guild isolation and concurrent lock-claim rollback (Parts 465–468); purge, permission-preserving lock/unlock, slowmode and
-  confirmation-gated full-server lockdown, server-wide text-channel slowmode mode (`;lockdown slow [seconds|disable]`), and permission-preserving restoration; regular `;slowmode` and `;unlock` remain channel-scoped
+  prefix-confirmed full-server lockdown, server-wide text-channel slowmode mode (`;lockdown slow [seconds|disable]`), and permission-preserving restoration; regular `;slowmode` and `;unlock` remain channel-scoped
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
@@ -45,9 +45,7 @@ The prefix interface mirrors the slash-command feature groups. Browse all 40 reg
 - Automation: `schedule create/list/cancel/requests/approve/reject/inspect/resolve/health`
 - Backup & Recovery: `backup create/list/verify/preview/restore-request/restore-confirm`
 
-Use `;help <command>` for syntax. AutoMod punishment actions remain delete-only unless explicitly configured. Use `;automod actions` to inspect policies and `;automod action-set <rule_type> delete` or `;automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `;warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `;case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `;case-notes` (sent by DM). Prefix massban and lockdown require the explicit
-`CONFIRM` argument and retain the same permission and target/channel safety checks.
-Massban accepts only 1–5 unique positive ASCII decimal Discord snowflake IDs
+Use `;help <command>` for syntax. Prefix massban requires the explicit `CONFIRM` argument. Prefix full-server lockdown accepts `;lockdown full` or `;lockdown CONFIRM`, and `;panic CONFIRM` is the panic alias. Slash `/lockdown` and `/panic` begin immediately after their permission checks without an extra confirmation button; all paths retain their Discord and Calypsa permission checks plus per-channel safety validation. AutoMod punishment actions remain delete-only unless explicitly configured. Use `;automod actions` to inspect policies and `;automod action-set <rule_type> delete` or `;automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `;warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `;case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `;case-notes` (sent by DM). Massban accepts only 1–5 unique positive ASCII decimal Discord snowflake IDs
 within PostgreSQL BIGINT range; Unicode digit lookalikes, signs, zero, leading-zero forms, duplicates,
 empty list entries and out-of-range values are rejected identically by prefix
 and slash commands.
@@ -538,8 +536,9 @@ The staff-only runtime status snapshot now includes process-local counters for D
 
 ## Full-server lockdown across channel types
 
-The confirmed `/lockdown`, `/panic`, `;lockdown CONFIRM`, and
-`;<prefix>panic CONFIRM` flows target every channel returned by the Discord
+The slash `/lockdown` and `/panic` commands execute immediately after their
+permission checks. Prefix `;lockdown full`, `;lockdown CONFIRM`, and
+`;panic CONFIRM` use the same full-server channel sweep. These flows target every channel returned by the Discord
 guild channel collection, with no 25-channel cap and no exclusion for the
 invocation channel. This includes categories, text/news, voice, stage, forum,
 and media channels supported by the installed discord.py version. Each channel

@@ -1258,3 +1258,14 @@ The slash massban command keeps the returned ephemeral message handle. When the
 controls and edits the message to say that the confirmation expired and no bans
 were executed. The timeout handler does nothing while a confirmation is already
 being processed, so it cannot interrupt a request or direct execution in flight.
+
+
+## Full-server lockdown command surfaces (Part 554)
+
+Slash `/lockdown` and `/panic` immediately start the full-server channel sweep
+after checking the actor and bot Discord Manage Channels permissions and both
+Calypsa grants, `channels.lockdown` and `channels.lock`. They do not display an
+additional confirmation button. Prefix callers use `;lockdown full` or
+`;lockdown CONFIRM`; `;panic CONFIRM` is the prefix panic alias. Every path
+continues to use the shared channel-management service, which rechecks the actor
+and bot permissions and records each channel's saved overwrite/audit state.

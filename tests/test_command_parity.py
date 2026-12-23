@@ -1,3 +1,5 @@
+import inspect
+
 import discord
 
 from calypsa.command_parity import (
@@ -265,6 +267,19 @@ def test_full_lockdown_commands_execute_without_confirmation_ui():
     assert "ChannelLockdownConfirmView(client, interaction.guild, actor, channels)" not in bot
     assert "Full-server lockdown successful." in prefix
     assert "Full-server lockdown successful." in bot
+
+
+def test_full_lockdown_command_descriptions_match_immediate_slash_behavior():
+    from calypsa.bot import lockdown_command, panic_command
+
+    assert "immediately" in lockdown_command.description.casefold()
+    assert "immediately" in panic_command.description.casefold()
+    assert "confirm" not in panic_command.description.casefold()
+    assert "await lockdown_command.callback(interaction)" in inspect.getsource(
+        panic_command.callback
+    )
+
+
 
 
 

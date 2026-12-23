@@ -1821,7 +1821,7 @@ async def unlock_all_command(interaction: discord.Interaction) -> None:
         await interaction.followup.send("Could not complete the full-server unlock.", ephemeral=True)
 
 
-@app_commands.command(name="panic", description="Prepare an emergency, confirmed server channel lockdown.")
+@app_commands.command(name="panic", description="Immediately lock every server channel using standard lockdown safeguards.")
 @app_commands.guild_only()
 async def panic_command(interaction: discord.Interaction) -> None:
     """Emergency alias for a full-server lockdown, retaining all safeguards."""

@@ -246,3 +246,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify both buttons are disabled after expiry.
 - [ ] Verify expiry does not interrupt a confirmation already in progress.
 - [ ] Verify the slash command retains the returned ephemeral message handle.
+
+
+## Lockdown command-surface contract (Part 554)
+
+- [ ] Verify slash `/lockdown` and `/panic` have descriptions that accurately state immediate execution after authorization.
+- [ ] Verify `/panic` delegates to the same lockdown callback as `/lockdown`.
+- [ ] Verify slash commands do not add a confirmation UI; retain the regression for immediate execution.
+- [ ] Verify prefix `;lockdown full`, `;lockdown CONFIRM` and `;panic CONFIRM` remain documented distinctly from slash behavior.
+- [ ] Verify prefix massban remains confirmation-gated.
