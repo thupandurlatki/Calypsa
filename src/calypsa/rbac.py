@@ -6,8 +6,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AuditLogEntry, GuildRole, MemberRoleAssignment, PermissionExemption, PermissionOverride, RolePermission
 
-# Permission keys exposed by the slash-command autocomplete. Keep this catalog
-# aligned with permission checks throughout the application.
+# Canonical permission keys used by Calypsa RBAC. Keep this catalog aligned
+# with permission checks; Discord autocomplete is capped at 25 choices, so the
+# complete list is also exposed through the paginated permission-catalog commands.
 RBAC_PERMISSION_CATALOG: tuple[str, ...] = (
     "automation.manage",
     "automation.schedule",

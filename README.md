@@ -30,11 +30,11 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
 Prefix commands use `COMMAND_PREFIX` (default `;`; for example `;help`).
-The prefix interface mirrors the slash-command feature groups:
-- General: `help`, `ping`, `status`, `permissions [@member]`
+The prefix interface mirrors the slash-command feature groups. Browse all 40 registered RBAC keys with `/permission-catalog` or `;permission-catalog [page]`; Discord's autocomplete limit is 25 suggestions per query, so the catalog command provides the complete list.
+- General: `help`, `ping`, `status`, `permissions [@member]`, `permission-catalog [page]`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `massban-cancel`, `massban-requests`, `massban-inspect`, `massban-review`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
 - Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown slow [seconds]`, `lockdown disable`, `panic`
-- RBAC: `permissions [@member]` (effective permission inspection), `role list/create/delete/assign/revoke/permission`
+- RBAC: `permissions [@member]` (effective permission inspection), `permission-catalog [page]` (all registered keys), `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
 - Quarantine: `quarantine setup/release/disable`
@@ -56,8 +56,7 @@ Security configuration is disabled by default and requires the Calypsa `security
 permission. Use `;security status`, `;security raid on 8 10`, `;security nuke on 3 10`,
 `;security alert #security-logs`, `;security honeypot #new-members`, and
 `;security allow add @member reason`. Use `;security allow remove @member` and
-`;security incidents` to manage trusted members and review detections. Replace `!`
-with the configured `COMMAND_PREFIX`.
+`;security incidents` to manage trusted members and review detections. If you customize `COMMAND_PREFIX`, replace `;` in these examples with your configured prefix.
 
 Anti-raid detects join bursts and sends an alert; it does not automatically lock channels
 or mass-quarantine members. Anti-nuke correlates recent Discord audit-log events for
@@ -71,7 +70,7 @@ honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`,
-`/permissions [member]`, and `/automod` subcommands.
+`/permissions [member]`, `/permission-catalog`, and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
 moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Live Discord guild/channel integration testing remains a planned follow-up.
@@ -160,20 +159,20 @@ work within Phase 7/8.
 
 ## Prefix commands
 
-The bot accepts `COMMAND_PREFIX` from Railway (default `!`) and direct bot mentions.
-Examples: `!ping`, `!warn @member reason`, `!timeout @member 30 reason`,
-`!kick @member reason`, `!ban @member reason`, `!purge 25`, `!lock`,
-`!unlock`, `!automod status`, `!automod enable`, and `!automod disable`.
+The bot accepts `COMMAND_PREFIX` from Railway (default `;`) and direct bot mentions.
+Examples: `;ping`, `;warn @member reason`, `;timeout @member 30 reason`,
+`;kick @member reason`, `;ban @member reason`, `;purge 25`, `;lock`,
+`;unlock`, `;automod status`, `;automod enable`, and `;automod disable`.
 The prefix interface uses the same RBAC and service-layer validation as the slash commands.
 
 ## Account-age quarantine
 
 Configure a quarantine role below Calypsa's highest Discord role, then run
-`!quarantine setup @Quarantine 7` (or use the configured `COMMAND_PREFIX`
-instead of `!`). Members whose Discord account is younger than the configured
+`;quarantine setup @Quarantine 7` (or use the configured `COMMAND_PREFIX`
+instead of `;`). Members whose Discord account is younger than the configured
 number of days receive that role on joining. Staff with `automod.manage` can
-release a member with `!quarantine release @member` or disable new-member
-screening with `!quarantine disable`. Disabling screening does not automatically
+release a member with `;quarantine release @member` or disable new-member
+screening with `;quarantine disable`. Disabling screening does not automatically
 release members already quarantined. The bot needs Manage Roles permission,
 and the quarantine role should deny access to the server's normal channels while
 allowing access to a staff-controlled review channel. This is account-age
@@ -184,50 +183,50 @@ screening, not proof that an account is malicious.
 
 All role lifecycle commands use the configured prefix and require the Calypsa `roles.manage` permission. Calypsa also needs Discord's **Manage Roles** permission, and every managed role must be below the bot's highest role.
 
-- `!roles autorole @Member` — configure the role granted to new human members.
-- `!roles autorole` — disable autorole.
-- `!roles reaction add <message_id> <emoji> @Role` — map a reaction on a message in the current channel to a role.
-- `!roles reaction remove <message_id> <emoji>` — remove a reaction-role mapping.
-- `!roles temp @Member @Role <minutes>` — grant a role for 1 minute to 30 days.
+- `;roles autorole @Member` — configure the role granted to new human members.
+- `;roles autorole` — disable autorole.
+- `;roles reaction add <message_id> <emoji> @Role` — map a reaction on a message in the current channel to a role.
+- `;roles reaction remove <message_id> <emoji>` — remove a reaction-role mapping.
+- `;roles temp @Member @Role <minutes>` — grant a role for 1 minute to 30 days.
 
-Replace `!` with the value of `COMMAND_PREFIX` if configured differently. Temporary role expiries are stored in PostgreSQL and processed by the bot's background worker after restarts. Reaction-role mappings are persistent and use Discord raw reaction events. These features require database migration `0009_role_lifecycle`.
+Use the configured `COMMAND_PREFIX` (default `;`). Temporary role expiries are stored in PostgreSQL and processed by the bot's background worker after restarts. Reaction-role mappings are persistent and use Discord raw reaction events. These features require database migration `0009_role_lifecycle`.
 
 
 ## Community utilities (Phase 10)
 
 Community utilities require database migration `0010_community`. Trusted members receive the `community.suggest`, `community.report`, and `community.poll` permissions by default. Staff configuration and suggestion review require `community.manage` (included in the Admin wildcard permission).
 
-- `!community config suggestions #channel` — set the suggestion destination.
-- `!community config reports #channel` — set the private staff report destination.
-- `!suggest <idea>` — submit a suggestion for staff review.
-- `!community review <id> <approved|rejected|considering>` — review a suggestion.
-- `!report @member <reason>` — privately route a member report to the configured staff channel.
-- `!poll <duration_minutes> <question> | <option 1> | <option 2>` — create a reaction poll (2–10 options, up to 7 days).
-- `!poll-results <poll_id>` — view current poll totals.
-- `!afk [reason]` — set a persistent AFK status; it clears when you next speak.
+- `;community config suggestions #channel` — set the suggestion destination.
+- `;community config reports #channel` — set the private staff report destination.
+- `;suggest <idea>` — submit a suggestion for staff review.
+- `;community review <id> <approved|rejected|considering>` — review a suggestion.
+- `;report @member <reason>` — privately route a member report to the configured staff channel.
+- `;poll <duration_minutes> <question> | <option 1> | <option 2>` — create a reaction poll (2–10 options, up to 7 days).
+- `;poll-results <poll_id>` — view current poll totals.
+- `;afk [reason]` — set a persistent AFK status; it clears when you next speak.
 
-Replace `;` with the configured `COMMAND_PREFIX`. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaways and private support tickets are available through the Phase 10 Part 2 commands below.
+If you customize `COMMAND_PREFIX`, replace `;` in these examples with your configured prefix. Configure the report destination as a staff-only channel and restrict its visibility to trusted moderators. Report reasons are stored in PostgreSQL for case follow-up; avoid putting sensitive personal information in reports. Polls and AFK statuses are persistent across bot restarts. Giveaways and private support tickets are available through the Phase 10 Part 2 commands below.
 
 
 ## Giveaways and support tickets (Phase 10 Part 2)
 
 Migration `0011_giveaways_tickets` is required.
 
-- `!giveaway start <minutes> <winners> <prize>` — create a reaction-entry giveaway (1–43,200 minutes; 1–10 winners). Requires `community.manage`.
-- `!giveaway reroll <giveaway_id>` — draw replacement winners from entrants who have not already won. Requires `community.manage`.
-- `!ticket setup <category> <staff_role> [transcript_channel]` — configure private ticket channels and optional transcript destination. Requires `community.manage`.
-- `!ticket open [reason]` — create one private ticket per member.
-- `!ticket close` — close a ticket as its opener or configured staff; stores up to 200 messages in a bounded transcript and deletes the channel after 10 seconds.
+- `;giveaway start <minutes> <winners> <prize>` — create a reaction-entry giveaway (1–43,200 minutes; 1–10 winners). Requires `community.manage`.
+- `;giveaway reroll <giveaway_id>` — draw replacement winners from entrants who have not already won. Requires `community.manage`.
+- `;ticket setup <category> <staff_role> [transcript_channel]` — configure private ticket channels and optional transcript destination. Requires `community.manage`.
+- `;ticket open [reason]` — create one private ticket per member.
+- `;ticket close` — close a ticket as its opener or configured staff; stores up to 200 messages in a bounded transcript and deletes the channel after 10 seconds.
 
-The bot needs Manage Channels and permission to read ticket history. Giveaways are processed by a background worker and are recovered after restarts; the bot needs reaction/member access to identify entrants. Ticket channels are private to the opener, configured staff role and bot. Restrict the transcript destination to staff. Replace `!` with `COMMAND_PREFIX` when customized.
+The bot needs Manage Channels and permission to read ticket history. Giveaways are processed by a background worker and are recovered after restarts; the bot needs reaction/member access to identify entrants. Ticket channels are private to the opener, configured staff role and bot. Restrict the transcript destination to staff. Use the configured `COMMAND_PREFIX` (default `;`).
 
 
 ## Advanced moderation — Phase 11
 
 Migration `0012_moderation_blacklist` adds a persistent per-guild account blacklist.
-- `!blacklist add <user> <reason>` — add or update a blacklist entry; if the user is currently in the server, Calypsa attempts to ban them immediately.
-- `!blacklist remove <user_id>` — remove an entry. Removing the entry does not automatically unban the account.
-- `!blacklist list` — show the latest 20 entries.
+- `;blacklist add <user> <reason>` — add or update a blacklist entry; if the user is currently in the server, Calypsa attempts to ban them immediately.
+- `;blacklist remove <user_id>` — remove an entry. Removing the entry does not automatically unban the account.
+- `;blacklist list` — show the latest 20 entries.
 - Listed accounts are automatically banned when they rejoin, provided the bot has the Discord Ban Members permission.
 - All blacklist management requires the Calypsa permission `moderation.blacklist.manage` (Admin role by default). Entries and changes are audited.
 
@@ -240,9 +239,9 @@ Calypsa exposes the implemented feature families through both prefix and slash c
 ## Phase 12 — Backup & Recovery (Part 1)
 
 Migration `0015_guild_backups` adds immutable, guild-isolated configuration snapshots.
-- `!backup create` / `/backup create` — capture supported configuration tables.
-- `!backup list` / `/backup list` — list the latest 10 backups for this server.
-- `!backup verify <backup_id>` / `/backup verify` — validate schema version, guild binding, table manifest and SHA-256 checksum.
+- `;backup create` / `/backup create` — capture supported configuration tables.
+- `;backup list` / `/backup list` — list the latest 10 backups for this server.
+- `;backup verify <backup_id>` / `/backup verify` — validate schema version, guild binding, table manifest and SHA-256 checksum.
 - Requires Calypsa permission `backup.manage` (Admin wildcard permission by default).
 - Snapshots exclude message bodies, ticket transcripts, reports, moderation history, private case notes and credentials/secrets.
 - Restore uses a private two-step authorization flow. It is additive only and never overwrites or deletes existing configuration.
@@ -255,7 +254,7 @@ Migration `0015_guild_backups` adds immutable, guild-isolated configuration snap
 ### Backup restore preview
 - `;backup preview <backup_id>` / `/backup preview <backup_id>` performs a read-only comparison against current server configuration.
 - The preview reports rows that could be added, unchanged rows, and conflicts. It does not modify or delete anything; conflicting existing records are never overwritten.
-- `!backup restore-request <backup_id>` / `/backup restore-request` creates a 5-minute, single-use authorization bound to the requesting moderator, server, backup checksum and exact preview. Slash commands reveal the token ephemerally; prefix commands send it by DM only. `!backup restore-confirm <request_id> <token>` / `/backup restore-confirm` executes the restore in one database transaction. Prefix confirmation deletes the message containing the token before processing it and refuses to continue if deletion fails.
+- `;backup restore-request <backup_id>` / `/backup restore-request` creates a 5-minute, single-use authorization bound to the requesting moderator, server, backup checksum and exact preview. Slash commands reveal the token ephemerally; prefix commands send it by DM only. `;backup restore-confirm <request_id> <token>` / `/backup restore-confirm` executes the restore in one database transaction. Prefix confirmation deletes the message containing the token before processing it and refuses to continue if deletion fails.
 
 
 ### Backup restore authorization groundwork (Phase 12 Part 3)
