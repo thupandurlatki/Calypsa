@@ -4394,7 +4394,7 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Fail closed on interrupted execution: persist `started` and terminal state per target, allow the approving reviewer to resume only an approved-but-unclaimed request, and never automatically replay a batch left in `executing`; require manual reconciliation against Discord and moderation cases.
 - [x] Add service tests for guild scoping, requester self-review prevention, expiry, rejection, single-use review/claim, per-target result recording and cancellation; add model, RBAC and command-registration tests.
 - [x] Compatibility pass: prefix/slash massban and review commands are both registered; dynamic help derives from command metadata; the existing `moderation.massban` and `moderation.ban` checks remain; audit events and moderation cases are preserved; no scheduler or unrelated worker lifecycle changes.
-- [ ] Verify all CI jobs, PostgreSQL migration/restore integration and production deployment before marking this Part complete.
+- [x] Verify all CI jobs, PostgreSQL migration/restore integration and production deployment (GitHub Actions run #2196 passed all 7 jobs; Part 465 production deployment completed on all three app services). Non-production Discord massban end-to-end checks remain in the release checklist.
 
 
 
