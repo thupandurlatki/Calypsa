@@ -1,11 +1,16 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import discord
 import pytest
+import pytest_asyncio
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from calypsa.models import AuditLogEntry, Base, QuarantineRecord, GuildQuarantineSettings
 from calypsa.security import QuarantineError, QuarantineService
 
 
@@ -89,3 +94,145 @@ async def test_quarantine_release_rejects_cross_guild_actor_or_target_before_rba
     with pytest.raises(QuarantineError, match="both belong"):
         await QuarantineService(session).release(guild, actor, target)
     session.execute.assert_not_awaited()
+
+class _Role:
+    def __init__(self, role_id, guild):
+        self.id = role_id
+        self.guild = guild
+        self.managed = False
+
+    def is_default(self):
+        return False
+
+    def __ge__(self, other):
+        return False
+
+
+@pytest_asyncio.fixture
+async def quarantine_sessions():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    yield factory
+    await engine.dispose()
+
+
+def _new_member_fixture(*, add_roles):
+    bot_role = _Role(900, None)
+    bot_member = SimpleNamespace(
+        top_role=bot_role,
+        guild_permissions=SimpleNamespace(manage_roles=True),
+    )
+    guild = SimpleNamespace(id=700, owner_id=701, me=bot_member)
+    role = _Role(702, guild)
+    guild.get_role = lambda role_id: role if role_id == role.id else None
+    bot_role.guild = guild
+    member = SimpleNamespace(
+        id=703,
+        guild=guild,
+        bot=False,
+        created_at=datetime.now(UTC) - timedelta(days=1),
+        add_roles=add_roles,
+        roles=[],
+    )
+    return guild, role, member
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_quarantine_assignment_persists_unknown_recovery_record(quarantine_sessions):
+    add_roles = AsyncMock(side_effect=discord.HTTPException(
+        SimpleNamespace(status=500, reason="Internal Server Error"),
+        "ambiguous role assignment",
+    ))
+    guild, role, member = _new_member_fixture(add_roles=add_roles)
+    async with quarantine_sessions() as session:
+        session.add(GuildQuarantineSettings(
+            guild_id=guild.id, quarantine_role_id=role.id,
+            min_account_age_days=30, enabled=True,
+        ))
+        await session.commit()
+        assert not await QuarantineService(session).quarantine_if_new(member)
+
+        record = await session.scalar(select(QuarantineRecord).where(
+            QuarantineRecord.guild_id == guild.id,
+            QuarantineRecord.user_id == member.id,
+        ))
+        assert record is not None
+        assert record.status == "unknown"
+        events = list((await session.scalars(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == guild.id,
+        ).order_by(AuditLogEntry.id))).all())
+        assert [event.event_type for event in events] == [
+            "member_quarantine_started",
+            "member_quarantine_outcome_unknown",
+        ]
+
+
+@pytest.mark.asyncio
+async def test_pending_and_unknown_quarantine_records_can_be_released(monkeypatch, quarantine_sessions):
+    from calypsa.security import RBACService
+
+    guild, role, member = _new_member_fixture(add_roles=AsyncMock())
+    member.roles = [role]
+    actor = SimpleNamespace(
+        id=guild.owner_id,
+        guild=guild,
+        top_role=_Role(950, guild),
+    )
+    member.remove_roles = AsyncMock()
+    monkeypatch.setattr(
+        RBACService, "check", AsyncMock(return_value=SimpleNamespace(allowed=True))
+    )
+    async with quarantine_sessions() as session:
+        record = QuarantineRecord(
+            guild_id=guild.id, user_id=member.id, role_id=role.id, status="unknown",
+        )
+        session.add(record)
+        await session.commit()
+
+        await QuarantineService(session).release(guild, actor, member)
+
+        stored = await session.get(QuarantineRecord, record.id)
+        assert stored.status == "released"
+        member.remove_roles.assert_awaited_once_with(
+            role, reason=f"Quarantine released by {actor} ({actor.id})"
+        )
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_quarantine_release_keeps_unknown_recovery_state(monkeypatch, quarantine_sessions):
+    from calypsa.security import RBACService
+
+    guild, role, member = _new_member_fixture(add_roles=AsyncMock())
+    member.roles = [role]
+    actor = SimpleNamespace(
+        id=guild.owner_id,
+        guild=guild,
+        top_role=_Role(950, guild),
+    )
+    member.remove_roles = AsyncMock(side_effect=discord.HTTPException(
+        SimpleNamespace(status=500, reason="Internal Server Error"),
+        "ambiguous role removal",
+    ))
+    monkeypatch.setattr(
+        RBACService, "check", AsyncMock(return_value=SimpleNamespace(allowed=True))
+    )
+    async with quarantine_sessions() as session:
+        record = QuarantineRecord(
+            guild_id=guild.id, user_id=member.id, role_id=role.id, status="active",
+        )
+        session.add(record)
+        await session.commit()
+
+        with pytest.raises(QuarantineError, match="outcome is unknown"):
+            await QuarantineService(session).release(guild, actor, member)
+
+        stored = await session.get(QuarantineRecord, record.id)
+        assert stored.status == "unknown"
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == guild.id,
+            AuditLogEntry.event_type == "member_quarantine_release_outcome_unknown",
+        ))
+        assert event is not None
+

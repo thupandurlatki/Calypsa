@@ -4577,3 +4577,11 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Require timezone-aware Discord member creation timestamps at the quarantine event boundary.
 - [x] Reject actor/target guild mismatches in configure/release before RBAC or persistence operations.
 - [x] Add pre-database regression coverage for invalid IDs, threshold types, naive timestamps and cross-guild objects.
+
+## Phase 16 — Release verification (Part 489): make account-age quarantine assignment and release recoverable
+
+- [x] Persist a pending quarantine record and start audit before calling Discord to assign the quarantine role.
+- [x] Distinguish definite role-assignment rejection from ambiguous timeout/5xx outcomes; ambiguous cases retain an unknown recovery record and audit.
+- [x] Allow staff release to resolve active, pending or unknown quarantine records, including a no-op removal when Discord never applied the role.
+- [x] Preserve unknown recovery state when a role-removal outcome is ambiguous; never mark the record released without a confirmed result.
+- [x] Add SQLite-backed regressions for ambiguous assignment, pending/unknown release and ambiguous removal.
