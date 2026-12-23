@@ -33,6 +33,7 @@ class RoleLifecycleService:
             return
         bind = get_bind()
         if bind.dialect.name != "postgresql":
+            return
         lock_name = f"calypsa:autorole-configuration:guild:{guild_id}"
         await self.session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
@@ -42,7 +43,10 @@ class RoleLifecycleService:
         self, guild_id: int, message_id: int, emoji: str,
     ) -> None:
         """Serialize one reaction-to-role mapping's create/update/delete lifecycle."""
-        bind = self.session.get_bind()
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            return
+        bind = get_bind()
         if bind.dialect.name != "postgresql":
             return
         lock_name = f"calypsa:reaction-role:guild:{guild_id}:message:{message_id}:emoji:{emoji}"
