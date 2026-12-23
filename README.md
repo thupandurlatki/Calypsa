@@ -56,7 +56,7 @@ Security configuration is disabled by default and requires the Calypsa `security
 permission. Use `;security status`, `;security raid on 8 10`, `;security nuke on 3 10`,
 `;security alert #security-logs`, `;security honeypot #new-members`, and
 `;security allow add @member reason`. Use `;security allow remove @member` and
-`;security incidents` to manage trusted members and review detections. Replace `!`
+`;security incidents` to manage trusted members and review detections.
 with the configured `COMMAND_PREFIX`.
 
 Anti-raid detects join bursts and sends an alert; it does not automatically lock channels
