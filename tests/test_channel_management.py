@@ -4,7 +4,7 @@ import discord
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from types import SimpleNamespace
 
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
@@ -417,7 +417,7 @@ async def test_lock_unique_constraint_race_rolls_back_before_discord_mutation():
     )
     session = SimpleNamespace(
         scalar=AsyncMock(return_value=None),
-        add=AsyncMock(),
+        add=Mock(),
         commit=AsyncMock(side_effect=IntegrityError(
             "INSERT channel_lock_states", {}, Exception("unique constraint")
         )),
