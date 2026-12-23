@@ -239,3 +239,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify full-server lockdown duplicate confirmations apply one channel-lock pass only.
 - [ ] Verify lockdown confirm/cancel races cannot produce conflicting outcomes.
 - [ ] Verify only the originating moderator can confirm or cancel each view.
+
+
+## Slash lockdown confirmation flow (Part 554)
+
+- [ ] Verify slash `/lockdown` performs no channel mutation before the requester confirms.
+- [ ] Verify `/panic` uses the same permission checks and confirmation view.
+- [ ] Verify cancellation makes no channel changes.
+- [ ] Verify successful full lockdown returns only the success message.
+- [ ] Verify partial failures report counts and a bounded actionable failure preview.

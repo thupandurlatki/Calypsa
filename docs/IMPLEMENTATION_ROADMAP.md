@@ -4834,3 +4834,12 @@ changed.
 - Reject duplicate lockdown executions and arbitrate confirm against cancel before any channel lock operation.
 - Add asynchronous regression coverage that pauses the first channel lock and verifies concurrent confirm/cancel callbacks cannot perform or falsely cancel a second action.
 - Preserve the 60-second view lifetime, moderator binding, per-channel result aggregation and channel-management permission/service checks; no schema, migration, permission catalog, dependency or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 554): route slash lockdown through its confirmation view
+
+- Wire the existing moderator-bound confirmation view into the slash `/lockdown` and `/panic` path so the slash command cannot begin channel mutations until an explicit confirm click.
+- Preserve all-channel/category enumeration, bot and actor Discord Manage Channels checks, both Calypsa lockdown/lock permissions, and the per-channel service validation.
+- Keep cancellation side-effect free; make successful completion return only the concise success message, while partial failures retain actionable details.
+- Update the slash-command description and add regressions that the command only offers the view and that a successful confirmed action emits the single success message.
+- No schema, migration, permission catalog, dependency or prefix command syntax changes.

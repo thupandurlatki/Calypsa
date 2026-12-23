@@ -1610,12 +1610,18 @@ class ChannelLockdownConfirmView(discord.ui.View):
                 log.exception("Lockdown failed for channel ID %s.", channel.id)
                 failures.append(f"{channel.name}: unexpected internal error")
         self.stop()
+        if not failures:
+            # Keep the successful completion response simple, as requested;
+            # detailed channel failures are shown only when recovery is needed.
+            await interaction.followup.send(
+                "✅ Full-server lockdown successful.", ephemeral=True
+            )
+            return
         failure_preview = "\n".join(failures[:10])
         more = f"\n…and {len(failures) - 10} more." if len(failures) > 10 else ""
         message = (
-            f"**Full-server lockdown finished**\n"
-            f"Locked: {locked_count}/{len(self.channels)}\n"
-            f"Failed/skipped: {len(failures)}"
+            f"Full-server lockdown partially completed: "
+            f"{locked_count}/{len(self.channels)} channels locked; {len(failures)} failed."
         )
         if failure_preview:
             message += f"\n{failure_preview}{more}"
@@ -1824,7 +1830,7 @@ async def panic_command(interaction: discord.Interaction) -> None:
     await lockdown_command.callback(interaction)
 
 
-@app_commands.command(name="lockdown", description="Lock every server channel immediately.")
+@app_commands.command(name="lockdown", description="Prepare a confirmed lockdown of every server channel.")
 @app_commands.guild_only()
 async def lockdown_command(interaction: discord.Interaction) -> None:
     if interaction.guild is None or not isinstance(interaction.user, discord.Member):
@@ -1874,25 +1880,16 @@ async def lockdown_command(interaction: discord.Interaction) -> None:
     if not channels:
         await interaction.followup.send("No server channels were found.", ephemeral=True)
         return
-    locked_count = 0
-    failures: list[str] = []
-    for channel in channels:
-        try:
-            async with client.database.session() as session:
-                await ChannelManagementService(session).lock(channel, actor)
-            locked_count += 1
-        except ChannelManagementError as exc:
-            failures.append(f"{channel.name}: {exc}")
-        except Exception:
-            log.exception("Slash lockdown failed for channel ID %s.", channel.id)
-            failures.append(f"{channel.name}: unexpected internal error")
-    if failures:
-        await interaction.followup.send(
-            f"Full-server lockdown partially completed: {locked_count}/{len(channels)} channels locked; {len(failures)} failed.",
-            ephemeral=True,
-        )
-        return
-    await interaction.followup.send("✅ Full-server lockdown successful.", ephemeral=True)
+    # Full-server lockdown is intentionally confirmation-gated. The view binds
+    # both buttons to the requesting moderator and performs channel actions
+    # only after an explicit click.
+    view = ChannelLockdownConfirmView(client, interaction.guild, actor, channels)
+    await interaction.followup.send(
+        f"⚠️ Confirm full-server lockdown of **{len(channels)}** channels? "
+        "This will restrict member access across the server.",
+        view=view,
+        ephemeral=True,
+    )
 
 
 @app_commands.command(name="permissions", description="Show effective Calypsa permissions for yourself or a member.")

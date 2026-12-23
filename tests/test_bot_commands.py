@@ -1961,7 +1961,9 @@ async def test_channel_lockdown_confirmation_is_one_shot_across_component_races(
 
     release.set()
     await asyncio.wait_for(first_task, timeout=1)
-    first.followup.send.assert_awaited_once()
+    first.followup.send.assert_awaited_once_with(
+        "✅ Full-server lockdown successful.", ephemeral=True
+    )
     assert lock_calls == [(channel.id, actor.id)]
 
 
@@ -1992,3 +1994,12 @@ async def test_channel_lockdown_cancel_claim_prevents_later_confirmation() -> No
     confirm.response.send_message.assert_awaited_once_with(
         "This lockdown confirmation is already being processed.", ephemeral=True
     )
+
+
+def test_slash_lockdown_requires_explicit_confirmation_before_channel_mutations() -> None:
+    callback = getattr(lockdown_command, "callback", lockdown_command)
+    source = inspect.getsource(callback)
+    assert "ChannelLockdownConfirmView" in source
+    assert "interaction.followup.send" in source
+    assert "ChannelManagementService(session).lock" not in source
+
