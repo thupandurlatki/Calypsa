@@ -306,7 +306,7 @@ class MassbanApprovalService:
 
     async def claim_execution(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
-        now: datetime | None = None,
+        now: datetime | None = None, permission_available: bool = True,
     ) -> MassbanApprovalRequest | None:
         """Atomically consume an approved, unexpired request exactly once."""
         guild_id = _positive_integer(
@@ -318,6 +318,8 @@ class MassbanApprovalService:
         reviewer_id = _positive_integer(
             reviewer_id, "Reviewer ID", maximum=MAX_POSTGRES_BIGINT
         )
+        if type(permission_available) is not bool:
+            raise MassbanApprovalError("Execution permission state must be a boolean.")
         current = _current_time(now)
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
@@ -346,6 +348,10 @@ class MassbanApprovalService:
                 details={"request_id": request.id, "stage": "approved_unclaimed"},
             ))
             await self.session.flush()
+            return None
+        # Expiry is persisted even when Discord permissions have since been
+        # removed. Otherwise keep the approved row untouched and unclaimed.
+        if not permission_available:
             return None
         request.status = "executing"
         request.results = []
@@ -593,10 +599,6 @@ async def execute_approved_massban(
     the request is never automatically replayed because Discord may have accepted
     the ban before the worker or database failed.
     """
-    if not _discord_ban_permissions_available(guild, reviewer):
-        # Do not consume the one-shot approval claim if Discord permissions
-        # changed after the reviewer approved the request.
-        return None
     import discord
 
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
@@ -604,6 +606,7 @@ async def execute_approved_massban(
     async with database.session() as session:
         request = await MassbanApprovalService(session).claim_execution(
             guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
+            permission_available=_discord_ban_permissions_available(guild, reviewer),
         )
         if request is None:
             # Persist an expiry transition made by claim_execution even though

@@ -1196,7 +1196,7 @@ async def test_approved_massban_does_not_consume_claim_after_bot_permission_is_r
         stored = await session.get(MassbanApprovalRequest, request.id)
         assert stored is not None
         assert stored.status == "approved"
-        assert stored.results == []
+        assert stored.results is None
         started = await session.scalar(select(AuditLogEntry).where(
             AuditLogEntry.guild_id == 100,
             AuditLogEntry.event_type == "massban_execution_started",
