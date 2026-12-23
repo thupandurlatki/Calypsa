@@ -246,6 +246,7 @@ async def test_concurrent_open_ticket_creation_keeps_one_open_ticket_per_member(
 
 @pytest.mark.asyncio
 async def test_ticket_service_rejects_malformed_ids_and_transcript_types_before_database_access():
+    from types import SimpleNamespace
     from unittest.mock import AsyncMock, Mock
 
     session = Mock()
