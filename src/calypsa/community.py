@@ -8,16 +8,48 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import CommunityPoll, CommunityReport, CommunitySuggestion, GuildCommunitySettings, MemberAFK
 
 class CommunityService:
+    MAX_BIGINT = 9_223_372_036_854_775_807
+    MAX_INTEGER = 2_147_483_647
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    @classmethod
+    def _validate_id(
+        cls, value: object, label: str, *, maximum: int | None = None,
+    ) -> int:
+        maximum = cls.MAX_BIGINT if maximum is None else maximum
+        if type(value) is not int or not 1 <= value <= maximum:
+            raise ValueError(
+                f"{label} must be a positive integer no greater than {maximum}."
+            )
+        return value
+
+    @staticmethod
+    def _validate_text(value: object, label: str, *, maximum: int) -> str:
+        if not isinstance(value, str):
+            raise ValueError(f"{label} must be a string.")
+        clean = value.strip()
+        if not clean or len(clean) > maximum:
+            raise ValueError(f"{label} must contain 1–{maximum} characters.")
+        return clean
+
     async def settings(self, guild_id: int) -> GuildCommunitySettings | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
         return await self.session.get(GuildCommunitySettings, guild_id)
 
     async def configure_channel(self, guild_id: int, actor_id: int, *, suggestions: int | None = None,
                                 reports: int | None = None, clear_suggestions: bool = False,
                                 clear_reports: bool = False) -> GuildCommunitySettings:
         """Patch community destinations without racing another first-time guild write."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        if suggestions is not None:
+            suggestions = self._validate_id(suggestions, "Suggestion channel ID")
+        if reports is not None:
+            reports = self._validate_id(reports, "Report channel ID")
+        if type(clear_suggestions) is not bool or type(clear_reports) is not bool:
+            raise ValueError("Community destination clear flags must be booleans.")
         update_values: dict[str, object] = {
             "updated_by": actor_id,
             "updated_at": datetime.now(UTC),
@@ -65,28 +97,39 @@ class CommunityService:
 
     async def create_poll(self, guild_id: int, channel_id: int, message_id: int, creator_id: int,
                           question: str, options: list[str], duration: timedelta) -> CommunityPoll:
-        if not 1 <= len(options) <= 10 or any(not x.strip() or len(x) > 80 for x in options):
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        channel_id = self._validate_id(channel_id, "Poll channel ID")
+        message_id = self._validate_id(message_id, "Poll message ID")
+        creator_id = self._validate_id(creator_id, "Poll creator ID")
+        clean_question = self._validate_text(question, "Poll question", maximum=250)
+        if not isinstance(options, list) or not 1 <= len(options) <= 10:
             raise ValueError("Polls require 1–10 options, each 1–80 characters.")
-        if not question.strip() or len(question) > 250:
-            raise ValueError("Poll question must contain 1–250 characters.")
-        if duration < timedelta(minutes=1) or duration > timedelta(days=7):
+        clean_options = [
+            self._validate_text(option, "Poll option", maximum=80)
+            for option in options
+        ]
+        if not isinstance(duration, timedelta) or not timedelta(minutes=1) <= duration <= timedelta(days=7):
             raise ValueError("Poll duration must be between 1 minute and 7 days.")
         item = CommunityPoll(guild_id=guild_id, channel_id=channel_id, message_id=message_id,
-            creator_id=creator_id, question=question.strip(), options=[x.strip() for x in options],
+            creator_id=creator_id, question=clean_question, options=clean_options,
             ends_at=datetime.now(UTC) + duration)
         self.session.add(item)
         await self.session.commit()
         return item
 
     async def poll(self, guild_id: int, poll_id: int) -> CommunityPoll | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        poll_id = self._validate_id(poll_id, "Poll ID", maximum=self.MAX_INTEGER)
         return await self.session.scalar(select(CommunityPoll).where(
             CommunityPoll.guild_id == guild_id, CommunityPoll.id == poll_id))
 
     async def create_suggestion(self, guild_id: int, author_id: int, channel_id: int, message_id: int,
                                 content: str) -> CommunitySuggestion:
-        clean = content.strip()
-        if not clean or len(clean) > 1500:
-            raise ValueError("Suggestion must contain 1–1,500 characters.")
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        author_id = self._validate_id(author_id, "Suggestion author ID")
+        channel_id = self._validate_id(channel_id, "Suggestion channel ID")
+        message_id = self._validate_id(message_id, "Suggestion message ID")
+        clean = self._validate_text(content, "Suggestion", maximum=1500)
         item = CommunitySuggestion(guild_id=guild_id, author_id=author_id, channel_id=channel_id,
                                    message_id=message_id, content=clean)
         self.session.add(item)
@@ -95,10 +138,16 @@ class CommunityService:
 
     async def review_suggestion(self, guild_id: int, suggestion_id: int, reviewer_id: int,
                                 status: str) -> CommunitySuggestion | None:
-        if status not in {"approved", "rejected", "considering"}:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        suggestion_id = self._validate_id(
+            suggestion_id, "Suggestion ID", maximum=self.MAX_INTEGER,
+        )
+        reviewer_id = self._validate_id(reviewer_id, "Suggestion reviewer ID")
+        if not isinstance(status, str) or status not in {"approved", "rejected", "considering"}:
             raise ValueError("Invalid suggestion status.")
         item = await self.session.scalar(select(CommunitySuggestion).where(
-            CommunitySuggestion.guild_id == guild_id, CommunitySuggestion.id == suggestion_id))
+            CommunitySuggestion.guild_id == guild_id, CommunitySuggestion.id == suggestion_id
+        ).with_for_update().execution_options(populate_existing=True))
         if item is None:
             return None
         item.status, item.reviewed_by, item.reviewed_at = status, reviewer_id, datetime.now(UTC)
@@ -107,9 +156,12 @@ class CommunityService:
 
     async def create_report(self, guild_id: int, reporter_id: int, target_id: int, channel_id: int,
                             message_id: int, reason: str) -> CommunityReport:
-        clean = reason.strip()
-        if not clean or len(clean) > 1000:
-            raise ValueError("Report reason must contain 1–1,000 characters.")
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        reporter_id = self._validate_id(reporter_id, "Report reporter ID")
+        target_id = self._validate_id(target_id, "Report target ID")
+        channel_id = self._validate_id(channel_id, "Report channel ID")
+        message_id = self._validate_id(message_id, "Report message ID")
+        clean = self._validate_text(reason, "Report reason", maximum=1000)
         item = CommunityReport(guild_id=guild_id, reporter_id=reporter_id, target_id=target_id,
                                channel_id=channel_id, message_id=message_id, reason=clean)
         self.session.add(item)
@@ -117,10 +169,8 @@ class CommunityService:
         return item
 
     async def set_afk(self, guild_id: int, user_id: int, reason: str) -> MemberAFK:
-        if type(guild_id) is not int or not 1 <= guild_id <= 9_223_372_036_854_775_807:
-            raise ValueError("Guild ID must be a positive PostgreSQL BIGINT.")
-        if type(user_id) is not int or not 1 <= user_id <= 9_223_372_036_854_775_807:
-            raise ValueError("Member ID must be a positive PostgreSQL BIGINT.")
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
         if not isinstance(reason, str):
             raise ValueError("AFK reason must be a string.")
         clean = reason.strip()[:200] or "AFK"
@@ -171,8 +221,15 @@ class CommunityService:
         return bool(result.rowcount)
 
     async def afk_for_users(self, guild_id: int, user_ids: list[int]) -> list[MemberAFK]:
-        if not user_ids:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if not isinstance(user_ids, list):
+            raise ValueError("Member IDs must be provided as a list.")
+        validated_user_ids = [
+            self._validate_id(user_id, "Member ID")
+            for user_id in user_ids[:25]
+        ]
+        if not validated_user_ids:
             return []
         result = await self.session.scalars(select(MemberAFK).where(
-            MemberAFK.guild_id == guild_id, MemberAFK.user_id.in_(user_ids[:25])))
+            MemberAFK.guild_id == guild_id, MemberAFK.user_id.in_(validated_user_ids)))
         return list(result.all())

@@ -1496,3 +1496,13 @@ announcement claim, and the worker revalidates ownership before Discord
 message edits and winner notifications. A stale worker cannot renew a replaced
 claim and stops before additional side effects. The renewal is covered by
 PostgreSQL concurrency assertions and requires no additional migration.
+
+
+### Phase 16 — Release verification (Part 562): community persistence input boundaries
+
+The community service now validates identifiers and payloads before database
+access for polls, suggestions, reports, staff reviews, destination settings
+and AFK lookups. Existing text/duration limits remain enforced at the shared
+persistence boundary. Suggestion reviews use a row lock to serialize concurrent
+staff updates. Prefix command syntax, current community permissions and stored
+data remain unchanged; no migration is required.

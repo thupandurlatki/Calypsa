@@ -1346,3 +1346,14 @@ current claim token; a stale worker stops before performing further side
 effects. This prevents a large reaction list or delayed Discord operation from
 outliving its lease and allowing another replica to start the same announcement.
 No additional database migration or manual action is required.
+
+
+## Community service input validation (Part 562)
+
+Community persistence methods now reject malformed IDs and payloads before
+opening database operations. Polls enforce the existing question, option and
+duration bounds; suggestions and reports enforce their stored text limits;
+staff suggestion reviews validate reviewer/status inputs and serialize updates
+with a row lock. AFK lookups validate their guild and requested member IDs.
+This is a service-layer hardening change only: no migration, manual recovery,
+or deployment setting change is required.

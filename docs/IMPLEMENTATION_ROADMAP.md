@@ -4906,3 +4906,12 @@ changed.
 - Only the current claim token may extend the lease; replacement/stale workers stop before further announcement operations.
 - Add PostgreSQL concurrency coverage for successful lease renewal and stale-token rejection.
 - Preserve the 10-minute crash-recovery lease window, database schema, command syntax, and RBAC behavior.
+
+
+### Phase 16 — Release verification (Part 562): community persistence input boundaries
+
+- Validate positive BIGINT/INTEGER IDs before community database reads or writes.
+- Validate poll questions/options/durations, suggestion content, report reasons, review statuses, destination clear flags, and AFK lookup member lists at the shared service boundary.
+- Lock suggestion rows during staff review updates so concurrent reviews serialize consistently.
+- Add focused unit tests for malformed inputs and SQLite persistence/lookup behavior.
+- Preserve existing prefix command syntax, community permissions, message formats, and schema; no migration is required.

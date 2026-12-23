@@ -316,3 +316,15 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify long reaction imports periodically renew before lease expiry.
 - [ ] Verify renewal loss stops further edit/history/send actions.
 - [ ] Verify no migration, command syntax, or RBAC permission changes are introduced.
+
+
+## Community persistence input boundaries (Part 562)
+
+- [ ] Verify invalid guild/member/channel/message IDs fail before database access.
+- [ ] Verify poll question, option list, option text and duration bounds are enforced.
+- [ ] Verify suggestion content and report reason types/lengths are enforced.
+- [ ] Verify suggestion review status and reviewer IDs are validated before lookup.
+- [ ] Verify suggestion review queries use a row lock on PostgreSQL.
+- [ ] Verify AFK lookup rejects non-list or malformed member IDs.
+- [ ] Verify prefix command syntax, RBAC requirements, embeds, and existing stored rows remain compatible.
+- [ ] Verify no schema migration is introduced.
