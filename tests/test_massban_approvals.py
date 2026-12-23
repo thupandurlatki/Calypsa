@@ -8,7 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import AuditLogEntry, Base, MassbanApprovalRequest
-from calypsa.massban_approvals import MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS, MassbanApprovalError, MassbanApprovalService, execute_approved_massban
+from calypsa.massban_approvals import (
+    MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS,
+    MassbanApprovalError,
+    MassbanApprovalService,
+    execute_approved_massban,
+    execute_massban_without_approval,
+)
 
 
 @pytest_asyncio.fixture
