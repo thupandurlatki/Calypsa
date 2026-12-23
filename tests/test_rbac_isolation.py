@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from calypsa.models import AuditLogEntry, Base, GuildRole, PermissionOverride, RolePermission
+from calypsa.models import AuditLogEntry, Base, GuildRole, PermissionExemption, PermissionOverride, RolePermission
 from calypsa.rbac import RBACService, Subject
 
 
@@ -137,5 +137,33 @@ async def test_foreign_guild_rbac_manager_grant_cannot_manage_local_role():
             )).all())
             assert local_grant is None
             assert audit_events == []
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_rbac_exemptions_are_scoped_to_their_guild():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            session.add(PermissionExemption(
+                guild_id=951, subject_type="user", subject_id=9001,
+                scope="moderation", reason="Foreign guild exemption",
+            ))
+            await session.flush()
+
+            service = RBACService(session)
+            assert await service.is_exempt(950, 9001, set(), "moderation") is False
+
+            session.add(PermissionExemption(
+                guild_id=950, subject_type="user", subject_id=9001,
+                scope="moderation", reason="Current guild exemption",
+            ))
+            await session.flush()
+            assert await service.is_exempt(950, 9001, set(), "moderation") is True
     finally:
         await engine.dispose()

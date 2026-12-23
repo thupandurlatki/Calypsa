@@ -23,6 +23,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a managed role's grants and role overrides from another guild never affect effective permission results; keep same-guild user overrides working.
 - [ ] Verify user-level permission overrides are scoped by guild even when the Discord user ID is the same across servers.
 - [ ] Verify a foreign-guild `rbac.manage` grant and high-priority role ID cannot authorize management of local managed roles or create local grants/audit events.
+- [ ] Verify moderation exemptions stored for another guild do not exempt the same user/role in the current guild.
 - [ ] Verify RBAC assignments with past expiry timestamps stop granting permissions while non-expiring and future-expiring assignments remain active.
 - [ ] Review the diff and release notes; confirm no unrelated behavior was removed.
 
