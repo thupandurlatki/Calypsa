@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 458 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 459 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1349,3 +1349,13 @@ a user-specific override belonging to the subject's own guild. This protects
 the tenant boundary for both the optimized multi-permission lookup and the
 single-permission wrapper, without changing runtime policy or the database
 schema.
+
+### Phase 15 — Production readiness (Part 459): verify expiration of assigned RBAC roles
+
+A database-backed regression test covers three managed-role assignment states:
+a non-expiring assignment, a future-expiring assignment and an assignment
+whose expiry is already past. The batch evaluator grants only the first two;
+the single-permission wrapper also denies the expired role. This locks in the
+shared RBAC service's expiry boundary so stale assignments cannot retain
+permissions after their deadline. No production code, migration or permission
+grant changes are introduced.
