@@ -556,6 +556,10 @@ class ModerationService:
     async def _maybe_apply_warning_escalation(
         self, guild: discord.Guild, actor: discord.Member, target: discord.Member,
     ) -> None:
+        # Read the policy while holding the same guild-scoped lock used by
+        # configuration writes. Otherwise an in-flight disable/update can race
+        # with an escalation that already loaded the old policy into its ORM session.
+        await self._serialize_warning_policy_configuration(guild.id)
         policy = await self.get_warning_policy(guild.id)
         if policy is None or not policy.enabled:
             return
