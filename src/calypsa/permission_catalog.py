@@ -35,5 +35,5 @@ def format_permission_catalog_page(
         lines.append(f"**{namespace}**")
         lines.extend(f"\u2022 `{key}`" for key in grouped[namespace])
         lines.append("")
-    description = "\\n".join(lines).strip() or "No permissions are registered."
+    description = "\n".join(lines).strip() or "No permissions are registered."
     return f"Permission Catalog · Page {page}/{total}", description, total
