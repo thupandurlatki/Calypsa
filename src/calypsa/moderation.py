@@ -532,7 +532,7 @@ class ModerationService:
                 ModerationCase.action == "timeout",
                 ModerationCase.reason.like("Automatic warning escalation%"),
                 ModerationCase.created_at >= cutoff,
-                ModerationCase.status.in_(["pending", "completed", "partial"]),
+                ModerationCase.status.in_(["pending", "completed", "partial", "unknown"]),
             ).limit(1)
         )
         if already_escalated is not None:
@@ -564,16 +564,31 @@ class ModerationService:
         try:
             await target.timeout(duration, reason=f"Case #{case_number}: {escalation.reason}")
             escalation.status = "completed"
-        except (discord.Forbidden, discord.NotFound, discord.HTTPException):
+        except (discord.Forbidden, discord.NotFound):
+            # Discord explicitly rejected the action; a future policy run may
+            # retry after permissions or hierarchy have been corrected.
             escalation.status = "failed"
+        except discord.HTTPException as exc:
+            if exc.status == 408 or exc.status >= 500:
+                escalation.status = "unknown"
+            else:
+                escalation.status = "failed"
+            escalation_error = {"discord_http_status": exc.status}
+        except (asyncio.TimeoutError, aiohttp.ClientError) as exc:
+            escalation.status = "unknown"
+            escalation_error = {"discord_transport_error": type(exc).__name__}
+        else:
+            escalation_error = {}
+        escalation_details = {
+            "case_number": case_number, "warning_count": int(warning_count),
+            "threshold": policy.threshold, "timeout_seconds": policy.timeout_seconds,
+            "status": escalation.status,
+            **escalation_error,
+        }
         self.session.add(AuditLogEntry(
             guild_id=guild.id, event_type="moderation_warning_escalation",
             actor_id=actor.id, target_id=target.id, moderation_case_id=escalation.id,
-            details={
-                "case_number": case_number, "warning_count": int(warning_count),
-                "threshold": policy.threshold, "timeout_seconds": policy.timeout_seconds,
-                "status": escalation.status,
-            },
+            details=escalation_details,
         ))
         await self.session.commit()
 
