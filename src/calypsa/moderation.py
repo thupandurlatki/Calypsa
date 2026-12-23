@@ -471,6 +471,16 @@ class ModerationService:
     async def get_warning_policy(self, guild_id: int) -> GuildWarningPolicy | None:
         return await self.session.get(GuildWarningPolicy, guild_id)
 
+    async def _serialize_warning_policy_configuration(self, guild_id: int) -> None:
+        """Serialize first-time policy creation and concurrent policy updates on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:warning-policy-configuration:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def configure_warning_policy(
         self, guild: discord.Guild, actor: discord.Member, *, enabled: bool,
         threshold: int = 3, window_days: int = 30, timeout_minutes: int = 60,
@@ -500,6 +510,9 @@ class ModerationService:
         if not (await self.rbac.check(subject, "moderation.warning_policy.manage")).allowed:
             raise ModerationError("Missing Calypsa permission: moderation.warning_policy.manage.")
 
+        # Lock before reading the current row. In particular, simultaneous first
+        # writes must not both observe an absent row and race on the primary key.
+        await self._serialize_warning_policy_configuration(guild_id)
         policy = await self.session.get(GuildWarningPolicy, guild_id)
         previous = None if policy is None else {
             "enabled": policy.enabled,
