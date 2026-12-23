@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 459 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 460 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1359,3 +1359,12 @@ the single-permission wrapper also denies the expired role. This locks in the
 shared RBAC service's expiry boundary so stale assignments cannot retain
 permissions after their deadline. No production code, migration or permission
 grant changes are introduced.
+
+### Phase 15 — Production readiness (Part 460): isolate user permission overrides by guild
+
+An additional regression test reuses the same Discord user ID across two guilds.
+A user-level allow override stored for the foreign guild must not grant the
+permission in the subject's current guild, while a user-level override in the
+current guild still takes effect. This complements Part 458's foreign-role
+grant and role-override test and protects the guild boundary for both subject
+types accepted by the RBAC override model. Test and documentation only.
