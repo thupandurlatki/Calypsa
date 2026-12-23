@@ -94,9 +94,14 @@ async def test_concurrent_quarantine_join_events_assign_role_once():
 
         first = asyncio.create_task(attempt())
         await asyncio.wait_for(started.wait(), timeout=10)
-        second_result = await attempt()
+        # The first call holds the member row lock through the Discord side
+        # effect. Start the duplicate concurrently, but do not await it until
+        # after the first call has committed its terminal state.
+        second = asyncio.create_task(attempt())
+        await asyncio.sleep(0.2)
+        assert assignments == [role_id]
         continue_assignment.set()
-        first_result = await first
+        first_result, second_result = await asyncio.gather(first, second)
 
         assert first_result is True
         assert second_result is False
