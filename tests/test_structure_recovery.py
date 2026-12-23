@@ -249,6 +249,7 @@ async def test_restore_structure_snapshot_recreates_role_with_saved_permissions_
 
     role = SimpleNamespace(id=5001, edit=AsyncMock())
     guild = SimpleNamespace(
+        id=4500,
         me=SimpleNamespace(top_role=SimpleNamespace(position=20)),
         create_role=AsyncMock(return_value=role),
     )
@@ -655,7 +656,7 @@ async def test_structure_recovery_service_rejects_malformed_ids_tokens_and_expir
 
     session = Mock()
     session.scalar = AsyncMock()
-    session.scalars = AsyncMock()
+    session.scalars = AsyncMock(return_value=SimpleNamespace(all=lambda: []))
     session.execute = AsyncMock()
     session.commit = AsyncMock()
     session.get = AsyncMock()
