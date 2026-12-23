@@ -1524,3 +1524,12 @@ primary key before building its database query. Boolean, non-integer,
 non-positive, and out-of-range IDs fail at the service boundary. Guild scoping,
 row locking, command syntax and permissions remain unchanged; no migration is
 required.
+
+
+### Phase 16 — Release verification (Part 565): refresh locked community workflow reads
+
+Guild-scoped giveaway and open-ticket lookups now refresh already-loaded ORM
+objects while acquiring their row locks. This prevents a long-lived database
+session from returning stale workflow state after another transaction commits
+an update. Existing filters, guild scoping, command syntax, permissions and
+stored data are unchanged; no migration is required.

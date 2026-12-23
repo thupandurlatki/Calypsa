@@ -95,7 +95,7 @@ class CommunityWorkflowService:
         )
         return await self.session.scalar(select(CommunityGiveaway).where(
             CommunityGiveaway.guild_id == guild_id, CommunityGiveaway.id == giveaway_id
-        ).with_for_update())
+        ).with_for_update().execution_options(populate_existing=True))
 
     async def due_giveaways(
         self, *, after: tuple[datetime, int] | None = None, limit: int = 50,
@@ -377,7 +377,7 @@ class CommunityWorkflowService:
         return await self.session.scalar(select(CommunityTicket).where(
             CommunityTicket.channel_id == channel_id,
             CommunityTicket.status == "open",
-        ).with_for_update())
+        ).with_for_update().execution_options(populate_existing=True))
 
     async def close_ticket(self, item: CommunityTicket, actor_id: int, transcript: str) -> bool:
         ticket_id = self._validate_id(getattr(item, "id", None), "Ticket ID", maximum=2_147_483_647)

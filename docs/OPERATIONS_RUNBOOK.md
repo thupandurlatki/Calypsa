@@ -1375,3 +1375,12 @@ The shared giveaway lookup now validates the guild snowflake and 32-bit
 giveaway primary key before querying. Malformed values are rejected without a
 database call. Normal guild-scoped retrieval and row locking are unchanged; no
 migration, manual recovery, or deployment setting change is required.
+
+
+## Refreshing locked community workflow reads (Part 565)
+
+Giveaway and open-ticket lookup queries now use SQLAlchemy's
+`populate_existing` execution option alongside their existing row locks.
+When a service session already has the row in its identity map, a new lookup
+refreshes it from the database rather than returning stale attributes. No
+migration, command change, permission change, or manual recovery is required.

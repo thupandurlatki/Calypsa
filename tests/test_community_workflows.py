@@ -9,6 +9,57 @@ from calypsa.models import Base, CommunityTicket
 
 
 @pytest.mark.asyncio
+async def test_locked_giveaway_and_ticket_lookups_refresh_cached_orm_rows():
+    from datetime import timedelta
+    from calypsa.models import CommunityGiveaway
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            ticket = await service.create_ticket(
+                guild_id=100, channel_id=300, opener_id=400,
+            )
+            giveaway = await service.create_giveaway(
+                guild_id=100, channel_id=200, message_id=500, host_id=400,
+                prize="Original prize", winners=1, duration=timedelta(hours=1),
+            )
+            ticket_id = ticket.id
+            giveaway_id = giveaway.id
+
+        async with sessions() as reader:
+            service = CommunityWorkflowService(reader)
+            cached_ticket = await service.ticket(300)
+            cached_giveaway = await service.giveaway(100, giveaway_id)
+            assert cached_ticket is not None
+            assert cached_giveaway is not None
+            assert cached_ticket.opener_id == 400
+            assert cached_giveaway.prize == "Original prize"
+
+            async with sessions() as writer:
+                stored_ticket = await writer.get(CommunityTicket, ticket_id)
+                stored_giveaway = await writer.get(CommunityGiveaway, giveaway_id)
+                assert stored_ticket is not None
+                assert stored_giveaway is not None
+                stored_ticket.opener_id = 401
+                stored_giveaway.prize = "Updated prize"
+                await writer.commit()
+
+            refreshed_ticket = await service.ticket(300)
+            refreshed_giveaway = await service.giveaway(100, giveaway_id)
+            assert refreshed_ticket is cached_ticket
+            assert refreshed_giveaway is cached_giveaway
+            assert refreshed_ticket.opener_id == 401
+            assert refreshed_giveaway.prize == "Updated prize"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_only_one_open_ticket_per_guild_member_and_reopen_after_close():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as connection:

@@ -4931,3 +4931,11 @@ changed.
 - Reject booleans, non-integers, zero/negative values, BIGINT overflow and giveaway IDs outside the SQL INTEGER range.
 - Add a regression proving malformed identifiers are rejected before the database query.
 - Preserve guild scoping, row locking, command syntax, permissions and existing data; no migration is required.
+
+
+### Phase 16 — Release verification (Part 565): refresh locked community workflow reads
+
+- Refresh identity-map objects on row-locked giveaway and open-ticket lookups.
+- Prevent long-lived SQLAlchemy sessions from returning stale values after another transaction commits updates.
+- Add a regression that loads both rows, updates them from a second session, and verifies the locked lookups return refreshed values.
+- Preserve guild scoping, open-ticket filtering, workflow state transitions, command syntax, permissions and schema; no migration is required.

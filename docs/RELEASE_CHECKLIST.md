@@ -345,3 +345,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify boolean, non-integer, zero, negative and out-of-range giveaway IDs are rejected before querying.
 - [ ] Verify valid lookups remain scoped to the requested guild and use the existing row lock.
 - [ ] Verify command syntax, permissions, stored rows and schema remain unchanged.
+
+
+## Refreshing locked community workflow reads (Part 565)
+
+- [ ] Load giveaway and open-ticket rows into one session, update them in another, and verify a repeated locked lookup refreshes the original ORM objects.
+- [ ] Verify the ticket lookup remains restricted to open tickets.
+- [ ] Verify giveaway guild scoping, ticket behavior, command syntax and RBAC permissions remain unchanged.
+- [ ] Verify no schema migration is introduced.
