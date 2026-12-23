@@ -4416,3 +4416,17 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add PostgreSQL concurrency integration tests that race request creation beyond each limit and assert the persisted pending count never exceeds the configured cap.
 - [x] Add the PostgreSQL concurrency suite to the dedicated PostgreSQL CI job.
 - [x] Reconcile release documentation with the deployed four-service Railway topology; retain live Discord massban e2e checks as pending and test-guild-only.
+
+## Phase 16 — Release verification (Part 466): enforce requester/reviewer separation at the command boundary
+
+- [x] Add a command-level regression test in which the massban requester also has `moderation.massban.approve`, `moderation.ban`, and Discord Ban Members permission.
+- [x] Prove that the requester cannot approve their own pending request, the request remains pending, no approval audit is written, and the approved-execution path is never called.
+- [x] Preserve the existing independent-review rule and the same-reviewer-only resume path for requests already approved by a different staff member.
+
+## Phase 16 — Release verification (Part 467): fail closed on malformed persisted massban results
+
+- [x] Validate persisted target ID lists and per-target JSON rows before recording outcomes or completing an execution.
+- [x] Reject non-list rows, non-object entries, duplicate target rows, targets outside the request, invalid statuses, malformed case numbers, and oversized/non-string result messages without advancing the request.
+- [x] Keep incomplete, malformed, or ambiguous execution records in the `executing` manual-review state; do not replay or silently repair a possibly executed ban.
+- [x] Add regression coverage for corrupted result payloads at both result-recording and completion boundaries; no database migration or permission change is required.
+

@@ -643,3 +643,177 @@ async def test_massban_service_rejects_invalid_inputs_before_database_access():
             guild_id=100, request_id=1, requester_id=True,
         )
     )
+
+@pytest.mark.asyncio
+async def test_massban_requester_cannot_approve_own_request_even_with_reviewer_permissions(
+    sessions, monkeypatch,
+):
+    """The command must keep the two-person boundary even for privileged requesters."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import calypsa.bot as bot_module
+
+    class FakeMember:
+        def __init__(self, user_id):
+            self.id = user_id
+            self.guild_permissions = SimpleNamespace(ban_members=True)
+
+    class FakeBot:
+        def __init__(self):
+            self.database = SimpleNamespace(session=sessions)
+
+    requester = FakeMember(42)
+    guild = SimpleNamespace(
+        id=100,
+        owner_id=900,
+        me=FakeMember(901),
+    )
+    interaction = SimpleNamespace(
+        guild=guild,
+        user=requester,
+        client=FakeBot(),
+        response=SimpleNamespace(defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    monkeypatch.setattr(bot_module.discord, "Member", FakeMember)
+    monkeypatch.setattr(bot_module, "CalypsaBot", FakeBot)
+
+    async def grant_massban_review_permissions(self, subject, permission):
+        return SimpleNamespace(
+            allowed=permission in {"moderation.massban.approve", "moderation.ban"}
+        )
+
+    monkeypatch.setattr(
+        bot_module.RBACService, "check", grant_massban_review_permissions
+    )
+    execute = AsyncMock()
+    monkeypatch.setattr(bot_module, "execute_approved_massban", execute)
+
+    async with sessions() as session:
+        request = await MassbanApprovalService(session).create_request(
+            guild_id=100,
+            requester_id=requester.id,
+            target_user_ids=[11, 12],
+            reason="Self-review regression",
+        )
+        await session.commit()
+
+    await bot_module.massban_review_command.callback(
+        interaction,
+        request.id,
+        bot_module.app_commands.Choice(
+            name="Approve and execute", value="approve"
+        ),
+        "",
+    )
+
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "pending_approval"
+        assert stored.reviewer_id is None
+        approval_event = await session.scalar(
+            select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "massban_approval_approved",
+            )
+        )
+        assert approval_event is None
+
+    interaction.followup.send.assert_awaited_once()
+    assert "you are its requester" in interaction.followup.send.await_args.args[0]
+    execute.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "corrupt_results",
+    [
+        {"unexpected": "mapping"},
+        [None],
+        [
+            {"target_id": 11, "status": "started"},
+            {"target_id": 11, "status": "started"},
+        ],
+        [{"target_id": 11, "status": "started", "case_number": True}],
+    ],
+)
+@pytest.mark.asyncio
+async def test_record_target_result_fails_closed_on_corrupt_persisted_rows(
+    sessions, corrupt_results,
+):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Corrupt result regression",
+        )
+        await session.commit()
+        assert await service.review_request(
+            guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+        )
+        await session.commit()
+        assert await service.claim_execution(
+            guild_id=100, request_id=request.id, reviewer_id=99,
+        ) is not None
+        await session.commit()
+
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        stored.results = corrupt_results
+        await session.commit()
+
+        assert not await service.record_target_result(
+            guild_id=100, request_id=request.id, reviewer_id=99,
+            target_id=11, status="completed",
+        )
+        await session.commit()
+        assert (await session.get(MassbanApprovalRequest, request.id)).results == corrupt_results
+
+
+@pytest.mark.parametrize(
+    "corrupt_results",
+    [
+        {"first": "row", "second": "row"},
+        [None, None],
+        [
+            {"target_id": 11, "status": "completed"},
+            {"target_id": 11, "status": "completed"},
+        ],
+        [
+            {"target_id": 11, "status": "completed"},
+            {"target_id": 12, "status": "completed", "case_number": True},
+        ],
+    ],
+)
+@pytest.mark.asyncio
+async def test_finish_execution_fails_closed_on_corrupt_persisted_rows(
+    sessions, corrupt_results,
+):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Corrupt result completion regression",
+        )
+        await session.commit()
+        assert await service.review_request(
+            guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+        )
+        await session.commit()
+        assert await service.claim_execution(
+            guild_id=100, request_id=request.id, reviewer_id=99,
+        ) is not None
+        await session.commit()
+
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        stored.results = corrupt_results
+        await session.commit()
+
+        assert not await service.finish_execution(
+            guild_id=100, request_id=request.id, reviewer_id=99,
+        )
+        await session.commit()
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "executing"
+        assert stored.results == corrupt_results
+

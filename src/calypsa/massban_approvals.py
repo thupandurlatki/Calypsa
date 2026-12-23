@@ -16,6 +16,56 @@ MAX_POSTGRES_BIGINT = 9_223_372_036_854_775_807
 MAX_POSTGRES_INTEGER = 2_147_483_647
 
 
+
+def _valid_massban_target_ids(value: object) -> bool:
+    """Validate the persisted target list before using it for state transitions."""
+    if not isinstance(value, list) or not 1 <= len(value) <= MAX_MASSBAN_TARGETS:
+        return False
+    if any(
+        type(item) is not int or not 1 <= item <= MAX_POSTGRES_BIGINT
+        for item in value
+    ):
+        return False
+    return len(set(value)) == len(value)
+
+
+def _valid_massban_result_rows(
+    value: object, target_ids: list[int], *, allow_started: bool,
+) -> bool:
+    """Fail closed when persisted per-target JSON no longer matches its contract."""
+    if not isinstance(value, list):
+        return False
+    allowed_statuses = {"completed", "failed", "skipped", "unknown"}
+    if allow_started:
+        allowed_statuses.add("started")
+    seen: set[int] = set()
+    for row in value:
+        if not isinstance(row, dict):
+            return False
+        target_id = row.get("target_id")
+        if (
+            type(target_id) is not int
+            or target_id not in target_ids
+            or target_id in seen
+        ):
+            return False
+        if row.get("status") not in allowed_statuses:
+            return False
+        case_number = row.get("case_number")
+        if case_number is not None and (
+            type(case_number) is not int
+            or not 1 <= case_number <= MAX_POSTGRES_INTEGER
+        ):
+            return False
+        message = row.get("message")
+        if message is not None and (
+            not isinstance(message, str) or len(message) > 500
+        ):
+            return False
+        seen.add(target_id)
+    return True
+
+
 class MassbanApprovalError(ValueError):
     """Raised when a massban approval transition is invalid."""
 
@@ -313,9 +363,15 @@ class MassbanApprovalService:
                 MassbanApprovalRequest.reviewer_id == reviewer_id,
             ).with_for_update()
         )
-        if request is None or target_id not in request.target_user_ids:
+        if request is None:
             return False
-        current_results = list(request.results or [])
+        target_ids = request.target_user_ids
+        if not _valid_massban_target_ids(target_ids) or target_id not in target_ids:
+            return False
+        stored_results = request.results
+        current_results = [] if stored_results is None else stored_results
+        if not _valid_massban_result_rows(current_results, target_ids, allow_started=True):
+            return False
         existing = next((item for item in current_results if item.get("target_id") == target_id), None)
         if existing is not None:
             if existing.get("status") != "started" or status == "started":
@@ -357,13 +413,16 @@ class MassbanApprovalService:
         )
         if request is None:
             return False
-        results = list(request.results or [])
-        if len(results) != len(request.target_user_ids):
+        target_ids = request.target_user_ids
+        results = request.results
+        if (
+            not _valid_massban_target_ids(target_ids)
+            or not _valid_massban_result_rows(results, target_ids, allow_started=False)
+        ):
             return False
-        result_ids = [item.get("target_id") for item in results]
-        if set(result_ids) != set(request.target_user_ids) or len(set(result_ids)) != len(result_ids):
-            return False
-        if any(item.get("status") not in {"completed", "failed", "skipped", "unknown"} for item in results):
+        if len(results) != len(target_ids) or {
+            item.get("target_id") for item in results
+        } != set(target_ids):
             return False
         succeeded = sum(1 for item in results if item.get("status") == "completed")
         request.status = "completed" if succeeded == len(results) else "partial"
