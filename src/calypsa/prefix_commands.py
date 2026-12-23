@@ -18,7 +18,8 @@ from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
-from calypsa.rbac import RBACService, Subject
+from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
+from calypsa.permission_catalog import format_permission_catalog_page
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
@@ -334,6 +335,23 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
 
+
+    @commands.command(name="permission-catalog", aliases=["permissioncatalog", "perm-catalog"])
+    async def permission_catalog_prefix(self, ctx: commands.Context, page: int = 1) -> None:
+        """Show every registered Calypsa permission, 20 entries per page."""
+        try:
+            title, description, total = format_permission_catalog_page(
+                RBAC_PERMISSION_CATALOG, page, page_size=20,
+            )
+        except ValueError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
+        embed.set_footer(
+            text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · "
+            f"next: {ctx.clean_prefix}permission-catalog {min(page + 1, total)}"
+        )
+        await ctx.reply(embed=embed, mention_author=False)
 
     # ---- Help and remaining slash-command equivalents -----------------
 
