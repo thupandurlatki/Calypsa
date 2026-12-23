@@ -162,3 +162,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify unauthorized massban request creation is rejected by the shared service before request/audit persistence.
 - [ ] Verify unauthorized massban approval/rejection is rejected before review state changes; approval additionally requires `moderation.ban`.
 - [ ] Verify cross-guild or mismatched actor IDs fail closed and guild-owner authorization remains intact.
+
+
+## Massban cancellation identity regression checks (Part 543)
+
+- [ ] Verify the shared cancellation service rejects actors from another guild before database access.
+- [ ] Verify a caller cannot spoof a different requester ID to cancel another member's request.
+- [ ] Verify both prefix and slash cancellation commands pass the current Discord guild and actor to the shared service.
+- [ ] Preserve requester-only ownership, pending-only transition, expiry audit and existing confirmation/review behavior.

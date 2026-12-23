@@ -263,14 +263,41 @@ async def test_massban_requester_can_cancel_only_own_pending_request(sessions):
         )
         await session.commit()
         async with session.begin():
-            assert not await service.cancel_request(
+            assert not await service._cancel_request_unchecked(
                 guild_id=100, request_id=other.id, requester_id=42,
             )
-            assert await service.cancel_request(
+            assert await service._cancel_request_unchecked(
                 guild_id=100, request_id=own.id, requester_id=42,
             )
         assert (await session.get(MassbanApprovalRequest, own.id)).status == "cancelled"
         assert (await session.get(MassbanApprovalRequest, other.id)).status == "pending_approval"
+
+
+@pytest.mark.asyncio
+async def test_massban_cancel_service_rejects_spoofed_or_cross_guild_actor(sessions):
+    from types import SimpleNamespace
+
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service._create_request_unchecked(
+            guild_id=100, requester_id=42, target_user_ids=[11], reason="Spam",
+        )
+        await session.commit()
+        guild = SimpleNamespace(id=100, owner_id=1)
+        actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=101))
+        with pytest.raises(MassbanApprovalError, match="belong to the target server"):
+            await service.cancel_request(
+                guild=guild, actor=actor, guild_id=100,
+                request_id=request.id, requester_id=42,
+            )
+        actor.guild.id = 100
+        with pytest.raises(MassbanApprovalError, match="identity does not match"):
+            await service.cancel_request(
+                guild=guild, actor=actor, guild_id=100,
+                request_id=request.id, requester_id=43,
+            )
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "pending_approval"
 
 
 @pytest.mark.asyncio
@@ -793,7 +820,7 @@ async def test_massban_service_rejects_invalid_inputs_before_database_access():
         )
     )
     await assert_rejected(
-        lambda: service.cancel_request(
+        lambda: service._cancel_request_unchecked(
             guild_id=100, request_id=1, requester_id=True,
         )
     )
@@ -1154,7 +1181,7 @@ async def test_massban_requester_cannot_cancel_expired_request_and_expiry_is_aud
         )
         await session.commit()
 
-        assert not await service.cancel_request(
+        assert not await service._cancel_request_unchecked(
             guild_id=100, request_id=request.id, requester_id=42,
             now=expired_at,
         )

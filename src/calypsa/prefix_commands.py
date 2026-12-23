@@ -659,7 +659,8 @@ class PrefixCommands(commands.Cog):
         database, guild, actor = self._database(ctx)
         async with database.session() as session:
             cancelled = await MassbanApprovalService(session).cancel_request(
-                guild_id=guild.id, request_id=request_id, requester_id=actor.id,
+                guild=guild, actor=actor, guild_id=guild.id,
+                request_id=request_id, requester_id=actor.id,
             )
             if cancelled:
                 await session.commit()

@@ -4737,3 +4737,12 @@ changed.
 - Validate that the guild, actor and explicit requester/reviewer IDs describe the same server and identity.
 - Preserve guild-owner permission semantics, existing command preflight, self-approval rejection, expiry handling, audit events and prefix/slash shared-service behavior.
 - Add regressions for unauthorized request creation/review and guild-owner authorization.
+
+
+### Phase 16 — Release verification (Part 543): bind massban cancellation to the Discord actor
+
+- Require the shared cancellation service to receive the Discord guild and actor, and verify guild membership plus actor/requester identity before querying or changing a request.
+- Keep requester ownership, pending-only cancellation, expiry-first transition and audit semantics unchanged.
+- Retain a clearly private unchecked state-transition helper for internal tests/fixtures; command entry points must use the authorized public method.
+- Update both prefix and slash command call sites and add regressions proving cross-guild and spoofed requester identities cannot cancel a request.
+- No schema, permission catalog, dependency or command syntax changes.
