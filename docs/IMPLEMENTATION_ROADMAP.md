@@ -4416,3 +4416,13 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add regression tests for booleans, fractional values, strings, nulls and range boundaries.
 - [x] Compatibility pass: prefix and slash commands continue using the same ChannelManagementService; valid purge/slowmode behavior, RBAC, Discord permission checks, audit records, schema and worker lifecycle are unchanged.
 - [x] No migration or permission change is required.
+
+
+## Phase 16 — Release verification (Part 466): normalize channel Discord failures
+
+- [x] Convert Discord HTTP failures from purge into a ChannelManagementError instead of leaking a raw Discord exception to command callers.
+- [x] Preserve the no-success-audit-on-failure contract for purge and slowmode.
+- [x] Verify successful purge and slowmode persist actor-attributed channel audit events with exact deleted-count and configured-delay details.
+- [x] Add SQLite-backed service tests for purge failure, slowmode failure and successful audit outcomes.
+- [x] Compatibility pass: valid prefix/slash service flows, RBAC, Discord permission checks, lock/unlock rollback behavior, database schema and worker lifecycle remain unchanged.
+- [x] No migration or permission change is required.

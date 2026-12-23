@@ -240,3 +240,95 @@ async def test_slowmode_rejects_non_integer_or_out_of_range_delay_before_authori
         await service.slowmode(channel, object(), seconds)
     service._authorize.assert_not_awaited()
     channel.edit.assert_not_awaited()
+
+
+
+@pytest.mark.asyncio
+async def test_purge_discord_failure_returns_service_error_without_success_audit():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=990, me=object())
+        channel = SimpleNamespace(
+            id=991,
+            guild=guild,
+            permissions_for=lambda _member: SimpleNamespace(read_message_history=True),
+            purge=AsyncMock(side_effect=discord.HTTPException(
+                SimpleNamespace(status=500, reason="Internal Server Error"), "failed"
+            )),
+        )
+        actor = SimpleNamespace(id=992)
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            with pytest.raises(ChannelManagementError, match="Discord rejected the purge"):
+                await service.purge(channel, actor, 3)
+            assert await session.scalar(select(AuditLogEntry)) is None
+            channel.purge.assert_awaited_once()
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_slowmode_discord_failure_does_not_emit_success_audit():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=993, me=object())
+        channel = SimpleNamespace(
+            id=994,
+            guild=guild,
+            edit=AsyncMock(side_effect=discord.HTTPException(
+                SimpleNamespace(status=500, reason="Internal Server Error"), "failed"
+            )),
+        )
+        actor = SimpleNamespace(id=995)
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            with pytest.raises(ChannelManagementError, match="Discord rejected the slowmode"):
+                await service.slowmode(channel, actor, 45)
+            assert await session.scalar(select(AuditLogEntry)) is None
+            channel.edit.assert_awaited_once()
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_channel_success_audit_records_purge_and_slowmode_values():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=996, me=object())
+        channel = SimpleNamespace(
+            id=997, guild=guild,
+            permissions_for=lambda _member: SimpleNamespace(read_message_history=True),
+            purge=AsyncMock(return_value=[object(), object(), object()]),
+            edit=AsyncMock(),
+        )
+        actor = SimpleNamespace(id=998)
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            assert await service.purge(channel, actor, 5) == 3
+            await service.slowmode(channel, actor, 90)
+            entries = list((await session.scalars(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == guild.id,
+                    AuditLogEntry.resource_id == channel.id,
+                ).order_by(AuditLogEntry.id)
+            )).all())
+            assert [entry.event_type for entry in entries] == [
+                "channel_purge", "channel_slowmode",
+            ]
+            assert entries[0].details == {"deleted_count": 3}
+            assert entries[1].details == {"slowmode_seconds": 90}
+            assert all(entry.actor_id == actor.id for entry in entries)
+    finally:
+        await engine.dispose()

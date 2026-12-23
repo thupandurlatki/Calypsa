@@ -1031,3 +1031,12 @@ parsing. Purge accepts true integers from 1–100; slowmode accepts true integer
 from 0–21,600 seconds. Booleans, floats, strings, nulls and out-of-range values
 are rejected before authorization or Discord/database side effects. This
 contract applies to prefix, slash and internal callers.
+
+
+### Channel-management Discord error handling (Part 466)
+
+Channel purge, lock, unlock and slowmode expose Discord HTTP failures as
+ChannelManagementError to the command layer. The service records success audit
+events only after the corresponding Discord operation succeeds. Purge and
+slowmode success entries retain the actor, channel and action-specific result;
+failed requests must not appear as successful audit events.

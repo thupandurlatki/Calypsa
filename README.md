@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 465 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 466 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1418,3 +1418,13 @@ through 21,600 seconds. Booleans, fractional values, strings and out-of-range
 values are rejected before permission checks or Discord/database operations.
 Prefix, slash and internal callers therefore share the same fail-fast service
 contract; no command syntax, permission, audit or schema change is introduced.
+
+
+### Phase 16 — Release verification (Part 466): normalize channel Discord failures
+
+Channel purge now converts Discord HTTP failures into the same safe
+ChannelManagementError contract used by lock, unlock and slowmode. A failed
+Discord request never produces a success audit record. Regression tests cover
+purge/slowmode failure behavior and confirm successful actions retain their
+actor-attributed channel audit details and deleted-count/slowmode values.
+No command, permission or schema change is introduced.

@@ -61,9 +61,12 @@ class ChannelManagementService:
         await self._authorize(channel, actor, "purge", "manage_messages")
         if not channel.permissions_for(channel.guild.me).read_message_history:
             raise ChannelManagementError("Bot is missing Discord read_message_history permission.")
-        deleted = await channel.purge(
-            limit=amount, reason=f"Requested by {actor} ({actor.id})"
-        )
+        try:
+            deleted = await channel.purge(
+                limit=amount, reason=f"Requested by {actor} ({actor.id})"
+            )
+        except discord.HTTPException as exc:
+            raise ChannelManagementError("Discord rejected the purge operation.") from exc
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_purge",
             resource_type="discord_channel", resource_id=channel.id,
