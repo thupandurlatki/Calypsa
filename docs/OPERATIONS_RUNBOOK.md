@@ -1384,3 +1384,20 @@ Giveaway and open-ticket lookup queries now use SQLAlchemy's
 When a service session already has the row in its identity map, a new lookup
 refreshes it from the database rather than returning stale attributes. No
 migration, command change, permission change, or manual recovery is required.
+
+
+
+## Direct massban bypass authorization (Part 566)
+
+A direct massban bypass is authorized only when the actor currently has all
+three Calypsa grants: `moderation.massban`,
+`moderation.massban.bypass_approval`, and `moderation.ban`. The shared
+execution service checks this complete set again immediately before recording
+the bypass audit event. The prefix and slash commands retain their earlier
+checks and slash confirmation revalidation; these are not substitutes for the
+shared service gate. A missing grant must prevent both the bypass audit and
+every ban. Discord Ban Members permissions, target validation, role hierarchy
+and exemption checks remain independently enforced. The ordinary two-person
+approval route remains available when the requester does not hold the bypass
+grant; the independent reviewer still needs the appropriate approval and ban
+permissions. No database migration or manual recovery is required.

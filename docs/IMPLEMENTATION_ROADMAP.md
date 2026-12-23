@@ -4939,3 +4939,12 @@ changed.
 - Prevent long-lived SQLAlchemy sessions from returning stale values after another transaction commits updates.
 - Add a regression that loads both rows, updates them from a second session, and verifies the locked lookups return refreshed values.
 - Preserve guild scoping, open-ticket filtering, workflow state transitions, command syntax, permissions and schema; no migration is required.
+
+
+
+### Phase 16 — Release verification (Part 566): enforce the complete RBAC gate for direct massban bypass
+
+- Revalidate `moderation.massban`, `moderation.massban.bypass_approval`, and `moderation.ban` inside the shared direct-execution service before recording the bypass audit or performing any ban.
+- Retain early prefix/slash checks and confirmation-time revalidation; the shared service remains the final authority if another entry point calls it.
+- Add parameterized regressions proving omission of any one of the three grants rejects before the bypass audit.
+- Preserve two-person approval, Discord permission checks, target validation, audit and moderation-case semantics; no schema, migration, dependency or command-syntax changes.

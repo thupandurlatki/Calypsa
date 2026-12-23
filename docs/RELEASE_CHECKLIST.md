@@ -353,3 +353,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the ticket lookup remains restricted to open tickets.
 - [ ] Verify giveaway guild scoping, ticket behavior, command syntax and RBAC permissions remain unchanged.
 - [ ] Verify no schema migration is introduced.
+
+
+
+## Direct massban bypass RBAC boundary (Part 566)
+
+- [ ] Verify the shared direct-execution service requests all three grants: `moderation.massban`, `moderation.massban.bypass_approval`, and `moderation.ban`.
+- [ ] Verify omission of each grant independently rejects direct execution before a `massban_approval_bypassed` audit event is written.
+- [ ] Verify a fully authorized caller still writes the bypass audit and executes through the existing moderation service.
+- [ ] Verify prefix/slash preflight checks and slash confirmation-time revalidation remain in place.
+- [ ] Verify the ordinary two-person approval flow, Discord permissions, hierarchy, exemptions and target validation remain unchanged.
+- [ ] Verify no schema migration or dependency change is introduced.

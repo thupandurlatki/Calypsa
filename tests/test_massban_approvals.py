@@ -1651,3 +1651,67 @@ async def test_direct_massban_rejects_invalid_reason_before_bypass_audit(session
         )
     async with sessions() as session:
         assert await session.scalar(select(AuditLogEntry)) is None
+
+
+
+@pytest.mark.parametrize(
+    "missing_permission",
+    [
+        "moderation.massban",
+        "moderation.massban.bypass_approval",
+        "moderation.ban",
+    ],
+)
+@pytest.mark.asyncio
+async def test_direct_massban_rechecks_all_bypass_grants_at_service_boundary(
+    sessions, monkeypatch, missing_permission,
+):
+    from types import SimpleNamespace
+    import calypsa.massban_approvals as approvals_module
+
+    checked_permissions = []
+
+    async def permission_gate(session, guild, actor, permissions):
+        checked_permissions.append(tuple(permissions))
+        return missing_permission not in permissions
+
+    monkeypatch.setattr(
+        approvals_module, "_massban_rbac_permissions_available", permission_gate,
+    )
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100,
+        owner_id=500,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42,
+        guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    targets = [SimpleNamespace(id=11, guild=SimpleNamespace(id=100))]
+
+    with pytest.raises(MassbanApprovalError, match="moderation.massban"):
+        await execute_massban_without_approval(
+            Database(),
+            guild=guild,
+            actor=actor,
+            targets=targets,
+            reason="Missing direct-bypass grant",
+        )
+
+    assert checked_permissions == [(
+        "moderation.massban",
+        "moderation.massban.bypass_approval",
+        "moderation.ban",
+    )]
+    async with sessions() as session:
+        bypass_event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_bypassed",
+        ))
+        assert bypass_event is None

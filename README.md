@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 559 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 566 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -16,7 +16,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - The ephemeral massban confirmation view marks itself expired and disables both controls when its 60-second window ends; it does not interrupt an action already in progress (Part 553)
 - Scheduled-job cancellation takes a row lock before changing a queued/approval-pending job, so it cannot race a worker's `SKIP LOCKED` claim and leave a cancelled job executing (Part 556)
 - Scheduled-job retry, terminal failure, lease recovery and attempt-exhaustion transitions now write atomic audit events without copying error text into the audit record (Part 558)
-- Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass; execution revalidates Discord and Calypsa RBAC permissions, and direct batches/reasons before bypass audit (Parts 539–541), and staff statistics
+- Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass; direct bypass revalidates `moderation.massban`, `moderation.massban.bypass_approval`, and `moderation.ban` at the shared service boundary before audit or execution (Part 566), alongside Discord permissions, hierarchy, exemptions, batch/reason validation (Parts 539–548), and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Database-bound slash command callbacks acknowledge interactions before RBAC/database work; CI checks this ordering across registered commands.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
@@ -1533,3 +1533,16 @@ objects while acquiring their row locks. This prevents a long-lived database
 session from returning stale workflow state after another transaction commits
 an update. Existing filters, guild scoping, command syntax, permissions and
 stored data are unchanged; no migration is required.
+
+
+
+### Phase 16 — Release verification (Part 566): enforce all direct massban bypass grants
+
+The shared direct-massban execution service now rechecks all three required
+Calypsa grants—`moderation.massban`,
+`moderation.massban.bypass_approval`, and `moderation.ban`—immediately before
+writing the bypass audit event. Prefix and slash command checks remain in place
+for early feedback, but the shared service is the final authorization boundary
+for every caller. A parameterized regression proves that missing any one grant
+is rejected before the bypass audit or ban execution. No schema or migration
+change is required.

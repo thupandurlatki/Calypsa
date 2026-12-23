@@ -766,11 +766,18 @@ async def execute_massban_without_approval(
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
     async with database.session() as session:
+        required_permissions = (
+            "moderation.massban",
+            "moderation.massban.bypass_approval",
+            "moderation.ban",
+        )
         if not await _massban_rbac_permissions_available(
-            session, guild, actor, ("moderation.ban",),
+            session, guild, actor, required_permissions,
         ):
             raise MassbanApprovalError(
-                "Direct massban requires the Calypsa moderation.ban permission."
+                "Direct massban requires Calypsa permissions: "
+                "moderation.massban, moderation.massban.bypass_approval, "
+                "and moderation.ban."
             )
         session.add(AuditLogEntry(
             guild_id=guild.id, event_type="massban_approval_bypassed",
