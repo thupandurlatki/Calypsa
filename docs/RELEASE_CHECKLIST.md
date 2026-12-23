@@ -231,28 +231,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the guard inspects a meaningful minimum number of registered database-backed callbacks.
 
 
-## Confirmation-view one-shot behavior (Parts 552–553)
+## Massban confirmation one-shot behavior (Part 552)
 
-- [ ] Verify massban duplicate staff-approval clicks create only one request.
-- [ ] Verify massban duplicate direct-bypass clicks start only one execution.
-- [ ] Verify massban confirm/cancel races are rejected after one action claims the view.
-- [ ] Verify full-server lockdown duplicate confirmations apply one channel-lock pass only.
-- [ ] Verify lockdown confirm/cancel races cannot produce conflicting outcomes.
-- [ ] Verify only the originating moderator can confirm or cancel each view.
-
-
-## Slash lockdown confirmation flow (Part 554)
-
-- [ ] Verify slash `/lockdown` performs no channel mutation before the requester confirms.
-- [ ] Verify `/panic` uses the same permission checks and confirmation view.
-- [ ] Verify cancellation makes no channel changes.
-- [ ] Verify successful full lockdown returns only the success message.
-- [ ] Verify partial failures report counts and a bounded actionable failure preview.
-
-
-## Lockdown confirmation-time authorization (Part 555)
-
-- [ ] Verify revoked `channels.lockdown` prevents all channel changes.
-- [ ] Verify revoked `channels.lock` prevents all channel changes.
-- [ ] Verify RBAC/database revalidation errors fail closed before the first channel lock.
-- [ ] Verify per-channel Discord and Calypsa permission checks remain active during the sweep.
+- [ ] Verify duplicate staff-approval clicks create only one durable request.
+- [ ] Verify duplicate direct-bypass clicks start only one execution.
+- [ ] Verify cancel is rejected once confirmation processing has claimed the view.
+- [ ] Verify confirm is rejected once cancellation has claimed the view.
+- [ ] Verify only the original requester can confirm or cancel and current approval/bypass checks remain active.

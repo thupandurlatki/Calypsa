@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 555 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 552 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -13,9 +13,6 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Slash-command management of Calypsa roles: list, create, delete, assign,
   revoke and permission grants, with actor-vs-target priority enforcement
 - Slash massban confirmation is requester-bound and one-shot against concurrent confirm/cancel callbacks (Part 552)
-- Full-server lockdown confirmation is one-shot against concurrent confirm/cancel callbacks (Part 553)
-- Slash `/lockdown` now presents an ephemeral moderator-bound confirmation view before changing channels; successful completion returns a single success message (Part 554)
-- Lockdown confirmation revalidates both `channels.lockdown` and `channels.lock` immediately before the channel sweep; RBAC lookup failures fail closed (Part 555)
 - Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass; execution revalidates Discord and Calypsa RBAC permissions, and direct batches/reasons before bypass audit (Parts 539–541), and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Database-bound slash command callbacks acknowledge interactions before RBAC/database work; CI checks this ordering across registered commands.

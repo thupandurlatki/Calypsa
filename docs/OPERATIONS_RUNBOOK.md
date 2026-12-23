@@ -1241,31 +1241,11 @@ interaction first. This complements the targeted AutoMod and Part 549 checks,
 while leaving command authorization and response visibility unchanged.
 
 
-## Confirmation-view duplicate action guard (Parts 552–553)
+## Massban confirmation one-shot guard (Part 552)
 
-Both slash massban and full-server channel lockdown confirmation views claim
-the action synchronously before the first await. Duplicate confirmations and
-racing cancel clicks are rejected while the action is in flight. The one-shot
-claim is local to the bot process and protects component callback dispatch; the
-massban approval/execution services and channel-management service retain their
-own durable or service-level safety checks.
-
-
-## Slash full-server lockdown confirmation (Part 554)
-
-Slash `/lockdown` (and its `/panic` alias) first checks the actor and bot Discord
-Manage Channels permissions and the Calypsa `channels.lockdown` plus
-`channels.lock` grants. It then presents an ephemeral moderator-bound confirm /
-cancel view covering every guild channel and category. No channel mutation occurs
-until the requester confirms. A cancellation makes no changes. Full success is
-reported with a single success message; partial failures include counts and a
-bounded failure preview for recovery.
-
-
-## Lockdown confirmation-time authorization (Part 555)
-
-The confirmation callback revalidates both `channels.lockdown` and
-`channels.lock` before beginning the channel sweep. A revoked grant cancels the
-operation without changing any channel. RBAC/database errors also fail closed.
-The channel-management service continues to recheck `channels.lock` and the
-actor's and bot's Discord Manage Channels permissions for each channel.
+The short-lived slash massban confirmation view claims its action before its
+first await. Repeated confirmation clicks are rejected while request creation or
+direct execution is running. The same guard arbitrates against the cancel button,
+so concurrent component callbacks cannot both submit and cancel the same view.
+This in-memory guard is scoped to the originating bot process; durable approval
+and execution-claim services remain authoritative for cross-process safety.
