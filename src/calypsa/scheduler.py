@@ -374,6 +374,13 @@ class SchedulerService:
         approve: bool, note: str | None = None,
     ) -> bool:
         """Approve or reject a pending request; requester self-approval is forbidden."""
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
+        _positive_integer(actor_id, "Actor ID", maximum=MAX_POSTGRES_BIGINT)
+        if not isinstance(approve, bool):
+            raise SchedulerError("Approval decision must be a boolean.")
+        if note is not None and not isinstance(note, str):
+            raise SchedulerError("Review note must be a string or None.")
         clean_note = (note or "").strip() or None
         if clean_note is not None and len(clean_note) > 500:
             raise SchedulerError("Review notes must be 500 characters or fewer.")
@@ -502,14 +509,19 @@ class SchedulerService:
         confirmation: str, note: str = "", now: datetime | None = None,
     ) -> bool:
         """Requeue a terminal failed job only after an operator confirms it is safe."""
-        if confirmation != "I_CONFIRM_SAFE_RETRY":
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
+        _positive_integer(actor_id, "Actor ID", maximum=MAX_POSTGRES_BIGINT)
+        if not isinstance(confirmation, str) or confirmation != "I_CONFIRM_SAFE_RETRY":
             raise SchedulerError("Explicit confirmation required: I_CONFIRM_SAFE_RETRY.")
-        clean_note = (note or "").strip() or None
+        if not isinstance(note, str):
+            raise SchedulerError("Retry note must be a string.")
+        clean_note = note.strip() or None
         if clean_note:
             clean_note = _safe_error(clean_note)
         if clean_note and len(clean_note) > 500:
             raise SchedulerError("Retry notes must be 500 characters or fewer.")
-        current = _utc(now or datetime.now(UTC))
+        current = datetime.now(UTC) if now is None else _aware_datetime(now, "Retry time")
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.guild_id == guild_id,
@@ -550,17 +562,22 @@ class SchedulerService:
         now: datetime | None = None,
     ) -> bool:
         """Resolve an ambiguous message outcome after an explicit human inspection."""
-        if action not in {"sent", "retry"}:
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
+        _positive_integer(actor_id, "Actor ID", maximum=MAX_POSTGRES_BIGINT)
+        if not isinstance(action, str) or action not in {"sent", "retry"}:
             raise SchedulerError("Choose either 'sent' or 'retry'.")
         expected = "I_VERIFIED_DELIVERY" if action == "sent" else "I_ACCEPT_DUPLICATE_RISK"
-        if confirmation != expected:
+        if not isinstance(confirmation, str) or confirmation != expected:
             raise SchedulerError(f"Explicit confirmation required: {expected}.")
-        clean_note = (note or "").strip() or None
+        if not isinstance(note, str):
+            raise SchedulerError("Resolution note must be a string.")
+        clean_note = note.strip() or None
         if clean_note:
             clean_note = _safe_error(clean_note)
         if clean_note and len(clean_note) > 500:
             raise SchedulerError("Resolution notes must be 500 characters or fewer.")
-        current = _utc(now or datetime.now(UTC))
+        current = datetime.now(UTC) if now is None else _aware_datetime(now, "Resolution time")
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.guild_id == guild_id,
@@ -635,6 +652,11 @@ class SchedulerService:
     async def cancel(
         self, *, guild_id: int, job_id: int, actor_id: int, allow_manage: bool = False
     ) -> bool:
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
+        _positive_integer(actor_id, "Actor ID", maximum=MAX_POSTGRES_BIGINT)
+        if not isinstance(allow_manage, bool):
+            raise SchedulerError("Manage override must be a boolean.")
         ownership = ScheduledJob.created_by == actor_id
         if allow_manage:
             ownership = or_(ownership, ScheduledJob.guild_id == guild_id)

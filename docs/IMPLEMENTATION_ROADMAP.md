@@ -4478,3 +4478,11 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Reject malformed or missing lease tokens and naive/non-datetime injected clocks before database access.
 - [x] Preserve generated `secrets.token_hex(32)` lease format, lease-expiry comparisons and stale-token behavior.
 - [x] Add parameterized pre-database coverage across start, unknown, complete and fail transitions.
+
+## Phase 16 — Release verification (Part 475): validate scheduler review and manual recovery requests
+
+- [x] Validate guild/job/actor identities as positive PostgreSQL-range integers before database access.
+- [x] Require a strict boolean decision for pending-job review and a strict boolean manage override for cancellation.
+- [x] Reject non-string review/retry/resolution notes and non-string/unhashable action or confirmation values with stable service errors.
+- [x] Require timezone-aware retry and delivery-resolution timestamps.
+- [x] Add parameterized no-database regression tests across review, retry, resolve and cancellation entry points.

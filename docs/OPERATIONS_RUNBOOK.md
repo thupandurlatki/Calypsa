@@ -1035,3 +1035,5 @@ for capacity, review or expire existing requests rather than bypassing the
 limit. The PostgreSQL CI integration suite verifies concurrent callers cannot
 oversubscribe either cap; SQLite unit tests do not model PostgreSQL lock
 semantics.
+
+Manual retry/recovery and staff review inputs are validated at the scheduler service boundary; malformed IDs, decisions, confirmation values, notes or naive timestamps are rejected before the job row is loaded.

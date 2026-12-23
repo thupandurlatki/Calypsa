@@ -826,3 +826,65 @@ async def test_scheduler_lease_operations_reject_malformed_inputs_before_databas
     with pytest.raises(SchedulerError):
         await call(service)
 
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda service: service.review_request(
+            guild_id=True, job_id=1, actor_id=9, approve=True,
+        ),
+        lambda service: service.review_request(
+            guild_id=100, job_id=True, actor_id=9, approve=True,
+        ),
+        lambda service: service.review_request(
+            guild_id=100, job_id=1, actor_id=True, approve=True,
+        ),
+        lambda service: service.review_request(
+            guild_id=100, job_id=1, actor_id=9, approve=1,
+        ),
+        lambda service: service.review_request(
+            guild_id=100, job_id=1, actor_id=9, approve=True, note=object(),
+        ),
+        lambda service: service.retry_failed(
+            guild_id=100, job_id=True, actor_id=9,
+            confirmation="I_CONFIRM_SAFE_RETRY",
+        ),
+        lambda service: service.retry_failed(
+            guild_id=100, job_id=1, actor_id=9,
+            confirmation=object(),
+        ),
+        lambda service: service.retry_failed(
+            guild_id=100, job_id=1, actor_id=9,
+            confirmation="I_CONFIRM_SAFE_RETRY", note=object(),
+        ),
+        lambda service: service.retry_failed(
+            guild_id=100, job_id=1, actor_id=9,
+            confirmation="I_CONFIRM_SAFE_RETRY", now=datetime(2026, 12, 20, 12),
+        ),
+        lambda service: service.resolve_delivery_unknown(
+            guild_id=100, job_id=1, actor_id=9,
+            action=[], confirmation="I_ACCEPT_DUPLICATE_RISK",
+        ),
+        lambda service: service.resolve_delivery_unknown(
+            guild_id=100, job_id=1, actor_id=9,
+            action="retry", confirmation=object(),
+        ),
+        lambda service: service.resolve_delivery_unknown(
+            guild_id=100, job_id=1, actor_id=9,
+            action="retry", confirmation="I_ACCEPT_DUPLICATE_RISK", note=object(),
+        ),
+        lambda service: service.resolve_delivery_unknown(
+            guild_id=100, job_id=1, actor_id=9,
+            action="retry", confirmation="I_ACCEPT_DUPLICATE_RISK",
+            now=datetime(2026, 12, 20, 12),
+        ),
+        lambda service: service.cancel(
+            guild_id=100, job_id=1, actor_id=9, allow_manage=1,
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_scheduler_review_and_recovery_operations_validate_inputs_before_database_access(call):
+    service = SchedulerService(object())
+    with pytest.raises(SchedulerError):
+        await call(service)
+
