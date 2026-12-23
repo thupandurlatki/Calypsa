@@ -643,3 +643,30 @@ async def test_massban_service_rejects_invalid_inputs_before_database_access():
             guild_id=100, request_id=1, requester_id=True,
         )
     )
+
+
+@pytest.mark.asyncio
+async def test_massban_requester_cannot_cancel_after_expiry_and_expiry_is_audited(sessions):
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    async with sessions() as session:
+        request = await MassbanApprovalService(session).create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Expired cancellation", now=now,
+        )
+        await session.commit()
+        async with session.begin():
+            cancelled = await MassbanApprovalService(session).cancel_request(
+                guild_id=100, request_id=request.id, requester_id=42,
+                now=now + timedelta(hours=25),
+            )
+            assert cancelled is False
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "expired"
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_expired",
+        ))
+        assert event is not None
+        assert event.actor_id is None
+        assert event.target_id == 42
+        assert event.details == {"request_id": request.id, "stage": "requester_cancel"}

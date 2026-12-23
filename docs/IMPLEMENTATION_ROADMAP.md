@@ -4444,3 +4444,14 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Prove a uniqueness conflict prevents Discord permission mutation.
 - [x] Compatibility pass: successful lock flow, overwrite restoration, audit ordering, prefix/slash commands, permissions and database schema remain unchanged.
 - [x] No migration or new database constraint is needed.
+
+
+## Phase 16 — Release verification (Part 469): expire massban requests before allowing cancellation
+
+- [x] Enforce the original 24-hour expiry before requester cancellation.
+- [x] If cancellation arrives after the deadline, transition pending_approval to expired and write a guild-scoped expiry audit event instead of cancelled.
+- [x] Commit the expiry transition from both prefix and slash cancellation handlers even though the request is not reported as cancelled.
+- [x] Validate the injected cancellation clock as timezone-aware before database access.
+- [x] Add a regression test for post-deadline cancellation, persisted expired state and actor/target-attributed audit data.
+- [x] Compatibility pass: in-window requester cancellation, reviewer approval, claim expiry, audit event contract and command syntax remain unchanged.
+- [x] No migration or permission change is required.

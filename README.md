@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 468 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 469 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1448,3 +1448,13 @@ A uniqueness conflict now rolls back the losing transaction and returns the
 normal ChannelManagementError before Discord permissions are modified. A
 regression test simulates the database race and verifies that no Discord
 mutation is attempted. No migration or schema change is required.
+
+
+### Phase 16 — Release verification (Part 469): expire massban requests before allowing cancellation
+
+Requester cancellation now honors the request's original 24-hour deadline.
+A cancellation arriving after expiry cannot relabel the request as cancelled:
+the service changes it to expired and records the normal expiry audit event.
+Prefix and slash handlers commit this expiry transition even though the
+cancellation itself returns false. An injected clock is validated using the
+same timezone-aware contract as the other approval transitions.

@@ -1342,8 +1342,7 @@ async def massban_cancel_command(interaction: discord.Interaction, request_id: i
             guild_id=interaction.guild.id, request_id=request_id,
             requester_id=interaction.user.id,
         )
-        if cancelled:
-            await session.commit()
+        await session.commit()
     await interaction.followup.send(
         f"Massban request **#{request_id}** cancelled." if cancelled
         else "Request not found, no longer pending, or it belongs to another requester.",

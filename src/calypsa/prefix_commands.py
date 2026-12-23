@@ -663,8 +663,7 @@ class PrefixCommands(commands.Cog):
             cancelled = await MassbanApprovalService(session).cancel_request(
                 guild_id=guild.id, request_id=request_id, requester_id=actor.id,
             )
-            if cancelled:
-                await session.commit()
+            await session.commit()
         await ctx.reply(
             f"Massban request **#{request_id}** cancelled." if cancelled
             else "Request not found, no longer pending, or it belongs to another requester.",

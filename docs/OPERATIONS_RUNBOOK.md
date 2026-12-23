@@ -1059,3 +1059,14 @@ the final concurrency guard. If another request wins the race, the losing
 transaction is rolled back, returned as "already locked", and does not modify
 Discord channel permissions. Operators should inspect the saved lock row before
 attempting manual recovery.
+
+
+### Massban cancellation at the expiry boundary (Part 469)
+
+The requester may cancel only before the original 24-hour deadline. If a
+cancellation arrives at or after expiry while the row is still marked
+pending_approval, the service transitions it to expired and records the expiry
+audit event instead of recording a cancellation. Both prefix and slash
+handlers commit that state transition. A false cancellation response therefore
+does not mean the request row was left untouched; inspect the request status
+when diagnosing an expired request.

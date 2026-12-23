@@ -111,3 +111,6 @@ Use this checklist for every production release. CI success and production appro
 
 
 - [x] Verify concurrent channel-lock insert conflicts roll back and cannot call Discord permission mutation (Part 468).
+
+
+- [x] Verify a requester cannot cancel a request after its original 24-hour deadline; the request becomes expired and the expiry audit is persisted by both command handlers (Part 469).
