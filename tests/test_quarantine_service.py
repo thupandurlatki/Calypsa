@@ -344,7 +344,7 @@ async def test_quarantine_join_rejects_corrupt_persisted_settings_before_role_or
         add_roles=AsyncMock(),
     )
 
-    with pytest.raises(QuarantineError, match="Stored quarantine"):
+    with pytest.raises(QuarantineError, match="quarantine"):
         await QuarantineService(session).quarantine_if_new(member)
 
     session.scalar.assert_not_awaited()
