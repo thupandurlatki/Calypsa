@@ -8,7 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import AuditLogEntry, Base, MassbanApprovalRequest
-from calypsa.massban_approvals import MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS, MassbanApprovalError, MassbanApprovalService, execute_approved_massban
+from calypsa.massban_approvals import (
+    MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS,
+    MassbanApprovalError,
+    MassbanApprovalService,
+    execute_approved_massban,
+    execute_massban_without_approval,
+)
 
 
 @pytest_asyncio.fixture
@@ -284,9 +290,17 @@ async def test_direct_massban_bypass_is_audited_and_uses_moderation_service(monk
         def session(self):
             return sessions()
 
-    guild = SimpleNamespace(id=100)
-    actor = SimpleNamespace(id=42)
-    targets = [SimpleNamespace(id=11), SimpleNamespace(id=12)]
+    guild = SimpleNamespace(
+        id=100, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    targets = [
+        SimpleNamespace(id=11, guild=SimpleNamespace(id=100)),
+        SimpleNamespace(id=12, guild=SimpleNamespace(id=100)),
+    ]
     from calypsa.massban_approvals import execute_massban_without_approval
 
     results = await execute_massban_without_approval(
@@ -329,10 +343,14 @@ async def test_approved_massban_executor_uses_reviewer_and_persists_cases(monkey
 
     guild = SimpleNamespace(
         id=100,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
         get_member=lambda target_id: SimpleNamespace(id=target_id),
         fetch_member=None,
     )
-    reviewer = SimpleNamespace(id=99)
+    reviewer = SimpleNamespace(
+        id=99, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
     async with sessions() as session:
         request = await MassbanApprovalService(session).create_request(
             guild_id=100, requester_id=42, target_user_ids=[11, 12],
@@ -390,9 +408,17 @@ async def test_direct_massban_marks_unexpected_outcome_unknown(monkeypatch, sess
 
     results = await execute_massban_without_approval(
         Database(),
-        guild=SimpleNamespace(id=100),
-        actor=SimpleNamespace(id=42),
-        targets=[SimpleNamespace(id=11), SimpleNamespace(id=12)],
+        guild=SimpleNamespace(
+            id=100, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+        ),
+        actor=SimpleNamespace(
+            id=42, guild=SimpleNamespace(id=100),
+            guild_permissions=SimpleNamespace(ban_members=True),
+        ),
+        targets=[
+            SimpleNamespace(id=11, guild=SimpleNamespace(id=100)),
+            SimpleNamespace(id=12, guild=SimpleNamespace(id=100)),
+        ],
         reason="Ambiguous outcome test",
     )
 
@@ -500,8 +526,18 @@ async def test_direct_massban_preserves_moderation_outcome_unknown(monkeypatch, 
             return sessions()
 
     results = await execute_massban_without_approval(
-        Database(), guild=SimpleNamespace(id=100), actor=SimpleNamespace(id=42),
-        targets=[SimpleNamespace(id=11), SimpleNamespace(id=12)], reason="Unknown status",
+        Database(),
+        guild=SimpleNamespace(
+            id=100, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+        ),
+        actor=SimpleNamespace(
+            id=42, guild=SimpleNamespace(id=100),
+            guild_permissions=SimpleNamespace(ban_members=True),
+        ),
+        targets=[
+            SimpleNamespace(id=11, guild=SimpleNamespace(id=100)),
+            SimpleNamespace(id=12, guild=SimpleNamespace(id=100)),
+        ], reason="Unknown status",
     )
     assert [item["status"] for item in results] == ["unknown", "completed"]
     assert "503" in results[0]["message"]
@@ -532,10 +568,14 @@ async def test_approved_massban_preserves_moderation_outcome_unknown(monkeypatch
 
     guild = SimpleNamespace(
         id=100,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
         get_member=lambda target_id: SimpleNamespace(id=target_id),
         fetch_member=None,
     )
-    reviewer = SimpleNamespace(id=99)
+    reviewer = SimpleNamespace(
+        id=99, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
     async with sessions() as session:
         request = await MassbanApprovalService(session).create_request(
             guild_id=100, requester_id=42, target_user_ids=[11, 12],
@@ -1103,3 +1143,160 @@ async def test_approved_unclaimed_massban_is_recoverable_only_by_original_review
             )
             assert claimed is not None
             assert claimed.status == "executing"
+
+
+@pytest.mark.parametrize(
+    ("actor_guild_id", "actor_can_ban", "bot_can_ban"),
+    [(100, False, True), (101, True, True), (100, True, False)],
+)
+@pytest.mark.asyncio
+async def test_direct_massban_rechecks_discord_permissions_before_audit(
+    sessions, actor_guild_id, actor_can_ban, bot_can_ban,
+):
+    from types import SimpleNamespace
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=bot_can_ban)),
+    )
+    actor = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=actor_guild_id),
+        guild_permissions=SimpleNamespace(ban_members=actor_can_ban),
+    )
+    with pytest.raises(MassbanApprovalError, match="Discord Ban Members"):
+        await execute_massban_without_approval(
+            Database(), guild=guild, actor=actor,
+            targets=[SimpleNamespace(id=11, guild=SimpleNamespace(id=100))],
+            reason="Permission drift",
+        )
+    async with sessions() as session:
+        assert await session.scalar(select(AuditLogEntry)) is None
+
+
+def test_massban_permission_gate_preserves_guild_owner_bypass():
+    from types import SimpleNamespace
+
+    from calypsa.massban_approvals import _discord_ban_permissions_available
+
+    guild = SimpleNamespace(
+        id=100, owner_id=42,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    owner = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=False),
+    )
+    assert _discord_ban_permissions_available(guild, owner)
+
+
+@pytest.mark.asyncio
+async def test_approved_massban_does_not_consume_claim_after_bot_permission_is_removed(sessions):
+    from types import SimpleNamespace
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=False)),
+        get_member=lambda target_id: SimpleNamespace(id=target_id),
+        fetch_member=None,
+    )
+    reviewer = SimpleNamespace(
+        id=99, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    async with sessions() as session:
+        request = await MassbanApprovalService(session).create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Permission removed after approval",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await MassbanApprovalService(session).review_request(
+                guild_id=100, request_id=request.id, reviewer_id=reviewer.id,
+                approve=True,
+            )
+    assert await execute_approved_massban(
+        Database(), guild=guild, reviewer=reviewer, request_id=request.id,
+    ) is None
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored is not None
+        assert stored.status == "approved"
+        assert stored.results is None
+        started = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_execution_started",
+        ))
+        assert started is None
+
+
+@pytest.mark.parametrize(
+    "target_specs",
+    [
+        [],
+        [(11, 100)] * 6,
+        [(11, 100), (11, 100)],
+        [(True, 100)],
+        [(12, 101)],
+    ],
+)
+@pytest.mark.asyncio
+async def test_direct_massban_rejects_invalid_target_batches_before_bypass_audit(sessions, target_specs):
+    from types import SimpleNamespace
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    targets = [
+        SimpleNamespace(id=target_id, guild=SimpleNamespace(id=guild_id))
+        for target_id, guild_id in target_specs
+    ]
+    with pytest.raises(MassbanApprovalError):
+        await execute_massban_without_approval(
+            Database(), guild=guild, actor=actor, targets=targets,
+            reason="Validate the whole batch first",
+        )
+    async with sessions() as session:
+        assert await session.scalar(select(AuditLogEntry)) is None
+
+
+@pytest.mark.parametrize("reason", ["", "   ", "x" * 1001, None])
+@pytest.mark.asyncio
+async def test_direct_massban_rejects_invalid_reason_before_bypass_audit(sessions, reason):
+    from types import SimpleNamespace
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    targets = [SimpleNamespace(id=11, guild=SimpleNamespace(id=100))]
+    with pytest.raises(MassbanApprovalError, match="reason must contain"):
+        await execute_massban_without_approval(
+            Database(), guild=guild, actor=actor, targets=targets, reason=reason,
+        )
+    async with sessions() as session:
+        assert await session.scalar(select(AuditLogEntry)) is None

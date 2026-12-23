@@ -306,7 +306,7 @@ class MassbanApprovalService:
 
     async def claim_execution(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
-        now: datetime | None = None,
+        now: datetime | None = None, permission_available: bool = True,
     ) -> MassbanApprovalRequest | None:
         """Atomically consume an approved, unexpired request exactly once."""
         guild_id = _positive_integer(
@@ -318,6 +318,8 @@ class MassbanApprovalService:
         reviewer_id = _positive_integer(
             reviewer_id, "Reviewer ID", maximum=MAX_POSTGRES_BIGINT
         )
+        if type(permission_available) is not bool:
+            raise MassbanApprovalError("Execution permission state must be a boolean.")
         current = _current_time(now)
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
@@ -346,6 +348,10 @@ class MassbanApprovalService:
                 details={"request_id": request.id, "stage": "approved_unclaimed"},
             ))
             await self.session.flush()
+            return None
+        # Expiry is persisted even when Discord permissions have since been
+        # removed. Otherwise keep the approved row untouched and unclaimed.
+        if not permission_available:
             return None
         request.status = "executing"
         request.results = []
@@ -525,19 +531,64 @@ class MassbanApprovalService:
         return value.astimezone(UTC)
 
 
+def _discord_ban_permissions_available(guild, actor) -> bool:
+    """Fail closed when the actor or bot lost Discord Ban Members permission."""
+    actor_guild = getattr(actor, "guild", None)
+    if getattr(actor_guild, "id", None) != getattr(guild, "id", None):
+        return False
+    actor_permissions = getattr(actor, "guild_permissions", None)
+    is_guild_owner = getattr(actor, "id", None) == getattr(guild, "owner_id", None)
+    if not is_guild_owner and not getattr(actor_permissions, "ban_members", False):
+        return False
+    bot_member = getattr(guild, "me", None)
+    bot_permissions = getattr(bot_member, "guild_permissions", None)
+    return bool(getattr(bot_permissions, "ban_members", False))
+
+
+def _validated_direct_massban_inputs(guild, targets: object, reason: object) -> tuple[list[int], str]:
+    """Validate a direct batch before recording its bypass audit or banning members."""
+    if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 1000:
+        raise MassbanApprovalError("Massban reason must contain 1–1000 characters.")
+    if (
+        not isinstance(targets, list)
+        or not 1 <= len(targets) <= MAX_MASSBAN_TARGETS
+    ):
+        raise MassbanApprovalError("Direct massban requires 1–5 target members.")
+    target_ids: list[int] = []
+    for target in targets:
+        target_id = getattr(target, "id", None)
+        target_guild_id = getattr(getattr(target, "guild", None), "id", None)
+        if (
+            type(target_id) is not int
+            or not 1 <= target_id <= MAX_POSTGRES_BIGINT
+            or target_guild_id != guild.id
+        ):
+            raise MassbanApprovalError(
+                "Every direct massban target must be a valid member of this server."
+            )
+        if target_id in target_ids:
+            raise MassbanApprovalError("Direct massban targets must be unique.")
+        target_ids.append(target_id)
+    return target_ids, reason.strip()
+
+
 async def execute_massban_without_approval(
     database, *, guild, actor, targets: list, reason: str,
 ) -> list[dict[str, object]]:
     """Execute a permission-gated direct massban and explicitly audit the bypass."""
+    if not _discord_ban_permissions_available(guild, actor):
+        raise MassbanApprovalError(
+            "Direct massban requires the actor and Calypsa to have Discord Ban Members permission in this server."
+        )
+    target_ids, clean_reason = _validated_direct_massban_inputs(guild, targets, reason)
     from calypsa.models import AuditLogEntry
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
-    target_ids = [int(target.id) for target in targets]
     async with database.session() as session:
         session.add(AuditLogEntry(
             guild_id=guild.id, event_type="massban_approval_bypassed",
             actor_id=actor.id,
-            details={"target_ids": target_ids, "target_count": len(target_ids), "reason": reason[:500]},
+            details={"target_ids": target_ids, "target_count": len(target_ids), "reason": clean_reason[:500]},
         ))
         await session.commit()
 
@@ -546,7 +597,7 @@ async def execute_massban_without_approval(
         try:
             async with database.session() as session:
                 case = await ModerationService(session).execute(
-                    guild, actor, target, "ban", reason,
+                    guild, actor, target, "ban", clean_reason,
                 )
                 await session.commit()
             results.append({"target_id": target.id, "status": "completed", "case_number": case.case_number})
@@ -583,6 +634,7 @@ async def execute_approved_massban(
     async with database.session() as session:
         request = await MassbanApprovalService(session).claim_execution(
             guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
+            permission_available=_discord_ban_permissions_available(guild, reviewer),
         )
         if request is None:
             # Persist an expiry transition made by claim_execution even though
