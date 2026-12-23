@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 538 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 540 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -12,11 +12,11 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Guild-scoped RBAC with role hierarchy, overrides and exemptions
 - Slash-command management of Calypsa roles: list, create, delete, assign,
   revoke and permission grants, with actor-vs-target priority enforcement
-- Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass, and staff statistics
+- Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass; execution revalidates Discord Ban Members permissions and direct batches/reasons before bypass audit (Parts 539–540), and staff statistics
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
-- Channel management: purge, permission-preserving lock/unlock, slowmode and
+- Channel management: service-level numeric validation, normalized Discord failures, guild isolation and concurrent lock-claim rollback (Parts 465–468); purge, permission-preserving lock/unlock, slowmode and
   confirmation-gated full-server lockdown, server-wide text-channel slowmode mode (`;lockdown slow [seconds|disable]`), and permission-preserving restoration; regular `;slowmode` and `;unlock` remain channel-scoped
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
