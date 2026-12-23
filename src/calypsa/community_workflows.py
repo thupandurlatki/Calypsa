@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import random
 from datetime import UTC, datetime, timedelta
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import CommunityGiveaway, CommunityTicket, GuildTicketSettings
 
 
 class CommunityWorkflowService:
+    ANNOUNCEMENT_CLAIM_LEASE = timedelta(minutes=10)
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
@@ -102,9 +104,16 @@ class CommunityWorkflowService:
             or type(after[1]) is not int or not 1 <= after[1] <= 2_147_483_647
         ):
             raise ValueError("Giveaway cursor must contain an aware timestamp and positive giveaway ID.")
+        now = datetime.now(UTC)
+        claim_expired_before = now - self.ANNOUNCEMENT_CLAIM_LEASE
         statement = select(CommunityGiveaway).where(
             CommunityGiveaway.announcement_sent_at.is_(None),
-            CommunityGiveaway.ends_at <= datetime.now(UTC),
+            CommunityGiveaway.ends_at <= now,
+            or_(
+                CommunityGiveaway.announcement_claim_token.is_(None),
+                CommunityGiveaway.announcement_claimed_at.is_(None),
+                CommunityGiveaway.announcement_claimed_at <= claim_expired_before,
+            ),
         )
         if after is not None:
             statement = statement.where(or_(
@@ -118,6 +127,73 @@ class CommunityWorkflowService:
             statement.order_by(CommunityGiveaway.ends_at, CommunityGiveaway.id).limit(limit)
         )
         return list(result.all())
+
+    async def claim_giveaway_announcement(
+        self, guild_id: int, giveaway_id: int, *, claim_token: str,
+    ) -> CommunityGiveaway | None:
+        """Atomically claim one pending announcement; expired claims are recoverable."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        giveaway_id = self._validate_id(
+            giveaway_id, "Giveaway ID", maximum=2_147_483_647,
+        )
+        if not isinstance(claim_token, str) or not claim_token or len(claim_token) > 64:
+            raise ValueError("Giveaway announcement claim token must contain 1–64 characters.")
+
+        now = datetime.now(UTC)
+        claim_expired_before = now - self.ANNOUNCEMENT_CLAIM_LEASE
+        claimed_id = await self.session.scalar(
+            update(CommunityGiveaway)
+            .where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.id == giveaway_id,
+                CommunityGiveaway.announcement_sent_at.is_(None),
+                or_(
+                    CommunityGiveaway.announcement_claim_token.is_(None),
+                    CommunityGiveaway.announcement_claimed_at.is_(None),
+                    CommunityGiveaway.announcement_claimed_at <= claim_expired_before,
+                ),
+            )
+            .values(
+                announcement_claim_token=claim_token,
+                announcement_claimed_at=now,
+            )
+            .returning(CommunityGiveaway.id)
+        )
+        await self.session.commit()
+        if claimed_id is None:
+            return None
+        return await self.session.scalar(
+            select(CommunityGiveaway)
+            .where(CommunityGiveaway.id == claimed_id)
+            .execution_options(populate_existing=True)
+        )
+
+    async def release_giveaway_announcement_claim(
+        self, guild_id: int, giveaway_id: int, *, claim_token: str,
+    ) -> bool:
+        """Release only this worker's unfinished claim; stale workers cannot clear a new lease."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        giveaway_id = self._validate_id(
+            giveaway_id, "Giveaway ID", maximum=2_147_483_647,
+        )
+        if not isinstance(claim_token, str) or not claim_token or len(claim_token) > 64:
+            raise ValueError("Giveaway announcement claim token must contain 1–64 characters.")
+        released_id = await self.session.scalar(
+            update(CommunityGiveaway)
+            .where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.id == giveaway_id,
+                CommunityGiveaway.announcement_sent_at.is_(None),
+                CommunityGiveaway.announcement_claim_token == claim_token,
+            )
+            .values(
+                announcement_claim_token=None,
+                announcement_claimed_at=None,
+            )
+            .returning(CommunityGiveaway.id)
+        )
+        await self.session.commit()
+        return released_id is not None
 
     async def join_giveaway(
         self, guild_id: int, message_id: int, user_id: int, *, allow_expired: bool = False,
@@ -200,29 +276,37 @@ class CommunityWorkflowService:
             # The existing worker republishes the updated winner list on the original
             # giveaway message; keep it pending until that idempotent edit succeeds.
             locked.announcement_sent_at = None
+            locked.announcement_claim_token = None
+            locked.announcement_claimed_at = None
         else:
             locked.ended_at = datetime.now(UTC)
         await self.session.commit()
         return selected
 
     async def mark_giveaway_announced(
-        self, guild_id: int, giveaway_id: int, *, expected_winners: list[int],
+        self, guild_id: int, giveaway_id: int, *,
+        expected_winners: list[int], claim_token: str,
     ) -> bool:
         guild_id = self._validate_id(guild_id, "Guild ID")
         giveaway_id = self._validate_id(giveaway_id, "Giveaway ID", maximum=2_147_483_647)
         if not isinstance(expected_winners, list) or len(expected_winners) > 10:
             raise ValueError("Expected winners must be a list of at most 10 member IDs.")
         expected_winners = [self._validate_id(value, "Winner ID") for value in expected_winners]
+        if not isinstance(claim_token, str) or not claim_token or len(claim_token) > 64:
+            raise ValueError("Giveaway announcement claim token must contain 1–64 characters.")
         item = await self.session.scalar(select(CommunityGiveaway).where(
             CommunityGiveaway.guild_id == guild_id,
             CommunityGiveaway.id == giveaway_id,
         ).with_for_update())
         if (
             item is None or item.ended_at is None or item.announcement_sent_at is not None
+            or item.announcement_claim_token != claim_token
             or list(item.winners or []) != expected_winners
         ):
             return False
         item.announcement_sent_at = datetime.now(UTC)
+        item.announcement_claim_token = None
+        item.announcement_claimed_at = None
         await self.session.commit()
         return True
 

@@ -1324,3 +1324,15 @@ concurrent `;afk` commands update one persistent row instead of racing a
 select-then-insert. AFK clearing is an idempotent database delete. No manual
 recovery or migration is required; existing community configuration and AFK
 rows remain compatible.
+
+
+## Giveaway announcement worker claims (Part 560)
+
+The giveaway worker now claims each pending result announcement with an atomic
+database update and a unique worker token. Only one bot replica can hold the
+active ten-minute lease for a giveaway. Completion and release are token-fenced,
+so an older worker cannot finish or clear a newer worker's lease. If a worker
+stops unexpectedly, the claim becomes eligible again after ten minutes; the
+existing original-message edit and result marker keep normal retries idempotent.
+The migration is applied by the normal Alembic pre-deploy command. No manual
+database action is required.

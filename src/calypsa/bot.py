@@ -6,6 +6,7 @@ import hashlib
 import logging
 import time
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 import discord
 from sqlalchemy import select
 from discord import app_commands
@@ -691,7 +692,21 @@ class CalypsaBot(commands.Bot):
                             break
                         for giveaway in due:
                             cursor = (giveaway.ends_at, giveaway.id)
+                            claim_token = uuid4().hex
+                            claim_acquired = False
                             try:
+                                async with self.database.session() as session:
+                                    giveaway = await CommunityWorkflowService(
+                                        session
+                                    ).claim_giveaway_announcement(
+                                        giveaway.guild_id, giveaway.id,
+                                        claim_token=claim_token,
+                                    )
+                                if giveaway is None:
+                                    # Another worker claimed this row first.
+                                    continue
+                                claim_acquired = True
+
                                 guild = self.get_guild(giveaway.guild_id)
                                 channel = guild.get_channel(giveaway.channel_id) if guild else None
                                 if channel is None:
@@ -746,9 +761,11 @@ class CalypsaBot(commands.Bot):
                                 embed.add_field(name="Result", value=result_text, inline=False)
                                 embed.set_footer(text=f"Giveaway #{giveaway.id} · Ended")
                                 await message.edit(embed=embed)
-                                # Preserve the winner notification from the original workflow,
-                                # but fence retries with a stable marker in recent channel history.
-                                result_fingerprint = hashlib.sha256(",".join(str(uid) for uid in winners).encode("ascii")).hexdigest()[:12]
+                                # The persistent claim prevents other bot replicas from
+                                # racing the marker scan and sending the same winner notification.
+                                result_fingerprint = hashlib.sha256(
+                                    ",".join(str(uid) for uid in winners).encode("ascii")
+                                ).hexdigest()[:12]
                                 result_marker = f"[Calypsa giveaway result #{giveaway.id}:{result_fingerprint}]"
                                 notification_exists = False
                                 async for recent_message in channel.history(limit=100):
@@ -772,7 +789,8 @@ class CalypsaBot(commands.Bot):
                                     )
                                 async with self.database.session() as session:
                                     await CommunityWorkflowService(session).mark_giveaway_announced(
-                                        giveaway.guild_id, giveaway.id, expected_winners=winners,
+                                        giveaway.guild_id, giveaway.id,
+                                        expected_winners=winners, claim_token=claim_token,
                                     )
                             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                                 log.exception(
@@ -784,6 +802,22 @@ class CalypsaBot(commands.Bot):
                                     "Giveaway draw or announcement failed for giveaway %s; it will be retried.",
                                     giveaway.id,
                                 )
+                            finally:
+                                if claim_acquired:
+                                    try:
+                                        async with self.database.session() as session:
+                                            await CommunityWorkflowService(
+                                                session
+                                            ).release_giveaway_announcement_claim(
+                                                giveaway.guild_id, giveaway.id,
+                                                claim_token=claim_token,
+                                            )
+                                    except Exception:
+                                        log.exception(
+                                            "Could not release giveaway announcement claim for %s; "
+                                            "it will become available after the lease expires.",
+                                            giveaway.id,
+                                        )
                 except Exception:
                     log.exception("Community giveaway worker failed.")
             await asyncio.sleep(15)

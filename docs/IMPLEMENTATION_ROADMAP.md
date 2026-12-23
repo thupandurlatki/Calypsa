@@ -4888,3 +4888,13 @@ changed.
 - Add PostgreSQL concurrency coverage for simultaneous first-time updates to distinct community destinations and AFK state.
 - Add the PostgreSQL concurrency suite to the main integration workflow.
 - Preserve prefix/slash command syntax and current RBAC requirements; no permission catalog, schema, migration, or new lifecycle task.
+
+
+### Phase 16 — Release verification (Part 560): multi-worker giveaway announcement claims
+
+- Persist a ten-minute claim lease and unique worker token for each pending giveaway announcement.
+- Atomically claim only unannounced giveaways whose prior claim is absent or expired; exclude active claims from due-page scans.
+- Fence announcement completion and claim release by the active token so a stale worker cannot finalize or clear a replacement worker's lease.
+- Recover abandoned claims automatically after lease expiry and preserve the existing original-message edit, winner notification, and retry marker behavior.
+- Add PostgreSQL concurrency coverage for exclusive claims, lease recovery, stale-token rejection, and successful completion.
+- Preserve giveaway command syntax, permissions, message IDs, and existing reroll behavior; add only nullable persistence fields and an index.

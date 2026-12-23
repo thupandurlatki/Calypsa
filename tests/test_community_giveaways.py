@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.community_workflows import CommunityWorkflowService
@@ -294,6 +294,112 @@ async def test_concurrent_giveaway_draw_calls_share_one_committed_result():
             assert stored is not None
             assert stored.winners == first
             assert stored.ended_at is not None
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+            ))
+            await session.execute(delete(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+            ))
+        await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_concurrent_giveaway_announcement_claim_is_exclusive_and_recoverable():
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is required for PostgreSQL concurrency coverage.")
+    engine = create_async_engine(url, pool_size=10, max_overflow=0)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_821
+    channel_id = guild_id + 1
+    message_id = guild_id + 2
+    host_id = guild_id + 3
+    winner_id = guild_id + 4
+
+    try:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+            ))
+            await session.execute(delete(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+            ))
+            session.add(CommunityGiveaway(
+                guild_id=guild_id,
+                channel_id=channel_id,
+                message_id=message_id,
+                host_id=host_id,
+                prize="Claim lease concurrency",
+                winner_count=1,
+                ends_at=datetime.now(UTC) - timedelta(minutes=1),
+                entrants=[winner_id],
+                winners=[winner_id],
+                ended_at=datetime.now(UTC) - timedelta(seconds=30),
+            ))
+
+        async with sessions() as session:
+            giveaway_id = await session.scalar(select(CommunityGiveaway.id).where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.message_id == message_id,
+            ))
+        assert giveaway_id is not None
+
+        async def claim(token: str):
+            async with sessions() as session:
+                return await CommunityWorkflowService(session).claim_giveaway_announcement(
+                    guild_id, giveaway_id, claim_token=token,
+                )
+
+        first, second = await asyncio.wait_for(
+            asyncio.gather(claim("worker-a"), claim("worker-b")),
+            timeout=15,
+        )
+        assert sum(item is not None for item in (first, second)) == 1
+        stale_token = "worker-b" if first is not None else "worker-a"
+
+        async with sessions() as session:
+            due = await CommunityWorkflowService(session).due_giveaways()
+            assert due == []
+
+        async with sessions() as session, session.begin():
+            await session.execute(update(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.message_id == message_id,
+            ).values(
+                announcement_claimed_at=datetime.now(UTC) - timedelta(minutes=20),
+            ))
+
+        async with sessions() as session:
+            replacement = await CommunityWorkflowService(session).claim_giveaway_announcement(
+                guild_id, giveaway_id, claim_token="worker-c",
+            )
+            assert replacement is not None
+            assert replacement.announcement_claim_token == "worker-c"
+
+        async with sessions() as session:
+            assert await CommunityWorkflowService(session).release_giveaway_announcement_claim(
+                guild_id, giveaway_id, claim_token=stale_token,
+            ) is False
+            assert await CommunityWorkflowService(session).mark_giveaway_announced(
+                guild_id, giveaway_id, expected_winners=[winner_id], claim_token=stale_token,
+            ) is False
+
+        async with sessions() as session:
+            assert await CommunityWorkflowService(session).mark_giveaway_announced(
+                guild_id, giveaway_id, expected_winners=[winner_id], claim_token="worker-c",
+            ) is True
+
+        async with sessions() as session:
+            stored = await session.scalar(select(CommunityGiveaway).where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.message_id == message_id,
+            ))
+            assert stored is not None
+            assert stored.announcement_sent_at is not None
+            assert stored.announcement_claim_token is None
+            assert stored.announcement_claimed_at is None
+            assert await CommunityWorkflowService(session).due_giveaways() == []
     finally:
         async with sessions() as session, session.begin():
             await session.execute(delete(CommunityGiveaway).where(

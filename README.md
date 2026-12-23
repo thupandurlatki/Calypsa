@@ -1475,3 +1475,15 @@ guild/member unique key, and clearing is a single idempotent DELETE. Existing
 prefix/slash command syntax, `community.manage` authorization, and AFK message
 behavior are unchanged. SQLite unit tests and PostgreSQL concurrent first-write
 tests cover patch semantics and one-row-per-member state.
+
+
+### Phase 16 — Release verification (Part 560): multi-worker giveaway announcement claims
+
+Giveaway result announcements use a durable ten-minute database claim with a
+unique worker token. Concurrent bot replicas can no longer race the marker
+history scan and send duplicate winner notifications for the same pending
+result. Expired claims recover automatically after a worker interruption, and
+token-fenced completion prevents stale workers from clearing a replacement
+claim. Existing giveaway commands, permissions, reroll flow and retry marker
+remain unchanged. PostgreSQL concurrency tests cover claim exclusivity,
+recovery and stale-token rejection.

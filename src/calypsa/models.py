@@ -490,7 +490,13 @@ class MemberAFK(Base):
 class CommunityGiveaway(Base):
     """Persistent giveaway state; entrants are stored by Discord user ID."""
     __tablename__ = "community_giveaways"
-    __table_args__ = (Index("ix_community_giveaways_announcement_due", "announcement_sent_at", "ends_at", "id"),)
+    __table_args__ = (
+        Index("ix_community_giveaways_announcement_due", "announcement_sent_at", "ends_at", "id"),
+        Index(
+            "ix_community_giveaways_announcement_claim_due",
+            "announcement_sent_at", "announcement_claimed_at", "ends_at", "id",
+        ),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -503,6 +509,8 @@ class CommunityGiveaway(Base):
     winners: Mapped[list[int]] = mapped_column(JSON, nullable=False, default=list)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     announcement_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    announcement_claim_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    announcement_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 

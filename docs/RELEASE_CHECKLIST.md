@@ -296,3 +296,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify concurrent first-time AFK writes create exactly one row per guild/member.
 - [ ] Verify AFK clear is idempotent and guild-scoped.
 - [ ] Verify prefix/slash syntax and existing `community.manage` authorization remain unchanged.
+
+
+## Giveaway announcement worker claims (Part 560)
+
+- [ ] Verify concurrent PostgreSQL workers can claim a giveaway only once.
+- [ ] Verify an active claim is omitted from due-giveaway scans.
+- [ ] Verify an expired claim can be reclaimed by a replacement worker.
+- [ ] Verify stale worker tokens cannot release or complete a replacement claim.
+- [ ] Verify a successful result announcement clears its claim and is no longer due.
+- [ ] Verify Discord original-message editing, winner notification marker, reroll and retry behavior remain intact.
+- [ ] Verify no prefix/slash command syntax, RBAC permission, or manual database operation was introduced.
