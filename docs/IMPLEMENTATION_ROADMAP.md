@@ -4607,3 +4607,16 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Reject malformed stored record states rather than reassigning a role from an unknown state.
 - [x] Validate the saved quarantine role ID and record status before any Discord lookup or release action.
 - [x] Add regressions for corrupt settings, corrupt role IDs and unexpected stored record states; no schema migration is required.
+
+
+### Phase 16 — Release verification (Part 537): validate backup service inputs before database access
+
+The shared BackupService now validates guild and actor IDs as positive
+PostgreSQL BIGINT values, backup/restore identifiers as canonical UUIDs, and
+restore tokens as bounded ASCII URL-safe strings before database access.
+Backup listing, restore authorization lifetime and cleanup bounds reject
+booleans and other non-integer lookalikes. Cleanup clocks must be timezone
+aware. Malformed non-object backup payloads return a controlled integrity
+failure instead of raising an attribute error. Prefix and slash backup commands
+continue to share the same service; no schema, permission or command change
+is introduced.

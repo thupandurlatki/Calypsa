@@ -103,3 +103,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] In the non-production test guild, verify a test actor with both `moderation.massban` and `moderation.massban.bypass_approval` can execute directly only after explicit confirmation; verify Moderator has no bypass grant by default and direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemptions while recording `massban_approval_bypassed` plus normal per-target cases.
 - [ ] Verify Discord 5xx/408 and transport-timeout outcomes are stored as `unknown` (not definite `failed`) for both direct-bypass and approved execution; verify clear permission/not-found rejections remain `failed`.
 - [ ] Never test massban execution against real production members. For an interrupted `executing` request or any `unknown` target, inspect stored per-target state, Discord ban state and moderation cases; do not replay automatically.
+
+
+## Backup service boundary checks (Part 537)
+
+- [ ] Validate guild/actor IDs, backup/request UUIDs and one-time restore tokens before database access.
+- [ ] Reject boolean and non-integer list, authorization TTL and cleanup bounds.
+- [ ] Reject naive or malformed cleanup timestamps before database access.
+- [ ] Return a controlled invalid-payload result for non-object backup JSON.
+- [ ] Compatibility pass: prefix/slash backup commands continue sharing BackupService; backup checksum, preview fingerprint, actor-bound single-use authorization, additive-only restore, role-ID remapping, audit records, schema and worker lifecycle remain unchanged.
+- [ ] No migration, permission or command change is required.

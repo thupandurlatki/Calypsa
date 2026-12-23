@@ -130,3 +130,78 @@ async def test_backup_retention_keeps_only_newest_per_guild():
             ) is not None
     finally:
         await engine.dispose()
+
+
+from calypsa.backups import BackupError, BackupService
+
+
+class _NoDatabaseAccess:
+    def __getattr__(self, name):
+        raise AssertionError(f"Unexpected database access through {name}.")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method_name", "args"),
+    [
+        ("create", (True, 9301)),
+        ("create", (8301, 0)),
+        ("list", (0,)),
+        ("list", (8301, True)),
+        ("get", (8301, "not-a-uuid")),
+        ("verify", (8301, "not-a-uuid")),
+        ("preview", (8301, "not-a-uuid")),
+        ("restore_additive", (8301, 0, "00000000-0000-4000-8000-000000000001", "A" * 43)),
+        ("create_restore_request", (8301, 0, "00000000-0000-4000-8000-000000000001")),
+        ("consume_restore_request", (8301, 0, "00000000-0000-4000-8000-000000000001", "A" * 43)),
+    ],
+)
+async def test_backup_service_rejects_invalid_ids_and_limits_before_database_access(
+    method_name, args,
+):
+    service = BackupService(_NoDatabaseAccess())
+    with pytest.raises(BackupError):
+        await getattr(service, method_name)(*args)
+
+
+@pytest.mark.asyncio
+async def test_restore_token_and_uuid_inputs_are_validated_before_database_access():
+    service = BackupService(_NoDatabaseAccess())
+    with pytest.raises(BackupError, match="Restore token is malformed"):
+        await service.consume_restore_request(
+            8301, 9301, "00000000-0000-4000-8000-000000000001", "invalid token"
+        )
+    with pytest.raises(BackupError, match="canonical UUID"):
+        await service.create_restore_request(8301, 9301, "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")
+
+
+@pytest.mark.asyncio
+async def test_backup_cleanup_rejects_boolean_limits_and_naive_timestamps_before_database_access():
+    from datetime import datetime
+
+    service = BackupService(_NoDatabaseAccess())
+    for kwargs in (
+        {"batch_size": True},
+        {"consumed_retention_days": False},
+        {"now": datetime(2026, 1, 1)},
+    ):
+        with pytest.raises(BackupError):
+            await service.cleanup_expired_restore_requests(**kwargs)
+
+
+@pytest.mark.asyncio
+async def test_backup_verify_reports_non_object_payload_without_raising(monkeypatch):
+    from types import SimpleNamespace
+
+    item = SimpleNamespace(schema_version=1, payload=[], checksum="unused")
+
+    async def fake_get(self, guild_id, backup_id):
+        return item
+
+    monkeypatch.setattr(BackupService, "get", fake_get)
+    result_item, valid, message = await BackupService(_NoDatabaseAccess()).verify(
+        8301, "00000000-0000-4000-8000-000000000001"
+    )
+    assert result_item is item
+    assert valid is False
+    assert message == "Backup payload is invalid."

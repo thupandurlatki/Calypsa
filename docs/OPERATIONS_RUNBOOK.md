@@ -1066,3 +1066,14 @@ Quarantine join processing is serialized per guild/member on PostgreSQL. Active,
 Quarantine disable is authorized inside QuarantineService, not only in the prefix command. It verifies the actor belongs to the selected guild, applies guild-owner bypass correctly, and checks automod.manage before loading or changing settings.
 
 Before account-age screening uses a stored setting, the worker validates the enabled flag, 1–365 integer threshold, configured guild and quarantine-role snowflake. Before release, it validates the saved role ID and recovery status. Corrupt rows fail closed before Discord API calls and are preserved for operator inspection.
+
+
+## Backup and restore service input contract (Part 537)
+
+Backup operations reject malformed guild/actor IDs, backup/request UUIDs and
+restore tokens before database access. List limits, restore authorization
+lifetimes and cleanup batch/retention values must be true integers within
+their documented bounds; a boolean is not treated as an integer. Any injected
+cleanup clock must be timezone-aware. If verification reports an invalid
+payload, do not attempt a restore; preserve the record and investigate the
+stored payload/checksum through the normal database incident process.
