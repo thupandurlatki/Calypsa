@@ -747,11 +747,21 @@ async def execute_massban_without_approval(
     database, *, guild, actor, targets: list, reason: str,
 ) -> list[dict[str, object]]:
     """Execute a permission-gated direct massban and explicitly audit the bypass."""
+    guild_id = _positive_integer(
+        getattr(guild, "id", None), "Guild ID", maximum=MAX_POSTGRES_BIGINT
+    )
+    _positive_integer(
+        getattr(actor, "id", None), "Actor ID", maximum=MAX_POSTGRES_BIGINT
+    )
+    if getattr(getattr(actor, "guild", None), "id", None) != guild_id:
+        raise MassbanApprovalError("Direct massban actor must belong to the target server.")
+    # Reject malformed batches and reasons before Discord permission inspection,
+    # RBAC/database access, bypass audit persistence, or any moderation action.
+    target_ids, clean_reason = _validated_direct_massban_inputs(guild, targets, reason)
     if not _discord_ban_permissions_available(guild, actor):
         raise MassbanApprovalError(
             "Direct massban requires the actor and Calypsa to have Discord Ban Members permission in this server."
         )
-    target_ids, clean_reason = _validated_direct_massban_inputs(guild, targets, reason)
     from calypsa.models import AuditLogEntry
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 

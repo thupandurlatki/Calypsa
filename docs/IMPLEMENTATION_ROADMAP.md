@@ -4782,3 +4782,11 @@ changed.
 - Keep the low-level result/completion transitions private for trusted internal fixtures; update the execution orchestrator to pass its validated guild/reviewer context.
 - Add regressions for cross-guild actor and reviewer-ID spoofing.
 - Preserve result persistence after Discord moderation calls, one-shot reviewer binding, ambiguous outcome handling and manual recovery; no schema, migration, permission catalog or command syntax changes.
+
+
+### Phase 16 — Release verification (Part 548): validate direct massban context before permission checks
+
+- Validate guild and actor snowflakes and actor guild membership at the direct massban service boundary.
+- Validate target batch and reason before inspecting Discord permissions, querying RBAC/DB, persisting the bypass audit, or invoking moderation.
+- Add regressions proving malformed IDs, cross-guild actors, empty/foreign target sets and blank reasons fail before permission or database access.
+- Preserve the existing 1–5 unique target rule, ban permission checks, bypass audit and per-target outcome handling; no schema, migration, dependency, permission catalog or command syntax changes.

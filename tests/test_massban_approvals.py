@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
@@ -298,6 +299,50 @@ async def test_massban_cancel_service_rejects_spoofed_or_cross_guild_actor(sessi
             )
         stored = await session.get(MassbanApprovalRequest, request.id)
         assert stored.status == "pending_approval"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("actor_id", "actor_guild_id", "targets", "reason", "message"),
+    [
+        (99, 100, [], "Raid", "1–5 target members"),
+        (99, 100, [{"id": 11, "guild_id": 101}], "Raid", "valid member"),
+        (True, 100, [{"id": 11, "guild_id": 100}], "Raid", "Actor ID"),
+        (99, 101, [{"id": 11, "guild_id": 100}], "Raid", "belong to the target server"),
+        (99, 100, [{"id": 11, "guild_id": 100}], "   ", "reason"),
+    ],
+)
+async def test_direct_massban_rejects_invalid_context_before_permission_or_database_lookup(
+    actor_id, actor_guild_id, targets, reason, message, monkeypatch,
+):
+    import calypsa.massban_approvals as approvals_module
+
+    def unexpected_permission_check(*args, **kwargs):
+        raise AssertionError("Discord permission check must not run for invalid input")
+
+    async def unexpected_rbac_check(*args, **kwargs):
+        raise AssertionError("RBAC lookup must not run for invalid input")
+
+    class Database:
+        def session(self):
+            raise AssertionError("Database must not be accessed for invalid input")
+
+    monkeypatch.setattr(
+        approvals_module, "_discord_ban_permissions_available", unexpected_permission_check,
+    )
+    monkeypatch.setattr(
+        approvals_module, "_massban_rbac_permissions_available", unexpected_rbac_check,
+    )
+    guild = SimpleNamespace(id=100)
+    actor = SimpleNamespace(id=actor_id, guild=SimpleNamespace(id=actor_guild_id))
+    member_targets = [
+        SimpleNamespace(id=item["id"], guild=SimpleNamespace(id=item["guild_id"]))
+        for item in targets
+    ]
+    with pytest.raises(MassbanApprovalError, match=message):
+        await approvals_module.execute_massban_without_approval(
+            Database(), guild=guild, actor=actor, targets=member_targets, reason=reason,
+        )
 
 
 @pytest.mark.asyncio
