@@ -73,6 +73,56 @@ class PermissionDecision:
     reason: str
     matched_by: str | None = None
 
+
+MAX_POSTGRES_BIGINT = 9_223_372_036_854_775_807
+MAX_POSTGRES_INTEGER = 2_147_483_647
+MAX_RBAC_ROLE_PRIORITY = 1000
+
+
+def _positive_integer(value: object, field: str, *, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
+        raise ValueError(f"{field} must be a positive integer no greater than {maximum}.")
+    return value
+
+
+def _bounded_text(value: object, field: str, *, maximum: int) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be a string.")
+    clean = value.strip()
+    if not clean or len(clean) > maximum or any(ord(character) < 32 for character in clean):
+        raise ValueError(f"{field} must contain 1–{maximum} printable characters.")
+    return clean
+
+
+def _permission_key(value: object, *, normalize: bool = False) -> str:
+    permission = _bounded_text(value, "Permission key", maximum=100)
+    if normalize:
+        permission = permission.lower()
+    if any(character.isspace() for character in permission):
+        raise ValueError("Permission key cannot contain whitespace.")
+    return permission
+
+
+def _validate_subject(subject: object) -> Subject:
+    if not isinstance(subject, Subject):
+        raise ValueError("RBAC subject must be a Subject.")
+    _positive_integer(subject.guild_id, "Subject guild ID", maximum=MAX_POSTGRES_BIGINT)
+    _positive_integer(subject.user_id, "Subject user ID", maximum=MAX_POSTGRES_BIGINT)
+    if not isinstance(subject.is_guild_owner, bool):
+        raise ValueError("Subject owner flag must be a boolean.")
+    if not isinstance(subject.role_ids, (set, frozenset)):
+        raise ValueError("Subject role IDs must be a set or frozenset.")
+    for role_id in subject.role_ids:
+        _positive_integer(role_id, "Subject role ID", maximum=MAX_POSTGRES_INTEGER)
+    return subject
+
+
+def _validate_expiry(expires_at: datetime | None) -> None:
+    if expires_at is not None and (
+        not isinstance(expires_at, datetime) or expires_at.utcoffset() is None
+    ):
+        raise ValueError("Role assignment expiry must be a timezone-aware datetime or None.")
+
 def permission_matches(granted: str, requested: str) -> bool:
     if granted == "*" or granted == requested:
         return True
@@ -102,7 +152,14 @@ def evaluate_permission(
     return PermissionDecision(False, "missing_permission")
 
 def validate_role_priority(actor_priority: int, target_priority: int) -> None:
-    """Reject management of an equal- or higher-priority managed role."""
+    """Reject invalid hierarchy values and equal- or higher-priority targets."""
+    for field, value in (("Actor role priority", actor_priority), ("Target role priority", target_priority)):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not 0 <= value <= MAX_RBAC_ROLE_PRIORITY
+        ):
+            raise ValueError(f"{field} must be an integer from 0 to {MAX_RBAC_ROLE_PRIORITY}.")
     if actor_priority <= target_priority:
         raise PermissionError("Cannot manage a role with equal or higher priority.")
 
@@ -118,6 +175,7 @@ class RBACService:
         non-system role is left untouched to avoid taking ownership of a custom
         role created by a server administrator.
         """
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
         priorities = {"Trusted": 10, "Moderator": 50, "Admin": 100}
         for name, permissions in BUILTIN_ROLE_PERMISSIONS.items():
             role = await self.session.scalar(
@@ -172,11 +230,15 @@ class RBACService:
     async def create_role(
         self, guild_id: int, name: str, priority: int, actor: Subject
     ) -> GuildRole:
-        clean_name = name.strip()
-        if not clean_name or len(clean_name) > 50:
-            raise ValueError("Role name must contain 1–50 characters.")
-        if priority < 0 or priority > 1000:
-            raise ValueError("Role priority must be between 0 and 1000.")
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        clean_name = _bounded_text(name, "Role name", maximum=50)
+        if (
+            isinstance(priority, bool)
+            or not isinstance(priority, int)
+            or not 0 <= priority <= MAX_RBAC_ROLE_PRIORITY
+        ):
+            raise ValueError(f"Role priority must be an integer from 0 to {MAX_RBAC_ROLE_PRIORITY}.")
+        _validate_subject(actor)
         if actor.guild_id != guild_id:
             raise PermissionError("Actor and new role must belong to the same guild.")
         actor_priority = await self._actor_priority(actor)
@@ -199,6 +261,9 @@ class RBACService:
         return list(result.all())
 
     async def delete_role(self, guild_id: int, role_id: int, actor: Subject) -> None:
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
+        _validate_subject(actor)
         role = await self.session.scalar(
             select(GuildRole).where(GuildRole.guild_id == guild_id, GuildRole.id == role_id)
         )
@@ -217,9 +282,11 @@ class RBACService:
     async def set_role_permission(
         self, role_id: int, permission: str, enabled: bool, actor: Subject
     ) -> None:
-        permission = permission.strip().lower()
-        if not permission or len(permission) > 100:
-            raise ValueError("Permission key must contain 1–100 characters.")
+        role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
+        permission = _permission_key(permission, normalize=True)
+        if not isinstance(enabled, bool):
+            raise ValueError("Permission enabled flag must be a boolean.")
+        _validate_subject(actor)
         role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id))
         if role is None:
             raise ValueError("Managed role was not found.")
@@ -242,6 +309,14 @@ class RBACService:
         await self.session.flush()
 
     async def _ensure_actor_can_manage_role(self, actor: Subject, role: GuildRole) -> None:
+        _validate_subject(actor)
+        _positive_integer(role.guild_id, "Target role guild ID", maximum=MAX_POSTGRES_BIGINT)
+        if (
+            isinstance(role.priority, bool)
+            or not isinstance(role.priority, int)
+            or not 0 <= role.priority <= MAX_RBAC_ROLE_PRIORITY
+        ):
+            raise ValueError("Target role priority is invalid.")
         if actor.guild_id != role.guild_id:
             raise PermissionError("Actor and target role must belong to the same guild.")
         if actor.is_guild_owner:
@@ -272,6 +347,11 @@ class RBACService:
         self, guild_id: int, user_id: int, role_id: int, actor: Subject,
         expires_at: datetime | None = None,
     ) -> None:
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        user_id = _positive_integer(user_id, "User ID", maximum=MAX_POSTGRES_BIGINT)
+        role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
+        _validate_subject(actor)
+        _validate_expiry(expires_at)
         role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
         if role is None:
             raise ValueError("Managed role does not belong to this guild.")
@@ -291,6 +371,10 @@ class RBACService:
         ))
 
     async def revoke_role(self, guild_id: int, user_id: int, role_id: int, actor: Subject) -> None:
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        user_id = _positive_integer(user_id, "User ID", maximum=MAX_POSTGRES_BIGINT)
+        role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
+        _validate_subject(actor)
         role = await self.session.scalar(select(GuildRole).where(GuildRole.id == role_id, GuildRole.guild_id == guild_id))
         if role is None:
             raise ValueError("Managed role does not belong to this guild.")
@@ -309,7 +393,12 @@ class RBACService:
         self, subject: Subject, permissions: Sequence[str],
     ) -> dict[str, PermissionDecision]:
         """Evaluate several permissions with at most three scoped database reads."""
-        requested_permissions = tuple(dict.fromkeys(permissions))
+        _validate_subject(subject)
+        if not isinstance(permissions, Sequence) or isinstance(permissions, (str, bytes, bytearray)):
+            raise ValueError("Permissions must be a sequence of permission-key strings.")
+        requested_permissions = tuple(dict.fromkeys(
+            _permission_key(permission) for permission in permissions
+        ))
         if not requested_permissions:
             return {}
         if subject.is_guild_owner:
@@ -374,6 +463,13 @@ class RBACService:
         return (await self.check_many(subject, (permission,)))[permission]
 
     async def is_exempt(self, guild_id: int, user_id: int, role_ids: set[int], scope: str = "moderation") -> bool:
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        user_id = _positive_integer(user_id, "User ID", maximum=MAX_POSTGRES_BIGINT)
+        if not isinstance(role_ids, (set, frozenset)):
+            raise ValueError("Exemption role IDs must be a set or frozenset.")
+        for role_id in role_ids:
+            _positive_integer(role_id, "Exemption role ID", maximum=MAX_POSTGRES_INTEGER)
+        scope = _bounded_text(scope, "Exemption scope", maximum=100)
         query = select(PermissionExemption.id).where(
             PermissionExemption.guild_id == guild_id,
             PermissionExemption.scope.in_([scope, "*"]),
@@ -383,9 +479,18 @@ class RBACService:
         return await self.session.scalar(query) is not None
 
     async def add_exemption(self, guild_id: int, subject_type: str, subject_id: int, scope: str, created_by: int | None = None, reason: str | None = None) -> None:
-        if subject_type not in {"user", "role"}:
+        guild_id = _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        subject_id = _positive_integer(subject_id, "Exemption subject ID", maximum=MAX_POSTGRES_BIGINT)
+        if not isinstance(subject_type, str) or subject_type not in {"user", "role"}:
             raise ValueError("Exemption subject_type must be 'user' or 'role'.")
-        if not scope or len(scope) > 100:
-            raise ValueError("Exemption scope must contain 1–100 characters.")
+        scope = _bounded_text(scope, "Exemption scope", maximum=100)
+        if created_by is not None:
+            created_by = _positive_integer(created_by, "Exemption creator ID", maximum=MAX_POSTGRES_BIGINT)
+        if reason is not None and (
+            not isinstance(reason, str)
+            or len(reason) > 500
+            or any(ord(character) < 32 for character in reason)
+        ):
+            raise ValueError("Exemption reason must be a string of at most 500 printable characters.")
         self.session.add(PermissionExemption(guild_id=guild_id, subject_type=subject_type, subject_id=subject_id, scope=scope, created_by=created_by, reason=reason))
         await self.session.flush()
