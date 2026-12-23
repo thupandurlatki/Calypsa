@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 464 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 465 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1408,3 +1408,15 @@ must be timezone-aware. Invalid values fail before database access, including
 for internal callers that bypass Discord command parsing. Existing approval,
 execution, audit and recovery state transitions are unchanged; no schema,
 permission or command change is introduced.
+
+
+### Phase 16 — Release verification (Part 465): serialize concurrent massban request capacity
+
+PostgreSQL now takes a guild-scoped transaction advisory lock before checking
+the pending massban request limits. Concurrent request creation in the same
+guild therefore observes committed capacity changes in sequence instead of
+racing past the 50-per-guild or 5-per-requester limits. The lock is held only
+for the surrounding transaction and does not change approval, review, or
+execution state transitions. Dedicated PostgreSQL integration tests race
+multiple request creators against both limits; SQLite unit behavior remains
+unchanged.

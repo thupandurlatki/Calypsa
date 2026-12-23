@@ -70,6 +70,8 @@ jobs:
           alembic check
       - name: Run backup restore integration tests on PostgreSQL
         run: python -m pytest -q tests/test_backup_restore_integration.py
+      - name: Verify concurrent massban request limits on PostgreSQL
+        run: python -m pytest -q tests/test_massban_approval_concurrency.py
 
 
   security-quality:

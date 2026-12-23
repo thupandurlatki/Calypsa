@@ -4406,3 +4406,13 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Add regression coverage across every shared MassbanApprovalService entry point, proving malformed inputs fail before any session/database method is reached.
 - [x] Compatibility pass: valid approval/rejection, reviewer-only execution claims, per-target state persistence, audit attribution, timeout/unknown handling, prefix/slash command registration, dynamic help, RBAC grants, schema and worker lifecycle remain unchanged.
 - [x] No migration or new permission is required.
+
+
+## Phase 16 — Release verification (Part 465): concurrent massban capacity enforcement
+
+- [x] Serialize pending-request capacity checks with a PostgreSQL transaction-scoped advisory lock keyed by guild.
+- [x] Keep both the 50-per-guild and 5-per-requester limits inside the same serialized critical section; release the lock automatically at transaction end.
+- [x] Preserve SQLite unit-test behavior and all existing approval/review/execution state transitions.
+- [x] Add PostgreSQL concurrency integration tests that race request creation beyond each limit and assert the persisted pending count never exceeds the configured cap.
+- [x] Add the PostgreSQL concurrency suite to the dedicated PostgreSQL CI job.
+- [x] Reconcile release documentation with the deployed four-service Railway topology; retain live Discord massban e2e checks as pending and test-guild-only.
