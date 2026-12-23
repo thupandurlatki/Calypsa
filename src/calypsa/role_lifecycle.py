@@ -1,7 +1,7 @@
 """Persistent Discord role lifecycle services."""
 from __future__ import annotations
 from datetime import UTC, datetime, timedelta
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +14,30 @@ class RoleLifecycleService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    async def _serialize_autorole_configuration(self, guild_id: int) -> None:
+        """Serialize first-time autorole setup and clear/update operations on PostgreSQL."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:autorole-configuration:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
+    async def _serialize_reaction_role_configuration(
+        self, guild_id: int, message_id: int, emoji: str,
+    ) -> None:
+        """Serialize one reaction-to-role mapping's create/update/delete lifecycle."""
+        bind = self.session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:reaction-role:guild:{guild_id}:message:{message_id}:emoji:{emoji}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def set_autorole(self, guild_id: int, role_id: int, actor_id: int) -> GuildAutoRole:
+        await self._serialize_autorole_configuration(guild_id)
         item = await self.session.get(GuildAutoRole, guild_id)
         if item is None:
             item = GuildAutoRole(guild_id=guild_id, role_id=role_id, updated_by=actor_id)
@@ -30,6 +53,7 @@ class RoleLifecycleService:
         return item
 
     async def clear_autorole(self, guild_id: int, actor_id: int | None = None) -> bool:
+        await self._serialize_autorole_configuration(guild_id)
         item = await self.session.get(GuildAutoRole, guild_id)
         if item is None:
             return False
@@ -50,9 +74,10 @@ class RoleLifecycleService:
         emoji = emoji.strip()
         if not emoji or len(emoji) > 100:
             raise RoleLifecycleError("Emoji must contain 1–100 characters.")
+        await self._serialize_reaction_role_configuration(guild_id, message_id, emoji)
         item = await self.session.scalar(select(ReactionRole).where(
             ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
-            ReactionRole.emoji == emoji))
+            ReactionRole.emoji == emoji).with_for_update())
         if item is None:
             item = ReactionRole(guild_id=guild_id, channel_id=channel_id, message_id=message_id,
                                 emoji=emoji, role_id=role_id, created_by=actor_id)
@@ -70,15 +95,17 @@ class RoleLifecycleService:
     async def remove_reaction_role(
         self, guild_id: int, message_id: int, emoji: str, actor_id: int | None = None,
     ) -> bool:
+        clean_emoji = emoji.strip()
+        await self._serialize_reaction_role_configuration(guild_id, message_id, clean_emoji)
         item = await self.session.scalar(select(ReactionRole).where(
             ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
-            ReactionRole.emoji == emoji.strip()))
+            ReactionRole.emoji == clean_emoji).with_for_update())
         if item is None:
             return False
         self.session.add(AuditLogEntry(
             guild_id=guild_id, event_type="reaction_role_removed", actor_id=actor_id,
             channel_id=item.channel_id, resource_type="discord_role", resource_id=item.role_id,
-            details={"message_id": message_id, "emoji": emoji.strip()},
+            details={"message_id": message_id, "emoji": clean_emoji},
         ))
         await self.session.delete(item)
         await self.session.commit()
@@ -142,13 +169,21 @@ class RoleLifecycleService:
         limit: int = 100,
     ) -> list[TemporaryDiscordRole]:
         """Return a stable keyset page of due records without starving later rows."""
-        if not 1 <= int(limit) <= 500:
-            raise RoleLifecycleError("Temporary role expiry page size must be between 1 and 500.")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise RoleLifecycleError("Temporary role expiry page size must be an integer between 1 and 500.")
         cutoff = now or datetime.now(UTC)
+        if not isinstance(cutoff, datetime) or cutoff.utcoffset() is None:
+            raise RoleLifecycleError("Temporary role expiry cutoff must be timezone-aware.")
         statement = select(TemporaryDiscordRole).where(
             TemporaryDiscordRole.expires_at <= cutoff
         )
         if after is not None:
+            if (
+                not isinstance(after, tuple) or len(after) != 2
+                or not isinstance(after[0], datetime) or after[0].utcoffset() is None
+                or type(after[1]) is not int or after[1] <= 0
+            ):
+                raise RoleLifecycleError("Temporary role expiry cursor must contain an aware timestamp and positive record ID.")
             last_expiry, last_id = after
             statement = statement.where(
                 (TemporaryDiscordRole.expires_at > last_expiry)
@@ -160,7 +195,7 @@ class RoleLifecycleService:
         result = await self.session.scalars(
             statement.order_by(
                 TemporaryDiscordRole.expires_at, TemporaryDiscordRole.id
-            ).limit(int(limit))
+            ).limit(limit)
         )
         return list(result.all())
 

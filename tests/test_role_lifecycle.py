@@ -183,3 +183,33 @@ async def test_due_temporary_roles_rejects_invalid_page_sizes():
                 await RoleLifecycleService(session).due_temporary_roles(limit=0)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_due_temporary_roles_rejects_boolean_float_and_naive_expiry_inputs():
+    from datetime import datetime
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.scalars = AsyncMock()
+    service = RoleLifecycleService(session)
+
+    for limit in (True, False, 1.5, "10", 0, 501):
+        with pytest.raises(RoleLifecycleError, match="page size"):
+            await service.due_temporary_roles(limit=limit)
+
+    for cutoff in (datetime.now(), True, "2026-12-23T00:00:00Z"):
+        with pytest.raises(RoleLifecycleError, match="timezone-aware"):
+            await service.due_temporary_roles(now=cutoff)
+
+    for cursor in (
+        (datetime.now(), 1),
+        (datetime.now().astimezone(), True),
+        (datetime.now().astimezone(), 0),
+        ("2026-12-23T00:00:00Z", 1),
+        [datetime.now().astimezone(), 1],
+    ):
+        with pytest.raises(RoleLifecycleError, match="cursor"):
+            await service.due_temporary_roles(after=cursor)
+
+    session.scalars.assert_not_awaited()
