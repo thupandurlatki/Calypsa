@@ -843,6 +843,16 @@ async def test_massban_requester_cannot_approve_own_request_even_with_reviewer_p
     monkeypatch.setattr(
         bot_module.RBACService, "check", grant_massban_review_permissions
     )
+
+    async def grant_massban_review_permissions_many(self, subject, permissions):
+        return {
+            permission: SimpleNamespace(allowed=True)
+            for permission in permissions
+        }
+
+    monkeypatch.setattr(
+        bot_module.RBACService, "check_many", grant_massban_review_permissions_many
+    )
     execute = AsyncMock()
     monkeypatch.setattr(bot_module, "execute_approved_massban", execute)
 
