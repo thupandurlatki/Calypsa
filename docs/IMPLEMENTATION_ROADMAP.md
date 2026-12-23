@@ -4562,3 +4562,10 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Preserve normal bounded failure/retry behavior for non-message jobs and pre-send failures.
 - [x] Add a worker-service regression proving an already-started message becomes delivery_unknown after lease expiry, not requeued.
 - [x] Add PostgreSQL integration coverage racing completion against failure and proving only one terminal transition can win.
+
+## Phase 16 — Release verification (Part 487): preserve channel recovery state after ambiguous Discord responses
+
+- [x] Distinguish definite Discord 4xx rejections from ambiguous 408/5xx or unclassified HTTP outcomes for channel lock/unlock.
+- [x] On an ambiguous lock result, retain the original overwrite snapshot and emit a dedicated channel_lock_outcome_unknown audit event.
+- [x] On an ambiguous unlock result, retain the saved restore state and emit channel_unlock_outcome_unknown; do not claim a confirmed rejection.
+- [x] Keep definite client-side lock rejections eligible for cleanup; add regression coverage for 403 vs 408/500 outcomes.

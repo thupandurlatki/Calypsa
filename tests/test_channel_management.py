@@ -115,7 +115,7 @@ async def test_lock_failure_rolls_back_saved_state_and_does_not_emit_success_aud
             permissions_for=lambda _member: discord.Permissions(manage_channels=True),
             overwrites_for=lambda _role: discord.PermissionOverwrite(send_messages=True),
             set_permissions=AsyncMock(side_effect=discord.HTTPException(
-                SimpleNamespace(status=500, reason="Internal Server Error"), "failed"
+                SimpleNamespace(status=403, reason="Forbidden"), "failed"
             )),
         )
         async with sessions() as session:
@@ -153,7 +153,7 @@ async def test_unlock_failure_preserves_saved_state_and_lock_audit_for_retry():
             channel.set_permissions.side_effect = discord.HTTPException(
                 SimpleNamespace(status=500, reason="Internal Server Error"), "failed"
             )
-            with pytest.raises(ChannelManagementError, match="Discord rejected the unlock"):
+            with pytest.raises(ChannelManagementError, match="Discord unlock outcome is unknown"):
                 await service.unlock(channel, actor)
             saved = await session.scalar(select(ChannelLockState).where(
                 ChannelLockState.guild_id == guild.id,
@@ -161,7 +161,7 @@ async def test_unlock_failure_preserves_saved_state_and_lock_audit_for_retry():
             ))
             assert saved is not None
             events = list((await session.scalars(select(AuditLogEntry).order_by(AuditLogEntry.id))).all())
-            assert [entry.event_type for entry in events] == ["channel_lock"]
+            assert [entry.event_type for entry in events] == ["channel_lock", "channel_unlock_outcome_unknown"]
             assert channel.set_permissions.await_count == 2
     finally:
         await engine.dispose()
@@ -283,6 +283,51 @@ async def test_unlock_fails_closed_and_preserves_corrupt_saved_overwrite(corrupt
             events = list((await session.scalars(select(AuditLogEntry))).all())
             assert events == []
             channel.set_permissions.assert_not_awaited()
+    finally:
+        await engine.dispose()
+
+@pytest.mark.parametrize("status", [408, 500])
+@pytest.mark.asyncio
+async def test_ambiguous_channel_lock_response_retains_recovery_state_and_audits(status):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        everyone = object()
+        guild = SimpleNamespace(
+            id=994, owner_id=995, me=SimpleNamespace(id=996),
+            default_role=everyone,
+        )
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        channel = SimpleNamespace(
+            id=997,
+            guild=guild,
+            permissions_for=lambda _member: discord.Permissions(manage_channels=True),
+            overwrites_for=lambda _role: discord.PermissionOverwrite(send_messages=True),
+            set_permissions=AsyncMock(side_effect=discord.HTTPException(
+                SimpleNamespace(status=status, reason="Ambiguous server response"),
+                "ambiguous",
+            )),
+        )
+        async with sessions() as session:
+            with pytest.raises(ChannelManagementError, match="outcome is unknown"):
+                await ChannelManagementService(session).lock(channel, actor)
+
+            saved = await session.scalar(select(ChannelLockState).where(
+                ChannelLockState.guild_id == guild.id,
+                ChannelLockState.channel_id == channel.id,
+            ))
+            assert saved is not None
+            assert saved.original_overwrite == {"allow": 0, "deny": 0}
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild.id,
+                AuditLogEntry.event_type == "channel_lock_outcome_unknown",
+            ))
+            assert event is not None
+            assert event.actor_id == actor.id
+            assert event.details["discord_status"] == status
+            channel.set_permissions.assert_awaited_once()
     finally:
         await engine.dispose()
 

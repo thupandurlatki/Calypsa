@@ -13,6 +13,12 @@ class ChannelManagementError(Exception):
     """Raised when a channel action is unsafe, unsupported or unauthorized."""
 
 
+def _discord_outcome_is_ambiguous(error: discord.HTTPException) -> bool:
+    """Treat timeouts/server errors as ambiguous external side-effect outcomes."""
+    status = getattr(error, "status", None)
+    return type(status) is not int or status == 408 or status >= 500
+
+
 class ChannelManagementService:
     REQUIRED_PERMISSIONS = {
         "purge": "channels.purge",
@@ -138,6 +144,22 @@ class ChannelManagementService:
                 reason=f"Channel locked by {actor} ({actor.id}) via Calypsa",
             )
         except discord.HTTPException as exc:
+            if _discord_outcome_is_ambiguous(exc):
+                status = getattr(exc, "status", None)
+                self.session.add(AuditLogEntry(
+                    guild_id=channel.guild.id,
+                    event_type="channel_lock_outcome_unknown",
+                    resource_type="discord_channel",
+                    resource_id=channel.id,
+                    actor_id=actor.id,
+                    channel_id=channel.id,
+                    details={"discord_status": status, "saved_original_overwrite": True},
+                ))
+                await self.session.commit()
+                raise ChannelManagementError(
+                    "Discord lock outcome is unknown; saved original overwrite state was retained. "
+                    "Inspect the channel before deciding whether to unlock."
+                ) from exc
             await self.session.delete(state)
             await self.session.commit()
             raise ChannelManagementError("Discord rejected the channel lock; no lock state was retained.") from exc
@@ -183,6 +205,22 @@ class ChannelManagementService:
                 reason=f"Channel unlocked by {actor} ({actor.id}) via Calypsa",
             )
         except discord.HTTPException as exc:
+            if _discord_outcome_is_ambiguous(exc):
+                status = getattr(exc, "status", None)
+                self.session.add(AuditLogEntry(
+                    guild_id=channel.guild.id,
+                    event_type="channel_unlock_outcome_unknown",
+                    resource_type="discord_channel",
+                    resource_id=channel.id,
+                    actor_id=actor.id,
+                    channel_id=channel.id,
+                    details={"discord_status": status, "saved_original_overwrite": True},
+                ))
+                await self.session.commit()
+                raise ChannelManagementError(
+                    "Discord unlock outcome is unknown; saved state was retained. "
+                    "Inspect the channel before retrying."
+                ) from exc
             raise ChannelManagementError("Discord rejected the unlock; saved state was preserved.") from exc
         await self.session.delete(state)
         self.session.add(AuditLogEntry(
