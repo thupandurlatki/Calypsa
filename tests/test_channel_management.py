@@ -216,3 +216,73 @@ async def test_unlock_all_retains_lock_state_for_channels_missing_from_guild_cac
             )) is not None
     finally:
         await engine.dispose()
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda service, channel, actor: service.purge(channel, actor, True),
+        lambda service, channel, actor: service.purge(channel, actor, 1.5),
+        lambda service, channel, actor: service.slowmode(channel, actor, True),
+        lambda service, channel, actor: service.slowmode(channel, actor, 1.5),
+    ],
+)
+@pytest.mark.asyncio
+async def test_channel_integer_controls_reject_boolean_and_fractional_values_before_database_access(operation):
+    service = ChannelManagementService(object())
+    with pytest.raises(ChannelManagementError):
+        await operation(object.__getattribute__(service, "__class__")(object()), object(), object())
+
+@pytest.mark.parametrize(
+    "corrupt_overwrite",
+    [
+        None,
+        [],
+        {},
+        {"allow": 0},
+        {"allow": 0, "deny": 0, "extra": 1},
+        {"allow": True, "deny": 0},
+        {"allow": 0, "deny": -1},
+        {"allow": 0, "deny": 1 << 64},
+        {"allow": 0.0, "deny": 0},
+    ],
+)
+@pytest.mark.asyncio
+async def test_unlock_fails_closed_and_preserves_corrupt_saved_overwrite(corrupt_overwrite):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        everyone = object()
+        guild = SimpleNamespace(
+            id=990, owner_id=991, me=SimpleNamespace(id=992),
+            default_role=everyone,
+        )
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        channel = SimpleNamespace(
+            id=993, guild=guild,
+            permissions_for=lambda _member: discord.Permissions(manage_channels=True),
+            set_permissions=AsyncMock(),
+        )
+        async with sessions() as session:
+            state = ChannelLockState(
+                guild_id=guild.id, channel_id=channel.id,
+                original_overwrite={"allow": 0, "deny": 0}, locked_by=actor.id,
+            )
+            session.add(state)
+            await session.commit()
+            state.original_overwrite = corrupt_overwrite
+            await session.commit()
+
+            with pytest.raises(ChannelManagementError, match="malformed"):
+                await ChannelManagementService(session).unlock(channel, actor)
+
+            saved = await session.get(ChannelLockState, state.id)
+            assert saved is not None
+            assert saved.original_overwrite == corrupt_overwrite
+            events = list((await session.scalars(select(AuditLogEntry))).all())
+            assert events == []
+            channel.set_permissions.assert_not_awaited()
+    finally:
+        await engine.dispose()
+

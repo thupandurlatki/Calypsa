@@ -4500,3 +4500,16 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Require timezone-aware injected cleanup clocks before calculating the retention cutoff.
 - [x] Preserve the existing terminal-state allowlist, deterministic ordering, bounded batch deletion and retained audit history.
 - [x] Add pre-database regression coverage for malformed cleanup options.
+
+## Phase 16 — Release verification (Part 478): reject non-integer channel operation amounts
+
+- [x] Require purge amount and slowmode seconds to be true integers rather than accepting booleans or fractional values.
+- [x] Preserve the existing 1–100 purge and 0–21,600-second slowmode bounds.
+- [x] Add pre-database regression tests for boolean and fractional inputs; no command or permission changes.
+
+## Phase 16 — Release verification (Part 479): fail closed on malformed saved channel overwrites
+
+- [x] Validate the saved overwrite is exactly an object containing integer `allow` and `deny` permission bitfields before attempting a Discord restore.
+- [x] Reject booleans, negative values, values above unsigned 64-bit range, missing/extra fields and non-object JSON.
+- [x] Preserve the corrupt saved record and do not call Discord or emit a successful unlock audit when the record is malformed.
+- [x] Add parameterized regression coverage; no migration is required.

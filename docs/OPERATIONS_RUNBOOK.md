@@ -1037,3 +1037,5 @@ oversubscribe either cap; SQLite unit tests do not model PostgreSQL lock
 semantics.
 
 Manual retry/recovery and staff review inputs are validated at the scheduler service boundary; malformed IDs, decisions, confirmation values, notes or naive timestamps are rejected before the job row is loaded.
+
+When unlocking a channel, Calypsa validates the saved `allow`/`deny` overwrite bitfields as unsigned 64-bit integers before calling Discord. A malformed row is retained and no unlock audit is emitted; inspect it manually rather than forcing a restore.
