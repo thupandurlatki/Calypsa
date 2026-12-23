@@ -40,6 +40,7 @@ def test_application_catalog_has_all_40_entries_across_two_pages():
     assert len(pages) == 2
     assert {key for page in pages for key in page} == set(RBAC_PERMISSION_CATALOG)
 
+
 def test_every_catalog_key_is_rendered_on_a_page():
     rendered = []
     for page in range(1, 3):
