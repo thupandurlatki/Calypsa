@@ -894,7 +894,7 @@ async def execute_approved_massban(
         service = MassbanApprovalService(session)
         finished = await service.finish_execution(
             guild=guild, actor=reviewer,
-            guild_id=guild.id, request_id=request_id, reviewer_id=reviewer,
+            guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
         )
         if not finished:
             await session.rollback()
