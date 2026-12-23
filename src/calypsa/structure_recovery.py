@@ -649,24 +649,154 @@ class StructureRecoveryService(StructureSnapshotService):
         await self.session.commit()
 
 
+_MAX_DISCORD_PERMISSION_VALUE = (1 << 53) - 1
+
+
+def _recovery_payload_integer(
+    value: object, field: str, minimum: int, maximum: int,
+) -> int:
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise StructureRecoveryError(
+            f"Stored recovery {field} must be an integer between {minimum} and {maximum}."
+        )
+    return value
+
+
+def _recovery_payload_name(value: object, field: str) -> str:
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or len(value) > 100
+        or any(ord(character) < 32 for character in value)
+    ):
+        raise StructureRecoveryError(f"Stored recovery {field} must contain 1–100 printable characters.")
+    return value
+
+
+def _validated_structure_payload(snapshot: GuildStructureSnapshot) -> dict[str, object]:
+    """Validate every persisted restore field before a Discord create request is sent."""
+    payload = snapshot.payload
+    if not isinstance(payload, dict):
+        raise StructureRecoveryError("The stored structure snapshot payload must be an object.")
+
+    if snapshot.structure_type == "role":
+        allowed = {"name", "permissions", "colour", "hoist", "mentionable", "position"}
+        if set(payload) - allowed:
+            raise StructureRecoveryError("The stored role snapshot contains unsupported fields.")
+        name = _recovery_payload_name(payload.get("name"), "role name")
+        permissions = _recovery_payload_integer(
+            payload.get("permissions"), "role permissions", 0, _MAX_DISCORD_PERMISSION_VALUE,
+        )
+        colour = _recovery_payload_integer(payload.get("colour"), "role colour", 0, 0xFFFFFF)
+        if type(payload.get("hoist")) is not bool or type(payload.get("mentionable")) is not bool:
+            raise StructureRecoveryError("Stored recovery role flags must be booleans.")
+        position = _recovery_payload_integer(payload.get("position"), "role position", 1, 250)
+        return {
+            "name": name,
+            "permissions": permissions,
+            "colour": colour,
+            "hoist": payload["hoist"],
+            "mentionable": payload["mentionable"],
+            "position": position,
+        }
+
+    if snapshot.structure_type != "channel":
+        raise StructureRecoveryError("This structure type is not supported for recovery.")
+
+    allowed = {
+        "name", "type", "position", "category_id", "overwrites",
+        "member_overwrites_omitted", "topic_omitted", "nsfw",
+        "slowmode_delay", "bitrate", "user_limit",
+    }
+    if set(payload) - allowed:
+        raise StructureRecoveryError("The stored channel snapshot contains unsupported fields.")
+
+    name = _recovery_payload_name(payload.get("name"), "channel name")
+    channel_type = payload.get("type")
+    if not isinstance(channel_type, str) or channel_type not in SUPPORTED_CHANNEL_TYPES:
+        raise StructureRecoveryError("The stored channel type is not supported for recovery.")
+    position = _recovery_payload_integer(payload.get("position"), "channel position", 0, 500)
+
+    category_id = payload.get("category_id")
+    if category_id is not None:
+        category_id = _validate_recovery_id(category_id, "Stored category ID")
+
+    raw_overwrites = payload.get("overwrites", [])
+    if not isinstance(raw_overwrites, list) or len(raw_overwrites) > 100:
+        raise StructureRecoveryError("Stored channel overwrites must be a list of at most 100 entries.")
+    overwrites: list[dict[str, int]] = []
+    seen_role_ids: set[int] = set()
+    for item in raw_overwrites:
+        if not isinstance(item, dict) or set(item) != {"role_id", "allow", "deny"}:
+            raise StructureRecoveryError("A stored permission overwrite has an invalid shape.")
+        role_id = _validate_recovery_id(item["role_id"], "Stored overwrite role ID")
+        if role_id in seen_role_ids:
+            raise StructureRecoveryError("Stored channel overwrites must not repeat a role ID.")
+        seen_role_ids.add(role_id)
+        allow = _recovery_payload_integer(
+            item["allow"], "overwrite allow bits", 0, _MAX_DISCORD_PERMISSION_VALUE,
+        )
+        deny = _recovery_payload_integer(
+            item["deny"], "overwrite deny bits", 0, _MAX_DISCORD_PERMISSION_VALUE,
+        )
+        overwrites.append({"role_id": role_id, "allow": allow, "deny": deny})
+
+    result: dict[str, object] = {
+        "name": name,
+        "type": channel_type,
+        "position": position,
+        "category_id": category_id,
+        "overwrites": overwrites,
+    }
+    if "member_overwrites_omitted" in payload:
+        result["member_overwrites_omitted"] = _recovery_payload_integer(
+            payload["member_overwrites_omitted"], "omitted member overwrite count", 0, 100,
+        )
+
+    if channel_type == "text":
+        if "topic_omitted" in payload and type(payload["topic_omitted"]) is not bool:
+            raise StructureRecoveryError("Stored topic_omitted flag must be a boolean.")
+        nsfw = payload.get("nsfw", False)
+        if type(nsfw) is not bool:
+            raise StructureRecoveryError("Stored text channel NSFW flag must be a boolean.")
+        slowmode = _recovery_payload_integer(
+            payload.get("slowmode_delay", 0), "text channel slowmode", 0, 21_600,
+        )
+        result.update({"nsfw": nsfw, "slowmode_delay": slowmode})
+    elif channel_type == "voice":
+        bitrate = _recovery_payload_integer(
+            payload.get("bitrate", 64_000), "voice channel bitrate", 8_000, 384_000,
+        )
+        user_limit = _recovery_payload_integer(
+            payload.get("user_limit", 0), "voice channel user limit", 0, 99,
+        )
+        result.update({"bitrate": bitrate, "user_limit": user_limit})
+    return result
+
+
 async def restore_structure_snapshot(
     guild: discord.Guild, snapshot: GuildStructureSnapshot, *, reason: str,
 ) -> tuple[discord.abc.GuildChannel | discord.Role, list[str]]:
     """Recreate one supported deleted structure without deleting or overwriting anything."""
-    payload = snapshot.payload
+    _validate_recovery_id(guild.id, "Guild ID")
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 512:
+        raise StructureRecoveryError("Recovery reason must contain 1–512 characters.")
+    payload = _validated_structure_payload(snapshot)
     warnings: list[str] = []
     if snapshot.structure_type == "role":
+        if guild.me is None:
+            raise StructureRecoveryError("Calypsa's server member is not available for role recovery.")
         role = await guild.create_role(
-            name=str(payload.get("name", "Recovered role"))[:100],
-            permissions=discord.Permissions(int(payload.get("permissions", 0))),
-            colour=discord.Colour(int(payload.get("colour", 0))),
-            hoist=bool(payload.get("hoist", False)),
-            mentionable=bool(payload.get("mentionable", False)),
-            reason=reason[:512],
+            name=payload["name"],
+            permissions=discord.Permissions(payload["permissions"]),
+            colour=discord.Colour(payload["colour"]),
+            hoist=payload["hoist"],
+            mentionable=payload["mentionable"],
+            reason=reason,
         )
-        desired_position = max(1, int(payload.get("position", 1)))
+        desired_position = payload["position"]
         try:
-            await role.edit(position=min(desired_position, max(1, guild.me.top_role.position - 1)), reason=reason[:512])
+            await role.edit(position=min(desired_position, max(1, guild.me.top_role.position - 1)), reason=reason)
         except (discord.Forbidden, discord.HTTPException):
             warnings.append("The role was recreated, but its original position could not be restored.")
         return role, warnings
@@ -675,7 +805,7 @@ async def restore_structure_snapshot(
 
     overwrites: dict[discord.Role, discord.PermissionOverwrite] = {}
     for item in payload.get("overwrites", []):
-        role_id = int(item.get("role_id", 0))
+        role_id = item["role_id"]
         role = guild.default_role if role_id == guild.id else guild.get_role(role_id)
         if role is None:
             warnings.append(f"Permission overwrite for deleted role {role_id} was skipped.")
@@ -692,22 +822,22 @@ async def restore_structure_snapshot(
             category = candidate
         else:
             warnings.append("The original category was unavailable; the channel was restored without a category.")
-    name = str(payload.get("name", "recovered-channel"))[:100]
-    position = max(0, min(int(payload.get("position", 0)), len(guild.channels)))
-    channel_type = str(payload.get("type", ""))
+    name = payload["name"]
+    position = min(payload["position"], len(guild.channels))
+    channel_type = payload["type"]
     if channel_type == "text":
         channel = await guild.create_text_channel(
             name, category=category, position=position, overwrites=overwrites,
-            nsfw=bool(payload.get("nsfw", False)),
-            slowmode_delay=max(0, min(21600, int(payload.get("slowmode_delay", 0)))),
-            reason=reason[:512],
+            nsfw=payload["nsfw"],
+            slowmode_delay=payload["slowmode_delay"],
+            reason=reason,
         )
     elif channel_type == "voice":
         channel = await guild.create_voice_channel(
             name, category=category, position=position, overwrites=overwrites,
-            bitrate=max(8000, min(384000, int(payload.get("bitrate", 64000)))),
-            user_limit=max(0, min(99, int(payload.get("user_limit", 0)))),
-            reason=reason[:512],
+            bitrate=payload["bitrate"],
+            user_limit=payload["user_limit"],
+            reason=reason,
         )
     elif channel_type == "category":
         channel = await guild.create_category(

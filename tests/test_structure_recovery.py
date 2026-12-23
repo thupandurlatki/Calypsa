@@ -720,3 +720,101 @@ async def test_structure_recovery_mark_recovered_validates_warning_payload_befor
     session.scalar.assert_not_awaited()
     session.add.assert_not_called()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("structure_type", "payload"),
+    [
+        ("role", {
+            "name": "Helpers", "permissions": True, "colour": 123,
+            "hoist": True, "mentionable": False, "position": 4,
+        }),
+        ("role", {
+            "name": "", "permissions": 0, "colour": 123,
+            "hoist": True, "mentionable": False, "position": 4,
+        }),
+        ("role", {
+            "name": "Helpers", "permissions": 0, "colour": -1,
+            "hoist": True, "mentionable": False, "position": 4,
+        }),
+        ("role", {
+            "name": "Helpers", "permissions": 0, "colour": 123,
+            "hoist": 1, "mentionable": False, "position": 4,
+        }),
+        ("role", {
+            "name": "Helpers", "permissions": 0, "colour": 123,
+            "hoist": True, "mentionable": False, "position": True,
+        }),
+        ("channel", {
+            "name": "rules", "type": "news", "position": 2,
+            "category_id": None, "overwrites": [],
+        }),
+        ("channel", {
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": True, "overwrites": [],
+        }),
+        ("channel", {
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": None, "overwrites": [
+                {"role_id": 3000, "allow": True, "deny": 0},
+            ],
+        }),
+        ("channel", {
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": None, "overwrites": [
+                {"role_id": 3000, "allow": 0, "deny": 0},
+                {"role_id": 3000, "allow": 0, "deny": 0},
+            ],
+        }),
+        ("channel", {
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": None, "overwrites": [], "nsfw": 1,
+        }),
+        ("channel", {
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": None, "overwrites": [], "slowmode_delay": 21601,
+        }),
+        ("channel", {
+            "name": "voice", "type": "voice", "position": 2,
+            "category_id": None, "overwrites": [], "bitrate": 1,
+        }),
+        ("channel", {
+            "name": "voice", "type": "voice", "position": 2,
+            "category_id": None, "overwrites": [], "user_limit": True,
+        }),
+        ("channel", {
+            "name": "rules", "type": "text", "position": 2,
+            "category_id": None, "overwrites": [], "unexpected": "untrusted",
+        }),
+    ],
+)
+async def test_restore_structure_snapshot_rejects_corrupt_payload_before_discord_side_effects(
+    structure_type, payload,
+):
+    from unittest.mock import AsyncMock, Mock
+    from calypsa.structure_recovery import StructureRecoveryError, restore_structure_snapshot
+
+    guild = SimpleNamespace(
+        id=1000,
+        me=SimpleNamespace(top_role=SimpleNamespace(position=20)),
+        channels=[],
+        default_role=object(),
+        get_role=Mock(return_value=None),
+        get_channel=Mock(return_value=None),
+        create_role=AsyncMock(),
+        create_text_channel=AsyncMock(),
+        create_voice_channel=AsyncMock(),
+        create_category=AsyncMock(),
+    )
+    snapshot = SimpleNamespace(structure_type=structure_type, payload=payload)
+
+    with pytest.raises(StructureRecoveryError):
+        await restore_structure_snapshot(guild, snapshot, reason="recovery payload test")
+
+    guild.create_role.assert_not_awaited()
+    guild.create_text_channel.assert_not_awaited()
+    guild.create_voice_channel.assert_not_awaited()
+    guild.create_category.assert_not_awaited()
+    guild.get_role.assert_not_called()
+    guild.get_channel.assert_not_called()
