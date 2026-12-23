@@ -190,7 +190,7 @@ All role lifecycle commands use the configured prefix and require the Calypsa `r
 - `!roles reaction remove <message_id> <emoji>` — remove a reaction-role mapping.
 - `!roles temp @Member @Role <minutes>` — grant a role for 1 minute to 30 days.
 
-Replace `!` with the value of `COMMAND_PREFIX` if configured differently. Temporary role expiries are stored in PostgreSQL and processed by the bot's background worker after restarts. Reaction-role mappings are persistent and use Discord raw reaction events. These features require database migration `0009_role_lifecycle`.
+Use the configured `COMMAND_PREFIX` (default `;`). Temporary role expiries are stored in PostgreSQL and processed by the bot's background worker after restarts. Reaction-role mappings are persistent and use Discord raw reaction events. These features require database migration `0009_role_lifecycle`.
 
 
 ## Community utilities (Phase 10)
@@ -219,7 +219,7 @@ Migration `0011_giveaways_tickets` is required.
 - `!ticket open [reason]` — create one private ticket per member.
 - `!ticket close` — close a ticket as its opener or configured staff; stores up to 200 messages in a bounded transcript and deletes the channel after 10 seconds.
 
-The bot needs Manage Channels and permission to read ticket history. Giveaways are processed by a background worker and are recovered after restarts; the bot needs reaction/member access to identify entrants. Ticket channels are private to the opener, configured staff role and bot. Restrict the transcript destination to staff. Replace `!` with `COMMAND_PREFIX` when customized.
+The bot needs Manage Channels and permission to read ticket history. Giveaways are processed by a background worker and are recovered after restarts; the bot needs reaction/member access to identify entrants. Ticket channels are private to the opener, configured staff role and bot. Restrict the transcript destination to staff. Use the configured `COMMAND_PREFIX` (default `;`).
 
 
 ## Advanced moderation — Phase 11
