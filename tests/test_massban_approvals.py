@@ -558,3 +558,88 @@ async def test_approved_massban_preserves_moderation_outcome_unknown(monkeypatch
         stored = await session.get(MassbanApprovalRequest, request.id)
         assert stored.status == "partial"
         assert stored.results[0]["status"] == "unknown"
+
+
+
+@pytest.mark.asyncio
+async def test_massban_service_rejects_invalid_inputs_before_database_access():
+    service = MassbanApprovalService(object())
+
+    async def assert_rejected(call):
+        with pytest.raises(MassbanApprovalError):
+            await call()
+
+    valid_request = {
+        "guild_id": 100,
+        "requester_id": 42,
+        "target_user_ids": [11],
+        "reason": "Validation test",
+    }
+    await assert_rejected(
+        lambda: service.create_request(**{**valid_request, "guild_id": True})
+    )
+    await assert_rejected(
+        lambda: service.create_request(
+            **{**valid_request, "requester_id": 9_223_372_036_854_775_808}
+        )
+    )
+    await assert_rejected(
+        lambda: service.create_request(
+            **valid_request, now=datetime(2026, 12, 22, 12)
+        )
+    )
+    await assert_rejected(lambda: service.list_pending(guild_id=True))
+    await assert_rejected(lambda: service.list_pending(guild_id=100, limit=True))
+    await assert_rejected(
+        lambda: service.get_request(guild_id=100, request_id=True)
+    )
+    await assert_rejected(
+        lambda: service.review_request(
+            guild_id=100, request_id=1, reviewer_id=99, approve=1
+        )
+    )
+    await assert_rejected(
+        lambda: service.review_request(
+            guild_id=100, request_id=1, reviewer_id=99,
+            approve=True, note=123,
+        )
+    )
+    await assert_rejected(
+        lambda: service.review_request(
+            guild_id=100, request_id=1, reviewer_id=True, approve=True,
+        )
+    )
+    await assert_rejected(
+        lambda: service.claim_execution(
+            guild_id=100, request_id=1, reviewer_id=True,
+        )
+    )
+    await assert_rejected(
+        lambda: service.record_target_result(
+            guild_id=100, request_id=1, reviewer_id=99,
+            target_id=11, status=[],
+        )
+    )
+    await assert_rejected(
+        lambda: service.record_target_result(
+            guild_id=100, request_id=1, reviewer_id=99,
+            target_id=11, status="completed", case_number=True,
+        )
+    )
+    await assert_rejected(
+        lambda: service.record_target_result(
+            guild_id=100, request_id=1, reviewer_id=99,
+            target_id=11, status="completed", message=123,
+        )
+    )
+    await assert_rejected(
+        lambda: service.finish_execution(
+            guild_id=100, request_id=1, reviewer_id=99,
+            now=datetime(2026, 12, 22, 12),
+        )
+    )
+    await assert_rejected(
+        lambda: service.cancel_request(
+            guild_id=100, request_id=1, requester_id=True,
+        )
+    )

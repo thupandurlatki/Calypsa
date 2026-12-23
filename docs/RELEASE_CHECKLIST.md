@@ -90,6 +90,8 @@ Use this checklist for every production release. CI success and production appro
 
 ## Massban approval release checks
 
+- [x] Shared service rejects malformed or out-of-range IDs, boolean/fractional limits, non-boolean review decisions, non-string notes/results and naive timestamps before database access (Part 464).
+
 - [ ] Confirm migration revision `0060_massban_approval_request` is present at the single Alembic head and the controlled pre-deploy migration succeeds exactly once.
 - [ ] Verify both prefix and slash command registration for `massban`, `massban-cancel`, `massban-requests`, `massban-inspect` and `massban-review`.
 - [ ] In a non-production test guild with test accounts only, verify requester confirmation creates a pending request without banning anyone; requester self-review is rejected; a distinct Moderator can inspect and approve; and per-target moderation cases/audit outcomes are recorded.

@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 463 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 464 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1395,3 +1395,16 @@ exemption for that user in the current guild then permits the expected result.
 This protects the exemption lookup from cross-server leakage, complementing the
 permission grant, override and role-management isolation tests in Parts 458,
 460 and 461. Test and documentation only.
+
+
+### Phase 16 — Release verification (Part 464): strict massban approval service input contracts
+
+The shared massban approval service now validates guild, requester, reviewer
+and target snowflakes against PostgreSQL's signed BIGINT range, and request
+and moderation-case identifiers against the signed INTEGER range. List limits
+must be real integers; approval decisions must be booleans; review notes and
+result messages must be strings within their existing bounds; injected times
+must be timezone-aware. Invalid values fail before database access, including
+for internal callers that bypass Discord command parsing. Existing approval,
+execution, audit and recovery state transitions are unchanged; no schema,
+permission or command change is introduced.
