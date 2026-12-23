@@ -210,6 +210,21 @@ class MassbanApprovalService:
         )
 
     async def list_pending(
+        self, *, guild, actor, guild_id: int, limit: int = 20,
+        now: datetime | None = None,
+    ) -> list[MassbanApprovalRequest]:
+        """Authorize staff before listing or expiring pending requests."""
+        if getattr(getattr(actor, "guild", None), "id", None) != getattr(guild, "id", None):
+            raise MassbanApprovalError("Massban reviewer must belong to the target server.")
+        if getattr(guild, "id", None) != guild_id:
+            raise MassbanApprovalError("Massban guild identity does not match the request list.")
+        if not await _massban_rbac_permissions_available(
+            self.session, guild, actor, ("moderation.massban.approve",),
+        ):
+            raise MassbanApprovalError("Missing Calypsa permission: moderation.massban.approve.")
+        return await self._list_pending_unchecked(guild_id=guild_id, limit=limit, now=now)
+
+    async def _list_pending_unchecked(
         self, *, guild_id: int, limit: int = 20,
         now: datetime | None = None,
     ) -> list[MassbanApprovalRequest]:
@@ -247,9 +262,25 @@ class MassbanApprovalService:
         return rows
 
     async def get_request(
+        self, *, guild, actor, guild_id: int, request_id: int,
+    ) -> MassbanApprovalRequest | None:
+        """Return a request only to its requester or an authorized reviewer."""
+        if getattr(getattr(actor, "guild", None), "id", None) != getattr(guild, "id", None):
+            raise MassbanApprovalError("Massban inspector must belong to the target server.")
+        if getattr(guild, "id", None) != guild_id:
+            raise MassbanApprovalError("Massban guild identity does not match the request.")
+        request = await self._get_request_unchecked(guild_id=guild_id, request_id=request_id)
+        if request is not None and request.requester_id != getattr(actor, "id", None):
+            if not await _massban_rbac_permissions_available(
+                self.session, guild, actor, ("moderation.massban.approve",),
+            ):
+                raise MassbanApprovalError("Missing Calypsa permission: moderation.massban.approve.")
+        return request
+
+    async def _get_request_unchecked(
         self, *, guild_id: int, request_id: int,
     ) -> MassbanApprovalRequest | None:
-        """Return one request only within its owning guild."""
+        """Internal guild-scoped lookup for trusted service fixtures."""
         guild_id = _positive_integer(
             guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
         )

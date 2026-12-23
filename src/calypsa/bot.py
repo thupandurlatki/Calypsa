@@ -1374,7 +1374,7 @@ async def massban_requests_command(interaction: discord.Interaction) -> None:
                 "Missing Calypsa permission: moderation.massban.approve.", ephemeral=True
             )
             return
-        requests = await MassbanApprovalService(session).list_pending(guild_id=interaction.guild.id, limit=5)
+        requests = await MassbanApprovalService(session).list_pending(guild=interaction.guild, actor=interaction.user, guild_id=interaction.guild.id, limit=5)
         await session.commit()
     if not requests:
         await interaction.followup.send("There are no massban requests awaiting approval.", ephemeral=True)
@@ -1405,6 +1405,7 @@ async def massban_inspect_command(interaction: discord.Interaction, request_id: 
     await interaction.response.defer(ephemeral=True)
     async with client.database.session() as session:
         request = await MassbanApprovalService(session).get_request(
+            guild=interaction.guild, actor=interaction.user,
             guild_id=interaction.guild.id, request_id=request_id,
         )
         if request is not None and request.requester_id != interaction.user.id:
@@ -1495,6 +1496,7 @@ async def massban_review_command(
         if approve:
             async with client.database.session() as session:
                 existing = await MassbanApprovalService(session).get_request(
+                    guild=interaction.guild, actor=interaction.user,
                     guild_id=interaction.guild.id, request_id=request_id,
                 )
         if existing is None or existing.status != "approved" or existing.reviewer_id != interaction.user.id:
