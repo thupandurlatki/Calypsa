@@ -1238,20 +1238,17 @@ async def test_approved_massban_does_not_consume_claim_after_bot_permission_is_r
 
 
 @pytest.mark.parametrize(
-    "targets",
+    "target_specs",
     [
         [],
-        [SimpleNamespace(id=11, guild=SimpleNamespace(id=100))] * 6,
-        [
-            SimpleNamespace(id=11, guild=SimpleNamespace(id=100)),
-            SimpleNamespace(id=11, guild=SimpleNamespace(id=100)),
-        ],
-        [SimpleNamespace(id=True, guild=SimpleNamespace(id=100))],
-        [SimpleNamespace(id=12, guild=SimpleNamespace(id=101))],
+        [(11, 100)] * 6,
+        [(11, 100), (11, 100)],
+        [(True, 100)],
+        [(12, 101)],
     ],
 )
 @pytest.mark.asyncio
-async def test_direct_massban_rejects_invalid_target_batches_before_bypass_audit(sessions, targets):
+async def test_direct_massban_rejects_invalid_target_batches_before_bypass_audit(sessions, target_specs):
     from types import SimpleNamespace
 
     class Database:
@@ -1266,6 +1263,10 @@ async def test_direct_massban_rejects_invalid_target_batches_before_bypass_audit
         id=42, guild=SimpleNamespace(id=100),
         guild_permissions=SimpleNamespace(ban_members=True),
     )
+    targets = [
+        SimpleNamespace(id=target_id, guild=SimpleNamespace(id=guild_id))
+        for target_id, guild_id in target_specs
+    ]
     with pytest.raises(MassbanApprovalError):
         await execute_massban_without_approval(
             Database(), guild=guild, actor=actor, targets=targets,
