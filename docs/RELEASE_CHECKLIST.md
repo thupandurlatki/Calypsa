@@ -20,6 +20,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify RBAC shared services reject invalid IDs, booleans, out-of-range priorities, malformed permission strings and naive expiry timestamps before database access.
 - [ ] Verify RBAC permission/assignment/revocation events are written only for actual state transitions and always retain actor/target attribution.
 - [ ] Verify a managed role's grants and role overrides from another guild never affect effective permission results; keep same-guild user overrides working.
+- [ ] Verify RBAC assignments with past expiry timestamps stop granting permissions while non-expiring and future-expiring assignments remain active.
 - [ ] Review the diff and release notes; confirm no unrelated behavior was removed.
 
 ## B. Production database gate (only when applicable)
