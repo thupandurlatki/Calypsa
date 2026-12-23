@@ -1487,3 +1487,12 @@ token-fenced completion prevents stale workers from clearing a replacement
 claim. Existing giveaway commands, permissions, reroll flow and retry marker
 remain unchanged. PostgreSQL concurrency tests cover claim exclusivity,
 recovery and stale-token rejection.
+
+
+### Phase 16 — Release verification (Part 561): renewable giveaway worker leases
+
+Long-running giveaway reaction imports now refresh the active ten-minute
+announcement claim, and the worker revalidates ownership before Discord
+message edits and winner notifications. A stale worker cannot renew a replaced
+claim and stops before additional side effects. The renewal is covered by
+PostgreSQL concurrency assertions and requires no additional migration.

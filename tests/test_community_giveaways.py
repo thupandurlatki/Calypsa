@@ -378,6 +378,15 @@ async def test_concurrent_giveaway_announcement_claim_is_exclusive_and_recoverab
             assert replacement.announcement_claim_token == "worker-c"
 
         async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            assert await service.renew_giveaway_announcement_claim(
+                guild_id, giveaway_id, claim_token="worker-c",
+            ) is True
+            assert await service.renew_giveaway_announcement_claim(
+                guild_id, giveaway_id, claim_token=stale_token,
+            ) is False
+
+        async with sessions() as session:
             assert await CommunityWorkflowService(session).release_giveaway_announcement_claim(
                 guild_id, giveaway_id, claim_token=stale_token,
             ) is False

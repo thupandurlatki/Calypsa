@@ -168,6 +168,30 @@ class CommunityWorkflowService:
             .execution_options(populate_existing=True)
         )
 
+    async def renew_giveaway_announcement_claim(
+        self, guild_id: int, giveaway_id: int, *, claim_token: str,
+    ) -> bool:
+        """Extend this worker's active lease without reviving an already replaced claim."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        giveaway_id = self._validate_id(
+            giveaway_id, "Giveaway ID", maximum=2_147_483_647,
+        )
+        if not isinstance(claim_token, str) or not claim_token or len(claim_token) > 64:
+            raise ValueError("Giveaway announcement claim token must contain 1–64 characters.")
+        renewed_id = await self.session.scalar(
+            update(CommunityGiveaway)
+            .where(
+                CommunityGiveaway.guild_id == guild_id,
+                CommunityGiveaway.id == giveaway_id,
+                CommunityGiveaway.announcement_sent_at.is_(None),
+                CommunityGiveaway.announcement_claim_token == claim_token,
+            )
+            .values(announcement_claimed_at=datetime.now(UTC))
+            .returning(CommunityGiveaway.id)
+        )
+        await self.session.commit()
+        return renewed_id is not None
+
     async def release_giveaway_announcement_claim(
         self, guild_id: int, giveaway_id: int, *, claim_token: str,
     ) -> bool:

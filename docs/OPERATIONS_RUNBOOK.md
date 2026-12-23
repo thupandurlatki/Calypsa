@@ -1336,3 +1336,13 @@ stops unexpectedly, the claim becomes eligible again after ten minutes; the
 existing original-message edit and result marker keep normal retries idempotent.
 The migration is applied by the normal Alembic pre-deploy command. No manual
 database action is required.
+
+
+## Long-running giveaway claim renewal (Part 561)
+
+The giveaway worker refreshes its existing claim while importing entrants and
+before Discord announcement operations. Renewal is accepted only for the
+current claim token; a stale worker stops before performing further side
+effects. This prevents a large reaction list or delayed Discord operation from
+outliving its lease and allowing another replica to start the same announcement.
+No additional database migration or manual action is required.

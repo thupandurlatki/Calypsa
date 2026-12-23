@@ -307,3 +307,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a successful result announcement clears its claim and is no longer due.
 - [ ] Verify Discord original-message editing, winner notification marker, reroll and retry behavior remain intact.
 - [ ] Verify no prefix/slash command syntax, RBAC permission, or manual database operation was introduced.
+
+
+## Giveaway lease renewal (Part 561)
+
+- [ ] Verify the current claim token can renew its lease.
+- [ ] Verify a stale/replaced token cannot renew the claim.
+- [ ] Verify long reaction imports periodically renew before lease expiry.
+- [ ] Verify renewal loss stops further edit/history/send actions.
+- [ ] Verify no migration, command syntax, or RBAC permission changes are introduced.

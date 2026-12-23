@@ -4898,3 +4898,11 @@ changed.
 - Recover abandoned claims automatically after lease expiry and preserve the existing original-message edit, winner notification, and retry marker behavior.
 - Add PostgreSQL concurrency coverage for exclusive claims, lease recovery, stale-token rejection, and successful completion.
 - Preserve giveaway command syntax, permissions, message IDs, and existing reroll behavior; add only nullable persistence fields and an index.
+
+
+### Phase 16 — Release verification (Part 561): renewable giveaway worker leases
+
+- Renew the active giveaway announcement lease during long-running reaction imports and before Discord side effects.
+- Only the current claim token may extend the lease; replacement/stale workers stop before further announcement operations.
+- Add PostgreSQL concurrency coverage for successful lease renewal and stale-token rejection.
+- Preserve the 10-minute crash-recovery lease window, database schema, command syntax, and RBAC behavior.

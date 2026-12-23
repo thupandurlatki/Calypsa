@@ -706,6 +706,29 @@ class CalypsaBot(commands.Bot):
                                     # Another worker claimed this row first.
                                     continue
                                 claim_acquired = True
+                                last_claim_renewal = asyncio.get_running_loop().time()
+
+                                async def renew_claim(*, force: bool = False) -> bool:
+                                    nonlocal last_claim_renewal
+                                    now = asyncio.get_running_loop().time()
+                                    if not force and now - last_claim_renewal < 60:
+                                        return True
+                                    async with self.database.session() as session:
+                                        renewed = await CommunityWorkflowService(
+                                            session
+                                        ).renew_giveaway_announcement_claim(
+                                            giveaway.guild_id, giveaway.id,
+                                            claim_token=claim_token,
+                                        )
+                                    if not renewed:
+                                        log.warning(
+                                            "Giveaway announcement claim %s was replaced or completed; "
+                                            "worker is stopping its side effects.",
+                                            giveaway.id,
+                                        )
+                                        return False
+                                    last_claim_renewal = now
+                                    return True
 
                                 guild = self.get_guild(giveaway.guild_id)
                                 channel = guild.get_channel(giveaway.channel_id) if guild else None
@@ -731,6 +754,7 @@ class CalypsaBot(commands.Bot):
                                     # at ends_at, so this recovery path explicitly permits late sync.
                                     reaction = discord.utils.get(message.reactions, emoji="🎉")
                                     if reaction is not None:
+                                        claim_still_owned = True
                                         async for entrant in reaction.users(limit=None):
                                             if not entrant.bot:
                                                 async with self.database.session() as session:
@@ -738,6 +762,13 @@ class CalypsaBot(commands.Bot):
                                                         giveaway.guild_id, giveaway.message_id, entrant.id,
                                                         allow_expired=True,
                                                     )
+                                            if not await renew_claim():
+                                                claim_still_owned = False
+                                                break
+                                        if not claim_still_owned:
+                                            continue
+                                    if not await renew_claim(force=True):
+                                        continue
                                     async with self.database.session() as session:
                                         service = CommunityWorkflowService(session)
                                         current = await service.giveaway(giveaway.guild_id, giveaway.id)
@@ -746,6 +777,9 @@ class CalypsaBot(commands.Bot):
                                         winners = await service.draw(current)
                                 else:
                                     winners = list(current.winners or [])
+
+                                if not await renew_claim(force=True):
+                                    continue
 
                                 # Edit the original giveaway message as the single announcement
                                 # surface. Replacing a named field makes retries idempotent even
@@ -767,6 +801,8 @@ class CalypsaBot(commands.Bot):
                                     ",".join(str(uid) for uid in winners).encode("ascii")
                                 ).hexdigest()[:12]
                                 result_marker = f"[Calypsa giveaway result #{giveaway.id}:{result_fingerprint}]"
+                                if not await renew_claim(force=True):
+                                    continue
                                 notification_exists = False
                                 async for recent_message in channel.history(limit=100):
                                     if (
@@ -777,6 +813,8 @@ class CalypsaBot(commands.Bot):
                                         notification_exists = True
                                         break
                                 if not notification_exists:
+                                    if not await renew_claim(force=True):
+                                        continue
                                     winner_mentions = (
                                         ", ".join(f"<@{uid}>" for uid in winners)
                                         if winners else "No valid entries."
