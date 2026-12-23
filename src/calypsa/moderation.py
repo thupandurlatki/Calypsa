@@ -561,6 +561,7 @@ class ModerationService:
         )
         self.session.add(escalation)
         await self.session.commit()
+        escalation_error: dict[str, object] = {}
         try:
             await target.timeout(duration, reason=f"Case #{case_number}: {escalation.reason}")
             escalation.status = "completed"

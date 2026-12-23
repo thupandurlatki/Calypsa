@@ -138,7 +138,25 @@ async def test_ambiguous_warning_escalation_is_unknown_and_never_automatically_r
 
 
 @pytest.mark.asyncio
-async def test_definitive_warning_escalation_http_rejection_is_failed():
+@pytest.mark.parametrize(
+    "error",
+    [
+        discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden", headers={}),
+            {"message": "Missing permission"},
+        ),
+        discord.NotFound(
+            SimpleNamespace(status=404, reason="Not Found", headers={}),
+            {"message": "Target not found"},
+        ),
+        discord.HTTPException(
+            SimpleNamespace(status=403, reason="Forbidden", headers={}),
+            {"message": "Missing permission"},
+        ),
+    ],
+    ids=["forbidden", "not-found", "http-403"],
+)
+async def test_definitive_warning_escalation_http_rejection_is_failed(error):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     try:
@@ -147,10 +165,7 @@ async def test_definitive_warning_escalation_http_rejection_is_failed():
         guild, actor, target = _warning_context()
 
         async def timeout(duration, *, reason):
-            raise discord.HTTPException(
-                SimpleNamespace(status=403, reason="Forbidden", headers={}),
-                {"message": "Missing permission"},
-            )
+            raise error
 
         target.timeout = timeout
         async with sessions() as session:
