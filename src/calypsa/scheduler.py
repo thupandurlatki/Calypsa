@@ -21,6 +21,24 @@ MAX_IDEMPOTENCY_KEY_LENGTH = 100
 MAX_RETRY_DELAY_SECONDS = 6 * 60 * 60
 
 
+MAX_POSTGRES_BIGINT = 9_223_372_036_854_775_807
+MAX_POSTGRES_INTEGER = 2_147_483_647
+
+
+def _positive_integer(value: object, field: str, *, maximum: int) -> int:
+    if type(value) is not int or not 1 <= value <= maximum:
+        raise SchedulerError(
+            f"{field} must be a positive integer no greater than {maximum}."
+        )
+    return value
+
+
+def _aware_datetime(value: object, field: str) -> datetime:
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise SchedulerError(f"{field} must be a timezone-aware datetime.")
+    return value.astimezone(UTC)
+
+
 def _safe_error(value: str) -> str:
     """Remove common credential formats before persisting worker diagnostics."""
     safe = str(value)
@@ -84,23 +102,37 @@ class SchedulerService:
         idempotency_key: str | None = None,
         requires_approval: bool = False,
     ) -> ScheduledJob:
-        if guild_id <= 0:
-            raise SchedulerError("A valid guild ID is required.")
-        if not job_type or len(job_type) > MAX_JOB_TYPE_LENGTH or not job_type.replace("_", "").isalnum():
+        _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
+        if (
+            not isinstance(job_type, str)
+            or not job_type
+            or len(job_type) > MAX_JOB_TYPE_LENGTH
+            or not job_type.isascii()
+            or not job_type.replace("_", "").isalnum()
+        ):
             raise SchedulerError("Invalid job type.")
+        if not isinstance(run_at, datetime) or run_at.utcoffset() is None:
+            raise SchedulerError("Scheduled run time must be a timezone-aware datetime.")
+        if created_by is not None:
+            _positive_integer(created_by, "Creator ID", maximum=MAX_POSTGRES_BIGINT)
+        if type(max_attempts) is not int or not 1 <= max_attempts <= 20:
+            raise SchedulerError("Maximum attempts must be between 1 and 20.")
+        if not isinstance(requires_approval, bool):
+            raise SchedulerError("Approval requirement must be a boolean.")
+        if idempotency_key is not None and (
+            not isinstance(idempotency_key, str)
+            or not idempotency_key.strip()
+            or len(idempotency_key) > MAX_IDEMPOTENCY_KEY_LENGTH
+        ):
+            raise SchedulerError("Idempotency key must contain 1–100 characters.")
         if not isinstance(payload, dict):
             raise SchedulerError("Job payload must be an object.")
         try:
-            payload_size = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            payload_size = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8"))
         except (TypeError, ValueError) as exc:
             raise SchedulerError("Job payload must contain JSON-compatible values.") from exc
         if payload_size > MAX_PAYLOAD_BYTES:
             raise SchedulerError("Job payload exceeds the 64 KiB limit.")
-        if not 1 <= max_attempts <= 20:
-            raise SchedulerError("Maximum attempts must be between 1 and 20.")
-        if idempotency_key is not None and not 1 <= len(idempotency_key) <= MAX_IDEMPOTENCY_KEY_LENGTH:
-            raise SchedulerError("Idempotency key must contain 1–100 characters.")
-
         job = ScheduledJob(
             guild_id=guild_id,
             job_type=job_type,
@@ -130,11 +162,11 @@ class SchedulerService:
         lease_seconds: int = 60,
         now: datetime | None = None,
     ) -> list[ScheduledJob]:
-        if not 1 <= limit <= 100:
-            raise SchedulerError("Claim limit must be between 1 and 100.")
-        if not 10 <= lease_seconds <= 900:
-            raise SchedulerError("Lease duration must be between 10 and 900 seconds.")
-        current = _utc(now or datetime.now(UTC))
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise SchedulerError("Claim limit must be an integer between 1 and 100.")
+        if type(lease_seconds) is not int or not 10 <= lease_seconds <= 900:
+            raise SchedulerError("Lease duration must be an integer between 10 and 900 seconds.")
+        current = datetime.now(UTC) if now is None else _aware_datetime(now, "Claim time")
         # A send_message job that crossed the external side-effect boundary cannot
         # be retried automatically after its lease expires: Discord may already
         # have accepted the message before the worker crashed.

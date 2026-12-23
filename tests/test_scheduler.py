@@ -747,3 +747,57 @@ async def test_only_started_send_message_jobs_can_be_marked_delivery_unknown(ses
         assert stored_message.status == "delivery_unknown"
         assert stored_other.status == "running"
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"guild_id": True},
+        {"guild_id": 9_223_372_036_854_775_808},
+        {"job_type": 42},
+        {"job_type": "réminder"},
+        {"created_by": True},
+        {"created_by": 9_223_372_036_854_775_808},
+        {"max_attempts": True},
+        {"max_attempts": 21},
+        {"idempotency_key": 12},
+        {"idempotency_key": "   "},
+        {"requires_approval": 1},
+        {"run_at": datetime(2026, 12, 20, 12)},
+        {"payload": {"not_finite": float("nan")}},
+        {"payload": {"not_finite": float("inf")}},
+    ],
+)
+@pytest.mark.asyncio
+async def test_scheduler_enqueue_rejects_malformed_service_inputs_before_database_access(kwargs):
+    service = SchedulerService(object())
+    values = {
+        "guild_id": 100,
+        "job_type": "reminder",
+        "payload": {},
+        "run_at": datetime.now(UTC),
+        "created_by": 42,
+        "max_attempts": 5,
+        "idempotency_key": "stable-key",
+        "requires_approval": False,
+    }
+    values.update(kwargs)
+    with pytest.raises(SchedulerError):
+        await service.enqueue(**values)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"limit": True},
+        {"limit": 101},
+        {"lease_seconds": True},
+        {"lease_seconds": 901},
+        {"now": datetime(2026, 12, 20, 12)},
+        {"now": "not-a-datetime"},
+    ],
+)
+@pytest.mark.asyncio
+async def test_scheduler_claim_rejects_malformed_options_before_database_access(kwargs):
+    service = SchedulerService(object())
+    with pytest.raises(SchedulerError):
+        await service.claim_due(**kwargs)
+

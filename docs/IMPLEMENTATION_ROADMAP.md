@@ -4457,3 +4457,17 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Reject attempts to label other job types or not-yet-started messages as delivery-unknown.
 - [x] Preserve the existing lease requirement, explicit manual resolution, duplicate-risk confirmation and automatic lease-expiry handling.
 - [x] Add regression coverage for message and non-message jobs before and after the external side-effect marker.
+
+## Phase 16 — Release verification (Part 472): enforce strict scheduled-job enqueue contracts
+
+- [x] Validate guild/creator snowflakes, job-type ASCII syntax, creator identity, attempt bounds, idempotency keys and strict approval booleans before persistence.
+- [x] Require a timezone-aware scheduled timestamp and reject JSON non-finite numeric values instead of serializing non-standard NaN/Infinity tokens.
+- [x] Preserve the existing payload-size bound, supported job types, retry policy and database transaction ownership.
+- [x] Add parameterized pre-database regression coverage for malformed enqueue inputs.
+
+## Phase 16 — Release verification (Part 473): validate scheduled-job claim options
+
+- [x] Reject boolean/non-integer claim limits and lease durations instead of treating booleans as integers.
+- [x] Require an explicitly supplied claim clock to be a timezone-aware datetime.
+- [x] Preserve the existing valid ranges, UTC normalization and lease/claim semantics.
+- [x] Add parameterized tests proving invalid claim options fail before database access.
