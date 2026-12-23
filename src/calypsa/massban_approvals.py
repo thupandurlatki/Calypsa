@@ -307,6 +307,7 @@ class MassbanApprovalService:
     async def claim_execution(
         self, *, guild_id: int, request_id: int, reviewer_id: int,
         now: datetime | None = None, permission_available: bool = True,
+        rbac_permission_available: bool = True,
     ) -> MassbanApprovalRequest | None:
         """Atomically consume an approved, unexpired request exactly once."""
         guild_id = _positive_integer(
@@ -320,6 +321,8 @@ class MassbanApprovalService:
         )
         if type(permission_available) is not bool:
             raise MassbanApprovalError("Execution permission state must be a boolean.")
+        if type(rbac_permission_available) is not bool:
+            raise MassbanApprovalError("RBAC execution permission state must be a boolean.")
         current = _current_time(now)
         request = await self.session.scalar(
             select(MassbanApprovalRequest).where(
@@ -351,7 +354,7 @@ class MassbanApprovalService:
             return None
         # Expiry is persisted even when Discord permissions have since been
         # removed. Otherwise keep the approved row untouched and unclaimed.
-        if not permission_available:
+        if not permission_available or not rbac_permission_available:
             return None
         request.status = "executing"
         request.results = []
@@ -531,6 +534,21 @@ class MassbanApprovalService:
         return value.astimezone(UTC)
 
 
+async def _massban_rbac_permissions_available(session, guild, actor, permissions: tuple[str, ...]) -> bool:
+    """Revalidate Calypsa permissions at the shared execution boundary."""
+    from calypsa.rbac import RBACService, Subject
+
+    if getattr(getattr(actor, "guild", None), "id", None) != getattr(guild, "id", None):
+        return False
+    subject = Subject(
+        guild_id=guild.id,
+        user_id=actor.id,
+        is_guild_owner=(actor.id == getattr(guild, "owner_id", None)),
+    )
+    decisions = await RBACService(session).check_many(subject, permissions)
+    return all(decisions[key].allowed for key in permissions)
+
+
 def _discord_ban_permissions_available(guild, actor) -> bool:
     """Fail closed when the actor or bot lost Discord Ban Members permission."""
     actor_guild = getattr(actor, "guild", None)
@@ -585,6 +603,12 @@ async def execute_massban_without_approval(
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
     async with database.session() as session:
+        if not await _massban_rbac_permissions_available(
+            session, guild, actor, ("moderation.ban",),
+        ):
+            raise MassbanApprovalError(
+                "Direct massban requires the Calypsa moderation.ban permission."
+            )
         session.add(AuditLogEntry(
             guild_id=guild.id, event_type="massban_approval_bypassed",
             actor_id=actor.id,
@@ -632,9 +656,14 @@ async def execute_approved_massban(
     from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 
     async with database.session() as session:
+        rbac_permission_available = await _massban_rbac_permissions_available(
+            session, guild, reviewer,
+            ("moderation.massban.approve", "moderation.ban"),
+        )
         request = await MassbanApprovalService(session).claim_execution(
             guild_id=guild.id, request_id=request_id, reviewer_id=reviewer.id,
             permission_available=_discord_ban_permissions_available(guild, reviewer),
+            rbac_permission_available=rbac_permission_available,
         )
         if request is None:
             # Persist an expiry transition made by claim_execution even though

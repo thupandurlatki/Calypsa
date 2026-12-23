@@ -155,3 +155,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify invalid batches create no bypass audit and do not start moderation actions.
 - [ ] Compatibility pass: prefix/slash parsing, permission-bypass RBAC, Discord permission checks, actor ownership, audit content, and per-target unknown-outcome recovery remain unchanged.
 - [ ] No migration, new permission, dependency or command syntax change.
+
+- [ ] Verify direct massban rechecks `moderation.ban` before writing its bypass audit event; missing permission must leave no bypass audit.
+- [ ] Verify approved massban rechecks `moderation.massban.approve` and `moderation.ban` before consuming its execution claim; missing permission leaves the request approved and unclaimed, while expiry is still persisted first.

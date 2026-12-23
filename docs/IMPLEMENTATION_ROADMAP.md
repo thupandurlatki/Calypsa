@@ -4718,3 +4718,12 @@ reasons are rejected without creating a bypass audit row or starting any
 moderation action. This closes the gap between command parsing and the shared
 service boundary; no command syntax, permission key, schema or migration is
 changed.
+
+
+### Phase 16 — Release verification (Part 541): revalidate massban RBAC at execution
+
+- Re-check the direct-execution actor's `moderation.ban` permission at the shared service boundary before writing the approval-bypass audit event.
+- Re-check the approved executor's `moderation.massban.approve` and `moderation.ban` permissions immediately before consuming the one-shot execution claim.
+- Keep expired approvals terminal even when the executor's permissions have been removed; an unexpired request remains approved and unclaimed when RBAC no longer allows execution.
+- Preserve guild-owner semantics, Discord Ban Members checks, existing command preflight, prefix/slash parity, and per-target recovery behavior.
+- Add regressions proving missing direct-ban permission creates no bypass audit and missing approved-execution permission does not consume the request.

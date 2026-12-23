@@ -1135,3 +1135,15 @@ the target guild are accepted, with a trimmed reason of 1–1,000 characters.
 Malformed, duplicated, oversized or cross-guild target batches are rejected
 without an audit event or Discord side effect. Do not retry a rejected batch
 until the target list and reason have been corrected.
+
+
+## Massban execution permission revalidation (Part 541)
+
+The shared execution service rechecks Calypsa RBAC immediately before the
+direct-bypass audit write or approved-request claim. Direct execution requires
+`moderation.ban` in addition to the command's `moderation.massban` and
+`moderation.massban.bypass_approval` preflight. Approved execution requires
+`moderation.massban.approve` and `moderation.ban`. If an approved request
+loses either permission before claim, it remains approved and unclaimed for
+operator review; expiry is still processed first. Discord Ban Members and bot
+permissions remain separate mandatory checks.

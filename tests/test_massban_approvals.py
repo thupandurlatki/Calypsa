@@ -119,6 +119,30 @@ async def test_massban_rejection_and_expiry_are_terminal(sessions):
 
 
 @pytest.mark.asyncio
+async def test_massban_claim_keeps_approved_request_unclaimed_without_rbac_permission(sessions):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="RBAC revalidation",
+        )
+        await session.commit()
+        async with session.begin():
+            assert await service.review_request(
+                guild_id=100, request_id=request.id, reviewer_id=99, approve=True,
+            )
+        async with session.begin():
+            claimed = await service.claim_execution(
+                guild_id=100, request_id=request.id, reviewer_id=99,
+                rbac_permission_available=False,
+            )
+            assert claimed is None
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "approved"
+        assert stored.reviewer_id == 99
+
+
+@pytest.mark.asyncio
 async def test_massban_execution_completion_records_per_target_results(sessions):
     async with sessions() as session:
         service = MassbanApprovalService(session)
@@ -291,7 +315,7 @@ async def test_direct_massban_bypass_is_audited_and_uses_moderation_service(monk
             return sessions()
 
     guild = SimpleNamespace(
-        id=100, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+        id=100, owner_id=42, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
     )
     actor = SimpleNamespace(
         id=42, guild=SimpleNamespace(id=100),
@@ -322,6 +346,32 @@ async def test_direct_massban_bypass_is_audited_and_uses_moderation_service(monk
 
 
 @pytest.mark.asyncio
+async def test_direct_massban_requires_moderation_ban_before_bypass_audit(sessions):
+    from types import SimpleNamespace
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    with pytest.raises(MassbanApprovalError, match="moderation.ban"):
+        await execute_massban_without_approval(
+            Database(), guild=guild, actor=actor,
+            targets=[SimpleNamespace(id=11, guild=SimpleNamespace(id=100))],
+            reason="RBAC boundary test",
+        )
+    async with sessions() as session:
+        assert await session.scalar(select(AuditLogEntry)) is None
+
+
+@pytest.mark.asyncio
 async def test_approved_massban_executor_uses_reviewer_and_persists_cases(monkeypatch, sessions):
     from types import SimpleNamespace
 
@@ -342,7 +392,7 @@ async def test_approved_massban_executor_uses_reviewer_and_persists_cases(monkey
             return sessions()
 
     guild = SimpleNamespace(
-        id=100,
+        id=100, owner_id=99,
         me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
         get_member=lambda target_id: SimpleNamespace(id=target_id),
         fetch_member=None,
@@ -409,7 +459,7 @@ async def test_direct_massban_marks_unexpected_outcome_unknown(monkeypatch, sess
     results = await execute_massban_without_approval(
         Database(),
         guild=SimpleNamespace(
-            id=100, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+            id=100, owner_id=42, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
         ),
         actor=SimpleNamespace(
             id=42, guild=SimpleNamespace(id=100),
@@ -528,7 +578,7 @@ async def test_direct_massban_preserves_moderation_outcome_unknown(monkeypatch, 
     results = await execute_massban_without_approval(
         Database(),
         guild=SimpleNamespace(
-            id=100, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+            id=100, owner_id=42, me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
         ),
         actor=SimpleNamespace(
             id=42, guild=SimpleNamespace(id=100),
@@ -567,7 +617,7 @@ async def test_approved_massban_preserves_moderation_outcome_unknown(monkeypatch
             return sessions()
 
     guild = SimpleNamespace(
-        id=100,
+        id=100, owner_id=99,
         me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
         get_member=lambda target_id: SimpleNamespace(id=target_id),
         fetch_member=None,
