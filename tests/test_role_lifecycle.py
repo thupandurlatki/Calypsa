@@ -88,7 +88,7 @@ async def test_lock_due_temporary_role_rechecks_expiry_under_row_lock():
 
 @pytest.mark.asyncio
 async def test_temporary_role_cleanup_does_not_delete_a_concurrent_extension():
-    from datetime import timedelta
+    from datetime import UTC, timedelta
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.models import AuditLogEntry, Base, TemporaryDiscordRole
