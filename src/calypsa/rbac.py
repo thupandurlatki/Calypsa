@@ -1,5 +1,6 @@
 """Centralized Calypsa RBAC policy evaluation and persistence service."""
 from __future__ import annotations
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from sqlalchemy import delete, select
@@ -304,9 +305,19 @@ class RBACService:
             target_id=user_id, details={"role_id": role_id},
         ))
 
-    async def check(self, subject: Subject, permission: str) -> PermissionDecision:
+    async def check_many(
+        self, subject: Subject, permissions: Sequence[str],
+    ) -> dict[str, PermissionDecision]:
+        """Evaluate several permissions with at most three scoped database reads."""
+        requested_permissions = tuple(dict.fromkeys(permissions))
+        if not requested_permissions:
+            return {}
         if subject.is_guild_owner:
-            return evaluate_permission(permission, set(), owner=True)
+            return {
+                permission: evaluate_permission(permission, set(), owner=True)
+                for permission in requested_permissions
+            }
+
         now = datetime.now(UTC)
         assignments = (await self.session.scalars(
             select(MemberRoleAssignment).where(
@@ -315,22 +326,52 @@ class RBACService:
                 (MemberRoleAssignment.expires_at.is_(None)) | (MemberRoleAssignment.expires_at > now),
             )
         )).all()
-        role_ids = set(subject.role_ids) | {a.role_id for a in assignments}
+        role_ids = set(subject.role_ids) | {assignment.role_id for assignment in assignments}
+
         grants: set[str] = set()
         if role_ids:
             grants.update((await self.session.scalars(
-                select(RolePermission.permission).join(GuildRole, GuildRole.id == RolePermission.role_id)
-                .where(GuildRole.guild_id == subject.guild_id, RolePermission.role_id.in_(role_ids))
+                select(RolePermission.permission).join(
+                    GuildRole, GuildRole.id == RolePermission.role_id,
+                ).where(
+                    GuildRole.guild_id == subject.guild_id,
+                    RolePermission.role_id.in_(role_ids),
+                )
             )).all())
-        overrides = (await self.session.scalars(select(PermissionOverride).where(
-            PermissionOverride.guild_id == subject.guild_id,
-            PermissionOverride.permission == permission,
-            ((PermissionOverride.subject_type == "user") & (PermissionOverride.subject_id == subject.user_id))
-            | ((PermissionOverride.subject_type == "role") & (PermissionOverride.subject_id.in_(role_ids or {-1}))),
-        ))).all()
-        denied = any(not item.allowed for item in overrides)
-        allowed = any(item.allowed for item in overrides)
-        return evaluate_permission(permission, grants, denied=denied, explicitly_allowed=allowed)
+
+        overrides = (await self.session.scalars(
+            select(PermissionOverride).where(
+                PermissionOverride.guild_id == subject.guild_id,
+                PermissionOverride.permission.in_(requested_permissions),
+                (
+                    (PermissionOverride.subject_type == "user")
+                    & (PermissionOverride.subject_id == subject.user_id)
+                ) | (
+                    (PermissionOverride.subject_type == "role")
+                    & (PermissionOverride.subject_id.in_(role_ids or {-1}))
+                ),
+            )
+        )).all()
+        overrides_by_permission: dict[str, list[PermissionOverride]] = {
+            permission: [] for permission in requested_permissions
+        }
+        for override in overrides:
+            overrides_by_permission[override.permission].append(override)
+
+        decisions: dict[str, PermissionDecision] = {}
+        for permission in requested_permissions:
+            permission_overrides = overrides_by_permission[permission]
+            decisions[permission] = evaluate_permission(
+                permission,
+                grants,
+                denied=any(not item.allowed for item in permission_overrides),
+                explicitly_allowed=any(item.allowed for item in permission_overrides),
+            )
+        return decisions
+
+    async def check(self, subject: Subject, permission: str) -> PermissionDecision:
+        """Evaluate one permission through the shared batch policy path."""
+        return (await self.check_many(subject, (permission,)))[permission]
 
     async def is_exempt(self, guild_id: int, user_id: int, role_ids: set[int], scope: str = "moderation") -> bool:
         query = select(PermissionExemption.id).where(

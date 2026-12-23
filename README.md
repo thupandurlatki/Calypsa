@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 452 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14 and Phase 15 Production Readiness through Part 454 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1287,3 +1287,22 @@ The operational health summary reports the age of the last successful audit-rete
 ### Phase 15 — Production readiness (Part 448): Discord guild permission serialization compatibility
 
 The dashboard's current-user guild discovery accepts both Discord permission serialization forms: legacy `permissions` as a non-negative JSON integer or ASCII decimal string, and the newer `permissions_new` decimal string (preferred when present). Owner guilds are recognized before permission parsing; other guilds still require Administrator or Manage Server. Boolean, negative, malformed, non-ASCII, overlong and out-of-range values fail closed. Regression tests cover both formats and owner records without permission metadata. This corrects the older Part 407 implementation note above, which described the initial string-only parser rather than the current production behavior.
+
+### Phase 15 — Production readiness (Part 453): complete RBAC permission catalog
+
+The canonical 40-key RBAC permission catalog is available through
+`/permission-catalog` and `;permission-catalog [page]`, with 20 entries per
+page. This avoids Discord's 25-choice autocomplete ceiling while keeping the
+role-permission autocomplete searchable. Both command interfaces render the
+same sorted catalog; no database migration or permission grant is introduced.
+
+### Phase 15 — Production readiness (Part 454): batch effective-permission inspection
+
+The `/permissions` and `;permissions [@member]` inspection commands now
+load active managed-role assignments, role grants and relevant user/role
+overrides in a bounded set of database reads, then evaluate every catalog key
+in memory. The result preserves guild-owner bypass, explicit-deny precedence,
+explicit allows and wildcard role grants. The number of database reads no
+longer grows with the 40 catalog entries. Prefix/slash output ordering,
+dynamic help, authorization policy and read-only behavior are unchanged; no
+migration or additional dependency is required.
