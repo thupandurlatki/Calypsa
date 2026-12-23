@@ -390,12 +390,25 @@ class RBACService:
         if role is None:
             raise ValueError("Managed role does not belong to this guild.")
         await self._ensure_actor_can_manage_role(actor, role)
+        existing = await self.session.scalar(
+            select(MemberRoleAssignment).where(
+                MemberRoleAssignment.guild_id == guild_id,
+                MemberRoleAssignment.user_id == user_id,
+                MemberRoleAssignment.role_id == role_id,
+            )
+        )
         result = await self.session.execute(delete(MemberRoleAssignment).where(
             MemberRoleAssignment.guild_id == guild_id,
             MemberRoleAssignment.user_id == user_id,
             MemberRoleAssignment.role_id == role_id,
         ))
-        if result.rowcount is not None and result.rowcount > 0:
+        deleted = (
+            existing is not None
+            and (result is None or (
+                result.rowcount is not None and result.rowcount > 0
+            ))
+        )
+        if deleted:
             self.session.add(AuditLogEntry(
                 guild_id=guild_id, event_type="rbac_role_revoke", actor_id=actor.user_id,
                 target_id=user_id, details={"role_id": role_id},
