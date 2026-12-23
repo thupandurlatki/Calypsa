@@ -39,6 +39,15 @@ def _aware_datetime(value: object, field: str) -> datetime:
     return value.astimezone(UTC)
 
 
+def _lease_inputs(
+    job_id: object, lease_token: object, now: datetime | None,
+) -> datetime:
+    _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
+    if not isinstance(lease_token, str) or re.fullmatch(r"[0-9a-f]{64}", lease_token) is None:
+        raise SchedulerError("Lease token must be a 64-character lowercase hexadecimal token.")
+    return datetime.now(UTC) if now is None else _aware_datetime(now, "Lease operation time")
+
+
 def _safe_error(value: str) -> str:
     """Remove common credential formats before persisting worker diagnostics."""
     safe = str(value)
@@ -237,7 +246,7 @@ class SchedulerService:
         self, *, job_id: int, lease_token: str, now: datetime | None = None
     ) -> bool:
         """Persist the external side-effect boundary before attempting Discord send."""
-        current = _utc(now or datetime.now(UTC))
+        current = _lease_inputs(job_id, lease_token, now)
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
@@ -258,7 +267,7 @@ class SchedulerService:
         now: datetime | None = None,
     ) -> bool:
         """Stop automatic retries when Discord may have accepted a message."""
-        current = _utc(now or datetime.now(UTC))
+        current = _lease_inputs(job_id, lease_token, now)
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
@@ -289,7 +298,7 @@ class SchedulerService:
         self, *, job_id: int, lease_token: str, delivered_message_id: int | None = None,
         now: datetime | None = None,
     ) -> bool:
-        current = _utc(now or datetime.now(UTC))
+        current = _lease_inputs(job_id, lease_token, now)
         if delivered_message_id is not None and (
             type(delivered_message_id) is not int
             or not 1 <= delivered_message_id <= 9_223_372_036_854_775_807
@@ -336,7 +345,7 @@ class SchedulerService:
         error: str,
         now: datetime | None = None,
     ) -> bool:
-        current = _utc(now or datetime.now(UTC))
+        current = _lease_inputs(job_id, lease_token, now)
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,

@@ -801,3 +801,28 @@ async def test_scheduler_claim_rejects_malformed_options_before_database_access(
     with pytest.raises(SchedulerError):
         await service.claim_due(**kwargs)
 
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda service: service.mark_delivery_started(job_id=True, lease_token="a" * 64),
+        lambda service: service.mark_delivery_started(job_id=1, lease_token="short"),
+        lambda service: service.mark_delivery_started(job_id=1, lease_token="A" * 64),
+        lambda service: service.mark_delivery_started(
+            job_id=1, lease_token="a" * 64, now=datetime(2026, 12, 20, 12)
+        ),
+        lambda service: service.mark_delivery_unknown(job_id=True, lease_token="a" * 64, error="x"),
+        lambda service: service.mark_delivery_unknown(job_id=1, lease_token=None, error="x"),
+        lambda service: service.complete(job_id=1, lease_token="a" * 63),
+        lambda service: service.complete(
+            job_id=1, lease_token="a" * 64, now=datetime(2026, 12, 20, 12)
+        ),
+        lambda service: service.fail(job_id=True, lease_token="a" * 64, error="x"),
+        lambda service: service.fail(job_id=1, lease_token="not-a-token", error="x"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_scheduler_lease_operations_reject_malformed_inputs_before_database_access(call):
+    service = SchedulerService(object())
+    with pytest.raises(SchedulerError):
+        await call(service)
+

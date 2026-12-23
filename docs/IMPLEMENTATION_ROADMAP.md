@@ -4471,3 +4471,10 @@ or a system Opus library and FFmpeg when using FFmpeg-backed audio sources.
 - [x] Require an explicitly supplied claim clock to be a timezone-aware datetime.
 - [x] Preserve the existing valid ranges, UTC normalization and lease/claim semantics.
 - [x] Add parameterized tests proving invalid claim options fail before database access.
+
+## Phase 16 — Release verification (Part 474): validate scheduled-job lease identities and clocks
+
+- [x] Require lease operations to receive positive PostgreSQL INTEGER job IDs and canonical 64-character lowercase hexadecimal lease tokens.
+- [x] Reject malformed or missing lease tokens and naive/non-datetime injected clocks before database access.
+- [x] Preserve generated `secrets.token_hex(32)` lease format, lease-expiry comparisons and stale-token behavior.
+- [x] Add parameterized pre-database coverage across start, unknown, complete and fail transitions.
