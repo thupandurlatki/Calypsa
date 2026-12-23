@@ -1,7 +1,10 @@
+import pytest
+
 from calypsa.permission_catalog import (
     format_permission_catalog_page,
     permission_catalog_pages,
 )
+from calypsa.rbac import RBAC_PERMISSION_CATALOG
 
 
 def test_catalog_pages_cover_every_permission_once():
@@ -25,16 +28,12 @@ def test_catalog_page_groups_namespaces_and_reports_total():
 
 
 def test_catalog_rejects_invalid_page_and_page_size():
-    import pytest
-
     with pytest.raises(ValueError):
         permission_catalog_pages(("logs.view",), page_size=0)
     with pytest.raises(ValueError):
         format_permission_catalog_page(("logs.view",), 2)
 
 def test_application_catalog_has_all_40_entries_across_two_pages():
-    from calypsa.rbac import RBAC_PERMISSION_CATALOG
-
     assert len(RBAC_PERMISSION_CATALOG) == 40
     assert len(set(RBAC_PERMISSION_CATALOG)) == 40
     pages = permission_catalog_pages(RBAC_PERMISSION_CATALOG, page_size=20)
