@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from calypsa.models import Base, GuildRole, PermissionOverride, RolePermission
+from calypsa.models import AuditLogEntry, Base, GuildRole, PermissionOverride, RolePermission
 from calypsa.rbac import RBACService, Subject
 
 
