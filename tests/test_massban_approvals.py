@@ -754,11 +754,16 @@ async def test_executor_commits_expiry_when_approved_request_is_past_deadline(se
                 approve=True, now=created + timedelta(hours=1),
             )
 
+    guild = SimpleNamespace(
+        id=100, owner_id=99,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    reviewer = SimpleNamespace(
+        id=99, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
     outcome = await execute_approved_massban(
-        Database(),
-        guild=SimpleNamespace(id=100),
-        reviewer=SimpleNamespace(id=99),
-        request_id=request.id,
+        Database(), guild=guild, reviewer=reviewer, request_id=request.id,
     )
     assert outcome is None
     async with sessions() as session:
