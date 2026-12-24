@@ -342,3 +342,24 @@ def test_voice_test_command_is_in_the_registered_slash_tree():
     tree = discord.app_commands.CommandTree(client)
     register_core_commands(type("BotStub", (), {"tree": tree})())
     assert any(command.name == "voice-test" for command in tree.get_commands())
+
+
+def test_permission_catalog_has_prefix_and_slash_parity():
+    from calypsa.bot import permission_catalog_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "permission-catalog"
+    )
+    assert prefix.name == permission_catalog_command.name == "permission-catalog"
+
+
+def test_permission_catalog_prefix_exposes_page_argument():
+    from calypsa.prefix_commands import PrefixCommands
+
+    command = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "permission-catalog"
+    )
+    assert command.params["page"].default == 1

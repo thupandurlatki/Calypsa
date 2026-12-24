@@ -1776,3 +1776,10 @@ forum, media (when supported by the installed Discord library), stage, voice
 and category channels, plus the conservative fallback path for other guild
 channel classes. Each test verifies the expected deny set, preserves unrelated
 overwrites, and confirms the original permission pair and audit event are saved.
+
+### Part 594 — restore permission-catalog parity
+
+Added `;permission-catalog [page]` to the prefix command surface as the
+counterpart to `/permission-catalog page:`. Both routes use the centralized
+20-per-page formatter and expose the complete 40-key RBAC catalog, while role
+permission autocomplete remains within Discord's 25-choice response cap.

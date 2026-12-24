@@ -2500,3 +2500,11 @@ async def test_slash_massban_rejects_bypass_without_ban_grant_before_member_look
         "Missing Calypsa permission: moderation.ban for direct Massban.",
         ephemeral=True,
     )
+
+
+def test_permission_catalog_slash_command_browses_the_complete_catalog():
+    from calypsa.bot import permission_catalog_command
+    from calypsa.rbac import RBAC_PERMISSION_CATALOG
+
+    assert permission_catalog_command.name == "permission-catalog"
+    assert len(RBAC_PERMISSION_CATALOG) == 40

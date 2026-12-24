@@ -1683,3 +1683,10 @@ the lock. Unlock removes the temporary overwrite when it did not exist
 originally; this returns the child to category inheritance. Older rows without
 the presence marker remain supported and are restored using their saved
 allow/deny bitfields.
+
+### Permission catalog interface parity (Part 594)
+
+The full permission catalog is available via both `;permission-catalog <page>`
+and `/permission-catalog page:<page>`. Keep the central formatter as the
+single source of ordering/pagination truth; autocomplete still uses Discord's
+25-choice maximum and searches the whole catalog.

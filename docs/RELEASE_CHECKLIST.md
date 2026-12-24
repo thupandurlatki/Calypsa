@@ -559,3 +559,5 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify legacy rows containing only allow and deny remain supported.
 - [ ] Verify malformed present values fail closed without deleting saved lock state.
 - [ ] Verify category and child lock/unlock order preserves permission inheritance.
+
+- [ ] Verify `;permission-catalog <page>` and `/permission-catalog page:<page>` expose the same 40 permission keys and page boundaries.
