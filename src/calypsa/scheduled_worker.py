@@ -599,9 +599,15 @@ class ScheduledJobWorker:
                     job.job_type == "structure_restore"
                     and recovery_outcome_is_ambiguous(exc)
                 )
-                ambiguous_external = job.job_type in {"role_action", "security_action", "voice_test"} and not isinstance(exc, SchedulerError)
+                ambiguous_external = (
+                    job.job_type in {"role_action", "security_action", "voice_test"}
+                    and not isinstance(exc, SchedulerError)
+                )
                 terminal_external_failure = (
-                    job.job_type in {"moderation_action", "channel_action", "role_action", "security_action", "voice_test"}
+                    job.job_type in {
+                        "moderation_action", "channel_action", "role_action",
+                        "structure_restore", "security_action", "voice_test",
+                    }
                     and isinstance(exc, SchedulerError)
                 ) or (
                     job.job_type == "moderation_action"
@@ -610,6 +616,8 @@ class ScheduledJobWorker:
                     job.job_type == "channel_action"
                     and isinstance(exc, ChannelManagementError)
                     and not ambiguous_channel
+                ) or (
+                    job.job_type in {"community_poll_create", "community_giveaway_create", "ticket_close"}
                 )
                 await self._finish(
                     job,
