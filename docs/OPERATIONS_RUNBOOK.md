@@ -1786,8 +1786,9 @@ without an extra confirmation step and that global slowmode requires both
 ## RBAC permission grant validation (Part 612)
 
 Role-permission updates are restricted to the canonical 40-key Calypsa
-permission catalog. The built-in global `*` wildcard remains supported for
-the seeded Admin role. Unknown or retired permission strings are rejected
+permission catalog. The built-in global `*` wildcard remains on the seeded
+Admin role but cannot be newly assigned to arbitrary roles. Unknown, retired
+or non-assignable permission strings are rejected
 with a validation error by the shared RBAC service, whether the request
 originates from a prefix command, slash command or Dashboard API. Existing
 unknown rows are preserved and displayed so an administrator can review and

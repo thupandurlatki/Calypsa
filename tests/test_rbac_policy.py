@@ -371,7 +371,7 @@ async def test_list_roles_rejects_invalid_guild_ids_before_database_access(guild
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "permission",
-    ["moderation.case", "moderation.bna", "community.admin", "made.up.permission"],
+    ["moderation.case", "moderation.bna", "community.admin", "made.up.permission", "*"],
 )
 async def test_role_permission_mutation_rejects_unregistered_catalog_keys_before_database_access(permission):
     from calypsa.rbac import RBACService, Subject
@@ -386,9 +386,10 @@ async def test_role_permission_mutation_rejects_unregistered_catalog_keys_before
         await service.set_role_permission(1, permission, True, actor)
 
 
-def test_registered_permission_key_accepts_all_catalog_entries_and_global_admin_wildcard():
+def test_registered_permission_key_accepts_only_the_catalog_not_the_admin_wildcard():
     from calypsa.rbac import RBAC_PERMISSION_CATALOG, _registered_permission_key
 
     assert tuple(_registered_permission_key(key) for key in RBAC_PERMISSION_CATALOG) == RBAC_PERMISSION_CATALOG
     assert _registered_permission_key(" MODERATION.BAN ", normalize=True) == "moderation.ban"
-    assert _registered_permission_key("*") == "*"
+    with pytest.raises(ValueError, match="non-assignable"):
+        _registered_permission_key("*")

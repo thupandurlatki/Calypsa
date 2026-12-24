@@ -5359,10 +5359,10 @@ keeps both command surfaces consistent and has direct boundary tests.
 ### Part 612 — validate RBAC grants against the canonical catalog
 
 Role-permission mutations now accept only one of the 40 registered Calypsa
-permission keys, with the built-in global `*` wildcard retained for backward
-compatibility with the seeded Admin role. Unknown or retired keys are rejected
-before a database lookup, so misspellings such as `moderation.case` cannot
-become new grants. Prefix, slash and Dashboard role-permission mutation paths
+permission keys. The built-in global `*` wildcard remains seeded on the Admin
+system role but cannot be newly assigned to arbitrary roles. Unknown, retired
+or non-assignable keys are rejected before a database lookup, so misspellings
+such as `moderation.case` cannot become new grants. Prefix, slash and Dashboard role-permission mutation paths
 share the same RBAC service boundary; catalog/autocomplete coverage and
 permission checks remain unchanged. Existing legacy rows are not deleted
 automatically and remain visible for deliberate administrator cleanup.

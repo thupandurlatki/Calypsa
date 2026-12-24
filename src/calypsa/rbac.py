@@ -106,9 +106,9 @@ def _permission_key(value: object, *, normalize: bool = False) -> str:
 def _registered_permission_key(value: object, *, normalize: bool = False) -> str:
     """Validate a grant against the canonical catalog, retaining the built-in global wildcard."""
     permission = _permission_key(value, normalize=normalize)
-    if permission != "*" and permission not in RBAC_PERMISSION_CATALOG:
+    if permission not in RBAC_PERMISSION_CATALOG:
         raise ValueError(
-            "Unknown Calypsa permission key. Choose a registered key from /permission-catalog."
+            "Unknown or non-assignable Calypsa permission key. Choose a registered key from /permission-catalog."
         )
     return permission
 
