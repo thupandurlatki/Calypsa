@@ -236,6 +236,12 @@ def _serialize_community(settings, suggestions, reports, polls, giveaways, ticke
 
 DISCORD_API_BASE = "https://discord.com/api/v10"
 DISCORD_MANAGE_ROLES = 1 << 28
+DISCORD_ADMINISTRATOR = 1 << 3
+DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS = sum(
+    1 << bit for bit in (
+        1, 2, 3, 4, 5, 7, 13, 27, 28, 29, 30, 33, 34, 40,
+    )
+)
 
 
 async def _discord_api_request(
@@ -326,6 +332,7 @@ async def _validate_reaction_panel_targets(guild_id: int, channel_id: int, role_
         role = role_by_id.get(str(role_id))
         if role is None:
             raise HTTPException(status_code=422, detail=f"Role {role_id} does not belong to this server.")
+        role_permissions = int(role.get("permissions", "0"))
         if (
             str(role_id) == str(guild_id)
             or role.get("managed", False)
@@ -334,6 +341,11 @@ async def _validate_reaction_panel_targets(guild_id: int, channel_id: int, role_
             raise HTTPException(
                 status_code=422,
                 detail=f"Role {role.get('name', role_id)} is above or equal to Calypsa's highest role, or is managed.",
+            )
+        if role_permissions & DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Role {role.get('name', role_id)} has elevated permissions and cannot be self-assigned.",
             )
 
 
@@ -649,6 +661,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             and str(role.get("id")) != str(guild_id)
             and not role.get("managed", False)
             and int(role.get("position", 0)) < highest_bot_position
+            and not (int(role.get("permissions", "0")) & DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS)
         ]
         assignable.sort(key=lambda role: (role["position"], role["name"].casefold()), reverse=True)
         return {"roles": assignable}
