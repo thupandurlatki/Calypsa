@@ -471,10 +471,13 @@ class ScheduledJobWorker:
             if not isinstance(destination, discord.TextChannel):
                 raise SchedulerError("The transcript archive channel is unavailable; the ticket remains open.")
             marker = f"[Calypsa ticket transcript #{ticket.id}]"
-            if not any(
-                self.bot.user is not None and archived.author.id == self.bot.user.id and marker in archived.content
-                async for archived in destination.history(limit=100)
-            ):
+            already_archived = False
+            if self.bot.user is not None:
+                async for archived in destination.history(limit=100):
+                    if archived.author.id == self.bot.user.id and marker in archived.content:
+                        already_archived = True
+                        break
+            if not already_archived:
                 transcript_file = discord.File(
                     io.BytesIO((transcript or "No messages recorded.").encode("utf-8")),
                     filename=f"ticket-{ticket.id}-transcript.txt",
