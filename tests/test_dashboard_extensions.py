@@ -136,3 +136,11 @@ def test_reaction_role_panel_discord_emoji_formatting():
     }
     assert _panel_reaction_path_emoji("<:party:123456789012345678>") == "party%3A123456789012345678"
     assert _reaction_panel_prefix("buttons", "unique") == "__calypsa_buttons_unique__:"
+
+
+
+def test_reaction_role_panels_block_privileged_self_assignable_roles():
+    from calypsa.dashboard_extensions import DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS
+
+    for permission_bit in (1, 2, 3, 4, 5, 7, 13, 27, 28, 29, 30, 33, 34, 40):
+        assert DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS & (1 << permission_bit)
