@@ -1781,3 +1781,14 @@ Keep generated `;help lockdown` and slash help aligned with the implemented
 modes: `full`, `slow [seconds]`, and `disable`. State that commands run
 without an extra confirmation step and that global slowmode requires both
 `channels.lockdown` and per-channel `channels.slowmode` grants.
+
+
+## RBAC permission grant validation (Part 612)
+
+Role-permission updates are restricted to the canonical 40-key Calypsa
+permission catalog. The built-in global `*` wildcard remains supported for
+the seeded Admin role. Unknown or retired permission strings are rejected
+with a validation error by the shared RBAC service, whether the request
+originates from a prefix command, slash command or Dashboard API. Existing
+unknown rows are preserved and displayed so an administrator can review and
+remove them; the application does not silently rewrite stored role policy.

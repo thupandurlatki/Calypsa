@@ -11,7 +11,7 @@ The signed-in dashboard currently provides:
 - Discord OAuth sign-in, manageable-server discovery, server selection, workspace loading and logout.
 - Per-server Calypsa enable/disable controls.
 - Security settings for raid protection, anti-nuke thresholds, honeypot and alert-channel configuration.
-- Calypsa RBAC roles, permission grants/revocations and member assignments, with server-side permission enforcement.
+- Calypsa RBAC roles, permission grants/revocations and member assignments, with server-side permission enforcement. New grants are restricted to the canonical registered permission catalog; unknown legacy rows remain visible for deliberate cleanup.
 - AutoMod settings, keyword/domain rules and rule enable/disable operations.
 - Moderation case history, filters and CSV export.
 - Audit history, filters, pagination and CSV export.

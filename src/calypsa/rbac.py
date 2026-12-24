@@ -103,6 +103,16 @@ def _permission_key(value: object, *, normalize: bool = False) -> str:
     return permission
 
 
+def _registered_permission_key(value: object, *, normalize: bool = False) -> str:
+    """Validate a grant against the canonical catalog, retaining the built-in global wildcard."""
+    permission = _permission_key(value, normalize=normalize)
+    if permission != "*" and permission not in RBAC_PERMISSION_CATALOG:
+        raise ValueError(
+            "Unknown Calypsa permission key. Choose a registered key from /permission-catalog."
+        )
+    return permission
+
+
 def _validate_subject(subject: object) -> Subject:
     if not isinstance(subject, Subject):
         raise ValueError("RBAC subject must be a Subject.")
@@ -308,7 +318,7 @@ class RBACService:
         self, role_id: int, permission: str, enabled: bool, actor: Subject
     ) -> None:
         role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
-        permission = _permission_key(permission, normalize=True)
+        permission = _registered_permission_key(permission, normalize=True)
         if not isinstance(enabled, bool):
             raise ValueError("Permission enabled flag must be a boolean.")
         _validate_subject(actor)

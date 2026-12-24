@@ -365,3 +365,30 @@ async def test_list_roles_rejects_invalid_guild_ids_before_database_access(guild
     service = RBACService(NoDatabaseAccess())
     with pytest.raises(ValueError, match="Guild ID"):
         await service.list_roles(guild_id)
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "permission",
+    ["moderation.case", "moderation.bna", "community.admin", "made.up.permission"],
+)
+async def test_role_permission_mutation_rejects_unregistered_catalog_keys_before_database_access(permission):
+    from calypsa.rbac import RBACService, Subject
+
+    class NoDatabaseAccess:
+        def __getattr__(self, name):
+            raise AssertionError(f"Database access attempted through {name}")
+
+    service = RBACService(NoDatabaseAccess())
+    actor = Subject(guild_id=950, user_id=9001, is_guild_owner=True)
+    with pytest.raises(ValueError, match="Unknown Calypsa permission key"):
+        await service.set_role_permission(1, permission, True, actor)
+
+
+def test_registered_permission_key_accepts_all_catalog_entries_and_global_admin_wildcard():
+    from calypsa.rbac import RBAC_PERMISSION_CATALOG, _registered_permission_key
+
+    assert tuple(_registered_permission_key(key) for key in RBAC_PERMISSION_CATALOG) == RBAC_PERMISSION_CATALOG
+    assert _registered_permission_key(" MODERATION.BAN ", normalize=True) == "moderation.ban"
+    assert _registered_permission_key("*") == "*"

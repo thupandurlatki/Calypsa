@@ -631,3 +631,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the last page links back to the preceding page, never to itself.
 - [ ] Verify a one-page catalog reports its end without a fake next-page link.
 - [ ] Verify prefix and slash command surfaces use the same tested navigation helper.
+
+
+## RBAC grant catalog validation (Part 612)
+
+- [ ] Verify all 40 registered permission keys can be granted or removed.
+- [ ] Verify the built-in global `*` wildcard remains compatible with the seeded Admin role.
+- [ ] Verify unknown, misspelled and retired keys are rejected before database access.
+- [ ] Verify prefix/slash autocomplete and Dashboard pickers still use the canonical catalog.
+- [ ] Preserve existing legacy database grants for administrator review; do not silently delete them.
