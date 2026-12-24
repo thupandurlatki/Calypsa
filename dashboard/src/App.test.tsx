@@ -260,6 +260,28 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByRole("button", { name: "Disable Calypsa" })).toBeInTheDocument();
   });
 
+  it("keeps a server uninitialized when first-run setup fails", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({
+        configuration: { configured: false, enabled: null },
+        can_view_audit: false,
+        audit: null
+      })))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const overview = await screen.findByRole("region", { name: "Server overview" });
+    fireEvent.click(screen.getByRole("button", { name: "Initialize Calypsa" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server setting could not be updated.");
+    expect(overview).toHaveTextContent("Not initialized");
+    expect(overview).toHaveTextContent("Awaiting setup");
+    expect(screen.getByRole("button", { name: "Initialize Calypsa" })).toBeInTheDocument();
+  });
+
   it("renders Discord server icons with decorative alternative text", async () => {
     const guildWithIcon = { ...guild, icon: "abc123hash" };
     vi.stubGlobal("fetch", vi.fn()
