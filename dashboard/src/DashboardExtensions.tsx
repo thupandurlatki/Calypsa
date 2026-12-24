@@ -383,7 +383,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 </div>
                 <p className="operations-wide muted">
                   Emoji reactions need a unique emoji per option. Buttons and dropdowns can use an optional emoji.
-                  Calypsa only offers roles it can safely assign based on its current Discord role hierarchy.
+                  Calypsa only offers roles below its highest role and excludes admin/moderation permissions from self-assignment.
                 </p>
                 <button type="submit" className="secondary-button" disabled={busy || !reactionPanelOptions.some(option => option.label.trim() && option.role_id)}>Publish role panel</button>
               </form>
