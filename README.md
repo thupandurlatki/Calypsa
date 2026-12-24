@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 570 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 575 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1639,3 +1639,13 @@ pytest timeout remains in force. These limits distinguish a slow suite from a
 hung job and keep the latest branch validation from being buried under stale
 runs. No application runtime, command, RBAC, database schema or Railway
 configuration changes are introduced.
+
+
+### Phase 16 — Release verification (Part 575): exercise the prefix direct-bypass route
+
+A command-level regression now exercises the prefix Massban path for a
+non-owner actor with the bypass grant. It verifies the handler rechecks
+`moderation.massban` and `moderation.massban.bypass_approval` after member
+resolution, then calls the direct executor instead of creating a two-person
+approval request. The top-level project status is also synchronized to Part
+575 so it no longer understates the completed release-verification work.

@@ -1493,3 +1493,13 @@ PostgreSQL integration suite, 15 minutes for security/dependency checks, and
 per-test timeout remains separate and should identify an individual hanging
 test. When diagnosing CI, inspect the newest run for the ref first; old runs
 may be cancelled automatically after a new commit.
+
+
+## Prefix direct-bypass command regression (Part 575)
+
+The prefix Massban regression exercises the command callback with an explicit
+bypass grant and confirms it selects `execute_massban_without_approval`
+after rechecking both RBAC permissions. This protects the user-facing command
+route in addition to the direct service test: having the permission must not
+silently route the user into the two-person approval queue. The independent
+request-review identity check is still a separate invariant.

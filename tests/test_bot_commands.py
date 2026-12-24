@@ -2062,3 +2062,67 @@ async def test_prefix_direct_massban_reports_expected_authorization_rejection(mo
     ctx.reply.assert_awaited_once_with(
         f"Direct massban rejected: {message}", mention_author=False,
     )
+
+
+@pytest.mark.asyncio
+async def test_prefix_massban_routes_bypass_grant_to_direct_executor(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.rbac import RBACService
+
+    checked_permissions = []
+    executions = []
+
+    async def allowed(self, subject, permission):
+        checked_permissions.append(permission)
+        return SimpleNamespace(allowed=True)
+
+    async def direct_execute(database, *, guild, actor, targets, reason):
+        executions.append((guild.id, actor.id, [item.id for item in targets], reason))
+        return [{"target_id": 11, "status": "completed", "case_number": 1211}]
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+    target = SimpleNamespace(id=11, guild=SimpleNamespace(id=100))
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        get_member=lambda member_id: target if member_id == 11 else None,
+    )
+    database = Database()
+    cog = PrefixCommands(SimpleNamespace(database=database))
+    monkeypatch.setattr(cog, "_database", lambda ctx: (database, guild, actor))
+
+    async def massban_allowed(*args, **kwargs):
+        return True
+
+    monkeypatch.setattr(cog, "_allowed", massban_allowed)
+    monkeypatch.setattr(RBACService, "check", allowed)
+    monkeypatch.setattr(
+        "calypsa.prefix_commands.execute_massban_without_approval",
+        direct_execute,
+    )
+    ctx = SimpleNamespace(reply=AsyncMock())
+
+    await cog.massban_prefix.callback(
+        cog, ctx, "11", "CONFIRM", reason="Authorized direct bypass",
+    )
+
+    assert checked_permissions == [
+        "moderation.massban",
+        "moderation.massban.bypass_approval",
+    ]
+    assert executions == [(100, 42, [11], "Authorized direct bypass")]
+    ctx.reply.assert_awaited_once()
+    assert "Direct massban finished: **1/1** succeeded" in ctx.reply.await_args.args[0]

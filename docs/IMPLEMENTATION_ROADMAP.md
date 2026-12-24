@@ -5018,3 +5018,12 @@ changed.
 - Keep the 180-second per-test pytest timeout; job caps are an additional whole-job safety net, not a replacement.
 - Verify the newest branch run executes while older same-ref runs are cancelled, and ensure each job has an explicit timeout.
 - No application behavior, production dependencies, schema, migrations, command, RBAC or Railway config changes.
+
+
+### Phase 16 — Release verification (Part 575): exercise the prefix direct-bypass route
+
+- Add a command-level regression using a non-owner actor with explicit Massban bypass authorization.
+- Verify the prefix handler rechecks `moderation.massban` and `moderation.massban.bypass_approval` after member resolution and invokes the direct executor.
+- Verify the command does not fall through to create a two-person approval request.
+- Synchronize the README current-status marker to Part 575.
+- Preserve the slash confirmation path, explicit audit, independent approval invariant and service-boundary validation; no schema migration is required.

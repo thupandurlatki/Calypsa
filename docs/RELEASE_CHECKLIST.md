@@ -437,3 +437,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the 180-second pytest per-test timeout remains enabled.
 - [ ] Confirm the newest branch run reaches a terminal result; do not treat queued or cancelled older runs as test failures.
 - [ ] Verify no runtime package, code path, database schema, migration or Railway setting changed.
+
+
+## Prefix direct-bypass route regression (Part 575)
+
+- [ ] Verify a non-owner with `moderation.massban` and `moderation.massban.bypass_approval` uses direct Massban from the prefix command.
+- [ ] Verify both permissions are checked after target resolution and the shared direct executor is called.
+- [ ] Verify no approval-request path is invoked for the bypass-granted prefix command.
+- [ ] Verify slash confirmation still uses the direct executor when the confirmation was created with bypass enabled.
+- [ ] Verify README current status matches the latest completed phase part.
