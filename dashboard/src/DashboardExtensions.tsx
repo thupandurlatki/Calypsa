@@ -342,6 +342,14 @@ export default function DashboardExtensions({ guildId }: Props) {
               </form>
               <form className="operations-form" aria-label="Create reaction role panel" onChange={() => setRolePanelValidationError("")} onSubmit={event => {
                 event.preventDefault();
+                if (!reactionPanelTitle.trim() || reactionPanelTitle.trim().length > 256) {
+                  setRolePanelValidationError("Panel title must contain 1–256 characters.");
+                  return;
+                }
+                if (reactionPanelDescription.trim().length > 4000) {
+                  setRolePanelValidationError("Panel description cannot exceed 4,000 characters.");
+                  return;
+                }
                 const validation = validateRolePanelOptions(reactionPanelType, reactionPanelOptions);
                 if (!validation.valid) {
                   setRolePanelValidationError(validation.error);
@@ -380,11 +388,11 @@ export default function DashboardExtensions({ guildId }: Props) {
                     <option value="">Choose a role</option>
                     {roleCatalog.map(role => <option key={role.id} value={role.id}>{role.name} · {role.id}</option>)}
                   </select></label>
-                  <button type="button" className="danger-button" disabled={busy || reactionPanelOptions.length <= 1} onClick={() => setReactionPanelOptions(current => current.filter((_item,itemIndex) => itemIndex !== index))}>Remove</button>
+                  <button type="button" className="danger-button" disabled={busy || reactionPanelOptions.length <= 1} onClick={() => { setRolePanelValidationError(""); setReactionPanelOptions(current => current.filter((_item,itemIndex) => itemIndex !== index)); }}>Remove</button>
                 </div>)}
                 <div className="operations-wide operation-actions">
                   <span className="muted">{roleChannels.length} text channels · {roleCatalog.length} assignable roles.</span>
-                  <button type="button" className="secondary-button" disabled={busy || reactionPanelOptions.length >= 25} onClick={() => setReactionPanelOptions(current => [...current,{emoji:"",label:"",role_id:""}])}>Add option</button>
+                  <button type="button" className="secondary-button" disabled={busy || reactionPanelOptions.length >= 25} onClick={() => { setRolePanelValidationError(""); setReactionPanelOptions(current => [...current,{emoji:"",label:"",role_id:""}]); }}>Add option</button>
                 </div>
                 <p className="operations-wide muted">
                   Emoji reactions need a unique emoji per option. Buttons and dropdowns can use an optional emoji.
