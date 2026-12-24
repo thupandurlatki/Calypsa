@@ -1019,7 +1019,15 @@ class CalypsaBot(commands.Bot):
             except Exception:
                 log.exception("Giveaway reaction processing failed for message %s.", payload.message_id)
         member = guild.get_member(payload.user_id)
-        if member is None or member.bot or member.id == guild.owner_id:
+        if member is None:
+            try:
+                member = await guild.fetch_member(payload.user_id)
+            except discord.NotFound:
+                return
+            except discord.HTTPException:
+                log.warning("Could not resolve reaction-role member %s in guild %s.", payload.user_id, guild.id)
+                return
+        if member.bot or member.id == guild.owner_id:
             return
         try:
             async with self.database.session() as session:
