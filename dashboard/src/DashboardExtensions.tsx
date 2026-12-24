@@ -52,6 +52,7 @@ type AllowlistData = {
 };
 
 type VoiceRuntime = Record<string, string | boolean>;
+type ModStats = { rows:{moderator_user_id:string; action:string; count:number; last_action_at:string|null}[] };
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { credentials: "same-origin", ...init });
@@ -80,6 +81,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [community, setCommunity] = useState<CommunityData | null>(null);
+  const [modStats, setModStats] = useState<ModStats | null>(null);
   const [jobs, setJobs] = useState<{id:number; job_type:string; status:string; run_at:string|null; last_error:string|null; attempts:number; max_attempts:number}[]>([]);
   const [roles, setRoles] = useState<RoleData | null>(null);
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
@@ -126,6 +128,9 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [allowlistReason, setAllowlistReason] = useState("");
   const [retentionDays, setRetentionDays] = useState("365");
   const [auditChannel, setAuditChannel] = useState("");
+  const [ticketCategory, setTicketCategory] = useState("");
+  const [ticketStaffRole, setTicketStaffRole] = useState("");
+  const [ticketTranscriptChannel, setTicketTranscriptChannel] = useState("");
 
   const base = "/api/v1/guilds/" + encodeURIComponent(guildId);
 
@@ -137,6 +142,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       const requests: Promise<unknown>[] = [];
       requests.push(
         caps.community ? request<CommunityData>(base + "/community") : Promise.resolve(null),
+        request<ModStats>(base + "/moderation/stats").catch(() => ({rows: []})),
         request<{jobs: typeof jobs}>(base + "/dashboard-extensions/jobs").catch(() => ({jobs: []})),
         caps.roles ? request<RoleData>(base + "/roles/lifecycle") : Promise.resolve(null),
         caps.security ? request<RecoveryData>(base + "/recovery") : Promise.resolve(null),
@@ -146,8 +152,9 @@ export default function DashboardExtensions({ guildId }: Props) {
         caps.allowlist ? request<AllowlistData>(base + "/security/allowlist") : Promise.resolve(null),
         caps.voice ? request<VoiceRuntime>(base + "/voice/runtime") : Promise.resolve(null)
       );
-      const [communityData, jobsData, rolesData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime] = await Promise.all(requests);
+      const [communityData, statsData, jobsData, rolesData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime] = await Promise.all(requests);
       setCommunity(communityData as CommunityData | null);
+      setModStats(statsData as ModStats);
       setJobs((jobsData as {jobs: typeof jobs}).jobs ?? []);
       setRoles(rolesData as RoleData | null);
       setAutoroleRole((rolesData as RoleData | null)?.autorole ?? "");
@@ -251,6 +258,16 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <label><span>Report channel ID</span><input inputMode="numeric" value={reportChannel} onChange={event => setReportChannel(event.target.value)} /></label>
                 <button className="secondary-button" type="submit" disabled={busy}>Save community settings</button>
               </form>
+              <form className="operations-form" onSubmit={event=>{event.preventDefault();void mutate(async()=>{
+                await request(base+"/community/tickets/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+                  category_id:ticketCategory||null, staff_role_id:ticketStaffRole||null, transcript_channel_id:ticketTranscriptChannel||null
+                })});
+              },"Ticket settings saved.");}}>
+                <label><span>Ticket category ID</span><input value={ticketCategory} onChange={event=>setTicketCategory(event.target.value)} /></label>
+                <label><span>Ticket staff role ID</span><input value={ticketStaffRole} onChange={event=>setTicketStaffRole(event.target.value)} /></label>
+                <label><span>Transcript channel ID</span><input value={ticketTranscriptChannel} onChange={event=>setTicketTranscriptChannel(event.target.value)} /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Save ticket settings</button>
+              </form>
               <div className="operations-health">
                 <span>{community.suggestions.length} suggestions</span><span>{community.reports.length} reports</span>
                 <span>{community.polls.length} polls</span><span>{community.giveaways.length} giveaways</span>
@@ -267,6 +284,13 @@ export default function DashboardExtensions({ guildId }: Props) {
                           });
                         }, "Suggestion review saved.")}>{status}</button>)}
                     </div>
+                  </li>
+                ))}
+                {community.tickets.slice(0, 12).map(item => (
+                  <li key={"t"+item.id}><div><strong>Ticket #{item.id} · {item.status}</strong><span>Channel {item.channel_id} · Opener {item.opener_id}</span></div>
+                    {item.status === "open" && <button type="button" className="danger-button" disabled={busy} onClick={()=>void mutate(async()=>{
+                      await request(base+"/community/tickets/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({channel_id:item.channel_id})});
+                    },"Ticket close queued to the bot.")}>Close ticket</button>}
                   </li>
                 ))}
                 {community.reports.slice(0, 8).map(item => (
@@ -478,6 +502,12 @@ export default function DashboardExtensions({ guildId }: Props) {
               <ul className="operations-list">
                 {jobs.slice(0,20).map(job => <li key={job.id}><div><strong>#{job.id} · {job.job_type.replaceAll("_"," ")} · {job.status.replaceAll("_"," ")}</strong><span>{date(job.run_at)} · Attempts {job.attempts}/{job.max_attempts}</span>{job.last_error && <small className="operation-bad">{job.last_error}</small>}</div></li>)}
               </ul>
+            </section>
+          )}
+          {modStats && modStats.rows.length > 0 && (
+            <section className="operations-subpanel" aria-label="Moderation statistics">
+              <div className="operations-subheading"><div><h3>Moderation statistics</h3><p>Completed and partial actions grouped by moderator and action.</p></div><span className="guild-count">{modStats.rows.length} ROWS</span></div>
+              <ul className="operations-list">{modStats.rows.slice(0,30).map(row=><li key={row.moderator_user_id+"-"+row.action}><div><strong>{row.action.toUpperCase()} · {row.count}</strong><span>Moderator {row.moderator_user_id} · Last {date(row.last_action_at)}</span></div></li>)}</ul>
             </section>
           )}
           {error && <p className="error" role="alert">{error}</p>}
