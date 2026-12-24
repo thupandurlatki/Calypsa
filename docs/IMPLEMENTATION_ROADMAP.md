@@ -5298,3 +5298,18 @@ Updated the prefix command docstring and slash command description to state
 the accepted `full`, `slow`, and `disable` modes, the optional seconds
 argument, required slowmode permission and the removal of confirmation prompts.
 Added help-rendering regressions for both prefix and slash documentation.
+
+
+### Part 615 — validate reaction-role panel options before publishing
+
+The Extended Management role-panel form now validates all options before sending
+the creation request. Every option must have a non-empty label and a distinct
+assignable role. Reaction panels require a non-empty, unique emoji for each
+option; duplicate Unicode presentations and different custom-emoji mentions
+that reference the same Discord emoji ID are treated as duplicates. Button and
+dropdown panel emojis remain optional. The UI reports the offending option and
+does not submit invalid forms. The shared validation helper and Dashboard
+integration tests cover duplicate roles, duplicate emojis, empty rows, the
+25-option limit, and optional button/dropdown emojis. The API remains the
+authoritative validation boundary; no API contract, database migration,
+permission, dependency or Railway variable changes are required.
