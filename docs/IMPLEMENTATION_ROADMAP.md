@@ -4953,7 +4953,7 @@ changed.
 ### Phase 16 — Release verification (Part 567): bounded test execution and CI hang diagnostics
 
 - Add the development-only `pytest-timeout` plugin and set a conservative 180-second timeout per test, including fixture setup and teardown.
-- Emit verbose pytest node IDs in the unit-test and PostgreSQL integration jobs so the last running case is visible in CI logs.
+- Use concise `-q -ra --tb=short --durations=20` output in unit and PostgreSQL jobs; timeout reports still identify the failed node and print a stack dump without the full-suite `-vv` log volume.
 - Make a genuinely stuck test fail with a stack dump instead of consuming the full runner window without identifying the active case.
 - Keep the plugin out of production dependencies; no runtime behavior, application config, schema, migration, command, RBAC or Railway variable changes.
 
@@ -5062,3 +5062,11 @@ changed.
 - Keep failed-node summaries and the 20 slowest tests visible without printing every test's full verbose detail.
 - Investigate previous Python jobs whose GitHub log retrieval exceeded the 64 MB response limit (reported log size approximately 908 MB); do not assume the underlying test assertions failed solely from an oversized log.
 - No production dependencies, runtime code, schema or migration changes.
+
+
+### Phase 16 — Release verification (Part 580): reconcile timeout documentation with bounded CI output
+
+- Replace the remaining Part 567 reference to verbose node-by-node output.
+- Align roadmap instructions with `-q -ra --tb=short --durations=20`.
+- Preserve the 180-second test timeout, failed-node report and timeout stack dump.
+- Confirm the runbook/checklist no longer prescribe `pytest -vv`.

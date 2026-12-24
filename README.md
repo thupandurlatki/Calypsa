@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 579 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 580 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1695,3 +1695,12 @@ runs. The 180-second per-test timeout and stack dump remain enabled; failed
 node IDs appear in the short summary, and the slowest 20 tests are listed.
 This replaces the log-heavy verbosity setting without weakening the timeout
 or test coverage.
+
+
+### Phase 16 — Release verification (Part 580): reconcile timeout documentation with bounded CI output
+
+Updated the earlier Part 567 roadmap, runbook and release checklist so they
+describe the Part 579 concise pytest output rather than the superseded `-vv`
+setting. This removes contradictory operator instructions: CI now summarizes
+failures and slowest tests while retaining the 180-second timeout and stack
+dump.

@@ -370,7 +370,7 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify the development extra installs `pytest-timeout>=2.4.0,<2.5.0` (the yanked 2.5.0 release is excluded).
 - [ ] Verify pytest applies a 180-second timeout to each test, including fixtures.
-- [ ] Verify CI prints verbose node IDs for unit and PostgreSQL integration tests.
+- [ ] Verify CI uses concise pytest summaries and slowest-test timing output; a timed-out test still identifies its node and stack dump.
 - [ ] Verify a deliberately stalled test reports the active node and stack dump rather than hanging indefinitely.
 - [ ] Verify the plugin is not included in production dependencies and no application/runtime behavior or schema changes occur.
 
@@ -481,3 +481,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the 180-second per-test timeout remains active and still emits a stack dump on a timeout.
 - [ ] Verify failed test summaries name the affected node and completed runs list the 20 slowest tests.
 - [ ] Verify CI logs stay within retrievable bounds; do not interpret an oversized/unavailable log as a confirmed test assertion failure.
+
+
+## CI timeout documentation consistency (Part 580)
+
+- [ ] Verify README, roadmap, runbook and checklist all describe concise pytest output.
+- [ ] Verify no operator instructions recommend `pytest -vv` for the full suite.
+- [ ] Verify timeout reports still identify the failing node and include thread stacks.

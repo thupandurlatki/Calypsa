@@ -1407,11 +1407,12 @@ permissions. No database migration or manual recovery is required.
 
 The development extra installs `pytest-timeout`, and the shared pytest
 configuration limits one test—including its fixture setup and teardown—to
-180 seconds. CI uses verbose output so the last active node ID identifies the
-case that exceeded the limit. On POSIX runners the plugin uses its signal-based
+180 seconds. CI uses `-q -ra --tb=short --durations=20` rather than
+full-suite `-vv` output: failed-node summaries identify the test, and completed
+runs list the 20 slowest cases. On POSIX runners the plugin uses its signal-based
 handler by default and prints thread stacks when timing out; on platforms where
 that handler is unavailable it uses the plugin's supported fallback. Reproduce
-a timeout by running the displayed node ID alone, then inspect the stack dump
+a timeout by running the reported node ID alone, then inspect the stack dump
 before changing application code. The plugin is development-only and is not
 installed into the bot, API or dashboard production images.
 
@@ -1548,3 +1549,11 @@ remains configured in `pyproject.toml`; its timeout failure report identifies
 the node and prints thread stacks. `-ra` summarizes failures and skips,
 `--tb=short` keeps tracebacks compact, and `--durations=20` identifies the
 slowest cases on a completed run.
+
+
+## CI pytest output documentation correction (Part 580)
+
+The original Part 567 text recommending verbose node output was superseded by
+Part 579. Use the concise invocation `-q -ra --tb=short --durations=20` in
+CI, while relying on the per-test timeout failure report and stack dump to
+identify hangs. Do not restore full-suite `-vv` output.
