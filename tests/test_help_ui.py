@@ -127,6 +127,27 @@ def test_global_lockdown_help_explains_both_required_permissions():
     assert "`;lockdown" in rendered
     assert "channels.lockdown" in rendered
     assert "channels.slowmode" in rendered
+    assert "full" in rendered
+    assert "slow [seconds]" in rendered
+    assert "disable" in rendered
+
+
+def test_slash_lockdown_modes_are_explained_in_dynamic_help():
+    from calypsa.bot import lockdown_command
+    from calypsa.help_ui import slash_help_pages
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    tree.add_command(lockdown_command)
+    pages = slash_help_pages(tree, ";")
+    rendered = "\\n".join(
+        field.value for page in pages for field in page.fields
+    )
+    assert "`/lockdown`" in rendered
+    assert "full" in rendered
+    assert "slow" in rendered
+    assert "disable" in rendered
+    assert "no confirmation prompt" in rendered
 
 
 def test_permission_catalog_appears_in_role_permission_help_category():

@@ -587,3 +587,5 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the internal massban request path copies from `target_user_ids` and persists via the ORM `target_user_ids` field.
 
 - [ ] Verify non-HTTP lock and unlock transport exceptions preserve recovery state and create *_outcome_unknown audit events without storing exception messages.
+
+- [ ] Verify prefix and slash help explain lockdown full/slow/disable modes, seconds, required permissions and no-confirmation behavior.

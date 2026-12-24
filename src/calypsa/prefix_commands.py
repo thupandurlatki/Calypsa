@@ -837,7 +837,12 @@ class PrefixCommands(commands.Cog):
     async def lockdown_prefix(
         self, ctx: commands.Context, mode: str, seconds: str | None = None,
     ) -> None:
-        """Manage server-wide lockdown; global slowmode needs channels.lockdown and channels.slowmode."""
+        """Run full lockdown, global slowmode, or disable saved locks without a confirmation prompt.
+
+        Use `;lockdown full`, `;lockdown slow [seconds]`, or `;lockdown disable`.
+        Global slowmode requires channels.lockdown and channels.slowmode.
+        """
+
         await self._lockdown(ctx, mode, seconds)
 
     @commands.command(name="panic")

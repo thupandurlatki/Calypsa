@@ -5290,3 +5290,11 @@ escape without an audit event. Those failures can occur after Discord has
 received the request. Both transitions now fail closed: the saved state is
 preserved, an `*_outcome_unknown` audit event records the exception type
 (without exception text), and the caller receives a recovery-oriented error.
+
+
+### Part 606 — make lockdown modes explicit in generated help
+
+Updated the prefix command docstring and slash command description to state
+the accepted `full`, `slow`, and `disable` modes, the optional seconds
+argument, required slowmode permission and the removal of confirmation prompts.
+Added help-rendering regressions for both prefix and slash documentation.

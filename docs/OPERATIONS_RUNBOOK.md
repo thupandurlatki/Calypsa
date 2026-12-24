@@ -1772,3 +1772,10 @@ Calypsa preserves the saved lock state and writes a
 `channel_lock_outcome_unknown` or `channel_unlock_outcome_unknown` audit event
 with only the exception type. Inspect the live overwrite before retrying or
 unlocking; do not remove the recovery record just because the command failed.
+
+### Lockdown help text (Part 606)
+
+Keep generated `;help lockdown` and slash help aligned with the implemented
+modes: `full`, `slow [seconds]`, and `disable`. State that commands run
+without an extra confirmation step and that global slowmode requires both
+`channels.lockdown` and per-channel `channels.slowmode` grants.
