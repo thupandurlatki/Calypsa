@@ -22,7 +22,7 @@ MAX_RETRY_DELAY_SECONDS = 6 * 60 * 60
 EXTERNAL_EFFECT_JOB_TYPES = frozenset({
     "send_message", "moderation_action", "channel_action",
     "role_action", "structure_restore", "security_action", "voice_test",
-    "community_poll_create", "community_giveaway_create",
+    "community_poll_create", "community_giveaway_create", "ticket_close",
 })
 
 
