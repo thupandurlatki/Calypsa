@@ -14,7 +14,7 @@ const jsonResponse = (value: unknown): Response => new Response(JSON.stringify(v
 
 describe("Dashboard reaction role panel publishing", () => {
   it("blocks duplicate reaction emojis before creating a Discord panel", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({
         community: false, community_suggest: false, community_report: false,
