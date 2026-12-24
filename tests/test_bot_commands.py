@@ -1865,10 +1865,13 @@ async def test_direct_massban_confirmation_is_one_shot_during_execution(monkeypa
         def session(self):
             return Session()
 
-    async def allowed(*args, **kwargs):
-        return SimpleNamespace(allowed=True)
+    async def allowed(self, subject, permissions):
+        return {
+            permission: SimpleNamespace(allowed=True)
+            for permission in permissions
+        }
 
-    monkeypatch.setattr(RBACService, "check", allowed)
+    monkeypatch.setattr(RBACService, "check_many", allowed)
 
     actor = SimpleNamespace(id=1001)
     guild = SimpleNamespace(id=2002, owner_id=9999)
@@ -1971,11 +1974,14 @@ async def test_direct_massban_confirmation_reports_expected_authorization_reject
     async def reject(*args, **kwargs):
         raise MassbanApprovalError(message)
 
-    async def allowed(*args, **kwargs):
-        return SimpleNamespace(allowed=True)
+    async def allowed(self, subject, permissions):
+        return {
+            permission: SimpleNamespace(allowed=True)
+            for permission in permissions
+        }
 
     monkeypatch.setattr("calypsa.bot.execute_massban_without_approval", reject)
-    monkeypatch.setattr(RBACService, "check", allowed)
+    monkeypatch.setattr(RBACService, "check_many", allowed)
 
     class Session:
         async def __aenter__(self):
@@ -2021,8 +2027,11 @@ async def test_prefix_direct_massban_reports_expected_authorization_rejection(mo
     async def reject(*args, **kwargs):
         raise MassbanApprovalError(message)
 
-    async def allowed(*args, **kwargs):
-        return SimpleNamespace(allowed=True)
+    async def allowed(self, subject, permissions):
+        return {
+            permission: SimpleNamespace(allowed=True)
+            for permission in permissions
+        }
 
     class Session:
         async def __aenter__(self):
@@ -2050,7 +2059,7 @@ async def test_prefix_direct_massban_reports_expected_authorization_rejection(mo
     async def allow_massban(*args, **kwargs):
         return True
     monkeypatch.setattr(command_set, "_allowed", allow_massban)
-    monkeypatch.setattr(RBACService, "check", allowed)
+    monkeypatch.setattr(RBACService, "check_many", allowed)
     monkeypatch.setattr(
         "calypsa.prefix_commands.execute_massban_without_approval", reject,
     )
@@ -2075,9 +2084,12 @@ async def test_prefix_massban_routes_bypass_grant_to_direct_executor(monkeypatch
     checked_permissions = []
     executions = []
 
-    async def allowed(self, subject, permission):
-        checked_permissions.append(permission)
-        return SimpleNamespace(allowed=True)
+    async def allowed(self, subject, permissions):
+        checked_permissions.append(tuple(permissions))
+        return {
+            permission: SimpleNamespace(allowed=True)
+            for permission in permissions
+        }
 
     async def direct_execute(database, *, guild, actor, targets, reason):
         executions.append((guild.id, actor.id, [item.id for item in targets], reason))
@@ -2108,7 +2120,7 @@ async def test_prefix_massban_routes_bypass_grant_to_direct_executor(monkeypatch
         return True
 
     monkeypatch.setattr(cog, "_allowed", massban_allowed)
-    monkeypatch.setattr(RBACService, "check", allowed)
+    monkeypatch.setattr(RBACService, "check_many", allowed)
     monkeypatch.setattr(
         "calypsa.prefix_commands.execute_massban_without_approval",
         direct_execute,
@@ -2119,11 +2131,11 @@ async def test_prefix_massban_routes_bypass_grant_to_direct_executor(monkeypatch
         cog, ctx, "11", "CONFIRM", reason="Authorized direct bypass",
     )
 
-    assert checked_permissions == [
+    assert checked_permissions == [(
         "moderation.massban",
         "moderation.massban.bypass_approval",
         "moderation.ban",
-    ]
+    )]
     assert executions == [(100, 42, [11], "Authorized direct bypass")]
     ctx.reply.assert_awaited_once()
     assert "Direct massban finished: **1/1** succeeded" in ctx.reply.await_args.args[0]
@@ -2140,11 +2152,14 @@ async def test_direct_massban_confirmation_rechecks_all_three_rbac_grants(monkey
     checked = []
     executor = AsyncMock()
 
-    async def permission_check(self, subject, permission):
-        checked.append(permission)
-        return SimpleNamespace(allowed=permission != "moderation.ban")
+    async def permission_check(self, subject, permissions):
+        checked.append(tuple(permissions))
+        return {
+            permission: SimpleNamespace(allowed=permission != "moderation.ban")
+            for permission in permissions
+        }
 
-    monkeypatch.setattr(RBACService, "check", permission_check)
+    monkeypatch.setattr(RBACService, "check_many", permission_check)
     monkeypatch.setattr("calypsa.bot.execute_massban_without_approval", executor)
 
     class Session:
@@ -2172,11 +2187,11 @@ async def test_direct_massban_confirmation_rechecks_all_three_rbac_grants(monkey
 
     await view.confirm.callback(interaction)
 
-    assert checked == [
+    assert checked == [(
         "moderation.massban",
         "moderation.massban.bypass_approval",
         "moderation.ban",
-    ]
+    )]
     executor.assert_not_awaited()
     interaction.followup.send.assert_awaited_once_with(
         "Direct massban cancelled: missing Calypsa permission(s): moderation.ban.",
@@ -2195,9 +2210,12 @@ async def test_prefix_direct_bypass_requires_moderation_ban_before_execution(mon
     checked = []
     direct_executor = AsyncMock()
 
-    async def permission_check(self, subject, permission):
-        checked.append(permission)
-        return SimpleNamespace(allowed=permission != "moderation.ban")
+    async def permission_check(self, subject, permissions):
+        checked.append(tuple(permissions))
+        return {
+            permission: SimpleNamespace(allowed=permission != "moderation.ban")
+            for permission in permissions
+        }
 
     class Session:
         async def __aenter__(self):
@@ -2224,7 +2242,7 @@ async def test_prefix_direct_bypass_requires_moderation_ban_before_execution(mon
         return True
 
     monkeypatch.setattr(cog, "_allowed", massban_allowed)
-    monkeypatch.setattr(RBACService, "check", permission_check)
+    monkeypatch.setattr(RBACService, "check_many", permission_check)
     monkeypatch.setattr(
         "calypsa.prefix_commands.execute_massban_without_approval",
         direct_executor,
@@ -2235,11 +2253,11 @@ async def test_prefix_direct_bypass_requires_moderation_ban_before_execution(mon
         cog, ctx, "11", "CONFIRM", reason="missing ban grant",
     )
 
-    assert checked == [
+    assert checked == [(
         "moderation.massban",
         "moderation.massban.bypass_approval",
         "moderation.ban",
-    ]
+    )]
     direct_executor.assert_not_awaited()
     ctx.reply.assert_awaited_once_with(
         "Missing Calypsa permission: moderation.ban for direct Massban.",
@@ -2260,9 +2278,12 @@ async def test_prefix_massban_without_bypass_still_submits_two_person_request(mo
     checked = []
     created = []
 
-    async def permission_check(self, subject, permission):
-        checked.append(permission)
-        return SimpleNamespace(allowed=permission == "moderation.massban")
+    async def permission_check(self, subject, permissions):
+        checked.append(tuple(permissions))
+        return {
+            permission: SimpleNamespace(allowed=permission == "moderation.massban")
+            for permission in permissions
+        }
 
     async def create_request(
         self, *, guild, actor, guild_id, requester_id, target_user_ids, reason,
@@ -2298,7 +2319,7 @@ async def test_prefix_massban_without_bypass_still_submits_two_person_request(mo
         return True
 
     monkeypatch.setattr(cog, "_allowed", massban_allowed)
-    monkeypatch.setattr(RBACService, "check", permission_check)
+    monkeypatch.setattr(RBACService, "check_many", permission_check)
     monkeypatch.setattr(MassbanApprovalService, "create_request", create_request)
     direct_executor = AsyncMock()
     monkeypatch.setattr(
@@ -2311,10 +2332,11 @@ async def test_prefix_massban_without_bypass_still_submits_two_person_request(mo
         cog, ctx, "11", "CONFIRM", reason="Needs independent reviewer",
     )
 
-    assert checked == [
+    assert checked == [(
         "moderation.massban",
         "moderation.massban.bypass_approval",
-    ]
+        "moderation.ban",
+    )]
     assert created == [(100, 42, [11], "Needs independent reviewer")]
     direct_executor.assert_not_awaited()
     ctx.reply.assert_awaited_once()

@@ -488,3 +488,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify README, roadmap, runbook and checklist all describe concise pytest output.
 - [ ] Verify no operator instructions recommend `pytest -vv` for the full suite.
 - [ ] Verify timeout reports still identify the failing node and include thread stacks.
+
+
+## Massban batched RBAC evaluation (Part 581)
+
+- [ ] Verify Prefix Massban uses one post-resolution `check_many` call for the three direct-path grants, while retaining its early request permission gate.
+- [ ] Verify Slash Massban performs one preflight batch and its confirmation view performs another batch on click.
+- [ ] Verify no direct execution occurs if any direct-path grant is missing at confirmation time.
+- [ ] Verify no-bypass requesters can submit with only `moderation.massban`, even if the batched `moderation.ban` decision is false.
+- [ ] Verify the service boundary continues to recheck all three grants before audit or execution.

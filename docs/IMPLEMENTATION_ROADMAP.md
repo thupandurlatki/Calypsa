@@ -5070,3 +5070,13 @@ changed.
 - Align roadmap instructions with `-q -ra --tb=short --durations=20`.
 - Preserve the 180-second test timeout, failed-node report and timeout stack dump.
 - Confirm the runbook/checklist no longer prescribe `pytest -vv`.
+
+
+### Phase 16 — Release verification (Part 581): batch Massban command RBAC reads
+
+- Replace sequential `RBACService.check` calls in Prefix Massban, Slash Massban and the slash confirmation view with one `check_many` call per decision point.
+- Preserve confirmation-time revalidation of all three direct-path grants.
+- Verify a user without bypass can still submit a two-person approval request even when `moderation.ban` is denied; that decision is not required on the requester path.
+- Keep the service-level `check_many` authorization as the final execution boundary.
+- Update command tests to assert the complete checked permission set and both direct/request-only paths.
+- No schema, migration or production dependency changes.

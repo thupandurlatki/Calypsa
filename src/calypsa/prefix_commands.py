@@ -613,14 +613,15 @@ class PrefixCommands(commands.Cog):
                 is_guild_owner=(actor.id == guild.owner_id),
             )
             rbac = RBACService(session)
-            can_massban = (await rbac.check(subject, "moderation.massban")).allowed
-            bypass = (await rbac.check(
-                subject, "moderation.massban.bypass_approval"
-            )).allowed
-            can_ban = (
-                (await rbac.check(subject, "moderation.ban")).allowed
-                if bypass else False
+            required_permissions = (
+                "moderation.massban",
+                "moderation.massban.bypass_approval",
+                "moderation.ban",
             )
+            decisions = await rbac.check_many(subject, required_permissions)
+            can_massban = decisions["moderation.massban"].allowed
+            bypass = decisions["moderation.massban.bypass_approval"].allowed
+            can_ban = decisions["moderation.ban"].allowed
         if not can_massban:
             await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
             return

@@ -1557,3 +1557,16 @@ The original Part 567 text recommending verbose node output was superseded by
 Part 579. Use the concise invocation `-q -ra --tb=short --durations=20` in
 CI, while relying on the per-test timeout failure report and stack dump to
 identify hangs. Do not restore full-suite `-vv` output.
+
+
+## Batched Massban command RBAC checks (Part 581)
+
+The three direct-path permissions are evaluated through
+`RBACService.check_many` once at each command decision point. The slash view
+repeats that batch after the user confirms, so revocation while the confirmation
+is open is still detected. Prefix Massban performs its early standalone
+`moderation.massban` authorization before member resolution, then does the
+three-key batch before selecting direct execution or approval submission.
+For request-only users the third decision may be false, but it is deliberately
+not required unless `moderation.massban.bypass_approval` is true. The shared
+direct executor remains authoritative and performs its own final recheck.

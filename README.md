@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 580 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 581 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1704,3 +1704,16 @@ describe the Part 579 concise pytest output rather than the superseded `-vv`
 setting. This removes contradictory operator instructions: CI now summarizes
 failures and slowest tests while retaining the 180-second timeout and stack
 dump.
+
+
+### Phase 16 — Release verification (Part 581): batch Massban command RBAC reads
+
+Prefix and slash Massban entry points now use the existing
+`RBACService.check_many` policy API to evaluate the direct-execution grants in
+one batched database read instead of three sequential single-permission
+checks. Slash confirmation repeats the same three-key check when the button
+is pressed, and the shared direct-execution service continues to revalidate
+independently. The request-only path still requires only
+`moderation.massban`; a false `moderation.ban` decision does not block
+submitting a two-person request when bypass is not granted. Command tests
+were updated to verify the complete permission set and routing behavior.

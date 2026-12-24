@@ -1277,7 +1277,7 @@ class MassbanConfirmView(discord.ui.View):
             child.disabled = True
         if self.bypass_approval:
             # RBAC may have changed while the confirmation view was open.
-            # Re-check both grants at execution time to prevent stale authorization.
+            # Re-check all direct-execution grants at confirmation time to prevent stale authorization.
             try:
                 async with self.bot.database.session() as session:
                     subject = Subject(
@@ -1286,19 +1286,15 @@ class MassbanConfirmView(discord.ui.View):
                         is_guild_owner=(self.actor.id == self.guild.owner_id),
                     )
                     rbac = RBACService(session)
-                    can_massban = (await rbac.check(subject, "moderation.massban")).allowed
-                    can_bypass = (await rbac.check(
-                        subject, "moderation.massban.bypass_approval"
-                    )).allowed
-                    can_ban = (await rbac.check(subject, "moderation.ban")).allowed
-                missing = [
-                    permission
-                    for permission, allowed in (
-                        ("moderation.massban", can_massban),
-                        ("moderation.massban.bypass_approval", can_bypass),
-                        ("moderation.ban", can_ban),
+                    required_permissions = (
+                        "moderation.massban",
+                        "moderation.massban.bypass_approval",
+                        "moderation.ban",
                     )
-                    if not allowed
+                    decisions = await rbac.check_many(subject, required_permissions)
+                missing = [
+                    permission for permission in required_permissions
+                    if not decisions[permission].allowed
                 ]
                 if missing:
                     self.stop()
@@ -1421,14 +1417,19 @@ async def massban_command(
                 is_guild_owner=(interaction.user.id == interaction.guild.owner_id),
             )
             rbac = RBACService(session)
-            decision = await rbac.check(subject, "moderation.massban")
-            bypass = (await rbac.check(subject, "moderation.massban.bypass_approval")).allowed
-            if not decision.allowed:
+            required_permissions = (
+                "moderation.massban",
+                "moderation.massban.bypass_approval",
+                "moderation.ban",
+            )
+            decisions = await rbac.check_many(subject, required_permissions)
+            if not decisions["moderation.massban"].allowed:
                 await interaction.followup.send(
                     "Missing Calypsa permission: moderation.massban.", ephemeral=True
                 )
                 return
-            if bypass and not (await rbac.check(subject, "moderation.ban")).allowed:
+            bypass = decisions["moderation.massban.bypass_approval"].allowed
+            if bypass and not decisions["moderation.ban"].allowed:
                 await interaction.followup.send(
                     "Missing Calypsa permission: moderation.ban for direct Massban.",
                     ephemeral=True,
