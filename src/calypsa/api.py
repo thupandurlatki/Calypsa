@@ -40,6 +40,7 @@ from calypsa.models import (
 )
 from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
 from calypsa.dashboard_operations import register_dashboard_operations_routes
+from calypsa.dashboard_extensions import register_dashboard_extension_routes
 
 log = logging.getLogger(__name__)
 # Keep application errors on the module logger; send privacy-safe operational diagnostics
@@ -3125,6 +3126,8 @@ def create_app(
         return db, user_id, guild, permissions
 
     register_dashboard_operations_routes(app, dashboard_operation_access)
+
+    register_dashboard_extension_routes(app, dashboard_operation_access)
 
     app.add_middleware(DashboardRequestLimitsMiddleware)
     return app
