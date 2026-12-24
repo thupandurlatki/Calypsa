@@ -3,7 +3,12 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+import os
+import re
+from typing import Any, Literal
+from urllib.parse import quote
+
+import httpx
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
@@ -97,6 +102,21 @@ class ReactionRolePayload(_StrictPayload):
     message_id: StrictStr
     emoji: StrictStr
     role_id: StrictStr
+
+
+class ReactionPanelOptionPayload(_StrictPayload):
+    emoji: StrictStr = ""
+    label: StrictStr
+    role_id: StrictStr
+
+
+class ReactionPanelPayload(_StrictPayload):
+    channel_id: StrictStr
+    title: StrictStr = "Choose your roles"
+    description: StrictStr = ""
+    panel_type: Literal["reaction", "buttons", "select"]
+    selection_mode: Literal["multi", "unique"] = "multi"
+    options: list[ReactionPanelOptionPayload]
 
 
 class TemporaryRolePayload(_StrictPayload):
@@ -216,6 +236,113 @@ def _serialize_community(settings, suggestions, reports, polls, giveaways, ticke
         } for row in afk],
     }
 
+
+
+DISCORD_API_BASE = "https://discord.com/api/v10"
+DISCORD_MANAGE_ROLES = 1 << 28
+
+
+async def _discord_api_request(
+    method: str,
+    path: str,
+    *,
+    payload: dict[str, object] | None = None,
+    allow_not_found: bool = False,
+) -> Any:
+    """Call Discord with the private bot token held only by the API service."""
+    token = os.getenv("DISCORD_BOT_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(status_code=503, detail="The Discord bot connection is not configured on the dashboard API.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=4.0)) as client:
+            response = await client.request(
+                method,
+                f"{DISCORD_API_BASE}{path}",
+                headers={"Authorization": f"Bot {token}"},
+                json=payload,
+            )
+    except httpx.RequestError:
+        raise HTTPException(status_code=503, detail="Discord could not be reached. Please try again.") from None
+    if response.status_code == 404 and allow_not_found:
+        return None
+    if response.status_code == 403:
+        raise HTTPException(status_code=403, detail="Calypsa lacks the Discord permission required for this panel operation.") from None
+    if response.status_code == 404:
+        raise HTTPException(status_code=404, detail="The selected Discord channel, role or message no longer exists.") from None
+    if response.status_code == 429:
+        raise HTTPException(status_code=503, detail="Discord rate-limited this request. Please try again shortly.") from None
+    if response.status_code >= 400:
+        raise HTTPException(status_code=502, detail="Discord rejected the reaction-role panel request.") from None
+    if response.status_code == 204 or not response.content:
+        return None
+    try:
+        return response.json()
+    except ValueError:
+        raise HTTPException(status_code=502, detail="Discord returned an invalid response.") from None
+
+
+def _panel_emoji_component(value: str) -> dict[str, object] | None:
+    clean = value.strip()
+    if not clean:
+        return None
+    custom = re.fullmatch(r"<(a?):([A-Za-z0-9_]{2,32}):(\d{1,20})>", clean)
+    if custom:
+        return {
+            "name": custom.group(2),
+            "id": custom.group(3),
+            "animated": bool(custom.group(1)),
+        }
+    return {"name": clean}
+
+
+def _panel_reaction_path_emoji(value: str) -> str:
+    clean = value.strip()
+    custom = re.fullmatch(r"<a?:([A-Za-z0-9_]{2,32}):(\d{1,20})>", clean)
+    raw = f"{custom.group(1)}:{custom.group(2)}" if custom else clean
+    return quote(raw, safe="")
+
+
+async def _validate_reaction_panel_targets(guild_id: int, channel_id: int, role_ids: list[int]) -> None:
+    channel = await _discord_api_request("GET", f"/channels/{channel_id}")
+    if str(channel.get("guild_id")) != str(guild_id):
+        raise HTTPException(status_code=422, detail="The selected channel does not belong to this server.")
+    roles = await _discord_api_request("GET", f"/guilds/{guild_id}/roles")
+    current_user = await _discord_api_request("GET", "/users/@me")
+    bot_member = await _discord_api_request("GET", f"/guilds/{guild_id}/members/{current_user['id']}")
+    role_by_id = {str(role.get("id")): role for role in roles if isinstance(role, dict)}
+    bot_role_ids = {str(role_id) for role_id in bot_member.get("roles", [])}
+    bot_permissions = 0
+    for role_id in bot_role_ids | {str(guild_id)}:
+        role = role_by_id.get(role_id)
+        if role is not None:
+            try:
+                bot_permissions |= int(role.get("permissions", "0"))
+            except (TypeError, ValueError):
+                pass
+    if not bot_permissions & DISCORD_MANAGE_ROLES:
+        raise HTTPException(status_code=403, detail="Calypsa needs Manage Roles in this server.")
+    bot_roles = [
+        role for role_id, role in role_by_id.items()
+        if role_id in bot_role_ids and not role.get("managed", False)
+    ]
+    highest_bot_position = max((int(role.get("position", 0)) for role in bot_roles), default=0)
+    for role_id in role_ids:
+        role = role_by_id.get(str(role_id))
+        if role is None:
+            raise HTTPException(status_code=422, detail=f"Role {role_id} does not belong to this server.")
+        if (
+            str(role_id) == str(guild_id)
+            or role.get("managed", False)
+            or int(role.get("position", 0)) >= highest_bot_position
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Role {role.get('name', role_id)} is above or equal to Calypsa's highest role, or is managed.",
+            )
+
+
+def _reaction_panel_prefix(panel_type: str, mode: str) -> str:
+    return f"__calypsa_{panel_type}_{mode}__:"
 
 def register_dashboard_extension_routes(app: FastAPI, dashboard_access: DashboardAccess) -> None:
     @app.get("/api/v1/guilds/{guild_id}/dashboard-extensions", tags=["dashboard"])
