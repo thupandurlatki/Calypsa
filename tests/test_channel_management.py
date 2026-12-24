@@ -831,3 +831,85 @@ async def test_lock_preserves_an_explicit_neutral_default_role_overwrite():
             )) is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_non_http_lock_transport_failure_retains_state_and_records_unknown_outcome():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        everyone = object()
+        guild = SimpleNamespace(
+            id=1500, owner_id=1501, me=SimpleNamespace(id=1502),
+            default_role=everyone,
+        )
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        channel = SimpleNamespace(
+            id=1510, guild=guild,
+            permissions_for=lambda _member: discord.Permissions(manage_channels=True),
+            overwrites_for=lambda _role: discord.PermissionOverwrite(send_messages=True),
+            set_permissions=AsyncMock(side_effect=TimeoutError("transport reset")),
+        )
+        async with sessions() as session:
+            with pytest.raises(ChannelManagementError, match="lock outcome is unknown"):
+                await ChannelManagementService(session).lock(channel, actor)
+            saved = await session.scalar(select(ChannelLockState).where(
+                ChannelLockState.guild_id == guild.id,
+                ChannelLockState.channel_id == channel.id,
+            ))
+            assert saved is not None
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild.id,
+                AuditLogEntry.event_type == "channel_lock_outcome_unknown",
+            ))
+            assert event is not None
+            assert event.details["discord_status"] is None
+            assert event.details["error_type"] == "TimeoutError"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_non_http_unlock_transport_failure_preserves_state_and_records_unknown_outcome():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        everyone = object()
+        guild = SimpleNamespace(
+            id=1520, owner_id=1521, me=SimpleNamespace(id=1522),
+            default_role=everyone,
+        )
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        channel = SimpleNamespace(
+            id=1530, guild=guild,
+            permissions_for=lambda _member: discord.Permissions(manage_channels=True),
+            set_permissions=AsyncMock(side_effect=ConnectionError("connection reset")),
+        )
+        async with sessions() as session:
+            session.add(ChannelLockState(
+                guild_id=guild.id,
+                channel_id=channel.id,
+                original_overwrite={"allow": 0, "deny": 0, "present": True},
+                locked_by=actor.id,
+            ))
+            await session.commit()
+            with pytest.raises(ChannelManagementError, match="unlock outcome is unknown"):
+                await ChannelManagementService(session).unlock(channel, actor)
+            saved = await session.scalar(select(ChannelLockState).where(
+                ChannelLockState.guild_id == guild.id,
+                ChannelLockState.channel_id == channel.id,
+            ))
+            assert saved is not None
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild.id,
+                AuditLogEntry.event_type == "channel_unlock_outcome_unknown",
+            ))
+            assert event is not None
+            assert event.details["discord_status"] is None
+            assert event.details["error_type"] == "ConnectionError"
+    finally:
+        await engine.dispose()

@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import discord
+import logging
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import AuditLogEntry, ChannelLockState
 from calypsa.rbac import RBACService, Subject
+
+log = logging.getLogger(__name__)
 
 
 class ChannelManagementError(Exception):
@@ -196,6 +199,28 @@ class ChannelManagementService:
             await self.session.delete(state)
             await self.session.commit()
             raise ChannelManagementError("Discord rejected the channel lock; no lock state was retained.") from exc
+        except Exception as exc:
+            # Non-HTTP transport/runtime failures are also ambiguous after the
+            # request may have reached Discord. Preserve recovery state.
+            log.exception("Channel lock outcome is unknown for channel ID %s.", channel.id)
+            self.session.add(AuditLogEntry(
+                guild_id=channel.guild.id,
+                event_type="channel_lock_outcome_unknown",
+                resource_type="discord_channel",
+                resource_id=channel.id,
+                actor_id=actor.id,
+                channel_id=channel.id,
+                details={
+                    "discord_status": None,
+                    "saved_original_overwrite": True,
+                    "error_type": type(exc).__name__[:100],
+                },
+            ))
+            await self.session.commit()
+            raise ChannelManagementError(
+                "Discord lock outcome is unknown; saved original overwrite state was retained. "
+                "Inspect the channel before deciding whether to unlock."
+            ) from exc
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_lock",
             resource_type="discord_channel", resource_id=channel.id,
@@ -264,6 +289,26 @@ class ChannelManagementService:
                     "Inspect the channel before retrying."
                 ) from exc
             raise ChannelManagementError("Discord rejected the unlock; saved state was preserved.") from exc
+        except Exception as exc:
+            log.exception("Channel unlock outcome is unknown for channel ID %s.", channel.id)
+            self.session.add(AuditLogEntry(
+                guild_id=channel.guild.id,
+                event_type="channel_unlock_outcome_unknown",
+                resource_type="discord_channel",
+                resource_id=channel.id,
+                actor_id=actor.id,
+                channel_id=channel.id,
+                details={
+                    "discord_status": None,
+                    "saved_original_overwrite": True,
+                    "error_type": type(exc).__name__[:100],
+                },
+            ))
+            await self.session.commit()
+            raise ChannelManagementError(
+                "Discord unlock outcome is unknown; saved state was retained. "
+                "Inspect the channel before retrying."
+            ) from exc
         await self.session.delete(state)
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_unlock",

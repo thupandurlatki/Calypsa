@@ -1763,3 +1763,12 @@ Part 604 corrected the internal snapshot copy and restored the ORM
 `target_user_ids` keyword. Keep the input variable (`target_user_ids`),
 local immutable snapshot (`target_snapshot`) and database field name
 (`target_user_ids`) distinct.
+
+### Ambiguous non-HTTP lockdown failures (Part 605)
+
+A network timeout or transport/runtime error during Discord `set_permissions`
+is an unknown side-effect outcome, not proof that Discord rejected the update.
+Calypsa preserves the saved lock state and writes a
+`channel_lock_outcome_unknown` or `channel_unlock_outcome_unknown` audit event
+with only the exception type. Inspect the live overwrite before retrying or
+unlocking; do not remove the recovery record just because the command failed.

@@ -5280,3 +5280,13 @@ internal request-creation method. Corrected the snapshot source to the
 method's `target_user_ids` argument and restored the ORM field name
 `target_user_ids` in the insert. The persisted payload is now the copied,
 validated snapshot at both entry points.
+
+
+### Part 605 — audit non-HTTP lockdown transport failures as ambiguous
+
+The lock/unlock service previously retained recovery state for ambiguous
+Discord HTTP responses but allowed non-HTTP transport/runtime exceptions to
+escape without an audit event. Those failures can occur after Discord has
+received the request. Both transitions now fail closed: the saved state is
+preserved, an `*_outcome_unknown` audit event records the exception type
+(without exception text), and the caller receives a recovery-oriented error.
