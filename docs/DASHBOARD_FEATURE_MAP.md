@@ -66,3 +66,8 @@ Schedule approval is a separate decision from request creation. A requester cann
 ## Deployment verification
 
 Dashboard and API are separate Railway services that build from the same Git branch. The bot is a third service and must also be healthy for bot-backed features to execute. Each release should verify all three deployments, check API readiness and exercise the bot startup path; a green Dashboard deployment alone does not prove that Discord commands or bot-side execution are healthy.
+
+
+### Extended-operation safety
+
+All live Discord actions originating from the extended dashboard use the durable scheduled-job boundary. The worker records the side-effect boundary before contacting Discord. Known validation failures become terminal failures; ambiguous external outcomes are moved to an explicit manual-resolution state rather than silently replayed. Recovery tokens, quarantine operations, role grants and voice tests are therefore tied to the signed-in dashboard actor and the live bot's current Discord permissions.
