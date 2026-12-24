@@ -5334,3 +5334,14 @@ the remaining-boundaries section and documented the RBAC permission required by
 each web operation. This is a documentation correction; it does not imply that
 member-facing Discord commands or immediate moderation/channel actions have
 become web controls.
+
+
+### Part 610 — retry transient Dashboard reads without replaying mutations
+
+The Extended Management request helper now retries a bounded number of
+transient GET/HEAD failures (502/503/504 and browser network TypeErrors) with
+short backoff. It does not retry responses carrying Retry-After, preserving the
+server's rate-limit instruction. POST/PUT/DELETE operations are never retried,
+so an ambiguous mutation cannot be duplicated by the client. Dashboard tests
+cover one successful read after a transient 502 and assert that a failed role
+mutation is sent exactly once.

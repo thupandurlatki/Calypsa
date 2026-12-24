@@ -95,3 +95,4 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 - Ticket setup/closure, moderation statistics, warning escalation policy, mute-role configuration, moderation blacklist and security allowlist management are available in Extended Management.
 - The selected-server state of Extended Management is reset on server changes. In-flight reads from a previous server cannot repopulate the active server's controls (Part 608).
+- Transient read-only requests have bounded retry/backoff; mutation requests are not replayed automatically, and Retry-After responses are left to the server's policy (Part 610).

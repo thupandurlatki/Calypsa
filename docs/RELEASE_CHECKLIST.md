@@ -615,3 +615,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Keep the Available list aligned with implemented API routes and visible Extended Management controls.
 - [ ] Keep only genuinely bot-only operations in the execution-boundary list; distinguish staff management controls from member-facing Discord commands.
 - [ ] Verify the permission table matches each endpoint's server-side RBAC requirement.
+
+
+## Dashboard transient read recovery (Part 610)
+
+- [ ] Verify Extended Management retries transient GET/HEAD 502, 503, 504 and network TypeError failures with bounded backoff.
+- [ ] Verify GET/HEAD responses carrying Retry-After are not retried before the requested delay.
+- [ ] Verify POST/PUT/DELETE actions are attempted exactly once after a transient 502/503/504 response.
+- [ ] Verify the retry logic does not change 400/401/403/404 handling or leak response bodies.

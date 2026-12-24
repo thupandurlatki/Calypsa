@@ -36,6 +36,49 @@ const roleLifecycle = (autorole: string) => ({
 });
 
 describe("DashboardExtensions guild isolation", () => {
+  it("retries transient GET failures but never replays a role mutation", async () => {
+    let lifecycleAttempts = 0;
+    let mutationAttempts = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) {
+        lifecycleAttempts += 1;
+        if (lifecycleAttempts === 1) {
+          return new Response(JSON.stringify({ detail: "temporary upstream failure" }), {
+            status: 502,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return jsonResponse(roleLifecycle("role-after-retry"));
+      }
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/roles/autorole") && init?.method === "PUT") {
+        mutationAttempts += 1;
+        return new Response(JSON.stringify({ detail: "temporary upstream failure" }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByLabelText("Autorole role ID")).toHaveValue("role-after-retry");
+    expect(lifecycleAttempts).toBe(2);
+
+    fireEvent.change(screen.getByLabelText("Autorole role ID"), { target: { value: "role-to-assign" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set autorole" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("temporary upstream failure");
+    expect(mutationAttempts).toBe(1);
+  });
+
+
   it("discards stale responses and reloads role controls when the selected server changes", async () => {
     let resolveFirstGuildRoles!: (response: Response) => void;
     const firstGuildRoles = new Promise<Response>((resolve) => {

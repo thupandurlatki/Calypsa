@@ -62,17 +62,51 @@ type AllowlistData = {
 type VoiceRuntime = Record<string, string | boolean>;
 type ModStats = { rows:{moderator_user_id:string; action:string; count:number; last_action_at:string|null}[] };
 
+const MAX_SAFE_READ_ATTEMPTS = 3;
+const TRANSIENT_READ_STATUSES = new Set([502, 503, 504]);
+
+function retryDelay(attempt: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: "same-origin", ...init });
-  if (!response.ok) {
-    let message = "Dashboard operation failed.";
+  const method = (init?.method ?? "GET").toUpperCase();
+  const safeToRetry = method === "GET" || method === "HEAD";
+  const maxAttempts = safeToRetry ? MAX_SAFE_READ_ATTEMPTS : 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    let response: Response;
     try {
-      const body = await response.json() as { detail?: unknown };
-      if (typeof body.detail === "string") message = body.detail;
-    } catch {}
-    throw new Error(message);
+      response = await fetch(url, { credentials: "same-origin", ...init });
+    } catch (reason) {
+      if (safeToRetry && attempt + 1 < maxAttempts && reason instanceof TypeError) {
+        await retryDelay(attempt);
+        continue;
+      }
+      throw reason;
+    }
+
+    if (!response.ok) {
+      const retryable = safeToRetry
+        && attempt + 1 < maxAttempts
+        && TRANSIENT_READ_STATUSES.has(response.status)
+        && !response.headers.has("Retry-After");
+      if (retryable) {
+        await retryDelay(attempt);
+        continue;
+      }
+
+      let message = "Dashboard operation failed.";
+      try {
+        const body = await response.json() as { detail?: unknown };
+        if (typeof body.detail === "string") message = body.detail;
+      } catch {}
+      throw new Error(message);
+    }
+    return await response.json() as T;
   }
-  return await response.json() as T;
+
+  throw new Error("Dashboard request could not be completed.");
 }
 
 function date(value: string | null): string {
