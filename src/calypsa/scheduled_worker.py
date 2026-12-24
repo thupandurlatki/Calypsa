@@ -11,12 +11,25 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import discord
 
+from sqlalchemy import select
+
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService
+from calypsa.community import CommunityService
+from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
 from calypsa.massban_approvals import MassbanApprovalError, execute_approved_massban
+from calypsa.models import ChannelLockState
+from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
+from calypsa.rbac import RBACService, Subject
+from calypsa.role_lifecycle import RoleLifecycleService
+from calypsa.security import QuarantineService
+from calypsa.structure_recovery import recovery_outcome_is_ambiguous, restore_structure_snapshot, StructureRecoveryService
+from calypsa.voice_support import run_voice_loopback_test
 from calypsa.scheduler import SchedulerError, SchedulerService
 
 if TYPE_CHECKING:
@@ -61,7 +74,15 @@ class ScheduledJobWorker:
         self.batch_size = batch_size
         self.handlers: dict[str, JobHandler] = {
             "send_message": self._send_message,
+            "moderation_action": self._execute_moderation_action,
+            "channel_action": self._execute_channel_action,
             "massban_execute": self._execute_approved_massban,
+            "role_action": self._execute_role_action,
+            "structure_restore": self._execute_structure_restore,
+            "security_action": self._execute_security_action,
+            "voice_test": self._execute_voice_test,
+            "community_poll_create": self._execute_poll_create,
+            "community_giveaway_create": self._execute_giveaway_create,
         }
         self._stopping = asyncio.Event()
         self._last_retention_cleanup = 0.0
@@ -140,6 +161,259 @@ class ScheduledJobWorker:
             job_id, guild_id, request_id, status, len(results), succeeded,
         )
 
+    async def _execute_moderation_action(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        actor_id, target_id, action, reason = payload.get("actor_id"), payload.get("target_user_id"), payload.get("action"), payload.get("reason")
+        duration_seconds = payload.get("duration_seconds")
+        if (
+            type(actor_id) is not int or actor_id <= 0
+            or type(target_id) is not int or target_id <= 0
+            or not isinstance(action, str) or action not in {"warn", "timeout", "kick", "ban", "softban"}
+            or not isinstance(reason, str) or not reason.strip() or len(reason) > 1000
+            or (duration_seconds is not None and (type(duration_seconds) is not int or not 1 <= duration_seconds <= 2_419_200))
+            or (action == "timeout") != (duration_seconds is not None)
+        ):
+            raise SchedulerError("Dashboard moderation action payload is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        actor = guild.get_member(actor_id) if guild else None
+        target = guild.get_member(target_id) if guild else None
+        if guild is None or actor is None or target is None:
+            raise SchedulerError("The dashboard operator or target member is no longer in this server.")
+        async with self.database.session() as session:
+            case = await ModerationService(session).execute(
+                guild, actor, target, action, reason.strip(),
+                duration=timedelta(seconds=duration_seconds) if duration_seconds is not None else None,
+            )
+        return int(case.case_number)
+
+    async def _execute_channel_action(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        actor_id, action = payload.get("actor_id"), payload.get("action")
+        channel_id, amount, slowmode_seconds = payload.get("channel_id"), payload.get("amount"), payload.get("slowmode_seconds")
+        valid = {"lock","unlock","purge","slowmode","lockdown_full","lockdown_slow","lockdown_disable"}
+        if type(actor_id) is not int or actor_id <= 0 or not isinstance(action, str) or action not in valid:
+            raise SchedulerError("Dashboard channel action payload is invalid.")
+        if action in {"lock","unlock","purge","slowmode"} and (type(channel_id) is not int or channel_id <= 0):
+            raise SchedulerError("A valid channel ID is required.")
+        if action.startswith("lockdown_") and channel_id is not None:
+            raise SchedulerError("Server-wide lockdown actions do not target one channel.")
+        if action == "purge" and (type(amount) is not int or not 1 <= amount <= 100):
+            raise SchedulerError("Purge amount must be between 1 and 100.")
+        if action in {"slowmode","lockdown_slow"} and (type(slowmode_seconds) is not int or not 0 <= slowmode_seconds <= 21_600):
+            raise SchedulerError("Slowmode must be between 0 and 21600 seconds.")
+        guild = self.bot.get_guild(guild_id)
+        actor = guild.get_member(actor_id) if guild else None
+        if guild is None or actor is None:
+            raise SchedulerError("The dashboard operator is no longer in this server.")
+        if action.startswith("lockdown_"):
+            async with self.database.session() as session:
+                decision = await RBACService(session).check(
+                    Subject(guild_id=guild_id, user_id=actor_id, is_guild_owner=actor_id == guild.owner_id),
+                    "channels.lockdown",
+                )
+            if not decision.allowed:
+                raise SchedulerError("Missing Calypsa permission: channels.lockdown.")
+        if action in {"lock","unlock","purge","slowmode"}:
+            channel = guild.get_channel(channel_id)
+            if channel is None:
+                raise SchedulerError("Target channel no longer exists.")
+            async with self.database.session() as session:
+                service = ChannelManagementService(session)
+                if action == "lock":
+                    existing = await session.scalar(select(ChannelLockState.id).where(
+                        ChannelLockState.guild_id == guild_id, ChannelLockState.channel_id == channel_id,
+                    ))
+                    if existing is not None:
+                        return channel_id
+                    await service.lock(channel, actor)
+                elif action == "unlock":
+                    await service.unlock(channel, actor)
+                elif action == "purge":
+                    if not isinstance(channel, discord.TextChannel):
+                        raise SchedulerError("Purge is only supported in text channels.")
+                    await service.purge(channel, actor, amount)
+                else:
+                    if not isinstance(channel, discord.TextChannel):
+                        raise SchedulerError("Slowmode is only supported in text channels.")
+                    await service.slowmode(channel, actor, slowmode_seconds)
+            return channel_id
+        if action == "lockdown_disable":
+            async with self.database.session() as session:
+                _restored, failures = await ChannelManagementService(session).unlock_all(guild, actor)
+            if failures:
+                raise ChannelManagementError("Disable lockdown partially completed; inspect affected channels before retrying.")
+            return guild_id
+        channels = list(guild.channels) if action == "lockdown_full" else [c for c in guild.text_channels if isinstance(c, discord.TextChannel)]
+        if not channels:
+            raise SchedulerError("No channels are available for this lockdown action.")
+        failures: list[str] = []
+        semaphore = asyncio.Semaphore(5)
+        async def one(channel: discord.abc.GuildChannel) -> None:
+            async with semaphore:
+                try:
+                    async with self.database.session() as session:
+                        if action == "lockdown_full":
+                            existing = await session.scalar(select(ChannelLockState.id).where(
+                                ChannelLockState.guild_id == guild_id, ChannelLockState.channel_id == channel.id,
+                            ))
+                            if existing is not None:
+                                return
+                            await ChannelManagementService(session).lock(channel, actor)
+                        else:
+                            await ChannelManagementService(session).slowmode(channel, actor, slowmode_seconds)
+                except Exception as exc:
+                    failures.append(f"{channel.id}: {str(exc)[:180]}")
+        await asyncio.gather(*(one(ch) for ch in channels))
+        if failures:
+            raise ChannelManagementError("Lockdown partially completed; one or more channels need inspection.")
+        return guild_id
+
+    async def _execute_role_action(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        if payload.get("action") != "temporary_grant":
+            raise SchedulerError("Unsupported dashboard role action.")
+        actor_id, user_id, role_id, duration_seconds = (
+            payload.get("actor_id"), payload.get("user_id"), payload.get("role_id"), payload.get("duration_seconds")
+        )
+        if not all(type(value) is int and value > 0 for value in (actor_id, user_id, role_id)):
+            raise SchedulerError("Dashboard temporary-role payload is invalid.")
+        if type(duration_seconds) is not int or not 60 <= duration_seconds <= 30 * 86400:
+            raise SchedulerError("Temporary role duration is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        actor = guild.get_member(actor_id) if guild else None
+        member = guild.get_member(user_id) if guild else None
+        role = guild.get_role(role_id) if guild else None
+        if guild is None or actor is None or member is None or role is None:
+            raise SchedulerError("The actor, member or role is no longer available in this server.")
+        if role.is_default() or role.managed or guild.me is None or role >= guild.me.top_role:
+            raise SchedulerError("Calypsa cannot safely manage the selected role.")
+        if actor_id != guild.owner_id and role >= actor.top_role:
+            raise SchedulerError("The selected role is at or above your highest role.")
+        if not guild.me.guild_permissions.manage_roles:
+            raise SchedulerError("Calypsa needs Manage Roles permission.")
+        await member.add_roles(role, reason=f"Dashboard temporary role grant by {actor} ({actor_id})")
+        async with self.database.session() as session:
+            item = await RoleLifecycleService(session).grant_temporary_role(
+                guild_id, user_id, role_id, actor_id, timedelta(seconds=duration_seconds),
+            )
+        return int(item.id)
+
+    async def _execute_structure_restore(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        actor_id, token, reason = payload.get("actor_id"), payload.get("token"), payload.get("reason")
+        if type(actor_id) is not int or actor_id <= 0 or not isinstance(token, str) or not isinstance(reason, str):
+            raise SchedulerError("Dashboard structure-recovery payload is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        actor = guild.get_member(actor_id) if guild else None
+        if guild is None or actor is None:
+            raise SchedulerError("The dashboard operator or server is unavailable.")
+        async with self.database.session() as session:
+            service = StructureRecoveryService(session)
+            snapshot, _expires = await service.inspect_request(guild_id, actor_id, token)
+            await service.consume_request(guild_id, actor_id, token)
+            try:
+                resource, warnings = await restore_structure_snapshot(guild, snapshot, reason=reason)
+                await service.mark_recovered(guild_id, snapshot.id, actor_id, resource.id, warnings=warnings)
+            except Exception as exc:
+                await service.record_failure(
+                    guild_id, snapshot.id, actor_id, str(exc)[:2000],
+                    outcome_unknown=recovery_outcome_is_ambiguous(exc),
+                )
+                raise
+        return int(snapshot.id)
+
+    async def _execute_security_action(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        action, actor_id = payload.get("action"), payload.get("actor_id")
+        if not isinstance(action, str) or type(actor_id) is not int:
+            raise SchedulerError("Dashboard security payload is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        actor = guild.get_member(actor_id) if guild else None
+        if guild is None or actor is None:
+            raise SchedulerError("The dashboard operator or server is unavailable.")
+        async with self.database.session() as session:
+            service = QuarantineService(session)
+            if action == "configure":
+                role_id, age = payload.get("role_id"), payload.get("min_age_days")
+                role = guild.get_role(role_id) if type(role_id) is int else None
+                if role is None or type(age) is not int:
+                    raise SchedulerError("Quarantine configuration is incomplete.")
+                await service.configure(guild, actor, role, age)
+            elif action == "disable":
+                await service.disable(guild, actor)
+            elif action == "release":
+                target_id = payload.get("target_user_id")
+                target = guild.get_member(target_id) if type(target_id) is int else None
+                if target is None:
+                    raise SchedulerError("The quarantine target is no longer in the server.")
+                await service.release(guild, actor, target)
+            else:
+                raise SchedulerError("Unsupported quarantine action.")
+        return guild_id
+
+    async def _execute_voice_test(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        channel_id = payload.get("channel_id")
+        if type(channel_id) is not int or channel_id <= 0:
+            raise SchedulerError("Voice-test channel ID is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        channel = guild.get_channel(channel_id) if guild else None
+        if not isinstance(channel, discord.VoiceChannel):
+            raise SchedulerError("Selected channel is not a standard Discord voice channel.")
+        await run_voice_loopback_test(channel)
+        return channel_id
+
+    async def _execute_poll_create(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        actor_id, channel_id = payload.get("actor_id"), payload.get("channel_id")
+        question, options, duration_seconds = payload.get("question"), payload.get("options"), payload.get("duration_seconds")
+        if (
+            type(actor_id) is not int or actor_id <= 0
+            or type(channel_id) is not int or channel_id <= 0
+            or not isinstance(question, str) or not question.strip() or len(question) > 250
+            or not isinstance(options, list) or not 1 <= len(options) <= 10
+            or any(not isinstance(option, str) or not option.strip() or len(option) > 80 for option in options)
+            or type(duration_seconds) is not int or not 60 <= duration_seconds <= 7 * 86400
+        ):
+            raise SchedulerError("Dashboard poll payload is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        channel = guild.get_channel(channel_id) if guild else None
+        if not isinstance(channel, discord.TextChannel):
+            raise SchedulerError("Selected poll channel is not available as a text channel.")
+        emoji_map = ["1️⃣","2️⃣","3️⃣","4️⃣","5️⃣","6️⃣","7️⃣","8️⃣","9️⃣","🔟"]
+        description = "\n".join(f"{emoji_map[index]} {option.strip()}" for index, option in enumerate(options))
+        embed = discord.Embed(title=question.strip(), description=description)
+        embed.set_footer(text=f"Calypsa Poll · Job {job_id}")
+        message = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        for emoji in emoji_map[:len(options)]:
+            await message.add_reaction(emoji)
+        async with self.database.session() as session:
+            item = await CommunityService(session).create_poll(
+                guild_id, channel.id, message.id, actor_id, question.strip(),
+                [option.strip() for option in options], timedelta(seconds=duration_seconds),
+            )
+        return int(item.message_id)
+
+    async def _execute_giveaway_create(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        actor_id, channel_id = payload.get("actor_id"), payload.get("channel_id")
+        prize, winner_count, duration_seconds = payload.get("prize"), payload.get("winner_count"), payload.get("duration_seconds")
+        if (
+            type(actor_id) is not int or actor_id <= 0
+            or type(channel_id) is not int or channel_id <= 0
+            or not isinstance(prize, str) or not prize.strip() or len(prize) > 200
+            or type(winner_count) is not int or not 1 <= winner_count <= 10
+            or type(duration_seconds) is not int or not 60 <= duration_seconds <= 30 * 86400
+        ):
+            raise SchedulerError("Dashboard giveaway payload is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        channel = guild.get_channel(channel_id) if guild else None
+        if not isinstance(channel, discord.TextChannel):
+            raise SchedulerError("Selected giveaway channel is not available as a text channel.")
+        end_at = datetime.now(UTC) + timedelta(seconds=duration_seconds)
+        embed = discord.Embed(title="🎉 Giveaway", description=f"**Prize:** {prize.strip()}\n**Winners:** {winner_count}\n**Ends:** <t:{int(end_at.timestamp())}:R>")
+        embed.set_footer(text="React with 🎉 to enter.")
+        message = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        await message.add_reaction("🎉")
+        async with self.database.session() as session:
+            item = await CommunityWorkflowService(session).create_giveaway(
+                guild_id, channel.id, message.id, actor_id, prize.strip(),
+                winner_count, timedelta(seconds=duration_seconds),
+            )
+        return int(item.message_id)
+
     async def _claim(self) -> list[ClaimedJob]:
         async with self.database.session() as session:
             async with session.begin():
@@ -162,6 +436,7 @@ class ScheduledJobWorker:
     async def _finish(
         self, job: ClaimedJob, *, error: Exception | None = None,
         delivered_message_id: int | None = None, delivery_unknown: bool = False,
+        terminal_failure: bool = False,
     ) -> None:
         async with self.database.session() as session:
             async with session.begin():
@@ -169,7 +444,7 @@ class ScheduledJobWorker:
                 if delivery_unknown and error is not None:
                     accepted = await service.mark_delivery_unknown(
                         job_id=job.id, lease_token=job.lease_token,
-                        error=type(error).__name__,
+                        error=str(error)[:500],
                     )
                 elif error is None:
                     accepted = await service.complete(
@@ -183,7 +458,8 @@ class ScheduledJobWorker:
                     accepted = await service.fail(
                         job_id=job.id,
                         lease_token=job.lease_token,
-                        error=type(error).__name__,
+                        error=str(error)[:500],
+                        terminal=terminal_failure,
                     )
                 if not accepted:
                     log.warning(
@@ -199,14 +475,18 @@ class ScheduledJobWorker:
             try:
                 if handler is None:
                     raise SchedulerError("No handler is registered for this job type.")
-                if job.job_type == "send_message":
+                if job.job_type in {
+                    "send_message", "moderation_action", "channel_action",
+                    "role_action", "structure_restore", "security_action", "voice_test",
+                    "community_poll_create", "community_giveaway_create",
+                }:
                     async with self.database.session() as session:
                         async with session.begin():
                             started = await SchedulerService(session).mark_delivery_started(
                                 job_id=job.id, lease_token=job.lease_token,
                             )
                     if not started:
-                        log.warning("Scheduled message job %s lost its lease before delivery began.", job.id)
+                        log.warning("Scheduled external-action job %s lost its lease before execution began.", job.id)
                         continue
                 delivered_message_id = await handler(job.guild_id, job.payload, job.id)
             except asyncio.CancelledError:
@@ -217,12 +497,45 @@ class ScheduledJobWorker:
                     job.id,
                     type(exc).__name__,
                 )
-                ambiguous = (
+                ambiguous_message = (
                     job.job_type == "send_message"
                     and not isinstance(exc, SchedulerError)
                     and not (isinstance(exc, discord.HTTPException) and 400 <= exc.status < 500)
                 )
-                await self._finish(job, error=exc, delivery_unknown=ambiguous)
+                ambiguous_moderation = (
+                    job.job_type == "moderation_action"
+                    and not isinstance(exc, (ModerationError, SchedulerError))
+                )
+                ambiguous_channel = (
+                    job.job_type == "channel_action"
+                    and isinstance(exc, ChannelManagementError)
+                    and "partially completed" in str(exc).casefold()
+                )
+                ambiguous_recovery = (
+                    job.job_type == "structure_restore"
+                    and recovery_outcome_is_ambiguous(exc)
+                )
+                ambiguous_external = job.job_type in {"role_action", "security_action", "voice_test"} and not isinstance(exc, SchedulerError)
+                terminal_external_failure = (
+                    job.job_type in {"moderation_action", "channel_action", "role_action", "security_action", "voice_test"}
+                    and isinstance(exc, SchedulerError)
+                ) or (
+                    job.job_type == "moderation_action"
+                    and isinstance(exc, ModerationError)
+                ) or (
+                    job.job_type == "channel_action"
+                    and isinstance(exc, ChannelManagementError)
+                    and not ambiguous_channel
+                )
+                await self._finish(
+                    job,
+                    error=exc,
+                    delivery_unknown=(
+                        ambiguous_message or ambiguous_moderation
+                        or ambiguous_channel or ambiguous_recovery or ambiguous_external
+                    ),
+                    terminal_failure=terminal_external_failure,
+                )
             else:
                 await self._finish(job, delivered_message_id=delivered_message_id)
         return len(jobs)
