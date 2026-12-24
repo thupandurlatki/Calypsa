@@ -236,7 +236,6 @@ def _serialize_community(settings, suggestions, reports, polls, giveaways, ticke
 
 DISCORD_API_BASE = "https://discord.com/api/v10"
 DISCORD_MANAGE_ROLES = 1 << 28
-DISCORD_ADMINISTRATOR = 1 << 3
 DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS = sum(
     1 << bit for bit in (
         1, 2, 3, 4, 5, 7, 13, 27, 28, 29, 30, 33, 34, 40,
