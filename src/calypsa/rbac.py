@@ -104,7 +104,7 @@ def _permission_key(value: object, *, normalize: bool = False) -> str:
 
 
 def _registered_permission_key(value: object, *, normalize: bool = False) -> str:
-    """Validate a grant against the canonical catalog, retaining the built-in global wildcard."""
+    """Accept only registered grants; the seeded Admin wildcard is not assignable."""
     permission = _permission_key(value, normalize=normalize)
     if permission not in RBAC_PERMISSION_CATALOG:
         raise ValueError(
