@@ -72,6 +72,27 @@ describe("role panel option validation", () => {
     }
   });
 
+  it("matches the API label and emoji length limits", () => {
+    expect(validateRolePanelOptions("buttons", [
+      option("", "x".repeat(81), "123"),
+    ])).toEqual({
+      valid: false,
+      error: "Option 1 label cannot exceed 80 characters.",
+    });
+    expect(validateRolePanelOptions("reaction", [
+      option("x".repeat(66)),
+    ])).toEqual({
+      valid: false,
+      error: "Option 1 emoji cannot exceed 65 characters.",
+    });
+    expect(validateRolePanelOptions("select", [
+      option("x".repeat(101)),
+    ])).toEqual({
+      valid: false,
+      error: "Option 1 emoji cannot exceed 100 characters.",
+    });
+  });
+
   it("returns trimmed values and rejects empty or over-limit option lists", () => {
     expect(validateRolePanelOptions("buttons", [
       option("  ", "  Gamer  ", " 123 "),
