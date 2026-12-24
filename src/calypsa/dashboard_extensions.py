@@ -1,8 +1,7 @@
 """Additional authenticated dashboard controls for Calypsa features that predate the Operations Center."""
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 import os
 import re
 from typing import Any, Literal
@@ -12,26 +11,23 @@ import httpx
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from calypsa.audit_logging import AuditLogService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.moderation import ModerationService
 from calypsa.models import (
-    AuditNotificationOutbox,
     AuditLogEntry,
     CommunityGiveaway,
     CommunityPoll,
     CommunityReport,
     CommunitySuggestion,
     CommunityTicket,
-    GuildAuditSettings,
     GuildAutoRole,
     GuildCommunitySettings,
     GuildQuarantineSettings,
-    GuildStructureSnapshot,
-    GuildTicketSettings,
     GuildWarningPolicy,
     GuildMuteRoleSettings,
     MemberAFK,
