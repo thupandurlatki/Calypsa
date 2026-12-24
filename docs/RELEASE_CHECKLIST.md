@@ -549,3 +549,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify Category locks deny the combined text-chat, voice and Stage permissions used by child channels.
 - [ ] Verify every permission listed by a family test exists in the pinned discord.py version; do not silently skip unknown permission names.
 - [ ] Verify unrelated overwrite bits and exact unlock restoration remain unchanged.
+
+
+### Part 593 — exact restoration of inherited permission overwrites
+
+- [ ] Verify a child channel with no explicit @everyone overwrite stores present=false.
+- [ ] Verify unlock calls set_permissions(@everyone, overwrite=None) when the original overwrite was absent.
+- [ ] Verify explicit @everyone overwrites restore their saved allow/deny bitfields.
+- [ ] Verify legacy rows containing only allow and deny remain supported.
+- [ ] Verify malformed present values fail closed without deleting saved lock state.
+- [ ] Verify category and child lock/unlock order preserves permission inheritance.

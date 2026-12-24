@@ -5171,3 +5171,15 @@ available. The service now shares explicit text-chat and voice permission
 sets across Voice, Stage and Category overwrites. Channel-family tests require
 every named permission to exist and be denied rather than silently skipping
 unavailable names.
+
+
+### Part 593 — preserve channel overwrite absence and category sync
+
+A channel with no explicit @everyone overwrite is not equivalent to a channel
+with an explicit all-neutral overwrite. Lock snapshots now retain a presence
+marker alongside the allow/deny bitfields. When the original overwrite was
+absent, unlock calls Discord with overwrite=None to remove the generated
+override and restore category inheritance/sync. Existing pre-Part-593 rows
+lacking the marker retain the old explicit-overwrite restore behavior, and
+malformed marker types fail closed. No database migration is needed because
+the snapshot is stored in the existing JSON column.

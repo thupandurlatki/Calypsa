@@ -134,7 +134,7 @@ class ChannelLockState(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    original_overwrite: Mapped[dict[str, int]] = mapped_column(JSON, nullable=False)
+    original_overwrite: Mapped[dict[str, int | bool]] = mapped_column(JSON, nullable=False)
     locked_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 

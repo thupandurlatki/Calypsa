@@ -109,10 +109,22 @@ class ChannelManagementService:
         everyone = channel.guild.default_role
         original = channel.overwrites_for(everyone)
         allow, deny = original.pair()
+        channel_overwrites = getattr(channel, "overwrites", None)
+        # An empty overwrites_for value does not tell us whether an explicit
+        # @everyone override existed. Preserve this for category-sync recovery.
+        original_overwrite_present = (
+            everyone in channel_overwrites
+            if isinstance(channel_overwrites, dict)
+            else True  # Conservative for older test doubles and adapters.
+        )
         state = ChannelLockState(
             guild_id=channel.guild.id,
             channel_id=channel.id,
-            original_overwrite={"allow": allow.value, "deny": deny.value},
+            original_overwrite={
+                "allow": allow.value,
+                "deny": deny.value,
+                "present": original_overwrite_present,
+            },
             locked_by=actor.id,
         )
         self.session.add(state)
@@ -206,7 +218,11 @@ class ChannelManagementService:
         values = state.original_overwrite
         if (
             not isinstance(values, dict)
-            or set(values) != {"allow", "deny"}
+            or set(values) not in ({"allow", "deny"}, {"allow", "deny", "present"})
+            or (
+                "present" in values
+                and type(values.get("present")) is not bool
+            )
             or any(
                 type(values.get(key)) is not int
                 or not 0 <= values[key] <= (1 << 64) - 1
@@ -216,9 +232,14 @@ class ChannelManagementService:
             raise ChannelManagementError(
                 "Saved channel overwrite is malformed; state was preserved for manual inspection."
             )
-        overwrite = discord.PermissionOverwrite.from_pair(
-            discord.Permissions(values["allow"]),
-            discord.Permissions(values["deny"]),
+        # Legacy rows have only allow/deny bits; keep their historic restore behavior.
+        overwrite = (
+            discord.PermissionOverwrite.from_pair(
+                discord.Permissions(values["allow"]),
+                discord.Permissions(values["deny"]),
+            )
+            if values.get("present", True)
+            else None
         )
         try:
             await channel.set_permissions(

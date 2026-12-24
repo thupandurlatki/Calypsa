@@ -1672,3 +1672,14 @@ speaker participation, requests to speak and video/screen sharing. Category
 locks cover the corresponding text, voice and Stage permission sets for child
 channels. Unlock restores the exact saved original @everyone allow/deny pair;
 do not manually delete `ChannelLockState` records while a channel is locked.
+
+
+### Restore category-synced channel overwrites safely (Part 593)
+
+A child channel that inherits its category's @everyone permissions must not
+receive a permanent explicit overwrite just because Calypsa temporarily locks
+it. New lock records preserve whether the @everyone overwrite existed before
+the lock. Unlock removes the temporary overwrite when it did not exist
+originally; this returns the child to category inheritance. Older rows without
+the presence marker remain supported and are restored using their saved
+allow/deny bitfields.
