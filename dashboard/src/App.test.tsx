@@ -229,6 +229,37 @@ describe("Calypsa dashboard", () => {
     });
   });
 
+  it("initializes an unconfigured server from the Dashboard and enables Calypsa", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace({
+        configuration: { configured: false, enabled: null },
+        can_view_audit: false,
+        audit: null
+      })))
+      .mockResolvedValueOnce(jsonResponse({ guild_id: "10", enabled: true, changed: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const overview = await screen.findByRole("region", { name: "Server overview" });
+    expect(overview).toHaveTextContent("Not initialized");
+    expect(overview).toHaveTextContent("Awaiting setup");
+    expect(screen.getByText(/initialize this server to create its settings record/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Initialize Calypsa" }));
+    await waitFor(() => expect(overview).toHaveTextContent("Initialized"));
+    expect(overview).toHaveTextContent("Enabled");
+    expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/settings", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: true })
+    });
+    expect(screen.getByRole("button", { name: "Disable Calypsa" })).toBeInTheDocument();
+  });
+
   it("renders Discord server icons with decorative alternative text", async () => {
     const guildWithIcon = { ...guild, icon: "abc123hash" };
     vi.stubGlobal("fetch", vi.fn()

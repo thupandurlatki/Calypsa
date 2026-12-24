@@ -907,7 +907,9 @@ export default function App() {
     setSettingsBusy(true);
     setError("");
     try {
-      const enabled = !selectedOverview.configuration.enabled;
+      // A null setting means no GuildSettings row exists. Initialize it enabled;
+      // otherwise toggle the persisted state.
+      const enabled = selectedOverview.configuration.enabled !== true;
       const response = await fetch(
         `/api/v1/guilds/${encodeURIComponent(selectedOverview.guild.id)}/settings`,
         {
@@ -1136,16 +1138,25 @@ export default function App() {
                           : selectedOverview.configuration.enabled ? "Enabled" : "Disabled"}
                       </strong>
                     </div>
-                    {selectedOverview.can_manage_settings && selectedOverview.configuration.enabled !== null && (
-                      <button
-                        className="secondary-button settings-toggle"
-                        onClick={() => void toggleCalypsaAvailability()}
-                        disabled={settingsBusy}
-                      >
-                        {settingsBusy
-                          ? "Saving…"
-                          : selectedOverview.configuration.enabled ? "Disable Calypsa" : "Enable Calypsa"}
-                      </button>
+                    {selectedOverview.can_manage_settings && (
+                      <>
+                        {selectedOverview.configuration.enabled === null && (
+                          <p className="owner-note">
+                            Initialize this server to create its settings record and enable Calypsa.
+                          </p>
+                        )}
+                        <button
+                          className="secondary-button settings-toggle"
+                          onClick={() => void toggleCalypsaAvailability()}
+                          disabled={settingsBusy}
+                        >
+                          {settingsBusy
+                            ? "Saving…"
+                            : selectedOverview.configuration.enabled === null
+                              ? "Initialize Calypsa"
+                              : selectedOverview.configuration.enabled ? "Disable Calypsa" : "Enable Calypsa"}
+                        </button>
+                      </>
                     )}
                     {!selectedOverview.can_manage_settings && (
                       <p className="owner-note">Requires the security.manage permission in Calypsa.</p>
