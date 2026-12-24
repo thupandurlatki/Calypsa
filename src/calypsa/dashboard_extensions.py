@@ -1,0 +1,753 @@
+"""Additional authenticated dashboard controls for Calypsa features that predate the Operations Center."""
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
+
+from calypsa.audit_logging import AuditLogService
+from calypsa.community import CommunityService
+from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.models import (
+    AuditNotificationOutbox,
+    AuditLogEntry,
+    CommunityGiveaway,
+    CommunityPoll,
+    CommunityReport,
+    CommunitySuggestion,
+    CommunityTicket,
+    GuildAuditSettings,
+    GuildAutoRole,
+    GuildCommunitySettings,
+    GuildQuarantineSettings,
+    GuildStructureSnapshot,
+    GuildTicketSettings,
+    MemberAFK,
+    QuarantineRecord,
+    ReactionRole,
+    TemporaryDiscordRole,
+)
+from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+from calypsa.scheduler import SchedulerError, SchedulerService
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
+
+from calypsa.dashboard_operations import DashboardAccess
+
+
+class _StrictPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class CommunitySettingsPayload(_StrictPayload):
+    suggestion_channel_id: StrictStr | None = None
+    report_channel_id: StrictStr | None = None
+
+class PollCreatePayload(_StrictPayload):
+    channel_id: StrictStr
+    question: StrictStr
+    options: list[StrictStr]
+    duration_seconds: StrictInt
+
+
+class GiveawayCreatePayload(_StrictPayload):
+    channel_id: StrictStr
+    prize: StrictStr
+    winner_count: StrictInt
+    duration_seconds: StrictInt
+
+
+class TicketSettingsPayload(_StrictPayload):
+    category_id: StrictStr | None = None
+    staff_role_id: StrictStr | None = None
+    transcript_channel_id: StrictStr | None = None
+
+
+class SuggestionReviewPayload(_StrictPayload):
+    status: StrictStr
+    note: StrictStr = ""
+
+
+class ReportStatusPayload(_StrictPayload):
+    status: StrictStr
+
+
+class AutorolePayload(_StrictPayload):
+    role_id: StrictStr
+
+
+class ReactionRolePayload(_StrictPayload):
+    channel_id: StrictStr
+    message_id: StrictStr
+    emoji: StrictStr
+    role_id: StrictStr
+
+
+class TemporaryRolePayload(_StrictPayload):
+    user_id: StrictStr
+    role_id: StrictStr
+    duration_seconds: StrictInt
+
+
+class RecoveryAuthorizationPayload(_StrictPayload):
+    snapshot_id: StrictInt
+    expires_seconds: StrictInt = 300
+
+
+class RecoveryRestorePayload(_StrictPayload):
+    token: StrictStr
+    reason: StrictStr
+    confirmation: StrictStr
+
+
+class AuditSettingsPayload(_StrictPayload):
+    log_channel_id: StrictStr | None = None
+    enabled: StrictBool = True
+    retention_days: StrictInt | None = None
+    reliability_alerts_enabled: StrictBool | None = None
+    reliability_cooldown_seconds: StrictInt | None = None
+
+
+class AuditRetryPayload(_StrictPayload):
+    confirmation: StrictStr
+
+
+class VoiceTestPayload(_StrictPayload):
+    channel_id: StrictStr
+
+
+class QuarantineActionPayload(_StrictPayload):
+    action: StrictStr
+    role_id: StrictStr | None = None
+    min_age_days: StrictInt | None = None
+    target_user_id: StrictStr | None = None
+
+
+def _snowflake(value: str | None, field: str) -> int | None:
+    if value is None:
+        return None
+    if (
+        not value.isascii()
+        or not value.isdecimal()
+        or len(value) > 19
+        or (len(value) > 1 and value.startswith("0"))
+        or not 1 <= int(value) <= 9_223_372_036_854_775_807
+    ):
+        raise HTTPException(status_code=422, detail=f"{field} must be a valid Discord ID.")
+    return int(value)
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if isinstance(value, datetime) else None
+
+
+def _serialize_community(settings, suggestions, reports, polls, giveaways, tickets, afk) -> dict[str, object]:
+    return {
+        "settings": {
+            "suggestion_channel_id": str(settings.suggestion_channel_id) if settings and settings.suggestion_channel_id else None,
+            "report_channel_id": str(settings.report_channel_id) if settings and settings.report_channel_id else None,
+        },
+        "suggestions": [{
+            "id": int(row.id), "author_id": str(row.author_id), "channel_id": str(row.channel_id),
+            "message_id": str(row.message_id), "content": str(row.content)[:1500],
+            "status": str(row.status), "reviewed_by": str(row.reviewed_by) if row.reviewed_by else None,
+            "created_at": _iso(row.created_at), "reviewed_at": _iso(row.reviewed_at),
+        } for row in suggestions],
+        "reports": [{
+            "id": int(row.id), "reporter_id": str(row.reporter_id), "target_id": str(row.target_id),
+            "channel_id": str(row.channel_id), "message_id": str(row.message_id),
+            "reason": str(row.reason)[:1000], "status": str(row.status), "created_at": _iso(row.created_at),
+        } for row in reports],
+        "polls": [{
+            "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
+            "creator_id": str(row.creator_id), "question": str(row.question)[:250],
+            "options": list(row.options or []), "ends_at": _iso(row.ends_at), "created_at": _iso(row.created_at),
+        } for row in polls],
+        "giveaways": [{
+            "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
+            "host_id": str(row.host_id), "prize": str(row.prize)[:200], "winner_count": int(row.winner_count),
+            "entrants": len(row.entrants or []), "winners": [str(x) for x in (row.winners or [])],
+            "ends_at": _iso(row.ends_at), "ended_at": _iso(row.ended_at), "created_at": _iso(row.created_at),
+        } for row in giveaways],
+        "tickets": [{
+            "id": int(row.id), "channel_id": str(row.channel_id), "opener_id": str(row.opener_id),
+            "status": str(row.status), "closed_by": str(row.closed_by) if row.closed_by else None,
+            "created_at": _iso(row.created_at), "closed_at": _iso(row.closed_at),
+            "has_transcript": bool(row.transcript),
+        } for row in tickets],
+        "afk": [{
+            "user_id": str(row.user_id), "reason": str(row.reason)[:200], "since": _iso(row.since),
+        } for row in afk],
+    }
+
+
+def register_dashboard_extension_routes(app: FastAPI, dashboard_access: DashboardAccess) -> None:
+    @app.get("/api/v1/guilds/{guild_id}/dashboard-extensions", tags=["dashboard"])
+    async def dashboard_extension_capabilities(guild_id: int, request: Request) -> dict[str, object]:
+        requested = (
+            "community.manage", "community.suggest", "community.report", "community.poll",
+            "roles.manage", "security.manage", "logs.view", "logs.manage", "voice.test",
+        )
+        _db, _actor, _guild, permissions = await dashboard_access(request, guild_id, requested)
+        return {
+            "community": permissions.get("community.manage", False),
+            "community_suggest": permissions.get("community.suggest", False),
+            "community_report": permissions.get("community.report", False),
+            "community_poll": permissions.get("community.poll", False),
+            "roles": permissions.get("roles.manage", False),
+            "security": permissions.get("security.manage", False),
+            "audit_view": permissions.get("logs.view", False),
+            "audit_manage": permissions.get("logs.manage", False),
+            "voice": permissions.get("voice.test", False),
+        }
+
+    @app.get("/api/v1/guilds/{guild_id}/dashboard-extensions/jobs", tags=["dashboard"])
+    async def dashboard_extension_jobs(guild_id: int, request: Request) -> dict[str, object]:
+        requested = ("community.manage", "roles.manage", "security.manage", "voice.test", "logs.view")
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
+        if not any(permissions.values()):
+            raise HTTPException(status_code=403, detail="No extended dashboard job permission is available.")
+        async with db.session() as session:
+            jobs = await SchedulerService(session).list_jobs(guild_id=guild_id, limit=50)
+        return {"jobs": [{
+            "id": int(job.id), "job_type": str(job.job_type), "status": str(job.status),
+            "run_at": _iso(job.run_at), "created_at": _iso(job.created_at),
+            "last_error": job.last_error, "attempts": int(job.attempts), "max_attempts": int(job.max_attempts),
+        } for job in jobs]}
+    
+    @app.get("/api/v1/guilds/{guild_id}/community", tags=["dashboard"])
+    async def dashboard_community(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("community.manage",),
+        )
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        async with db.session() as session:
+            settings = await session.get(GuildCommunitySettings, guild_id)
+            suggestions = list((await session.scalars(
+                select(CommunitySuggestion).where(
+                    CommunitySuggestion.guild_id == guild_id,
+                ).order_by(CommunitySuggestion.created_at.desc(), CommunitySuggestion.id.desc()).limit(50)
+            )).all())
+            reports = list((await session.scalars(
+                select(CommunityReport).where(
+                    CommunityReport.guild_id == guild_id,
+                ).order_by(CommunityReport.created_at.desc(), CommunityReport.id.desc()).limit(50)
+            )).all())
+            polls = list((await session.scalars(
+                select(CommunityPoll).where(
+                    CommunityPoll.guild_id == guild_id,
+                ).order_by(CommunityPoll.created_at.desc(), CommunityPoll.id.desc()).limit(25)
+            )).all())
+            giveaways = list((await session.scalars(
+                select(CommunityGiveaway).where(
+                    CommunityGiveaway.guild_id == guild_id,
+                ).order_by(CommunityGiveaway.created_at.desc(), CommunityGiveaway.id.desc()).limit(25)
+            )).all())
+            tickets = list((await session.scalars(
+                select(CommunityTicket).where(
+                    CommunityTicket.guild_id == guild_id,
+                ).order_by(CommunityTicket.created_at.desc(), CommunityTicket.id.desc()).limit(50)
+            )).all())
+            afk = list((await session.scalars(
+                select(MemberAFK).where(
+                    MemberAFK.guild_id == guild_id,
+                ).order_by(MemberAFK.since.desc(), MemberAFK.id.desc()).limit(50)
+            )).all())
+        return _serialize_community(settings, suggestions, reports, polls, giveaways, tickets, afk)
+
+    @app.put("/api/v1/guilds/{guild_id}/community/settings", tags=["dashboard"])
+    async def dashboard_community_settings(guild_id: int, payload: CommunitySettingsPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("community.manage",),
+        )
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        suggestions = _snowflake(payload.suggestion_channel_id, "Suggestion channel")
+        reports = _snowflake(payload.report_channel_id, "Report channel")
+        try:
+            async with db.session() as session:
+                item = await CommunityService(session).configure_channel(
+                    guild_id, actor_id, suggestions=suggestions, reports=reports,
+                )
+            return {"suggestion_channel_id": str(item.suggestion_channel_id) if item.suggestion_channel_id else None,
+                    "report_channel_id": str(item.report_channel_id) if item.report_channel_id else None}
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Community settings could not be saved.") from None
+
+    @app.post("/api/v1/guilds/{guild_id}/community/polls", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_poll(
+        guild_id: int, payload: PollCreatePayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.poll",))
+        if not permissions.get("community.poll", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.poll.")
+        channel_id = _snowflake(payload.channel_id, "Poll channel")
+        assert channel_id is not None
+        if not 1 <= len(payload.options) <= 10:
+            raise HTTPException(status_code=422, detail="Polls require 1–10 options.")
+        if not 60 <= payload.duration_seconds <= 7 * 86400:
+            raise HTTPException(status_code=422, detail="Poll duration must be between 60 seconds and 7 days.")
+        if not payload.question.strip() or len(payload.question) > 250:
+            raise HTTPException(status_code=422, detail="Poll question must contain 1–250 characters.")
+        async with db.session() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild_id, job_type="community_poll_create",
+                payload={
+                    "actor_id": actor_id, "channel_id": channel_id,
+                    "question": payload.question.strip(),
+                    "options": [str(option).strip() for option in payload.options],
+                    "duration_seconds": payload.duration_seconds,
+                },
+                run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+            )
+        return {"job_id": int(job.id), "status": job.status}
+
+    @app.post("/api/v1/guilds/{guild_id}/community/giveaways", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_giveaway(
+        guild_id: int, payload: GiveawayCreatePayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        channel_id = _snowflake(payload.channel_id, "Giveaway channel")
+        assert channel_id is not None
+        if not 1 <= payload.winner_count <= 10:
+            raise HTTPException(status_code=422, detail="Winner count must be between 1 and 10.")
+        if not 60 <= payload.duration_seconds <= 30 * 86400:
+            raise HTTPException(status_code=422, detail="Giveaway duration must be between 60 seconds and 30 days.")
+        if not payload.prize.strip() or len(payload.prize) > 200:
+            raise HTTPException(status_code=422, detail="Prize must contain 1–200 characters.")
+        async with db.session() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild_id, job_type="community_giveaway_create",
+                payload={
+                    "actor_id": actor_id, "channel_id": channel_id,
+                    "prize": payload.prize.strip(), "winner_count": payload.winner_count,
+                    "duration_seconds": payload.duration_seconds,
+                },
+                run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+            )
+        return {"job_id": int(job.id), "status": job.status}
+
+    @app.post("/api/v1/guilds/{guild_id}/community/suggestions/{suggestion_id}/review", tags=["dashboard"])
+    async def review_dashboard_suggestion(
+        guild_id: int, suggestion_id: int, payload: SuggestionReviewPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        if payload.status not in {"approved", "rejected", "considering"}:
+            raise HTTPException(status_code=422, detail="Suggestion status must be approved, rejected, or considering.")
+        try:
+            async with db.session() as session:
+                row = await CommunityService(session).review_suggestion(
+                    guild_id, suggestion_id, actor_id, payload.status,
+                )
+            if row is None:
+                raise HTTPException(status_code=404, detail="Suggestion not found.")
+            return {"id": int(row.id), "status": row.status, "reviewed_by": str(row.reviewed_by)}
+        except HTTPException:
+            raise
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Suggestion review could not be saved.") from None
+
+    @app.post("/api/v1/guilds/{guild_id}/community/reports/{report_id}/status", tags=["dashboard"])
+    async def update_dashboard_report_status(
+        guild_id: int, report_id: int, payload: ReportStatusPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        if payload.status not in {"open", "reviewing", "resolved", "dismissed"}:
+            raise HTTPException(status_code=422, detail="Invalid report status.")
+        try:
+            async with db.session() as session:
+                row = await session.scalar(select(CommunityReport).where(
+                    CommunityReport.guild_id == guild_id, CommunityReport.id == report_id,
+                ).with_for_update())
+                if row is None:
+                    raise HTTPException(status_code=404, detail="Report not found.")
+                row.status = payload.status
+                session.add(AuditLogEntry(
+                    guild_id=guild_id, event_type="community_report_status_changed",
+                    actor_id=actor_id, target_id=row.target_id,
+                    resource_type="community_report", resource_id=row.id,
+                    details={"report_id": row.id, "status": payload.status},
+                ))
+                await session.commit()
+            return {"id": report_id, "status": payload.status}
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Report status could not be saved.") from None
+
+    @app.get("/api/v1/guilds/{guild_id}/roles/lifecycle", tags=["dashboard"])
+    async def dashboard_role_lifecycle(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        async with db.session() as session:
+            autorole = await session.get(GuildAutoRole, guild_id)
+            reactions = list((await session.scalars(
+                select(ReactionRole).where(ReactionRole.guild_id == guild_id)
+                .order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc()).limit(100)
+            )).all())
+            temporary = list((await session.scalars(
+                select(TemporaryDiscordRole).where(
+                    TemporaryDiscordRole.guild_id == guild_id,
+                    TemporaryDiscordRole.expires_at > datetime.now(UTC),
+                ).order_by(TemporaryDiscordRole.expires_at.asc(), TemporaryDiscordRole.id.asc()).limit(100)
+            )).all())
+        return {
+            "autorole": str(autorole.role_id) if autorole else None,
+            "reaction_roles": [{
+                "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
+                "emoji": row.emoji, "role_id": str(row.role_id), "created_by": str(row.created_by) if row.created_by else None,
+                "created_at": _iso(row.created_at),
+            } for row in reactions],
+            "temporary_roles": [{
+                "id": int(row.id), "user_id": str(row.user_id), "role_id": str(row.role_id),
+                "expires_at": _iso(row.expires_at), "granted_by": str(row.granted_by) if row.granted_by else None,
+            } for row in temporary],
+        }
+
+    @app.put("/api/v1/guilds/{guild_id}/roles/autorole", tags=["dashboard"])
+    async def set_dashboard_autorole(guild_id: int, payload: AutorolePayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        role_id = _snowflake(payload.role_id, "Autorole")
+        assert role_id is not None
+        try:
+            async with db.session() as session:
+                item = await RoleLifecycleService(session).set_autorole(guild_id, role_id, actor_id)
+            return {"role_id": str(item.role_id)}
+        except (RoleLifecycleError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Autorole could not be saved.") from None
+
+    @app.delete("/api/v1/guilds/{guild_id}/roles/autorole", tags=["dashboard"])
+    async def clear_dashboard_autorole(guild_id: int, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        try:
+            async with db.session() as session:
+                changed = await RoleLifecycleService(session).clear_autorole(guild_id, actor_id)
+            return {"cleared": changed}
+        except (RoleLifecycleError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Autorole could not be cleared.") from None
+
+    @app.post("/api/v1/guilds/{guild_id}/roles/reaction", tags=["dashboard"])
+    async def add_dashboard_reaction_role(guild_id: int, payload: ReactionRolePayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        channel_id = _snowflake(payload.channel_id, "Reaction-role channel")
+        message_id = _snowflake(payload.message_id, "Reaction-role message")
+        role_id = _snowflake(payload.role_id, "Reaction-role")
+        assert channel_id and message_id and role_id
+        try:
+            async with db.session() as session:
+                item = await RoleLifecycleService(session).add_reaction_role(
+                    guild_id, channel_id, message_id, payload.emoji, role_id, actor_id,
+                )
+            return {"id": int(item.id), "channel_id": str(item.channel_id), "message_id": str(item.message_id),
+                    "emoji": item.emoji, "role_id": str(item.role_id)}
+        except (RoleLifecycleError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Reaction role could not be saved.") from None
+
+    @app.delete("/api/v1/guilds/{guild_id}/roles/reaction", tags=["dashboard"])
+    async def remove_dashboard_reaction_role(
+        guild_id: int, request: Request, message_id: str, emoji: str,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        mid = _snowflake(message_id, "Reaction-role message")
+        assert mid
+        try:
+            async with db.session() as session:
+                changed = await RoleLifecycleService(session).remove_reaction_role(
+                    guild_id, mid, emoji, actor_id,
+                )
+            return {"removed": changed}
+        except (RoleLifecycleError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Reaction role could not be removed.") from None
+
+    @app.post("/api/v1/guilds/{guild_id}/roles/temporary", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_temporary_role(
+        guild_id: int, payload: TemporaryRolePayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        user_id = _snowflake(payload.user_id, "Temporary-role member")
+        role_id = _snowflake(payload.role_id, "Temporary-role")
+        assert user_id and role_id
+        if not 60 <= payload.duration_seconds <= 30 * 86400:
+            raise HTTPException(status_code=422, detail="Temporary role duration must be between 60 seconds and 30 days.")
+        try:
+            async with db.session() as session:
+                job = await SchedulerService(session).enqueue(
+                    guild_id=guild_id,
+                    job_type="role_action",
+                    payload={
+                        "actor_id": actor_id, "action": "temporary_grant",
+                        "user_id": user_id, "role_id": role_id,
+                        "duration_seconds": payload.duration_seconds,
+                    },
+                    run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+                    idempotency_key=f"dashboard-role-{guild_id}-{actor_id}-{user_id}-{role_id}-{datetime.now(UTC).timestamp()}",
+                )
+            return {"job_id": int(job.id), "status": job.status}
+        except SchedulerError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Temporary role operation could not be queued.") from None
+
+    @app.get("/api/v1/guilds/{guild_id}/recovery", tags=["dashboard"])
+    async def dashboard_recovery(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        async with db.session() as session:
+            snapshots = await StructureRecoveryService(session).recent(guild_id, limit=25)
+        return {"snapshots": [{
+            "id": int(row.id), "structure_type": row.structure_type, "structure_id": str(row.structure_id),
+            "actor_id": str(row.actor_id) if row.actor_id else None, "status": row.status,
+            "created_at": _iso(row.created_at), "recovered_by": str(row.recovered_by) if row.recovered_by else None,
+            "recovered_at": _iso(row.recovered_at),
+            "name": str((row.payload or {}).get("name", ""))[:120],
+        } for row in snapshots]}
+
+    @app.post("/api/v1/guilds/{guild_id}/recovery/{snapshot_id}/preview", tags=["dashboard"])
+    async def preview_dashboard_recovery(guild_id: int, snapshot_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        try:
+            async with db.session() as session:
+                preview = await StructureRecoveryService(session).preview(guild_id, snapshot_id)
+            preview["created_at"] = _iso(preview["created_at"]) if isinstance(preview.get("created_at"), datetime) else preview.get("created_at")
+            return preview
+        except StructureRecoveryError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Recovery preview is temporarily unavailable.") from None
+
+    @app.post("/api/v1/guilds/{guild_id}/recovery/authorize", status_code=201, tags=["dashboard"])
+    async def authorize_dashboard_recovery(guild_id: int, payload: RecoveryAuthorizationPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        try:
+            async with db.session() as session:
+                token, expires_at = await StructureRecoveryService(session).create_request(
+                    guild_id, payload.snapshot_id, actor_id, expires_seconds=payload.expires_seconds,
+                )
+                snapshot, _ = await StructureRecoveryService(session).inspect_request(
+                    guild_id, actor_id, token,
+                )
+            return {
+                "token": token,
+                "snapshot_id": int(snapshot.id),
+                "structure_type": snapshot.structure_type,
+                "expires_at": _iso(expires_at),
+                "confirmation_phrase": "CONFIRM STRUCTURE RECOVERY",
+                "request_id": None,
+            }
+        except StructureRecoveryError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Recovery authorization could not be created.") from None
+
+    @app.post("/api/v1/guilds/{guild_id}/recovery/restore", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_recovery(
+        guild_id: int, payload: RecoveryRestorePayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        if payload.confirmation != "CONFIRM STRUCTURE RECOVERY":
+            raise HTTPException(status_code=422, detail="Type CONFIRM STRUCTURE RECOVERY to continue.")
+        if not payload.reason.strip() or len(payload.reason) > 512:
+            raise HTTPException(status_code=422, detail="Recovery reason must contain 1–512 characters.")
+        try:
+            async with db.session() as session:
+                job = await SchedulerService(session).enqueue(
+                    guild_id=guild_id, job_type="structure_restore",
+                    payload={
+                        "actor_id": actor_id, "token": payload.token,
+                        "reason": payload.reason.strip(),
+                    },
+                    run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+                    idempotency_key=f"dashboard-recovery-{guild_id}-{actor_id}-{payload.request_id}",
+                )
+            return {"job_id": int(job.id), "status": job.status}
+        except SchedulerError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Recovery could not be queued.") from None
+
+    @app.get("/api/v1/guilds/{guild_id}/audit/operations", tags=["dashboard"])
+    async def dashboard_audit_operations(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.view",))
+        if not permissions.get("logs.view", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.view.")
+        async with db.session() as session:
+            service = AuditLogService(session)
+            settings = await service.get_settings(guild_id)
+            stats = await service.notification_statistics(guild_id)
+            failed = await service.failed_notifications(guild_id, limit=25)
+        return {
+            "settings": {
+                "log_channel_id": str(settings.log_channel_id) if settings and settings.log_channel_id else None,
+                "enabled": bool(settings.enabled) if settings else False,
+                "retention_days": int(settings.audit_history_retention_days) if settings else 365,
+                "reliability_alerts_enabled": bool(settings.reliability_alerts_enabled) if settings else False,
+                "reliability_cooldown_seconds": int(settings.reliability_alert_cooldown_seconds) if settings else 900,
+                "reliability_reservation": AuditLogService.reliability_alert_reservation_diagnostics(settings),
+            },
+            "stats": stats,
+            "failed": [{
+                "id": int(row.id), "channel_id": str(row.channel_id), "status": row.status,
+                "attempts": int(row.attempts or 0), "failure": row.last_failure_category,
+                "created_at": _iso(row.created_at), "available_at": _iso(row.available_at),
+            } for row in failed],
+        }
+
+    @app.put("/api/v1/guilds/{guild_id}/audit/settings", tags=["dashboard"])
+    async def update_dashboard_audit_settings(guild_id: int, payload: AuditSettingsPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.manage",))
+        if not permissions.get("logs.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.manage.")
+        try:
+            async with db.session() as session:
+                service = AuditLogService(session)
+                if payload.log_channel_id is not None:
+                    channel_id = _snowflake(payload.log_channel_id, "Audit log channel")
+                    assert channel_id is not None
+                    settings = await service.set_log_channel(guild_id, channel_id, actor_id)
+                else:
+                    settings = await service.get_settings(guild_id)
+                if not payload.enabled:
+                    await service.disable_notifications(guild_id, actor_id)
+                    settings = await service.get_settings(guild_id)
+                if payload.retention_days is not None:
+                    settings = await service.configure_history_retention(guild_id, actor_id, payload.retention_days)
+                if payload.reliability_alerts_enabled is not None:
+                    settings = await service.configure_reliability_alerts(
+                        guild_id, actor_id, payload.reliability_alerts_enabled,
+                        payload.reliability_cooldown_seconds or 900,
+                    )
+            return {"saved": True, "enabled": bool(settings.enabled) if settings else False}
+        except (ValueError, SQLAlchemyError) as exc:
+            if isinstance(exc, SQLAlchemyError):
+                raise HTTPException(status_code=503, detail="Audit settings could not be saved.") from None
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.post("/api/v1/guilds/{guild_id}/audit/notifications/{outbox_id}/retry", tags=["dashboard"])
+    async def retry_dashboard_audit_notification(guild_id: int, outbox_id: int, payload: AuditRetryPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.manage",))
+        if not permissions.get("logs.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.manage.")
+        if payload.confirmation != "I_CONFIRM_AUDIT_RETRY":
+            raise HTTPException(status_code=422, detail="Type I_CONFIRM_AUDIT_RETRY to requeue this notification.")
+        async with db.session() as session:
+            result = await AuditLogService(session).retry_failed_notification(guild_id, outbox_id, actor_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Failed audit notification not found.")
+        return result
+
+    @app.get("/api/v1/guilds/{guild_id}/security/quarantine", tags=["dashboard"])
+    async def dashboard_quarantine(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        async with db.session() as session:
+            settings = await session.get(GuildQuarantineSettings, guild_id)
+            rows = list((await session.scalars(
+                select(QuarantineRecord).where(
+                    QuarantineRecord.guild_id == guild_id,
+                    QuarantineRecord.status.in_(("active", "pending", "unknown")),
+                ).order_by(QuarantineRecord.created_at.desc(), QuarantineRecord.id.desc()).limit(100)
+            )).all())
+        return {
+            "settings": {
+                "role_id": str(settings.quarantine_role_id) if settings else None,
+                "min_age_days": int(settings.min_account_age_days) if settings else None,
+                "enabled": bool(settings.enabled) if settings else False,
+            },
+            "records": [{
+                "id": int(row.id), "user_id": str(row.user_id), "role_id": str(row.role_id),
+                "status": row.status, "created_at": _iso(row.created_at),
+            } for row in rows],
+        }
+
+    @app.post("/api/v1/guilds/{guild_id}/security/quarantine/actions", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_quarantine_action(
+        guild_id: int, payload: QuarantineActionPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        if payload.action not in {"configure", "disable", "release"}:
+            raise HTTPException(status_code=422, detail="Unsupported quarantine action.")
+        role_id = _snowflake(payload.role_id, "Quarantine role") if payload.action == "configure" else None
+        target_id = _snowflake(payload.target_user_id, "Quarantine target") if payload.action == "release" else None
+        if payload.action == "configure" and (role_id is None or payload.min_age_days is None or not 1 <= payload.min_age_days <= 365):
+            raise HTTPException(status_code=422, detail="Configure requires a role ID and an account-age threshold from 1 to 365 days.")
+        async with db.session() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild_id, job_type="security_action",
+                payload={
+                    "actor_id": actor_id, "action": payload.action, "role_id": role_id,
+                    "min_age_days": payload.min_age_days, "target_user_id": target_id,
+                },
+                run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+                idempotency_key=f"dashboard-quarantine-{guild_id}-{actor_id}-{payload.action}-{target_id or role_id or 'guild'}-{datetime.now(UTC).timestamp()}",
+            )
+        return {"job_id": int(job.id), "status": job.status}
+
+    @app.get("/api/v1/guilds/{guild_id}/voice/runtime", tags=["dashboard"])
+    async def dashboard_voice_runtime(guild_id: int, request: Request) -> dict[str, object]:
+        _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("voice.test",))
+        if not permissions.get("voice.test", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: voice.test.")
+        from calypsa.voice_support import voice_runtime_report
+        return voice_runtime_report()
+
+    @app.post("/api/v1/guilds/{guild_id}/voice/test", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_voice_test(
+        guild_id: int, payload: VoiceTestPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("voice.test",))
+        if not permissions.get("voice.test", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: voice.test.")
+        channel_id = _snowflake(payload.channel_id, "Voice channel")
+        assert channel_id is not None
+        async with db.session() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild_id, job_type="voice_test",
+                payload={"actor_id": actor_id, "channel_id": channel_id},
+                run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+                idempotency_key=f"dashboard-voice-{guild_id}-{actor_id}-{channel_id}-{datetime.now(UTC).timestamp()}",
+            )
+        return {"job_id": int(job.id), "status": job.status}
