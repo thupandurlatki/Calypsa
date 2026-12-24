@@ -316,7 +316,7 @@ export default function DashboardExtensions({ guildId }: Props) {
 
           {roles && capabilities?.roles && (
             <section className="operations-subpanel" aria-label="Role lifecycle">
-              <div className="operations-subheading"><div><h3>Role lifecycle</h3><p>Configure autoroles, reaction roles and durable temporary-role assignments.</p></div></div>
+              <div className="operations-subheading"><div><h3>Role management</h3><p>Configure autoroles and temporary roles, or publish self-service role panels with reactions, buttons and dropdowns.</p></div></div>
               <form className="operations-form" onSubmit={event => {
                 event.preventDefault();
                 void mutate(async () => {
@@ -375,15 +375,15 @@ export default function DashboardExtensions({ guildId }: Props) {
                   await request(base + "/roles/reaction-panels/" + encodeURIComponent(panel.message_id), {method:"DELETE"});
                 }, "Role panel deleted from Discord.")}>Delete panel</button></li>)}
               </ul> : <p className="empty-state">No published role panels yet.</p>}
-              {roles.reaction_roles.length > 0 && <div className="operations-list">
-                <p className="muted">Legacy reaction mappings</p>
-                {roles.reaction_roles.slice(0, 12).map(item => <div className="operations-list-row" key={item.id}>
-                  <strong>{item.emoji} → {item.role_id}</strong><span>Message {item.message_id} · Channel {item.channel_id}</span>
+              {roles.reaction_roles.length > 0 && <ul className="operations-list" aria-label="Legacy reaction mappings">
+                <li><div><strong>Legacy reaction mappings</strong><span>Older manually-configured mappings remain available below.</span></div></li>
+                {roles.reaction_roles.slice(0, 12).map(item => <li key={item.id}>
+                  <div><strong>{item.emoji} → {item.role_id}</strong><span>Message {item.message_id} · Channel {item.channel_id}</span></div>
                   <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
                     await request(base + "/roles/reaction?message_id=" + encodeURIComponent(item.message_id) + "&emoji=" + encodeURIComponent(item.emoji), {method:"DELETE"});
                   }, "Reaction mapping removed.")}>Remove mapping</button>
-                </div>)}
-              </div>}
+                </li>)}
+              </ul>}
               <form className="operations-form" onSubmit={event => {
                 event.preventDefault();
                 void mutate(async () => {
