@@ -613,6 +613,50 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             } for row in temporary],
         }
 
+    @app.get("/api/v1/guilds/{guild_id}/roles/catalog", tags=["dashboard"])
+    async def dashboard_role_catalog(guild_id: int, request: Request) -> dict[str, object]:
+        _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        roles = await _discord_api_request("GET", f"/guilds/{guild_id}/roles")
+        current_user = await _discord_api_request("GET", "/users/@me")
+        bot_member = await _discord_api_request("GET", f"/guilds/{guild_id}/members/{current_user['id']}")
+        role_by_id = {str(role.get("id")): role for role in roles if isinstance(role, dict)}
+        bot_role_ids = {str(role_id) for role_id in bot_member.get("roles", [])}
+        bot_permissions = 0
+        for role_id in bot_role_ids | {str(guild_id)}:
+            role = role_by_id.get(role_id)
+            if role is not None:
+                try:
+                    bot_permissions |= int(role.get("permissions", "0"))
+                except (TypeError, ValueError):
+                    pass
+        if not (bot_permissions & DISCORD_MANAGE_ROLES or bot_permissions & (1 << 3)):
+            raise HTTPException(status_code=403, detail="Calypsa needs Manage Roles in this server.")
+        highest_bot_position = max(
+            (
+                int(role.get("position", 0))
+                for role_id, role in role_by_id.items()
+                if role_id in bot_role_ids
+            ),
+            default=0,
+        )
+        assignable = [
+            {
+                "id": str(role.get("id")),
+                "name": str(role.get("name", "Unnamed role")),
+                "position": int(role.get("position", 0)),
+                "color": int(role.get("color", 0)),
+            }
+            for role in roles
+            if isinstance(role, dict)
+            and str(role.get("id")) != str(guild_id)
+            and not role.get("managed", False)
+            and int(role.get("position", 0)) < highest_bot_position
+        ]
+        assignable.sort(key=lambda role: (role["position"], role["name"].casefold()), reverse=True)
+        return {"roles": assignable}
+
     @app.put("/api/v1/guilds/{guild_id}/roles/autorole", tags=["dashboard"])
     async def set_dashboard_autorole(guild_id: int, payload: AutorolePayload, request: Request) -> dict[str, object]:
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
