@@ -1,0 +1,413 @@
+import { useEffect, useState } from "react";
+
+type Props = { guildId: string };
+
+type Capabilities = {
+  community: boolean; community_suggest: boolean; community_report: boolean; community_poll: boolean;
+  roles: boolean; security: boolean; audit_view: boolean; audit_manage: boolean; voice: boolean;
+};
+
+type CommunityData = {
+  settings: { suggestion_channel_id: string | null; report_channel_id: string | null };
+  suggestions: { id:number; author_id:string; content:string; status:string; created_at:string|null; reviewed_by:string|null }[];
+  reports: { id:number; reporter_id:string; target_id:string; reason:string; status:string; created_at:string|null }[];
+  polls: { id:number; question:string; options:string[]; ends_at:string|null }[];
+  giveaways: { id:number; prize:string; entrants:number; winners:string[]; ends_at:string|null; ended_at:string|null }[];
+  tickets: { id:number; channel_id:string; opener_id:string; status:string; has_transcript:boolean }[];
+  afk: { user_id:string; reason:string; since:string|null }[];
+};
+
+type RoleData = {
+  autorole: string | null;
+  reaction_roles: { id:number; channel_id:string; message_id:string; emoji:string; role_id:string }[];
+  temporary_roles: { id:number; user_id:string; role_id:string; expires_at:string|null }[];
+};
+
+type RecoveryData = {
+  snapshots: { id:number; structure_type:string; structure_id:string; status:string; created_at:string|null; name:string }[];
+};
+
+type AuditData = {
+  settings: {
+    log_channel_id:string|null; enabled:boolean; retention_days:number;
+    reliability_alerts_enabled:boolean; reliability_cooldown_seconds:number;
+    reliability_reservation:{state:string; age_seconds:number|null; lease_seconds:number};
+  };
+  stats: Record<string, unknown>;
+  failed: { id:number; channel_id:string; attempts:number; failure:string|null; created_at:string|null }[];
+};
+
+type QuarantineData = {
+  settings:{role_id:string|null; min_age_days:number|null; enabled:boolean};
+  records:{id:number; user_id:string; role_id:string; status:string; created_at:string|null}[];
+};
+
+type VoiceRuntime = Record<string, string | boolean>;
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, { credentials: "same-origin", ...init });
+  if (!response.ok) {
+    let message = "Dashboard operation failed.";
+    try {
+      const body = await response.json() as { detail?: unknown };
+      if (typeof body.detail === "string") message = body.detail;
+    } catch {}
+    throw new Error(message);
+  }
+  return await response.json() as T;
+}
+
+function date(value: string | null): string {
+  if (!value) return "Unknown";
+  const d = new Date(value);
+  return Number.isFinite(d.getTime()) ? d.toLocaleString() : "Unknown";
+}
+
+export default function DashboardExtensions({ guildId }: Props) {
+  const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [community, setCommunity] = useState<CommunityData | null>(null);
+  const [jobs, setJobs] = useState<{id:number; job_type:string; status:string; run_at:string|null; last_error:string|null; attempts:number; max_attempts:number}[]>([]);
+  const [roles, setRoles] = useState<RoleData | null>(null);
+  const [recovery, setRecovery] = useState<RecoveryData | null>(null);
+  const [audit, setAudit] = useState<AuditData | null>(null);
+  const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
+  const [voiceRuntime, setVoiceRuntime] = useState<VoiceRuntime | null>(null);
+
+  const [suggestionChannel, setSuggestionChannel] = useState("");
+  const [reportChannel, setReportChannel] = useState("");
+  const [autoroleRole, setAutoroleRole] = useState("");
+  const [pollChannel, setPollChannel] = useState("");
+  const [pollQuestion, setPollQuestion] = useState("");
+  const [pollOptions, setPollOptions] = useState("Yes|No");
+  const [pollDuration, setPollDuration] = useState("3600");
+  const [giveawayChannel, setGiveawayChannel] = useState("");
+  const [giveawayPrize, setGiveawayPrize] = useState("");
+  const [giveawayWinners, setGiveawayWinners] = useState("1");
+  const [giveawayDuration, setGiveawayDuration] = useState("86400");
+  const [reactionChannel, setReactionChannel] = useState("");
+  const [reactionMessage, setReactionMessage] = useState("");
+  const [reactionEmoji, setReactionEmoji] = useState("");
+  const [reactionRole, setReactionRole] = useState("");
+  const [tempUser, setTempUser] = useState("");
+  const [tempRole, setTempRole] = useState("");
+  const [tempDuration, setTempDuration] = useState("3600");
+
+  const [recoveryPreview, setRecoveryPreview] = useState<Record<string, unknown> | null>(null);
+  const [recoveryToken, setRecoveryToken] = useState("");
+  const [recoveryReason, setRecoveryReason] = useState("Dashboard structure recovery");
+  const [recoveryConfirm, setRecoveryConfirm] = useState("");
+  const [quarantineRole, setQuarantineRole] = useState("");
+  const [quarantineAge, setQuarantineAge] = useState("7");
+  const [quarantineTarget, setQuarantineTarget] = useState("");
+  const [voiceChannel, setVoiceChannel] = useState("");
+  const [retentionDays, setRetentionDays] = useState("365");
+  const [auditChannel, setAuditChannel] = useState("");
+
+  const base = "/api/v1/guilds/" + encodeURIComponent(guildId);
+
+  async function refresh() {
+    setBusy(true); setError("");
+    try {
+      const caps = capabilities ?? await request<Capabilities>(base + "/dashboard-extensions");
+      setCapabilities(caps);
+      const requests: Promise<unknown>[] = [];
+      requests.push(
+        caps.community ? request<CommunityData>(base + "/community") : Promise.resolve(null),
+        request<{jobs: typeof jobs}>(base + "/dashboard-extensions/jobs").catch(() => ({jobs: []})),
+        caps.roles ? request<RoleData>(base + "/roles/lifecycle") : Promise.resolve(null),
+        caps.security ? request<RecoveryData>(base + "/recovery") : Promise.resolve(null),
+        caps.audit_view ? request<AuditData>(base + "/audit/operations") : Promise.resolve(null),
+        caps.security ? request<QuarantineData>(base + "/security/quarantine") : Promise.resolve(null),
+        caps.voice ? request<VoiceRuntime>(base + "/voice/runtime") : Promise.resolve(null)
+      );
+      const [communityData, jobsData, rolesData, recoveryData, auditData, quarantineData, runtime] = await Promise.all(requests);
+      setCommunity(communityData as CommunityData | null);
+      setJobs((jobsData as {jobs: typeof jobs}).jobs ?? []);
+      setRoles(rolesData as RoleData | null);
+      setAutoroleRole((rolesData as RoleData | null)?.autorole ?? "");
+      setRecovery(recoveryData as RecoveryData | null);
+      setAudit(auditData as AuditData | null);
+      setQuarantine(quarantineData as QuarantineData | null);
+      setVoiceRuntime(runtime as VoiceRuntime | null);
+      setSuggestionChannel((communityData as CommunityData | null)?.settings.suggestion_channel_id ?? "");
+      setReportChannel((communityData as CommunityData | null)?.settings.report_channel_id ?? "");
+      setLoaded(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Additional controls could not be loaded.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (open && !loaded) void refresh();
+  }, [open, loaded]);
+
+  async function mutate(fn: () => Promise<void>, success: string) {
+    setBusy(true); setError(""); setNotice("");
+    try { await fn(); setNotice(success); setLoaded(false); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Operation failed."); }
+    finally { setBusy(false); }
+  }
+
+  if (!open && capabilities && !Object.values(capabilities).some(Boolean)) return null;
+  return (
+    <section className="extensions-panel" aria-label="Extended server management">
+      <div className="extensions-heading">
+        <div>
+          <span className="panel-label">EXTENDED MANAGEMENT</span>
+          <h2>More server controls</h2>
+          <p className="operations-summary">Community, roles, recovery, audit delivery, quarantine and voice tooling.</p>
+        </div>
+        <button type="button" className="secondary-button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+          {open ? "Close extended controls" : "Open extended controls"}
+        </button>
+      </div>
+
+      {open && (
+        <div className="operations-content">
+          {!loaded && !busy && <button type="button" className="secondary-button" onClick={() => void refresh()}>Load extended controls</button>}
+          {busy && <p role="status" className="muted">Loading server controls…</p>}
+
+          {community && capabilities?.community && (
+            <section className="operations-subpanel" aria-label="Community management">
+              <div className="operations-subheading"><div><h3>Community management</h3><p>Review suggestions and reports, inspect giveaways/tickets, and configure destinations.</p></div></div>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  const options = pollOptions.split("|").map(value => value.trim()).filter(Boolean);
+                  await request(base + "/community/polls", {
+                    method:"POST",headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({channel_id:pollChannel,question:pollQuestion,options,duration_seconds:Number(pollDuration)})
+                  });
+                }, "Poll queued to the bot.");
+              }}>
+                <label><span>Poll channel ID</span><input value={pollChannel} onChange={event=>setPollChannel(event.target.value)} required /></label>
+                <label><span>Poll duration (seconds)</span><input type="number" min="60" max="604800" value={pollDuration} onChange={event=>setPollDuration(event.target.value)} required /></label>
+                <label className="operations-wide"><span>Question</span><input value={pollQuestion} onChange={event=>setPollQuestion(event.target.value)} required /></label>
+                <label className="operations-wide"><span>Options separated by |</span><input value={pollOptions} onChange={event=>setPollOptions(event.target.value)} required /></label>
+                {capabilities.community_poll && <button type="submit" className="secondary-button" disabled={busy}>Queue poll</button>}
+              </form>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/community/giveaways", {
+                    method:"POST",headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({channel_id:giveawayChannel,prize:giveawayPrize,winner_count:Number(giveawayWinners),duration_seconds:Number(giveawayDuration)})
+                  });
+                }, "Giveaway queued to the bot.");
+              }}>
+                <label><span>Giveaway channel ID</span><input value={giveawayChannel} onChange={event=>setGiveawayChannel(event.target.value)} required /></label>
+                <label><span>Duration (seconds)</span><input type="number" min="60" max="2592000" value={giveawayDuration} onChange={event=>setGiveawayDuration(event.target.value)} required /></label>
+                <label><span>Winner count</span><input type="number" min="1" max="10" value={giveawayWinners} onChange={event=>setGiveawayWinners(event.target.value)} required /></label>
+                <label className="operations-wide"><span>Prize</span><input value={giveawayPrize} onChange={event=>setGiveawayPrize(event.target.value)} required /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Queue giveaway</button>
+              </form>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/community/settings", {
+                    method:"PUT", headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({
+                      suggestion_channel_id: suggestionChannel.trim() || null,
+                      report_channel_id: reportChannel.trim() || null
+                    })
+                  });
+                }, "Community destinations updated.");
+              }}>
+                <label><span>Suggestion channel ID</span><input inputMode="numeric" value={suggestionChannel} onChange={event => setSuggestionChannel(event.target.value)} /></label>
+                <label><span>Report channel ID</span><input inputMode="numeric" value={reportChannel} onChange={event => setReportChannel(event.target.value)} /></label>
+                <button className="secondary-button" type="submit" disabled={busy}>Save community settings</button>
+              </form>
+              <div className="operations-health">
+                <span>{community.suggestions.length} suggestions</span><span>{community.reports.length} reports</span>
+                <span>{community.polls.length} polls</span><span>{community.giveaways.length} giveaways</span>
+                <span>{community.tickets.length} tickets</span><span>{community.afk.length} AFK records</span>
+              </div>
+              <ul className="operations-list">
+                {community.suggestions.slice(0, 8).map(item => (
+                  <li key={"s"+item.id}><div><strong>Suggestion #{item.id} · {item.status}</strong><span>Author {item.author_id} · {date(item.created_at)}</span><p>{item.content}</p></div>
+                    <div className="operation-actions">
+                      {["considering","approved","rejected"].map(status => <button key={status} type="button" className="secondary-button" disabled={busy || item.status === status}
+                        onClick={() => void mutate(async () => {
+                          await request(base + "/community/suggestions/" + item.id + "/review", {
+                            method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({status})
+                          });
+                        }, "Suggestion review saved.")}>{status}</button>)}
+                    </div>
+                  </li>
+                ))}
+                {community.reports.slice(0, 8).map(item => (
+                  <li key={"r"+item.id}><div><strong>Report #{item.id} · {item.status}</strong><span>Reporter {item.reporter_id} · Target {item.target_id} · {date(item.created_at)}</span><p>{item.reason}</p></div>
+                    <div className="operation-actions">{["reviewing","resolved","dismissed"].map(status =>
+                      <button key={status} type="button" className="secondary-button" disabled={busy || item.status === status}
+                        onClick={() => void mutate(async () => {
+                          await request(base + "/community/reports/" + item.id + "/status", {
+                            method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({status})
+                          });
+                        }, "Report status updated.")}>{status}</button>)}</div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {roles && capabilities?.roles && (
+            <section className="operations-subpanel" aria-label="Role lifecycle">
+              <div className="operations-subheading"><div><h3>Role lifecycle</h3><p>Configure autoroles, reaction roles and durable temporary-role assignments.</p></div></div>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/roles/autorole", {
+                    method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({role_id: quarantineRole.trim() || ""})
+                  });
+                }, "Autorole updated.");
+              }}>
+                <label className="operations-wide"><span>Autorole role ID</span><input inputMode="numeric" value={autoroleRole} onChange={event => setAutoroleRole(event.target.value)} placeholder="Role ID" required /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Set autorole</button>
+                <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => { await request(base + "/roles/autorole",{method:"DELETE"}); }, "Autorole cleared.")}>Clear autorole</button>
+              </form>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/roles/reaction", {
+                    method:"POST", headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({channel_id:reactionChannel,message_id:reactionMessage,emoji:reactionEmoji,role_id:reactionRole})
+                  });
+                }, "Reaction role saved.");
+              }}>
+                <label><span>Channel ID</span><input value={reactionChannel} onChange={event => setReactionChannel(event.target.value)} required /></label>
+                <label><span>Message ID</span><input value={reactionMessage} onChange={event => setReactionMessage(event.target.value)} required /></label>
+                <label><span>Emoji</span><input value={reactionEmoji} onChange={event => setReactionEmoji(event.target.value)} required /></label>
+                <label><span>Role ID</span><input value={reactionRole} onChange={event => setReactionRole(event.target.value)} required /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Save reaction role</button>
+              </form>
+              <ul className="operations-list">
+                {roles.reaction_roles.slice(0, 12).map(item => <li key={item.id}><div><strong>{item.emoji} → {item.role_id}</strong><span>Message {item.message_id} · Channel {item.channel_id}</span></div>
+                  <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
+                    await request(base + "/roles/reaction?message_id=" + encodeURIComponent(item.message_id) + "&emoji=" + encodeURIComponent(item.emoji), {method:"DELETE"});
+                  }, "Reaction role removed.")}>Remove</button>
+                </li>)}
+              </ul>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/roles/temporary", {
+                    method:"POST", headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({user_id:tempUser,role_id:tempRole,duration_seconds:Number(tempDuration)})
+                  });
+                }, "Temporary role queued to the bot.");
+              }}>
+                <label><span>Member ID</span><input value={tempUser} onChange={event => setTempUser(event.target.value)} required /></label>
+                <label><span>Role ID</span><input value={tempRole} onChange={event => setTempRole(event.target.value)} required /></label>
+                <label><span>Duration seconds</span><input type="number" min="60" max="2592000" value={tempDuration} onChange={event => setTempDuration(event.target.value)} required /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Grant temporary role</button>
+              </form>
+              <div className="operations-health"><span>{roles.temporary_roles.length} active temporary roles</span><span>Autorole: {roles.autorole ?? "not configured"}</span></div>
+            </section>
+          )}
+
+          {recovery && capabilities?.security && (
+            <section className="operations-subpanel" aria-label="Structure recovery">
+              <div className="operations-subheading"><div><h3>Structure recovery</h3><p>Preview and restore deleted channels or roles using actor-bound, expiring authorization.</p></div></div>
+              <ul className="operations-list">
+                {recovery.snapshots.map(item => <li key={item.id}><div><strong>Snapshot #{item.id} · {item.structure_type} · {item.status}</strong><span>{item.name || "Unnamed"} · Original ID {item.structure_id} · {date(item.created_at)}</span></div>
+                  <div className="operation-actions">
+                    <button type="button" className="secondary-button" disabled={busy} onClick={() => void mutate(async () => {
+                      const preview = await request<Record<string, unknown>>(base + "/recovery/" + item.id + "/preview",{method:"POST"});
+                      setRecoveryPreview(preview);
+                    }, "Recovery preview loaded.")}>Preview</button>
+                    {item.status === "available" && <button type="button" className="secondary-button" disabled={busy} onClick={() => void mutate(async () => {
+                      const auth = await request<{token:string;expires_at:string}>(base + "/recovery/authorize",{
+                        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({snapshot_id:item.id,expires_seconds:300})
+                      });
+                      setRecoveryToken(auth.token);
+                      setRecoveryConfirm("");
+                    }, "Recovery authorization created.")}>Authorize</button>}
+                  </div>
+                </li>)}
+              </ul>
+              {recoveryPreview && <div className="operation-preview"><h4>Recovery preview</h4><pre className="extension-json">{JSON.stringify(recoveryPreview,null,2)}</pre></div>}
+              {recoveryToken && <div className="operation-confirm"><strong>One-time recovery token</strong><p>Keep this token private. It expires quickly and can only be used by your signed-in account.</p><textarea value={recoveryToken} readOnly rows={3}/><label><span>Reason</span><input value={recoveryReason} onChange={event => setRecoveryReason(event.target.value)}/></label><label><span>Type CONFIRM STRUCTURE RECOVERY</span><input value={recoveryConfirm} onChange={event => setRecoveryConfirm(event.target.value)}/></label><button type="button" className="danger-button" disabled={busy || recoveryConfirm !== "CONFIRM STRUCTURE RECOVERY"} onClick={() => void mutate(async () => {
+                await request(base + "/recovery/restore",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:recoveryToken,reason:recoveryReason,confirmation:recoveryConfirm})});
+                setRecoveryToken("");
+              }, "Structure recovery queued to the bot.")}>Restore structure</button></div>}
+            </section>
+          )}
+
+          {quarantine && capabilities?.security && (
+            <section className="operations-subpanel" aria-label="Quarantine">
+              <div className="operations-subheading"><div><h3>New-member quarantine</h3><p>Configure account-age screening and release active quarantine records through the live bot.</p></div></div>
+              <div className="operations-health"><span>Enabled: {quarantine.settings.enabled ? "yes" : "no"}</span><span>Role: {quarantine.settings.role_id ?? "not set"}</span><span>Minimum age: {quarantine.settings.min_age_days ?? "—"}d</span></div>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/security/quarantine/actions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"configure",role_id:quarantineRole,min_age_days:Number(quarantineAge)})});
+                }, "Quarantine configuration queued to the bot.");
+              }}>
+                <label><span>Quarantine role ID</span><input value={quarantineRole} onChange={event=>setQuarantineRole(event.target.value)} required /></label>
+                <label><span>Minimum account age (days)</span><input type="number" min="1" max="365" value={quarantineAge} onChange={event=>setQuarantineAge(event.target.value)} required /></label>
+                <button className="secondary-button" type="submit" disabled={busy}>Configure</button>
+                <button className="secondary-button" type="button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/security/quarantine/actions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"disable"})});},"Quarantine disable queued.")}>Disable</button>
+              </form>
+              <ul className="operations-list">{quarantine.records.map(item=><li key={item.id}><div><strong>Member {item.user_id} · {item.status}</strong><span>Role {item.role_id} · {date(item.created_at)}</span></div>
+                <div className="operation-actions"><button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/security/quarantine/actions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"release",target_user_id:item.user_id})});},"Quarantine release queued.")}>Release</button></div>
+              </li>)}</ul>
+            </section>
+          )}
+
+          {audit && capabilities?.audit_view && (
+            <section className="operations-subpanel" aria-label="Audit notification operations">
+              <div className="operations-subheading"><div><h3>Audit notification operations</h3><p>Manage delivery destination, retention and failed notification recovery without exposing serialized audit payloads.</p></div></div>
+              <div className="operations-health"><span>Pending: {String(audit.stats.pending ?? 0)}</span><span>Processing: {String(audit.stats.processing ?? 0)}</span><span>Failed: {String(audit.stats.failed ?? 0)}</span><span>Retention: {audit.settings.retention_days}d</span><span>Alerting: {audit.settings.reliability_alerts_enabled ? "on" : "off"}</span></div>
+              {capabilities.audit_manage && <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async()=>{
+                  await request(base+"/audit/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({log_channel_id:auditChannel.trim()||null,enabled:audit.settings.enabled,retention_days:Number(retentionDays)})});
+                },"Audit settings saved.");
+              }}>
+                <label><span>Audit log channel ID</span><input value={auditChannel} onChange={event=>setAuditChannel(event.target.value)} /></label>
+                <label><span>Retention days (0 disables)</span><input type="number" min="0" max="3650" value={retentionDays} onChange={event=>setRetentionDays(event.target.value)}/></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Save audit settings</button>
+              </form>}
+              {audit.failed.length ? <ul className="operations-list">{audit.failed.map(item=><li key={item.id}><div><strong>Notification #{item.id} · {item.failure ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>{capabilities.audit_manage && <button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}</li>)}</ul> : <p className="empty-state">No failed audit notifications require recovery.</p>}
+            </section>
+          )}
+
+          {voiceRuntime && capabilities?.voice && (
+            <section className="operations-subpanel" aria-label="Voice support">
+              <div className="operations-subheading"><div><h3>Voice support</h3><p>Inspect the worker voice runtime and queue the same two-second DAVE/Opus loopback test used by the bot command.</p></div></div>
+              <pre className="extension-json">{JSON.stringify(voiceRuntime,null,2)}</pre>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async()=>{
+                  await request(base+"/voice/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({channel_id:voiceChannel})});
+                },"Voice test queued to the bot.");
+              }}>
+                <label><span>Voice channel ID</span><input value={voiceChannel} onChange={event=>setVoiceChannel(event.target.value)} required /></label>
+                <button className="secondary-button" type="submit" disabled={busy}>Run voice test</button>
+              </form>
+            </section>
+          )}
+
+          {jobs.length > 0 && (
+            <section className="operations-subpanel" aria-label="Extended bot job queue">
+              <div className="operations-subheading"><div><h3>Extended bot job queue</h3><p>Live status for poll, giveaway, role, recovery, security and voice actions queued from this dashboard.</p></div><span className="guild-count">{jobs.length} JOBS</span></div>
+              <ul className="operations-list">
+                {jobs.slice(0,20).map(job => <li key={job.id}><div><strong>#{job.id} · {job.job_type.replaceAll("_"," ")} · {job.status.replaceAll("_"," ")}</strong><span>{date(job.run_at)} · Attempts {job.attempts}/{job.max_attempts}</span>{job.last_error && <small className="operation-bad">{job.last_error}</small>}</div></li>)}
+              </ul>
+            </section>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+          {notice && <p className="operation-good" role="status">{notice}</p>}
+          <button type="button" className="secondary-button" disabled={busy} onClick={()=>{setLoaded(false);setNotice("");}}>Refresh extended controls</button>
+        </div>
+      )}
+    </section>
+  );
+}
