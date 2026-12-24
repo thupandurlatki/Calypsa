@@ -148,7 +148,7 @@ class MassbanApprovalService:
         )
         # Also defend the internal entry point: the request payload must remain
         # unchanged across capacity locks and database count queries.
-        target_snapshot = list(target_snapshot) if isinstance(target_snapshot, list) else target_snapshot
+        target_snapshot = list(target_user_ids) if isinstance(target_user_ids, list) else target_user_ids
         current = _current_time(now)
         if not isinstance(reason, str):
             raise MassbanApprovalError("Reason must be a string.")
@@ -188,7 +188,7 @@ class MassbanApprovalService:
         request = MassbanApprovalRequest(
             guild_id=guild_id,
             requester_id=requester_id,
-            target_snapshot=list(target_snapshot),
+            target_user_ids=list(target_snapshot),
             reason=clean_reason,
             status="pending_approval",
             expires_at=current + MASSBAN_APPROVAL_TTL,

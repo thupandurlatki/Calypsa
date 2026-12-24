@@ -1864,3 +1864,12 @@ and database-count operations. Both entry points now copy the list before
 their first await and validate/store only that snapshot. Regression tests
 mutate the original list during both awaits and prove the durable request
 retains the original validated target IDs.
+
+
+### Part 604 — correct the Part 603 snapshot implementation
+
+The first Part 603 patch contained two incorrect local substitutions in the
+internal request-creation method. Corrected the snapshot source to the
+method's `target_user_ids` argument and restored the ORM field name
+`target_user_ids` in the insert. The persisted payload is now the copied,
+validated snapshot at both entry points.

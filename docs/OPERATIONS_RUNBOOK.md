@@ -1758,3 +1758,8 @@ The durable request target list is snapshotted before RBAC and pending-capacity
 database awaits. Do not move caller-list copying below either await or use the
 original mutable list after validation. Both public and internal request
 creation paths keep this defensive boundary.
+
+Part 604 corrected the internal snapshot copy and restored the ORM
+`target_user_ids` keyword. Keep the input variable (`target_user_ids`),
+local immutable snapshot (`target_snapshot`) and database field name
+(`target_user_ids`) distinct.
