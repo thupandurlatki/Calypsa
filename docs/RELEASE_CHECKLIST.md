@@ -409,3 +409,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify no `massban_approval_requested` event or pending approval row is created for that direct execution.
 - [ ] Verify the separate self-approval regression still rejects requester == reviewer, including for the guild owner.
 - [ ] Verify prefix and slash Massban commands both preserve the direct-bypass branch and command parity.
+
+
+## Prefix Massban duplicate-query cleanup (Part 572)
+
+- [ ] Verify unauthorized users are rejected before Discord member lookups.
+- [ ] Verify both Massban permissions are re-read after member resolution.
+- [ ] Verify a bypass-granted member still enters direct execution and a member without bypass still submits for independent approval.
+- [ ] Verify slash behavior, audit events and the Part 571 explicit-grant regression remain unchanged.

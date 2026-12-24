@@ -4989,3 +4989,12 @@ changed.
 - Verify the bypass audit event records the actor and exact target batch.
 - Preserve the separate two-person approval invariant: a requester cannot review their own pending request.
 - Confirm both prefix and slash massban handlers still route a bypass-authorized actor to the direct path; no schema migration is required.
+
+
+### Phase 16 — Release verification (Part 572): remove duplicate prefix bypass lookup
+
+- Keep the early `moderation.massban` check before Discord member resolution.
+- Remove the unused early `moderation.massban.bypass_approval` query; its result was overwritten later.
+- Preserve the post-resolution recheck of both permissions immediately before route selection.
+- Confirm direct execution, approval submission, slash command behavior, audit records and the Part 571 explicit-grant regression remain unchanged.
+- No schema migration is required.

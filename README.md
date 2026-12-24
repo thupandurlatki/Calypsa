@@ -1601,3 +1601,15 @@ boundary. The regression verifies that the batch executes directly, emits the
 request. This distinguishes an authorized approval bypass from self-approving
 a two-person request. Prefix and slash command handlers were checked to retain
 the direct-bypass branch. No schema or migration change is required.
+
+
+### Phase 16 — Release verification (Part 572): remove duplicate prefix bypass lookup
+
+The prefix Massban command still checks `moderation.massban` before member
+resolution, then re-reads both `moderation.massban` and
+`moderation.massban.bypass_approval` immediately before choosing direct
+execution versus independent staff approval. Removed the earlier bypass lookup,
+whose result was overwritten and never used. This avoids a redundant RBAC
+database query without weakening the early authorization gate or the
+post-resolution permission revalidation. Slash behavior and the shared direct
+execution boundary are unchanged. No schema or migration change is required.

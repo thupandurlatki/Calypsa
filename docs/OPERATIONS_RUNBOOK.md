@@ -1459,3 +1459,13 @@ and does not create a `pending_approval` row. This is intentionally separate
 from the two-person review workflow: the bypass permission does not convert a
 pending request into a self-approved request. Discord actor/bot ban permissions,
 target membership, role hierarchy and normal moderation validation still apply.
+
+
+## Prefix Massban permission revalidation (Part 572)
+
+The prefix handler performs an early `moderation.massban` authorization before
+resolving requested member IDs, then checks `moderation.massban` and
+`moderation.massban.bypass_approval` again immediately before selecting its
+execution path. The earlier standalone bypass lookup had no effect because the
+value was overwritten after member resolution; it was removed. Do not remove the
+early authorization or the final two-permission recheck.
