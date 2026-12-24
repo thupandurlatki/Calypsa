@@ -599,3 +599,19 @@ Use this checklist for every production release. CI success and production appro
 - [x] Align the operations runbook and historical command-surface checklist with the current behavior; preserve the separate confirmation requirement for massban.
 - [x] Preserve existing prefix/slash RBAC checks, per-channel Discord permission checks, saved-overwrite recovery and audit behavior.
 - [x] No database migration, permission, dependency, dashboard endpoint or command syntax change.
+
+
+## Dashboard selected-server state isolation (Part 608)
+
+- [ ] Verify Extended Management reloads capabilities and records after changing the selected Discord server while the panel is open.
+- [ ] Verify a slow response from the previously selected server cannot overwrite the active server's roles, channels, settings or form drafts.
+- [ ] Verify one-time structure-recovery tokens, preview data and confirmation text are cleared when the selected server changes.
+- [ ] Verify a late mutation response from a previous server cannot publish success/error state in the newly selected server's panel.
+- [ ] Preserve the existing OAuth server-access checks, per-operation RBAC, prefix/slash behavior, bot job handlers and audit events.
+- [ ] No database migration, permission, command syntax or production environment variable change.
+
+## Dashboard feature-map accuracy (Part 609)
+
+- [ ] Keep the Available list aligned with implemented API routes and visible Extended Management controls.
+- [ ] Keep only genuinely bot-only operations in the execution-boundary list; distinguish staff management controls from member-facing Discord commands.
+- [ ] Verify the permission table matches each endpoint's server-side RBAC requirement.

@@ -287,7 +287,6 @@ export default function DashboardExtensions({ guildId }: Props) {
       if (activeGuildIdRef.current !== requestedGuildId) return;
       setNotice(success);
       setLoaded(false);
-      setLoadedGuildId(null);
     } catch (reason) {
       if (activeGuildIdRef.current === requestedGuildId) {
         setError(reason instanceof Error ? reason.message : "Operation failed.");
