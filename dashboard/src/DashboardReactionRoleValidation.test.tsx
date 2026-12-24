@@ -28,7 +28,10 @@ describe("Dashboard reaction role panel publishing", () => {
         autorole: null, reaction_roles: [], reaction_panels: [], temporary_roles: [],
       });
       if (url.endsWith("/roles/catalog")) return jsonResponse({
-        roles: [\n          { id: "123", name: "Gamer", position: 5, color: 0 },\n          { id: "124", name: "Artist", position: 4, color: 0 },\n        ],
+        roles: [
+          { id: "123", name: "Gamer", position: 5, color: 0 },
+          { id: "124", name: "Artist", position: 4, color: 0 },
+        ],
       });
       if (url.endsWith("/roles/channels")) return jsonResponse({
         channels: [{ id: "456", name: "role-panels", type: 0, parent_id: null, position: 1 }],
