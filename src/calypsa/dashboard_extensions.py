@@ -764,8 +764,21 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 "color": 5793266,
                 "footer": {"text": "Calypsa Role Selection"},
             }
-            if description:
-                embed["description"] = description
+            embed_description = description
+            if payload.panel_type == "reaction":
+                role_lines = [
+                    f"{option['emoji']} — {option['label']}"
+                    for option in normalized_options
+                ]
+                role_legend = "\\n".join(role_lines)
+                embed_description = (description + "\\n\\n" if description else "") + role_legend
+            if embed_description:
+                if len(embed_description) > 4096:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="The panel description and role legend exceed Discord's 4,096-character embed limit.",
+                    )
+                embed["description"] = embed_description
             message_body: dict[str, object] = {
                 "embeds": [embed],
                 "allowed_mentions": {"parse": []},
