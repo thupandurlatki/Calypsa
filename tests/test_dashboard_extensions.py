@@ -3,6 +3,8 @@ from pydantic import ValidationError
 from calypsa.dashboard_extensions import (
     AuditRetryPayload,
     CommunitySettingsPayload,
+    TicketClosePayload,
+    ModStatsQueryPayload,
     ReactionRolePayload,
     RecoveryRestorePayload,
     TemporaryRolePayload,
@@ -56,3 +58,16 @@ def test_audit_retry_payload_is_exact():
         AuditRetryPayload.model_validate({
             "confirmation": "I_CONFIRM_AUDIT_RETRY", "payload": {"raw": "x"},
         })
+
+
+def test_ticket_close_and_stats_query_payloads_are_strict():
+    payload = TicketClosePayload.model_validate({"channel_id": "123456789012345678"})
+    assert payload.channel_id.isdecimal()
+    with __import__("pytest").raises(ValidationError):
+        TicketClosePayload.model_validate({
+            "channel_id": 123456789012345678,
+            "force": True,
+        })
+
+    stats = ModStatsQueryPayload.model_validate({"moderator_user_id": "123"})
+    assert stats.moderator_user_id == "123"
