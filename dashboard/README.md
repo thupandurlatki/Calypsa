@@ -109,3 +109,7 @@ Nginx configuration and guards against reintroducing query-bearing log fields.
 The feature-by-feature coverage map, including controls already available and bot-backed features still awaiting a safe web execution bridge, is maintained in [the Dashboard Feature Map](../docs/DASHBOARD_FEATURE_MAP.md).
 
 The Operations Center adds configuration backup/restore and scheduled-message management. It uses the existing `backup.manage` and `automation.*` RBAC permissions and keeps restore and delivery-recovery actions behind explicit confirmations.
+
+Private moderation case notes are available through the Operations Center for staff with `moderation.case.view` and/or `moderation.case.note`. Notes create a dedicated audit event, without exposing the note body in the audit details.
+
+The Operations Center also supports two-person massban request/review. The dashboard does not expose the direct approval-bypass route; an approved request is handed to the live bot worker, which revalidates reviewer membership, Discord Ban Members access, Calypsa RBAC and target hierarchy before applying bans.

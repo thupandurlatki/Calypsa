@@ -18,6 +18,8 @@ The signed-in dashboard currently provides:
 - Configuration backups: create, verify, list and compare a backup against current server configuration.
 - Additive configuration restore with checksum verification, conflict detection, an actor-bound one-time authorization token, an expiry and a typed final confirmation.
 - Scheduled Discord messages: create a scheduled send, require independent staff approval, review requests, cancel eligible jobs, retry eligible failed jobs and resolve ambiguous delivery outcomes.
+- Massban approvals: submit up to five member IDs for independent review, inspect target-by-target results, reject requests or approve them for execution by the live bot worker. Requesters cannot review their own request; approvals require both `moderation.massban.approve` and `moderation.ban`.
+- Private moderation case notes: read and add staff-only notes to cases; creation is audit-logged without copying the private note body into audit details.
 
 The new backup and scheduled-message controls are loaded only when an operator opens the Operations Center. Every API call rechecks the signed-in Discord session, OAuth server access and the relevant Calypsa RBAC permission. Message payloads are not returned wholesale by the scheduled-job list; only a bounded preview is exposed.
 
@@ -27,9 +29,9 @@ Some Calypsa features operate on live Discord objects through the bot process. T
 
 The following areas still require that integration work:
 
-- Live moderation actions: warn, timeout/mute, kick, ban, softban, massban execution, warning escalation, case notes and moderation blacklist management.
+- Live moderation actions: warn, timeout/mute, kick, ban, softban, warning escalation and moderation blacklist management.
 - Channel operations: purge, lock/unlock, slowmode, unlock-all and full/slow/disable lockdown modes.
-- Massban request creation, independent web review and execution hand-off to the bot.
+- Direct massban bypass without independent approval remains bot-command-only; the dashboard intentionally uses the safer two-person approval path.
 - Deleted-channel/role recovery: snapshot browsing can be read-only, but restoration needs the bot to recreate Discord resources and verify the resulting state.
 - Community workflows: polls, suggestions, reports, AFK, tickets and giveaways.
 - Role lifecycle automation: autoroles, reaction roles, temporary roles and expiry handling.
@@ -50,6 +52,14 @@ The Operations Center uses the existing permission catalog:
 | Create an immediately queued scheduled message | `automation.schedule` |
 | Submit a scheduled message for staff approval | `automation.schedule.request` |
 | Review another member's scheduled-message request | `automation.schedule.approve` |
+| Read private moderation case notes | `moderation.case.view` |
+| Add a private moderation case note | `moderation.case.note` |
+| Submit a massban request | `moderation.massban` |
+| Review and execute another member's massban request | `moderation.massban.approve` and `moderation.ban` |
+| Read private moderation case notes | `moderation.case.view` |
+| Add a private moderation case note | `moderation.case.note` |
+| Submit a massban request | `moderation.massban` |
+| Review another member's massban request | `moderation.massban.approve` plus `moderation.ban` to approve and execute |
 
 Schedule approval is a separate decision from request creation. A requester cannot approve their own request. Delivery-unknown jobs are not silently retried: an operator must explicitly mark delivery as completed or accept the duplicate-delivery risk before requeueing.
 

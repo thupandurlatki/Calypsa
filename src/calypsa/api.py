@@ -2034,6 +2034,21 @@ def create_app(
                 can_approve_scheduled_jobs = await check_dashboard_permission(
                     session, guild_id, user_id, owner, "automation.schedule.approve",
                 )
+                can_request_massban = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "moderation.massban",
+                )
+                can_review_massban = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "moderation.massban.approve",
+                )
+                can_execute_massban = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "moderation.ban",
+                )
+                can_view_case_notes = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "moderation.case.view",
+                )
+                can_add_case_notes = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "moderation.case.note",
+                )
                 base_settings = await session.get(GuildSettings, guild_id)
                 security_row = await session.get(GuildSecuritySettings, guild_id) if can_manage_settings else None
                 automod_row = await session.get(GuildAutoModSettings, guild_id) if can_manage_automod else None
@@ -2139,6 +2154,11 @@ def create_app(
             "can_schedule_automation": can_schedule_automation,
             "can_request_scheduled_jobs": can_request_scheduled_jobs,
             "can_approve_scheduled_jobs": can_approve_scheduled_jobs,
+            "can_request_massban": can_request_massban,
+            "can_review_massban": can_review_massban,
+            "can_execute_massban": can_execute_massban,
+            "can_view_case_notes": can_view_case_notes,
+            "can_add_case_notes": can_add_case_notes,
             "roles": roles,
             "permission_catalog": list(RBAC_PERMISSION_CATALOG) if can_manage_rbac else [],
             "security": security,
@@ -2789,10 +2809,19 @@ def create_app(
         try:
             async with db.session() as session:
                 allowed = await check_dashboard_permission(
-                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True, "logs.view",
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.case.view",
                 )
                 if not allowed:
-                    raise HTTPException(status_code=403, detail="Missing the logs.view permission in Calypsa.")
+                    allowed = await check_dashboard_permission(
+                        session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                        "logs.view",
+                    )
+                if not allowed:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Missing Calypsa permission: moderation.case.view or logs.view.",
+                    )
                 statement = select(ModerationCase).where(ModerationCase.guild_id == guild_id)
                 if target_value is not None:
                     statement = statement.where(ModerationCase.target_user_id == target_value)

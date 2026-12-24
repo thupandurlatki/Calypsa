@@ -44,7 +44,12 @@ const defaultProps = {
   canManageAutomation: true,
   canSchedule: true,
   canRequestSchedule: false,
-  canApproveSchedules: false
+  canApproveSchedules: false,
+  canRequestMassban: false,
+  canReviewMassban: false,
+  canExecuteMassban: false,
+  canViewCaseNotes: false,
+  canAddCaseNotes: false
 };
 
 describe("DashboardOperations", () => {
@@ -126,4 +131,136 @@ describe("DashboardOperations", () => {
       expect.objectContaining({ method: "POST", body: expect.stringContaining("one-time-secret-token") })
     ));
   });
+  it("submits a massban request for independent review after the exact confirmation phrase", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ requests: [] }))
+      .mockResolvedValueOnce(jsonResponse({
+        request_id: 77,
+        message: "Request submitted. No bans have been executed."
+      }, 201))
+      .mockResolvedValueOnce(jsonResponse({ requests: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <DashboardOperations
+        {...defaultProps}
+        canRequestMassban
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    await screen.findByText("No massban requests are available to this account.");
+
+    fireEvent.change(screen.getByLabelText("Member IDs (comma-separated, 1–5)"), {
+      target: { value: "123456789012345678, 234567890123456789" }
+    });
+    fireEvent.change(screen.getByLabelText("Reason"), {
+      target: { value: "Coordinated raid accounts" }
+    });
+    const submit = screen.getByRole("button", { name: "Submit for independent approval" });
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Type REQUEST MASSBAN to submit"), {
+      target: { value: "REQUEST MASSBAN" }
+    });
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/massban-requests",
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringContaining('"confirmation":"REQUEST MASSBAN"')
+      })
+    ));
+  });
+
+  it("does not expose approval controls to the original massban requester", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
+      requests: [{
+        id: 88, requester_id: "123", target_user_ids: ["900"],
+        target_count: 1, reason: "Raid", status: "pending_approval",
+        created_at: null, expires_at: null, reviewer_id: null, reviewed_at: null,
+        review_note: null, results: [], can_review: false
+      }]
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <DashboardOperations
+        {...defaultProps}
+        canManageBackups={false}
+        canManageAutomation={false}
+        canRequestMassban
+        canReviewMassban
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByText("Request #88 · pending approval")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve & execute" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+  });
+
+  it("loads private case notes using the selected case number", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
+      case_number: 42,
+      notes: [{
+        id: 7, author_user_id: "456",
+        note: "Verified the member's appeal details.",
+        created_at: "2026-12-24T11:00:00Z"
+      }]
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <DashboardOperations
+        {...defaultProps}
+        canManageBackups={false}
+        canManageAutomation={false}
+        canViewCaseNotes
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    fireEvent.change(screen.getByLabelText("Case number"), { target: { value: "42" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load notes" }));
+
+    expect(await screen.findByText("Verified the member's appeal details.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/moderation/cases/42/notes",
+      expect.objectContaining({ credentials: "same-origin" })
+    );
+  });
+
+  it("adds a private case note through the RBAC-protected endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
+      id: 8,
+      case_number: 42,
+      author_user_id: "123",
+      note: "Reviewed appeal.",
+      created_at: "2026-12-24T11:00:00Z"
+    }, 201));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <DashboardOperations
+        {...defaultProps}
+        canManageBackups={false}
+        canManageAutomation={false}
+        canAddCaseNotes
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    fireEvent.change(screen.getByLabelText("Case number"), { target: { value: "42" } });
+    fireEvent.change(screen.getByLabelText("New private note (1–1,000 characters)"), {
+      target: { value: "Reviewed appeal." }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add private note" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/moderation/cases/42/notes",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ note: "Reviewed appeal." })
+      })
+    ));
+  });
+
 });

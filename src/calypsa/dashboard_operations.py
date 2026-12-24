@@ -2,15 +2,19 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from calypsa.backups import BackupError, BackupService
-from calypsa.models import AuditLogEntry
+from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService
+from calypsa.models import (
+    AuditLogEntry, MassbanApprovalRequest, ModerationCase, ModerationCaseNote,
+)
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 
 
@@ -51,6 +55,19 @@ class BackupRestorePayload(_StrictPayload):
     request_id: StrictStr
     token: StrictStr
     confirmation: StrictStr
+
+class MassbanRequestPayload(_StrictPayload):
+    target_user_ids: list[StrictStr]
+    reason: StrictStr
+    confirmation: StrictStr
+
+
+class MassbanReviewPayload(_StrictPayload):
+    approve: StrictBool
+    note: StrictStr = ""
+
+class CaseNotePayload(_StrictPayload):
+    note: StrictStr
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -371,3 +388,270 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
             raise HTTPException(status_code=422, detail=str(exc)) from None
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Delivery outcome could not be resolved.") from None
+
+
+    @app.get("/api/v1/guilds/{guild_id}/massban-requests", tags=["dashboard"])
+    async def list_dashboard_massban_requests(guild_id: int, request: Request) -> dict[str, object]:
+        requested = ("moderation.massban", "moderation.massban.approve", "moderation.ban")
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
+        can_request = permissions.get("moderation.massban", False)
+        can_review = permissions.get("moderation.massban.approve", False)
+        if not can_request and not can_review:
+            raise HTTPException(status_code=403, detail="Missing Calypsa massban permission.")
+        try:
+            async with db.session() as session:
+                statement = select(MassbanApprovalRequest).where(
+                    MassbanApprovalRequest.guild_id == guild_id,
+                )
+                if not can_review:
+                    statement = statement.where(MassbanApprovalRequest.requester_id == actor_id)
+                rows = list((await session.scalars(
+                    statement.order_by(
+                        MassbanApprovalRequest.created_at.desc(),
+                        MassbanApprovalRequest.id.desc(),
+                    ).limit(50)
+                )).all())
+            return {
+                "requests": [{
+                    "id": int(item.id),
+                    "requester_id": str(item.requester_id),
+                    "target_user_ids": [
+                        str(value) for value in item.target_user_ids
+                        if type(value) is int and value > 0
+                    ] if isinstance(item.target_user_ids, list) else [],
+                    "target_count": len(item.target_user_ids) if isinstance(item.target_user_ids, list) else 0,
+                    "reason": str(item.reason)[:1000],
+                    "status": str(item.status),
+                    "created_at": _iso(item.created_at),
+                    "expires_at": _iso(item.expires_at),
+                    "reviewer_id": str(item.reviewer_id) if item.reviewer_id is not None else None,
+                    "reviewed_at": _iso(item.reviewed_at),
+                    "review_note": item.review_note,
+                    "results": [
+                        {
+                            "target_id": str(result.get("target_id")),
+                            "status": str(result.get("status", "unknown"))[:30],
+                            "case_number": result.get("case_number") if type(result.get("case_number")) is int else None,
+                            "message": str(result.get("message", ""))[:300],
+                        }
+                        for result in (item.results or [])
+                        if isinstance(result, dict)
+                    ] if isinstance(item.results, list) else [],
+                    "can_review": can_review and item.requester_id != actor_id,
+                } for item in rows],
+                "can_request": can_request,
+                "can_review": can_review,
+                "can_execute": can_review and permissions.get("moderation.ban", False),
+            }
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Massban requests are temporarily unavailable.") from None
+
+    @app.post("/api/v1/guilds/{guild_id}/massban-requests", status_code=201, tags=["dashboard"])
+    async def create_dashboard_massban_request(
+        guild_id: int, payload: MassbanRequestPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("moderation.massban",),
+        )
+        if not permissions.get("moderation.massban", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.massban.")
+        if payload.confirmation != "REQUEST MASSBAN":
+            raise HTTPException(status_code=422, detail="Type REQUEST MASSBAN to submit an independent staff review request.")
+        raw_ids = payload.target_user_ids
+        if (
+            not isinstance(raw_ids, list) or not 1 <= len(raw_ids) <= 5
+            or any(
+                not isinstance(value, str)
+                or not value.isascii()
+                or not value.isdecimal()
+                or len(value) > 19
+                or (len(value) > 1 and value.startswith("0"))
+                or not 1 <= int(value) <= 9_223_372_036_854_775_807
+                for value in raw_ids
+            )
+            or len(set(raw_ids)) != len(raw_ids)
+        ):
+            raise HTTPException(status_code=422, detail="Provide 1–5 unique positive decimal Discord member IDs.")
+        clean_reason = payload.reason.strip()
+        if not clean_reason or len(clean_reason) > 1000:
+            raise HTTPException(status_code=422, detail="Reason must contain 1–1,000 characters.")
+        try:
+            async with db.session() as session:
+                async with session.begin():
+                    item = await MassbanApprovalService(session)._create_request_unchecked(
+                        guild_id=guild_id,
+                        requester_id=actor_id,
+                        target_user_ids=[int(value) for value in raw_ids],
+                        reason=clean_reason,
+                    )
+            return {
+                "request_id": int(item.id),
+                "status": str(item.status),
+                "target_count": len(raw_ids),
+                "expires_at": _iso(item.expires_at),
+                "message": "Request submitted. No bans have been executed; an independent reviewer is required.",
+            }
+        except MassbanApprovalError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Massban request could not be saved.") from None
+
+    @app.post("/api/v1/guilds/{guild_id}/massban-requests/{request_id}/review", tags=["dashboard"])
+    async def review_dashboard_massban_request(
+        guild_id: int, request_id: int, payload: MassbanReviewPayload, request: Request,
+    ) -> dict[str, object]:
+        requested = (
+            ("moderation.massban.approve", "moderation.ban")
+            if payload.approve else ("moderation.massban.approve",)
+        )
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
+        missing = [permission for permission in requested if not permissions.get(permission, False)]
+        if missing:
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: " + ", ".join(missing) + ".")
+        if request_id <= 0:
+            raise HTTPException(status_code=404, detail="Massban request not found in this server.")
+        if len(payload.note) > 500:
+            raise HTTPException(status_code=422, detail="Review notes must be 500 characters or fewer.")
+        try:
+            async with db.session() as session:
+                async with session.begin():
+                    reviewed = await MassbanApprovalService(session)._review_request_unchecked(
+                        guild_id=guild_id,
+                        request_id=request_id,
+                        reviewer_id=actor_id,
+                        approve=payload.approve,
+                        note=payload.note,
+                    )
+                    if not reviewed:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Request is missing, expired, already reviewed, or you are its requester.",
+                        )
+                    execution_job = None
+                    if payload.approve:
+                        execution_job = await SchedulerService(session).enqueue(
+                            guild_id=guild_id,
+                            job_type="massban_execute",
+                            payload={"request_id": request_id, "reviewer_id": actor_id},
+                            run_at=datetime.now(UTC),
+                            created_by=actor_id,
+                            idempotency_key=f"dashboard-massban-{request_id}",
+                        )
+            return {
+                "request_id": request_id,
+                "status": "approved" if payload.approve else "rejected",
+                "execution_job_id": int(execution_job.id) if execution_job is not None else None,
+                "message": (
+                    "Request approved and securely handed to the Calypsa bot for execution."
+                    if payload.approve else "Massban request rejected."
+                ),
+            }
+        except HTTPException:
+            raise
+        except MassbanApprovalError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SchedulerError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Massban review could not be recorded.") from None
+
+
+    @app.get(
+        "/api/v1/guilds/{guild_id}/moderation/cases/{case_number}/notes",
+        tags=["dashboard"],
+    )
+    async def list_dashboard_case_notes(
+        guild_id: int, case_number: int, request: Request,
+    ) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("moderation.case.view",),
+        )
+        if not permissions.get("moderation.case.view", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.case.view.")
+        if not 1 <= case_number <= 2_147_483_647:
+            raise HTTPException(status_code=404, detail="Moderation case not found.")
+        try:
+            async with db.session() as session:
+                case = await session.scalar(select(ModerationCase).where(
+                    ModerationCase.guild_id == guild_id,
+                    ModerationCase.case_number == case_number,
+                ))
+                if case is None:
+                    raise HTTPException(status_code=404, detail="Moderation case not found.")
+                rows = list((await session.scalars(
+                    select(ModerationCaseNote).where(
+                        ModerationCaseNote.guild_id == guild_id,
+                        ModerationCaseNote.case_number == case_number,
+                    ).order_by(
+                        ModerationCaseNote.created_at.asc(),
+                        ModerationCaseNote.id.asc(),
+                    ).limit(100)
+                )).all())
+            return {
+                "case_number": case_number,
+                "notes": [{
+                    "id": int(item.id),
+                    "author_user_id": str(item.author_user_id),
+                    "note": str(item.note)[:1000],
+                    "created_at": _iso(item.created_at),
+                } for item in rows],
+            }
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Case notes are temporarily unavailable.") from None
+
+    @app.post(
+        "/api/v1/guilds/{guild_id}/moderation/cases/{case_number}/notes",
+        status_code=201,
+        tags=["dashboard"],
+    )
+    async def add_dashboard_case_note(
+        guild_id: int, case_number: int, payload: CaseNotePayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("moderation.case.note",),
+        )
+        if not permissions.get("moderation.case.note", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.case.note.")
+        if not 1 <= case_number <= 2_147_483_647:
+            raise HTTPException(status_code=404, detail="Moderation case not found.")
+        clean_note = payload.note.strip()
+        if not clean_note or len(clean_note) > 1000:
+            raise HTTPException(status_code=422, detail="Case notes must contain 1–1,000 characters.")
+        try:
+            async with db.session() as session:
+                async with session.begin():
+                    case = await session.scalar(select(ModerationCase).where(
+                        ModerationCase.guild_id == guild_id,
+                        ModerationCase.case_number == case_number,
+                    ).with_for_update())
+                    if case is None:
+                        raise HTTPException(status_code=404, detail="Moderation case not found.")
+                    item = ModerationCaseNote(
+                        guild_id=guild_id,
+                        case_number=case_number,
+                        author_user_id=actor_id,
+                        note=clean_note,
+                    )
+                    session.add(item)
+                    await session.flush()
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id,
+                        event_type="moderation_case_note_added",
+                        actor_id=actor_id,
+                        target_id=case.target_user_id,
+                        moderation_case_id=case.id,
+                        details={"case_number": case_number, "note_id": item.id},
+                    ))
+                return {
+                    "id": int(item.id),
+                    "case_number": case_number,
+                    "author_user_id": str(actor_id),
+                    "note": clean_note,
+                    "created_at": _iso(item.created_at),
+                }
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Case note could not be saved.") from None

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 import discord
 
 from calypsa.database import Database
+from calypsa.massban_approvals import MassbanApprovalError, execute_approved_massban
 from calypsa.scheduler import SchedulerError, SchedulerService
 
 if TYPE_CHECKING:
@@ -60,6 +61,7 @@ class ScheduledJobWorker:
         self.batch_size = batch_size
         self.handlers: dict[str, JobHandler] = {
             "send_message": self._send_message,
+            "massban_execute": self._execute_approved_massban,
         }
         self._stopping = asyncio.Event()
         self._last_retention_cleanup = 0.0
@@ -98,6 +100,45 @@ class ScheduledJobWorker:
         if not isinstance(message_id, int) or isinstance(message_id, bool):
             raise RuntimeError("Discord did not return a message ID after sending.")
         return message_id
+
+    async def _execute_approved_massban(
+        self, guild_id: int, payload: dict[str, object], job_id: int,
+    ) -> None:
+        """Hand an independently approved dashboard massban to the bot's live Discord client."""
+        request_id = payload.get("request_id")
+        reviewer_id = payload.get("reviewer_id")
+        if (
+            type(request_id) is not int or request_id <= 0
+            or type(reviewer_id) is not int or reviewer_id <= 0
+        ):
+            raise SchedulerError("Dashboard massban execution payload is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        if guild is None:
+            raise SchedulerError("Target server is not currently available to Calypsa.")
+        reviewer = guild.get_member(reviewer_id)
+        if reviewer is None:
+            try:
+                reviewer = await guild.fetch_member(reviewer_id)
+            except discord.NotFound:
+                raise SchedulerError("The approving reviewer is no longer in the server.") from None
+        if self.database is None:
+            raise SchedulerError("Database is unavailable for massban execution.")
+        try:
+            outcome = await execute_approved_massban(
+                self.database, guild=guild, reviewer=reviewer, request_id=request_id,
+            )
+        except MassbanApprovalError as exc:
+            raise SchedulerError(str(exc)) from None
+        if outcome is None:
+            raise SchedulerError(
+                "Approved massban could not be claimed; inspect its state and reviewer permissions."
+            )
+        status, results = outcome
+        succeeded = sum(item.get("status") == "completed" for item in results)
+        log.info(
+            "Dashboard massban job %s finished for guild %s: request=%s status=%s targets=%s completed=%s",
+            job_id, guild_id, request_id, status, len(results), succeeded,
+        )
 
     async def _claim(self) -> list[ClaimedJob]:
         async with self.database.session() as session:

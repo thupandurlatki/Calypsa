@@ -26,6 +26,11 @@ type DashboardGuildOverview = {
   can_schedule_automation?: boolean;
   can_request_scheduled_jobs?: boolean;
   can_approve_scheduled_jobs?: boolean;
+  can_request_massban?: boolean;
+  can_review_massban?: boolean;
+  can_execute_massban?: boolean;
+  can_view_case_notes?: boolean;
+  can_add_case_notes?: boolean;
   permission_catalog?: string[];
   roles?: DashboardRole[] | null;
   security?: DashboardSecuritySettings | null;
@@ -1153,6 +1158,11 @@ export default function App() {
                     canSchedule={selectedOverview.can_schedule_automation === true}
                     canRequestSchedule={selectedOverview.can_request_scheduled_jobs === true}
                     canApproveSchedules={selectedOverview.can_approve_scheduled_jobs === true}
+                    canRequestMassban={selectedOverview.can_request_massban === true}
+                    canReviewMassban={selectedOverview.can_review_massban === true}
+                    canExecuteMassban={selectedOverview.can_execute_massban === true}
+                    canViewCaseNotes={selectedOverview.can_view_case_notes === true}
+                    canAddCaseNotes={selectedOverview.can_add_case_notes === true}
                   />
                   {selectedOverview.can_manage_settings && (
                     <section className="security-settings-panel" aria-label="Security settings" aria-busy={securitySaving}>

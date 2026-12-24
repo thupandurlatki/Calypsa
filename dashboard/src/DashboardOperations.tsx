@@ -51,6 +51,22 @@ type JobsResponse = {
   can_request_schedule: boolean;
 };
 
+type MassbanRequest = {
+  id: number;
+  requester_id: string;
+  target_user_ids: string[];
+  target_count: number;
+  reason: string;
+  status: string;
+  created_at: string | null;
+  expires_at: string | null;
+  reviewer_id: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  results: { target_id: string; status: string; case_number: number | null; message: string }[];
+  can_review: boolean;
+};
+
 type Props = {
   guildId: string;
   canManageBackups: boolean;
@@ -58,6 +74,11 @@ type Props = {
   canSchedule: boolean;
   canRequestSchedule: boolean;
   canApproveSchedules: boolean;
+  canRequestMassban: boolean;
+  canReviewMassban: boolean;
+  canExecuteMassban: boolean;
+  canViewCaseNotes: boolean;
+  canAddCaseNotes: boolean;
 };
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
@@ -84,7 +105,8 @@ function formatDate(value: string | null): string {
 
 export default function DashboardOperations({
   guildId, canManageBackups, canManageAutomation, canSchedule,
-  canRequestSchedule, canApproveSchedules
+  canRequestSchedule, canApproveSchedules, canRequestMassban,
+  canReviewMassban, canExecuteMassban, canViewCaseNotes, canAddCaseNotes
 }: Props) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -95,6 +117,14 @@ export default function DashboardOperations({
   const [backups, setBackups] = useState<Backup[]>([]);
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   const [jobsHealth, setJobsHealth] = useState<JobsResponse["health"]>(null);
+  const [massbanRequests, setMassbanRequests] = useState<MassbanRequest[]>([]);
+  const [massbanTargets, setMassbanTargets] = useState("");
+  const [massbanReason, setMassbanReason] = useState("");
+  const [massbanConfirmation, setMassbanConfirmation] = useState("");
+  const [caseNumberInput, setCaseNumberInput] = useState("");
+  const [caseNotes, setCaseNotes] = useState<{ id: number; author_user_id: string; note: string; created_at: string | null }[]>([]);
+  const [caseNotesLoadedFor, setCaseNotesLoadedFor] = useState<number | null>(null);
+  const [caseNoteDraft, setCaseNoteDraft] = useState("");
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [restoreAuthorization, setRestoreAuthorization] = useState<RestoreAuthorization | null>(null);
   const [restorePhrase, setRestorePhrase] = useState("");
@@ -105,6 +135,8 @@ export default function DashboardOperations({
 
   const base = `/api/v1/guilds/${encodeURIComponent(guildId)}`;
   const canViewAutomation = canManageAutomation || canSchedule || canRequestSchedule || canApproveSchedules;
+  const canViewMassban = canRequestMassban || canReviewMassban;
+  const canViewCaseNoteTools = canViewCaseNotes || canAddCaseNotes;
 
   async function refreshOperations() {
     setLoading(true);
@@ -116,7 +148,12 @@ export default function DashboardOperations({
       const jobsPromise = canViewAutomation
         ? apiRequest<JobsResponse>(base + "/scheduled-jobs")
         : Promise.resolve(null);
-      const [backupResult, jobsResult] = await Promise.all([backupPromise, jobsPromise]);
+      const massbanPromise = canViewMassban
+        ? apiRequest<{ requests: MassbanRequest[] }>(base + "/massban-requests")
+        : Promise.resolve({ requests: [] as MassbanRequest[] });
+      const [backupResult, jobsResult, massbanResult] = await Promise.all([
+        backupPromise, jobsPromise, massbanPromise
+      ]);
       setBackups(backupResult.backups);
       if (jobsResult) {
         setJobs(jobsResult.jobs);
@@ -125,6 +162,7 @@ export default function DashboardOperations({
         setJobs([]);
         setJobsHealth(null);
       }
+      setMassbanRequests(massbanResult.requests);
       setLoaded(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Server operations could not be loaded.");
@@ -137,7 +175,7 @@ export default function DashboardOperations({
     if (open && !loaded) void refreshOperations();
     // The panel deliberately loads on demand to keep initial dashboard sign-in lightweight.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, loaded, guildId, canManageBackups, canViewAutomation]);
+  }, [open, loaded, guildId, canManageBackups, canViewAutomation, canViewMassban]);
 
   async function createBackup() {
     setBusy(true); setError(""); setNotice(""); setPreview(null); setRestoreAuthorization(null);
@@ -316,8 +354,65 @@ export default function DashboardOperations({
     }
   }
 
+
+  async function loadCaseNotes() {
+    const caseNumber = Number(caseNumberInput);
+    if (!Number.isSafeInteger(caseNumber) || caseNumber <= 0) {
+      setError("Enter a valid positive moderation case number.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await apiRequest<{
+        case_number: number;
+        notes: { id: number; author_user_id: string; note: string; created_at: string | null }[];
+      }>(base + `/moderation/cases/${caseNumber}/notes`);
+      setCaseNotes(result.notes);
+      setCaseNotesLoadedFor(caseNumber);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Case notes could not be loaded.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addCaseNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const caseNumber = Number(caseNumberInput);
+    if (!Number.isSafeInteger(caseNumber) || caseNumber <= 0 || !caseNoteDraft.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(base + `/moderation/cases/${caseNumber}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: caseNoteDraft })
+      });
+      setNotice(`Private staff note added to case #${caseNumber}.`);
+      setCaseNoteDraft("");
+      if (canViewCaseNotes) {
+        const result = await apiRequest<{
+          case_number: number;
+          notes: { id: number; author_user_id: string; note: string; created_at: string | null }[];
+        }>(base + `/moderation/cases/${caseNumber}/notes`);
+        setCaseNotes(result.notes);
+        setCaseNotesLoadedFor(caseNumber);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Case note could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const canCreateSchedule = canSchedule || canRequestSchedule;
-  if (!canManageBackups && !canViewAutomation) return null;
+  const parsedMassbanTargets = massbanTargets.split(",").map(value => value.trim()).filter(Boolean);
+  const canSubmitMassban = parsedMassbanTargets.length >= 1 && parsedMassbanTargets.length <= 5
+    && new Set(parsedMassbanTargets).size === parsedMassbanTargets.length
+    && massbanReason.trim().length > 0 && massbanConfirmation === "REQUEST MASSBAN";
+  if (
+    !canManageBackups && !canViewAutomation && !canViewMassban
+    && !canViewCaseNoteTools
+  ) return null;
 
   return (
     <section className="operations-panel" aria-label="Server operations center">
@@ -456,6 +551,174 @@ export default function DashboardOperations({
                   ))}
                 </ul>
               ) : loaded && <p className="empty-state" role="status">No scheduled jobs are available for this account.</p>}
+            </section>
+          )}
+          {canViewMassban && (
+            <section className="operations-subpanel" aria-label="Massban approvals">
+              <div className="operations-subheading">
+                <div>
+                  <h3>Massban approvals</h3>
+                  <p>Submit a batch of up to five members for independent staff review. The requester cannot approve their own request.</p>
+                </div>
+                <span className="guild-count">{massbanRequests.length} RECENT REQUESTS</span>
+              </div>
+              {canRequestMassban && (
+                <form className="operations-form" onSubmit={async event => {
+                  event.preventDefault();
+                  if (!canSubmitMassban) return;
+                  setBusy(true); setError(""); setNotice("");
+                  try {
+                    const result = await apiRequest<{ request_id: number; message: string }>(
+                      base + "/massban-requests",
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          target_user_ids: parsedMassbanTargets,
+                          reason: massbanReason,
+                          confirmation: massbanConfirmation
+                        })
+                      }
+                    );
+                    setNotice(`Massban request #${result.request_id} submitted. No bans have been executed yet.`);
+                    setMassbanTargets("");
+                    setMassbanReason("");
+                    setMassbanConfirmation("");
+                    setLoaded(false);
+                  } catch (reason) {
+                    setError(reason instanceof Error ? reason.message : "Massban request could not be submitted.");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}>
+                  <label className="operations-wide"><span>Member IDs (comma-separated, 1–5)</span>
+                    <input value={massbanTargets} onChange={event => setMassbanTargets(event.target.value)}
+                      placeholder="123456789012345678, 234567890123456789" required />
+                  </label>
+                  <label className="operations-wide"><span>Reason</span>
+                    <textarea maxLength={1000} rows={2} value={massbanReason}
+                      onChange={event => setMassbanReason(event.target.value)} required />
+                  </label>
+                  <label className="operations-wide"><span>Type REQUEST MASSBAN to submit</span>
+                    <input value={massbanConfirmation} onChange={event => setMassbanConfirmation(event.target.value)}
+                      autoComplete="off" required />
+                  </label>
+                  <button type="submit" className="danger-button" disabled={busy || !canSubmitMassban}>
+                    {busy ? "Submitting…" : "Submit for independent approval"}
+                  </button>
+                </form>
+              )}
+              {massbanRequests.length ? (
+                <ul className="operations-list" aria-label="Massban requests">
+                  {massbanRequests.map(item => (
+                    <li key={item.id}>
+                      <div>
+                        <strong>Request #{item.id} · {item.status.replaceAll("_", " ")}</strong>
+                        <span>Requester {item.requester_id} · {item.target_count} target(s) · Expires {formatDate(item.expires_at)}</span>
+                        <span>Targets: {item.target_user_ids.join(", ")}</span>
+                        <p>{item.reason}</p>
+                        {item.reviewer_id && <small>Reviewer: {item.reviewer_id}{item.review_note ? ` · ${item.review_note}` : ""}</small>}
+                        {item.results.map(result => (
+                          <small key={result.target_id} className={result.status === "completed" ? "operation-good" : "operation-bad"}>
+                            {result.target_id}: {result.status}{result.case_number ? ` · Case #${result.case_number}` : ""}{result.message ? ` · ${result.message}` : ""}
+                          </small>
+                        ))}
+                      </div>
+                      {item.can_review && item.status === "pending_approval" && (
+                        <div className="operation-actions">
+                          <button type="button" className="secondary-button" disabled={busy || !canExecuteMassban}
+                            title={!canExecuteMassban ? "Approval execution also requires moderation.ban." : undefined}
+                            onClick={async () => {
+                              if (!window.confirm(`Approve and execute massban request #${item.id} for ${item.target_count} member(s)?`)) return;
+                              setBusy(true); setError(""); setNotice("");
+                              try {
+                                const result = await apiRequest<{ message: string }>(
+                                  base + `/massban-requests/${item.id}/review`,
+                                  { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approve: true }) }
+                                );
+                                setNotice(result.message);
+                                setLoaded(false);
+                              } catch (reason) {
+                                setError(reason instanceof Error ? reason.message : "Massban approval failed.");
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}>Approve & execute</button>
+                          <button type="button" className="danger-button" disabled={busy}
+                            onClick={async () => {
+                              if (!window.confirm(`Reject massban request #${item.id}?`)) return;
+                              setBusy(true); setError(""); setNotice("");
+                              try {
+                                await apiRequest(base + `/massban-requests/${item.id}/review`, {
+                                  method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ approve: false })
+                                });
+                                setNotice(`Massban request #${item.id} rejected.`);
+                                setLoaded(false);
+                              } catch (reason) {
+                                setError(reason instanceof Error ? reason.message : "Massban rejection failed.");
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}>Reject</button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : loaded && <p className="empty-state" role="status">No massban requests are available to this account.</p>}
+            </section>
+          )}
+
+          {canViewCaseNoteTools && (
+            <section className="operations-subpanel" aria-label="Moderation case staff notes">
+              <div className="operations-subheading">
+                <div>
+                  <h3>Private case notes</h3>
+                  <p>Staff-only notes are stored against a moderation case and never added to the public reason.</p>
+                </div>
+                <span className="guild-count">CASE NOTES</span>
+              </div>
+              <div className="operations-form">
+                <label><span>Case number</span>
+                  <input inputMode="numeric" value={caseNumberInput}
+                    onChange={event => { setCaseNumberInput(event.target.value); setCaseNotesLoadedFor(null); }}
+                    placeholder="e.g. 42" />
+                </label>
+                {canViewCaseNotes && (
+                  <div className="operation-actions">
+                    <button type="button" className="secondary-button" disabled={busy || !caseNumberInput.trim()}
+                      onClick={() => void loadCaseNotes()}>Load notes</button>
+                  </div>
+                )}
+              </div>
+              {canAddCaseNotes && (
+                <form className="operations-form" onSubmit={event => void addCaseNote(event)}>
+                  <label className="operations-wide"><span>New private note (1–1,000 characters)</span>
+                    <textarea maxLength={1000} rows={3} value={caseNoteDraft}
+                      onChange={event => setCaseNoteDraft(event.target.value)} required />
+                  </label>
+                  <button type="submit" className="secondary-button"
+                    disabled={busy || !caseNumberInput.trim() || !caseNoteDraft.trim()}>
+                    Add private note
+                  </button>
+                </form>
+              )}
+              {canViewCaseNotes && caseNotesLoadedFor !== null && (
+                caseNotes.length ? (
+                  <ul className="operations-list" aria-label={`Notes for case ${caseNotesLoadedFor}`}>
+                    {caseNotes.map(note => (
+                      <li key={note.id}>
+                        <div>
+                          <strong>Staff note · {formatDate(note.created_at)}</strong>
+                          <span>Author {note.author_user_id}</span>
+                          <p>{note.note}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="empty-state" role="status">No private notes exist for case #{caseNotesLoadedFor}.</p>
+              )}
             </section>
           )}
           {error && <p className="error" role="alert">{error}</p>}
