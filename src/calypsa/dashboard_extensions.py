@@ -71,6 +71,13 @@ class TicketSettingsPayload(_StrictPayload):
     staff_role_id: StrictStr | None = None
     transcript_channel_id: StrictStr | None = None
 
+class TicketClosePayload(_StrictPayload):
+    channel_id: StrictStr
+
+
+class ModStatsQueryPayload(_StrictPayload):
+    moderator_user_id: StrictStr | None = None
+
 
 class SuggestionReviewPayload(_StrictPayload):
     status: StrictStr
@@ -882,6 +889,58 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             except SecurityError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from None
         return {"removed": changed}
+
+    @app.get("/api/v1/guilds/{guild_id}/moderation/stats", tags=["dashboard"])
+    async def dashboard_moderation_stats(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("moderation.case.view",))
+        if not permissions.get("moderation.case.view", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.case.view.")
+        async with db.session() as session:
+            rows = await ModerationService(session).get_staff_stats(guild_id)
+        return {"rows": [{
+            "moderator_user_id": str(mod),
+            "action": action,
+            "count": int(count),
+            "last_action_at": _iso(latest),
+        } for mod, action, count, latest in rows]}
+
+    @app.put("/api/v1/guilds/{guild_id}/community/tickets/settings", tags=["dashboard"])
+    async def update_dashboard_ticket_settings(
+        guild_id: int, payload: TicketSettingsPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        category_id = _snowflake(payload.category_id, "Ticket category")
+        staff_role_id = _snowflake(payload.staff_role_id, "Ticket staff role")
+        transcript_channel_id = _snowflake(payload.transcript_channel_id, "Ticket transcript channel")
+        async with db.session() as session:
+            item = await CommunityWorkflowService(session).configure_tickets(
+                guild_id, actor_id, category_id, staff_role_id, transcript_channel_id,
+            )
+            return {
+                "category_id": str(item.category_id) if item.category_id else None,
+                "staff_role_id": str(item.staff_role_id) if item.staff_role_id else None,
+                "transcript_channel_id": str(item.transcript_channel_id) if item.transcript_channel_id else None,
+            }
+
+    @app.post("/api/v1/guilds/{guild_id}/community/tickets/close", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_ticket_close(
+        guild_id: int, payload: TicketClosePayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        channel_id = _snowflake(payload.channel_id, "Ticket channel")
+        assert channel_id is not None
+        async with db.session() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild_id, job_type="ticket_close",
+                payload={"actor_id": actor_id, "channel_id": channel_id},
+                run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+                idempotency_key=f"dashboard-ticket-close-{guild_id}-{channel_id}-{actor_id}-{datetime.now(UTC).timestamp()}",
+            )
+        return {"job_id": int(job.id), "status": job.status}
 
     @app.post("/api/v1/guilds/{guild_id}/security/quarantine/actions", status_code=202, tags=["dashboard"])
     async def queue_dashboard_quarantine_action(
