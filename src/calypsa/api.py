@@ -26,13 +26,14 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from starlette.responses import JSONResponse, RedirectResponse
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from calypsa.automod import normalize_rule_value
 from calypsa.config import _database_url
 from calypsa.database import Database
 from calypsa.dashboard_rate_limits import DashboardRateLimiter
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
+from calypsa.linked_roles import discord_account_age_days, linked_role_metadata
 from calypsa.models import (
     AuditLogEntry, AutoModRule, GuildAutoModSettings, GuildSecuritySettings, ModerationCase,
     GuildSettings, MemberRoleAssignment, RolePermission,
@@ -50,6 +51,7 @@ class DashboardOAuthRefreshInvalid(RuntimeError):
     """Raised when Discord has permanently invalidated a stored refresh token."""
 STATE_COOKIE = "calypsa_oauth_state"
 STATE_VERIFIER_COOKIE = "calypsa_oauth_verifier"
+LINKED_ROLE_STATE_COOKIE = "calypsa_linked_role_state"
 SESSION_COOKIE = "calypsa_session"
 SESSION_MAX_AGE = 30 * 24 * 60 * 60
 STATE_MAX_AGE = 600
@@ -57,6 +59,7 @@ AUTH_COOKIE_VALUE_LIMITS = {
     SESSION_COOKIE: 128,
     STATE_COOKIE: 128,
     STATE_VERIFIER_COOKIE: 1024,
+    LINKED_ROLE_STATE_COOKIE: 1024,
 }
 SESSION_CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_POSTGRES_INTEGER = 2_147_483_647
@@ -208,7 +211,9 @@ def _is_valid_dashboard_hostname(hostname: str, *, allow_single_label: bool = Fa
     )
 
 
-def _validated_oauth_redirect_uri(value: str) -> tuple[Any | None, str | None]:
+def _validated_oauth_redirect_uri(
+    value: str, *, expected_path: str = "/auth/discord/callback",
+) -> tuple[Any | None, str | None]:
     """Return the parsed callback URI only when its raw value is canonical."""
     if (
         not isinstance(value, str)
@@ -240,7 +245,7 @@ def _validated_oauth_redirect_uri(value: str) -> tuple[Any | None, str | None]:
         or not valid_hostname
         or parsed.username is not None
         or parsed.password is not None
-        or parsed.path != "/auth/discord/callback"
+        or parsed.path != expected_path
         or bool(parsed.query)
         or bool(parsed.fragment)
         or "?" in value
@@ -431,7 +436,7 @@ class DashboardRequestLimitsMiddleware:
                     await reject(400, "Invalid query string.")
                     return
                 if name in query_names:
-                    if path == "/auth/discord/callback" and name in {"code", "state", "error"}:
+                    if path in {"/auth/discord/callback", "/auth/linked-role/callback"} and name in {"code", "state", "error"}:
                         # The OAuth callback middleware converts duplicate security
                         # parameters into the generic invalid-state redirect.
                         continue
@@ -827,6 +832,7 @@ def create_app(
     oauth_client_id: str | None = None,
     oauth_client_secret: str | None = None,
     oauth_redirect_uri: str | None = None,
+    linked_role_redirect_uri: str | None = None,
     session_secret: str | None = None,
     oauth_transport: httpx.AsyncBaseTransport | None = None,
     session_store_factory: Any = DashboardSessionStore,
@@ -886,7 +892,7 @@ def create_app(
             path == prefix or path.startswith(f"{prefix}/")
             for prefix in ("/api/v1", "/auth")
         )
-        if path == "/auth/discord/callback":
+        if path in {"/auth/discord/callback", "/auth/linked-role/callback"}:
             callback_parameter_limits = {"code": 2048, "state": 128, "error": 128}
             callback_counts: dict[str, int] = {}
             oversized_callback_parameter = False
@@ -1109,6 +1115,8 @@ def create_app(
     app.state.discord_api_base_url = (
         discord_api_base_url or "https://discord.com/api/v10"
     ).rstrip("/")
+    app.state.linked_role_metadata_registered = False
+    app.state.linked_role_metadata_lock = asyncio.Lock()
 
     async def verify_guild_member(guild_id: int, user_id: int) -> None:
         bot_token = app.state.discord_bot_token
@@ -1232,6 +1240,128 @@ def create_app(
             )
         scheme = parsed_redirect.scheme.casefold()
         return client_id, client_secret, redirect_uri, secret, scheme == "https"
+
+    def linked_role_config() -> tuple[str, str, str, str, bool]:
+        """Resolve the separate confidential OAuth callback without altering dashboard PKCE."""
+        client_id = (
+            oauth_client_id if oauth_client_id is not None
+            else os.getenv("DISCORD_CLIENT_ID", "")
+        ).strip()
+        client_secret = (
+            oauth_client_secret if oauth_client_secret is not None
+            else os.getenv("DISCORD_CLIENT_SECRET", "")
+        ).strip()
+        redirect_uri = (
+            linked_role_redirect_uri if linked_role_redirect_uri is not None
+            else os.getenv("DISCORD_LINKED_ROLE_REDIRECT_URI", "")
+        )
+        if not redirect_uri:
+            dashboard_uri = (
+                oauth_redirect_uri if oauth_redirect_uri is not None
+                else os.getenv("DASHBOARD_OAUTH_REDIRECT_URI", "")
+            )
+            try:
+                dashboard_parts = urlsplit(dashboard_uri)
+                if dashboard_parts.scheme and dashboard_parts.netloc:
+                    redirect_uri = (
+                        f"{dashboard_parts.scheme}://{dashboard_parts.netloc}"
+                        "/auth/linked-role/callback"
+                    )
+            except ValueError:
+                redirect_uri = ""
+        signing_secret = (
+            session_secret if session_secret is not None
+            else os.getenv("DASHBOARD_SESSION_SECRET", "")
+        ).strip()
+        if (
+            not client_id or not client_secret or not redirect_uri
+            or len(signing_secret) < 32
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail="Linked Roles verification is not configured.",
+            )
+        if (
+            not client_id.isascii() or not client_id.isdecimal()
+            or len(client_id) > 20 or not 1 <= int(client_id) <= (2**64 - 1)
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail="Linked Roles application configuration is invalid.",
+            )
+        parsed_redirect, redirect_error = _validated_oauth_redirect_uri(
+            redirect_uri, expected_path="/auth/linked-role/callback",
+        )
+        if redirect_error == "https":
+            raise HTTPException(
+                status_code=503,
+                detail="Linked Roles OAuth redirect URI must use HTTPS.",
+            )
+        if parsed_redirect is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Linked Roles OAuth redirect URI is invalid.",
+            )
+        return (
+            client_id, client_secret, redirect_uri, signing_secret,
+            parsed_redirect.scheme.casefold() == "https",
+        )
+
+    async def ensure_linked_role_metadata(client_id: str) -> None:
+        """Register Calypsa's verifiable Discord account-age metadata schema once per process."""
+        if app.state.linked_role_metadata_registered:
+            return
+        async with app.state.linked_role_metadata_lock:
+            if app.state.linked_role_metadata_registered:
+                return
+            bot_token = app.state.discord_bot_token
+            if not bot_token:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Linked Roles metadata registration is unavailable.",
+                )
+            try:
+                async with httpx.AsyncClient(
+                    transport=oauth_transport,
+                    timeout=10.0,
+                    headers={"Accept-Encoding": "identity"},
+                ) as client:
+                    async with client.stream(
+                        "PUT",
+                        f"{app.state.discord_api_base_url}/applications/{client_id}/role-connections/metadata",
+                        headers={
+                            "Authorization": f"Bot {bot_token}",
+                            "Content-Type": "application/json",
+                        },
+                        json=[{
+                            "type": 2,
+                            "key": "account_age_days",
+                            "name": "Discord Account Age",
+                            "description": "Number of days since this Discord account was created.",
+                        }],
+                    ) as response:
+                        payload = await _read_bounded_discord_json(response)
+                if payload is not None and not isinstance(payload, (list, dict)):
+                    raise ValueError("Discord returned an invalid Linked Roles metadata response.")
+            except (httpx.HTTPError, ValueError, TypeError):
+                log.exception("Discord Linked Roles metadata registration failed.")
+                raise HTTPException(
+                    status_code=503,
+                    detail="Linked Roles metadata registration is temporarily unavailable.",
+                ) from None
+            app.state.linked_role_metadata_registered = True
+
+    def linked_role_result_page(message: str, *, status_code: int = 200) -> HTMLResponse:
+        # All messages passed here are fixed server-owned text; provider error text is never reflected.
+        return HTMLResponse(
+            "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+            "<title>Calypsa Linked Roles</title></head><body>"
+            "<main><h1>Calypsa Linked Roles</h1><p>"
+            + message
+            + "</p></main></body></html>",
+            status_code=status_code,
+        )
 
     def clear_state_cookie(response: Response, secure: bool) -> None:
         response.delete_cookie(STATE_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
@@ -1477,6 +1607,165 @@ def create_app(
         )
         clear_state_cookie(response, secure)
         return response
+
+    @app.get("/auth/linked-role", tags=["authentication"])
+    async def linked_role_verification(request: Request) -> RedirectResponse:
+        await enforce_dashboard_rate_limit(
+            request, "linked-role-start", limit=10, window_seconds=60,
+        )
+        client_id, _client_secret, redirect_uri, signing_secret, secure = linked_role_config()
+        await ensure_linked_role_metadata(client_id)
+        state = secrets.token_urlsafe(32)
+        state_cookie = URLSafeTimedSerializer(
+            signing_secret, salt="calypsa-linked-role-state",
+        ).dumps({"state": state})
+        query = urlencode({
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": "identify role_connections.write",
+            "state": state,
+        })
+        response = RedirectResponse(f"{DISCORD_AUTHORIZE_URL}?{query}", status_code=302)
+        response.set_cookie(
+            LINKED_ROLE_STATE_COOKIE,
+            state_cookie,
+            max_age=STATE_MAX_AGE,
+            httponly=True,
+            secure=secure,
+            samesite="lax",
+            path="/auth/linked-role",
+        )
+        return response
+
+    @app.get("/auth/linked-role/callback", tags=["authentication"])
+    async def linked_role_callback(
+        request: Request,
+        code: str | None = None,
+        state: str | None = None,
+        error: str | None = None,
+    ) -> HTMLResponse:
+        await enforce_dashboard_rate_limit(
+            request, "linked-role-callback", limit=20, window_seconds=60,
+        )
+        client_id, client_secret, redirect_uri, signing_secret, secure = linked_role_config()
+
+        def finish(message: str, *, status_code: int = 200) -> HTMLResponse:
+            response = linked_role_result_page(message, status_code=status_code)
+            response.delete_cookie(
+                LINKED_ROLE_STATE_COOKIE,
+                path="/auth/linked-role",
+                secure=secure,
+                httponly=True,
+                samesite="lax",
+            )
+            return response
+
+        signed_state = request.cookies.get(LINKED_ROLE_STATE_COOKIE, "")
+        if not signed_state or not state:
+            return finish(
+                "This verification request could not be verified. Please start again.",
+                status_code=400,
+            )
+        try:
+            state_data = URLSafeTimedSerializer(
+                signing_secret, salt="calypsa-linked-role-state",
+            ).loads(signed_state, max_age=STATE_MAX_AGE)
+        except SignatureExpired:
+            return finish("This verification request expired. Please start again.", status_code=400)
+        except BadSignature:
+            return finish(
+                "This verification request could not be verified. Please start again.",
+                status_code=400,
+            )
+        expected_state = state_data.get("state") if isinstance(state_data, dict) else None
+        if not isinstance(expected_state, str) or not hmac.compare_digest(expected_state, state):
+            return finish(
+                "This verification request could not be verified. Please start again.",
+                status_code=400,
+            )
+        if error is not None:
+            return finish(
+                "Verification was cancelled. You can return to Discord and try again.",
+                status_code=400,
+            )
+        if not code:
+            return finish(
+                "Discord did not return an authorization code. Please start again.",
+                status_code=400,
+            )
+
+        try:
+            async with httpx.AsyncClient(
+                transport=oauth_transport,
+                timeout=10.0,
+                headers={"Accept-Encoding": "identity"},
+            ) as client:
+                async with client.stream(
+                    "POST",
+                    DISCORD_TOKEN_URL,
+                    data={
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                        "grant_type": "authorization_code",
+                        "code": code,
+                        "redirect_uri": redirect_uri,
+                    },
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                ) as token_response:
+                    token_data = await _read_bounded_discord_json(token_response)
+                if not isinstance(token_data, dict):
+                    raise ValueError("Discord returned an invalid Linked Roles token response.")
+                access_token = token_data.get("access_token")
+                scopes = token_data.get("scope")
+                if (
+                    not isinstance(access_token, str)
+                    or not 1 <= len(access_token) <= 4096
+                    or not access_token.isascii()
+                    or not isinstance(scopes, str)
+                    or not {"identify", "role_connections.write"}.issubset(set(scopes.split()))
+                    or str(token_data.get("token_type", "")).casefold() != "bearer"
+                ):
+                    raise ValueError("Discord did not grant the required Linked Roles scopes.")
+                async with client.stream(
+                    "GET",
+                    f"{app.state.discord_api_base_url}/users/@me",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                ) as user_response:
+                    user_data = await _read_bounded_discord_json(user_response)
+                if not isinstance(user_data, dict):
+                    raise ValueError("Discord returned an invalid account profile.")
+                user_id = user_data.get("id")
+                username = user_data.get("global_name")
+                if not isinstance(username, str) or not username.strip():
+                    username = user_data.get("username")
+                if not isinstance(username, str) or not username.strip():
+                    raise ValueError("Discord returned an invalid account name.")
+                age_days = discord_account_age_days(user_id)
+                role_connection = {
+                    "platform_name": "Calypsa",
+                    "platform_username": username.strip()[:100],
+                    "metadata": linked_role_metadata(age_days),
+                }
+                async with client.stream(
+                    "PUT",
+                    f"{app.state.discord_api_base_url}/users/@me/applications/{client_id}/role-connection",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                    json=role_connection,
+                ) as connection_response:
+                    connection_data = await _read_bounded_discord_json(connection_response)
+                if not isinstance(connection_data, dict):
+                    raise ValueError("Discord returned an invalid Linked Roles connection response.")
+        except (httpx.HTTPError, ValueError, TypeError):
+            log.exception("Discord Linked Roles verification failed.")
+            return finish(
+                "Calypsa could not complete verification with Discord. Please return to Discord and try again.",
+                status_code=503,
+            )
+
+        return finish(
+            "Your Discord account is now linked to Calypsa. You can close this page and return to Discord."
+        )
 
     @app.get("/api/v1/me", tags=["authentication"])
     async def current_user(request: Request) -> dict[str, str]:

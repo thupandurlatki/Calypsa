@@ -152,7 +152,7 @@ async def test_linked_roles_rejects_state_mismatch_before_token_exchange():
             transport=httpx.ASGITransport(app=app),
             base_url="https://dashboard.example.com",
         ) as client:
-            start = await client.get("/auth/linked-role", follow_redirects=False)
+            await client.get("/auth/linked-role", follow_redirects=False)
             callback = await client.get(
                 "/auth/linked-role/callback",
                 params={"code": "code", "state": "attacker-state"},
