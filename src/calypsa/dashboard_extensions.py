@@ -770,8 +770,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     f"{option['emoji']} — {option['label']}"
                     for option in normalized_options
                 ]
-                role_legend = "\\n".join(role_lines)
-                embed_description = (description + "\\n\\n" if description else "") + role_legend
+                role_legend = "\n".join(role_lines)
+                embed_description = (description + "\n\n" if description else "") + role_legend
             if embed_description:
                 if len(embed_description) > 4096:
                     raise HTTPException(
