@@ -532,3 +532,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify duplicate `iss` values are rejected in middleware and clear the Linked Roles cookie.
 - [ ] Verify repeated verification starts register the Discord metadata schema once per API process.
 - [ ] Verify callback URL derivation preserves the Dashboard origin and uses only `/auth/linked-role/callback`.
+
+- [ ] Verify the rendered Dashboard Nginx access-log format contains only the normalized URI path and excludes request line, request URI/query string and Referer.
+- [ ] Verify OAuth authorization codes, state and issuer query values do not appear in Dashboard or API access logs.

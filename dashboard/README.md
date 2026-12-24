@@ -92,3 +92,13 @@ server administrators to set minimum account-age requirements. The existing
 dashboard login flow continues using PKCE; the separate Linked Roles callback
 uses confidential OAuth without PKCE as required by Discord for
 `role_connections.write`.
+
+
+### Part 589 — prevent OAuth query secrets from entering reverse-proxy access logs
+
+The Dashboard Nginx access-log format records only the client address, request
+method, normalized path, HTTP protocol, status and response byte count. It
+deliberately excludes the raw request line, query string and Referer header so
+Discord authorization codes, OAuth state values and issuer parameters are not
+copied into Railway access logs. The container-build job validates the rendered
+Nginx configuration and guards against reintroducing query-bearing log fields.

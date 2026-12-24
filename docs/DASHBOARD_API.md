@@ -354,3 +354,14 @@ do not expose the API service or any Discord credentials publicly. If the
 verification URL is opened before the metadata schema can be registered,
 Calypsa returns a configuration/service-unavailable response and does not
 create a partial role connection.
+
+
+### Reverse-proxy access-log privacy
+
+The dashboard Nginx access log uses the `calypsa_safe` format. It records the
+client address, timestamp, method, normalized path, protocol, status and
+response byte count, but never the raw request line, query string or Referer
+header. This is important for both Discord OAuth callbacks: authorization
+codes, signed state values and issuer parameters are query parameters and must
+not be persisted in ordinary Railway access logs. Keep the log-format assertions
+in the container-build CI job when changing the Nginx template.

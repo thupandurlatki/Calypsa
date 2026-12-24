@@ -1640,3 +1640,11 @@ Linked Roles cookie. The metadata schema is registered once per API process,
 even when several users start verification concurrently. The callback URI
 defaults to the same origin as `DASHBOARD_OAUTH_REDIRECT_URI`; set the
 explicit override only when Discord Developer Portal uses a distinct origin.
+
+### OAuth access-log privacy (Part 589)
+
+Do not restore Nginx's default `$request` or `$request_uri` access-log fields.
+Discord OAuth callback URLs contain one-time authorization codes and signed
+state values. The Dashboard access log therefore uses `calypsa_safe`, which
+records only the normalized path and operational status fields; it omits the
+query string and Referer header. The API's Uvicorn access log remains disabled.

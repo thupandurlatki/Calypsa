@@ -1,6 +1,9 @@
+log_format calypsa_safe '$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent';
+
 server {
     listen 8080;
     server_name _;
+    access_log /dev/stdout calypsa_safe;
     root /usr/share/nginx/html;
     index index.html;
 

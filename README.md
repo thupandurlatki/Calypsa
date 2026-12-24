@@ -1749,3 +1749,13 @@ after state-cookie deletion, duplicate issuer parameters, one-time metadata
 schema registration and deriving the Linked Roles callback from the existing
 Dashboard OAuth origin. These complement the Part 587 issuer/code validation
 tests and preserve the separate dashboard PKCE cookies and callback.
+
+
+### Part 589 — prevent OAuth query secrets from entering reverse-proxy access logs
+
+The Dashboard Nginx access-log format records only the client address, request
+method, normalized path, HTTP protocol, status and response byte count. It
+deliberately excludes the raw request line, query string and Referer header so
+Discord authorization codes, OAuth state values and issuer parameters are not
+copied into Railway access logs. The container-build job validates the rendered
+Nginx configuration and guards against reintroducing query-bearing log fields.
