@@ -27,13 +27,18 @@ from calypsa.models import (
     GuildQuarantineSettings,
     GuildStructureSnapshot,
     GuildTicketSettings,
+    GuildWarningPolicy,
+    GuildMuteRoleSettings,
     MemberAFK,
+    ModerationBlacklist,
     QuarantineRecord,
+    SecurityAllowlist,
     ReactionRole,
     TemporaryDiscordRole,
 )
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.scheduler import SchedulerError, SchedulerService
+from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
 
 from calypsa.dashboard_operations import DashboardAccess
@@ -126,6 +131,26 @@ class QuarantineActionPayload(_StrictPayload):
     min_age_days: StrictInt | None = None
     target_user_id: StrictStr | None = None
 
+class WarningPolicyPayload(_StrictPayload):
+    enabled: StrictBool
+    threshold: StrictInt = 3
+    window_days: StrictInt = 30
+    timeout_minutes: StrictInt = 60
+
+
+class MuteRolePayload(_StrictPayload):
+    role_id: StrictStr
+
+
+class BlacklistPayload(_StrictPayload):
+    user_id: StrictStr
+    reason: StrictStr
+
+
+class AllowlistPayload(_StrictPayload):
+    user_id: StrictStr
+    reason: StrictStr = ""
+
 
 def _snowflake(value: str | None, field: str) -> int | None:
     if value is None:
@@ -191,6 +216,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         requested = (
             "community.manage", "community.suggest", "community.report", "community.poll",
             "roles.manage", "security.manage", "logs.view", "logs.manage", "voice.test",
+            "moderation.warning_policy.manage", "moderation.mute_role.manage",
+            "moderation.blacklist.manage",
         )
         _db, _actor, _guild, permissions = await dashboard_access(request, guild_id, requested)
         return {
@@ -203,6 +230,10 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "audit_view": permissions.get("logs.view", False),
             "audit_manage": permissions.get("logs.manage", False),
             "voice": permissions.get("voice.test", False),
+            "warning_policy": permissions.get("moderation.warning_policy.manage", False),
+            "mute_role": permissions.get("moderation.mute_role.manage", False),
+            "blacklist": permissions.get("moderation.blacklist.manage", False),
+            "allowlist": permissions.get("security.manage", False),
         }
 
     @app.get("/api/v1/guilds/{guild_id}/dashboard-extensions/jobs", tags=["dashboard"])
@@ -700,6 +731,157 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 "status": row.status, "created_at": _iso(row.created_at),
             } for row in rows],
         }
+
+    @app.get("/api/v1/guilds/{guild_id}/moderation/policies", tags=["dashboard"])
+    async def dashboard_moderation_policies(guild_id: int, request: Request) -> dict[str, object]:
+        requested = ("moderation.warning_policy.manage", "moderation.mute_role.manage", "moderation.blacklist.manage")
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
+        if not any(permissions.values()):
+            raise HTTPException(status_code=403, detail="No moderation policy management permission is available.")
+        async with db.session() as session:
+            warning = await session.get(GuildWarningPolicy, guild_id)
+            mute = await session.get(GuildMuteRoleSettings, guild_id)
+            blacklist = list((await session.scalars(
+                select(ModerationBlacklist).where(ModerationBlacklist.guild_id == guild_id)
+                .order_by(ModerationBlacklist.created_at.desc(), ModerationBlacklist.id.desc()).limit(100)
+            )).all())
+        return {
+            "warning_policy": {
+                "enabled": bool(warning.enabled) if warning else False,
+                "threshold": int(warning.threshold) if warning else 3,
+                "window_days": int(warning.window_seconds // 86400) if warning else 30,
+                "timeout_minutes": int(warning.timeout_seconds // 60) if warning else 60,
+            },
+            "mute_role_id": str(mute.role_id) if mute else None,
+            "blacklist": [{
+                "id": int(item.id), "user_id": str(item.user_id), "reason": str(item.reason)[:1000],
+                "added_by": str(item.added_by), "created_at": _iso(item.created_at),
+            } for item in blacklist],
+        }
+
+    @app.post("/api/v1/guilds/{guild_id}/moderation/warning-policy", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_warning_policy(
+        guild_id: int, payload: WarningPolicyPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("moderation.warning_policy.manage",))
+        if not permissions.get("moderation.warning_policy.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.warning_policy.manage.")
+        if not 2 <= payload.threshold <= 10 or not 1 <= payload.window_days <= 90 or not 1 <= payload.timeout_minutes <= 40320:
+            raise HTTPException(status_code=422, detail="Warning policy values are outside Calypsa's safe bounds.")
+        async with db.session() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild_id, job_type="security_action",
+                payload={"actor_id": actor_id, "action": "warning_policy",
+                         "enabled": payload.enabled, "threshold": payload.threshold,
+                         "window_days": payload.window_days, "timeout_minutes": payload.timeout_minutes},
+                run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+            )
+        return {"job_id": int(job.id), "status": job.status}
+
+    @app.post("/api/v1/guilds/{guild_id}/moderation/mute-role", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_mute_role(guild_id: int, payload: MuteRolePayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("moderation.mute_role.manage",))
+        if not permissions.get("moderation.mute_role.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.mute_role.manage.")
+        role_id = _snowflake(payload.role_id, "Mute role")
+        assert role_id is not None
+        async with db.session() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=guild_id, job_type="security_action",
+                payload={"actor_id": actor_id, "action": "mute_role", "role_id": role_id},
+                run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+            )
+        return {"job_id": int(job.id), "status": job.status}
+
+    @app.post("/api/v1/guilds/{guild_id}/moderation/blacklist", tags=["dashboard"])
+    async def add_dashboard_blacklist(guild_id: int, payload: BlacklistPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("moderation.blacklist.manage",))
+        if not permissions.get("moderation.blacklist.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.blacklist.manage.")
+        user_id = _snowflake(payload.user_id, "Blacklist member")
+        assert user_id is not None
+        reason = payload.reason.strip()
+        if not reason or len(reason) > 1000:
+            raise HTTPException(status_code=422, detail="Blacklist reason must contain 1–1,000 characters.")
+        async with db.session() as session:
+            exists = await session.scalar(select(ModerationBlacklist.id).where(
+                ModerationBlacklist.guild_id == guild_id, ModerationBlacklist.user_id == user_id,
+            ))
+            if exists is not None:
+                raise HTTPException(status_code=409, detail="That member is already on the moderation blacklist.")
+            item = ModerationBlacklist(guild_id=guild_id, user_id=user_id, reason=reason, added_by=actor_id)
+            session.add(item)
+            session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="moderation_blacklist_member_added",
+                actor_id=actor_id, target_id=user_id, details={"reason_provided": True},
+            ))
+            await session.commit()
+        return {"id": int(item.id), "user_id": str(user_id)}
+
+    @app.delete("/api/v1/guilds/{guild_id}/moderation/blacklist", tags=["dashboard"])
+    async def remove_dashboard_blacklist(guild_id: int, request: Request, user_id: str) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("moderation.blacklist.manage",))
+        if not permissions.get("moderation.blacklist.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.blacklist.manage.")
+        member_id = _snowflake(user_id, "Blacklist member")
+        assert member_id is not None
+        async with db.session() as session:
+            row = await session.scalar(select(ModerationBlacklist).where(
+                ModerationBlacklist.guild_id == guild_id, ModerationBlacklist.user_id == member_id,
+            ).with_for_update())
+            if row is None:
+                raise HTTPException(status_code=404, detail="Member is not on the moderation blacklist.")
+            await session.delete(row)
+            session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="moderation_blacklist_member_removed",
+                actor_id=actor_id, target_id=member_id, details={},
+            ))
+            await session.commit()
+        return {"removed": True}
+
+    @app.get("/api/v1/guilds/{guild_id}/security/allowlist", tags=["dashboard"])
+    async def dashboard_security_allowlist(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        async with db.session() as session:
+            rows = list((await session.scalars(
+                select(SecurityAllowlist).where(SecurityAllowlist.guild_id == guild_id)
+                .order_by(SecurityAllowlist.created_at.desc(), SecurityAllowlist.id.desc()).limit(100)
+            )).all())
+        return {"members": [{
+            "id": int(row.id), "user_id": str(row.user_id),
+            "reason": str(row.reason or "")[:500], "created_by": str(row.created_by),
+            "created_at": _iso(row.created_at),
+        } for row in rows]}
+
+    @app.post("/api/v1/guilds/{guild_id}/security/allowlist", tags=["dashboard"])
+    async def add_dashboard_allowlist(guild_id: int, payload: AllowlistPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        member_id = _snowflake(payload.user_id, "Security allowlist member")
+        assert member_id is not None
+        async with db.session() as session:
+            try:
+                item = await SecurityService(session).add_allowlist(guild_id, member_id, actor_id, payload.reason.strip() or None)
+            except SecurityError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
+        return {"id": int(item.id), "user_id": str(item.user_id)}
+
+    @app.delete("/api/v1/guilds/{guild_id}/security/allowlist", tags=["dashboard"])
+    async def remove_dashboard_allowlist(guild_id: int, request: Request, user_id: str) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("security.manage",))
+        if not permissions.get("security.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: security.manage.")
+        member_id = _snowflake(user_id, "Security allowlist member")
+        assert member_id is not None
+        async with db.session() as session:
+            try:
+                changed = await SecurityService(session).remove_allowlist(guild_id, member_id, actor_id)
+            except SecurityError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
+        return {"removed": changed}
 
     @app.post("/api/v1/guilds/{guild_id}/security/quarantine/actions", status_code=202, tags=["dashboard"])
     async def queue_dashboard_quarantine_action(
