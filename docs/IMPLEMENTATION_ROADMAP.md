@@ -4998,3 +4998,13 @@ changed.
 - Preserve the post-resolution recheck of both permissions immediately before route selection.
 - Confirm direct execution, approval submission, slash command behavior, audit records and the Part 571 explicit-grant regression remain unchanged.
 - No schema migration is required.
+
+
+### Phase 16 — Release verification (Part 573): report known direct-bypass denials
+
+- Catch `MassbanApprovalError` separately from unexpected failures in the slash confirmation view and prefix command.
+- Return the concrete permission/validation reason to the command user.
+- Keep unexpected exceptions logged with the generic failure response.
+- Test both prefix and slash behavior with a simulated expected RBAC/Discord denial.
+- Verify direct bypass still audits successful execution and the approval workflow is unaffected.
+- No schema migration is required.

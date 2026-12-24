@@ -1469,3 +1469,13 @@ resolving requested member IDs, then checks `moderation.massban` and
 execution path. The earlier standalone bypass lookup had no effect because the
 value was overwritten after member resolution; it was removed. Do not remove the
 early authorization or the final two-permission recheck.
+
+
+## Direct Massban rejection messages (Part 573)
+
+`execute_massban_without_approval` deliberately revalidates the full permission
+contract and Discord prerequisites at the service boundary. A late denial is
+an expected `MassbanApprovalError`, not an application crash. Both the prefix
+handler and slash confirmation view now display that precise reason and close
+the confirmation flow; truly unexpected exceptions remain logged and retain
+the generic failure message.

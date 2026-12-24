@@ -417,3 +417,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify both Massban permissions are re-read after member resolution.
 - [ ] Verify a bypass-granted member still enters direct execution and a member without bypass still submits for independent approval.
 - [ ] Verify slash behavior, audit events and the Part 571 explicit-grant regression remain unchanged.
+
+
+## Direct Massban expected-denial handling (Part 573)
+
+- [ ] Verify a revoked/missing `moderation.ban` grant is reported as a direct Massban rejection, not an unexpected crash.
+- [ ] Verify missing actor or bot Discord Ban Members permissions are shown clearly.
+- [ ] Verify both prefix and slash command tests cover the known-denial path.
+- [ ] Verify unexpected runtime exceptions still log a stack trace and display the generic operator-directed message.
+- [ ] Verify no failed authorization writes a bypass audit entry or executes bans.

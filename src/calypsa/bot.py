@@ -1301,6 +1301,13 @@ class MassbanConfirmView(discord.ui.View):
                     self.bot.database, guild=self.guild, actor=self.actor,
                     targets=self.targets, reason=self.reason,
                 )
+            except MassbanApprovalError as exc:
+                log.info("Direct massban bypass was rejected: %s", exc)
+                self.stop()
+                await interaction.followup.send(
+                    f"Direct massban rejected: {exc}", ephemeral=True,
+                )
+                return
             except Exception:
                 log.exception("Direct massban bypass execution failed.")
                 self.stop()

@@ -1613,3 +1613,14 @@ whose result was overwritten and never used. This avoids a redundant RBAC
 database query without weakening the early authorization gate or the
 post-resolution permission revalidation. Slash behavior and the shared direct
 execution boundary are unchanged. No schema or migration change is required.
+
+
+### Phase 16 — Release verification (Part 573): report known direct-bypass denials
+
+The prefix and slash Massban direct-bypass paths now distinguish expected
+`MassbanApprovalError` authorization/validation denials from unexpected
+runtime failures. Users receive the concrete reason (for example, a missing
+`moderation.ban` grant or Discord Ban Members permission) rather than a
+misleading generic unexpected-failure message. Both command surfaces have
+regression coverage. Unexpected exceptions retain the existing error logging
+and operator-facing message. No schema or migration change is required.

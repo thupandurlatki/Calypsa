@@ -1955,3 +1955,110 @@ def test_massban_command_stores_the_ephemeral_confirmation_message() -> None:
     source = inspect.getsource(callback)
     assert "wait=True" in source
     assert "view.message = confirmation_message" in source
+
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_confirmation_reports_expected_authorization_rejection(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.massban_approvals import MassbanApprovalError
+    from calypsa.rbac import RBACService
+
+    message = "Direct massban requires Calypsa permissions: moderation.ban."
+
+    async def reject(*args, **kwargs):
+        raise MassbanApprovalError(message)
+
+    async def allowed(*args, **kwargs):
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr("calypsa.bot.execute_massban_without_approval", reject)
+    monkeypatch.setattr(RBACService, "check", allowed)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=1001)
+    guild = SimpleNamespace(id=2002, owner_id=9999)
+    view = MassbanConfirmView(
+        SimpleNamespace(database=Database()), guild, actor,
+        [SimpleNamespace(id=3003)], "test reason", bypass_approval=True,
+    )
+    interaction = SimpleNamespace(
+        user=actor,
+        response=SimpleNamespace(send_message=AsyncMock(), defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    await view.confirm.callback(interaction)
+
+    interaction.followup.send.assert_awaited_once_with(
+        f"Direct massban rejected: {message}", ephemeral=True,
+    )
+
+
+@pytest.mark.asyncio
+async def test_prefix_direct_massban_reports_expected_authorization_rejection(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.massban_approvals import MassbanApprovalError
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.rbac import RBACService
+
+    message = "Direct massban requires Discord Ban Members permission."
+
+    async def reject(*args, **kwargs):
+        raise MassbanApprovalError(message)
+
+    async def allowed(*args, **kwargs):
+        return SimpleNamespace(allowed=True)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+    target = SimpleNamespace(id=11, guild=SimpleNamespace(id=100))
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        get_member=lambda member_id: target if member_id == 11 else None,
+    )
+    database = Database()
+    command_set = PrefixCommands(SimpleNamespace(database=database))
+    monkeypatch.setattr(
+        command_set, "_database",
+        lambda ctx: (database, guild, actor),
+    )
+    async def allow_massban(*args, **kwargs):
+        return True
+    monkeypatch.setattr(command_set, "_allowed", allow_massban)
+    monkeypatch.setattr(RBACService, "check", allowed)
+    monkeypatch.setattr(
+        "calypsa.prefix_commands.execute_massban_without_approval", reject,
+    )
+    ctx = SimpleNamespace(reply=AsyncMock())
+
+    callback = command_set.massban_prefix.callback
+    await callback(command_set, ctx, "11", "CONFIRM", reason="test reason")
+
+    ctx.reply.assert_awaited_once_with(
+        f"Direct massban rejected: {message}", mention_author=False,
+    )

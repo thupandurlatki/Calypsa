@@ -621,9 +621,13 @@ class PrefixCommands(commands.Cog):
             await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
             return
         if bypass:
-            results = await execute_massban_without_approval(
-                database, guild=guild, actor=actor, targets=targets, reason=reason,
-            )
+            try:
+                results = await execute_massban_without_approval(
+                    database, guild=guild, actor=actor, targets=targets, reason=reason,
+                )
+            except MassbanApprovalError as exc:
+                await ctx.reply(f"Direct massban rejected: {exc}", mention_author=False)
+                return
             succeeded = sum(item["status"] == "completed" for item in results)
             lines = [f"• {item['target_id']}: {item['status']}" + (f" (Case #{item['case_number']})" if item.get("case_number") else f" — {item.get('message', '')}") for item in results]
             await ctx.reply(
