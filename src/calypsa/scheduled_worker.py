@@ -26,7 +26,7 @@ from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
 from calypsa.massban_approvals import MassbanApprovalError, execute_approved_massban
 from calypsa.models import ChannelLockState
-from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
+from calypsa.moderation import ModerationError, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.security import QuarantineService

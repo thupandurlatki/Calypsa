@@ -159,8 +159,14 @@ class RoleLifecycleService:
             raise RoleLifecycleError("Emoji must contain 1–100 characters.")
         emoji = emoji.strip()
         return await self.session.scalar(select(ReactionRole).where(
-            ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
-            ReactionRole.emoji == emoji))
+            ReactionRole.guild_id == guild_id,
+            ReactionRole.message_id == message_id,
+            ReactionRole.emoji.in_([
+                emoji,
+                f"__calypsa_reaction_multi__:{emoji}",
+                f"__calypsa_reaction_unique__:{emoji}",
+            ]),
+        ))
 
     async def grant_temporary_role(self, guild_id: int, user_id: int, role_id: int,
                                    actor_id: int, duration: timedelta) -> TemporaryDiscordRole:

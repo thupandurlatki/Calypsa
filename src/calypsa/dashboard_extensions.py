@@ -1,32 +1,33 @@
 """Additional authenticated dashboard controls for Calypsa features that predate the Operations Center."""
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime, timedelta
-from typing import Any
+from datetime import UTC, datetime
+import os
+import re
+from typing import Any, Literal
+from urllib.parse import quote
+
+import httpx
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from calypsa.audit_logging import AuditLogService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.moderation import ModerationService
 from calypsa.models import (
-    AuditNotificationOutbox,
     AuditLogEntry,
     CommunityGiveaway,
     CommunityPoll,
     CommunityReport,
     CommunitySuggestion,
     CommunityTicket,
-    GuildAuditSettings,
     GuildAutoRole,
     GuildCommunitySettings,
     GuildQuarantineSettings,
-    GuildStructureSnapshot,
-    GuildTicketSettings,
     GuildWarningPolicy,
     GuildMuteRoleSettings,
     MemberAFK,
@@ -97,6 +98,21 @@ class ReactionRolePayload(_StrictPayload):
     message_id: StrictStr
     emoji: StrictStr
     role_id: StrictStr
+
+
+class ReactionPanelOptionPayload(_StrictPayload):
+    emoji: StrictStr = ""
+    label: StrictStr
+    role_id: StrictStr
+
+
+class ReactionPanelPayload(_StrictPayload):
+    channel_id: StrictStr
+    title: StrictStr = "Choose your roles"
+    description: StrictStr = ""
+    panel_type: Literal["reaction", "buttons", "select"]
+    selection_mode: Literal["multi", "unique"] = "multi"
+    options: list[ReactionPanelOptionPayload]
 
 
 class TemporaryRolePayload(_StrictPayload):
@@ -216,6 +232,124 @@ def _serialize_community(settings, suggestions, reports, polls, giveaways, ticke
         } for row in afk],
     }
 
+
+
+DISCORD_API_BASE = "https://discord.com/api/v10"
+DISCORD_MANAGE_ROLES = 1 << 28
+DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS = sum(
+    1 << bit for bit in (
+        1, 2, 3, 4, 5, 7, 13, 27, 28, 29, 30, 33, 34, 40,
+    )
+)
+
+
+async def _discord_api_request(
+    method: str,
+    path: str,
+    *,
+    payload: dict[str, object] | None = None,
+    allow_not_found: bool = False,
+) -> Any:
+    """Call Discord with the private bot token held only by the API service."""
+    token = os.getenv("DISCORD_BOT_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(status_code=503, detail="The Discord bot connection is not configured on the dashboard API.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=4.0)) as client:
+            response = await client.request(
+                method,
+                f"{DISCORD_API_BASE}{path}",
+                headers={"Authorization": f"Bot {token}"},
+                json=payload,
+            )
+    except httpx.RequestError:
+        raise HTTPException(status_code=503, detail="Discord could not be reached. Please try again.") from None
+    if response.status_code == 404 and allow_not_found:
+        return None
+    if response.status_code == 403:
+        raise HTTPException(status_code=403, detail="Calypsa lacks the Discord permission required for this panel operation.") from None
+    if response.status_code == 404:
+        raise HTTPException(status_code=404, detail="The selected Discord channel, role or message no longer exists.") from None
+    if response.status_code == 429:
+        raise HTTPException(status_code=503, detail="Discord rate-limited this request. Please try again shortly.") from None
+    if response.status_code >= 400:
+        raise HTTPException(status_code=502, detail="Discord rejected the reaction-role panel request.") from None
+    if response.status_code == 204 or not response.content:
+        return None
+    try:
+        return response.json()
+    except ValueError:
+        raise HTTPException(status_code=502, detail="Discord returned an invalid response.") from None
+
+
+def _panel_emoji_component(value: str) -> dict[str, object] | None:
+    clean = value.strip()
+    if not clean:
+        return None
+    custom = re.fullmatch(r"<(a?):([A-Za-z0-9_]{2,32}):(\d{1,20})>", clean)
+    if custom:
+        return {
+            "name": custom.group(2),
+            "id": custom.group(3),
+            "animated": bool(custom.group(1)),
+        }
+    return {"name": clean}
+
+
+def _panel_reaction_path_emoji(value: str) -> str:
+    clean = value.strip()
+    custom = re.fullmatch(r"<a?:([A-Za-z0-9_]{2,32}):(\d{1,20})>", clean)
+    raw = f"{custom.group(1)}:{custom.group(2)}" if custom else clean
+    return quote(raw, safe="")
+
+
+async def _validate_reaction_panel_targets(guild_id: int, channel_id: int, role_ids: list[int]) -> None:
+    channel = await _discord_api_request("GET", f"/channels/{channel_id}")
+    if str(channel.get("guild_id")) != str(guild_id):
+        raise HTTPException(status_code=422, detail="The selected channel does not belong to this server.")
+    roles = await _discord_api_request("GET", f"/guilds/{guild_id}/roles")
+    current_user = await _discord_api_request("GET", "/users/@me")
+    bot_member = await _discord_api_request("GET", f"/guilds/{guild_id}/members/{current_user['id']}")
+    role_by_id = {str(role.get("id")): role for role in roles if isinstance(role, dict)}
+    bot_role_ids = {str(role_id) for role_id in bot_member.get("roles", [])}
+    bot_permissions = 0
+    for role_id in bot_role_ids | {str(guild_id)}:
+        role = role_by_id.get(role_id)
+        if role is not None:
+            try:
+                bot_permissions |= int(role.get("permissions", "0"))
+            except (TypeError, ValueError):
+                pass
+    if not (bot_permissions & DISCORD_MANAGE_ROLES or bot_permissions & (1 << 3)):
+        raise HTTPException(status_code=403, detail="Calypsa needs Manage Roles in this server.")
+    bot_roles = [
+        role for role_id, role in role_by_id.items()
+        if role_id in bot_role_ids
+    ]
+    highest_bot_position = max((int(role.get("position", 0)) for role in bot_roles), default=0)
+    for role_id in role_ids:
+        role = role_by_id.get(str(role_id))
+        if role is None:
+            raise HTTPException(status_code=422, detail=f"Role {role_id} does not belong to this server.")
+        role_permissions = int(role.get("permissions", "0"))
+        if (
+            str(role_id) == str(guild_id)
+            or role.get("managed", False)
+            or int(role.get("position", 0)) >= highest_bot_position
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Role {role.get('name', role_id)} is above or equal to Calypsa's highest role, or is managed.",
+            )
+        if role_permissions & DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Role {role.get('name', role_id)} has elevated permissions and cannot be self-assigned.",
+            )
+
+
+def _reaction_panel_prefix(panel_type: str, mode: str) -> str:
+    return f"__calypsa_{panel_type}_{mode}__:"
 
 def register_dashboard_extension_routes(app: FastAPI, dashboard_access: DashboardAccess) -> None:
     @app.get("/api/v1/guilds/{guild_id}/dashboard-extensions", tags=["dashboard"])
@@ -445,18 +579,115 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     TemporaryDiscordRole.expires_at > datetime.now(UTC),
                 ).order_by(TemporaryDiscordRole.expires_at.asc(), TemporaryDiscordRole.id.asc()).limit(100)
             )).all())
+        panel_map: dict[int, dict[str, Any]] = {}
+        for row in reactions:
+            panel_type = "reaction"
+            selection_mode = "multi"
+            option_emoji = row.emoji
+            recognized_panel = False
+            for candidate_type in ("reaction", "buttons", "select"):
+                for candidate_mode in ("multi", "unique"):
+                    prefix = _reaction_panel_prefix(candidate_type, candidate_mode)
+                    if row.emoji.startswith(prefix):
+                        panel_type = candidate_type
+                        selection_mode = candidate_mode
+                        option_emoji = row.emoji[len(prefix):] if candidate_type == "reaction" else ""
+                        recognized_panel = True
+                        break
+                if recognized_panel:
+                    break
+            if not recognized_panel:
+                continue
+            panel = panel_map.setdefault(int(row.message_id), {
+                "message_id": str(row.message_id), "channel_id": str(row.channel_id),
+                "panel_type": panel_type, "selection_mode": selection_mode,
+                "options": [], "created_at": _iso(row.created_at),
+            })
+            panel["options"].append({
+                "emoji": option_emoji, "role_id": str(row.role_id),
+            })
         return {
             "autorole": str(autorole.role_id) if autorole else None,
             "reaction_roles": [{
                 "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
                 "emoji": row.emoji, "role_id": str(row.role_id), "created_by": str(row.created_by) if row.created_by else None,
                 "created_at": _iso(row.created_at),
-            } for row in reactions],
+            } for row in reactions if not row.emoji.startswith("__calypsa_")],
+            "reaction_panels": list(panel_map.values()),
             "temporary_roles": [{
                 "id": int(row.id), "user_id": str(row.user_id), "role_id": str(row.role_id),
                 "expires_at": _iso(row.expires_at), "granted_by": str(row.granted_by) if row.granted_by else None,
             } for row in temporary],
         }
+
+    @app.get("/api/v1/guilds/{guild_id}/roles/catalog", tags=["dashboard"])
+    async def dashboard_role_catalog(guild_id: int, request: Request) -> dict[str, object]:
+        _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        roles = await _discord_api_request("GET", f"/guilds/{guild_id}/roles")
+        current_user = await _discord_api_request("GET", "/users/@me")
+        bot_member = await _discord_api_request("GET", f"/guilds/{guild_id}/members/{current_user['id']}")
+        role_by_id = {str(role.get("id")): role for role in roles if isinstance(role, dict)}
+        bot_role_ids = {str(role_id) for role_id in bot_member.get("roles", [])}
+        bot_permissions = 0
+        for role_id in bot_role_ids | {str(guild_id)}:
+            role = role_by_id.get(role_id)
+            if role is not None:
+                try:
+                    bot_permissions |= int(role.get("permissions", "0"))
+                except (TypeError, ValueError):
+                    pass
+        if not (bot_permissions & DISCORD_MANAGE_ROLES or bot_permissions & (1 << 3)):
+            raise HTTPException(status_code=403, detail="Calypsa needs Manage Roles in this server.")
+        highest_bot_position = max(
+            (
+                int(role.get("position", 0))
+                for role_id, role in role_by_id.items()
+                if role_id in bot_role_ids
+            ),
+            default=0,
+        )
+        assignable = [
+            {
+                "id": str(role.get("id")),
+                "name": str(role.get("name", "Unnamed role")),
+                "position": int(role.get("position", 0)),
+                "color": int(role.get("color", 0)),
+            }
+            for role in roles
+            if isinstance(role, dict)
+            and str(role.get("id")) != str(guild_id)
+            and not role.get("managed", False)
+            and int(role.get("position", 0)) < highest_bot_position
+            and not (int(role.get("permissions", "0")) & DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS)
+        ]
+        assignable.sort(key=lambda role: (role["position"], role["name"].casefold()), reverse=True)
+        return {"roles": assignable}
+
+    @app.get("/api/v1/guilds/{guild_id}/roles/channels", tags=["dashboard"])
+    async def dashboard_role_panel_channels(guild_id: int, request: Request) -> dict[str, object]:
+        _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        channels = await _discord_api_request("GET", f"/guilds/{guild_id}/channels")
+        rows = [
+            {
+                "id": str(channel.get("id")),
+                "name": str(channel.get("name", "unnamed")),
+                "type": int(channel.get("type", -1)),
+                "parent_id": str(channel.get("parent_id")) if channel.get("parent_id") else None,
+                "position": int(channel.get("position", 0)),
+            }
+            for channel in channels
+            if isinstance(channel, dict) and int(channel.get("type", -1)) in {0, 5}
+        ]
+        rows.sort(key=lambda channel: (
+            channel["parent_id"] or "",
+            channel["position"],
+            channel["name"].casefold(),
+        ))
+        return {"channels": rows}
 
     @app.put("/api/v1/guilds/{guild_id}/roles/autorole", tags=["dashboard"])
     async def set_dashboard_autorole(guild_id: int, payload: AutorolePayload, request: Request) -> dict[str, object]:
@@ -487,6 +718,231 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             raise HTTPException(status_code=422, detail=str(exc)) from None
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Autorole could not be cleared.") from None
+
+
+    @app.post("/api/v1/guilds/{guild_id}/roles/reaction-panels", status_code=201, tags=["dashboard"])
+    async def create_dashboard_reaction_panel(
+        guild_id: int, payload: ReactionPanelPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        channel_id = _snowflake(payload.channel_id, "Reaction-role channel")
+        assert channel_id is not None
+        title = payload.title.strip()
+        description = payload.description.strip()
+        if not title or len(title) > 256:
+            raise HTTPException(status_code=422, detail="Panel title must contain 1–256 characters.")
+        if len(description) > 4000:
+            raise HTTPException(status_code=422, detail="Panel description cannot exceed 4,000 characters.")
+        if not 1 <= len(payload.options) <= 25:
+            raise HTTPException(status_code=422, detail="A reaction-role panel must contain between 1 and 25 options.")
+        role_ids: list[int] = []
+        seen_roles: set[int] = set()
+        seen_emojis: set[str] = set()
+        normalized_options: list[dict[str, object]] = []
+        for index, option in enumerate(payload.options, start=1):
+            role_id = _snowflake(option.role_id, f"Option {index} role")
+            assert role_id is not None
+            if role_id in seen_roles:
+                raise HTTPException(status_code=422, detail="Each panel option must use a different role.")
+            seen_roles.add(role_id)
+            role_ids.append(role_id)
+            label = option.label.strip()
+            emoji = option.emoji.strip()
+            if not label or len(label) > 80:
+                raise HTTPException(status_code=422, detail=f"Option {index} label must contain 1–80 characters.")
+            if payload.panel_type == "reaction":
+                if not emoji or len(emoji) > 65:
+                    raise HTTPException(status_code=422, detail=f"Option {index} needs a valid emoji (maximum 65 characters).")
+                if emoji in seen_emojis:
+                    raise HTTPException(status_code=422, detail="Each reaction option must use a different emoji.")
+                seen_emojis.add(emoji)
+            elif emoji and len(emoji) > 100:
+                raise HTTPException(status_code=422, detail=f"Option {index} emoji is too long.")
+            normalized_options.append({
+                "role_id": role_id, "label": label, "emoji": emoji,
+            })
+        if payload.panel_type == "select" and payload.selection_mode == "unique":
+            max_values = 1
+        else:
+            max_values = len(normalized_options)
+        created_message: dict[str, Any] | None = None
+        message_id: int | None = None
+        try:
+            await _validate_reaction_panel_targets(guild_id, channel_id, role_ids)
+            embed: dict[str, object] = {
+                "title": title,
+                "color": 5793266,
+                "footer": {"text": "Calypsa Role Selection"},
+            }
+            embed_description = description
+            if payload.panel_type == "reaction":
+                role_lines = [
+                    f"{option['emoji']} — {option['label']}"
+                    for option in normalized_options
+                ]
+                role_legend = "\n".join(role_lines)
+                embed_description = (description + "\n\n" if description else "") + role_legend
+            if embed_description:
+                if len(embed_description) > 4096:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="The panel description and role legend exceed Discord's 4,096-character embed limit.",
+                    )
+                embed["description"] = embed_description
+            message_body: dict[str, object] = {
+                "embeds": [embed],
+                "allowed_mentions": {"parse": []},
+            }
+            if payload.panel_type == "buttons":
+                action_rows: list[dict[str, object]] = []
+                for start in range(0, len(normalized_options), 5):
+                    components: list[dict[str, object]] = []
+                    for option in normalized_options[start:start + 5]:
+                        component: dict[str, object] = {
+                            "type": 2,
+                            "style": 2,
+                            "label": str(option["label"]),
+                            "custom_id": f"calypsa_rr_button:{payload.selection_mode}:{option['role_id']}",
+                        }
+                        emoji_component = _panel_emoji_component(str(option["emoji"]))
+                        if emoji_component:
+                            component["emoji"] = emoji_component
+                        components.append(component)
+                    action_rows.append({"type": 1, "components": components})
+                message_body["components"] = action_rows
+            elif payload.panel_type == "select":
+                select_options: list[dict[str, object]] = []
+                for option in normalized_options:
+                    select_option: dict[str, object] = {
+                        "label": str(option["label"]),
+                        "value": str(option["role_id"]),
+                    }
+                    emoji_component = _panel_emoji_component(str(option["emoji"]))
+                    if emoji_component:
+                        select_option["emoji"] = emoji_component
+                    select_options.append(select_option)
+                message_body["components"] = [{
+                    "type": 1,
+                    "components": [{
+                        "type": 3,
+                        "custom_id": f"calypsa_rr_select:{payload.selection_mode}",
+                        "placeholder": "Choose your roles",
+                        "min_values": 0,
+                        "max_values": max_values,
+                        "options": select_options,
+                    }],
+                }]
+            created_message = await _discord_api_request(
+                "POST", f"/channels/{channel_id}/messages", payload=message_body,
+            )
+            message_id = _snowflake(str(created_message.get("id", "")), "Created Discord message")
+            assert message_id is not None
+            try:
+                if payload.panel_type == "reaction":
+                    for option in normalized_options:
+                        emoji_path = _panel_reaction_path_emoji(str(option["emoji"]))
+                        await _discord_api_request(
+                            "PUT",
+                            f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji_path}/@me",
+                        )
+                prefix = _reaction_panel_prefix(payload.panel_type, payload.selection_mode)
+                async with db.session() as session:
+                    session.add_all([
+                        ReactionRole(
+                            guild_id=guild_id, channel_id=channel_id, message_id=message_id,
+                            emoji=prefix + (
+                                str(option["emoji"]) if payload.panel_type == "reaction"
+                                else str(option["role_id"])
+                            ),
+                            role_id=int(option["role_id"]), created_by=actor_id,
+                        )
+                        for option in normalized_options
+                    ])
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id, event_type="reaction_role_panel_created",
+                        actor_id=actor_id, channel_id=channel_id,
+                        resource_type="discord_message", resource_id=message_id,
+                        details={
+                            "panel_type": payload.panel_type,
+                            "selection_mode": payload.selection_mode,
+                            "option_count": len(normalized_options),
+                        },
+                    ))
+                    await session.commit()
+            except Exception:
+                try:
+                    await _discord_api_request(
+                        "DELETE", f"/channels/{channel_id}/messages/{message_id}",
+                        allow_not_found=True,
+                    )
+                except HTTPException:
+                    pass
+                raise
+            return {
+                "message_id": str(message_id), "channel_id": str(channel_id),
+                "panel_type": payload.panel_type, "selection_mode": payload.selection_mode,
+                "option_count": len(normalized_options),
+            }
+        except HTTPException:
+            raise
+        except (RoleLifecycleError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Reaction-role panel could not be saved.") from None
+
+    @app.delete("/api/v1/guilds/{guild_id}/roles/reaction-panels/{message_id}", tags=["dashboard"])
+    async def delete_dashboard_reaction_panel(
+        guild_id: int, message_id: str, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        mid = _snowflake(message_id, "Reaction-role panel message")
+        assert mid is not None
+        try:
+            async with db.session() as session:
+                rows = list((await session.scalars(
+                    select(ReactionRole).where(
+                        ReactionRole.guild_id == guild_id,
+                        ReactionRole.message_id == mid,
+                    ).with_for_update()
+                )).all())
+                panel_rows = [
+                    row for row in rows
+                    if any(
+                        row.emoji.startswith(_reaction_panel_prefix(panel_type, mode))
+                        for panel_type in ("reaction", "buttons", "select")
+                        for mode in ("multi", "unique")
+                    )
+                ]
+                if not panel_rows:
+                    raise HTTPException(status_code=404, detail="Published reaction-role panel was not found.")
+                if len(panel_rows) != len(rows):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
+                    )
+                channel_id = panel_rows[0].channel_id
+                await _discord_api_request(
+                    "DELETE", f"/channels/{channel_id}/messages/{mid}",
+                    allow_not_found=True,
+                )
+                for row in panel_rows:
+                    await session.delete(row)
+                session.add(AuditLogEntry(
+                    guild_id=guild_id, event_type="reaction_role_panel_deleted",
+                    actor_id=actor_id, channel_id=channel_id,
+                    resource_type="discord_message", resource_id=mid,
+                    details={"option_count": len(panel_rows)},
+                ))
+                await session.commit()
+            return {"deleted": True, "message_id": str(mid)}
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Reaction-role panel could not be deleted.") from None
 
     @app.post("/api/v1/guilds/{guild_id}/roles/reaction", tags=["dashboard"])
     async def add_dashboard_reaction_role(guild_id: int, payload: ReactionRolePayload, request: Request) -> dict[str, object]:

@@ -270,3 +270,38 @@ async def test_role_lifecycle_service_rejects_malformed_ids_and_values_before_da
     session.add.assert_not_called()
     session.commit.assert_not_awaited()
     session.delete.assert_not_awaited()
+
+
+
+@pytest.mark.asyncio
+async def test_reaction_role_lookup_resolves_panel_mode_wrapped_emojis():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add_all([
+                ReactionRole(
+                    guild_id=970, channel_id=701, message_id=601,
+                    emoji="__calypsa_reaction_multi__:🎮", role_id=801,
+                ),
+                ReactionRole(
+                    guild_id=970, channel_id=701, message_id=601,
+                    emoji="__calypsa_reaction_unique__:🚂", role_id=802,
+                ),
+            ])
+            await session.commit()
+            service = RoleLifecycleService(session)
+            multi = await service.find_reaction_role(970, 601, "🎮")
+            unique = await service.find_reaction_role(970, 601, "🚂")
+            assert multi is not None and multi.role_id == 801
+            assert multi.emoji.startswith("__calypsa_reaction_multi__:")
+            assert unique is not None and unique.role_id == 802
+            assert unique.emoji.startswith("__calypsa_reaction_unique__:")
+            assert await service.find_reaction_role(971, 601, "🎮") is None
+    finally:
+        await engine.dispose()

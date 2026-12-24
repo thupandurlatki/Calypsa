@@ -5,6 +5,8 @@ from calypsa.dashboard_extensions import (
     CommunitySettingsPayload,
     TicketClosePayload,
     ModStatsQueryPayload,
+    ReactionPanelOptionPayload,
+    ReactionPanelPayload,
     ReactionRolePayload,
     RecoveryRestorePayload,
     TemporaryRolePayload,
@@ -71,3 +73,74 @@ def test_ticket_close_and_stats_query_payloads_are_strict():
 
     stats = ModStatsQueryPayload.model_validate({"moderator_user_id": "123"})
     assert stats.moderator_user_id == "123"
+
+
+
+def test_reaction_role_panel_payload_supports_all_modes_with_strict_option_shapes():
+    reaction = ReactionPanelPayload.model_validate({
+        "channel_id": "123456789012345678",
+        "title": "Choose games",
+        "description": "Pick all games you play.",
+        "panel_type": "reaction",
+        "selection_mode": "multi",
+        "options": [
+            {"emoji": "🎮", "label": "Genshin Impact", "role_id": "234567890123456789"},
+            {"emoji": "🚂", "label": "Honkai: Star Rail", "role_id": "345678901234567890"},
+        ],
+    })
+    assert reaction.panel_type == "reaction"
+    assert reaction.selection_mode == "multi"
+    assert len(reaction.options) == 2
+
+    buttons = ReactionPanelPayload.model_validate({
+        "channel_id": "123456789012345678",
+        "panel_type": "buttons",
+        "selection_mode": "unique",
+        "options": [{"label": "News", "role_id": "234567890123456789"}],
+    })
+    assert buttons.panel_type == "buttons"
+    assert buttons.selection_mode == "unique"
+    assert buttons.options[0].emoji == ""
+
+    dropdown = ReactionPanelPayload.model_validate({
+        "channel_id": "123456789012345678",
+        "panel_type": "select",
+        "selection_mode": "multi",
+        "options": [{"label": "Announcements", "role_id": "234567890123456789"}],
+    })
+    assert dropdown.panel_type == "select"
+
+
+def test_reaction_role_panel_payload_rejects_unknown_types_and_untrusted_option_fields():
+    with __import__("pytest").raises(ValidationError):
+        ReactionPanelPayload.model_validate({
+            "channel_id": "123456789012345678",
+            "panel_type": "modal",
+            "options": [{"label": "News", "role_id": "234567890123456789"}],
+        })
+    with __import__("pytest").raises(ValidationError):
+        ReactionPanelOptionPayload.model_validate({
+            "emoji": "✅", "label": "Verified", "role_id": "234567890123456789",
+            "administrator": True,
+        })
+
+
+def test_reaction_role_panel_discord_emoji_formatting():
+    from calypsa.dashboard_extensions import (
+        _panel_emoji_component, _panel_reaction_path_emoji, _reaction_panel_prefix,
+    )
+
+    assert _panel_emoji_component("🎮") == {"name": "🎮"}
+    assert _panel_emoji_component("<a:party:123456789012345678>") == {
+        "name": "party", "id": "123456789012345678", "animated": True,
+    }
+    assert _panel_reaction_path_emoji("<:party:123456789012345678>") == "party%3A123456789012345678"
+    assert _reaction_panel_prefix("buttons", "unique") == "__calypsa_buttons_unique__:"
+
+
+
+def test_reaction_role_panels_block_privileged_self_assignable_roles():
+    from calypsa.dashboard_extensions import DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS
+
+    for permission_bit in (1, 2, 3, 4, 5, 7, 13, 27, 28, 29, 30, 33, 34, 40):
+        assert DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS & (1 << permission_bit)

@@ -20,6 +20,7 @@ The signed-in dashboard currently provides:
 - Scheduled Discord messages: create a scheduled send, require independent staff approval, review requests, cancel eligible jobs, retry eligible failed jobs and resolve ambiguous delivery outcomes.
 - Massban approvals: submit up to five member IDs for independent review, inspect target-by-target results, reject requests or approve them for execution by the live bot worker. Requesters cannot review their own request; approvals require both `moderation.massban.approve` and `moderation.ban`.
 - Private moderation case notes: read and add staff-only notes to cases; creation is audit-logged without copying the private note body into audit details.
+- Carl-bot-style role panels: choose a text/announcement channel and assignable Discord roles from live Dashboard pickers; publish reaction, button and dropdown panels; choose whether members can collect multiple roles or only one role from a panel. Reaction embeds include an emoji-to-role legend. Panel mappings persist in PostgreSQL, and panel creation/deletion plus member role selections are audit-logged. The live bot handles persistent component and reaction interactions with role-hierarchy checks.
 
 The new backup and scheduled-message controls are loaded only when an operator opens the Operations Center. Every API call rechecks the signed-in Discord session, OAuth server access and the relevant Calypsa RBAC permission. Message payloads are not returned wholesale by the scheduled-job list; only a bounded preview is exposed.
 
@@ -34,7 +35,7 @@ The following areas still require that integration work:
 - Direct massban bypass without independent approval remains bot-command-only; the dashboard intentionally uses the safer two-person approval path.
 - Deleted-channel/role recovery: snapshot browsing can be read-only, but restoration needs the bot to recreate Discord resources and verify the resulting state.
 - Community workflows: polls, suggestions, reports, AFK, tickets and giveaways.
-- Role lifecycle automation: autoroles, reaction roles, temporary roles and expiry handling.
+- Advanced role lifecycle administration outside published self-service panels, including autorole configuration and temporary-role expiry management.
 - Voice testing and voice-session controls.
 - Audit notification routing, retry/inspection and reliability-alert configuration beyond the history already displayed.
 - Additional moderation and security configuration such as mute-role setup, warning policy, quarantine and allowlist management.
@@ -56,6 +57,7 @@ The Operations Center uses the existing permission catalog:
 | Add a private moderation case note | `moderation.case.note` |
 | Submit a massban request | `moderation.massban` |
 | Review and execute another member's massban request | `moderation.massban.approve` and `moderation.ban` |
+| Publish and delete reaction-role, button and dropdown panels | `roles.manage` |
 | Read private moderation case notes | `moderation.case.view` |
 | Add a private moderation case note | `moderation.case.note` |
 | Submit a massban request | `moderation.massban` |
@@ -70,7 +72,7 @@ Dashboard and API are separate Railway services that build from the same Git bra
 
 ### Extended-operation safety
 
-All live Discord actions originating from the extended dashboard use the durable scheduled-job boundary. The worker records the side-effect boundary before contacting Discord. Known validation failures become terminal failures; ambiguous external outcomes are moved to an explicit manual-resolution state rather than silently replayed. Recovery tokens, quarantine operations, role grants and voice tests are therefore tied to the signed-in dashboard actor and the live bot's current Discord permissions.
+Scheduled and extended Discord actions use the durable job boundary where asynchronous execution is required. Role-panel publication uses the private bot token on the API service, validates the target channel and each role against Calypsa's Manage Roles permission and role hierarchy, then persists the mappings. Self-service role grants are processed by the live bot and revalidate the panel mapping, member, bot permission and role hierarchy before changing roles.
 
 
 ### Latest additions
