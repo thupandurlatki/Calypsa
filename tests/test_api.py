@@ -10,6 +10,7 @@ import pytest
 from fastapi import Request
 
 from calypsa.api import (
+    DASHBOARD_GUILD_CACHE_TTL_SECONDS,
     MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES,
     MAX_DISCORD_OAUTH_RESPONSE_BYTES,
     _dashboard_session_cleanup_loop,
@@ -879,6 +880,103 @@ async def test_dashboard_guilds_returns_only_manageable_servers_without_exposing
     assert "total=18" in caplog.text and "manageable=6" in caplog.text
     assert "Managed" not in caplog.text
     assert "123456789" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_dashboard_guild_lookups_coalesce_and_serve_stale_cache_when_rate_limited():
+    import hashlib
+
+    requests: list[httpx.Request] = []
+    guild_list_calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal guild_list_calls
+        requests.append(request)
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "guild-cache-access",
+                "refresh_token": "guild-cache-refresh",
+                "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "guild-cache-user"})
+        if request.url.path == "/api/users/@me/guilds":
+            guild_list_calls += 1
+            if guild_list_calls == 1:
+                return httpx.Response(200, json=[
+                    {"id": "777", "name": "Cached Guild", "owner": True},
+                ])
+            return httpx.Response(
+                429,
+                headers={"Retry-After": "17"},
+                json={"message": "You are being rate limited."},
+            )
+        return httpx.Response(404)
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=FakeDatabase,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            state = login.cookies["calypsa_oauth_state"]
+            await client.get(
+                "/auth/discord/callback",
+                params={"code": "code", "state": state},
+                follow_redirects=False,
+            )
+
+            # The extended-controls panel performs several protected requests at once.
+            burst = await asyncio.gather(
+                *(client.get("/api/v1/guilds") for _ in range(8))
+            )
+            expected = {"guilds": [{
+                "id": "777",
+                "name": "Cached Guild",
+                "icon": None,
+                "is_owner": True,
+                "can_manage": True,
+            }]}
+            assert all(response.status_code == 200 for response in burst)
+            assert all(response.json() == expected for response in burst)
+            assert guild_list_calls == 1
+
+            # Age the cached entry past its normal TTL but keep it inside the
+            # explicitly bounded stale fallback window.
+            session_id = client.cookies.get("calypsa_session")
+            assert session_id is not None
+            cache_key = hashlib.sha256(
+                f"123456789:{session_id}".encode("utf-8"),
+            ).hexdigest()
+            _cached_at, cached_result = app.state.dashboard_guild_cache[cache_key]
+            app.state.dashboard_guild_cache[cache_key] = (
+                asyncio.get_running_loop().time() - DASHBOARD_GUILD_CACHE_TTL_SECONDS - 1,
+                cached_result,
+            )
+
+            rate_limited = await client.get("/api/v1/guilds")
+            assert rate_limited.status_code == 200
+            assert rate_limited.json() == expected
+            assert guild_list_calls == 2
+
+            # Retry-After cooldown should use the same bounded cache and avoid
+            # making another request to Discord while the 429 window is active.
+            during_cooldown = await client.get("/api/v1/guilds")
+            assert during_cooldown.status_code == 200
+            assert during_cooldown.json() == expected
+            assert guild_list_calls == 2
+
+    assert [request.url.path for request in requests].count("/api/users/@me/guilds") == 2
 
 
 @pytest.mark.asyncio
