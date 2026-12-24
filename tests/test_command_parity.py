@@ -408,4 +408,10 @@ def test_lockdown_slash_command_matches_prefix_modes():
     assert [parameter.name for parameter in slash.parameters] == ["mode", "seconds"]
     assert slash._params["mode"].default == "full"
     assert slash._params["mode"].type is str
+    assert {choice.value for choice in slash._params["mode"].choices} == {
+        "full", "slow", "disable",
+    }
+    assert slash._params["seconds"].min_value == 0
+    assert slash._params["seconds"].max_value == 21600
+    assert slash._params["seconds"].required is False
     assert panic_command.name == "panic"

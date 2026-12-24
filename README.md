@@ -1825,3 +1825,12 @@ The permission-catalog command was already registered on both command surfaces,
 but its root was not assigned to the Role & Permission Management category.
 Dynamic prefix and slash help now group it with `role` and `permissions`,
 and regression tests verify both renderers expose it in that category.
+
+
+### Part 600 — assert the actual slash lockdown option contract
+
+Extended the parity regression beyond function signatures: it now verifies the
+published `mode` choices are exactly `full`, `slow`, and `disable`, that
+`full` is the default, and that the optional slowmode duration is bounded
+from 0 through 21,600 seconds. This catches a mismatch between the Python
+annotation and the choices/limits Discord receives.

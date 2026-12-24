@@ -574,3 +574,5 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the channel-family snapshot assertions include the Part 593 `present` marker.
 
 - [ ] Verify both `;help` and slash help list `permission-catalog` under Role & Permission Management rather than Other.
+
+- [ ] Verify Discord's registered slash metadata exposes only the lockdown mode choices full/slow/disable, defaults to full, and bounds seconds to 0–21,600.

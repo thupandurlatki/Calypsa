@@ -1728,3 +1728,10 @@ The permission catalog belongs under Role & Permission Management in both
 prefix and slash help. Keep `CATEGORY_LABELS` synchronized with the actual
 registered root commands; add a help UI regression whenever a new top-level
 permission-management command is introduced.
+
+### Slash lockdown option contract (Part 600)
+
+Keep the slash `mode` choices exactly `full`, `slow`, and `disable`,
+with `full` as the default. The optional `seconds` parameter is valid only
+for slowmode and must remain bounded from 0 to 21,600 seconds. The parity test
+checks the Discord command parameter metadata, not only source annotations.
