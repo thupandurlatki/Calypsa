@@ -623,6 +623,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create role" }));
     expect(await screen.findByText("Helper")).toBeInTheDocument();
     expect(await screen.findByText(/2 available of 2 registered permissions/)).toBeInTheDocument();
+    expect(screen.getByText(/Full catalog: \/permission-catalog or ;permission-catalog/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Discord member ID to add to Helper"), { target: { value: "456" } });
     fireEvent.click(screen.getByRole("button", { name: "Assign Helper to member" }));

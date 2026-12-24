@@ -5365,7 +5365,8 @@ or non-assignable keys are rejected before a database lookup, so misspellings
 such as `moderation.case` cannot become new grants. Prefix, slash and Dashboard role-permission mutation paths
 share the same RBAC service boundary; catalog/autocomplete coverage and
 permission checks remain unchanged. Existing legacy rows are not deleted
-automatically and remain visible for deliberate administrator cleanup.
+automatically; administrators can revoke them deliberately, and those
+explicit revocations continue to be audited.
 
 
 ### Part 613 — explain the role permission picker count

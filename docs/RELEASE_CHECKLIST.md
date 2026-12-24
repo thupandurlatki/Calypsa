@@ -637,7 +637,8 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify all 40 registered permission keys can be granted or removed.
 - [ ] Verify the seeded Admin role retains its built-in global `*` grant and that role mutations cannot assign `*` to other roles.
-- [ ] Verify unknown, misspelled and retired keys are rejected before database access.
+- [ ] Verify new unknown, misspelled and retired grants are rejected before database access.
+- [ ] Verify an existing legacy permission can still be revoked and the removal is audited.
 - [ ] Verify prefix/slash autocomplete and Dashboard pickers still use the canonical catalog.
 - [ ] Preserve existing legacy database grants for administrator review; do not silently delete them.
 
