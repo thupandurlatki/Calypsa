@@ -989,27 +989,6 @@ class PrefixCommands(commands.Cog):
         output = "\n".join(lines)
         for offset in range(0, len(output), 1900):
             await ctx.reply(output[offset:offset + 1900], mention_author=False)
-    @commands.command(name="permission-catalog")
-    async def permission_catalog_prefix(self, ctx: commands.Context, page: int = 1) -> None:
-        """Browse every registered Calypsa RBAC permission from the prefix interface."""
-        try:
-            title, description, total = format_permission_catalog_page(
-                RBAC_PERMISSION_CATALOG, page, page_size=20,
-            )
-        except ValueError as exc:
-            await ctx.reply(str(exc), mention_author=False)
-            return
-        embed = discord.Embed(
-            title=title,
-            description=description,
-            color=discord.Color.blurple(),
-        )
-        embed.set_footer(
-            text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · "
-            f"next page: {ctx.clean_prefix}permission-catalog {min(page + 1, total)}"
-        )
-        await ctx.send(embed=embed)
-
     # RBAC role commands use Calypsa's internal roles, not Discord roles.
     @commands.group(name="role", invoke_without_command=True)
     async def role_prefix(self, ctx: commands.Context) -> None:

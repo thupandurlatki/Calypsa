@@ -564,3 +564,5 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify slash and prefix `panic` commands take no confirmation argument and execute immediate full lockdown.
 - [ ] Verify the legacy `lockdown confirm` mode and confirmation UI are absent from source and help text.
+
+- [ ] Verify the prefix Cog contains exactly one `permission_catalog_prefix` definition and the slash/prefix catalog surfaces both register once.

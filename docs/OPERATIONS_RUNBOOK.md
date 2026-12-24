@@ -1698,3 +1698,10 @@ The old confirmation view is intentionally gone. `/lockdown`,
 same permission checks; there is no interactive confirmation state to expire
 or replay. Keep `lockdown slow` and `lockdown disable` confirmation-free as
 well.
+
+### Permission-catalog duplicate guard (Part 596)
+
+Keep exactly one `permission_catalog_prefix` command in the Cog. The existing
+implementation near the help commands is the canonical one and includes the
+compatibility aliases. Duplicate command methods can trigger Ruff F811 and
+confuse command registration.

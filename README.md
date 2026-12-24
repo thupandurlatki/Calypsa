@@ -1791,3 +1791,11 @@ argument were removed. Prefix `panic` is now argument-free and executes the
 same immediate full-server lockdown as slash `/panic`; `lockdown confirm`
 is no longer accepted. This keeps the command surface aligned with the
 immediate-lockdown behavior requested for the current moderation flow.
+
+### Part 596 — remove duplicate permission-catalog command registration
+
+The permission catalog already had a richer prefix implementation earlier in the
+Cog (including aliases `permissioncatalog` and `perm-catalog`). A later
+duplicate definition caused Ruff F811 and could also register the same command
+twice. The duplicate block was removed; the earlier implementation remains the
+single source for prefix catalog pagination.
