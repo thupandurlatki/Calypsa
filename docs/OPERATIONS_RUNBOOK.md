@@ -1570,3 +1570,13 @@ three-key batch before selecting direct execution or approval submission.
 For request-only users the third decision may be false, but it is deliberately
 not required unless `moderation.massban.bypass_approval` is true. The shared
 direct executor remains authoritative and performs its own final recheck.
+
+
+## Slash Massban route-selection regression (Part 582)
+
+The slash command tests now exercise the initial command callback, not only the
+confirmation view. The full three-permission decision determines whether the
+confirmation view is created with direct bypass enabled. A request-only member
+without bypass and without `moderation.ban` still reaches the two-person
+approval preview. A bypass holder lacking `moderation.ban` is rejected before
+member resolution, so no misleading confirmation appears.

@@ -5080,3 +5080,12 @@ changed.
 - Keep the service-level `check_many` authorization as the final execution boundary.
 - Update command tests to assert the complete checked permission set and both direct/request-only paths.
 - No schema, migration or production dependency changes.
+
+
+### Phase 16 — Release verification (Part 582): cover Slash Massban route selection
+
+- Add slash command callback tests proving the three-key RBAC batch determines the confirmation view's bypass flag.
+- Verify a request-only user without `moderation.ban` still receives the independent-approval route.
+- Verify bypass without `moderation.ban` is denied before Discord member resolution.
+- Preserve Prefix parity, confirmation-time revalidation, service-level checks and audit behavior.
+- Synchronize README status to Part 582; no schema migration is required.

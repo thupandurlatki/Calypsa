@@ -2341,3 +2341,162 @@ async def test_prefix_massban_without_bypass_still_submits_two_person_request(mo
     direct_executor.assert_not_awaited()
     ctx.reply.assert_awaited_once()
     assert "submitted for independent staff approval" in ctx.reply.await_args.args[0]
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("permission_values", "expected_bypass"),
+    [
+        (
+            {
+                "moderation.massban": True,
+                "moderation.massban.bypass_approval": True,
+                "moderation.ban": True,
+            },
+            True,
+        ),
+        (
+            {
+                "moderation.massban": True,
+                "moderation.massban.bypass_approval": False,
+                "moderation.ban": False,
+            },
+            False,
+        ),
+    ],
+)
+async def test_slash_massban_preflight_carries_the_correct_approval_route(
+    monkeypatch, permission_values, expected_bypass,
+):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.bot import massban_command
+
+    permission_batches = []
+
+    class FakeMember:
+        def __init__(self, user_id, guild):
+            self.id = user_id
+            self.guild = guild
+
+        def __str__(self):
+            return f"member-{self.id}"
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    class FakeBot:
+        def __init__(self):
+            self.database = Database()
+
+    guild = SimpleNamespace(id=100, owner_id=500)
+    actor = FakeMember(42, guild)
+    target = FakeMember(11, guild)
+    guild.get_member = lambda user_id: target if user_id == 11 else None
+    monkeypatch.setattr(bot_module.discord, "Member", FakeMember)
+    monkeypatch.setattr(bot_module, "CalypsaBot", FakeBot)
+
+    async def check_many(self, subject, permissions):
+        permission_batches.append(tuple(permissions))
+        return {
+            permission: SimpleNamespace(allowed=permission_values[permission])
+            for permission in permissions
+        }
+
+    monkeypatch.setattr(bot_module.RBACService, "check_many", check_many)
+
+    client = FakeBot()
+    message = SimpleNamespace()
+    interaction = SimpleNamespace(
+        guild=guild,
+        user=actor,
+        client=client,
+        response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock(return_value=message)),
+    )
+
+    await massban_command.callback(interaction, "11", "Slash route regression")
+
+    assert permission_batches == [(
+        "moderation.massban",
+        "moderation.massban.bypass_approval",
+        "moderation.ban",
+    )]
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True)
+    interaction.followup.send.assert_awaited_once()
+    view = interaction.followup.send.await_args.kwargs["view"]
+    assert view.bypass_approval is expected_bypass
+    assert view.message is message
+
+
+@pytest.mark.asyncio
+async def test_slash_massban_rejects_bypass_without_ban_grant_before_member_lookup(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.bot import massban_command
+
+    looked_up = []
+
+    class FakeMember:
+        def __init__(self, user_id, guild):
+            self.id = user_id
+            self.guild = guild
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    class FakeBot:
+        def __init__(self):
+            self.database = Database()
+
+    guild = SimpleNamespace(id=100, owner_id=500)
+    actor = FakeMember(42, guild)
+    guild.get_member = lambda user_id: looked_up.append(user_id)
+    monkeypatch.setattr(bot_module.discord, "Member", FakeMember)
+    monkeypatch.setattr(bot_module, "CalypsaBot", FakeBot)
+
+    async def check_many(self, subject, permissions):
+        return {
+            permission: SimpleNamespace(
+                allowed=permission != "moderation.ban",
+            )
+            for permission in permissions
+        }
+
+    monkeypatch.setattr(bot_module.RBACService, "check_many", check_many)
+
+    interaction = SimpleNamespace(
+        guild=guild,
+        user=actor,
+        client=FakeBot(),
+        response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    await massban_command.callback(interaction, "11", "Missing ban grant")
+
+    assert looked_up == []
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True)
+    interaction.followup.send.assert_awaited_once_with(
+        "Missing Calypsa permission: moderation.ban for direct Massban.",
+        ephemeral=True,
+    )

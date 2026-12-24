@@ -497,3 +497,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify no direct execution occurs if any direct-path grant is missing at confirmation time.
 - [ ] Verify no-bypass requesters can submit with only `moderation.massban`, even if the batched `moderation.ban` decision is false.
 - [ ] Verify the service boundary continues to recheck all three grants before audit or execution.
+
+
+## Slash Massban route-selection tests (Part 582)
+
+- [ ] Verify all three grants produce a confirmation view with `bypass_approval=True`.
+- [ ] Verify no-bypass requesters with only `moderation.massban` receive a view with `bypass_approval=False`, even when `moderation.ban` is denied.
+- [ ] Verify bypass without `moderation.ban` is rejected before guild member lookup.
+- [ ] Verify the command uses the same `check_many` permission set as Prefix Massban and the confirmation view.
