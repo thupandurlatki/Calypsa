@@ -21,6 +21,10 @@ type CommunityData = {
 type RoleData = {
   autorole: string | null;
   reaction_roles: { id:number; channel_id:string; message_id:string; emoji:string; role_id:string }[];
+  reaction_panels: {
+    message_id:string; channel_id:string; panel_type:"reaction"|"buttons"|"select";
+    selection_mode:"multi"|"unique"; options:{emoji:string; role_id:string}[]; created_at:string|null;
+  }[];
   temporary_roles: { id:number; user_id:string; role_id:string; expires_at:string|null }[];
 };
 
@@ -102,10 +106,12 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [giveawayPrize, setGiveawayPrize] = useState("");
   const [giveawayWinners, setGiveawayWinners] = useState("1");
   const [giveawayDuration, setGiveawayDuration] = useState("86400");
-  const [reactionChannel, setReactionChannel] = useState("");
-  const [reactionMessage, setReactionMessage] = useState("");
-  const [reactionEmoji, setReactionEmoji] = useState("");
-  const [reactionRole, setReactionRole] = useState("");
+  const [reactionPanelChannel, setReactionPanelChannel] = useState("");
+  const [reactionPanelType, setReactionPanelType] = useState<"reaction"|"buttons"|"select">("reaction");
+  const [reactionPanelMode, setReactionPanelMode] = useState<"multi"|"unique">("multi");
+  const [reactionPanelTitle, setReactionPanelTitle] = useState("Choose your roles");
+  const [reactionPanelDescription, setReactionPanelDescription] = useState("Pick the roles that match your interests.");
+  const [reactionPanelOptions, setReactionPanelOptions] = useState("");
   const [tempUser, setTempUser] = useState("");
   const [tempRole, setTempRole] = useState("");
   const [tempDuration, setTempDuration] = useState("3600");
@@ -315,7 +321,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 event.preventDefault();
                 void mutate(async () => {
                   await request(base + "/roles/autorole", {
-                    method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({role_id: quarantineRole.trim() || ""})
+                    method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({role_id: autoroleRole.trim()})
                   });
                 }, "Autorole updated.");
               }}>
@@ -323,28 +329,61 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <button type="submit" className="secondary-button" disabled={busy}>Set autorole</button>
                 <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => { await request(base + "/roles/autorole",{method:"DELETE"}); }, "Autorole cleared.")}>Clear autorole</button>
               </form>
-              <form className="operations-form" onSubmit={event => {
+              <form className="operations-form" aria-label="Create reaction role panel" onSubmit={event => {
                 event.preventDefault();
+                const options = reactionPanelOptions.split(/\r?\n/).map(line => {
+                  const parts = line.split("|").map(value => value.trim());
+                  return {emoji: parts[0] ?? "", label: parts[1] ?? "", role_id: parts[2] ?? ""};
+                }).filter(option => option.label && option.role_id);
                 void mutate(async () => {
-                  await request(base + "/roles/reaction", {
+                  await request(base + "/roles/reaction-panels", {
                     method:"POST", headers:{"Content-Type":"application/json"},
-                    body:JSON.stringify({channel_id:reactionChannel,message_id:reactionMessage,emoji:reactionEmoji,role_id:reactionRole})
+                    body:JSON.stringify({
+                      channel_id:reactionPanelChannel, title:reactionPanelTitle,
+                      description:reactionPanelDescription, panel_type:reactionPanelType,
+                      selection_mode:reactionPanelMode, options
+                    })
                   });
-                }, "Reaction role saved.");
+                }, "Role panel published to Discord.");
               }}>
-                <label><span>Channel ID</span><input value={reactionChannel} onChange={event => setReactionChannel(event.target.value)} required /></label>
-                <label><span>Message ID</span><input value={reactionMessage} onChange={event => setReactionMessage(event.target.value)} required /></label>
-                <label><span>Emoji</span><input value={reactionEmoji} onChange={event => setReactionEmoji(event.target.value)} required /></label>
-                <label><span>Role ID</span><input value={reactionRole} onChange={event => setReactionRole(event.target.value)} required /></label>
-                <button type="submit" className="secondary-button" disabled={busy}>Save reaction role</button>
+                <label><span>Target channel ID</span><input value={reactionPanelChannel} onChange={event => setReactionPanelChannel(event.target.value)} inputMode="numeric" required placeholder="Discord channel ID" /></label>
+                <label><span>Interaction type</span><select value={reactionPanelType} onChange={event => setReactionPanelType(event.target.value as "reaction"|"buttons"|"select")}>
+                  <option value="reaction">Emoji reactions</option><option value="buttons">Buttons</option><option value="select">Dropdown menu</option>
+                </select></label>
+                <label><span>Role selection</span><select value={reactionPanelMode} onChange={event => setReactionPanelMode(event.target.value as "multi"|"unique")}>
+                  <option value="multi">Multiple roles allowed</option><option value="unique">One role at a time</option>
+                </select></label>
+                <label><span>Panel title</span><input value={reactionPanelTitle} maxLength={256} onChange={event => setReactionPanelTitle(event.target.value)} required /></label>
+                <label className="operations-wide"><span>Description</span><input value={reactionPanelDescription} maxLength={4000} onChange={event => setReactionPanelDescription(event.target.value)} /></label>
+                <label className="operations-wide"><span>Options (one per line: emoji | label | role ID)</span>
+                  <textarea rows={6} value={reactionPanelOptions} onChange={event => setReactionPanelOptions(event.target.value)}
+                    placeholder={"🎮 | Genshin Impact | 123456789012345678\n🚂 | Honkai: Star Rail | 234567890123456789\n⚔️ | Zenless Zone Zero | 345678901234567890"} required />
+                </label>
+                <p className="operations-hint operations-wide">
+                  For buttons and dropdowns, the emoji field is optional. For emoji reactions, each line needs a unique emoji.
+                  Use one role per line; Calypsa posts the message and wires up the interactions automatically.
+                </p>
+                <button type="submit" className="secondary-button" disabled={busy || !reactionPanelOptions.trim()}>Publish role panel</button>
               </form>
-              <ul className="operations-list">
-                {roles.reaction_roles.slice(0, 12).map(item => <li key={item.id}><div><strong>{item.emoji} → {item.role_id}</strong><span>Message {item.message_id} · Channel {item.channel_id}</span></div>
+              {roles.reaction_panels?.length ? <ul className="operations-list" aria-label="Published role panels">
+                {roles.reaction_panels.map(panel => <li key={panel.message_id}><div>
+                  <strong>{panel.panel_type.toUpperCase()} · {panel.selection_mode === "unique" ? "ONE ROLE" : "MULTI ROLE"}</strong>
+                  <span>Channel {panel.channel_id} · Message {panel.message_id} · {panel.options.length} options</span>
+                  <small>{panel.options.map(option => (option.emoji ? option.emoji + " → " : "") + option.role_id).join(" · ")}</small>
+                </div>
+                <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
+                  await request(base + "/roles/reaction-panels/" + encodeURIComponent(panel.message_id), {method:"DELETE"});
+                }, "Role panel deleted from Discord.")}>Delete panel</button></li>)}
+              </ul> : <p className="empty-state">No published role panels yet.</p>}
+              {roles.reaction_roles.length > 0 && <div className="operations-list">
+                <p className="muted">Legacy reaction mappings</p>
+                {roles.reaction_roles.slice(0, 12).map(item => <div className="operations-list-row" key={item.id}>
+                  <strong>{item.emoji} → {item.role_id}</strong><span>Message {item.message_id} · Channel {item.channel_id}</span>
                   <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
                     await request(base + "/roles/reaction?message_id=" + encodeURIComponent(item.message_id) + "&emoji=" + encodeURIComponent(item.emoji), {method:"DELETE"});
-                  }, "Reaction role removed.")}>Remove</button>
-                </li>)}
-              </ul>
+                  }, "Reaction mapping removed.")}>Remove mapping</button>
+                </div>)}
+              </div>}
               <form className="operations-form" onSubmit={event => {
                 event.preventDefault();
                 void mutate(async () => {
