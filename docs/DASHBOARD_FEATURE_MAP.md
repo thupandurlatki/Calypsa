@@ -71,3 +71,8 @@ Dashboard and API are separate Railway services that build from the same Git bra
 ### Extended-operation safety
 
 All live Discord actions originating from the extended dashboard use the durable scheduled-job boundary. The worker records the side-effect boundary before contacting Discord. Known validation failures become terminal failures; ambiguous external outcomes are moved to an explicit manual-resolution state rather than silently replayed. Recovery tokens, quarantine operations, role grants and voice tests are therefore tied to the signed-in dashboard actor and the live bot's current Discord permissions.
+
+
+### Latest additions
+
+The extended Dashboard also covers ticket setup and closure, moderation statistics, warning escalation policy, mute-role configuration, moderation blacklist and security allowlist management. Ticket closure preserves the bot's transcript/archive and permission checks before scheduling Discord channel deletion.
