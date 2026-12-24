@@ -953,7 +953,9 @@ async def test_dashboard_guild_lookups_coalesce_and_serve_stale_cache_when_rate_
 
             # Force the successful entry past its short TTL but keep it inside
             # the stale fallback window, then simulate Discord returning 429.
-            cache_key = hashlib.sha256(b"123456789").hexdigest()
+            session_id = client.cookies.get("calypsa_session")
+            assert session_id is not None
+            cache_key = hashlib.sha256(f"123456789:{session_id}".encode()).hexdigest()
             _cached_at, cached_result = app.state.dashboard_guild_cache[cache_key]
             app.state.dashboard_guild_cache[cache_key] = (
                 asyncio.get_running_loop().time() - DASHBOARD_GUILD_CACHE_TTL_SECONDS - 1,
