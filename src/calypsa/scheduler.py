@@ -270,12 +270,12 @@ class SchedulerService:
     async def mark_delivery_started(
         self, *, job_id: int, lease_token: str, now: datetime | None = None
     ) -> bool:
-        """Persist the external side-effect boundary before attempting Discord send."""
+        """Persist the external side-effect boundary before a non-repeatable external action."""
         current = _lease_inputs(job_id, lease_token, now)
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
-                ScheduledJob.job_type == "send_message",
+                ScheduledJob.job_type.in_(EXTERNAL_EFFECT_JOB_TYPES),
                 ScheduledJob.status == "running",
                 ScheduledJob.lease_token == lease_token,
                 ScheduledJob.lease_expires_at > current,
@@ -291,7 +291,7 @@ class SchedulerService:
         self, *, job_id: int, lease_token: str, error: str,
         now: datetime | None = None,
     ) -> bool:
-        """Stop automatic retries when Discord may have accepted a message."""
+        """Stop automatic retries when an external effect may have been applied."""
         current = _lease_inputs(job_id, lease_token, now)
         job = await self.session.scalar(
             select(ScheduledJob).where(
@@ -369,6 +369,7 @@ class SchedulerService:
         lease_token: str,
         error: str,
         now: datetime | None = None,
+        terminal: bool = False,
     ) -> bool:
         current = _lease_inputs(job_id, lease_token, now)
         job = await self.session.scalar(
@@ -383,7 +384,9 @@ class SchedulerService:
             return False
         # Once a Discord send crossed its durable side-effect boundary, a generic
         # failure must never requeue it. The worker must resolve it as unknown.
-        if job.job_type == "send_message" and job.delivery_started_at is not None:
+        if type(terminal) is not bool:
+            raise SchedulerError("Terminal failure flag must be boolean.")
+        if job.job_type in EXTERNAL_EFFECT_JOB_TYPES and job.delivery_started_at is not None and not terminal:
             return False
         job.last_error = _safe_error(error or "Unknown job failure")
         job.delivery_started_at = None
@@ -618,9 +621,14 @@ class SchedulerService:
         _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
         _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
         _positive_integer(actor_id, "Actor ID", maximum=MAX_POSTGRES_BIGINT)
-        if not isinstance(action, str) or action not in {"sent", "retry"}:
-            raise SchedulerError("Choose either 'sent' or 'retry'.")
-        expected = "I_VERIFIED_DELIVERY" if action == "sent" else "I_ACCEPT_DUPLICATE_RISK"
+        if not isinstance(action, str) or action not in {"sent", "retry", "applied", "not_applied"}:
+            raise SchedulerError("Choose a valid external-action resolution.")
+        expected = {
+            "sent": "I_VERIFIED_DELIVERY",
+            "retry": "I_ACCEPT_DUPLICATE_RISK",
+            "applied": "I_VERIFIED_ACTION_APPLIED",
+            "not_applied": "I_VERIFIED_ACTION_NOT_APPLIED",
+        }[action]
         if not isinstance(confirmation, str) or confirmation != expected:
             raise SchedulerError(f"Explicit confirmation required: {expected}.")
         if not isinstance(note, str):
@@ -636,12 +644,12 @@ class SchedulerService:
                 ScheduledJob.guild_id == guild_id,
                 ScheduledJob.id == job_id,
                 ScheduledJob.status == "delivery_unknown",
-                ScheduledJob.job_type == "send_message",
+                ScheduledJob.job_type.in_(EXTERNAL_EFFECT_JOB_TYPES),
             ).with_for_update()
         )
         if job is None:
             return False
-        if action == "sent":
+        if action in {"sent", "applied"}:
             job.status = "succeeded"
             job.last_error = None
             job.delivered_at = current
@@ -649,12 +657,16 @@ class SchedulerService:
             job.status = "queued"
             job.attempts = 0
             job.run_at = current
-            job.last_error = "Manually re-queued after an operator accepted duplicate-delivery risk."
+            job.last_error = (
+                "Manually re-queued after an operator accepted duplicate-delivery risk."
+                if action == "retry"
+                else "Manually re-queued after an operator verified the external action was not applied."
+            )
         job.lease_token = None
         job.lease_expires_at = None
         job.delivery_started_at = None
         job.delivered_message_id = None
-        if action == "retry":
+        if action in {"retry", "not_applied"}:
             job.delivered_at = None
         job.delivery_resolved_by = actor_id
         job.delivery_resolved_at = current
@@ -662,13 +674,14 @@ class SchedulerService:
         job.delivery_resolution_note = clean_note
         self.session.add(AuditLogEntry(
             guild_id=guild_id,
-            event_type="scheduled_job_delivery_resolved",
+            event_type=("scheduled_job_delivery_resolved" if job.job_type == "send_message" else "scheduled_job_external_action_resolved"),
             actor_id=actor_id,
             channel_id=job.payload.get("channel_id") if isinstance(job.payload.get("channel_id"), int) else None,
             details={
                 "job_id": job.id,
                 "resolution": action,
                 "duplicate_risk_accepted": action == "retry",
+                "verified_not_applied": action == "not_applied",
                 "note": clean_note,
             },
         ))
