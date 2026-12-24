@@ -53,6 +53,15 @@ export function validateRolePanelOptions(
     if (panelType === "reaction" && !option.emoji) {
       return { valid: false, error: `Add an emoji for reaction option ${number}.` };
     }
+    const duplicateRoleIndex = options.findIndex((candidate, candidateIndex) => (
+      candidateIndex < index && candidate.role_id === option.role_id
+    ));
+    if (duplicateRoleIndex !== -1) {
+      return {
+        valid: false,
+        error: `Each panel option must use a different Discord role. Options ${duplicateRoleIndex + 1} and ${number} use the same role.`,
+      };
+    }
   }
 
   if (panelType === "reaction") {
