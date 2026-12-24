@@ -47,11 +47,20 @@ export function validateRolePanelOptions(
     if (!option.label) {
       return { valid: false, error: `Add a label for option ${number}.` };
     }
+    if (option.label.length > 80) {
+      return { valid: false, error: `Option ${number} label cannot exceed 80 characters.` };
+    }
     if (!option.role_id) {
       return { valid: false, error: `Choose a Discord role for option ${number}.` };
     }
     if (panelType === "reaction" && !option.emoji) {
       return { valid: false, error: `Add an emoji for reaction option ${number}.` };
+    }
+    if (panelType === "reaction" && option.emoji.length > 65) {
+      return { valid: false, error: `Option ${number} emoji cannot exceed 65 characters.` };
+    }
+    if (panelType !== "reaction" && option.emoji.length > 100) {
+      return { valid: false, error: `Option ${number} emoji cannot exceed 100 characters.` };
     }
     const duplicateRoleIndex = options.findIndex((candidate, candidateIndex) => (
       candidateIndex < index && candidate.role_id === option.role_id
