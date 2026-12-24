@@ -18,6 +18,9 @@ type CommunityData = {
   afk: { user_id:string; reason:string; since:string|null }[];
 };
 
+type RoleCatalogData = { roles:{id:string; name:string; position:number; color:number}[] };
+type RoleOptionDraft = { emoji:string; label:string; role_id:string };
+
 type RoleData = {
   autorole: string | null;
   reaction_roles: { id:number; channel_id:string; message_id:string; emoji:string; role_id:string }[];
@@ -88,6 +91,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [modStats, setModStats] = useState<ModStats | null>(null);
   const [jobs, setJobs] = useState<{id:number; job_type:string; status:string; run_at:string|null; last_error:string|null; attempts:number; max_attempts:number}[]>([]);
   const [roles, setRoles] = useState<RoleData | null>(null);
+  const [roleCatalog, setRoleCatalog] = useState<RoleCatalogData["roles"]>([]);
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
   const [audit, setAudit] = useState<AuditData | null>(null);
   const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
@@ -111,7 +115,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [reactionPanelMode, setReactionPanelMode] = useState<"multi"|"unique">("multi");
   const [reactionPanelTitle, setReactionPanelTitle] = useState("Choose your roles");
   const [reactionPanelDescription, setReactionPanelDescription] = useState("Pick the roles that match your interests.");
-  const [reactionPanelOptions, setReactionPanelOptions] = useState("");
+  const [reactionPanelOptions, setReactionPanelOptions] = useState<RoleOptionDraft[]>([{emoji:"",label:"",role_id:""}]);
   const [tempUser, setTempUser] = useState("");
   const [tempRole, setTempRole] = useState("");
   const [tempDuration, setTempDuration] = useState("3600");
@@ -151,6 +155,7 @@ export default function DashboardExtensions({ guildId }: Props) {
         request<ModStats>(base + "/moderation/stats").catch(() => ({rows: []})),
         request<{jobs: typeof jobs}>(base + "/dashboard-extensions/jobs").catch(() => ({jobs: []})),
         caps.roles ? request<RoleData>(base + "/roles/lifecycle") : Promise.resolve(null),
+        caps.roles ? request<RoleCatalogData>(base + "/roles/catalog").catch(() => ({roles:[]})) : Promise.resolve({roles:[]}),
         caps.security ? request<RecoveryData>(base + "/recovery") : Promise.resolve(null),
         caps.audit_view ? request<AuditData>(base + "/audit/operations") : Promise.resolve(null),
         caps.security ? request<QuarantineData>(base + "/security/quarantine") : Promise.resolve(null),
@@ -158,11 +163,12 @@ export default function DashboardExtensions({ guildId }: Props) {
         caps.allowlist ? request<AllowlistData>(base + "/security/allowlist") : Promise.resolve(null),
         caps.voice ? request<VoiceRuntime>(base + "/voice/runtime") : Promise.resolve(null)
       );
-      const [communityData, statsData, jobsData, rolesData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime] = await Promise.all(requests);
+      const [communityData, statsData, jobsData, rolesData, roleCatalogData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime] = await Promise.all(requests);
       setCommunity(communityData as CommunityData | null);
       setModStats(statsData as ModStats);
       setJobs((jobsData as {jobs: typeof jobs}).jobs ?? []);
       setRoles(rolesData as RoleData | null);
+      setRoleCatalog((roleCatalogData as RoleCatalogData).roles ?? []);
       setAutoroleRole((rolesData as RoleData | null)?.autorole ?? "");
       setRecovery(recoveryData as RecoveryData | null);
       setAudit(auditData as AuditData | null);
@@ -331,10 +337,9 @@ export default function DashboardExtensions({ guildId }: Props) {
               </form>
               <form className="operations-form" aria-label="Create reaction role panel" onSubmit={event => {
                 event.preventDefault();
-                const options = reactionPanelOptions.split(/\r?\n/).map(line => {
-                  const parts = line.split("|").map(value => value.trim());
-                  return {emoji: parts[0] ?? "", label: parts[1] ?? "", role_id: parts[2] ?? ""};
-                }).filter(option => option.label && option.role_id);
+                const options = reactionPanelOptions
+                  .filter(option => option.label.trim() && option.role_id)
+                  .map(option => ({emoji:option.emoji.trim(),label:option.label.trim(),role_id:option.role_id}));
                 void mutate(async () => {
                   await request(base + "/roles/reaction-panels", {
                     method:"POST", headers:{"Content-Type":"application/json"},
@@ -355,21 +360,32 @@ export default function DashboardExtensions({ guildId }: Props) {
                 </select></label>
                 <label><span>Panel title</span><input value={reactionPanelTitle} maxLength={256} onChange={event => setReactionPanelTitle(event.target.value)} required /></label>
                 <label className="operations-wide"><span>Description</span><input value={reactionPanelDescription} maxLength={4000} onChange={event => setReactionPanelDescription(event.target.value)} /></label>
-                <label className="operations-wide"><span>Options (one per line: emoji | label | role ID)</span>
-                  <textarea rows={6} value={reactionPanelOptions} onChange={event => setReactionPanelOptions(event.target.value)}
-                    placeholder={"🎮 | Genshin Impact | 123456789012345678\n🚂 | Honkai: Star Rail | 234567890123456789\n⚔️ | Zenless Zone Zero | 345678901234567890"} required />
-                </label>
-                <p className="operations-hint operations-wide">
-                  For buttons and dropdowns, the emoji field is optional. For emoji reactions, each line needs a unique emoji.
-                  Use one role per line; Calypsa posts the message and wires up the interactions automatically.
+                {reactionPanelOptions.map((option,index) => <div className="operations-wide reaction-role-option" key={index}>
+                  <label><span>Emoji {index + 1}</span><input value={option.emoji} onChange={event => setReactionPanelOptions(current => current.map((item,itemIndex) => itemIndex === index ? {...item,emoji:event.target.value} : item))}
+                    placeholder={reactionPanelType === "reaction" ? "🎮 or <:name:id>" : "Optional"} required={reactionPanelType === "reaction"} /></label>
+                  <label><span>Option label</span><input value={option.label} maxLength={80} onChange={event => setReactionPanelOptions(current => current.map((item,itemIndex) => itemIndex === index ? {...item,label:event.target.value} : item))}
+                    placeholder="Genshin Impact" required /></label>
+                  <label><span>Discord role</span><select value={option.role_id} onChange={event => setReactionPanelOptions(current => current.map((item,itemIndex) => itemIndex === index ? {...item,role_id:event.target.value} : item))} required>
+                    <option value="">Choose a role</option>
+                    {roleCatalog.map(role => <option key={role.id} value={role.id}>{role.name} · {role.id}</option>)}
+                  </select></label>
+                  <button type="button" className="danger-button" disabled={busy || reactionPanelOptions.length <= 1} onClick={() => setReactionPanelOptions(current => current.filter((_item,itemIndex) => itemIndex !== index))}>Remove</button>
+                </div>)}
+                <div className="operations-wide operation-actions">
+                  <span className="muted">{roleCatalog.length} roles available below Calypsa's highest role.</span>
+                  <button type="button" className="secondary-button" disabled={busy || reactionPanelOptions.length >= 25} onClick={() => setReactionPanelOptions(current => [...current,{emoji:"",label:"",role_id:""}])}>Add option</button>
+                </div>
+                <p className="operations-wide muted">
+                  Emoji reactions need a unique emoji per option. Buttons and dropdowns can use an optional emoji.
+                  Calypsa only offers roles it can safely assign based on its current Discord role hierarchy.
                 </p>
-                <button type="submit" className="secondary-button" disabled={busy || !reactionPanelOptions.trim()}>Publish role panel</button>
+                <button type="submit" className="secondary-button" disabled={busy || !reactionPanelOptions.some(option => option.label.trim() && option.role_id)}>Publish role panel</button>
               </form>
               {roles.reaction_panels?.length ? <ul className="operations-list" aria-label="Published role panels">
                 {roles.reaction_panels.map(panel => <li key={panel.message_id}><div>
                   <strong>{panel.panel_type.toUpperCase()} · {panel.selection_mode === "unique" ? "ONE ROLE" : "MULTI ROLE"}</strong>
                   <span>Channel {panel.channel_id} · Message {panel.message_id} · {panel.options.length} options</span>
-                  <small>{panel.options.map(option => (option.emoji ? option.emoji + " → " : "") + option.role_id).join(" · ")}</small>
+                  <small>{panel.options.map(option => (option.emoji ? option.emoji + " → " : "") + (roleCatalog.find(role => role.id === option.role_id)?.name ?? option.role_id)).join(" · ")}</small>
                 </div>
                 <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
                   await request(base + "/roles/reaction-panels/" + encodeURIComponent(panel.message_id), {method:"DELETE"});
