@@ -455,3 +455,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify missing/revoked `moderation.ban` prevents execution and produces a precise message.
 - [ ] Verify a requester without direct-bypass can still submit a two-person request with only `moderation.massban`.
 - [ ] Verify the shared executor independently rejects missing permissions and writes no bypass audit.
+
+
+## Direct-bypass positive-route permission assertion (Part 577)
+
+- [ ] Verify the positive prefix path expects all three required Calypsa grants.
+- [ ] Verify the negative prefix path rejects missing `moderation.ban` without invoking the executor.
+- [ ] Verify the slash confirmation view performs the same three-grant check.
+- [ ] Verify normal two-person request creation is not made dependent on requester `moderation.ban`.

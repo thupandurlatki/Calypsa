@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 575 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 577 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1662,3 +1662,13 @@ permission. Regression tests cover revoked/missing `moderation.ban` on both
 prefix and slash confirmation paths. The shared service still performs its
 own final authorization check, so the command checks are not trusted as the
 security boundary. No schema or migration change is required.
+
+
+### Phase 16 — Release verification (Part 577): align direct-bypass route regression with the full grant contract
+
+The earlier prefix command-route test now asserts all three direct-path
+permissions, including `moderation.ban`. This keeps the Part 575 positive
+route test aligned with Part 576's new preflight check rather than leaving a
+stale two-permission expectation. The direct service boundary remains the
+final authority, and two-person request submission remains available without
+the requester's own `moderation.ban` grant.

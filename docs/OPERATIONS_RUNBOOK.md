@@ -1515,3 +1515,13 @@ open. Prefix Massban checks the third grant after the post-member-resolution
 recheck. This requirement applies only to direct execution; a requester who
 has `moderation.massban` but not `moderation.ban` can still submit a normal
 two-person request, where the independent reviewer must have the ban grant.
+
+
+## Direct-bypass route regression alignment (Part 577)
+
+The Part 575 prefix direct-route assertion must include all three permissions
+checked after Part 576: `moderation.massban`,
+`moderation.massban.bypass_approval`, and `moderation.ban`. Keep both the
+positive test (all grants present, direct executor invoked) and negative test
+(missing ban grant, direct executor not invoked). The direct execution service
+continues to revalidate all three independently.

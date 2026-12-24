@@ -2122,6 +2122,7 @@ async def test_prefix_massban_routes_bypass_grant_to_direct_executor(monkeypatch
     assert checked_permissions == [
         "moderation.massban",
         "moderation.massban.bypass_approval",
+        "moderation.ban",
     ]
     assert executions == [(100, 42, [11], "Authorized direct bypass")]
     ctx.reply.assert_awaited_once()

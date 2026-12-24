@@ -5036,3 +5036,11 @@ changed.
 - Keep normal request creation available to `moderation.massban` requesters who do not have `moderation.ban`; the independent reviewer retains the ban-permission requirement.
 - Add prefix and slash-confirmation regression tests for a missing/revoked `moderation.ban` grant.
 - Preserve the shared service-level revalidation and audit semantics; no migration is required.
+
+
+### Phase 16 — Release verification (Part 577): align direct-bypass route regression with the full grant contract
+
+- Update the positive prefix route regression to expect `moderation.massban`, `moderation.massban.bypass_approval`, and `moderation.ban`.
+- Keep the negative preflight regression proving a missing ban grant stops the direct route.
+- Verify request-only users still reach the two-person workflow without needing the ban grant.
+- Synchronize README status to Part 577; no schema or migration change.
