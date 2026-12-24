@@ -393,3 +393,53 @@ def test_registered_permission_key_accepts_only_the_catalog_not_the_admin_wildca
     assert _registered_permission_key(" MODERATION.BAN ", normalize=True) == "moderation.ban"
     with pytest.raises(ValueError, match="non-assignable"):
         _registered_permission_key("*")
+
+
+@pytest.mark.asyncio
+async def test_legacy_unregistered_permission_can_be_revoked_and_audited():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.models import AuditLogEntry, Base, GuildRole, RolePermission
+    from calypsa.rbac import RBACService, Subject
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions.begin() as session:
+            role = GuildRole(
+                guild_id=950, name="Legacy Moderator", priority=50, is_system=False,
+            )
+            session.add(role)
+            await session.flush()
+            role_id = role.id
+            session.add(RolePermission(role_id=role_id, permission="moderation.case"))
+
+        async with sessions.begin() as session:
+            await RBACService(session).set_role_permission(
+                role_id, "moderation.case", False,
+                Subject(guild_id=950, user_id=9001, is_guild_owner=True),
+            )
+
+        async with sessions() as session:
+            remaining = await session.scalar(
+                select(RolePermission).where(
+                    RolePermission.role_id == role_id,
+                    RolePermission.permission == "moderation.case",
+                )
+            )
+            event = await session.scalar(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 950,
+                    AuditLogEntry.event_type == "rbac_permission_change",
+                    AuditLogEntry.target_id == role_id,
+                )
+            )
+            assert remaining is None
+            assert event is not None
+            assert event.details == {"permission": "moderation.case", "enabled": False}
+    finally:
+        await engine.dispose()

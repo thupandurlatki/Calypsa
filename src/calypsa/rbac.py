@@ -318,7 +318,9 @@ class RBACService:
         self, role_id: int, permission: str, enabled: bool, actor: Subject
     ) -> None:
         role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
-        permission = _registered_permission_key(permission, normalize=True)
+        permission = _permission_key(permission, normalize=True)
+        if enabled:
+            permission = _registered_permission_key(permission)
         if not isinstance(enabled, bool):
             raise ValueError("Permission enabled flag must be a boolean.")
         _validate_subject(actor)
