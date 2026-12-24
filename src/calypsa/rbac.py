@@ -108,7 +108,7 @@ def _registered_permission_key(value: object, *, normalize: bool = False) -> str
     permission = _permission_key(value, normalize=normalize)
     if permission not in RBAC_PERMISSION_CATALOG:
         raise ValueError(
-            "Unknown or non-assignable Calypsa permission key. Choose a registered key from /permission-catalog."
+            "Unknown Calypsa permission key or non-assignable special grant. Choose a registered key from /permission-catalog."
         )
     return permission
 
