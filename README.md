@@ -1624,3 +1624,18 @@ runtime failures. Users receive the concrete reason (for example, a missing
 misleading generic unexpected-failure message. Both command surfaces have
 regression coverage. Unexpected exceptions retain the existing error logging
 and operator-facing message. No schema or migration change is required.
+
+
+### Phase 16 — Release verification (Part 574): prevent stale CI backlog and bound jobs
+
+The GitHub Actions test workflow now keeps only the newest run for each
+workflow/ref combination. A newer push or pull-request update cancels its
+superseded run, so multiple commits on the same branch cannot leave duplicate
+Python matrices competing with the newest validation. Every job also has an
+explicit wall-clock cap: 45 minutes for the Python matrix, 30 minutes for
+PostgreSQL integration, 15 minutes for dependency/security checks, and
+20 minutes each for dashboard and container builds. The 180-second per-test
+pytest timeout remains in force. These limits distinguish a slow suite from a
+hung job and keep the latest branch validation from being buried under stale
+runs. No application runtime, command, RBAC, database schema or Railway
+configuration changes are introduced.

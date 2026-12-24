@@ -5008,3 +5008,13 @@ changed.
 - Test both prefix and slash behavior with a simulated expected RBAC/Discord denial.
 - Verify direct bypass still audits successful execution and the approval workflow is unaffected.
 - No schema migration is required.
+
+
+### Phase 16 — Release verification (Part 574): prevent stale CI backlog and bound jobs
+
+- Add a concurrency group keyed by workflow and Git ref, cancelling superseded runs when a newer commit/PR update arrives.
+- Bound unit-test matrix jobs to 45 minutes and PostgreSQL integration to 30 minutes.
+- Bound security-quality to 15 minutes, dashboard build to 20 minutes, and container builds to 20 minutes.
+- Keep the 180-second per-test pytest timeout; job caps are an additional whole-job safety net, not a replacement.
+- Verify the newest branch run executes while older same-ref runs are cancelled, and ensure each job has an explicit timeout.
+- No application behavior, production dependencies, schema, migrations, command, RBAC or Railway config changes.

@@ -426,3 +426,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify both prefix and slash command tests cover the known-denial path.
 - [ ] Verify unexpected runtime exceptions still log a stack trace and display the generic operator-directed message.
 - [ ] Verify no failed authorization writes a bypass audit entry or executes bans.
+
+
+## CI concurrency and bounded-job checks (Part 574)
+
+- [ ] Verify the concurrency group is keyed by workflow and Git ref.
+- [ ] Verify a newer run cancels the superseded run on the same ref but does not affect other refs.
+- [ ] Verify unit-test matrix timeout is 45 minutes and PostgreSQL integration timeout is 30 minutes.
+- [ ] Verify security-quality timeout is 15 minutes and dashboard/container timeouts are 20 minutes.
+- [ ] Verify the 180-second pytest per-test timeout remains enabled.
+- [ ] Confirm the newest branch run reaches a terminal result; do not treat queued or cancelled older runs as test failures.
+- [ ] Verify no runtime package, code path, database schema, migration or Railway setting changed.

@@ -1479,3 +1479,17 @@ an expected `MassbanApprovalError`, not an application crash. Both the prefix
 handler and slash confirmation view now display that precise reason and close
 the confirmation flow; truly unexpected exceptions remain logged and retain
 the generic failure message.
+
+
+## GitHub Actions backlog and job timeout controls (Part 574)
+
+The test workflow uses a concurrency group based on workflow name and Git ref,
+with `cancel-in-progress: true`. A new push or PR update supersedes an older
+run for the same ref; this is appropriate because only the latest commit is
+the branch's current candidate. It does not cancel runs for other branches.
+Whole-job timeouts are 45 minutes for Python unit tests, 30 minutes for the
+PostgreSQL integration suite, 15 minutes for security/dependency checks, and
+20 minutes each for dashboard and container builds. The pytest 180-second
+per-test timeout remains separate and should identify an individual hanging
+test. When diagnosing CI, inspect the newest run for the ref first; old runs
+may be cancelled automatically after a new commit.
