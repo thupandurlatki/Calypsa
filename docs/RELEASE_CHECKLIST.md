@@ -364,3 +364,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify prefix/slash preflight checks and slash confirmation-time revalidation remain in place.
 - [ ] Verify the ordinary two-person approval flow, Discord permissions, hierarchy, exemptions and target validation remain unchanged.
 - [ ] Verify no schema migration or dependency change is introduced.
+
+
+## Pytest hang diagnostics and per-test bound (Part 567)
+
+- [ ] Verify the development extra installs `pytest-timeout>=2.4.0,<2.5.0` (the yanked 2.5.0 release is excluded).
+- [ ] Verify pytest applies a 180-second timeout to each test, including fixtures.
+- [ ] Verify CI prints verbose node IDs for unit and PostgreSQL integration tests.
+- [ ] Verify a deliberately stalled test reports the active node and stack dump rather than hanging indefinitely.
+- [ ] Verify the plugin is not included in production dependencies and no application/runtime behavior or schema changes occur.

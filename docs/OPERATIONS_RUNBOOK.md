@@ -1401,3 +1401,16 @@ and exemption checks remain independently enforced. The ordinary two-person
 approval route remains available when the requester does not hold the bypass
 grant; the independent reviewer still needs the appropriate approval and ban
 permissions. No database migration or manual recovery is required.
+
+
+## Test-suite timeout and CI hang diagnostics (Part 567)
+
+The development extra installs `pytest-timeout`, and the shared pytest
+configuration limits one test—including its fixture setup and teardown—to
+180 seconds. CI uses verbose output so the last active node ID identifies the
+case that exceeded the limit. On POSIX runners the plugin uses its signal-based
+handler by default and prints thread stacks when timing out; on platforms where
+that handler is unavailable it uses the plugin's supported fallback. Reproduce
+a timeout by running the displayed node ID alone, then inspect the stack dump
+before changing application code. The plugin is development-only and is not
+installed into the bot, API or dashboard production images.

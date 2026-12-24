@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 566 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 567 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1546,3 +1546,13 @@ for early feedback, but the shared service is the final authorization boundary
 for every caller. A parameterized regression proves that missing any one grant
 is rejected before the bypass audit or ban execution. No schema or migration
 change is required.
+
+
+### Phase 16 — Release verification (Part 567): bounded test execution and CI hang diagnostics
+
+The Python test environment now includes the development-only `pytest-timeout`
+plugin with a conservative 180-second per-test ceiling. CI emits verbose test
+node IDs so a stalled test is identifiable from the last reported case, and a
+timeout produces a stack dump instead of allowing one test to consume an
+unbounded runner window. Runtime dependencies, application behavior, database
+schema and production configuration are unchanged.

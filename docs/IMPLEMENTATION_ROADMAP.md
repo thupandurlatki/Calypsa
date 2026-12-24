@@ -4948,3 +4948,11 @@ changed.
 - Retain early prefix/slash checks and confirmation-time revalidation; the shared service remains the final authority if another entry point calls it.
 - Add parameterized regressions proving omission of any one of the three grants rejects before the bypass audit.
 - Preserve two-person approval, Discord permission checks, target validation, audit and moderation-case semantics; no schema, migration, dependency or command-syntax changes.
+
+
+### Phase 16 — Release verification (Part 567): bounded test execution and CI hang diagnostics
+
+- Add the development-only `pytest-timeout` plugin and set a conservative 180-second timeout per test, including fixture setup and teardown.
+- Emit verbose pytest node IDs in the unit-test and PostgreSQL integration jobs so the last running case is visible in CI logs.
+- Make a genuinely stuck test fail with a stack dump instead of consuming the full runner window without identifying the active case.
+- Keep the plugin out of production dependencies; no runtime behavior, application config, schema, migration, command, RBAC or Railway variable changes.

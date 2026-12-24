@@ -32,7 +32,7 @@ jobs:
       - name: Install project and test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
       - name: Run unit tests
-        run: python -m pytest -q
+        run: python -m pytest -vv
 
   postgres-restore-integration:
     runs-on: ubuntu-latest
@@ -69,37 +69,37 @@ jobs:
           alembic current
           alembic check
       - name: Run backup restore integration tests on PostgreSQL
-        run: python -m pytest -q tests/test_backup_restore_integration.py
+        run: python -m pytest -vv tests/test_backup_restore_integration.py
       - name: Verify concurrent massban request limits on PostgreSQL
-        run: python -m pytest -q tests/test_massban_approval_concurrency.py
+        run: python -m pytest -vv tests/test_massban_approval_concurrency.py
       - name: Verify concurrent channel lock and unlock serialization on PostgreSQL
-        run: python -m pytest -q tests/test_channel_management_concurrency.py
+        run: python -m pytest -vv tests/test_channel_management_concurrency.py
       - name: Verify concurrent scheduled-job terminal transitions on PostgreSQL
-        run: python -m pytest -q tests/test_scheduler_concurrency.py
+        run: python -m pytest -vv tests/test_scheduler_concurrency.py
       - name: Verify concurrent quarantine join processing on PostgreSQL
-        run: python -m pytest -q tests/test_quarantine_concurrency.py
+        run: python -m pytest -vv tests/test_quarantine_concurrency.py
       - name: Verify concurrent quarantine settings updates on PostgreSQL
-        run: python -m pytest -q tests/test_quarantine_concurrency.py -k configure_and_disable
+        run: python -m pytest -vv tests/test_quarantine_concurrency.py -k configure_and_disable
       - name: Verify concurrent warning escalation on PostgreSQL
-        run: python -m pytest -q tests/test_moderation_warning_concurrency.py
+        run: python -m pytest -vv tests/test_moderation_warning_concurrency.py
       - name: Verify concurrent warning policy configuration on PostgreSQL
-        run: python -m pytest -q tests/test_warning_policy_concurrency.py
+        run: python -m pytest -vv tests/test_warning_policy_concurrency.py
       - name: Verify concurrent AutoMod configuration writes on PostgreSQL
-        run: python -m pytest -q tests/test_automod_config_concurrency.py
+        run: python -m pytest -vv tests/test_automod_config_concurrency.py
       - name: Verify concurrent managed-role permission grants on PostgreSQL
-        run: python -m pytest -q tests/test_rbac_concurrency.py
+        run: python -m pytest -vv tests/test_rbac_concurrency.py
       - name: Verify concurrent security settings and allowlist updates on PostgreSQL
-        run: python -m pytest -q tests/test_security_monitor_concurrency.py
+        run: python -m pytest -vv tests/test_security_monitor_concurrency.py
       - name: Verify concurrent role lifecycle configuration on PostgreSQL
-        run: python -m pytest -q tests/test_role_lifecycle_concurrency.py
+        run: python -m pytest -vv tests/test_role_lifecycle_concurrency.py
       - name: Verify concurrent ticket settings and ticket creation on PostgreSQL
-        run: python -m pytest -q tests/test_community_workflows.py -k "ticket_settings_parallel_first_updates or concurrent_open_ticket_creation"
+        run: python -m pytest -vv tests/test_community_workflows.py -k "ticket_settings_parallel_first_updates or concurrent_open_ticket_creation"
       - name: Verify concurrent moderation blacklist updates on PostgreSQL
-        run: python -m pytest -q tests/test_moderation_blacklist.py -k concurrent_
+        run: python -m pytest -vv tests/test_moderation_blacklist.py -k concurrent_
       - name: Verify concurrent giveaway creation on PostgreSQL
-        run: python -m pytest -q tests/test_community_giveaways.py -k concurrent_
+        run: python -m pytest -vv tests/test_community_giveaways.py -k concurrent_
       - name: Verify community settings and AFK first-write concurrency on PostgreSQL
-        run: python -m pytest -q tests/test_community_concurrency.py
+        run: python -m pytest -vv tests/test_community_concurrency.py
 
 
   security-quality:
