@@ -1690,3 +1690,11 @@ The full permission catalog is available via both `;permission-catalog <page>`
 and `/permission-catalog page:<page>`. Keep the central formatter as the
 single source of ordering/pagination truth; autocomplete still uses Discord's
 25-choice maximum and searches the whole catalog.
+
+### Lockdown confirmation cleanup (Part 595)
+
+The old confirmation view is intentionally gone. `/lockdown`,
+`;lockdown full` and `/panic` / `;panic` execute immediately after the
+same permission checks; there is no interactive confirmation state to expire
+or replay. Keep `lockdown slow` and `lockdown disable` confirmation-free as
+well.

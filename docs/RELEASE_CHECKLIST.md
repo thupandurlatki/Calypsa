@@ -561,3 +561,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify category and child lock/unlock order preserves permission inheritance.
 
 - [ ] Verify `;permission-catalog <page>` and `/permission-catalog page:<page>` expose the same 40 permission keys and page boundaries.
+
+- [ ] Verify slash and prefix `panic` commands take no confirmation argument and execute immediate full lockdown.
+- [ ] Verify the legacy `lockdown confirm` mode and confirmation UI are absent from source and help text.

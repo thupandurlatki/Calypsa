@@ -841,8 +841,9 @@ class PrefixCommands(commands.Cog):
         await self._lockdown(ctx, mode, seconds)
 
     @commands.command(name="panic")
-    async def panic_prefix(self, ctx: commands.Context, confirmation: str) -> None:
-        await self._lockdown(ctx, confirmation)
+    async def panic_prefix(self, ctx: commands.Context) -> None:
+        """Immediately perform the same full lockdown as the slash /panic command."""
+        await self._lockdown(ctx, "full")
 
     async def _lockdown(
         self, ctx: commands.Context, confirmation: str, seconds: str | None = None,
@@ -937,7 +938,7 @@ class PrefixCommands(commands.Cog):
                     summary += f"\n…and {len(failures) - 10} more."
             await ctx.send(summary)
             return
-        if mode not in {"full", "confirm"}:
+        if mode != "full":
             await ctx.reply("Use `;lockdown full`, `;lockdown slow [seconds]`, or `;lockdown disable`.", mention_author=False)
             return
         # Cover all guild channel types, including categories. Threads inherit

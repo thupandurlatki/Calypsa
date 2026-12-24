@@ -363,3 +363,28 @@ def test_permission_catalog_prefix_exposes_page_argument():
         if command.name == "permission-catalog"
     )
     assert command.params["page"].default == 1
+
+
+def test_panic_prefix_is_immediate_and_argument_free():
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.bot import panic_command
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "panic"
+    )
+    assert not prefix.params
+    assert panic_command.name == "panic"
+
+
+def test_legacy_lockdown_confirmation_ui_and_mode_are_removed():
+    from pathlib import Path
+
+    bot_source = Path("src/calypsa/bot.py").read_text()
+    prefix_source = Path("src/calypsa/prefix_commands.py").read_text()
+
+    assert "class ChannelLockdownConfirmView" not in bot_source
+    assert "Confirm lockdown" not in bot_source
+    assert "Lockdown cancelled." not in bot_source
+    assert 'if mode != "full":' in prefix_source
+    assert '{"full", "confirm"}' not in prefix_source

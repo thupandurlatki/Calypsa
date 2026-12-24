@@ -1783,3 +1783,11 @@ Added `;permission-catalog [page]` to the prefix command surface as the
 counterpart to `/permission-catalog page:`. Both routes use the centralized
 20-per-page formatter and expose the complete 40-key RBAC catalog, while role
 permission autocomplete remains within Discord's 25-choice response cap.
+
+### Part 595 — remove the last legacy lockdown confirmation path
+
+The unused Discord confirmation view and the old prefix `panic <confirmation>`
+argument were removed. Prefix `panic` is now argument-free and executes the
+same immediate full-server lockdown as slash `/panic`; `lockdown confirm`
+is no longer accepted. This keeps the command surface aligned with the
+immediate-lockdown behavior requested for the current moderation flow.
