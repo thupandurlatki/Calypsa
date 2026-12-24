@@ -128,7 +128,6 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [recoveryConfirm, setRecoveryConfirm] = useState("");
   const [quarantineRole, setQuarantineRole] = useState("");
   const [quarantineAge, setQuarantineAge] = useState("7");
-  const [quarantineTarget, setQuarantineTarget] = useState("");
   const [voiceChannel, setVoiceChannel] = useState("");
   const [policyThreshold, setPolicyThreshold] = useState("3");
   const [policyWindow, setPolicyWindow] = useState("30");
