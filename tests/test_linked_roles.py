@@ -318,3 +318,131 @@ async def test_linked_roles_rejects_malformed_authorization_code_before_token_ex
     assert [request.url.path for request in requests] == [
         f"/api/applications/{CLIENT_ID}/role-connections/metadata",
     ]
+
+
+@pytest.mark.asyncio
+async def test_linked_roles_provider_denial_clears_state_without_token_exchange():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.method == "PUT" and request.url.path.endswith("/role-connections/metadata"):
+            return httpx.Response(200, json=[])
+        return httpx.Response(500)
+
+    app = create_app(
+        oauth_client_id=CLIENT_ID,
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        linked_role_redirect_uri="https://dashboard.example.com/auth/linked-role/callback",
+        session_secret=SECRET,
+        discord_bot_token="bot-token",
+        discord_api_base_url="https://discord.test/api",
+        oauth_transport=httpx.MockTransport(handler),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            start = await client.get("/auth/linked-role", follow_redirects=False)
+            state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+            callback = await client.get(
+                "/auth/linked-role/callback",
+                params={"error": "access_denied", "state": state, "iss": "https://discord.com"},
+            )
+            assert callback.status_code == 400
+            assert "Verification was cancelled" in callback.text
+            clear_cookie = callback.headers["set-cookie"].lower()
+            assert LINKED_ROLE_STATE_COOKIE in clear_cookie
+            assert "max-age=0" in clear_cookie
+            assert "path=/auth/linked-role" in clear_cookie
+            replay = await client.get(
+                "/auth/linked-role/callback",
+                params={"code": "replay-code", "state": state, "iss": "https://discord.com"},
+            )
+            assert replay.status_code == 400
+            assert "could not be verified" in replay.text
+    assert [request.url.path for request in requests] == [
+        f"/api/applications/{CLIENT_ID}/role-connections/metadata",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_linked_roles_duplicate_issuer_is_rejected_and_clears_state_cookie():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path.endswith("/role-connections/metadata"):
+            return httpx.Response(200, json=[])
+        return httpx.Response(500)
+
+    app = create_app(
+        oauth_client_id=CLIENT_ID,
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        linked_role_redirect_uri="https://dashboard.example.com/auth/linked-role/callback",
+        session_secret=SECRET,
+        discord_bot_token="bot-token",
+        discord_api_base_url="https://discord.test/api",
+        oauth_transport=httpx.MockTransport(handler),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            start = await client.get("/auth/linked-role", follow_redirects=False)
+            state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+            callback = await client.get(
+                "/auth/linked-role/callback"
+                f"?code=not-exchanged&state={state}&iss=https%3A%2F%2Fdiscord.com"
+                "&iss=https%3A%2F%2Fattacker.example",
+                follow_redirects=False,
+            )
+            assert callback.status_code == 303
+            assert callback.headers["location"] == "/?auth_error=invalid_state"
+            clear_cookie = callback.headers["set-cookie"].lower()
+            assert LINKED_ROLE_STATE_COOKIE in clear_cookie
+            assert "max-age=0" in clear_cookie
+            assert "path=/auth/linked-role" in clear_cookie
+    assert [request.url.path for request in requests] == [
+        f"/api/applications/{CLIENT_ID}/role-connections/metadata",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_linked_roles_metadata_schema_registration_is_idempotent_and_redirect_is_derived():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.method == "PUT" and request.url.path.endswith("/role-connections/metadata"):
+            return httpx.Response(200, json=[])
+        return httpx.Response(500)
+
+    app = create_app(
+        oauth_client_id=CLIENT_ID,
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret=SECRET,
+        discord_bot_token="bot-token",
+        discord_api_base_url="https://discord.test/api",
+        oauth_transport=httpx.MockTransport(handler),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            first = await client.get("/auth/linked-role", follow_redirects=False)
+            second = await client.get("/auth/linked-role", follow_redirects=False)
+            expected_redirect = "https://dashboard.example.com/auth/linked-role/callback"
+            assert parse_qs(urlsplit(first.headers["location"]).query)["redirect_uri"] == [expected_redirect]
+            assert parse_qs(urlsplit(second.headers["location"]).query)["redirect_uri"] == [expected_redirect]
+    schema_requests = [
+        request for request in requests
+        if request.method == "PUT" and request.url.path.endswith("/role-connections/metadata")
+    ]
+    assert len(schema_requests) == 1

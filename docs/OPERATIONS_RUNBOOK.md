@@ -1630,3 +1630,13 @@ separate confidential OAuth callback because Discord does not permit PKCE with
 Do not add a public API domain or copy bot/client secrets into the dashboard
 frontend. If the Developer Portal callback or verification URL is not saved
 exactly, Discord cannot complete the role connection flow.
+
+### Linked Roles operational regression checks (Part 588)
+
+A Discord consent denial must clear the route-scoped Linked Roles state cookie
+without exchanging a token. Replaying that callback must fail. Duplicate
+`iss` parameters are rejected by callback middleware and also clear the
+Linked Roles cookie. The metadata schema is registered once per API process,
+even when several users start verification concurrently. The callback URI
+defaults to the same origin as `DASHBOARD_OAUTH_REDIRECT_URI`; set the
+explicit override only when Discord Developer Portal uses a distinct origin.

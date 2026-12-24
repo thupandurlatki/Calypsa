@@ -1740,3 +1740,12 @@ executor must still recognize the owner's implicit Discord authority and the
 RBAC owner policy, while continuing to require Calypsa's own Ban Members
 permission. This does not weaken the separate rule that a requester cannot
 approve their own pending two-person request.
+
+
+### Phase 16 — Release verification (Part 588): Linked Roles cancellation, replay and registration regressions
+
+Added end-to-end API regressions for provider-denied consent, callback replay
+after state-cookie deletion, duplicate issuer parameters, one-time metadata
+schema registration and deriving the Linked Roles callback from the existing
+Dashboard OAuth origin. These complement the Part 587 issuer/code validation
+tests and preserve the separate dashboard PKCE cookies and callback.

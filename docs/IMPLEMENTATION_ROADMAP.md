@@ -5123,3 +5123,12 @@ uniqueness/size in middleware. Updated the environment template, API guide,
 dashboard deployment guide, runbook, checklist and main README. Server admins
 can define Linked Role criteria using the published `account_age_days`
 integer-greater-than-or-equal metadata value.
+
+
+### Phase 16 — Release verification (Part 588): Linked Roles cancellation, replay and registration regressions
+
+Added end-to-end API regressions for provider-denied consent, callback replay
+after state-cookie deletion, duplicate issuer parameters, one-time metadata
+schema registration and deriving the Linked Roles callback from the existing
+Dashboard OAuth origin. These complement the Part 587 issuer/code validation
+tests and preserve the separate dashboard PKCE cookies and callback.

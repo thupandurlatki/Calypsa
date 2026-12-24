@@ -526,3 +526,9 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify metadata registration uses the bot token, publishes only the account-age field, and uses Discord metadata type 2 (integer greater than or equal).
 - [ ] Verify access tokens are not returned, logged or persisted, and that missing scope/provider errors do not write a role connection.
 - [ ] Verify the Dashboard frontend proxies Linked Roles routes to the private API and that the exact OAuth redirect and Linked Roles Verification URLs are registered in Discord Developer Portal.
+
+- [ ] Verify Discord provider denial clears Linked Roles state and never exchanges a token.
+- [ ] Verify replay after denial or completion is rejected because the route-scoped state cookie was consumed.
+- [ ] Verify duplicate `iss` values are rejected in middleware and clear the Linked Roles cookie.
+- [ ] Verify repeated verification starts register the Discord metadata schema once per API process.
+- [ ] Verify callback URL derivation preserves the Dashboard origin and uses only `/auth/linked-role/callback`.
