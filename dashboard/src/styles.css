@@ -687,7 +687,7 @@ footer {
   color: #aeb4c8;
   font-size: 10px;
 }
-.operation-confirm input, .operations-form input, .operations-form textarea {
+.operation-confirm input, .operations-form input, .operations-form textarea, .operations-form select {
   width: 100%;
   min-width: 0;
   padding: 10px 11px;
@@ -705,6 +705,18 @@ footer {
 }
 .operations-form .operations-wide { grid-column: 1 / -1; }
 .operations-form textarea { resize: vertical; line-height: 1.6; }
+.operations-form select { min-height: 38px; }
+.reaction-role-option {
+  display: grid;
+  grid-template-columns: minmax(100px, .7fr) minmax(140px, 1fr) minmax(220px, 1.6fr) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+}
+.reaction-role-option .danger-button { min-height: 38px; }
 .operations-checkbox { display: flex !important; align-items: center; gap: 9px !important; }
 .operations-checkbox input { width: auto; }
 .operations-health { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -742,6 +754,7 @@ footer {
   .operations-heading, .operations-subheading { align-items: stretch; flex-direction: column; }
   .operations-form { grid-template-columns: 1fr; }
   .operations-form .operations-wide { grid-column: auto; }
+  .reaction-role-option { grid-template-columns: 1fr; }
   .operations-list > li { align-items: stretch; flex-direction: column; }
   .operation-actions { justify-content: start; }
   .operation-actions .secondary-button, .operation-actions .danger-button { width: auto; }
