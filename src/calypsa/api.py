@@ -118,7 +118,7 @@ def _validate_json_unicode_scalars(value: Any) -> None:
 MAX_DISCORD_OAUTH_RESPONSE_BYTES = 64 * 1024
 MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES = 2 * 1024 * 1024
 DASHBOARD_GUILD_CACHE_TTL_SECONDS = 60.0
-DASHBOARD_GUILD_CACHE_STALE_SECONDS = 300.0
+DASHBOARD_GUILD_CACHE_STALE_SECONDS = 120.0
 DASHBOARD_GUILD_CACHE_MAX_ENTRIES = 1000
 
 
@@ -1531,7 +1531,7 @@ def create_app(
             clear_state_cookie(response, secure)
             return response
 
-        cache_key = hashlib.sha256(data.user_id.encode("utf-8")).hexdigest()
+        cache_key = hashlib.sha256(f"{data.user_id}:{session_id}".encode("utf-8")).hexdigest()
         guild_cache = app.state.dashboard_guild_cache
         guild_cache_locks = app.state.dashboard_guild_cache_locks
         guild_rate_limits = app.state.dashboard_guild_rate_limits
@@ -1540,6 +1540,9 @@ def create_app(
 
         async with cache_lock:
             now = loop.time()
+            for key, deadline in list(guild_rate_limits.items()):
+                if deadline <= now:
+                    guild_rate_limits.pop(key, None)
             cached = guild_cache.get(cache_key)
             cached_age = now - cached[0] if cached is not None else None
             if cached is not None and cached_age <= DASHBOARD_GUILD_CACHE_TTL_SECONDS:
