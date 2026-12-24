@@ -5366,3 +5366,13 @@ become new grants. Prefix, slash and Dashboard role-permission mutation paths
 share the same RBAC service boundary; catalog/autocomplete coverage and
 permission checks remain unchanged. Existing legacy rows are not deleted
 automatically and remain visible for deliberate administrator cleanup.
+
+
+### Part 613 — explain the role permission picker count
+
+The Dashboard role editor now shows how many registered permission keys remain
+available for each role and explicitly explains that existing grants are
+omitted from the add-permission picker. It points operators to the complete
+paginated permission catalog and explains Discord's 25-choice autocomplete
+limit and the need to search by namespace or text. A UI regression verifies
+the available count decreases after a permission is granted.

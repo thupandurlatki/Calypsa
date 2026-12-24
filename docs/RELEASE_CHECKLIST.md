@@ -640,3 +640,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify unknown, misspelled and retired keys are rejected before database access.
 - [ ] Verify prefix/slash autocomplete and Dashboard pickers still use the canonical catalog.
 - [ ] Preserve existing legacy database grants for administrator review; do not silently delete them.
+
+
+## Dashboard permission picker guidance (Part 613)
+
+- [ ] Verify each role shows the remaining unassigned count against the registered catalog total.
+- [ ] Verify an existing grant is omitted from the add picker and the count decreases after granting it.
+- [ ] Verify the helper text points to the complete permission catalog and explains Discord's 25-choice autocomplete limit.

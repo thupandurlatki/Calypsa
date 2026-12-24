@@ -1322,6 +1322,9 @@ export default function App() {
                                       <option key={permission} value={permission}>{permission}</option>
                                     ))}
                                   </select>
+                                  <small className="muted role-permission-help">
+                                    {(selectedOverview.permission_catalog ?? []).filter((permission) => !role.permissions.includes(permission)).length} available of {(selectedOverview.permission_catalog ?? []).length} registered permissions. Already granted keys are hidden. The full list is in /permission-catalog; Discord autocomplete returns at most 25 matches, so search by namespace or permission text.
+                                  </small>
                                 </label>
                                 <button
                                   className="secondary-button"

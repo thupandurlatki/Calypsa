@@ -622,6 +622,7 @@ describe("Calypsa dashboard", () => {
     fireEvent.change(screen.getByLabelText("New role priority"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Create role" }));
     expect(await screen.findByText("Helper")).toBeInTheDocument();
+    expect(await screen.findByText(/2 available of 2 registered permissions/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Discord member ID to add to Helper"), { target: { value: "456" } });
     fireEvent.click(screen.getByRole("button", { name: "Assign Helper to member" }));
@@ -641,6 +642,7 @@ describe("Calypsa dashboard", () => {
       body: JSON.stringify({ permission: "community.suggest", enabled: true })
     });
     expect(await screen.findByText("community.suggest")).toBeInTheDocument();
+    expect(await screen.findByText(/1 available of 2 registered permissions/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(6, "/api/v1/guilds/10/rbac/roles/51/permissions", {
       method: "PATCH",
       credentials: "same-origin",
