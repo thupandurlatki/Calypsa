@@ -726,7 +726,7 @@ def _validated_direct_massban_inputs(guild, targets: object, reason: object) -> 
     ):
         raise MassbanApprovalError("Direct massban requires 1–5 target members.")
     target_ids: list[int] = []
-    for target in targets:
+    for target in target_snapshot:
         target_id = getattr(target, "id", None)
         target_guild_id = getattr(getattr(target, "guild", None), "id", None)
         if (
@@ -755,9 +755,15 @@ async def execute_massban_without_approval(
     )
     if getattr(getattr(actor, "guild", None), "id", None) != guild_id:
         raise MassbanApprovalError("Direct massban actor must belong to the target server.")
+    # Freeze the caller's mutable list before the first await. Authorization below
+    # can yield control; audit IDs and moderation actions must use the exact same
+    # validated batch even if another task mutates the original list meanwhile.
+    if not isinstance(targets, list):
+        raise MassbanApprovalError("Direct massban requires 1–5 target members.")
+    target_snapshot = list(targets)
     # Reject malformed batches and reasons before Discord permission inspection,
     # RBAC/database access, bypass audit persistence, or any moderation action.
-    target_ids, clean_reason = _validated_direct_massban_inputs(guild, targets, reason)
+    target_ids, clean_reason = _validated_direct_massban_inputs(guild, target_snapshot, reason)
     if not _discord_ban_permissions_available(guild, actor):
         raise MassbanApprovalError(
             "Direct massban requires the actor and Calypsa to have Discord Ban Members permission in this server."

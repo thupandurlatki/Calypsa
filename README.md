@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 568 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 569 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1568,3 +1568,14 @@ A second regression proves a legacy or corrupted record whose requester and
 reviewer IDs match cannot consume an execution claim. The independent
 second-staff approval requirement remains unchanged; no application logic,
 schema or migration changes are needed.
+
+
+### Phase 16 — Release verification (Part 569): freeze direct massban targets before authorization awaits
+
+Direct massban now snapshots its caller-supplied target list before the first
+await. The exact member objects validated and recorded in the bypass audit are
+also the only objects later passed to moderation, even if another coroutine
+mutates the original list while RBAC/database authorization is in progress.
+A regression mutates the input at the authorization boundary and verifies the
+executed member IDs still match the audit record. No schema or migration change
+is required.

@@ -4964,3 +4964,11 @@ changed.
 - Assert self-review leaves the request pending, reviewer ID unset, and no approval audit event written.
 - Verify a persisted/legacy approved row with matching requester and reviewer IDs cannot claim execution.
 - Preserve the current two-person approval and explicit direct-bypass permissions; no runtime logic, schema, migration, dependency or command-syntax changes.
+
+
+### Phase 16 — Release verification (Part 569): freeze direct massban targets before authorization awaits
+
+- Snapshot the caller-provided mutable target list synchronously before any awaited permission or database operation.
+- Validate the snapshot and use it for all later moderation calls; audit target IDs and actual ban targets must remain identical under concurrent caller mutation.
+- Add a regression that mutates the original list during the async RBAC gate and asserts only the audited snapshot is executed.
+- Preserve the direct-bypass permission contract, target validation, audit semantics, per-target outcomes, commands, and schema; no migration is required.

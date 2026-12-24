@@ -1426,3 +1426,14 @@ audit event. The execution-claim transition also fails closed for a persisted
 record with matching requester/reviewer IDs, including legacy or corrupted
 state. Do not weaken the identity comparison when adding new command or API
 entry points.
+
+
+## Direct massban input snapshot (Part 569)
+
+The direct-bypass service copies the validated target-member list before its
+first asynchronous authorization/database boundary. It records IDs from that
+snapshot and later executes only those same member objects. Do not iterate the
+caller-owned list after awaiting RBAC: a mutable input could otherwise drift so
+the bypass audit names one batch while the bot bans another. The regression
+mutates the original list during the RBAC await and verifies the audited and
+executed IDs stay identical.

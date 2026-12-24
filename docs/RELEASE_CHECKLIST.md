@@ -382,3 +382,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify an approved persisted record with requester ID equal to reviewer ID cannot consume an execution claim.
 - [ ] Verify an independent reviewer can still approve and claim execution under existing Discord and Calypsa permission checks.
 - [ ] Verify the two-person approval and explicit bypass paths, command syntax and schema remain unchanged.
+
+
+## Direct massban target snapshot consistency (Part 569)
+
+- [ ] Verify the direct-bypass target list is copied before the first await.
+- [ ] Verify all target validation and audit IDs derive from the immutable local snapshot.
+- [ ] Mutate the caller-owned list during the async RBAC gate and verify actual moderation calls still use only the validated/audited target IDs.
+- [ ] Verify invalid batches still fail before Discord/RBAC/database access and bypass audit.
+- [ ] Verify no schema migration, permission, command syntax or per-target outcome behavior changes.

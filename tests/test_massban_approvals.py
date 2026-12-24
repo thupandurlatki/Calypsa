@@ -1781,3 +1781,69 @@ async def test_self_reviewed_legacy_massban_record_cannot_be_claimed_for_executi
         assert claimed is None
         assert request.status == "approved"
         assert request.reviewer_id == request.requester_id
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_uses_the_audited_target_snapshot_when_input_list_changes(
+    sessions, monkeypatch,
+):
+    from types import SimpleNamespace
+    import calypsa.massban_approvals as approvals_module
+    import calypsa.moderation as moderation_module
+
+    original_targets = [
+        SimpleNamespace(id=11, guild=SimpleNamespace(id=100)),
+        SimpleNamespace(id=12, guild=SimpleNamespace(id=100)),
+    ]
+    replacement_target = SimpleNamespace(id=99, guild=SimpleNamespace(id=100))
+    executed_ids = []
+
+    async def mutate_input_during_authorization(session, guild, actor, permissions):
+        # This runs after synchronous validation, at the first awaited service gate.
+        original_targets[:] = [replacement_target]
+        return True
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            executed_ids.append(target.id)
+            return SimpleNamespace(case_number=len(executed_ids))
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    monkeypatch.setattr(
+        approvals_module,
+        "_massban_rbac_permissions_available",
+        mutate_input_during_authorization,
+    )
+    monkeypatch.setattr(moderation_module, "ModerationService", FakeModerationService)
+
+    guild = SimpleNamespace(
+        id=100,
+        owner_id=500,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42,
+        guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    results = await execute_massban_without_approval(
+        Database(), guild=guild, actor=actor, targets=original_targets,
+        reason="Freeze the audited batch",
+    )
+
+    assert original_targets == [replacement_target]
+    assert executed_ids == [11, 12]
+    assert [row["target_id"] for row in results] == [11, 12]
+    async with sessions() as session:
+        bypass = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_bypassed",
+        ))
+        assert bypass is not None
+        assert bypass.details["target_ids"] == [11, 12]
