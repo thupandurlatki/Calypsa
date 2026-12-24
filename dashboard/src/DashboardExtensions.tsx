@@ -5,6 +5,7 @@ type Props = { guildId: string };
 type Capabilities = {
   community: boolean; community_suggest: boolean; community_report: boolean; community_poll: boolean;
   roles: boolean; security: boolean; audit_view: boolean; audit_manage: boolean; voice: boolean;
+  warning_policy: boolean; mute_role: boolean; blacklist: boolean; allowlist: boolean;
 };
 
 type CommunityData = {
@@ -41,6 +42,14 @@ type QuarantineData = {
   settings:{role_id:string|null; min_age_days:number|null; enabled:boolean};
   records:{id:number; user_id:string; role_id:string; status:string; created_at:string|null}[];
 };
+type ModerationPolicies = {
+  warning_policy:{enabled:boolean; threshold:number; window_days:number; timeout_minutes:number};
+  mute_role_id:string|null;
+  blacklist:{id:number; user_id:string; reason:string; added_by:string; created_at:string|null}[];
+};
+type AllowlistData = {
+  members:{id:number; user_id:string; reason:string; created_by:string; created_at:string|null}[];
+};
 
 type VoiceRuntime = Record<string, string | boolean>;
 
@@ -76,6 +85,8 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
   const [audit, setAudit] = useState<AuditData | null>(null);
   const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
+  const [moderationPolicies, setModerationPolicies] = useState<ModerationPolicies | null>(null);
+  const [allowlist, setAllowlist] = useState<AllowlistData | null>(null);
   const [voiceRuntime, setVoiceRuntime] = useState<VoiceRuntime | null>(null);
 
   const [suggestionChannel, setSuggestionChannel] = useState("");
@@ -105,6 +116,14 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [quarantineAge, setQuarantineAge] = useState("7");
   const [quarantineTarget, setQuarantineTarget] = useState("");
   const [voiceChannel, setVoiceChannel] = useState("");
+  const [policyThreshold, setPolicyThreshold] = useState("3");
+  const [policyWindow, setPolicyWindow] = useState("30");
+  const [policyTimeout, setPolicyTimeout] = useState("60");
+  const [muteRoleId, setMuteRoleId] = useState("");
+  const [blacklistUser, setBlacklistUser] = useState("");
+  const [blacklistReason, setBlacklistReason] = useState("");
+  const [allowlistUser, setAllowlistUser] = useState("");
+  const [allowlistReason, setAllowlistReason] = useState("");
   const [retentionDays, setRetentionDays] = useState("365");
   const [auditChannel, setAuditChannel] = useState("");
 
@@ -123,9 +142,11 @@ export default function DashboardExtensions({ guildId }: Props) {
         caps.security ? request<RecoveryData>(base + "/recovery") : Promise.resolve(null),
         caps.audit_view ? request<AuditData>(base + "/audit/operations") : Promise.resolve(null),
         caps.security ? request<QuarantineData>(base + "/security/quarantine") : Promise.resolve(null),
+        (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(base + "/moderation/policies") : Promise.resolve(null),
+        caps.allowlist ? request<AllowlistData>(base + "/security/allowlist") : Promise.resolve(null),
         caps.voice ? request<VoiceRuntime>(base + "/voice/runtime") : Promise.resolve(null)
       );
-      const [communityData, jobsData, rolesData, recoveryData, auditData, quarantineData, runtime] = await Promise.all(requests);
+      const [communityData, jobsData, rolesData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime] = await Promise.all(requests);
       setCommunity(communityData as CommunityData | null);
       setJobs((jobsData as {jobs: typeof jobs}).jobs ?? []);
       setRoles(rolesData as RoleData | null);
@@ -133,7 +154,13 @@ export default function DashboardExtensions({ guildId }: Props) {
       setRecovery(recoveryData as RecoveryData | null);
       setAudit(auditData as AuditData | null);
       setQuarantine(quarantineData as QuarantineData | null);
+      setModerationPolicies(moderationData as ModerationPolicies | null);
+      setAllowlist(allowlistData as AllowlistData | null);
       setVoiceRuntime(runtime as VoiceRuntime | null);
+      setPolicyThreshold(String((moderationData as ModerationPolicies | null)?.warning_policy.threshold ?? 3));
+      setPolicyWindow(String((moderationData as ModerationPolicies | null)?.warning_policy.window_days ?? 30));
+      setPolicyTimeout(String((moderationData as ModerationPolicies | null)?.warning_policy.timeout_minutes ?? 60));
+      setMuteRoleId((moderationData as ModerationPolicies | null)?.mute_role_id ?? "");
       setSuggestionChannel((communityData as CommunityData | null)?.settings.suggestion_channel_id ?? "");
       setReportChannel((communityData as CommunityData | null)?.settings.report_channel_id ?? "");
       setLoaded(true);
@@ -376,6 +403,56 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <button type="submit" className="secondary-button" disabled={busy}>Save audit settings</button>
               </form>}
               {audit.failed.length ? <ul className="operations-list">{audit.failed.map(item=><li key={item.id}><div><strong>Notification #{item.id} · {item.failure ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>{capabilities.audit_manage && <button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}</li>)}</ul> : <p className="empty-state">No failed audit notifications require recovery.</p>}
+            </section>
+          )}
+
+          {moderationPolicies && (capabilities?.warning_policy || capabilities?.mute_role || capabilities?.blacklist) && (
+            <section className="operations-subpanel" aria-label="Moderation policy controls">
+              <div className="operations-subheading"><div><h3>Moderation policy & blacklist</h3><p>Configure warning escalation, the role-based mute role, and the join blacklist.</p></div></div>
+              {capabilities.warning_policy && <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async()=>{
+                  await request(base+"/moderation/warning-policy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+                    enabled: moderationPolicies.warning_policy.enabled, threshold:Number(policyThreshold),
+                    window_days:Number(policyWindow), timeout_minutes:Number(policyTimeout)
+                  })});
+                },"Warning escalation policy queued to the bot.");
+              }}>
+                <label><span>Warning threshold</span><input type="number" min="2" max="10" value={policyThreshold} onChange={event=>setPolicyThreshold(event.target.value)} /></label>
+                <label><span>Window days</span><input type="number" min="1" max="90" value={policyWindow} onChange={event=>setPolicyWindow(event.target.value)} /></label>
+                <label><span>Escalation timeout (minutes)</span><input type="number" min="1" max="40320" value={policyTimeout} onChange={event=>setPolicyTimeout(event.target.value)} /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Save warning policy</button>
+              </form>}
+              {capabilities.mute_role && <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async()=>{ await request(base+"/moderation/mute-role",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role_id:muteRoleId})}); },"Mute-role configuration queued to the bot.");
+              }}>
+                <label><span>Mute role ID</span><input value={muteRoleId} onChange={event=>setMuteRoleId(event.target.value)} required /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Set mute role</button>
+                <span className="guild-count">Current: {moderationPolicies.mute_role_id ?? "not configured"}</span>
+              </form>}
+              {capabilities.blacklist && <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async()=>{ await request(base+"/moderation/blacklist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:blacklistUser,reason:blacklistReason})}); },"Member added to moderation blacklist.");
+              }}>
+                <label><span>Member ID</span><input value={blacklistUser} onChange={event=>setBlacklistUser(event.target.value)} required /></label>
+                <label><span>Reason</span><input value={blacklistReason} onChange={event=>setBlacklistReason(event.target.value)} required /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Add to blacklist</button>
+              </form>}
+              {moderationPolicies.blacklist.length > 0 && <ul className="operations-list">
+                {moderationPolicies.blacklist.map(item=><li key={item.id}><div><strong>{item.user_id}</strong><span>{item.reason} · {date(item.created_at)}</span></div>{capabilities.blacklist && <button type="button" className="danger-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/moderation/blacklist?user_id="+encodeURIComponent(item.user_id),{method:"DELETE"});},"Blacklist entry removed.")}>Remove</button>}</li>)}
+              </ul>}
+            </section>
+          )}
+          {allowlist && capabilities?.allowlist && (
+            <section className="operations-subpanel" aria-label="Security allowlist">
+              <div className="operations-subheading"><div><h3>Security allowlist</h3><p>Exclude trusted members from security detections.</p></div></div>
+              <form className="operations-form" onSubmit={event=>{event.preventDefault();void mutate(async()=>{await request(base+"/security/allowlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:allowlistUser,reason:allowlistReason})});},"Member added to security allowlist.");}}>
+                <label><span>Member ID</span><input value={allowlistUser} onChange={event=>setAllowlistUser(event.target.value)} required /></label>
+                <label><span>Reason</span><input value={allowlistReason} onChange={event=>setAllowlistReason(event.target.value)} /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Add allowlist member</button>
+              </form>
+              <ul className="operations-list">{allowlist.members.map(item=><li key={item.id}><div><strong>{item.user_id}</strong><span>{item.reason || "No reason"} · {date(item.created_at)}</span></div><button type="button" className="danger-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/security/allowlist?user_id="+encodeURIComponent(item.user_id),{method:"DELETE"});},"Allowlist member removed.")}>Remove</button></li>)}</ul>
             </section>
           )}
 
