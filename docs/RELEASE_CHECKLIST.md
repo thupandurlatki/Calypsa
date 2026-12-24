@@ -512,3 +512,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a guild owner can use the explicitly authorized direct-bypass path when their explicit Discord Ban Members flag is false, provided Calypsa has Ban Members and the owner RBAC policy authorizes the three required permissions.
 - [ ] Verify the bypass audit and normal per-target moderation cases are still recorded.
 - [ ] Verify the same owner remains unable to self-approve a pending two-person Massban request.
+
+- [ ] Verify duplicate or oversized Linked Roles callback parameters clear the Linked Roles state cookie without touching the dashboard PKCE cookies.
+- [ ] Verify direct Massban owner authorization independently: a matching owner bypasses the explicit actor permission flag, a non-owner does not, and the bot permission is still mandatory.

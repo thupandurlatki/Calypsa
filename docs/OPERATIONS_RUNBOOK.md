@@ -1590,3 +1590,10 @@ shared direct-bypass executor must still require Calypsa's bot Ban Members
 permission and revalidate the owner-scoped RBAC decision. Do not confuse this
 with request review: the requester is still prohibited from approving their
 own pending request, including when the requester is the guild owner.
+
+
+The Linked Roles verification flow uses a short-lived signed state cookie
+scoped to the verification route. It is cleared on success, provider denial,
+invalid state, expiry and malformed or duplicate callback parameters. Provider
+error text is never reflected, and the user OAuth access token is held only in
+request memory.

@@ -579,6 +579,34 @@ async def test_listing_expires_stale_requests_and_enforces_pending_limits(sessio
             )
 
 
+def test_discord_ban_permission_respects_owner_implicit_authority_and_bot_boundary():
+    from types import SimpleNamespace
+    from calypsa.massban_approvals import _discord_ban_permissions_available
+
+    guild = SimpleNamespace(
+        id=100, owner_id=42,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    owner = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=False),
+    )
+    ordinary_member = SimpleNamespace(
+        id=43, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=False),
+    )
+    wrong_guild_owner = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=200),
+        guild_permissions=SimpleNamespace(ban_members=False),
+    )
+    assert _discord_ban_permissions_available(guild, owner)
+    assert not _discord_ban_permissions_available(guild, ordinary_member)
+    assert not _discord_ban_permissions_available(guild, wrong_guild_owner)
+
+    guild.me.guild_permissions.ban_members = False
+    assert not _discord_ban_permissions_available(guild, owner)
+
+
 @pytest.mark.asyncio
 async def test_direct_massban_bypass_is_audited_and_uses_moderation_service(monkeypatch, sessions):
     from types import SimpleNamespace

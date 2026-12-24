@@ -900,7 +900,13 @@ def create_app(
             if ambiguous_callback or oversized_callback_parameter:
                 secure = session_cookie_secure(request)
                 response = RedirectResponse("/?auth_error=invalid_state", status_code=303)
-                clear_state_cookie(response, secure)
+                if path == "/auth/linked-role/callback":
+                    response.delete_cookie(
+                        LINKED_ROLE_STATE_COOKIE, path="/auth/linked-role",
+                        secure=secure, httponly=True, samesite="lax",
+                    )
+                else:
+                    clear_state_cookie(response, secure)
                 response.headers["Cache-Control"] = "no-store"
                 response.headers["Pragma"] = "no-cache"
                 response.headers["X-Content-Type-Options"] = "nosniff"
