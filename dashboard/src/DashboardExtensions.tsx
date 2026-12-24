@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 type Props = { guildId: string };
 
@@ -163,6 +163,7 @@ export default function DashboardExtensions({ guildId }: Props) {
           ? capabilities
           : null
       ) ?? await request<Capabilities>(requestBase + "/dashboard-extensions");
+      if (!isCurrentRequest()) return;
       const requests: Promise<unknown>[] = [];
       requests.push(
         caps.community ? request<CommunityData>(base + "/community") : Promise.resolve(null),
@@ -211,7 +212,7 @@ export default function DashboardExtensions({ guildId }: Props) {
     }
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (activeGuildIdRef.current === guildId) return;
     activeGuildIdRef.current = guildId;
     refreshVersionRef.current += 1;
