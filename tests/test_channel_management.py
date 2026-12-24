@@ -616,6 +616,7 @@ async def test_lock_applies_channel_family_permissions_and_preserves_unrelated_o
             assert saved.original_overwrite == {
                 "allow": original.pair()[0].value,
                 "deny": original.pair()[1].value,
+                "present": True,
             }
             event = await session.scalar(select(AuditLogEntry).where(
                 AuditLogEntry.guild_id == guild.id,
@@ -781,5 +782,52 @@ async def test_unlock_legacy_lock_state_without_presence_marker_restores_explici
                 discord.Permissions.none(),
                 discord.Permissions.none(),
             )
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_lock_preserves_an_explicit_neutral_default_role_overwrite():
+    """An explicit neutral overwrite must not be mistaken for category inheritance."""
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        everyone = object()
+        guild = SimpleNamespace(
+            id=1460, owner_id=1461, me=SimpleNamespace(id=1462),
+            default_role=everyone,
+        )
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        explicit_neutral = discord.PermissionOverwrite()
+        channel = SimpleNamespace(
+            id=1470,
+            guild=guild,
+            overwrites={everyone: explicit_neutral},
+            permissions_for=lambda _member: discord.Permissions(manage_channels=True),
+            overwrites_for=lambda _role: explicit_neutral,
+            set_permissions=AsyncMock(),
+        )
+        async with sessions() as session:
+            await ChannelManagementService(session).lock(channel, actor)
+            saved = await session.scalar(select(ChannelLockState).where(
+                ChannelLockState.guild_id == guild.id,
+                ChannelLockState.channel_id == channel.id,
+            ))
+            assert saved is not None
+            assert saved.original_overwrite == {
+                "allow": 0, "deny": 0, "present": True,
+            }
+
+            await ChannelManagementService(session).unlock(channel, actor)
+            channel.set_permissions.assert_awaited_once()
+            restored = channel.set_permissions.await_args.kwargs["overwrite"]
+            assert isinstance(restored, discord.PermissionOverwrite)
+            assert restored.pair() == (discord.Permissions.none(), discord.Permissions.none())
+            assert await session.scalar(select(ChannelLockState).where(
+                ChannelLockState.guild_id == guild.id,
+                ChannelLockState.channel_id == channel.id,
+            )) is None
     finally:
         await engine.dispose()

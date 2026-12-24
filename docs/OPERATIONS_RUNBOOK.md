@@ -1713,3 +1713,11 @@ default for existing invocations, `mode=slow` applies global text-channel
 slowmode (default 5 seconds), and `mode=disable` restores saved Calypsa lock
 overwrites. Prefix `;lockdown slow/disable/full` remains equivalent. Neither
 surface accepts the retired confirmation mode.
+
+### Explicit-neutral overwrite regression (Part 598)
+
+Do not infer category inheritance from empty allow/deny bits. The persisted
+`present` marker distinguishes a missing @everyone override from an explicit
+neutral one. The channel-management suite must cover both: unlock passes
+`overwrite=None` for an originally absent override, but restores an explicit
+`PermissionOverwrite` when the override was present with neutral bitfields.

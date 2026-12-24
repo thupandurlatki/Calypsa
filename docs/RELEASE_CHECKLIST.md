@@ -569,3 +569,6 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify `/lockdown` exposes full/slow/disable modes and optional slowmode seconds, with full as the default.
 - [ ] Verify `;lockdown` and `/lockdown` have equivalent full/slow/disable behavior and no confirmation mode.
+
+- [ ] Verify an explicitly present neutral @everyone overwrite is restored as an explicit overwrite, not removed.
+- [ ] Verify the channel-family snapshot assertions include the Part 593 `present` marker.

@@ -1807,3 +1807,13 @@ optional slowmode duration, while keeping the zero-argument invocation as the
 same immediate full lockdown. Global slowmode and disable use the same
 permission gates and per-channel service checks as the prefix flow; no
 confirmation UI or legacy `confirm` mode is exposed.
+
+
+### Part 598 — close the category-inheritance regression-test gap
+
+Updated the Part 591 channel-family snapshot assertion to account for the
+Part 593 `present` marker. Added a complementary case for an explicitly
+present but neutral @everyone overwrite, proving unlock restores an explicit
+neutral overwrite rather than removing it and accidentally inheriting the
+category. Together, the absent and explicit-neutral cases cover both sides of
+the Discord category-sync boundary.
