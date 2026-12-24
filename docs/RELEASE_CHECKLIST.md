@@ -566,3 +566,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the legacy `lockdown confirm` mode and confirmation UI are absent from source and help text.
 
 - [ ] Verify the prefix Cog contains exactly one `permission_catalog_prefix` definition and the slash/prefix catalog surfaces both register once.
+
+- [ ] Verify `/lockdown` exposes full/slow/disable modes and optional slowmode seconds, with full as the default.
+- [ ] Verify `;lockdown` and `/lockdown` have equivalent full/slow/disable behavior and no confirmation mode.

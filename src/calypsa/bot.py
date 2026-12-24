@@ -6,6 +6,7 @@ import hashlib
 import logging
 import time
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import uuid4
 import discord
 from sqlalchemy import select
@@ -1855,9 +1856,20 @@ async def panic_command(interaction: discord.Interaction) -> None:
     await lockdown_command.callback(interaction)
 
 
-@app_commands.command(name="lockdown", description="Lock every server channel immediately.")
+@app_commands.command(
+    name="lockdown",
+    description="Lock down the server, set global slowmode, or disable the active lockdown.",
+)
 @app_commands.guild_only()
-async def lockdown_command(interaction: discord.Interaction) -> None:
+@app_commands.describe(
+    mode="full locks all channels, slow applies global slowmode, disable restores saved lockdown overwrites",
+    seconds="Slowmode seconds (0 disables); defaults to 5 when mode is slow",
+)
+async def lockdown_command(
+    interaction: discord.Interaction,
+    mode: Literal["full", "slow", "disable"] = "full",
+    seconds: app_commands.Range[int, 0, 21600] | None = None,
+) -> None:
     if interaction.guild is None or not isinstance(interaction.user, discord.Member):
         await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
         return
@@ -1877,16 +1889,104 @@ async def lockdown_command(interaction: discord.Interaction) -> None:
             "Bot is missing Discord manage_channels permission.", ephemeral=True
         )
         return
-    # Acknowledge before database-backed RBAC checks; Discord requires an initial
-    # interaction response promptly, even when PostgreSQL is under load.
+    if mode != "slow" and seconds is not None:
+        await interaction.response.send_message(
+            "The seconds option is only valid when mode is slow.", ephemeral=True
+        )
+        return
     await interaction.response.defer(ephemeral=True)
+
+    subject = Subject(
+        guild_id=interaction.guild.id,
+        user_id=actor.id,
+        is_guild_owner=(actor.id == interaction.guild.owner_id),
+    )
+
+    if mode == "slow":
+        duration = 5 if seconds is None else seconds
+        try:
+            async with client.database.session() as session:
+                decision = await RBACService(session).check(subject, "channels.lockdown")
+                if not decision.allowed:
+                    await interaction.followup.send(
+                        "Missing Calypsa permission: channels.lockdown.", ephemeral=True
+                    )
+                    return
+            targets = [channel for channel in interaction.guild.text_channels if isinstance(channel, discord.TextChannel)]
+            if not targets:
+                await interaction.followup.send(
+                    "No text channels are available for slowmode.", ephemeral=True
+                )
+                return
+            semaphore = asyncio.Semaphore(5)
+
+            async def update_channel(channel: discord.TextChannel) -> tuple[bool, str | None]:
+                async with semaphore:
+                    try:
+                        async with client.database.session() as session:
+                            await ChannelManagementService(session).slowmode(channel, actor, duration)
+                        return True, None
+                    except ChannelManagementError as exc:
+                        return False, f"#{channel.name}: {exc}"
+                    except Exception:
+                        log.exception(
+                            "Slash server-wide slowmode update failed for channel %s (%s).",
+                            channel.name, channel.id,
+                        )
+                        return False, f"#{channel.name}: unexpected error"
+
+            outcomes = await asyncio.gather(*(update_channel(channel) for channel in targets))
+            updated = sum(1 for success, _ in outcomes if success)
+            failures = [failure for _, failure in outcomes if failure is not None]
+            action = "disabled" if duration == 0 else f"set to {duration}s"
+            message = (
+                f"Server-wide slowmode {action}.\n"
+                f"Updated: {updated}/{len(targets)} text channels.\n"
+                f"Failed: {len(failures)}"
+            )
+            if failures:
+                message += "\n" + "\n".join(failures[:10])
+                if len(failures) > 10:
+                    message += f"\n…and {len(failures) - 10} more."
+            await interaction.followup.send(message, ephemeral=True)
+        except Exception:
+            log.exception("Could not execute global slowmode.")
+            await interaction.followup.send(
+                "Could not complete the global slowmode update.", ephemeral=True
+            )
+        return
+
+    if mode == "disable":
+        try:
+            async with client.database.session() as session:
+                decision = await RBACService(session).check(subject, "channels.lockdown")
+                if not decision.allowed:
+                    await interaction.followup.send(
+                        "Missing Calypsa permission: channels.lockdown.", ephemeral=True
+                    )
+                    return
+                restored, failures = await ChannelManagementService(session).unlock_all(
+                    interaction.guild, actor
+                )
+            message = (
+                "✅ **Full-server lockdown successfully disabled.**\n"
+                f"Channels restored: {restored}\n"
+                f"Failed/skipped: {len(failures)}"
+            )
+            if failures:
+                message += "\n" + "\n".join(failures[:10])
+                if len(failures) > 10:
+                    message += f"\n…and {len(failures) - 10} more."
+            await interaction.followup.send(message, ephemeral=True)
+        except Exception:
+            log.exception("Full-server unlock failed.")
+            await interaction.followup.send(
+                "Could not complete the full-server unlock.", ephemeral=True
+            )
+        return
+
     try:
         async with client.database.session() as session:
-            subject = Subject(
-                guild_id=interaction.guild.id,
-                user_id=actor.id,
-                is_guild_owner=(actor.id == interaction.guild.owner_id),
-            )
             rbac = RBACService(session)
             for permission in ("channels.lockdown", "channels.lock"):
                 decision = await rbac.check(subject, permission)
@@ -1895,35 +1995,38 @@ async def lockdown_command(interaction: discord.Interaction) -> None:
                         f"Missing Calypsa permission: {permission}.", ephemeral=True
                     )
                     return
+        channels = list(interaction.guild.channels)
+        if not channels:
+            await interaction.followup.send(
+                "No server channels were found.", ephemeral=True
+            )
+            return
+        locked_count = 0
+        failures: list[str] = []
+        for channel in channels:
+            try:
+                async with client.database.session() as session:
+                    await ChannelManagementService(session).lock(channel, actor)
+                locked_count += 1
+            except ChannelManagementError as exc:
+                failures.append(f"{channel.name}: {exc}")
+            except Exception:
+                log.exception("Slash lockdown failed for channel ID %s.", channel.id)
+                failures.append(f"{channel.name}: unexpected internal error")
+        if failures:
+            await interaction.followup.send(
+                f"Full-server lockdown partially completed: {locked_count}/{len(channels)} channels locked; {len(failures)} failed.",
+                ephemeral=True,
+            )
+            return
+        await interaction.followup.send(
+            "✅ Full-server lockdown successful.", ephemeral=True
+        )
     except Exception:
         log.exception("Could not authorize lockdown request.")
-        await interaction.followup.send("Could not authorize lockdown.", ephemeral=True)
-        return
-    # Include categories and every guild channel type. Threads inherit their
-    # parent's permissions and are therefore covered by the parent overwrite.
-    channels = list(interaction.guild.channels)
-    if not channels:
-        await interaction.followup.send("No server channels were found.", ephemeral=True)
-        return
-    locked_count = 0
-    failures: list[str] = []
-    for channel in channels:
-        try:
-            async with client.database.session() as session:
-                await ChannelManagementService(session).lock(channel, actor)
-            locked_count += 1
-        except ChannelManagementError as exc:
-            failures.append(f"{channel.name}: {exc}")
-        except Exception:
-            log.exception("Slash lockdown failed for channel ID %s.", channel.id)
-            failures.append(f"{channel.name}: unexpected internal error")
-    if failures:
         await interaction.followup.send(
-            f"Full-server lockdown partially completed: {locked_count}/{len(channels)} channels locked; {len(failures)} failed.",
-            ephemeral=True,
+            "Could not authorize lockdown.", ephemeral=True
         )
-        return
-    await interaction.followup.send("✅ Full-server lockdown successful.", ephemeral=True)
 
 
 @app_commands.command(name="permissions", description="Show effective Calypsa permissions for yourself or a member.")

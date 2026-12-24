@@ -388,3 +388,24 @@ def test_legacy_lockdown_confirmation_ui_and_mode_are_removed():
     assert "Lockdown cancelled." not in bot_source
     assert 'if mode != "full":' in prefix_source
     assert '{"full", "confirm"}' not in prefix_source
+
+
+def test_lockdown_slash_command_matches_prefix_modes():
+    from calypsa.bot import lockdown_command, panic_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    slash = next(
+        command for command in (
+            lockdown_command,
+        )
+        if command.name == "lockdown"
+    )
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "lockdown"
+    )
+    assert slash.name == prefix.name == "lockdown"
+    assert [parameter.name for parameter in slash.parameters] == ["mode", "seconds"]
+    assert slash._params["mode"].default == "full"
+    assert slash._params["mode"].type is str
+    assert panic_command.name == "panic"

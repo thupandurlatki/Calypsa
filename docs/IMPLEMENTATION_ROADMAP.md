@@ -5206,3 +5206,11 @@ Cog (including aliases `permissioncatalog` and `perm-catalog`). A later
 duplicate definition caused Ruff F811 and could also register the same command
 twice. The duplicate block was removed; the earlier implementation remains the
 single source for prefix catalog pagination.
+
+### Part 597 — bring slash lockdown into full prefix parity
+
+The slash `/lockdown` command now accepts `mode=full|slow|disable` and an
+optional slowmode duration, while keeping the zero-argument invocation as the
+same immediate full lockdown. Global slowmode and disable use the same
+permission gates and per-channel service checks as the prefix flow; no
+confirmation UI or legacy `confirm` mode is exposed.

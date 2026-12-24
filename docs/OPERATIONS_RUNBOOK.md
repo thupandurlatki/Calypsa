@@ -1705,3 +1705,11 @@ Keep exactly one `permission_catalog_prefix` command in the Cog. The existing
 implementation near the help commands is the canonical one and includes the
 compatibility aliases. Duplicate command methods can trigger Ruff F811 and
 confuse command registration.
+
+### Lockdown prefix/slash parity (Part 597)
+
+`/lockdown` supports `mode: full|slow|disable`. `mode=full` remains the
+default for existing invocations, `mode=slow` applies global text-channel
+slowmode (default 5 seconds), and `mode=disable` restores saved Calypsa lock
+overwrites. Prefix `;lockdown slow/disable/full` remains equivalent. Neither
+surface accepts the retired confirmation mode.

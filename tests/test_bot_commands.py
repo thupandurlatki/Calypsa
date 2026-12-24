@@ -2508,3 +2508,16 @@ def test_permission_catalog_slash_command_browses_the_complete_catalog():
 
     assert permission_catalog_command.name == "permission-catalog"
     assert len(RBAC_PERMISSION_CATALOG) == 40
+
+
+def test_slash_lockdown_exposes_global_modes_without_confirmation():
+    from calypsa.bot import lockdown_command
+
+    assert lockdown_command.description
+    assert [parameter.name for parameter in lockdown_command.parameters] == ["mode", "seconds"]
+    assert lockdown_command._params["mode"].default == "full"
+    assert "confirm" not in lockdown_command.description.casefold()
+    source = inspect.getsource(lockdown_command.callback)
+    assert 'if mode == "slow":' in source
+    assert 'if mode == "disable":' in source
+    assert 'mode: Literal["full", "slow", "disable"]' in source
