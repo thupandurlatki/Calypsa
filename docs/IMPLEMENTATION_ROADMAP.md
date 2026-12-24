@@ -5345,3 +5345,12 @@ server's rate-limit instruction. POST/PUT/DELETE operations are never retried,
 so an ambiguous mutation cannot be duplicated by the client. Dashboard tests
 cover one successful read after a transient 502 and assert that a failed role
 mutation is sent exactly once.
+
+
+### Part 611 — correct permission catalog page navigation
+
+Both `/permission-catalog` and the prefix `permission-catalog` now show a
+forward hint only when another page exists. On the final page they show a
+working previous-page hint instead of pointing back to the current page; a
+single-page catalog reports that it is at the end. Shared formatting logic
+keeps both command surfaces consistent and has direct boundary tests.

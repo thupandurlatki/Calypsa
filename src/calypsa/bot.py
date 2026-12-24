@@ -26,7 +26,7 @@ from calypsa.security import QuarantineService
 from calypsa.structure_recovery import StructureSnapshotService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
-from calypsa.permission_catalog import format_permission_catalog_page, permission_autocomplete_matches
+from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page, permission_autocomplete_matches
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.community import CommunityService
@@ -3521,9 +3521,11 @@ async def permission_catalog_command(
         await interaction.response.send_message(str(exc), ephemeral=True)
         return
     embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
+    navigation = format_permission_catalog_navigation(
+        page, total, command_prefix="/permission-catalog page:",
+    )
     embed.set_footer(
-        text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · "
-        f"next page: /permission-catalog page:{min(page + 1, total)}"
+        text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · {navigation}"
     )
     await interaction.response.send_message(embed=embed, ephemeral=True)
 

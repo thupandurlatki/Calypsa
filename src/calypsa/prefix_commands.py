@@ -18,7 +18,7 @@ from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
-from calypsa.permission_catalog import format_permission_catalog_page
+from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -344,9 +344,11 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(str(exc), mention_author=False)
             return
         embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
+        navigation = format_permission_catalog_navigation(
+            page, total, command_prefix=f"{ctx.clean_prefix}permission-catalog ",
+        )
         embed.set_footer(
-            text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · "
-            f"next: {ctx.clean_prefix}permission-catalog {min(page + 1, total)}"
+            text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · {navigation}"
         )
         await ctx.reply(embed=embed, mention_author=False)
 

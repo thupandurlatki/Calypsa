@@ -623,3 +623,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify GET/HEAD responses carrying Retry-After are not retried before the requested delay.
 - [ ] Verify POST/PUT/DELETE actions are attempted exactly once after a transient 502/503/504 response.
 - [ ] Verify the retry logic does not change 400/401/403/404 handling or leak response bodies.
+
+
+## Permission catalog navigation (Part 611)
+
+- [ ] Verify page 1 links to page 2 when a second page exists.
+- [ ] Verify the last page links back to the preceding page, never to itself.
+- [ ] Verify a one-page catalog reports its end without a fake next-page link.
+- [ ] Verify prefix and slash command surfaces use the same tested navigation helper.
