@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import DashboardOperations from "./DashboardOperations";
+import DashboardExtensions from "./DashboardExtensions";
 
 type DashboardUser = {
   user_id: string;
@@ -1164,6 +1165,7 @@ export default function App() {
                     canViewCaseNotes={selectedOverview.can_view_case_notes === true}
                     canAddCaseNotes={selectedOverview.can_add_case_notes === true}
                   />
+                  <DashboardExtensions key={selectedOverview.guild.id} guildId={selectedOverview.guild.id} />
                   {selectedOverview.can_manage_settings && (
                     <section className="security-settings-panel" aria-label="Security settings" aria-busy={securitySaving}>
                       <div className="guild-heading">
