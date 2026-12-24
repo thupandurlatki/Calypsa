@@ -891,8 +891,8 @@ def create_app(
     )
 
     # OAuth guild lookups are shared by the workspace and each extension route.
-    # Cache per Discord user and coalesce concurrent requests so a single dashboard
-    # load does not fan out into a burst of identical calls to Discord.
+    # Cache per dashboard session and coalesce concurrent requests so a single
+    # extended-controls load does not burst identical calls to Discord.
     app.state.dashboard_guild_cache = {}
     app.state.dashboard_guild_cache_locks = {}
     app.state.dashboard_guild_rate_limits = {}
@@ -1531,6 +1531,375 @@ def create_app(
             clear_state_cookie(response, secure)
             return response
 
+        try:
+            async with httpx.AsyncClient(
+                transport=oauth_transport, timeout=10.0,
+                headers={"Accept-Encoding": "identity"},
+            ) as client:
+                async with client.stream(
+                    "POST",
+                    DISCORD_TOKEN_URL,
+                    data={
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                        "grant_type": "authorization_code",
+                        "code": code,
+                        "redirect_uri": redirect_uri,
+                        "code_verifier": verifier,
+                    },
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                ) as token_response:
+                    token_data = await _read_bounded_discord_json(token_response)
+                if not isinstance(token_data, dict):
+                    raise ValueError("Discord returned an invalid token response.")
+                access_token = token_data.get("access_token")
+                if not isinstance(access_token, str) or not access_token:
+                    raise ValueError("Discord did not return an access token.")
+                granted_scope = token_data.get("scope")
+                if isinstance(granted_scope, str):
+                    granted_scopes = set(granted_scope.split())
+                    diagnostic_log.info(
+                        "Discord dashboard OAuth scopes received: scope_field_present=true "
+                        "identify=%s guilds=%s",
+                        "identify" in granted_scopes,
+                        "guilds" in granted_scopes,
+                    )
+                else:
+                    diagnostic_log.warning(
+                        "Discord dashboard OAuth token response omitted a valid scope field; "
+                        "requested identify and guilds scopes.",
+                    )
+                async with client.stream(
+                    "GET",
+                    DISCORD_USER_URL,
+                    headers={"Authorization": f"Bearer {access_token}"},
+                ) as user_response:
+                    user_data = await _read_bounded_discord_json(user_response)
+                if not isinstance(user_data, dict):
+                    raise ValueError("Discord returned an invalid user profile.")
+                user_id = user_data.get("id")
+                username = user_data.get("username")
+                refresh_token = token_data.get("refresh_token")
+                expires_in = token_data.get("expires_in")
+                if (
+                    not isinstance(user_id, str) or not user_id.isascii() or not user_id.isdigit()
+                    or len(user_id) > 19
+                    or not 1 <= int(user_id) <= MAX_POSTGRES_BIGINT
+                    or not isinstance(username, str)
+                    or not isinstance(refresh_token, str) or not refresh_token
+                    or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+                    or not 1 <= expires_in <= 31_536_000
+                ):
+                    raise ValueError("Discord returned an invalid OAuth profile or token response.")
+        except (httpx.HTTPError, ValueError, TypeError):
+            log.exception("Discord OAuth callback failed.")
+            response = RedirectResponse("/?auth_error=oauth_failed", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+
+        session_id = secrets.token_urlsafe(32)
+        try:
+            await session_store.create(
+                session_id,
+                user_id=user_id,
+                username=username,
+                access_token=access_token,
+                refresh_token=refresh_token,
+                expires_in=expires_in,
+            )
+        except Exception:
+            log.exception("Dashboard OAuth session could not be persisted.")
+            response = RedirectResponse("/?auth_error=session_store_unavailable", status_code=303)
+            clear_state_cookie(response, secure)
+            return response
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(
+            SESSION_COOKIE, session_id, max_age=SESSION_MAX_AGE, httponly=True,
+            secure=secure, samesite="lax", path="/",
+        )
+        clear_state_cookie(response, secure)
+        return response
+
+    @app.get("/auth/linked-role", tags=["authentication"])
+    async def linked_role_verification(request: Request) -> RedirectResponse:
+        await enforce_dashboard_rate_limit(
+            request, "linked-role-start", limit=10, window_seconds=60,
+        )
+        client_id, _client_secret, redirect_uri, signing_secret, secure = linked_role_config()
+        await ensure_linked_role_metadata(client_id)
+        state = secrets.token_urlsafe(32)
+        state_cookie = URLSafeTimedSerializer(
+            signing_secret, salt="calypsa-linked-role-state",
+        ).dumps({"state": state})
+        query = urlencode({
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": "identify role_connections.write",
+            "state": state,
+        })
+        response = RedirectResponse(f"{DISCORD_AUTHORIZE_URL}?{query}", status_code=302)
+        response.set_cookie(
+            LINKED_ROLE_STATE_COOKIE,
+            state_cookie,
+            max_age=STATE_MAX_AGE,
+            httponly=True,
+            secure=secure,
+            samesite="lax",
+            path="/auth/linked-role",
+        )
+        return response
+
+    @app.get("/auth/linked-role/callback", tags=["authentication"])
+    async def linked_role_callback(
+        request: Request,
+        code: str | None = None,
+        state: str | None = None,
+        error: str | None = None,
+        iss: str | None = None,
+    ) -> HTMLResponse:
+        await enforce_dashboard_rate_limit(
+            request, "linked-role-callback", limit=20, window_seconds=60,
+        )
+        client_id, client_secret, redirect_uri, signing_secret, secure = linked_role_config()
+
+        def finish(message: str, *, status_code: int = 200) -> HTMLResponse:
+            response = linked_role_result_page(message, status_code=status_code)
+            response.delete_cookie(
+                LINKED_ROLE_STATE_COOKIE,
+                path="/auth/linked-role",
+                secure=secure,
+                httponly=True,
+                samesite="lax",
+            )
+            return response
+
+        signed_state = request.cookies.get(LINKED_ROLE_STATE_COOKIE, "")
+        if not signed_state or not state:
+            return finish(
+                "This verification request could not be verified. Please start again.",
+                status_code=400,
+            )
+        try:
+            state_data = URLSafeTimedSerializer(
+                signing_secret, salt="calypsa-linked-role-state",
+            ).loads(signed_state, max_age=STATE_MAX_AGE)
+        except SignatureExpired:
+            return finish("This verification request expired. Please start again.", status_code=400)
+        except BadSignature:
+            return finish(
+                "This verification request could not be verified. Please start again.",
+                status_code=400,
+            )
+        expected_state = state_data.get("state") if isinstance(state_data, dict) else None
+        if not isinstance(expected_state, str) or not hmac.compare_digest(expected_state, state):
+            return finish(
+                "This verification request could not be verified. Please start again.",
+                status_code=400,
+            )
+        if iss != "https://discord.com":
+            return finish(
+                "This verification response could not be verified. Please start again.",
+                status_code=400,
+            )
+        if error is not None:
+            return finish(
+                "Verification was cancelled. You can return to Discord and try again.",
+                status_code=400,
+            )
+        if (
+            not isinstance(code, str)
+            or not 1 <= len(code) <= 2048
+            or not code.isascii()
+            or any(ord(character) < 33 or ord(character) > 126 for character in code)
+        ):
+            return finish(
+                "Discord did not return a valid authorization code. Please start again.",
+                status_code=400,
+            )
+
+        try:
+            async with httpx.AsyncClient(
+                transport=oauth_transport,
+                timeout=10.0,
+                headers={"Accept-Encoding": "identity"},
+            ) as client:
+                async with client.stream(
+                    "POST",
+                    DISCORD_TOKEN_URL,
+                    data={
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                        "grant_type": "authorization_code",
+                        "code": code,
+                        "redirect_uri": redirect_uri,
+                    },
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                ) as token_response:
+                    token_data = await _read_bounded_discord_json(token_response)
+                if not isinstance(token_data, dict):
+                    raise ValueError("Discord returned an invalid Linked Roles token response.")
+                access_token = token_data.get("access_token")
+                scopes = token_data.get("scope")
+                if (
+                    not isinstance(access_token, str)
+                    or not 1 <= len(access_token) <= 4096
+                    or not access_token.isascii()
+                    or not isinstance(scopes, str)
+                    or not {"identify", "role_connections.write"}.issubset(set(scopes.split()))
+                    or str(token_data.get("token_type", "")).casefold() != "bearer"
+                ):
+                    raise ValueError("Discord did not grant the required Linked Roles scopes.")
+                async with client.stream(
+                    "GET",
+                    f"{app.state.discord_api_base_url}/users/@me",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                ) as user_response:
+                    user_data = await _read_bounded_discord_json(user_response)
+                if not isinstance(user_data, dict):
+                    raise ValueError("Discord returned an invalid account profile.")
+                user_id = user_data.get("id")
+                username = user_data.get("global_name")
+                if not isinstance(username, str) or not username.strip():
+                    username = user_data.get("username")
+                if not isinstance(username, str) or not username.strip():
+                    raise ValueError("Discord returned an invalid account name.")
+                age_days = discord_account_age_days(user_id)
+                role_connection = {
+                    "platform_name": "Calypsa",
+                    "platform_username": username.strip()[:100],
+                    "metadata": linked_role_metadata(age_days),
+                }
+                async with client.stream(
+                    "PUT",
+                    f"{app.state.discord_api_base_url}/users/@me/applications/{client_id}/role-connection",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                    json=role_connection,
+                ) as connection_response:
+                    connection_data = await _read_bounded_discord_json(connection_response)
+                if not isinstance(connection_data, dict):
+                    raise ValueError("Discord returned an invalid Linked Roles connection response.")
+        except (httpx.HTTPError, ValueError, TypeError):
+            log.exception("Discord Linked Roles verification failed.")
+            return finish(
+                "Calypsa could not complete verification with Discord. Please return to Discord and try again.",
+                status_code=503,
+            )
+
+        return finish(
+            "Your Discord account is now linked to Calypsa. You can close this page and return to Discord."
+        )
+
+    @app.get("/api/v1/me", tags=["authentication"])
+    async def current_user(request: Request) -> dict[str, str]:
+        auth_config()
+        token = request.cookies.get(SESSION_COOKIE, "")
+        if not token:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if store is None:
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.")
+        data = await require_dashboard_identity(store, token)
+        return {"user_id": data.user_id, "username": data.username}
+
+    @app.get("/api/v1/guilds", tags=["dashboard"])
+    async def current_user_guilds(request: Request) -> dict[str, list[dict[str, object]]]:
+        client_id, client_secret, _, _, secure = auth_config()
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        if not session_id:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if store is None:
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.")
+        try:
+            data = await store.get(session_id)
+        except DashboardSessionError:
+            log.exception("Dashboard session validation failed.")
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.") from None
+        except SQLAlchemyError:
+            log.exception("Dashboard session database lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard session storage is unavailable.") from None
+        if data is None:
+            raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+
+        expiry = data.access_token_expires_at
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=UTC)
+        if expiry <= datetime.now(UTC) + timedelta(seconds=60):
+            async def refresh_discord_credentials() -> tuple[str, str, int]:
+                async with httpx.AsyncClient(
+                transport=oauth_transport, timeout=10.0,
+                headers={"Accept-Encoding": "identity"},
+            ) as client:
+                    async with client.stream(
+                        "POST",
+                        DISCORD_TOKEN_URL,
+                        data={
+                            "client_id": client_id,
+                            "client_secret": client_secret,
+                            "grant_type": "refresh_token",
+                            "refresh_token": data.refresh_token,
+                        },
+                        headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    ) as refreshed:
+                        if refreshed.status_code == 400:
+                            try:
+                                error_payload = await _read_bounded_discord_json(
+                                    refreshed, require_success=False,
+                                )
+                            except ValueError:
+                                error_payload = None
+                            if isinstance(error_payload, dict) and error_payload.get("error") == "invalid_grant":
+                                raise DashboardOAuthRefreshInvalid(
+                                    "Discord invalidated the stored refresh token.",
+                                )
+                            refreshed.raise_for_status()
+                        token_data = await _read_bounded_discord_json(refreshed)
+                if not isinstance(token_data, dict):
+                    raise ValueError("Discord returned an invalid refresh response.")
+                new_access = token_data.get("access_token")
+                new_refresh = token_data.get("refresh_token")
+                expires_in = token_data.get("expires_in")
+                if (
+                    not isinstance(new_access, str) or not new_access
+                    or not isinstance(new_refresh, str) or not new_refresh
+                    or isinstance(expires_in, bool) or not isinstance(expires_in, int)
+                    or not 1 <= expires_in <= 31_536_000
+                ):
+                    raise ValueError("Discord returned invalid refreshed credentials.")
+                return new_access, new_refresh, expires_in
+
+            try:
+                data = await store.refresh_tokens(
+                    session_id,
+                    expected_refresh_token=data.refresh_token,
+                    refresh=refresh_discord_credentials,
+                )
+                if data is None:
+                    raise HTTPException(status_code=401, detail="Session is invalid or expired.")
+            except DashboardOAuthRefreshInvalid:
+                try:
+                    await store.revoke(session_id)
+                except SQLAlchemyError:
+                    log.exception("Invalid Discord dashboard session could not be revoked.")
+                    raise HTTPException(
+                        status_code=503, detail="Dashboard session storage is unavailable.",
+                    ) from None
+                cookie_response = Response()
+                cookie_response.delete_cookie(
+                    SESSION_COOKIE, path="/", secure=secure, httponly=True, samesite="lax",
+                )
+                raise HTTPException(
+                    status_code=401,
+                    detail="Discord session expired. Please sign in again.",
+                    headers={"Set-Cookie": cookie_response.headers["set-cookie"]},
+                ) from None
+            except HTTPException:
+                raise
+            except (httpx.HTTPError, ValueError, TypeError, SQLAlchemyError, DashboardSessionError):
+                log.exception("Discord dashboard token refresh failed.")
+                raise HTTPException(status_code=502, detail="Discord authentication could not be refreshed.") from None
+
         cache_key = hashlib.sha256(f"{data.user_id}:{session_id}".encode("utf-8")).hexdigest()
         guild_cache = app.state.dashboard_guild_cache
         guild_cache_locks = app.state.dashboard_guild_cache_locks
@@ -1689,7 +2058,7 @@ def create_app(
             guild_cache[cache_key] = (cached_at, result)
             guild_rate_limits.pop(cache_key, None)
 
-            # Bound per-process memory while retaining a short stale fallback window.
+            # Bound per-process memory while retaining a brief stale fallback window.
             if len(guild_cache) > DASHBOARD_GUILD_CACHE_MAX_ENTRIES:
                 stale_before = cached_at - DASHBOARD_GUILD_CACHE_STALE_SECONDS
                 for key, (entry_time, _entry) in list(guild_cache.items()):
