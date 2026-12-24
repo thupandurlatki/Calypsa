@@ -1049,6 +1049,8 @@ class CalypsaBot(commands.Bot):
                 or member.top_role >= me.top_role
             ):
                 return
+            removed_ids: list[int] = []
+            added_ids: list[int] = []
             if add and mapping.emoji.startswith("__calypsa_reaction_unique__:"):
                 sibling_roles = [
                     guild.get_role(row.role_id) for row in rows
@@ -1063,11 +1065,27 @@ class CalypsaBot(commands.Bot):
                 ]
                 if removable:
                     await member.remove_roles(*removable, reason="Calypsa unique reaction-role selection")
+                    removed_ids.extend(item.id for item in removable)
             if add:
                 if role not in member.roles:
                     await member.add_roles(role, reason="Calypsa reaction role")
+                    added_ids.append(role.id)
             elif role in member.roles:
                 await member.remove_roles(role, reason="Calypsa reaction role removed")
+                removed_ids.append(role.id)
+            if added_ids or removed_ids:
+                await self._audit_event(
+                    guild, "reaction_role_panel_selection",
+                    actor_id=member.id, target_id=member.id, channel_id=payload.channel_id,
+                    details={
+                        "message_id": payload.message_id,
+                        "emoji": str(payload.emoji),
+                        "roles_added": sorted(added_ids),
+                        "roles_removed": sorted(removed_ids),
+                        "selection_mode": "unique" if mapping.emoji.startswith("__calypsa_reaction_unique__:") else "multi",
+                        "panel_type": "reaction",
+                    },
+                )
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Reaction role operation failed for member %s.", payload.user_id)
         except Exception:
