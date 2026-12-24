@@ -864,20 +864,33 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                         ReactionRole.message_id == mid,
                     ).with_for_update()
                 )).all())
-                if not rows:
-                    raise HTTPException(status_code=404, detail="Reaction-role panel was not found.")
-                channel_id = rows[0].channel_id
+                panel_rows = [
+                    row for row in rows
+                    if any(
+                        row.emoji.startswith(_reaction_panel_prefix(panel_type, mode))
+                        for panel_type in ("reaction", "buttons", "select")
+                        for mode in ("multi", "unique")
+                    )
+                ]
+                if not panel_rows:
+                    raise HTTPException(status_code=404, detail="Published reaction-role panel was not found.")
+                if len(panel_rows) != len(rows):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
+                    )
+                channel_id = panel_rows[0].channel_id
                 await _discord_api_request(
                     "DELETE", f"/channels/{channel_id}/messages/{mid}",
                     allow_not_found=True,
                 )
-                for row in rows:
+                for row in panel_rows:
                     await session.delete(row)
                 session.add(AuditLogEntry(
                     guild_id=guild_id, event_type="reaction_role_panel_deleted",
                     actor_id=actor_id, channel_id=channel_id,
                     resource_type="discord_message", resource_id=mid,
-                    details={"option_count": len(rows)},
+                    details={"option_count": len(panel_rows)},
                 ))
                 await session.commit()
             return {"deleted": True, "message_id": str(mid)}
