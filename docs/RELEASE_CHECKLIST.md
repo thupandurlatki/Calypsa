@@ -589,3 +589,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify non-HTTP lock and unlock transport exceptions preserve recovery state and create *_outcome_unknown audit events without storing exception messages.
 
 - [ ] Verify prefix and slash help explain lockdown full/slow/disable modes, seconds, required permissions and no-confirmation behavior.
+
+
+## Dashboard reaction-role panel option validation (Part 615)
+
+- [ ] Verify each role-panel option requires a non-empty label and a distinct assignable role.
+- [ ] Verify reaction panels require a unique emoji per option, including equivalent Unicode presentation and duplicate custom-emoji IDs.
+- [ ] Verify buttons and dropdowns continue allowing optional emojis.
+- [ ] Verify invalid forms display an inline error and do not POST to the reaction-panel API.
+- [ ] Verify valid panels still publish, refresh into the panel list and remain deletable.
+- [ ] Preserve the API's server-side role/emoji checks, role hierarchy, roles.manage permission checks and audit events.
