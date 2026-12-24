@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 593 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 615 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1891,3 +1891,6 @@ Updated the prefix command docstring and slash command description to state
 the accepted `full`, `slow`, and `disable` modes, the optional seconds
 argument, required slowmode permission and the removal of confirmation prompts.
 Added help-rendering regressions for both prefix and slash documentation.
+
+
+Dashboard role-panel publishing validates option labels, unique role assignments, and reaction emoji uniqueness before making the API request (Part 615).
