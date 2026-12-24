@@ -1447,3 +1447,15 @@ executor first copies caller input, passes that copy to the validator, records
 its IDs in the bypass audit, then executes that same copy. The Part 569
 concurrency regression covers the entire path, including the authorization
 await between validation and execution.
+
+
+## Explicit Massban approval-bypass grant regression (Part 571)
+
+A member who is not the guild owner can take the direct Massban path when an
+assigned Calypsa role grants all three permissions:
+`moderation.massban`, `moderation.massban.bypass_approval`, and
+`moderation.ban`. The direct service records `massban_approval_bypassed`
+and does not create a `pending_approval` row. This is intentionally separate
+from the two-person review workflow: the bypass permission does not convert a
+pending request into a self-approved request. Discord actor/bot ban permissions,
+target membership, role hierarchy and normal moderation validation still apply.

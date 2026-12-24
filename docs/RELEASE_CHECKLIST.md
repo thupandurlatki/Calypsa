@@ -400,3 +400,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the same snapshot supplies validation IDs, bypass audit IDs and moderation targets.
 - [ ] Run the Part 569 concurrent input-mutation regression through the full service path.
 - [ ] Verify invalid batches still fail before permission/database/audit work.
+
+
+## Explicit Massban bypass grant regression (Part 571)
+
+- [ ] Verify a non-owner with all three explicit RBAC grants enters direct execution without second-person approval.
+- [ ] Verify `massban_approval_bypassed` contains the actor and exact target IDs.
+- [ ] Verify no `massban_approval_requested` event or pending approval row is created for that direct execution.
+- [ ] Verify the separate self-approval regression still rejects requester == reviewer, including for the guild owner.
+- [ ] Verify prefix and slash Massban commands both preserve the direct-bypass branch and command parity.

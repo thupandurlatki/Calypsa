@@ -1589,3 +1589,15 @@ sequence passed to it. This keeps the validator reusable and ensures the
 executor validates and bans the same frozen list. The concurrency regression
 from Part 569 exercises the complete path. No schema or migration change is
 required.
+
+
+### Phase 16 — Release verification (Part 571): explicit direct-bypass grant regression
+
+A non-owner member with the three required RBAC grants
+(`moderation.massban`, `moderation.massban.bypass_approval`, and
+`moderation.ban`) is covered through the public direct-execution service
+boundary. The regression verifies that the batch executes directly, emits the
+`massban_approval_bypassed` audit event, and creates no pending approval
+request. This distinguishes an authorized approval bypass from self-approving
+a two-person request. Prefix and slash command handlers were checked to retain
+the direct-bypass branch. No schema or migration change is required.

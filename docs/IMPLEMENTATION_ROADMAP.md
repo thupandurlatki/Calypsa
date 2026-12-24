@@ -4980,3 +4980,12 @@ changed.
 - Make the direct executor use its frozen target snapshot both for validation and for all later moderation calls.
 - Run the Part 569 input-mutation regression through the complete validator, RBAC gate, audit write and moderation loop.
 - Preserve target uniqueness/guild checks, authorization, audit content and result semantics; no schema or migration change.
+
+
+### Phase 16 — Release verification (Part 571): explicit direct-bypass grant regression
+
+- Add a real RBAC-backed regression for a non-owner member assigned all three required direct-massban permissions.
+- Verify the direct service executes the target without creating a pending approval request.
+- Verify the bypass audit event records the actor and exact target batch.
+- Preserve the separate two-person approval invariant: a requester cannot review their own pending request.
+- Confirm both prefix and slash massban handlers still route a bypass-authorized actor to the direct path; no schema migration is required.

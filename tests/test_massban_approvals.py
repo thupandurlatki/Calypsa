@@ -1847,3 +1847,81 @@ async def test_direct_massban_uses_the_audited_target_snapshot_when_input_list_c
         ))
         assert bypass is not None
         assert bypass.details["target_ids"] == [11, 12]
+
+
+
+@pytest.mark.asyncio
+async def test_non_owner_with_explicit_bypass_grants_executes_without_approval(
+    sessions, monkeypatch,
+):
+    """An explicit bypass grant chooses the direct path, not self-review."""
+    from calypsa.models import GuildRole, MemberRoleAssignment, RolePermission
+
+    executed = []
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            executed.append((actor.id, target.id, action, reason))
+            return SimpleNamespace(case_number=1200 + target.id)
+
+    monkeypatch.setattr(
+        "calypsa.moderation.ModerationService", FakeModerationService,
+    )
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    async with sessions() as session:
+        role = GuildRole(
+            guild_id=100, name="Massban bypass operator",
+            priority=80, is_system=False,
+        )
+        session.add(role)
+        await session.flush()
+        session.add_all([
+            RolePermission(role_id=role.id, permission="moderation.massban"),
+            RolePermission(
+                role_id=role.id, permission="moderation.massban.bypass_approval",
+            ),
+            RolePermission(role_id=role.id, permission="moderation.ban"),
+            MemberRoleAssignment(
+                guild_id=100, user_id=42, role_id=role.id, granted_by=500,
+            ),
+        ])
+        await session.commit()
+
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    targets = [SimpleNamespace(id=11, guild=SimpleNamespace(id=100))]
+
+    results = await execute_massban_without_approval(
+        Database(), guild=guild, actor=actor, targets=targets,
+        reason="Explicit bypass grant",
+    )
+
+    assert results == [
+        {"target_id": 11, "status": "completed", "case_number": 1211},
+    ]
+    assert executed == [(42, 11, "ban", "Explicit bypass grant")]
+    async with sessions() as session:
+        bypass = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_bypassed",
+        ))
+        assert bypass is not None
+        assert bypass.actor_id == 42
+        assert bypass.details["target_ids"] == [11]
+        assert await session.scalar(select(MassbanApprovalRequest)) is None
+        assert await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.event_type == "massban_approval_requested",
+        )) is None
