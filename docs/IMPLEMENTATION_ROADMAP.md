@@ -4842,7 +4842,7 @@ changed.
 
 - Correct the slash `/panic` description to state that it immediately invokes the same guarded full-server lockdown as `/lockdown`.
 - Clarify that both slash commands run after Discord Manage Channels and Calypsa RBAC checks, without an additional button confirmation.
-- Distinguish prefix syntax: `;lockdown full` / `;lockdown CONFIRM` and `;panic CONFIRM` use the same channel sweep; prefix massban remains explicitly confirmation-gated.
+- Historical Part 554 prefix syntax was `;lockdown full` / `;lockdown CONFIRM` and `;panic CONFIRM`. This was superseded by Part 595 and Part 597: current prefix syntax is `;lockdown full`, `;lockdown slow [seconds|disable]`, `;lockdown disable`, and argument-free `;panic`; the retired confirmation forms are rejected. Prefix massban remains explicitly confirmation-gated.
 - Add a regression that command descriptions and the panic callback match the established immediate slash behavior, preserving the existing no-confirmation UI test.
 - No channel mutation policy, permission rules, schema, migration, dependency or command syntax changes.
 
