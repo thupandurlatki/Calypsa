@@ -1648,3 +1648,8 @@ Discord OAuth callback URLs contain one-time authorization codes and signed
 state values. The Dashboard access log therefore uses `calypsa_safe`, which
 records only the normalized path and operational status fields; it omits the
 query string and Referer header. The API's Uvicorn access log remains disabled.
+
+The CI Nginx log-format assertions must remain inside the Docker exec script's
+single-quoted shell payload. Use double-quoted grep patterns and escape
+literal Nginx variables (for example, `"\$uri"`) so the inner shell sees
+the intended strings without premature quote termination.

@@ -535,3 +535,5 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify the rendered Dashboard Nginx access-log format contains only the normalized URI path and excludes request line, request URI/query string and Referer.
 - [ ] Verify OAuth authorization codes, state and issuer query values do not appear in Dashboard or API access logs.
+
+- [ ] Ensure the Docker exec Nginx log assertions preserve literal shell quoting and pass with `nginx -t`.

@@ -5142,3 +5142,11 @@ deliberately excludes the raw request line, query string and Referer header so
 Discord authorization codes, OAuth state values and issuer parameters are not
 copied into Railway access logs. The container-build job validates the rendered
 Nginx configuration and guards against reintroducing query-bearing log fields.
+
+
+### Part 590 — repair Nginx privacy-check shell quoting
+
+The Part 589 container validation runs inside a single-quoted remote shell
+script. Its new grep assertions now use double-quoted patterns and escaped
+Nginx variables, preventing premature shell termination while preserving
+literal checks for the query-free access-log format.
