@@ -5089,3 +5089,11 @@ changed.
 - Verify bypass without `moderation.ban` is denied before Discord member resolution.
 - Preserve Prefix parity, confirmation-time revalidation, service-level checks and audit behavior.
 - Synchronize README status to Part 582; no schema migration is required.
+
+
+### Phase 16 — Release verification (Part 583): exercise guild-owner direct Massban authorization
+
+- Strengthen the end-to-end direct-bypass service regression with a guild owner whose Discord Ban Members flag is false, while Calypsa itself retains the required bot permission.
+- Verify the owner policy grants the three RBAC permissions and Discord's implicit owner authority is honored by the shared executor.
+- Keep the independent self-approval prohibition intact; owner privilege must not turn a pending request into a self-reviewed request.
+- No runtime, schema, migration, dependency or command syntax change.

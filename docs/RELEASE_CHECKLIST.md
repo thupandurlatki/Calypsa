@@ -505,3 +505,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify no-bypass requesters with only `moderation.massban` receive a view with `bypass_approval=False`, even when `moderation.ban` is denied.
 - [ ] Verify bypass without `moderation.ban` is rejected before guild member lookup.
 - [ ] Verify the command uses the same `check_many` permission set as Prefix Massban and the confirmation view.
+
+
+## Guild-owner direct Massban authorization (Part 583)
+
+- [ ] Verify a guild owner can use the explicitly authorized direct-bypass path when their explicit Discord Ban Members flag is false, provided Calypsa has Ban Members and the owner RBAC policy authorizes the three required permissions.
+- [ ] Verify the bypass audit and normal per-target moderation cases are still recorded.
+- [ ] Verify the same owner remains unable to self-approve a pending two-person Massban request.

@@ -1580,3 +1580,13 @@ confirmation view is created with direct bypass enabled. A request-only member
 without bypass and without `moderation.ban` still reaches the two-person
 approval preview. A bypass holder lacking `moderation.ban` is rejected before
 member resolution, so no misleading confirmation appears.
+
+
+## Guild-owner direct Massban authorization (Part 583)
+
+A guild owner has Discord's implicit moderation authority even when a test or
+mock member's explicit `guild_permissions.ban_members` flag is false. The
+shared direct-bypass executor must still require Calypsa's bot Ban Members
+permission and revalidate the owner-scoped RBAC decision. Do not confuse this
+with request review: the requester is still prohibited from approving their
+own pending request, including when the requester is the guild owner.

@@ -604,7 +604,8 @@ async def test_direct_massban_bypass_is_audited_and_uses_moderation_service(monk
     )
     actor = SimpleNamespace(
         id=42, guild=SimpleNamespace(id=100),
-        guild_permissions=SimpleNamespace(ban_members=True),
+        # The guild owner can ban even without an explicit Discord Ban Members flag.
+        guild_permissions=SimpleNamespace(ban_members=False),
     )
     targets = [
         SimpleNamespace(id=11, guild=SimpleNamespace(id=100)),

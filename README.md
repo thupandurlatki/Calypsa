@@ -1729,3 +1729,13 @@ negative regression verifies that a bypass-granted actor missing
 `moderation.ban` is rejected before any member lookup or confirmation is
 created. This complements the Prefix command tests and the final service
 authorization tests.
+
+
+### Phase 16 — Release verification (Part 583): exercise guild-owner direct Massban authorization
+
+The direct-bypass integration regression now covers a guild owner who does not
+have the explicit Discord Ban Members flag in the test object. The shared
+executor must still recognize the owner's implicit Discord authority and the
+RBAC owner policy, while continuing to require Calypsa's own Ban Members
+permission. This does not weaken the separate rule that a requester cannot
+approve their own pending two-person request.
