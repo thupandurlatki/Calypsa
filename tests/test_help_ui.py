@@ -127,3 +127,32 @@ def test_global_lockdown_help_explains_both_required_permissions():
     assert "`;lockdown" in rendered
     assert "channels.lockdown" in rendered
     assert "channels.slowmode" in rendered
+
+
+def test_permission_catalog_appears_in_role_permission_help_category():
+    from types import SimpleNamespace
+
+    from calypsa.bot import permission_catalog_command
+    from calypsa.help_ui import CATEGORY_LABELS, prefix_help_pages, slash_help_pages
+    from calypsa.prefix_commands import PrefixCommands
+
+    assert CATEGORY_LABELS["permission-catalog"] == "Role & Permission Management"
+    prefix_bot = SimpleNamespace(commands=[PrefixCommands.permission_catalog_prefix])
+    prefix_pages = prefix_help_pages(prefix_bot, ";")
+    prefix_fields = [
+        field for page in prefix_pages for field in page.fields
+        if field.name == "Role & Permission Management"
+    ]
+    assert prefix_fields
+    assert "`;permission-catalog`" in prefix_fields[0].value
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    tree.add_command(permission_catalog_command)
+    slash_pages = slash_help_pages(tree, ";")
+    slash_fields = [
+        field for page in slash_pages for field in page.fields
+        if field.name == "Role & Permission Management"
+    ]
+    assert slash_fields
+    assert "`/permission-catalog`" in slash_fields[0].value

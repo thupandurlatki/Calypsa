@@ -1721,3 +1721,10 @@ Do not infer category inheritance from empty allow/deny bits. The persisted
 neutral one. The channel-management suite must cover both: unlock passes
 `overwrite=None` for an originally absent override, but restores an explicit
 `PermissionOverwrite` when the override was present with neutral bitfields.
+
+### Dynamic help categorization (Part 599)
+
+The permission catalog belongs under Role & Permission Management in both
+prefix and slash help. Keep `CATEGORY_LABELS` synchronized with the actual
+registered root commands; add a help UI regression whenever a new top-level
+permission-management command is introduced.

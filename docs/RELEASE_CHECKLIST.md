@@ -572,3 +572,5 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify an explicitly present neutral @everyone overwrite is restored as an explicit overwrite, not removed.
 - [ ] Verify the channel-family snapshot assertions include the Part 593 `present` marker.
+
+- [ ] Verify both `;help` and slash help list `permission-catalog` under Role & Permission Management rather than Other.

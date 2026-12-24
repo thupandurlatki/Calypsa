@@ -5224,3 +5224,11 @@ present but neutral @everyone overwrite, proving unlock restores an explicit
 neutral overwrite rather than removing it and accidentally inheriting the
 category. Together, the absent and explicit-neutral cases cover both sides of
 the Discord category-sync boundary.
+
+
+### Part 599 — categorize the permission catalog in dynamic help
+
+The permission-catalog command was already registered on both command surfaces,
+but its root was not assigned to the Role & Permission Management category.
+Dynamic prefix and slash help now group it with `role` and `permissions`,
+and regression tests verify both renderers expose it in that category.

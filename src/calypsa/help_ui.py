@@ -20,6 +20,7 @@ CATEGORY_LABELS = {
     "lockdown": "Channel Management", "panic": "Channel Management",
     "role": "Role & Permission Management", "roles": "Role & Permission Management",
     "permissions": "Role & Permission Management", "perms": "Role & Permission Management",
+    "permission-catalog": "Role & Permission Management",
     "audit": "Audit Logging", "automod": "Auto Moderation",
     "quarantine": "Member Security", "security": "Server Security",
     "community": "Community", "suggest": "Community", "report": "Community",
