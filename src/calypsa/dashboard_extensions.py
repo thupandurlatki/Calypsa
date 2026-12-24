@@ -589,6 +589,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                         break
                 if recognized_panel:
                     break
+            if not recognized_panel:
+                continue
             panel = panel_map.setdefault(int(row.message_id), {
                 "message_id": str(row.message_id), "channel_id": str(row.channel_id),
                 "panel_type": panel_type, "selection_mode": selection_mode,
