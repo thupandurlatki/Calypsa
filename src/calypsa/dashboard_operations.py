@@ -97,7 +97,7 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
 
     @app.get("/api/v1/guilds/{guild_id}/backups", tags=["dashboard"])
     async def list_guild_backups(guild_id: int, request: Request) -> dict[str, object]:
-        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("backup.manage",))
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("backup.manage",))
         if not permissions.get("backup.manage", False):
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: backup.manage.")
         try:

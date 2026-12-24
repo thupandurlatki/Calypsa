@@ -1,4 +1,6 @@
 from datetime import UTC, datetime
+from pathlib import Path
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -77,3 +79,13 @@ def test_schedule_delivery_resolution_rejects_implicit_string_coercion():
             "confirmation": "I_ACCEPT_DUPLICATE_RISK",
             "note": 12,
         })
+
+
+def test_lockdown_slash_description_stays_within_discord_limit():
+    source = Path(__file__).parents[1] / "src" / "calypsa" / "bot.py"
+    match = re.search(
+        r'name="lockdown",\s*description="([^"]+)"',
+        source.read_text(encoding="utf-8"),
+    )
+    assert match is not None
+    assert len(match.group(1)) <= 100
