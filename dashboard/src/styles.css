@@ -746,3 +746,36 @@ footer {
   .operation-actions { justify-content: start; }
   .operation-actions .secondary-button, .operation-actions .danger-button { width: auto; }
 }
+
+
+.extensions-panel {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid rgba(98, 180, 255, .20);
+  border-radius: 14px;
+  background: rgba(38, 91, 133, .055);
+}
+.extensions-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.extension-json {
+  margin: 0;
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(0,0,0,.18);
+  color: #aeb5c8;
+  font: 10px/1.55 "DM Mono", monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.extensions-panel .operations-subpanel > .operations-list {
+  max-height: 460px;
+  overflow: auto;
+}
+@media (max-width: 700px) {
+  .extensions-heading { align-items: stretch; flex-direction: column; }
+}
