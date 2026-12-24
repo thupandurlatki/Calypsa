@@ -537,3 +537,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify OAuth authorization codes, state and issuer query values do not appear in Dashboard or API access logs.
 
 - [ ] Ensure the Docker exec Nginx log assertions preserve literal shell quoting and pass with `nginx -t`.
+
+- [ ] Verify full lockdown deny permissions for text/forum/media, stage, voice and category channel families, and the conservative fallback path.
+- [ ] Verify unrelated channel overwrite bits are preserved and the exact original allow/deny pair is recorded for restoration.

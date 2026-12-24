@@ -517,3 +517,145 @@ async def test_lock_unique_constraint_race_rolls_back_before_discord_mutation():
         await service.lock(channel, actor)
     session.rollback.assert_awaited_once()
     channel.set_permissions.assert_not_awaited()
+
+
+
+@pytest.mark.parametrize(
+    ("channel_type", "locked_permissions"),
+    [
+        (discord.TextChannel, (
+            "send_messages", "send_messages_in_threads",
+            "create_public_threads", "create_private_threads",
+        )),
+        (discord.ForumChannel, (
+            "send_messages", "send_messages_in_threads",
+            "create_public_threads", "create_private_threads",
+        )),
+        (discord.StageChannel, ("connect", "speak", "request_to_speak")),
+        (discord.VoiceChannel, (
+            "connect", "speak", "stream", "use_voice_activation",
+            "use_soundboard", "use_external_sounds", "use_embedded_activities",
+            "send_voice_messages",
+        )),
+        (discord.CategoryChannel, (
+            "send_messages", "send_messages_in_threads",
+            "create_public_threads", "create_private_threads",
+            "connect", "speak", "stream", "request_to_speak",
+        )),
+        *(
+            [(discord.MediaChannel, (
+                "send_messages", "send_messages_in_threads",
+                "create_public_threads", "create_private_threads",
+            ))]
+            if hasattr(discord, "MediaChannel") else []
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_lock_applies_channel_family_permissions_and_preserves_unrelated_overwrites(
+    channel_type, locked_permissions,
+):
+    """Every first-class guild channel family receives its intended deny set."""
+    from types import SimpleNamespace
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        everyone = object()
+        guild = SimpleNamespace(
+            id=1300, owner_id=1301,
+            me=SimpleNamespace(id=1302),
+            default_role=everyone,
+        )
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        original = discord.PermissionOverwrite(
+            send_messages=True,
+            connect=True,
+            manage_messages=True,
+            read_message_history=True,
+        )
+        channel = Mock(spec=channel_type)
+        channel.id = 1310
+        channel.name = channel_type.__name__
+        channel.guild = guild
+        channel.permissions_for = Mock(return_value=discord.Permissions(manage_channels=True))
+        channel.overwrites_for = Mock(return_value=original)
+        channel.set_permissions = AsyncMock()
+
+        async with sessions() as session:
+            await ChannelManagementService(session).lock(channel, actor)
+            channel.set_permissions.assert_awaited_once()
+            applied = channel.set_permissions.await_args.kwargs["overwrite"]
+            for permission_name in locked_permissions:
+                if hasattr(applied, permission_name):
+                    assert getattr(applied, permission_name) is False, (
+                        f"{channel_type.__name__}.{permission_name} was not denied"
+                    )
+            assert applied.manage_messages is True
+            assert applied.read_message_history is True
+            saved = await session.scalar(select(ChannelLockState).where(
+                ChannelLockState.guild_id == guild.id,
+                ChannelLockState.channel_id == channel.id,
+            ))
+            assert saved is not None
+            assert saved.original_overwrite == {
+                "allow": original.pair()[0].value,
+                "deny": original.pair()[1].value,
+            }
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild.id,
+                AuditLogEntry.event_type == "channel_lock",
+                AuditLogEntry.channel_id == channel.id,
+            ))
+            assert event is not None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_lock_fallback_channel_family_denies_send_and_connect_without_touching_other_flags():
+    from types import SimpleNamespace
+
+    class OtherGuildChannel:
+        def __init__(self, guild, everyone, original):
+            self.id = 1320
+            self.name = "other-channel"
+            self.guild = guild
+            self._everyone = everyone
+            self._original = original
+            self.set_permissions = AsyncMock()
+
+        def permissions_for(self, _member):
+            return discord.Permissions(manage_channels=True)
+
+        def overwrites_for(self, role):
+            assert role is self._everyone
+            return self._original
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        everyone = object()
+        guild = SimpleNamespace(
+            id=1330, owner_id=1331,
+            me=SimpleNamespace(id=1332),
+            default_role=everyone,
+        )
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        original = discord.PermissionOverwrite(
+            send_messages=True, connect=True, manage_messages=True,
+        )
+        channel = OtherGuildChannel(guild, everyone, original)
+        async with sessions() as session:
+            await ChannelManagementService(session).lock(channel, actor)
+        applied = channel.set_permissions.await_args.kwargs["overwrite"]
+        assert applied.send_messages is False
+        assert applied.connect is False
+        assert applied.manage_messages is True
+    finally:
+        await engine.dispose()

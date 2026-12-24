@@ -1653,3 +1653,12 @@ The CI Nginx log-format assertions must remain inside the Docker exec script's
 single-quoted shell payload. Use double-quoted grep patterns and escape
 literal Nginx variables (for example, `"\$uri"`) so the inner shell sees
 the intended strings without premature quote termination.
+
+### Lockdown channel-family verification (Part 591)
+
+The lock service uses distinct deny sets for text/forum/media, stage, voice and
+category channels, while keeping unrelated permission overwrites unchanged.
+Threads inherit their parent channel's permission overwrites. Run the parameterized
+channel-management tests when upgrading discord.py or adding another guild
+channel type; new types must be assigned to an explicit family or the fallback
+set must remain conservative.

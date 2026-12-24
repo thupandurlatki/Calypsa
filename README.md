@@ -1767,3 +1767,12 @@ The Part 589 container validation runs inside a single-quoted remote shell
 script. Its new grep assertions now use double-quoted patterns and escaped
 Nginx variables, preventing premature shell termination while preserving
 literal checks for the query-free access-log format.
+
+
+### Part 591 — verify lockdown permission maps across Discord channel families
+
+Added parameterized lock regressions for text, announcement-compatible text,
+forum, media (when supported by the installed Discord library), stage, voice
+and category channels, plus the conservative fallback path for other guild
+channel classes. Each test verifies the expected deny set, preserves unrelated
+overwrites, and confirms the original permission pair and audit event are saved.
