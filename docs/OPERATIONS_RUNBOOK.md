@@ -1414,3 +1414,15 @@ that handler is unavailable it uses the plugin's supported fallback. Reproduce
 a timeout by running the displayed node ID alone, then inspect the stack dump
 before changing application code. The plugin is development-only and is not
 installed into the bot, API or dashboard production images.
+
+
+## Independent massban reviewer identity (Part 568)
+
+A requester must never review or execute their own approval request. This is an
+identity invariant separate from RBAC: even a Discord guild owner who passes
+permission checks is rejected when their ID matches the requester's ID. The
+shared review transition leaves the request pending and writes no approval
+audit event. The execution-claim transition also fails closed for a persisted
+record with matching requester/reviewer IDs, including legacy or corrupted
+state. Do not weaken the identity comparison when adding new command or API
+entry points.

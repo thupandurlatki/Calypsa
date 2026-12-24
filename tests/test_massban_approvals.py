@@ -1715,3 +1715,69 @@ async def test_direct_massban_rechecks_all_bypass_grants_at_service_boundary(
             AuditLogEntry.event_type == "massban_approval_bypassed",
         ))
         assert bypass_event is None
+
+
+@pytest.mark.asyncio
+async def test_massban_requester_cannot_self_approve_through_public_service_even_as_owner(sessions):
+    async with sessions() as session:
+        guild = SimpleNamespace(id=100, owner_id=42)
+        actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+        service = MassbanApprovalService(session)
+        request = await service.create_request(
+            guild=guild,
+            actor=actor,
+            guild_id=100,
+            requester_id=42,
+            target_user_ids=[11, 12],
+            reason="Self-approval regression",
+        )
+        await session.commit()
+
+        async with session.begin():
+            approved = await service.review_request(
+                guild=guild,
+                actor=actor,
+                guild_id=100,
+                request_id=request.id,
+                reviewer_id=42,
+                approve=True,
+            )
+            approval_events = list((await session.scalars(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 100,
+                    AuditLogEntry.event_type == "massban_approval_approved",
+                )
+            )).all())
+
+        assert approved is False
+        assert request.status == "pending_approval"
+        assert request.reviewer_id is None
+        assert approval_events == []
+
+
+@pytest.mark.asyncio
+async def test_self_reviewed_legacy_massban_record_cannot_be_claimed_for_execution(sessions):
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+        request = await service._create_request_unchecked(
+            guild_id=100,
+            requester_id=42,
+            target_user_ids=[11],
+            reason="Legacy self-review regression",
+        )
+        await session.commit()
+
+        async with session.begin():
+            request.status = "approved"
+            request.reviewer_id = 42
+            request.reviewed_at = datetime.now(UTC)
+            await session.flush()
+            claimed = await service._claim_execution_unchecked(
+                guild_id=100,
+                request_id=request.id,
+                reviewer_id=42,
+            )
+
+        assert claimed is None
+        assert request.status == "approved"
+        assert request.reviewer_id == request.requester_id

@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 567 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 568 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1556,3 +1556,15 @@ node IDs so a stalled test is identifiable from the last reported case, and a
 timeout produces a stack dump instead of allowing one test to consume an
 unbounded runner window. Runtime dependencies, application behavior, database
 schema and production configuration are unchanged.
+
+
+### Phase 16 — Release verification (Part 568): preserve independent massban review
+
+The public massban review service is regression-tested to reject a requester
+trying to approve their own request, including when that requester is the
+Discord guild owner and therefore passes normal RBAC authorization. The test
+also verifies that no approval audit event or reviewer assignment is written.
+A second regression proves a legacy or corrupted record whose requester and
+reviewer IDs match cannot consume an execution claim. The independent
+second-staff approval requirement remains unchanged; no application logic,
+schema or migration changes are needed.

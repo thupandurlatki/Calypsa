@@ -373,3 +373,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify CI prints verbose node IDs for unit and PostgreSQL integration tests.
 - [ ] Verify a deliberately stalled test reports the active node and stack dump rather than hanging indefinitely.
 - [ ] Verify the plugin is not included in production dependencies and no application/runtime behavior or schema changes occur.
+
+
+## Independent massban reviewer regression (Part 568)
+
+- [ ] Verify a requester with guild-owner RBAC authority still cannot approve their own request through the public service.
+- [ ] Verify self-review leaves the request pending, reviewer ID unset, and no approval audit event written.
+- [ ] Verify an approved persisted record with requester ID equal to reviewer ID cannot consume an execution claim.
+- [ ] Verify an independent reviewer can still approve and claim execution under existing Discord and Calypsa permission checks.
+- [ ] Verify the two-person approval and explicit bypass paths, command syntax and schema remain unchanged.

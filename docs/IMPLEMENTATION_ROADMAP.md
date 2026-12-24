@@ -4956,3 +4956,11 @@ changed.
 - Emit verbose pytest node IDs in the unit-test and PostgreSQL integration jobs so the last running case is visible in CI logs.
 - Make a genuinely stuck test fail with a stack dump instead of consuming the full runner window without identifying the active case.
 - Keep the plugin out of production dependencies; no runtime behavior, application config, schema, migration, command, RBAC or Railway variable changes.
+
+
+### Phase 16 — Release verification (Part 568): preserve independent massban review
+
+- Exercise the public reviewer service with a requester who is also the Discord guild owner; owner-level RBAC must not override the independent-reviewer identity rule.
+- Assert self-review leaves the request pending, reviewer ID unset, and no approval audit event written.
+- Verify a persisted/legacy approved row with matching requester and reviewer IDs cannot claim execution.
+- Preserve the current two-person approval and explicit direct-bypass permissions; no runtime logic, schema, migration, dependency or command-syntax changes.
