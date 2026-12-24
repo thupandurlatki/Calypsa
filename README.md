@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 577 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 578 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1672,3 +1672,12 @@ route test aligned with Part 576's new preflight check rather than leaving a
 stale two-permission expectation. The direct service boundary remains the
 final authority, and two-person request submission remains available without
 the requester's own `moderation.ban` grant.
+
+
+### Phase 16 — Release verification (Part 578): preserve request-only Massban permissions
+
+A regression verifies that a user with `moderation.massban` but without the
+direct-bypass grant still submits a normal two-person approval request. The
+requester is not required to hold `moderation.ban`; that permission remains
+the independent reviewer's requirement. This protects the ordinary approval
+workflow from the new direct-path preflight introduced in Part 576.

@@ -463,3 +463,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the negative prefix path rejects missing `moderation.ban` without invoking the executor.
 - [ ] Verify the slash confirmation view performs the same three-grant check.
 - [ ] Verify normal two-person request creation is not made dependent on requester `moderation.ban`.
+
+
+## Request-only Massban permission regression (Part 578)
+
+- [ ] Verify a requester with `moderation.massban` and no bypass grant creates a pending two-person request.
+- [ ] Verify the requester's `moderation.ban` permission is not queried or required.
+- [ ] Verify the direct executor is not invoked.
+- [ ] Verify an independent reviewer still needs `moderation.massban.approve` and `moderation.ban`.
+- [ ] Verify direct-bypass command paths still require all three RBAC grants.

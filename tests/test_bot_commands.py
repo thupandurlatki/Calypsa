@@ -2245,3 +2245,77 @@ async def test_prefix_direct_bypass_requires_moderation_ban_before_execution(mon
         "Missing Calypsa permission: moderation.ban for direct Massban.",
         mention_author=False,
     )
+
+
+
+@pytest.mark.asyncio
+async def test_prefix_massban_without_bypass_still_submits_two_person_request(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.massban_approvals import MassbanApprovalService
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.rbac import RBACService
+
+    checked = []
+    created = []
+
+    async def permission_check(self, subject, permission):
+        checked.append(permission)
+        return SimpleNamespace(allowed=permission == "moderation.massban")
+
+    async def create_request(
+        self, *, guild, actor, guild_id, requester_id, target_user_ids, reason,
+    ):
+        created.append((guild_id, requester_id, list(target_user_ids), reason))
+        return SimpleNamespace(id=77)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def commit(self):
+            return None
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+    target = SimpleNamespace(id=11, guild=SimpleNamespace(id=100))
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        get_member=lambda member_id: target if member_id == 11 else None,
+    )
+    database = Database()
+    cog = PrefixCommands(SimpleNamespace(database=database))
+    monkeypatch.setattr(cog, "_database", lambda ctx: (database, guild, actor))
+
+    async def massban_allowed(*args, **kwargs):
+        return True
+
+    monkeypatch.setattr(cog, "_allowed", massban_allowed)
+    monkeypatch.setattr(RBACService, "check", permission_check)
+    monkeypatch.setattr(MassbanApprovalService, "create_request", create_request)
+    direct_executor = AsyncMock()
+    monkeypatch.setattr(
+        "calypsa.prefix_commands.execute_massban_without_approval",
+        direct_executor,
+    )
+    ctx = SimpleNamespace(reply=AsyncMock())
+
+    await cog.massban_prefix.callback(
+        cog, ctx, "11", "CONFIRM", reason="Needs independent reviewer",
+    )
+
+    assert checked == [
+        "moderation.massban",
+        "moderation.massban.bypass_approval",
+    ]
+    assert created == [(100, 42, [11], "Needs independent reviewer")]
+    direct_executor.assert_not_awaited()
+    ctx.reply.assert_awaited_once()
+    assert "submitted for independent staff approval" in ctx.reply.await_args.args[0]

@@ -5044,3 +5044,12 @@ changed.
 - Keep the negative preflight regression proving a missing ban grant stops the direct route.
 - Verify request-only users still reach the two-person workflow without needing the ban grant.
 - Synchronize README status to Part 577; no schema or migration change.
+
+
+### Phase 16 — Release verification (Part 578): preserve request-only Massban permissions
+
+- Add a command-level regression for a requester who has `moderation.massban` but no `moderation.massban.bypass_approval`.
+- Verify the handler submits the durable two-person request and does not call the direct executor.
+- Verify it does not require the requester's `moderation.ban` grant; the independent reviewer remains responsible for approving with `moderation.ban`.
+- Preserve direct-bypass three-grant checks and requester/reviewer identity isolation.
+- Synchronize README status to Part 578; no schema migration is required.

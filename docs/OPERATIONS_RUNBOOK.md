@@ -1525,3 +1525,14 @@ checked after Part 576: `moderation.massban`,
 positive test (all grants present, direct executor invoked) and negative test
 (missing ban grant, direct executor not invoked). The direct execution service
 continues to revalidate all three independently.
+
+
+## Request-only Massban permission path (Part 578)
+
+A user with `moderation.massban` but without
+`moderation.massban.bypass_approval` must still be able to submit a request
+for independent review. Do not require the requester's `moderation.ban`
+permission on this path; the reviewing staff member must hold
+`moderation.massban.approve` and `moderation.ban` to approve and execute.
+The new command-level regression guards against accidentally applying the
+direct-execution permission contract to ordinary request submission.
