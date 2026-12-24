@@ -1265,10 +1265,12 @@ being processed, so it cannot interrupt a request or direct execution in flight.
 Slash `/lockdown` and `/panic` immediately start the full-server channel sweep
 after checking the actor and bot Discord Manage Channels permissions and both
 Calypsa grants, `channels.lockdown` and `channels.lock`. They do not display an
-additional confirmation button. Prefix callers use `;lockdown full` or
-`;lockdown CONFIRM`; `;panic CONFIRM` is the prefix panic alias. Every path
-continues to use the shared channel-management service, which rechecks the actor
-and bot permissions and records each channel's saved overwrite/audit state.
+additional confirmation button. Prefix callers use `;lockdown full`,
+`;lockdown slow [seconds|disable]`, or `;lockdown disable`; `;panic` is an
+argument-free alias for full lockdown. Retired `CONFIRM` arguments are rejected.
+Every path continues to use the shared channel-management service, which
+rechecks the actor and bot permissions and records each channel's saved
+overwrite/audit state.
 
 
 ## Scheduled-job cancellation concurrency (Part 556)

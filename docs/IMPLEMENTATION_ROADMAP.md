@@ -5298,3 +5298,14 @@ Updated the prefix command docstring and slash command description to state
 the accepted `full`, `slow`, and `disable` modes, the optional seconds
 argument, required slowmode permission and the removal of confirmation prompts.
 Added help-rendering regressions for both prefix and slash documentation.
+
+
+### Part 607 — align prefix lockdown mode naming and operator documentation
+
+Renamed the shared prefix lockdown helper argument from `confirmation` to
+`mode`, matching the public `full`, `slow` and `disable` interface. Added a
+signature regression so a confirmation-token parameter cannot accidentally
+return. Updated the README, operations runbook and release checklist to remove
+retired `CONFIRM` lockdown/panic examples and describe argument-free `;panic`.
+The separate confirmation-gated massban workflow is unchanged. No migration,
+permission, dependency or Dashboard API change is required.

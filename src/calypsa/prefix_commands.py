@@ -851,10 +851,10 @@ class PrefixCommands(commands.Cog):
         await self._lockdown(ctx, "full")
 
     async def _lockdown(
-        self, ctx: commands.Context, confirmation: str, seconds: str | None = None,
+        self, ctx: commands.Context, mode: str, seconds: str | None = None,
     ) -> None:
         database, guild, actor = self._database(ctx)
-        mode = confirmation.strip().casefold()
+        mode = mode.strip().casefold()
         if mode == "slow":
             # Global slowmode is a server-wide emergency action, not merely the
             # ordinary per-channel slowmode command. Require the global grant

@@ -253,7 +253,8 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify slash `/lockdown` and `/panic` have descriptions that accurately state immediate execution after authorization.
 - [ ] Verify `/panic` delegates to the same lockdown callback as `/lockdown`.
 - [ ] Verify slash commands do not add a confirmation UI; retain the regression for immediate execution.
-- [ ] Verify prefix `;lockdown full`, `;lockdown CONFIRM` and `;panic CONFIRM` remain documented distinctly from slash behavior.
+- [ ] Verify prefix `;lockdown full`, `;lockdown slow [seconds|disable]` and `;lockdown disable` work without a confirmation argument; `;panic` is argument-free and delegates to full lockdown.
+- [ ] Verify retired `CONFIRM` arguments are rejected for lockdown/panic while prefix massban remains confirmation-gated.
 - [ ] Verify prefix massban remains confirmation-gated.
 
 
@@ -589,3 +590,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify non-HTTP lock and unlock transport exceptions preserve recovery state and create *_outcome_unknown audit events without storing exception messages.
 
 - [ ] Verify prefix and slash help explain lockdown full/slow/disable modes, seconds, required permissions and no-confirmation behavior.
+
+
+## Prefix lockdown mode naming and documentation parity (Part 607)
+
+- [x] Rename the shared prefix lockdown helper input from a confirmation token to an explicit mode and guard its signature with a regression test.
+- [x] Align README command inventory and operator guidance with the argument-free panic command and the full/slow/disable lockdown modes.
+- [x] Align the operations runbook and historical command-surface checklist with the current behavior; preserve the separate confirmation requirement for massban.
+- [x] Preserve existing prefix/slash RBAC checks, per-channel Discord permission checks, saved-overwrite recovery and audit behavior.
+- [x] No database migration, permission, dependency, dashboard endpoint or command syntax change.

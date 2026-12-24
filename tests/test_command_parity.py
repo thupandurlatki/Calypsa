@@ -230,6 +230,14 @@ def test_lockdown_prefix_accepts_text_duration_for_disable_alias():
     assert command.params["seconds"].annotation == (str | None)
 
 
+def test_lockdown_internal_helper_uses_mode_not_confirmation_parameter():
+    from calypsa.prefix_commands import PrefixCommands
+
+    parameters = inspect.signature(PrefixCommands._lockdown).parameters
+    assert list(parameters) == ["self", "ctx", "mode", "seconds"]
+    assert parameters["seconds"].default is None
+
+
 def test_lockdown_slowmode_targets_all_guild_text_channels():
     from pathlib import Path
 
