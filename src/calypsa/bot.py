@@ -20,7 +20,7 @@ from calypsa.database import Database
 from calypsa.command_sync import CommandSyncService, command_tree_fingerprint
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
-from calypsa.models import AutoModRule
+from calypsa.models import AutoModRule, ReactionRole
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
 from calypsa.structure_recovery import StructureSnapshotService
@@ -71,6 +71,7 @@ class CalypsaBot(commands.Bot):
         self._automod_enabled_cache: dict[int, tuple[float, bool]] = {}
         self._automod_cache_ttl = 5.0
         self._role_expiry_task: asyncio.Task | None = None
+        self._reaction_role_locks: dict[tuple[int, int, int], asyncio.Lock] = {}
         self._community_worker_task: asyncio.Task | None = None
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
@@ -183,6 +184,8 @@ class CalypsaBot(commands.Bot):
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         if interaction.type is discord.InteractionType.application_command:
             self._start_command_timer(interaction.id)
+        elif interaction.type is discord.InteractionType.component:
+            await self._handle_reaction_role_component(interaction)
 
     async def on_app_command_completion(
         self, interaction: discord.Interaction, command: app_commands.Command,
@@ -861,6 +864,144 @@ class CalypsaBot(commands.Bot):
                     log.exception("Community giveaway worker failed.")
             await asyncio.sleep(15)
 
+    async def _handle_reaction_role_component(self, interaction: discord.Interaction) -> None:
+        """Handle persistent role-panel buttons and select menus without in-memory views."""
+        if self.database is None or interaction.guild is None or interaction.message is None:
+            return
+        data = interaction.data if isinstance(interaction.data, dict) else {}
+        custom_id = data.get("custom_id")
+        if not isinstance(custom_id, str):
+            return
+        parts = custom_id.split(":")
+        if len(parts) == 3 and parts[0] == "calypsa_rr_button":
+            _, mode, role_text = parts
+            panel_type = "buttons"
+        elif len(parts) == 2 and parts[0] == "calypsa_rr_select":
+            _, mode = parts
+            role_text = ""
+            panel_type = "select"
+        else:
+            return
+        if mode not in {"multi", "unique"}:
+            return
+        try:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            guild = interaction.guild
+            message_id = interaction.message.id
+            member = interaction.user
+            if not isinstance(member, discord.Member):
+                member = await guild.fetch_member(interaction.user.id)
+            if member.bot:
+                await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
+                return
+            if member.id == guild.owner_id:
+                await interaction.followup.send("The server owner does not need to self-assign roles.", ephemeral=True)
+                return
+            prefix = f"__calypsa_{panel_type}_{mode}__:"
+            async with self.database.session() as session:
+                rows = list((await session.scalars(
+                    select(ReactionRole).where(
+                        ReactionRole.guild_id == guild.id,
+                        ReactionRole.message_id == message_id,
+                    ).order_by(ReactionRole.id.asc()).limit(100)
+                )).all())
+            panel_rows = [row for row in rows if row.emoji.startswith(prefix)]
+            configured_ids = {row.role_id for row in panel_rows}
+            if not configured_ids:
+                await interaction.followup.send("This role panel is no longer configured.", ephemeral=True)
+                return
+            if panel_type == "buttons":
+                if not role_text.isascii() or not role_text.isdecimal() or int(role_text) not in configured_ids:
+                    await interaction.followup.send("That button is not part of this role panel.", ephemeral=True)
+                    return
+                requested_ids = {int(role_text)}
+            else:
+                raw_values = data.get("values", [])
+                if not isinstance(raw_values, list) or any(not isinstance(value, str) for value in raw_values):
+                    await interaction.followup.send("The selected role values are invalid.", ephemeral=True)
+                    return
+                if len(raw_values) != len(set(raw_values)):
+                    await interaction.followup.send("Duplicate role selections are not allowed.", ephemeral=True)
+                    return
+                if mode == "unique" and len(raw_values) > 1:
+                    await interaction.followup.send("Choose only one role in this panel.", ephemeral=True)
+                    return
+                if any(not value.isascii() or not value.isdecimal() for value in raw_values):
+                    await interaction.followup.send("The selected role values are invalid.", ephemeral=True)
+                    return
+                requested_ids = {int(value) for value in raw_values}
+                if not requested_ids.issubset(configured_ids):
+                    await interaction.followup.send("One or more selected roles are not part of this panel.", ephemeral=True)
+                    return
+            lock_key = (guild.id, message_id, member.id)
+            if len(self._reaction_role_locks) > 1000:
+                for stale_key, stale_lock in list(self._reaction_role_locks.items()):
+                    if stale_key != lock_key and not stale_lock.locked():
+                        self._reaction_role_locks.pop(stale_key, None)
+                    if len(self._reaction_role_locks) <= 750:
+                        break
+            lock = self._reaction_role_locks.setdefault(lock_key, asyncio.Lock())
+            async with lock:
+                me = guild.me
+                if me is None or not me.guild_permissions.manage_roles:
+                    await interaction.followup.send("Calypsa needs Manage Roles to update this selection.", ephemeral=True)
+                    return
+                if member.top_role >= me.top_role:
+                    await interaction.followup.send("Calypsa cannot manage roles for a member at or above its highest role.", ephemeral=True)
+                    return
+                role_map = {role.id: role for role in guild.roles}
+                panel_roles = [role_map.get(role_id) for role_id in configured_ids]
+                if any(
+                    role is None or role.is_default() or role.managed or role >= me.top_role
+                    for role in panel_roles
+                ):
+                    await interaction.followup.send("A role in this panel is missing or no longer manageable. Ask a server manager to update it.", ephemeral=True)
+                    return
+                owned_ids = {role.id for role in member.roles}
+                if panel_type == "buttons":
+                    target_id = next(iter(requested_ids))
+                    if target_id in owned_ids:
+                        to_add: set[int] = set()
+                        to_remove = {target_id}
+                    else:
+                        to_add = {target_id}
+                        to_remove = (configured_ids - {target_id}) & owned_ids if mode == "unique" else set()
+                else:
+                    to_add = requested_ids - owned_ids
+                    to_remove = (configured_ids & owned_ids) - requested_ids
+                added_roles = [role_map[item] for item in sorted(to_add)]
+                removed_roles = [role_map[item] for item in sorted(to_remove)]
+                if added_roles:
+                    await member.add_roles(*added_roles, reason="Calypsa role-selection panel")
+                if removed_roles:
+                    await member.remove_roles(*removed_roles, reason="Calypsa role-selection panel")
+                if to_add or to_remove:
+                    await self._audit_event(
+                        guild, "reaction_role_panel_selection",
+                        actor_id=member.id, target_id=member.id,
+                        channel_id=interaction.channel_id,
+                        details={
+                            "message_id": message_id,
+                            "panel_type": panel_type,
+                            "selection_mode": mode,
+                            "roles_added": sorted(to_add),
+                            "roles_removed": sorted(to_remove),
+                        },
+                    )
+                if panel_type == "buttons":
+                    status = "Role removed." if to_remove else "Role added."
+                else:
+                    status = f"Selection saved: {len(requested_ids)} role(s) active."
+                await interaction.followup.send(status, ephemeral=True)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            log.exception("Discord rejected a role panel component interaction.")
+            if interaction.response.is_done():
+                await interaction.followup.send("Discord could not update your roles. Check Calypsa's role permissions and hierarchy.", ephemeral=True)
+        except Exception:
+            log.exception("Role panel component processing failed.")
+            if interaction.response.is_done():
+                await interaction.followup.send("The role panel could not be processed. Please try again or contact a server manager.", ephemeral=True)
+
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
         await self._handle_reaction_role(payload, add=True)
 
@@ -888,20 +1029,44 @@ class CalypsaBot(commands.Bot):
             return
         try:
             async with self.database.session() as session:
-                mapping = await RoleLifecycleService(session).find_reaction_role(
+                service = RoleLifecycleService(session)
+                mapping = await service.find_reaction_role(
                     guild.id, payload.message_id, str(payload.emoji)
                 )
+                rows = list((await session.scalars(
+                    select(ReactionRole).where(
+                        ReactionRole.guild_id == guild.id,
+                        ReactionRole.message_id == payload.message_id,
+                    ).order_by(ReactionRole.id.asc()).limit(100)
+                )).all())
             if mapping is None:
                 return
             role = guild.get_role(mapping.role_id)
             me = guild.me
-            if role is None or role.is_default() or role.managed or me is None:
+            if (
+                role is None or role.is_default() or role.managed or me is None
+                or not me.guild_permissions.manage_roles or role >= me.top_role
+                or member.top_role >= me.top_role
+            ):
                 return
-            if not me.guild_permissions.manage_roles or role >= me.top_role:
-                return
+            if add and mapping.emoji.startswith("__calypsa_reaction_unique__:"):
+                sibling_roles = [
+                    guild.get_role(row.role_id) for row in rows
+                    if row.emoji.startswith("__calypsa_reaction_unique__:")
+                    and row.role_id != mapping.role_id
+                ]
+                removable = [
+                    sibling for sibling in sibling_roles
+                    if sibling is not None and sibling in member.roles
+                    and not sibling.is_default() and not sibling.managed
+                    and sibling < me.top_role
+                ]
+                if removable:
+                    await member.remove_roles(*removable, reason="Calypsa unique reaction-role selection")
             if add:
-                await member.add_roles(role, reason="Calypsa reaction role")
-            else:
+                if role not in member.roles:
+                    await member.add_roles(role, reason="Calypsa reaction role")
+            elif role in member.roles:
                 await member.remove_roles(role, reason="Calypsa reaction role removed")
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Reaction role operation failed for member %s.", payload.user_id)
