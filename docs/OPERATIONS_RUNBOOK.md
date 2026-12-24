@@ -1751,3 +1751,10 @@ successful or ambiguous side effect in audit history.
 The bulk command checks `channels.lockdown`; each individual unlock then
 checks the actor and bot's actual channel-scoped `manage_channels` access and
 the `channels.unlock` RBAC permission via `ChannelManagementService`.
+
+### Massban request input snapshot (Part 603)
+
+The durable request target list is snapshotted before RBAC and pending-capacity
+database awaits. Do not move caller-list copying below either await or use the
+original mutable list after validation. Both public and internal request
+creation paths keep this defensive boundary.

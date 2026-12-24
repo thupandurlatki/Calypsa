@@ -1853,3 +1853,14 @@ Manage Channels precheck even though its shared service already validates the
 actor and bot per channel. Removed that inconsistent gate so channel-scoped
 moderators can restore locks on the channels they manage, with Calypsa
 `channels.lockdown` still required for the bulk operation.
+
+
+### Part 603 — snapshot massban approval targets before awaited checks
+
+The public request path previously held a caller-owned mutable target list
+across its awaited RBAC check, then validated and stored it after the await.
+The internal creation path also reused that list across awaited capacity-lock
+and database-count operations. Both entry points now copy the list before
+their first await and validate/store only that snapshot. Regression tests
+mutate the original list during both awaits and prove the durable request
+retains the original validated target IDs.

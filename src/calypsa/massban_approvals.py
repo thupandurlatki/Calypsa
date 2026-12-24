@@ -123,13 +123,16 @@ class MassbanApprovalService:
             raise MassbanApprovalError("Massban requester must belong to the target server.")
         if getattr(actor, "id", None) != requester_id or getattr(guild, "id", None) != guild_id:
             raise MassbanApprovalError("Massban requester identity does not match the request.")
+        # Snapshot caller-owned target IDs before the awaited RBAC check. A
+        # mutable list must not be able to change between validation and save.
+        target_snapshot = list(target_user_ids) if isinstance(target_user_ids, list) else target_user_ids
         if not await _massban_rbac_permissions_available(
             self.session, guild, actor, ("moderation.massban",),
         ):
             raise MassbanApprovalError("Missing Calypsa permission: moderation.massban.")
         return await self._create_request_unchecked(
             guild_id=guild_id, requester_id=requester_id,
-            target_user_ids=target_user_ids, reason=reason, now=now,
+            target_user_ids=target_snapshot, reason=reason, now=now,
         )
 
     async def _create_request_unchecked(
@@ -143,15 +146,18 @@ class MassbanApprovalService:
         requester_id = _positive_integer(
             requester_id, "Requester ID", maximum=MAX_POSTGRES_BIGINT
         )
+        # Also defend the internal entry point: the request payload must remain
+        # unchanged across capacity locks and database count queries.
+        target_snapshot = list(target_snapshot) if isinstance(target_snapshot, list) else target_snapshot
         current = _current_time(now)
         if not isinstance(reason, str):
             raise MassbanApprovalError("Reason must be a string.")
         clean_reason = reason.strip()
         if (
-            not isinstance(target_user_ids, list)
-            or not 1 <= len(target_user_ids) <= MAX_MASSBAN_TARGETS
-            or any(type(item) is not int or not 1 <= item <= 9_223_372_036_854_775_807 for item in target_user_ids)
-            or len(set(target_user_ids)) != len(target_user_ids)
+            not isinstance(target_snapshot, list)
+            or not 1 <= len(target_snapshot) <= MAX_MASSBAN_TARGETS
+            or any(type(item) is not int or not 1 <= item <= 9_223_372_036_854_775_807 for item in target_snapshot)
+            or len(set(target_snapshot)) != len(target_snapshot)
         ):
             raise MassbanApprovalError("Massban requests require 1–5 unique positive member IDs.")
         if not clean_reason or len(clean_reason) > 1000:
@@ -182,7 +188,7 @@ class MassbanApprovalService:
         request = MassbanApprovalRequest(
             guild_id=guild_id,
             requester_id=requester_id,
-            target_user_ids=list(target_user_ids),
+            target_snapshot=list(target_snapshot),
             reason=clean_reason,
             status="pending_approval",
             expires_at=current + MASSBAN_APPROVAL_TTL,
@@ -193,7 +199,7 @@ class MassbanApprovalService:
             guild_id=guild_id,
             event_type="massban_approval_requested",
             actor_id=requester_id,
-            details={"request_id": request.id, "target_count": len(target_user_ids)},
+            details={"request_id": request.id, "target_count": len(target_snapshot)},
         ))
         await self.session.flush()
         return request

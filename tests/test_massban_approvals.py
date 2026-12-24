@@ -1954,3 +1954,58 @@ async def test_non_owner_with_explicit_bypass_grants_executes_without_approval(
         assert await session.scalar(select(AuditLogEntry).where(
             AuditLogEntry.event_type == "massban_approval_requested",
         )) is None
+
+
+@pytest.mark.asyncio
+async def test_massban_create_request_snapshots_targets_before_awaited_rbac_check(
+    sessions, monkeypatch,
+):
+    from types import SimpleNamespace
+    import calypsa.massban_approvals as approvals_module
+
+    targets = [11, 12]
+
+    async def mutate_during_rbac(_session, _guild, _actor, _permissions):
+        targets[:] = [91, 92, 93]
+        return True
+
+    monkeypatch.setattr(
+        approvals_module, "_massban_rbac_permissions_available",
+        mutate_during_rbac,
+    )
+    async with sessions() as session:
+        guild = SimpleNamespace(id=100, owner_id=999)
+        actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+        request = await MassbanApprovalService(session).create_request(
+            guild=guild, actor=actor, guild_id=100, requester_id=42,
+            target_user_ids=targets, reason="Snapshot before RBAC await",
+        )
+        assert targets == [91, 92, 93]
+        assert request.target_user_ids == [11, 12]
+        await session.commit()
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.target_user_ids == [11, 12]
+
+
+@pytest.mark.asyncio
+async def test_internal_massban_create_request_snapshots_targets_before_capacity_await(
+    sessions,
+):
+    from unittest.mock import AsyncMock
+
+    targets = [21, 22]
+    async with sessions() as session:
+        service = MassbanApprovalService(session)
+
+        async def mutate_during_capacity(_guild_id):
+            targets[:] = [81, 82, 83]
+
+        service._lock_pending_request_capacity = AsyncMock(
+            side_effect=mutate_during_capacity,
+        )
+        request = await service._create_request_unchecked(
+            guild_id=100, requester_id=42,
+            target_user_ids=targets, reason="Snapshot before capacity await",
+        )
+        assert targets == [81, 82, 83]
+        assert request.target_user_ids == [21, 22]

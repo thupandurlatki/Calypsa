@@ -580,3 +580,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify slash and prefix full/slow/disable lockdown rely on shared per-channel actor and bot permission checks, not guild-wide Manage Channels.
 
 - [ ] Verify `/unlock-all` has no guild-wide Manage Channels precondition and delegates actor/bot permissions to the shared per-channel service.
+
+- [ ] Verify mutating the original massban target list during the RBAC await cannot change the persisted request.
+- [ ] Verify mutating the original massban target list during the pending-capacity await cannot change the persisted request.
