@@ -894,9 +894,6 @@ class CalypsaBot(commands.Bot):
             if member.bot:
                 await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
                 return
-            if member.id == guild.owner_id:
-                await interaction.followup.send("The server owner does not need to self-assign roles.", ephemeral=True)
-                return
             prefix = f"__calypsa_{panel_type}_{mode}__:"
             async with self.database.session() as session:
                 rows = list((await session.scalars(
@@ -945,9 +942,6 @@ class CalypsaBot(commands.Bot):
                 me = guild.me
                 if me is None or not me.guild_permissions.manage_roles:
                     await interaction.followup.send("Calypsa needs Manage Roles to update this selection.", ephemeral=True)
-                    return
-                if member.top_role >= me.top_role:
-                    await interaction.followup.send("Calypsa cannot manage roles for a member at or above its highest role.", ephemeral=True)
                     return
                 role_map = {role.id: role for role in guild.roles}
                 panel_roles = [role_map.get(role_id) for role_id in configured_ids]
@@ -1046,7 +1040,6 @@ class CalypsaBot(commands.Bot):
             if (
                 role is None or role.is_default() or role.managed or me is None
                 or not me.guild_permissions.manage_roles or role >= me.top_role
-                or member.top_role >= me.top_role
             ):
                 return
             removed_ids: list[int] = []
