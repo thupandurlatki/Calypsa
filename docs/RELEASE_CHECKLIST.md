@@ -472,3 +472,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the direct executor is not invoked.
 - [ ] Verify an independent reviewer still needs `moderation.massban.approve` and `moderation.ban`.
 - [ ] Verify direct-bypass command paths still require all three RBAC grants.
+
+
+## Pytest log-volume guard (Part 579)
+
+- [ ] Verify no workflow step runs the full suite with `pytest -vv`.
+- [ ] Verify unit and PostgreSQL integration commands use `-q -ra --tb=short --durations=20`.
+- [ ] Verify the 180-second per-test timeout remains active and still emits a stack dump on a timeout.
+- [ ] Verify failed test summaries name the affected node and completed runs list the 20 slowest tests.
+- [ ] Verify CI logs stay within retrievable bounds; do not interpret an oversized/unavailable log as a confirmed test assertion failure.

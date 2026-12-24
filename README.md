@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 578 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 579 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1550,12 +1550,14 @@ change is required.
 
 ### Phase 16 — Release verification (Part 567): bounded test execution and CI hang diagnostics
 
-The Python test environment now includes the development-only `pytest-timeout`
-plugin with a conservative 180-second per-test ceiling. CI emits verbose test
-node IDs so a stalled test is identifiable from the last reported case, and a
-timeout produces a stack dump instead of allowing one test to consume an
-unbounded runner window. Runtime dependencies, application behavior, database
-schema and production configuration are unchanged.
+The Python test environment includes the development-only `pytest-timeout`
+plugin with a conservative 180-second per-test ceiling. CI uses concise
+`-q -ra --tb=short --durations=20` output rather than printing every test
+detail at high verbosity; failures list the affected node and the duration
+report highlights slow cases. A timeout still produces a thread stack dump.
+This avoids the very large log volume produced by full `-vv` runs while
+preserving actionable timeout diagnostics. Runtime dependencies, application
+behavior, database schema and production configuration are unchanged.
 
 
 ### Phase 16 — Release verification (Part 568): preserve independent massban review
@@ -1681,3 +1683,15 @@ direct-bypass grant still submits a normal two-person approval request. The
 requester is not required to hold `moderation.ban`; that permission remains
 the independent reviewer's requirement. This protects the ordinary approval
 workflow from the new direct-path preflight introduced in Part 576.
+
+
+### Phase 16 — Release verification (Part 579): bound CI log volume without losing failure diagnostics
+
+The full `pytest -vv` output caused extremely large workflow logs (the GitHub
+job-log retrieval endpoint reported approximately 908 MB for affected Python
+jobs, above its 64 MB response limit). CI now uses
+`pytest -q -ra --tb=short --durations=20` for unit and PostgreSQL integration
+runs. The 180-second per-test timeout and stack dump remain enabled; failed
+node IDs appear in the short summary, and the slowest 20 tests are listed.
+This replaces the log-heavy verbosity setting without weakening the timeout
+or test coverage.

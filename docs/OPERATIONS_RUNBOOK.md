@@ -1536,3 +1536,15 @@ permission on this path; the reviewing staff member must hold
 `moderation.massban.approve` and `moderation.ban` to approve and execute.
 The new command-level regression guards against accidentally applying the
 direct-execution permission contract to ordinary request submission.
+
+
+## Bounded pytest output and timeout diagnostics (Part 579)
+
+Use `python -m pytest -q -ra --tb=short --durations=20` for unit and
+PostgreSQL integration jobs. Avoid `-vv` for the entire suite: recent job-log
+retrieval reported approximately 908 MB, exceeding the endpoint's 64 MB limit
+and making failures difficult to inspect. The 180-second per-test timeout
+remains configured in `pyproject.toml`; its timeout failure report identifies
+the node and prints thread stacks. `-ra` summarizes failures and skips,
+`--tb=short` keeps tracebacks compact, and `--durations=20` identifies the
+slowest cases on a completed run.

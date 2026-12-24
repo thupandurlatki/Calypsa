@@ -5053,3 +5053,12 @@ changed.
 - Verify it does not require the requester's `moderation.ban` grant; the independent reviewer remains responsible for approving with `moderation.ban`.
 - Preserve direct-bypass three-grant checks and requester/reviewer identity isolation.
 - Synchronize README status to Part 578; no schema migration is required.
+
+
+### Phase 16 — Release verification (Part 579): reduce CI test-log volume
+
+- Replace `pytest -vv` with `pytest -q -ra --tb=short --durations=20` in the Python unit-test and every PostgreSQL integration command.
+- Preserve the 180-second per-test `pytest-timeout` ceiling and its stack dump for a genuinely stalled test.
+- Keep failed-node summaries and the 20 slowest tests visible without printing every test's full verbose detail.
+- Investigate previous Python jobs whose GitHub log retrieval exceeded the 64 MB response limit (reported log size approximately 908 MB); do not assume the underlying test assertions failed solely from an oversized log.
+- No production dependencies, runtime code, schema or migration changes.
