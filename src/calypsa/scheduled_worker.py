@@ -334,6 +334,23 @@ class ScheduledJobWorker:
                 if role is None or type(age) is not int:
                     raise SchedulerError("Quarantine configuration is incomplete.")
                 await service.configure(guild, actor, role, age)
+            elif action == "warning_policy":
+                enabled = payload.get("enabled")
+                threshold = payload.get("threshold")
+                window_days = payload.get("window_days")
+                timeout_minutes = payload.get("timeout_minutes")
+                if type(enabled) is not bool or type(threshold) is not int or type(window_days) is not int or type(timeout_minutes) is not int:
+                    raise SchedulerError("Warning-policy payload is invalid.")
+                await ModerationService(session).configure_warning_policy(
+                    guild, actor, enabled=enabled, threshold=threshold,
+                    window_days=window_days, timeout_minutes=timeout_minutes,
+                )
+            elif action == "mute_role":
+                role_id = payload.get("role_id")
+                role = guild.get_role(role_id) if type(role_id) is int else None
+                if role is None:
+                    raise SchedulerError("Mute role is no longer available in this server.")
+                await ModerationService(session).configure_mute_role(guild, actor, role)
             elif action == "disable":
                 await service.disable(guild, actor)
             elif action == "release":
