@@ -5377,3 +5377,16 @@ omitted from the add-permission picker. It points operators to the complete
 paginated permission catalog and explains Discord's 25-choice autocomplete
 limit and the need to search by namespace or text. A UI regression verifies
 the available count decreases after a permission is granted.
+
+
+### Part 614 — initialize new servers from the Dashboard
+
+A guild without a GuildSettings row previously showed "Not initialized" and
+"Awaiting setup" but had no Dashboard action, because the enable/disable button
+was hidden while the saved state was null. The settings API supports creating
+that row and writes an audit event with the previous value set to null. The
+Dashboard now shows an explicit "Initialize Calypsa" action for users with
+security.manage; it creates the settings row with is_enabled=true, then
+transitions the overview to Initialized/Enabled. Existing enable/disable
+behavior and RBAC checks are unchanged. UI and API tests cover initialization,
+state refresh and the audit record.

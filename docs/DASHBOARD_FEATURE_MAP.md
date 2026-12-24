@@ -9,7 +9,7 @@ This document records the user-visible scope of the deployed Dashboard frontend,
 The signed-in dashboard currently provides:
 
 - Discord OAuth sign-in, manageable-server discovery, server selection, workspace loading and logout.
-- Per-server Calypsa enable/disable controls.
+- Per-server Calypsa first-run initialization and enable/disable controls. A guild without a settings row can be initialized from the Dashboard by a security.manage user; creation is audit-logged.
 - Security settings for raid protection, anti-nuke thresholds, honeypot and alert-channel configuration.
 - Calypsa RBAC roles, permission grants/revocations and member assignments, with server-side permission enforcement. New grants are restricted to the canonical registered permission catalog; unknown legacy rows remain visible for deliberate cleanup.
 - AutoMod settings, keyword/domain rules and rule enable/disable operations.

@@ -1793,3 +1793,13 @@ validation error from the shared RBAC service across prefix, slash and Dashboard
 API paths. Existing unknown rows are preserved and displayed so an
 administrator can review and revoke them; those explicit revocations remain
 audited. The application does not silently rewrite stored role policy.
+
+
+## First-run server initialization (Part 614)
+
+When a selected server shows "Not initialized" / "Awaiting setup", an operator
+with security.manage can use the Dashboard's "Initialize Calypsa" action.
+The API creates the per-guild settings row with Calypsa enabled and writes an
+audit event recording the previous value as null. This does not run a database
+migration or alter other guild configuration. Users without security.manage
+do not receive the initialization/toggle action.

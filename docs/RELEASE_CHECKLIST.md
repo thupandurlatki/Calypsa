@@ -648,3 +648,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify each role shows the remaining unassigned count against the registered catalog total.
 - [ ] Verify an existing grant is omitted from the add picker and the count decreases after granting it.
 - [ ] Verify the helper text points to the complete permission catalog and explains Discord's 25-choice autocomplete limit.
+
+
+## Dashboard first-run server initialization (Part 614)
+
+- [ ] A server without a settings row shows "Awaiting setup" and an Initialize Calypsa action to security.manage users.
+- [ ] Initialization sends a single PATCH with enabled=true, creates the guild settings row and writes an audit event with previous=null.
+- [ ] After success, the overview changes to Initialized/Enabled and exposes Disable Calypsa.
+- [ ] A user without security.manage cannot initialize or toggle server controls.
+- [ ] A failed request leaves the server uninitialized and displays a safe error; no optimistic state change.

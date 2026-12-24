@@ -1203,13 +1203,19 @@ async def test_dashboard_rbac_manager_can_change_settings_with_discord_manage_ac
     ) -> bool:
         return guild_id == 778 and user_id == 123456789 and not is_owner and permission == "security.manage"
 
+    databases: list[FakeDatabase] = []
+    def database_factory(url: str) -> FakeDatabase:
+        database = FakeDatabase(url)
+        databases.append(database)
+        return database
+
     app = create_app(
         oauth_client_id="client-id", oauth_client_secret="client-secret",
         oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
         session_secret="test-session-secret-with-enough-entropy",
         oauth_transport=httpx.MockTransport(handler),
         database_url="postgresql://localhost/calypsa",
-        database_factory=FakeDatabase,
+        database_factory=database_factory,
         session_store_factory=FakeSessionStore,
         rbac_checker=rbac_checker,
     )
@@ -1221,11 +1227,18 @@ async def test_dashboard_rbac_manager_can_change_settings_with_discord_manage_ac
             state = login.cookies["calypsa_oauth_state"]
             await client.get("/auth/discord/callback", params={"code": "code", "state": state}, follow_redirects=False)
             overview = await client.get("/api/v1/guilds/778")
-            updated = await client.patch("/api/v1/guilds/778/settings", json={"enabled": False})
+            initialized = await client.patch("/api/v1/guilds/778/settings", json={"enabled": True})
         assert overview.status_code == 200
+        assert overview.json()["configuration"] == {"configured": False, "enabled": None}
         assert overview.json()["can_manage_settings"] is True
-        assert updated.status_code == 200
-        assert updated.json()["changed"] is True
+        assert initialized.status_code == 200
+        assert initialized.json() == {"guild_id": "778", "enabled": True, "changed": True}
+        assert databases[0].guild_settings[778].is_enabled is True
+        assert len(databases[0].audit_events) == 1
+        event = databases[0].audit_events[0]
+        assert event.event_type == "dashboard_guild_settings_changed"
+        assert event.actor_id == 123456789
+        assert event.details == {"setting": "is_enabled", "previous": None, "enabled": True}
 
 
 @pytest.mark.asyncio
