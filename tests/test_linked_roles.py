@@ -52,7 +52,13 @@ async def test_linked_roles_registers_schema_and_uses_confidential_oauth_without
         if request.method == "PUT" and request.url.path == f"/api/applications/{CLIENT_ID}/role-connections/metadata":
             assert request.headers["Authorization"] == "Bot bot-token"
             schema = request.read()
-            assert b"account_age_days" in schema
+            schema_data = json.loads(schema)
+            assert schema_data == [{
+                "type": 2,
+                "key": "account_age_days",
+                "name": "Discord Account Age",
+                "description": "Number of days since this Discord account was created.",
+            }]
             return httpx.Response(200, json=[{"key": "account_age_days"}])
         if request.method == "POST" and request.url.path == "/api/oauth2/token":
             form = dict(parse_qsl(request.content.decode()))
@@ -113,7 +119,7 @@ async def test_linked_roles_registers_schema_and_uses_confidential_oauth_without
 
             callback = await client.get(
                 "/auth/linked-role/callback",
-                params={"code": "one-time-code", "state": state},
+                params={"code": "one-time-code", "state": state, "iss": "https://discord.com"},
             )
             assert callback.status_code == 200
             assert "now linked to Calypsa" in callback.text
@@ -155,7 +161,7 @@ async def test_linked_roles_rejects_state_mismatch_before_token_exchange():
             await client.get("/auth/linked-role", follow_redirects=False)
             callback = await client.get(
                 "/auth/linked-role/callback",
-                params={"code": "code", "state": "attacker-state"},
+                params={"code": "code", "state": "attacker-state", "iss": "https://discord.com"},
                 follow_redirects=False,
             )
             assert callback.status_code == 400
@@ -218,11 +224,97 @@ async def test_linked_roles_rejects_missing_granted_scope_without_role_update():
             start = await client.get("/auth/linked-role", follow_redirects=False)
             state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
             callback = await client.get(
-                "/auth/linked-role/callback", params={"code": "code", "state": state},
+                "/auth/linked-role/callback", params={"code": "code", "state": state, "iss": "https://discord.com"},
             )
             assert callback.status_code == 503
             assert "could not complete verification" in callback.text
     assert [r.url.path for r in requests] == [
         f"/api/applications/{CLIENT_ID}/role-connections/metadata",
         "/api/oauth2/token",
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("issuer", [None, "https://attacker.example"])
+async def test_linked_roles_rejects_missing_or_untrusted_issuer_before_token_exchange(
+    issuer: str | None,
+):
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path.endswith("/role-connections/metadata"):
+            return httpx.Response(200, json=[])
+        return httpx.Response(500)
+
+    app = create_app(
+        oauth_client_id=CLIENT_ID,
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        linked_role_redirect_uri="https://dashboard.example.com/auth/linked-role/callback",
+        session_secret=SECRET,
+        discord_bot_token="bot-token",
+        discord_api_base_url="https://discord.test/api",
+        oauth_transport=httpx.MockTransport(handler),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            start = await client.get("/auth/linked-role", follow_redirects=False)
+            state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+            params = {"code": "authorization-code", "state": state}
+            if issuer is not None:
+                params["iss"] = issuer
+            callback = await client.get("/auth/linked-role/callback", params=params)
+            assert callback.status_code == 400
+            assert "could not be verified" in callback.text
+    assert [request.url.path for request in requests] == [
+        f"/api/applications/{CLIENT_ID}/role-connections/metadata",
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("authorization_code", ["bad code", "mauvais-é", ""])
+async def test_linked_roles_rejects_malformed_authorization_code_before_token_exchange(
+    authorization_code: str,
+):
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path.endswith("/role-connections/metadata"):
+            return httpx.Response(200, json=[])
+        return httpx.Response(500)
+
+    app = create_app(
+        oauth_client_id=CLIENT_ID,
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        linked_role_redirect_uri="https://dashboard.example.com/auth/linked-role/callback",
+        session_secret=SECRET,
+        discord_bot_token="bot-token",
+        discord_api_base_url="https://discord.test/api",
+        oauth_transport=httpx.MockTransport(handler),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            start = await client.get("/auth/linked-role", follow_redirects=False)
+            state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+            callback = await client.get(
+                "/auth/linked-role/callback",
+                params={
+                    "code": authorization_code,
+                    "state": state,
+                    "iss": "https://discord.com",
+                },
+            )
+            assert callback.status_code == 400
+            assert "valid authorization code" in callback.text
+    assert [request.url.path for request in requests] == [
+        f"/api/applications/{CLIENT_ID}/role-connections/metadata",
     ]

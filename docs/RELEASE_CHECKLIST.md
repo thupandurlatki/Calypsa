@@ -515,3 +515,14 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify duplicate or oversized Linked Roles callback parameters clear the Linked Roles state cookie without touching the dashboard PKCE cookies.
 - [ ] Verify direct Massban owner authorization independently: a matching owner bypasses the explicit actor permission flag, a non-owner does not, and the bot permission is still mandatory.
+
+
+## Discord Linked Roles release verification (Part 587)
+
+- [ ] Verify the Linked Roles OAuth callback requires `iss=https://discord.com` and rejects missing, mismatched, duplicated or oversized issuer parameters before token exchange.
+- [ ] Verify malformed, non-ASCII, whitespace-containing and oversized authorization codes are rejected before a Discord token request.
+- [ ] Verify the confidential Linked Roles OAuth flow requests `identify role_connections.write`, does not use PKCE, and leaves the existing dashboard PKCE flow unchanged.
+- [ ] Verify the signed state cookie is HttpOnly, Secure in production, SameSite=Lax, route-scoped, short-lived and cleared on every outcome.
+- [ ] Verify metadata registration uses the bot token, publishes only the account-age field, and uses Discord metadata type 2 (integer greater than or equal).
+- [ ] Verify access tokens are not returned, logged or persisted, and that missing scope/provider errors do not write a role connection.
+- [ ] Verify the Dashboard frontend proxies Linked Roles routes to the private API and that the exact OAuth redirect and Linked Roles Verification URLs are registered in Discord Developer Portal.

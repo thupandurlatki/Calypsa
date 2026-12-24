@@ -1597,3 +1597,36 @@ scoped to the verification route. It is cleared on success, provider denial,
 invalid state, expiry and malformed or duplicate callback parameters. Provider
 error text is never reflected, and the user OAuth access token is held only in
 request memory.
+
+
+## Discord Linked Roles production setup
+
+The public verification entry point is the Dashboard frontend origin, which
+proxies `/auth/` to the private API. For the current Railway production domain,
+register these exact URLs in Discord Developer Portal:
+
+- OAuth2 redirect: `https://calypsa-dashboard-production.up.railway.app/auth/discord/callback`
+- Linked Roles OAuth2 redirect: `https://calypsa-dashboard-production.up.railway.app/auth/linked-role/callback`
+- Linked Roles Verification URL:
+  `https://calypsa-dashboard-production.up.railway.app/auth/linked-role`
+
+The API service must retain its private `DISCORD_CLIENT_ID`,
+`DISCORD_CLIENT_SECRET`, `DASHBOARD_SESSION_SECRET` and `DISCORD_BOT_TOKEN`
+variables. The current production API already has these variable names
+configured. The separate callback URI can be supplied as
+`DISCORD_LINKED_ROLE_REDIRECT_URI`; otherwise the API derives it from
+`DASHBOARD_OAUTH_REDIRECT_URI`.
+
+Calypsa registers the metadata schema on the first verification request using
+the bot token, then updates each consenting user's Discord role connection
+with `account_age_days`. This value is derived only from Discord's authenticated
+user ID; user access tokens are transient and are not stored. To test the
+feature, configure a role's Links requirement in Discord and choose the
+integer-greater-than-or-equal comparison with a minimum account age. The
+normal dashboard OAuth callback continues to use PKCE; Linked Roles uses a
+separate confidential OAuth callback because Discord does not permit PKCE with
+`role_connections.write`.
+
+Do not add a public API domain or copy bot/client secrets into the dashboard
+frontend. If the Developer Portal callback or verification URL is not saved
+exactly, Discord cannot complete the role connection flow.

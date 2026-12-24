@@ -4,12 +4,13 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 582 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 587 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
 - Alembic migrations for guild settings, RBAC and moderation case history
 - Guild-scoped RBAC with role hierarchy, overrides and exemptions
+- Discord Linked Roles verification through confidential OAuth, state/issuer validation and verifiable account-age metadata (Parts 584–587)
 - Slash-command management of Calypsa roles: list, create, delete, assign,
   revoke and permission grants, with actor-vs-target priority enforcement
 - Slash massban confirmation is requester-bound and one-shot against concurrent confirm/cancel callbacks (Part 552)

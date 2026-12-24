@@ -72,3 +72,23 @@ OAuth login and callback attempts use a bounded in-memory sliding-window limiter
 ### RBAC member assignment verification
 
 The dashboard API uses the private `DISCORD_BOT_TOKEN` to verify that a target user is currently a member of the selected server before granting a Calypsa role. Configure this variable on the private API service using a Railway shared-variable reference to the existing bot token; never copy the token into source control or expose it to the frontend. Role revocation remains available even after a member leaves the server so stale assignments can be cleaned up.
+
+
+### Discord Linked Roles
+
+For the same dashboard origin, register
+`https://<dashboard-domain>/auth/linked-role/callback` as an additional
+Discord OAuth2 redirect URI and set the Discord Linked Roles Verification
+URL to `https://<dashboard-domain>/auth/linked-role`. The API requires the
+same `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and
+`DASHBOARD_SESSION_SECRET` as dashboard login plus the private
+`DISCORD_BOT_TOKEN` for metadata-schema registration. Optionally set
+`DISCORD_LINKED_ROLE_REDIRECT_URI` to the exact callback URL; otherwise it
+is derived from `DASHBOARD_OAUTH_REDIRECT_URI`.
+
+Calypsa currently publishes `account_age_days` from Discord's authenticated
+user snowflake. Its metadata type is integer greater than or equal, allowing
+server administrators to set minimum account-age requirements. The existing
+dashboard login flow continues using PKCE; the separate Linked Roles callback
+uses confidential OAuth without PKCE as required by Discord for
+`role_connections.write`.

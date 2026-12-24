@@ -5097,3 +5097,29 @@ changed.
 - Verify the owner policy grants the three RBAC permissions and Discord's implicit owner authority is honored by the shared executor.
 - Keep the independent self-approval prohibition intact; owner privilege must not turn a pending request into a self-reviewed request.
 - No runtime, schema, migration, dependency or command syntax change.
+
+
+## Phase 16 release-verification continuation — Parts 584–587
+
+### Part 584 — Discord Linked Roles foundation
+Added the separate confidential `role_connections.write` authorization-code
+flow, a short-lived signed state cookie, bounded Discord API responses,
+server-side metadata registration and account-age metadata. The normal
+dashboard PKCE sign-in flow remains independent.
+
+### Part 585 — Linked Roles callback and integration hardening
+Integrated the routes into the API request middleware, callback rate limiting,
+response headers and cookie-clearing behavior. Metadata registration and
+role-connection update are covered by mocked Discord API tests.
+
+### Part 586 — Linked Roles metadata module
+Moved snowflake-derived account-age validation and string-valued metadata
+serialization into a focused module with unit coverage.
+
+### Part 587 — OAuth issuer validation and operator setup
+Require Discord's `iss=https://discord.com` callback parameter before token
+exchange, reject malformed authorization codes, and validate callback issuer
+uniqueness/size in middleware. Updated the environment template, API guide,
+dashboard deployment guide, runbook, checklist and main README. Server admins
+can define Linked Role criteria using the published `account_age_days`
+integer-greater-than-or-equal metadata value.

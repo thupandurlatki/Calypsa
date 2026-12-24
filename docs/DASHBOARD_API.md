@@ -309,3 +309,48 @@ Quarantine release is guarded by the `automod.manage` permission and actor role 
 ### Discord guild permission serialization compatibility
 
 Discord's current-user guild endpoint can serialize the legacy `permissions` field as either a JSON integer or a decimal string, and may include `permissions_new` as a decimal string. Calypsa prefers `permissions_new` when available and falls back to `permissions`. Both paths are bounded to unsigned 64-bit range and reject booleans, negative values, malformed/non-ASCII strings and overlong values. Guild owners are recognized before permission parsing; all other guilds must still carry Administrator or Manage Server. This behavior is covered by regression tests for integer permissions, `permissions_new`, owner records without a permissions field, booleans, negatives and uint64 overflow.
+
+
+## Discord Linked Roles
+
+Calypsa publishes one verifiable application metadata value: `account_age_days`,
+calculated from the Discord user ID returned by Discord's authenticated
+`/users/@me` endpoint. The metadata is an integer and uses comparison type
+`2` (integer greater than or equal), so a server administrator can require,
+for example, an account age of at least 30 days. The value is not self-reported
+and no Discord user access token is stored; the short-lived token is used only
+during the callback to update the user's role connection.
+
+The Linked Roles flow is separate from dashboard sign-in. It uses the
+confidential OAuth authorization-code flow with `identify role_connections.write`
+and deliberately does not use PKCE because Discord does not support PKCE with
+`role_connections.write`. The callback validates a short-lived HttpOnly
+signed state cookie, checks Discord's `iss` response parameter, bounds
+provider responses and clears its state cookie on every completed outcome.
+The existing dashboard login PKCE flow is unchanged.
+
+The API needs the already-configured `DISCORD_CLIENT_ID`,
+`DISCORD_CLIENT_SECRET`, `DASHBOARD_SESSION_SECRET` and private
+`DISCORD_BOT_TOKEN`. Set `DISCORD_LINKED_ROLE_REDIRECT_URI` to the exact
+callback URL registered in Discord; when omitted, Calypsa derives it from
+`DASHBOARD_OAUTH_REDIRECT_URI` using the same dashboard origin and the
+`/auth/linked-role/callback` path.
+
+### Discord Developer Portal setup
+
+1. Under OAuth2, add both exact redirect URLs:
+   `https://<dashboard-domain>/auth/discord/callback` and
+   `https://<dashboard-domain>/auth/linked-role/callback`.
+2. Under General Information, set **Linked Roles Verification URL** to
+   `https://<dashboard-domain>/auth/linked-role`.
+3. Save the application settings. The first verification attempt registers
+   Calypsa's account-age metadata schema using the private bot token.
+4. In a server where the app is installed, create or edit a role, open its
+   **Links** section, select Calypsa, and add an `account_age_days` requirement.
+   Choose the greater-than-or-equal comparison and set the minimum age.
+
+The dashboard frontend proxies `/auth/` to the private API on the same origin;
+do not expose the API service or any Discord credentials publicly. If the
+verification URL is opened before the metadata schema can be registered,
+Calypsa returns a configuration/service-unavailable response and does not
+create a partial role connection.

@@ -436,7 +436,7 @@ class DashboardRequestLimitsMiddleware:
                     await reject(400, "Invalid query string.")
                     return
                 if name in query_names:
-                    if path in {"/auth/discord/callback", "/auth/linked-role/callback"} and name in {"code", "state", "error"}:
+                    if path in {"/auth/discord/callback", "/auth/linked-role/callback"} and name in {"code", "state", "error", "iss"}:
                         # The OAuth callback middleware converts duplicate security
                         # parameters into the generic invalid-state redirect.
                         continue
@@ -893,7 +893,7 @@ def create_app(
             for prefix in ("/api/v1", "/auth")
         )
         if path in {"/auth/discord/callback", "/auth/linked-role/callback"}:
-            callback_parameter_limits = {"code": 2048, "state": 128, "error": 128}
+            callback_parameter_limits = {"code": 2048, "state": 128, "error": 128, "iss": 128}
             callback_counts: dict[str, int] = {}
             oversized_callback_parameter = False
             for name, value in request.query_params.multi_items():
@@ -1644,6 +1644,7 @@ def create_app(
         code: str | None = None,
         state: str | None = None,
         error: str | None = None,
+        iss: str | None = None,
     ) -> HTMLResponse:
         await enforce_dashboard_rate_limit(
             request, "linked-role-callback", limit=20, window_seconds=60,
@@ -1684,14 +1685,24 @@ def create_app(
                 "This verification request could not be verified. Please start again.",
                 status_code=400,
             )
+        if iss != "https://discord.com":
+            return finish(
+                "This verification response could not be verified. Please start again.",
+                status_code=400,
+            )
         if error is not None:
             return finish(
                 "Verification was cancelled. You can return to Discord and try again.",
                 status_code=400,
             )
-        if not code:
+        if (
+            not isinstance(code, str)
+            or not 1 <= len(code) <= 2048
+            or not code.isascii()
+            or any(ord(character) < 33 or ord(character) > 126 for character in code)
+        ):
             return finish(
-                "Discord did not return an authorization code. Please start again.",
+                "Discord did not return a valid authorization code. Please start again.",
                 status_code=400,
             )
 
