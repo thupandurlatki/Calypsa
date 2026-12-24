@@ -144,6 +144,9 @@ describe("DashboardOperations", () => {
     render(
       <DashboardOperations
         {...defaultProps}
+        canManageBackups={false}
+        canManageAutomation={false}
+        canSchedule={false}
         canRequestMassban
       />
     );
@@ -189,6 +192,7 @@ describe("DashboardOperations", () => {
         {...defaultProps}
         canManageBackups={false}
         canManageAutomation={false}
+        canSchedule={false}
         canRequestMassban
         canReviewMassban
       />
@@ -215,6 +219,7 @@ describe("DashboardOperations", () => {
         {...defaultProps}
         canManageBackups={false}
         canManageAutomation={false}
+        canSchedule={false}
         canViewCaseNotes
       />
     );
@@ -244,6 +249,7 @@ describe("DashboardOperations", () => {
         {...defaultProps}
         canManageBackups={false}
         canManageAutomation={false}
+        canSchedule={false}
         canAddCaseNotes
       />
     );
