@@ -1819,9 +1819,6 @@ async def unlock_all_command(interaction: discord.Interaction) -> None:
         await interaction.response.send_message("Database is unavailable.", ephemeral=True)
         return
     actor = interaction.user
-    if not actor.guild_permissions.manage_channels:
-        await interaction.response.send_message("You need Discord manage_channels permission.", ephemeral=True)
-        return
     subject = Subject(
         guild_id=interaction.guild.id,
         user_id=actor.id,

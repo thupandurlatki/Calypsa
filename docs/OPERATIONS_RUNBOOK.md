@@ -1744,3 +1744,10 @@ inside `ChannelManagementService` for each channel. Do not add a guild-wide
 the required channel-scoped permission overwrites. The service continues to
 check the bot's permission separately for each channel and records each
 successful or ambiguous side effect in audit history.
+
+### Bulk unlock permission parity (Part 602)
+
+`/unlock-all` must not impose a guild-wide `manage_channels` requirement.
+The bulk command checks `channels.lockdown`; each individual unlock then
+checks the actor and bot's actual channel-scoped `manage_channels` access and
+the `channels.unlock` RBAC permission via `ChannelManagementService`.

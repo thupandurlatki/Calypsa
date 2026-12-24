@@ -578,3 +578,5 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify Discord's registered slash metadata exposes only the lockdown mode choices full/slow/disable, defaults to full, and bounds seconds to 0–21,600.
 
 - [ ] Verify slash and prefix full/slow/disable lockdown rely on shared per-channel actor and bot permission checks, not guild-wide Manage Channels.
+
+- [ ] Verify `/unlock-all` has no guild-wide Manage Channels precondition and delegates actor/bot permissions to the shared per-channel service.

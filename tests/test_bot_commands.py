@@ -2541,3 +2541,11 @@ def test_slash_lockdown_uses_per_channel_permission_checks_like_prefix():
     assert "ChannelManagementService(session).lock" in prefix_source
     assert "ChannelManagementService(session).slowmode" in prefix_source
     assert "ChannelManagementService(session).unlock_all" in prefix_source
+
+
+def test_unlock_all_uses_shared_per_channel_discord_permission_checks():
+    from calypsa.bot import unlock_all_command
+
+    source = inspect.getsource(unlock_all_command.callback)
+    assert "actor.guild_permissions.manage_channels" not in source
+    assert "ChannelManagementService(session).unlock_all" in source

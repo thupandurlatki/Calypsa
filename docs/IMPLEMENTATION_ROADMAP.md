@@ -5251,3 +5251,12 @@ Manage Channels access even though the shared service authorizes the actor and
 bot separately in each target channel. Full lockdown, global slowmode and
 unlock now use the same per-channel Discord permission checks as the prefix
 commands, while preserving the Calypsa RBAC gates.
+
+
+### Part 602 — remove the remaining guild-wide gate from /unlock-all
+
+The standalone slash `/unlock-all` command had retained a guild-wide
+Manage Channels precheck even though its shared service already validates the
+actor and bot per channel. Removed that inconsistent gate so channel-scoped
+moderators can restore locks on the channels they manage, with Calypsa
+`channels.lockdown` still required for the bulk operation.
