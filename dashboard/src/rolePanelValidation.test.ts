@@ -20,6 +20,16 @@ describe("role panel option validation", () => {
     ])).toEqual({ valid: false, error: "Choose a Discord role for option 2." });
   });
 
+  it("requires each panel option to use a different Discord role", () => {
+    expect(validateRolePanelOptions("buttons", [
+      option("", "Gamer", "123"),
+      option("", "Artist", "123"),
+    ])).toEqual({
+      valid: false,
+      error: "Each panel option must use a different Discord role. Options 1 and 2 use the same role.",
+    });
+  });
+
   it("requires an emoji for every reaction option", () => {
     expect(validateRolePanelOptions("reaction", [
       option("🎮"),
