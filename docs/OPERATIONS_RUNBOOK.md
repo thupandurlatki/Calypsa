@@ -1735,3 +1735,12 @@ Keep the slash `mode` choices exactly `full`, `slow`, and `disable`,
 with `full` as the default. The optional `seconds` parameter is valid only
 for slowmode and must remain bounded from 0 to 21,600 seconds. The parity test
 checks the Discord command parameter metadata, not only source annotations.
+
+### Channel-scoped lockdown permissions (Part 601)
+
+Slash and prefix lockdown deliberately authorize Discord `manage_channels`
+inside `ChannelManagementService` for each channel. Do not add a guild-wide
+`guild_permissions.manage_channels` gate: it would deny moderators who have
+the required channel-scoped permission overwrites. The service continues to
+check the bot's permission separately for each channel and records each
+successful or ambiguous side effect in audit history.

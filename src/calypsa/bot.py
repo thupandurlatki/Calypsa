@@ -1878,17 +1878,6 @@ async def lockdown_command(
         await interaction.response.send_message("Database is unavailable.", ephemeral=True)
         return
     actor = interaction.user
-    if not actor.guild_permissions.manage_channels:
-        await interaction.response.send_message(
-            "You need Discord manage_channels permission.", ephemeral=True
-        )
-        return
-    bot_member = interaction.guild.me
-    if bot_member is None or not bot_member.guild_permissions.manage_channels:
-        await interaction.response.send_message(
-            "Bot is missing Discord manage_channels permission.", ephemeral=True
-        )
-        return
     if mode != "slow" and seconds is not None:
         await interaction.response.send_message(
             "The seconds option is only valid when mode is slow.", ephemeral=True

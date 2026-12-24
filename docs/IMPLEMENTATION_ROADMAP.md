@@ -5241,3 +5241,13 @@ published `mode` choices are exactly `full`, `slow`, and `disable`, that
 `full` is the default, and that the optional slowmode duration is bounded
 from 0 through 21,600 seconds. This catches a mismatch between the Python
 annotation and the choices/limits Discord receives.
+
+
+### Part 601 — align slash lockdown with channel-scoped Discord permissions
+
+Removed the extra guild-wide `manage_channels` precondition from slash
+`/lockdown`. It incorrectly rejected moderators who have channel-specific
+Manage Channels access even though the shared service authorizes the actor and
+bot separately in each target channel. Full lockdown, global slowmode and
+unlock now use the same per-channel Discord permission checks as the prefix
+commands, while preserving the Calypsa RBAC gates.

@@ -2521,3 +2521,23 @@ def test_slash_lockdown_exposes_global_modes_without_confirmation():
     assert 'if mode == "slow":' in source
     assert 'if mode == "disable":' in source
     assert 'mode: Literal["full", "slow", "disable"]' in source
+
+
+def test_slash_lockdown_uses_per_channel_permission_checks_like_prefix():
+    from calypsa.bot import lockdown_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    source = inspect.getsource(lockdown_command.callback)
+    assert "actor.guild_permissions.manage_channels" not in source
+    assert "bot_member.guild_permissions.manage_channels" not in source
+    assert "ChannelManagementService(session).lock" in source
+    assert "ChannelManagementService(session).slowmode" in source
+    assert "ChannelManagementService(session).unlock_all" in source
+
+    # Prefix and slash both leave Discord permission checks to the shared
+    # channel-management service for each affected channel.
+    prefix_source = inspect.getsource(PrefixCommands._lockdown)
+    assert "guild_permissions.manage_channels" not in prefix_source
+    assert "ChannelManagementService(session).lock" in prefix_source
+    assert "ChannelManagementService(session).slowmode" in prefix_source
+    assert "ChannelManagementService(session).unlock_all" in prefix_source
