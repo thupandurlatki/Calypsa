@@ -117,6 +117,9 @@ def _validate_json_unicode_scalars(value: Any) -> None:
 
 MAX_DISCORD_OAUTH_RESPONSE_BYTES = 64 * 1024
 MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES = 2 * 1024 * 1024
+DASHBOARD_GUILD_CACHE_TTL_SECONDS = 60.0
+DASHBOARD_GUILD_CACHE_STALE_SECONDS = 120.0
+DASHBOARD_GUILD_CACHE_MAX_ENTRIES = 1000
 
 
 async def _read_bounded_discord_json(
@@ -886,6 +889,12 @@ def create_app(
         description="Health and operational API for the Calypsa Discord management platform.",
         lifespan=lifespan,
     )
+
+    # The extension panel calls several protected routes concurrently. Share one
+    # short-lived OAuth guild lookup per session and coalesce those requests.
+    app.state.dashboard_guild_cache = {}
+    app.state.dashboard_guild_cache_locks = {}
+    app.state.dashboard_guild_rate_limits = {}
 
     @app.middleware("http")
     async def prevent_dashboard_api_caching(request: Request, call_next):
@@ -1890,22 +1899,114 @@ def create_app(
                 log.exception("Discord dashboard token refresh failed.")
                 raise HTTPException(status_code=502, detail="Discord authentication could not be refreshed.") from None
 
-        try:
-            async with httpx.AsyncClient(
-                transport=oauth_transport, timeout=10.0,
-                headers={"Accept-Encoding": "identity"},
-            ) as client:
-                async with client.stream(
-                    "GET",
-                    DISCORD_GUILDS_URL,
-                    headers={"Authorization": f"Bearer {data.access_token}"},
-                ) as response:
-                    guild_data = await _read_bounded_discord_json(
-                        response, max_bytes=MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES,
-                    )
-        except (httpx.HTTPError, ValueError):
-            log.exception("Discord dashboard guild lookup failed.")
-            raise HTTPException(status_code=502, detail="Discord server list is temporarily unavailable.") from None
+        cache_key = hashlib.sha256(
+            f"{data.user_id}:{session_id}".encode("utf-8"),
+        ).hexdigest()
+        guild_cache = app.state.dashboard_guild_cache
+        guild_cache_locks = app.state.dashboard_guild_cache_locks
+        guild_rate_limits = app.state.dashboard_guild_rate_limits
+        loop = asyncio.get_running_loop()
+        cache_lock = guild_cache_locks.setdefault(cache_key, asyncio.Lock())
+
+        async with cache_lock:
+            now = loop.time()
+            cached = guild_cache.get(cache_key)
+            cached_age = now - cached[0] if cached is not None else None
+            if cached is not None and cached_age <= DASHBOARD_GUILD_CACHE_TTL_SECONDS:
+                guild_data = cached[1]
+            else:
+                if cached is not None and cached_age > DASHBOARD_GUILD_CACHE_STALE_SECONDS:
+                    guild_cache.pop(cache_key, None)
+                    cached = None
+
+                retry_deadline = guild_rate_limits.get(cache_key, 0.0)
+                if retry_deadline > now:
+                    retry_after = str(max(1, math.ceil(retry_deadline - now)))
+                    if cached is not None:
+                        diagnostic_log.warning(
+                            "Discord dashboard guild list is cooling down; serving a recent cached result."
+                        )
+                        guild_data = cached[1]
+                    else:
+                        raise HTTPException(
+                            status_code=503,
+                            detail="Discord is rate limiting your server list. Try again shortly.",
+                            headers={"Retry-After": retry_after},
+                        )
+                else:
+                    try:
+                        async with httpx.AsyncClient(
+                            transport=oauth_transport, timeout=10.0,
+                            headers={"Accept-Encoding": "identity"},
+                        ) as client:
+                            async with client.stream(
+                                "GET",
+                                DISCORD_GUILDS_URL,
+                                headers={"Authorization": f"Bearer {data.access_token}"},
+                            ) as response:
+                                guild_data = await _read_bounded_discord_json(
+                                    response, max_bytes=MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES,
+                                )
+                    except httpx.HTTPStatusError as exc:
+                        if exc.response.status_code == 429:
+                            retry_after = _safe_discord_retry_after(
+                                exc.response.headers.get("Retry-After")
+                                or exc.response.headers.get("X-RateLimit-Reset-After")
+                            )
+                            guild_rate_limits[cache_key] = loop.time() + int(retry_after)
+                            if cached is not None:
+                                diagnostic_log.warning(
+                                    "Discord dashboard guild list was rate limited; serving a recent cached result."
+                                )
+                                guild_data = cached[1]
+                            else:
+                                diagnostic_log.warning(
+                                    "Discord dashboard guild list was rate limited; retry_after=%s",
+                                    retry_after,
+                                )
+                                raise HTTPException(
+                                    status_code=503,
+                                    detail="Discord is rate limiting your server list. Try again shortly.",
+                                    headers={"Retry-After": retry_after},
+                                ) from None
+                        else:
+                            log.exception("Discord dashboard guild lookup failed.")
+                            raise HTTPException(
+                                status_code=502,
+                                detail="Discord server list is temporarily unavailable.",
+                            ) from None
+                    except (httpx.HTTPError, ValueError):
+                        log.exception("Discord dashboard guild lookup failed.")
+                        raise HTTPException(
+                            status_code=502,
+                            detail="Discord server list is temporarily unavailable.",
+                        ) from None
+                    else:
+                        if not isinstance(guild_data, list):
+                            raise HTTPException(
+                                status_code=502, detail="Discord returned an invalid server list.",
+                            )
+                        cached_at = loop.time()
+                        guild_cache[cache_key] = (cached_at, guild_data)
+                        guild_rate_limits.pop(cache_key, None)
+
+                        # Keep cache and lock dictionaries bounded for long-lived workers.
+                        if len(guild_cache) > DASHBOARD_GUILD_CACHE_MAX_ENTRIES:
+                            stale_before = cached_at - DASHBOARD_GUILD_CACHE_STALE_SECONDS
+                            for key, (entry_time, _entry) in list(guild_cache.items()):
+                                if entry_time < stale_before:
+                                    guild_cache.pop(key, None)
+                            excess = len(guild_cache) - DASHBOARD_GUILD_CACHE_MAX_ENTRIES
+                            if excess > 0:
+                                oldest = sorted(
+                                    guild_cache,
+                                    key=lambda key: guild_cache[key][0],
+                                )[:excess]
+                                for key in oldest:
+                                    guild_cache.pop(key, None)
+                            for key, lock in list(guild_cache_locks.items()):
+                                if key not in guild_cache and not lock.locked():
+                                    guild_cache_locks.pop(key, None)
         if not isinstance(guild_data, list):
             raise HTTPException(status_code=502, detail="Discord returned an invalid server list.")
 
