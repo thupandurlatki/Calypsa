@@ -540,3 +540,12 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify full lockdown deny permissions for text/forum/media, stage, voice and category channel families, and the conservative fallback path.
 - [ ] Verify unrelated channel overwrite bits are preserved and the exact original allow/deny pair is recorded for restoration.
+
+
+### Part 592 — embedded chat and Stage media lockdown
+
+- [ ] Verify Voice channel locks deny embedded Send Messages, Send Messages in Threads and thread-creation permissions as well as voice/video permissions.
+- [ ] Verify Stage channel locks deny embedded text chat, Connect, Speak, Video/Stream and Request to Speak.
+- [ ] Verify Category locks deny the combined text-chat, voice and Stage permissions used by child channels.
+- [ ] Verify every permission listed by a family test exists in the pinned discord.py version; do not silently skip unknown permission names.
+- [ ] Verify unrelated overwrite bits and exact unlock restoration remain unchanged.

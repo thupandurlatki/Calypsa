@@ -1662,3 +1662,13 @@ Threads inherit their parent channel's permission overwrites. Run the parameteri
 channel-management tests when upgrading discord.py or adding another guild
 channel type; new types must be assigned to an explicit family or the fallback
 set must remain conservative.
+
+
+### Complete Voice and Stage channel lockdown (Part 592)
+
+Full lockdown denies both the embedded text-chat paths and the voice/video
+paths on Voice channels. Stage lockdown additionally denies embedded chat,
+speaker participation, requests to speak and video/screen sharing. Category
+locks cover the corresponding text, voice and Stage permission sets for child
+channels. Unlock restores the exact saved original @everyone allow/deny pair;
+do not manually delete `ChannelLockState` records while a channel is locked.

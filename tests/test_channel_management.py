@@ -531,8 +531,14 @@ async def test_lock_unique_constraint_race_rolls_back_before_discord_mutation():
             "send_messages", "send_messages_in_threads",
             "create_public_threads", "create_private_threads",
         )),
-        (discord.StageChannel, ("connect", "speak", "request_to_speak")),
+        (discord.StageChannel, (
+            "send_messages", "send_messages_in_threads",
+            "create_public_threads", "create_private_threads",
+            "connect", "speak", "stream", "use_voice_activation", "request_to_speak",
+        )),
         (discord.VoiceChannel, (
+            "send_messages", "send_messages_in_threads",
+            "create_public_threads", "create_private_threads",
             "connect", "speak", "stream", "use_voice_activation",
             "use_soundboard", "use_external_sounds", "use_embedded_activities",
             "send_voice_messages",
@@ -540,7 +546,9 @@ async def test_lock_unique_constraint_race_rolls_back_before_discord_mutation():
         (discord.CategoryChannel, (
             "send_messages", "send_messages_in_threads",
             "create_public_threads", "create_private_threads",
-            "connect", "speak", "stream", "request_to_speak",
+            "connect", "speak", "stream", "use_voice_activation",
+            "use_soundboard", "use_external_sounds", "use_embedded_activities",
+            "send_voice_messages", "request_to_speak",
         )),
         *(
             [(discord.MediaChannel, (
@@ -590,10 +598,12 @@ async def test_lock_applies_channel_family_permissions_and_preserves_unrelated_o
             channel.set_permissions.assert_awaited_once()
             applied = channel.set_permissions.await_args.kwargs["overwrite"]
             for permission_name in locked_permissions:
-                if hasattr(applied, permission_name):
-                    assert getattr(applied, permission_name) is False, (
-                        f"{channel_type.__name__}.{permission_name} was not denied"
-                    )
+                assert hasattr(applied, permission_name), (
+                    f"{channel_type.__name__} does not expose expected permission {permission_name}"
+                )
+                assert getattr(applied, permission_name) is False, (
+                    f"{channel_type.__name__}.{permission_name} was not denied"
+                )
             assert applied.manage_messages is True
             assert applied.read_message_history is True
             saved = await session.scalar(select(ChannelLockState).where(

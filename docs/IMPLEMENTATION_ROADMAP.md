@@ -5159,3 +5159,15 @@ forum, media (when supported by the installed Discord library), stage, voice
 and category channels, plus the conservative fallback path for other guild
 channel classes. Each test verifies the expected deny set, preserves unrelated
 overwrites, and confirms the original permission pair and audit event are saved.
+
+
+### Part 592 — close embedded-chat and Stage video lockdown gaps
+
+Discord Voice and Stage channels include embedded text chat, and Stage
+channels support video and screen sharing. The previous channel-family lock
+set denied voice participation in those channels but did not disable all
+embedded text-chat permissions; Stage locks also left video/streaming
+available. The service now shares explicit text-chat and voice permission
+sets across Voice, Stage and Category overwrites. Channel-family tests require
+every named permission to exist and be denied rather than silently skipping
+unavailable names.

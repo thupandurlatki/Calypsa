@@ -126,26 +126,33 @@ class ChannelManagementService:
                 "This channel is already locked by Calypsa."
             ) from exc
         locked = discord.PermissionOverwrite.from_pair(*original.pair())
+        # Voice and Stage channels also expose embedded text chat. A lock must
+        # disable those message paths as well as audio/video participation.
+        text_chat_permissions = (
+            "send_messages", "send_messages_in_threads",
+            "create_public_threads", "create_private_threads",
+        )
+        voice_permissions = (
+            "connect", "speak", "stream", "use_voice_activation",
+            "use_soundboard", "use_external_sounds", "use_embedded_activities",
+            "send_voice_messages",
+        )
         # Apply the relevant deny permissions for each Discord channel family.
         permission_names: tuple[str, ...]
         if isinstance(channel, (discord.TextChannel, discord.ForumChannel, getattr(discord, "MediaChannel", discord.ForumChannel))):
-            permission_names = (
-                "send_messages", "send_messages_in_threads",
-                "create_public_threads", "create_private_threads",
-            )
+            permission_names = text_chat_permissions
         elif isinstance(channel, discord.StageChannel):
-            permission_names = ("connect", "speak", "request_to_speak")
-        elif isinstance(channel, discord.VoiceChannel):
             permission_names = (
-                "connect", "speak", "stream", "use_voice_activation",
-                "use_soundboard", "use_external_sounds", "use_embedded_activities",
-                "send_voice_messages",
+                *text_chat_permissions, "connect", "speak", "stream",
+                "use_voice_activation", "request_to_speak",
             )
+        elif isinstance(channel, discord.VoiceChannel):
+            permission_names = (*text_chat_permissions, *voice_permissions)
         elif isinstance(channel, discord.CategoryChannel):
+            # Category overwrites apply to every child type, so cover both
+            # embedded text chat and the complete voice/stage interaction set.
             permission_names = (
-                "send_messages", "send_messages_in_threads",
-                "create_public_threads", "create_private_threads",
-                "connect", "speak", "stream", "request_to_speak",
+                *text_chat_permissions, *voice_permissions, "request_to_speak",
             )
         else:
             permission_names = ("send_messages", "connect")
