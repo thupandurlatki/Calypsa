@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = { guildId: string };
 
@@ -85,6 +85,10 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadedGuildId, setLoadedGuildId] = useState<string | null>(null);
+  const activeGuildIdRef = useRef(guildId);
+  const refreshVersionRef = useRef(0);
+  const isLoadedForCurrentGuild = loaded && loadedGuildId === guildId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -146,26 +150,38 @@ export default function DashboardExtensions({ guildId }: Props) {
   const base = "/api/v1/guilds/" + encodeURIComponent(guildId);
 
   async function refresh() {
+    const requestedGuildId = guildId;
+    const refreshVersion = ++refreshVersionRef.current;
+    const requestBase = "/api/v1/guilds/" + encodeURIComponent(requestedGuildId);
+    const isCurrentRequest = () => (
+      activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === refreshVersion
+    );
     setBusy(true); setError("");
     try {
-      const caps = capabilities ?? await request<Capabilities>(base + "/dashboard-extensions");
-      setCapabilities(caps);
+      const caps = (
+        activeGuildIdRef.current === requestedGuildId && loadedGuildId === requestedGuildId
+          ? capabilities
+          : null
+      ) ?? await request<Capabilities>(requestBase + "/dashboard-extensions");
       const requests: Promise<unknown>[] = [];
       requests.push(
         caps.community ? request<CommunityData>(base + "/community") : Promise.resolve(null),
-        request<ModStats>(base + "/moderation/stats").catch(() => ({rows: []})),
-        request<{jobs: typeof jobs}>(base + "/dashboard-extensions/jobs").catch(() => ({jobs: []})),
-        caps.roles ? request<RoleData>(base + "/roles/lifecycle") : Promise.resolve(null),
-        caps.roles ? request<RoleCatalogData>(base + "/roles/catalog").catch(() => ({roles:[]})) : Promise.resolve({roles:[]}),
-        caps.roles ? request<RoleChannelData>(base + "/roles/channels").catch(() => ({channels:[]})) : Promise.resolve({channels:[]}),
-        caps.security ? request<RecoveryData>(base + "/recovery") : Promise.resolve(null),
-        caps.audit_view ? request<AuditData>(base + "/audit/operations") : Promise.resolve(null),
-        caps.security ? request<QuarantineData>(base + "/security/quarantine") : Promise.resolve(null),
-        (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(base + "/moderation/policies") : Promise.resolve(null),
-        caps.allowlist ? request<AllowlistData>(base + "/security/allowlist") : Promise.resolve(null),
-        caps.voice ? request<VoiceRuntime>(base + "/voice/runtime") : Promise.resolve(null)
+        request<ModStats>(requestBase + "/moderation/stats").catch(() => ({rows: []})),
+        request<{jobs: typeof jobs}>(requestBase + "/dashboard-extensions/jobs").catch(() => ({jobs: []})),
+        caps.roles ? request<RoleData>(requestBase + "/roles/lifecycle") : Promise.resolve(null),
+        caps.roles ? request<RoleCatalogData>(requestBase + "/roles/catalog").catch(() => ({roles:[]})) : Promise.resolve({roles:[]}),
+        caps.roles ? request<RoleChannelData>(requestBase + "/roles/channels").catch(() => ({channels:[]})) : Promise.resolve({channels:[]}),
+        caps.security ? request<RecoveryData>(requestBase + "/recovery") : Promise.resolve(null),
+        caps.audit_view ? request<AuditData>(requestBase + "/audit/operations") : Promise.resolve(null),
+        caps.security ? request<QuarantineData>(requestBase + "/security/quarantine") : Promise.resolve(null),
+        (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(requestBase + "/moderation/policies") : Promise.resolve(null),
+        caps.allowlist ? request<AllowlistData>(requestBase + "/security/allowlist") : Promise.resolve(null),
+        caps.voice ? request<VoiceRuntime>(requestBase + "/voice/runtime") : Promise.resolve(null)
       );
       const [communityData, statsData, jobsData, rolesData, roleCatalogData, roleChannelData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime] = await Promise.all(requests);
+      if (!isCurrentRequest()) return;
+      setCapabilities(caps);
+      setLoadedGuildId(requestedGuildId);
       setCommunity(communityData as CommunityData | null);
       setModStats(statsData as ModStats);
       setJobs((jobsData as {jobs: typeof jobs}).jobs ?? []);
@@ -187,24 +203,101 @@ export default function DashboardExtensions({ guildId }: Props) {
       setReportChannel((communityData as CommunityData | null)?.settings.report_channel_id ?? "");
       setLoaded(true);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Additional controls could not be loaded.");
+      if (isCurrentRequest()) {
+        setError(reason instanceof Error ? reason.message : "Additional controls could not be loaded.");
+      }
     } finally {
-      setBusy(false);
+      if (isCurrentRequest()) setBusy(false);
     }
   }
 
   useEffect(() => {
+    if (activeGuildIdRef.current === guildId) return;
+    activeGuildIdRef.current = guildId;
+    refreshVersionRef.current += 1;
+    setCapabilities(null);
+    setLoaded(false);
+    setLoadedGuildId(null);
+    setBusy(false);
+    setError("");
+    setNotice("");
+    setCommunity(null);
+    setModStats(null);
+    setJobs([]);
+    setRoles(null);
+    setRoleCatalog([]);
+    setRoleChannels([]);
+    setRecovery(null);
+    setAudit(null);
+    setQuarantine(null);
+    setModerationPolicies(null);
+    setAllowlist(null);
+    setVoiceRuntime(null);
+    setSuggestionChannel("");
+    setReportChannel("");
+    setAutoroleRole("");
+    setPollChannel("");
+    setPollQuestion("");
+    setPollOptions("Yes|No");
+    setPollDuration("3600");
+    setGiveawayChannel("");
+    setGiveawayPrize("");
+    setGiveawayWinners("1");
+    setGiveawayDuration("86400");
+    setReactionPanelChannel("");
+    setReactionPanelType("reaction");
+    setReactionPanelMode("multi");
+    setReactionPanelTitle("Choose your roles");
+    setReactionPanelDescription("Pick the roles that match your interests.");
+    setReactionPanelOptions([{emoji:"",label:"",role_id:""}]);
+    setTempUser("");
+    setTempRole("");
+    setTempDuration("3600");
+    setRecoveryPreview(null);
+    setRecoveryToken("");
+    setRecoveryReason("Dashboard structure recovery");
+    setRecoveryConfirm("");
+    setQuarantineRole("");
+    setQuarantineAge("7");
+    setVoiceChannel("");
+    setPolicyThreshold("3");
+    setPolicyWindow("30");
+    setPolicyTimeout("60");
+    setMuteRoleId("");
+    setBlacklistUser("");
+    setBlacklistReason("");
+    setAllowlistUser("");
+    setAllowlistReason("");
+    setRetentionDays("365");
+    setAuditChannel("");
+    setTicketCategory("");
+    setTicketStaffRole("");
+    setTicketTranscriptChannel("");
+  }, [guildId]);
+
+  useEffect(() => {
     if (open && !loaded) void refresh();
-  }, [open, loaded]);
+  }, [open, loaded, guildId]);
 
   async function mutate(fn: () => Promise<void>, success: string) {
+    const requestedGuildId = guildId;
     setBusy(true); setError(""); setNotice("");
-    try { await fn(); setNotice(success); setLoaded(false); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Operation failed."); }
-    finally { setBusy(false); }
+    try {
+      await fn();
+      if (activeGuildIdRef.current !== requestedGuildId) return;
+      setNotice(success);
+      setLoaded(false);
+      setLoadedGuildId(null);
+    } catch (reason) {
+      if (activeGuildIdRef.current === requestedGuildId) {
+        setError(reason instanceof Error ? reason.message : "Operation failed.");
+      }
+    } finally {
+      if (activeGuildIdRef.current === requestedGuildId) setBusy(false);
+    }
   }
 
-  if (!open && capabilities && !Object.values(capabilities).some(Boolean)) return null;
+  if (!open && loadedGuildId === guildId && capabilities && !Object.values(capabilities).some(Boolean)) return null;
   return (
     <section className="extensions-panel" aria-label="Extended server management">
       <div className="extensions-heading">
@@ -220,10 +313,10 @@ export default function DashboardExtensions({ guildId }: Props) {
 
       {open && (
         <div className="operations-content">
-          {!loaded && !busy && <button type="button" className="secondary-button" onClick={() => void refresh()}>Load extended controls</button>}
+          {!isLoadedForCurrentGuild && !busy && <button type="button" className="secondary-button" onClick={() => void refresh()}>Load extended controls</button>}
           {busy && <p role="status" className="muted">Loading server controls…</p>}
 
-          {community && capabilities?.community && (
+          {isLoadedForCurrentGuild && community && capabilities?.community && (
             <section className="operations-subpanel" aria-label="Community management">
               <div className="operations-subheading"><div><h3>Community management</h3><p>Review suggestions and reports, inspect giveaways/tickets, and configure destinations.</p></div></div>
               <form className="operations-form" onSubmit={event => {
@@ -323,7 +416,7 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
-          {roles && capabilities?.roles && (
+          {isLoadedForCurrentGuild && roles && capabilities?.roles && (
             <section className="operations-subpanel" aria-label="Role lifecycle">
               <div className="operations-subheading"><div><h3>Role management</h3><p>Configure autoroles and temporary roles, or publish self-service role panels with reactions, buttons and dropdowns.</p></div></div>
               <form className="operations-form" onSubmit={event => {
@@ -424,7 +517,7 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
-          {recovery && capabilities?.security && (
+          {isLoadedForCurrentGuild && recovery && capabilities?.security && (
             <section className="operations-subpanel" aria-label="Structure recovery">
               <div className="operations-subheading"><div><h3>Structure recovery</h3><p>Preview and restore deleted channels or roles using actor-bound, expiring authorization.</p></div></div>
               <ul className="operations-list">
@@ -452,7 +545,7 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
-          {quarantine && capabilities?.security && (
+          {isLoadedForCurrentGuild && quarantine && capabilities?.security && (
             <section className="operations-subpanel" aria-label="Quarantine">
               <div className="operations-subheading"><div><h3>New-member quarantine</h3><p>Configure account-age screening and release active quarantine records through the live bot.</p></div></div>
               <div className="operations-health"><span>Enabled: {quarantine.settings.enabled ? "yes" : "no"}</span><span>Role: {quarantine.settings.role_id ?? "not set"}</span><span>Minimum age: {quarantine.settings.min_age_days ?? "—"}d</span></div>
@@ -473,7 +566,7 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
-          {audit && capabilities?.audit_view && (
+          {isLoadedForCurrentGuild && audit && capabilities?.audit_view && (
             <section className="operations-subpanel" aria-label="Audit notification operations">
               <div className="operations-subheading"><div><h3>Audit notification operations</h3><p>Manage delivery destination, retention and failed notification recovery without exposing serialized audit payloads.</p></div></div>
               <div className="operations-health"><span>Pending: {String(audit.stats.pending ?? 0)}</span><span>Processing: {String(audit.stats.processing ?? 0)}</span><span>Failed: {String(audit.stats.failed ?? 0)}</span><span>Retention: {audit.settings.retention_days}d</span><span>Alerting: {audit.settings.reliability_alerts_enabled ? "on" : "off"}</span></div>
@@ -491,7 +584,7 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
-          {moderationPolicies && (capabilities?.warning_policy || capabilities?.mute_role || capabilities?.blacklist) && (
+          {isLoadedForCurrentGuild && moderationPolicies && (capabilities?.warning_policy || capabilities?.mute_role || capabilities?.blacklist) && (
             <section className="operations-subpanel" aria-label="Moderation policy controls">
               <div className="operations-subheading"><div><h3>Moderation policy & blacklist</h3><p>Configure warning escalation, the role-based mute role, and the join blacklist.</p></div></div>
               {capabilities.warning_policy && <form className="operations-form" onSubmit={event => {
@@ -529,7 +622,7 @@ export default function DashboardExtensions({ guildId }: Props) {
               </ul>}
             </section>
           )}
-          {allowlist && capabilities?.allowlist && (
+          {isLoadedForCurrentGuild && allowlist && capabilities?.allowlist && (
             <section className="operations-subpanel" aria-label="Security allowlist">
               <div className="operations-subheading"><div><h3>Security allowlist</h3><p>Exclude trusted members from security detections.</p></div></div>
               <form className="operations-form" onSubmit={event=>{event.preventDefault();void mutate(async()=>{await request(base+"/security/allowlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:allowlistUser,reason:allowlistReason})});},"Member added to security allowlist.");}}>
@@ -541,7 +634,7 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
-          {voiceRuntime && capabilities?.voice && (
+          {isLoadedForCurrentGuild && voiceRuntime && capabilities?.voice && (
             <section className="operations-subpanel" aria-label="Voice support">
               <div className="operations-subheading"><div><h3>Voice support</h3><p>Inspect the worker voice runtime and queue the same two-second DAVE/Opus loopback test used by the bot command.</p></div></div>
               <pre className="extension-json">{JSON.stringify(voiceRuntime,null,2)}</pre>
@@ -557,7 +650,7 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
-          {jobs.length > 0 && (
+          {isLoadedForCurrentGuild && jobs.length > 0 && (
             <section className="operations-subpanel" aria-label="Extended bot job queue">
               <div className="operations-subheading"><div><h3>Extended bot job queue</h3><p>Live status for poll, giveaway, role, recovery, security and voice actions queued from this dashboard.</p></div><span className="guild-count">{jobs.length} JOBS</span></div>
               <ul className="operations-list">
@@ -565,7 +658,7 @@ export default function DashboardExtensions({ guildId }: Props) {
               </ul>
             </section>
           )}
-          {modStats && modStats.rows.length > 0 && (
+          {isLoadedForCurrentGuild && modStats && modStats.rows.length > 0 && (
             <section className="operations-subpanel" aria-label="Moderation statistics">
               <div className="operations-subheading"><div><h3>Moderation statistics</h3><p>Completed and partial actions grouped by moderator and action.</p></div><span className="guild-count">{modStats.rows.length} ROWS</span></div>
               <ul className="operations-list">{modStats.rows.slice(0,30).map(row=><li key={row.moderator_user_id+"-"+row.action}><div><strong>{row.action.toUpperCase()} · {row.count}</strong><span>Moderator {row.moderator_user_id} · Last {date(row.last_action_at)}</span></div></li>)}</ul>
