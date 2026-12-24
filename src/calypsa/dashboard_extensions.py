@@ -653,6 +653,30 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         assignable.sort(key=lambda role: (role["position"], role["name"].casefold()), reverse=True)
         return {"roles": assignable}
 
+    @app.get("/api/v1/guilds/{guild_id}/roles/channels", tags=["dashboard"])
+    async def dashboard_role_panel_channels(guild_id: int, request: Request) -> dict[str, object]:
+        _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        channels = await _discord_api_request("GET", f"/guilds/{guild_id}/channels")
+        rows = [
+            {
+                "id": str(channel.get("id")),
+                "name": str(channel.get("name", "unnamed")),
+                "type": int(channel.get("type", -1)),
+                "parent_id": str(channel.get("parent_id")) if channel.get("parent_id") else None,
+                "position": int(channel.get("position", 0)),
+            }
+            for channel in channels
+            if isinstance(channel, dict) and int(channel.get("type", -1)) in {0, 5}
+        ]
+        rows.sort(key=lambda channel: (
+            channel["parent_id"] or "",
+            channel["position"],
+            channel["name"].casefold(),
+        ))
+        return {"channels": rows}
+
     @app.put("/api/v1/guilds/{guild_id}/roles/autorole", tags=["dashboard"])
     async def set_dashboard_autorole(guild_id: int, payload: AutorolePayload, request: Request) -> dict[str, object]:
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
