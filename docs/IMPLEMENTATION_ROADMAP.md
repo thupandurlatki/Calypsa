@@ -4972,3 +4972,11 @@ changed.
 - Validate the snapshot and use it for all later moderation calls; audit target IDs and actual ban targets must remain identical under concurrent caller mutation.
 - Add a regression that mutates the original list during the async RBAC gate and asserts only the audited snapshot is executed.
 - Preserve the direct-bypass permission contract, target validation, audit semantics, per-target outcomes, commands, and schema; no migration is required.
+
+
+### Phase 16 — Release verification (Part 570): correct target-snapshot validation scope
+
+- Keep the shared direct-massban input validator independent of executor-local state; it iterates the validated sequence passed to it.
+- Make the direct executor use its frozen target snapshot both for validation and for all later moderation calls.
+- Run the Part 569 input-mutation regression through the complete validator, RBAC gate, audit write and moderation loop.
+- Preserve target uniqueness/guild checks, authorization, audit content and result semantics; no schema or migration change.

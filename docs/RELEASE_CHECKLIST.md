@@ -391,3 +391,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Mutate the caller-owned list during the async RBAC gate and verify actual moderation calls still use only the validated/audited target IDs.
 - [ ] Verify invalid batches still fail before Discord/RBAC/database access and bypass audit.
 - [ ] Verify no schema migration, permission, command syntax or per-target outcome behavior changes.
+
+
+## Direct massban snapshot scope regression (Part 570)
+
+- [ ] Verify the shared input validator only uses its supplied targets argument.
+- [ ] Verify the direct executor creates a snapshot before its first await.
+- [ ] Verify the same snapshot supplies validation IDs, bypass audit IDs and moderation targets.
+- [ ] Run the Part 569 concurrent input-mutation regression through the full service path.
+- [ ] Verify invalid batches still fail before permission/database/audit work.

@@ -1437,3 +1437,13 @@ caller-owned list after awaiting RBAC: a mutable input could otherwise drift so
 the bypass audit names one batch while the bot bans another. The regression
 mutates the original list during the RBAC await and verifies the audited and
 executed IDs stay identical.
+
+
+## Direct massban snapshot validation scope (Part 570)
+
+The shared input validator receives and checks the target sequence explicitly;
+it must not reference the executor's local snapshot variable. The direct
+executor first copies caller input, passes that copy to the validator, records
+its IDs in the bypass audit, then executes that same copy. The Part 569
+concurrency regression covers the entire path, including the authorization
+await between validation and execution.

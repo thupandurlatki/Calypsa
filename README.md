@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 569 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 570 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1579,3 +1579,13 @@ mutates the original list while RBAC/database authorization is in progress.
 A regression mutates the input at the authorization boundary and verifies the
 executed member IDs still match the audit record. No schema or migration change
 is required.
+
+
+### Phase 16 — Release verification (Part 570): correct target-snapshot validation scope
+
+The Part 569 target snapshot is now used only in the direct executor after it
+has been created, while the shared input validator correctly iterates the
+sequence passed to it. This keeps the validator reusable and ensures the
+executor validates and bans the same frozen list. The concurrency regression
+from Part 569 exercises the complete path. No schema or migration change is
+required.

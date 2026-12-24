@@ -726,7 +726,7 @@ def _validated_direct_massban_inputs(guild, targets: object, reason: object) -> 
     ):
         raise MassbanApprovalError("Direct massban requires 1–5 target members.")
     target_ids: list[int] = []
-    for target in target_snapshot:
+    for target in targets:
         target_id = getattr(target, "id", None)
         target_guild_id = getattr(getattr(target, "guild", None), "id", None)
         if (
@@ -793,7 +793,7 @@ async def execute_massban_without_approval(
         await session.commit()
 
     results: list[dict[str, object]] = []
-    for target in targets:
+    for target in target_snapshot:
         try:
             async with database.session() as session:
                 case = await ModerationService(session).execute(
