@@ -319,11 +319,11 @@ async def _validate_reaction_panel_targets(guild_id: int, channel_id: int, role_
                 bot_permissions |= int(role.get("permissions", "0"))
             except (TypeError, ValueError):
                 pass
-    if not bot_permissions & DISCORD_MANAGE_ROLES:
+    if not (bot_permissions & DISCORD_MANAGE_ROLES or bot_permissions & (1 << 3)):
         raise HTTPException(status_code=403, detail="Calypsa needs Manage Roles in this server.")
     bot_roles = [
         role for role_id, role in role_by_id.items()
-        if role_id in bot_role_ids and not role.get("managed", False)
+        if role_id in bot_role_ids
     ]
     highest_bot_position = max((int(role.get("position", 0)) for role in bot_roles), default=0)
     for role_id in role_ids:
@@ -677,8 +677,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             if not label or len(label) > 80:
                 raise HTTPException(status_code=422, detail=f"Option {index} label must contain 1–80 characters.")
             if payload.panel_type == "reaction":
-                if not emoji or len(emoji) > 100:
-                    raise HTTPException(status_code=422, detail=f"Option {index} needs a valid emoji.")
+                if not emoji or len(emoji) > 65:
+                    raise HTTPException(status_code=422, detail=f"Option {index} needs a valid emoji (maximum 65 characters).")
                 if emoji in seen_emojis:
                     raise HTTPException(status_code=422, detail="Each reaction option must use a different emoji.")
                 seen_emojis.add(emoji)
