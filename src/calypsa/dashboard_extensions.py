@@ -783,10 +783,13 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     ))
                     await session.commit()
             except Exception:
-                await _discord_api_request(
-                    "DELETE", f"/channels/{channel_id}/messages/{message_id}",
-                    allow_not_found=True,
-                )
+                try:
+                    await _discord_api_request(
+                        "DELETE", f"/channels/{channel_id}/messages/{message_id}",
+                        allow_not_found=True,
+                    )
+                except HTTPException:
+                    pass
                 raise
             return {
                 "message_id": str(message_id), "channel_id": str(channel_id),
@@ -798,14 +801,6 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         except (RoleLifecycleError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
         except SQLAlchemyError:
-            if created_message is not None and message_id is not None:
-                try:
-                    await _discord_api_request(
-                        "DELETE", f"/channels/{channel_id}/messages/{message_id}",
-                        allow_not_found=True,
-                    )
-                except HTTPException:
-                    pass
             raise HTTPException(status_code=503, detail="Reaction-role panel could not be saved.") from None
 
     @app.delete("/api/v1/guilds/{guild_id}/roles/reaction-panels/{message_id}", tags=["dashboard"])
