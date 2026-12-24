@@ -1290,10 +1290,21 @@ class MassbanConfirmView(discord.ui.View):
                     can_bypass = (await rbac.check(
                         subject, "moderation.massban.bypass_approval"
                     )).allowed
-                if not can_massban or not can_bypass:
+                    can_ban = (await rbac.check(subject, "moderation.ban")).allowed
+                missing = [
+                    permission
+                    for permission, allowed in (
+                        ("moderation.massban", can_massban),
+                        ("moderation.massban.bypass_approval", can_bypass),
+                        ("moderation.ban", can_ban),
+                    )
+                    if not allowed
+                ]
+                if missing:
                     self.stop()
                     await interaction.followup.send(
-                        "Direct massban cancelled: your massban or approval-bypass permission is no longer available.",
+                        "Direct massban cancelled: missing Calypsa permission(s): "
+                        + ", ".join(missing) + ".",
                         ephemeral=True,
                     )
                     return
@@ -1415,6 +1426,12 @@ async def massban_command(
             if not decision.allowed:
                 await interaction.followup.send(
                     "Missing Calypsa permission: moderation.massban.", ephemeral=True
+                )
+                return
+            if bypass and not (await rbac.check(subject, "moderation.ban")).allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: moderation.ban for direct Massban.",
+                    ephemeral=True,
                 )
                 return
         targets: list[discord.Member] = []

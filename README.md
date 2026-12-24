@@ -1649,3 +1649,16 @@ non-owner actor with the bypass grant. It verifies the handler rechecks
 resolution, then calls the direct executor instead of creating a two-person
 approval request. The top-level project status is also synchronized to Part
 575 so it no longer understates the completed release-verification work.
+
+
+### Phase 16 — Release verification (Part 576): preflight the direct-ban grant
+
+Both command surfaces now check `moderation.ban` when a requester selects
+the direct-bypass route, before target resolution/confirmation is completed.
+The confirmation view rechecks all three RBAC grants immediately before
+execution. Ordinary two-person requesters are not required to hold
+`moderation.ban`; their independent reviewer remains responsible for that
+permission. Regression tests cover revoked/missing `moderation.ban` on both
+prefix and slash confirmation paths. The shared service still performs its
+own final authorization check, so the command checks are not trusted as the
+security boundary. No schema or migration change is required.

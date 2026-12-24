@@ -617,8 +617,18 @@ class PrefixCommands(commands.Cog):
             bypass = (await rbac.check(
                 subject, "moderation.massban.bypass_approval"
             )).allowed
+            can_ban = (
+                (await rbac.check(subject, "moderation.ban")).allowed
+                if bypass else False
+            )
         if not can_massban:
             await ctx.reply("Missing Calypsa permission: moderation.massban.", mention_author=False)
+            return
+        if bypass and not can_ban:
+            await ctx.reply(
+                "Missing Calypsa permission: moderation.ban for direct Massban.",
+                mention_author=False,
+            )
             return
         if bypass:
             try:

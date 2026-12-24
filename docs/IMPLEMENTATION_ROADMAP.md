@@ -5027,3 +5027,12 @@ changed.
 - Verify the command does not fall through to create a two-person approval request.
 - Synchronize the README current-status marker to Part 575.
 - Preserve the slash confirmation path, explicit audit, independent approval invariant and service-boundary validation; no schema migration is required.
+
+
+### Phase 16 — Release verification (Part 576): preflight the direct-ban grant
+
+- Require `moderation.ban` as well as `moderation.massban` and `moderation.massban.bypass_approval` only when choosing the direct path.
+- Recheck all three permissions when a slash confirmation is submitted; fail before any bypass audit or ban if one is missing.
+- Keep normal request creation available to `moderation.massban` requesters who do not have `moderation.ban`; the independent reviewer retains the ban-permission requirement.
+- Add prefix and slash-confirmation regression tests for a missing/revoked `moderation.ban` grant.
+- Preserve the shared service-level revalidation and audit semantics; no migration is required.

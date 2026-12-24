@@ -446,3 +446,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify no approval-request path is invoked for the bypass-granted prefix command.
 - [ ] Verify slash confirmation still uses the direct executor when the confirmation was created with bypass enabled.
 - [ ] Verify README current status matches the latest completed phase part.
+
+
+## Direct Massban ban-permission preflight (Part 576)
+
+- [ ] Verify direct-bypass prefix and slash routes require all three RBAC grants before execution.
+- [ ] Verify the slash confirmation view rechecks the three grants after the button is clicked.
+- [ ] Verify missing/revoked `moderation.ban` prevents execution and produces a precise message.
+- [ ] Verify a requester without direct-bypass can still submit a two-person request with only `moderation.massban`.
+- [ ] Verify the shared executor independently rejects missing permissions and writes no bypass audit.

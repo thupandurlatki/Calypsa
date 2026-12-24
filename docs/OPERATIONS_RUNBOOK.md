@@ -1503,3 +1503,15 @@ after rechecking both RBAC permissions. This protects the user-facing command
 route in addition to the direct service test: having the permission must not
 silently route the user into the two-person approval queue. The independent
 request-review identity check is still a separate invariant.
+
+
+## Direct Massban RBAC preflight (Part 576)
+
+The direct path requires all three Calypsa grants at both the command preflight
+and shared service boundary: `moderation.massban`,
+`moderation.massban.bypass_approval`, and `moderation.ban`. The slash view
+rechecks all three at confirmation time to catch revocation while the view is
+open. Prefix Massban checks the third grant after the post-member-resolution
+recheck. This requirement applies only to direct execution; a requester who
+has `moderation.massban` but not `moderation.ban` can still submit a normal
+two-person request, where the independent reviewer must have the ban grant.

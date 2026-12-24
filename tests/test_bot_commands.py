@@ -2126,3 +2126,121 @@ async def test_prefix_massban_routes_bypass_grant_to_direct_executor(monkeypatch
     assert executions == [(100, 42, [11], "Authorized direct bypass")]
     ctx.reply.assert_awaited_once()
     assert "Direct massban finished: **1/1** succeeded" in ctx.reply.await_args.args[0]
+
+
+
+@pytest.mark.asyncio
+async def test_direct_massban_confirmation_rechecks_all_three_rbac_grants(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.rbac import RBACService
+
+    checked = []
+    executor = AsyncMock()
+
+    async def permission_check(self, subject, permission):
+        checked.append(permission)
+        return SimpleNamespace(allowed=permission != "moderation.ban")
+
+    monkeypatch.setattr(RBACService, "check", permission_check)
+    monkeypatch.setattr("calypsa.bot.execute_massban_without_approval", executor)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=42)
+    guild = SimpleNamespace(id=100, owner_id=500)
+    view = MassbanConfirmView(
+        SimpleNamespace(database=Database()), guild, actor,
+        [SimpleNamespace(id=11)], "permission revalidation", bypass_approval=True,
+    )
+    interaction = SimpleNamespace(
+        user=actor,
+        response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    await view.confirm.callback(interaction)
+
+    assert checked == [
+        "moderation.massban",
+        "moderation.massban.bypass_approval",
+        "moderation.ban",
+    ]
+    executor.assert_not_awaited()
+    interaction.followup.send.assert_awaited_once_with(
+        "Direct massban cancelled: missing Calypsa permission(s): moderation.ban.",
+        ephemeral=True,
+    )
+
+
+@pytest.mark.asyncio
+async def test_prefix_direct_bypass_requires_moderation_ban_before_execution(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.rbac import RBACService
+
+    checked = []
+    direct_executor = AsyncMock()
+
+    async def permission_check(self, subject, permission):
+        checked.append(permission)
+        return SimpleNamespace(allowed=permission != "moderation.ban")
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    actor = SimpleNamespace(id=42, guild=SimpleNamespace(id=100))
+    target = SimpleNamespace(id=11, guild=SimpleNamespace(id=100))
+    guild = SimpleNamespace(
+        id=100, owner_id=500,
+        get_member=lambda member_id: target if member_id == 11 else None,
+    )
+    database = Database()
+    cog = PrefixCommands(SimpleNamespace(database=database))
+    monkeypatch.setattr(cog, "_database", lambda ctx: (database, guild, actor))
+
+    async def massban_allowed(*args, **kwargs):
+        return True
+
+    monkeypatch.setattr(cog, "_allowed", massban_allowed)
+    monkeypatch.setattr(RBACService, "check", permission_check)
+    monkeypatch.setattr(
+        "calypsa.prefix_commands.execute_massban_without_approval",
+        direct_executor,
+    )
+    ctx = SimpleNamespace(reply=AsyncMock())
+
+    await cog.massban_prefix.callback(
+        cog, ctx, "11", "CONFIRM", reason="missing ban grant",
+    )
+
+    assert checked == [
+        "moderation.massban",
+        "moderation.massban.bypass_approval",
+        "moderation.ban",
+    ]
+    direct_executor.assert_not_awaited()
+    ctx.reply.assert_awaited_once_with(
+        "Missing Calypsa permission: moderation.ban for direct Massban.",
+        mention_author=False,
+    )
