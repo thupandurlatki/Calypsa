@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import DashboardOperations from "./DashboardOperations";
 
 type DashboardUser = {
   user_id: string;
@@ -20,6 +21,11 @@ type DashboardGuildOverview = {
   can_view_audit: boolean;
   can_manage_automod: boolean;
   can_manage_rbac: boolean;
+  can_manage_backups?: boolean;
+  can_manage_automation?: boolean;
+  can_schedule_automation?: boolean;
+  can_request_scheduled_jobs?: boolean;
+  can_approve_scheduled_jobs?: boolean;
   permission_catalog?: string[];
   roles?: DashboardRole[] | null;
   security?: DashboardSecuritySettings | null;
@@ -1139,6 +1145,15 @@ export default function App() {
                       <p className="owner-note">Requires the security.manage permission in Calypsa.</p>
                     )}
                   </section>
+                  <DashboardOperations
+                    key={selectedOverview.guild.id}
+                    guildId={selectedOverview.guild.id}
+                    canManageBackups={selectedOverview.can_manage_backups === true}
+                    canManageAutomation={selectedOverview.can_manage_automation === true}
+                    canSchedule={selectedOverview.can_schedule_automation === true}
+                    canRequestSchedule={selectedOverview.can_request_scheduled_jobs === true}
+                    canApproveSchedules={selectedOverview.can_approve_scheduled_jobs === true}
+                  />
                   {selectedOverview.can_manage_settings && (
                     <section className="security-settings-panel" aria-label="Security settings" aria-busy={securitySaving}>
                       <div className="guild-heading">

@@ -39,6 +39,7 @@ from calypsa.models import (
     GuildSettings, MemberRoleAssignment, RolePermission,
 )
 from calypsa.rbac import RBAC_PERMISSION_CATALOG, RBACService, Subject
+from calypsa.dashboard_operations import register_dashboard_operations_routes
 
 log = logging.getLogger(__name__)
 # Keep application errors on the module logger; send privacy-safe operational diagnostics
@@ -2018,6 +2019,21 @@ def create_app(
                 can_manage_rbac = await check_dashboard_permission(
                     session, guild_id, user_id, owner, "rbac.manage",
                 )
+                can_manage_backups = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "backup.manage",
+                )
+                can_manage_automation = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "automation.manage",
+                )
+                can_schedule_automation = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "automation.schedule",
+                )
+                can_request_scheduled_jobs = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "automation.schedule.request",
+                )
+                can_approve_scheduled_jobs = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "automation.schedule.approve",
+                )
                 base_settings = await session.get(GuildSettings, guild_id)
                 security_row = await session.get(GuildSecuritySettings, guild_id) if can_manage_settings else None
                 automod_row = await session.get(GuildAutoModSettings, guild_id) if can_manage_automod else None
@@ -2118,6 +2134,11 @@ def create_app(
             "can_view_audit": can_view_audit,
             "can_manage_automod": can_manage_automod,
             "can_manage_rbac": can_manage_rbac,
+            "can_manage_backups": can_manage_backups,
+            "can_manage_automation": can_manage_automation,
+            "can_schedule_automation": can_schedule_automation,
+            "can_request_scheduled_jobs": can_request_scheduled_jobs,
+            "can_approve_scheduled_jobs": can_approve_scheduled_jobs,
             "roles": roles,
             "permission_catalog": list(RBAC_PERMISSION_CATALOG) if can_manage_rbac else [],
             "security": security,
@@ -3039,6 +3060,42 @@ def create_app(
         response = Response(status_code=204)
         response.delete_cookie(SESSION_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
         return response
+
+
+    async def dashboard_operation_access(
+        request: Request, guild_id: int, requested_permissions: tuple[str, ...],
+    ) -> tuple[Any, int, dict[str, Any], dict[str, bool]]:
+        """Revalidate OAuth guild access, session identity and Calypsa RBAC for every operation."""
+        if guild_id <= 0 or not requested_permissions:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        available = await current_user_guilds(request)
+        guild = next((item for item in available["guilds"] if item["id"] == str(guild_id)), None)
+        if guild is None:
+            raise HTTPException(status_code=404, detail="Server not found.")
+        session_id = request.cookies.get(SESSION_COOKIE, "")
+        store = getattr(app.state, "dashboard_session_store", None)
+        if not session_id or store is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        identity = await require_dashboard_identity(store, session_id)
+        db = getattr(app.state, "database", None)
+        if db is None:
+            raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.")
+        user_id = int(identity.user_id)
+        owner = guild.get("is_owner") is True
+        try:
+            async with db.session() as session:
+                permissions = {
+                    permission: await check_dashboard_permission(
+                        session, guild_id, user_id, owner, permission,
+                    )
+                    for permission in dict.fromkeys(requested_permissions)
+                }
+        except SQLAlchemyError:
+            log.exception("Dashboard operation permission lookup failed.")
+            raise HTTPException(status_code=503, detail="Dashboard permissions are temporarily unavailable.") from None
+        return db, user_id, guild, permissions
+
+    register_dashboard_operations_routes(app, dashboard_operation_access)
 
     app.add_middleware(DashboardRequestLimitsMiddleware)
     return app

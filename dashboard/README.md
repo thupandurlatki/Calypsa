@@ -102,3 +102,10 @@ deliberately excludes the raw request line, query string and Referer header so
 Discord authorization codes, OAuth state values and issuer parameters are not
 copied into Railway access logs. The container-build job validates the rendered
 Nginx configuration and guards against reintroducing query-bearing log fields.
+
+
+## Dashboard feature coverage
+
+The feature-by-feature coverage map, including controls already available and bot-backed features still awaiting a safe web execution bridge, is maintained in [the Dashboard Feature Map](../docs/DASHBOARD_FEATURE_MAP.md).
+
+The Operations Center adds configuration backup/restore and scheduled-message management. It uses the existing `backup.manage` and `automation.*` RBAC permissions and keeps restore and delivery-recovery actions behind explicit confirmations.
