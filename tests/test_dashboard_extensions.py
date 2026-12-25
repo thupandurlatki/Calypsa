@@ -137,7 +137,7 @@ def test_reaction_panel_channel_validation_allows_only_guild_text_channels():
             123456789012345678,
         )
 
-    for channel_type in (2, 4, 10, 11, 12, 13, 15, 16):
+    for channel_type in (1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16):
         with pytest.raises(HTTPException) as error:
             _validate_reaction_panel_channel(
                 {
@@ -163,6 +163,39 @@ def test_reaction_panel_channel_validation_allows_only_guild_text_channels():
             {"id": "234567890123456789", "guild_id": "123456789012345678", "type": "invalid"},
             123456789012345678,
         )
+
+
+
+@pytest.mark.asyncio
+async def test_reaction_panel_rejects_unsupported_channel_before_role_or_message_calls(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from calypsa.dashboard_extensions import _validate_reaction_panel_targets
+
+    calls = []
+
+    async def fake_discord_request(method, path, **kwargs):
+        calls.append((method, path))
+        return {
+            "id": "234567890123456789",
+            "guild_id": "123456789012345678",
+            "type": 2,
+        }
+
+    monkeypatch.setattr(
+        "calypsa.dashboard_extensions._discord_api_request",
+        fake_discord_request,
+    )
+    with pytest.raises(HTTPException) as error:
+        await _validate_reaction_panel_targets(
+            123456789012345678,
+            234567890123456789,
+            [345678901234567890],
+        )
+
+    assert error.value.status_code == 422
+    assert calls == [("GET", "/channels/234567890123456789")]
+
 
 
 def test_reaction_role_panel_emoji_identity_matches_dashboard_normalization():
