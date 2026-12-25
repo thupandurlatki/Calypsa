@@ -903,8 +903,6 @@ class CalypsaBot(commands.Bot):
             guild = interaction.guild
             message_id = interaction.message.id
             member = interaction.user
-            if not isinstance(member, discord.Member):
-                member = await guild.fetch_member(interaction.user.id)
             if member.bot:
                 await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
                 return
@@ -1050,15 +1048,7 @@ class CalypsaBot(commands.Bot):
             except Exception:
                 log.exception("Giveaway reaction processing failed for message %s.", payload.message_id)
         member = guild.get_member(payload.user_id)
-        if member is None:
-            try:
-                member = await guild.fetch_member(payload.user_id)
-            except discord.NotFound:
-                return
-            except discord.HTTPException:
-                log.warning("Could not resolve reaction-role member %s in guild %s.", payload.user_id, guild.id)
-                return
-        if member.bot or member.id == guild.owner_id:
+        if member is not None and (member.bot or member.id == guild.owner_id):
             return
         try:
             async with self.database.session() as session:
