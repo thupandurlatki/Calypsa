@@ -5473,3 +5473,16 @@ any Discord message or reaction is created. Regression coverage accepts channel
 types 0 and 5 and rejects unsupported, malformed and cross-guild targets. Existing
 RBAC, role hierarchy, elevated-role exclusions, persistence and audit behavior
 remain unchanged; no migration or new dependency is required.
+
+
+### Part 622 — bind self-service role selections to the actual Discord channel
+
+The bot already looked up self-service role mappings by guild and message ID, but it
+also needs to enforce the channel ID stored with each mapping. The component and raw
+reaction handlers now compare the persisted channel binding with the actual Discord
+interaction/event channel before changing member roles. Reaction sibling lookups are
+also restricted to the same channel. This is defense in depth for legacy or direct
+API-created mappings with a mismatched channel/message pair; it does not alter valid
+published panels, RBAC, hierarchy checks, elevated-role exclusions, selection modes,
+persistence or audit behavior. Regression coverage protects both component and
+reaction paths. No migration or new dependency is required.
