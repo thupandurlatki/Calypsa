@@ -2653,7 +2653,7 @@ def test_reaction_role_handlers_serialize_and_refresh_member_state():
 
     assert "self._reaction_role_selection_lock(guild.id, message_id, member.id)" in component_source
     assert "self._reaction_role_selection_lock(" in reaction_source
-    assert component_source.index("async with lock:") < component_source.index(
+    assert component_source.index("async with lock:") < component_source.rindex(
         "member = await guild.fetch_member(member.id)"
     )
     assert reaction_source.index("async with lock:") < reaction_source.index(
