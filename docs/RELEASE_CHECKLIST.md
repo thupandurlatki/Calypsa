@@ -601,6 +601,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify invalid forms display an inline error and do not POST to the reaction-panel API.
 - [ ] Verify valid panels still publish, refresh into the panel list and remain deletable.
 - [ ] Preserve the API's server-side role/emoji checks, role hierarchy, roles.manage permission checks and audit events.
+- [ ] Verify the reaction-panel API rejects equivalent Unicode emoji identities and duplicate Discord custom emoji IDs even when requests bypass the Dashboard.
 
 
 ## Prefix lockdown mode naming and documentation parity (Part 607)
