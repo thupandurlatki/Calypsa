@@ -5459,3 +5459,17 @@ the client validator while keeping server-side validation authoritative for
 direct API callers. Tests cover presentation variants, canonically equivalent
 Unicode and custom emoji names/animation markers. Button and dropdown
 behavior is unchanged; there is no schema migration or new dependency.
+
+
+### Part 621 — validate reaction-role panel channel types at the API boundary
+
+The Dashboard picker already limits role-panel targets to guild text and announcement
+channels, but direct API callers could submit a voice, stage, category, forum or
+thread channel ID and reach the Discord message-creation request. The shared
+server-side target validator now checks Discord's channel type and guild ownership
+before either a multi-option panel or the legacy single-reaction mapping can be
+created. Unsupported channel types fail with HTTP 422 and a clear message before
+any Discord message or reaction is created. Regression coverage accepts channel
+types 0 and 5 and rejects unsupported, malformed and cross-guild targets. Existing
+RBAC, role hierarchy, elevated-role exclusions, persistence and audit behavior
+remain unchanged; no migration or new dependency is required.
