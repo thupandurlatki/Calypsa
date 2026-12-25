@@ -300,7 +300,7 @@ def _reaction_panel_emoji_identity(value: str) -> str:
     if custom is not None and custom.get("id"):
         return f"discord:{custom['id']}"
     # VS16 selects emoji presentation but does not change the underlying emoji.
-    return f"unicode:{clean.replace(chr(0xFE0F), '').casefold()}"
+    return f"unicode:{clean.replace(chr(0xFE0F), '').lower()}"
 
 
 def _panel_reaction_path_emoji(value: str) -> str:
