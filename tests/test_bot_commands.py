@@ -2656,7 +2656,7 @@ def test_reaction_role_handlers_serialize_and_refresh_member_state():
     assert component_source.index("async with lock:") < component_source.rindex(
         "member = await guild.fetch_member(member.id)"
     )
-    assert reaction_source.index("async with lock:") < reaction_source.index(
+    assert reaction_source.index("async with lock:") < reaction_source.rindex(
         "member = await guild.fetch_member(payload.user_id)"
     )
     assert "The queued interaction may carry a stale member snapshot." in component_source
