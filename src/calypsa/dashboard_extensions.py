@@ -656,7 +656,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             and str(role.get("id")) != str(guild_id)
             and not role.get("managed", False)
             and int(role.get("position", 0)) < highest_bot_position
-            and not (int(role.get("permissions", "0")) & DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS)
+            and not has_blocked_self_assignment_permissions(int(role.get("permissions", "0")))
         ]
         assignable.sort(key=lambda role: (role["position"], role["name"].casefold()), reverse=True)
         return {"roles": assignable}
