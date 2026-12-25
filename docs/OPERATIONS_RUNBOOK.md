@@ -1846,3 +1846,13 @@ then evaluate the current role set and apply the selected change. This is requir
 for unique-mode panels: simultaneous reaction events must not leave multiple
 mutually exclusive roles assigned. Keep the lock scoped by guild, message and user
 so unrelated panels and members can still proceed independently.
+
+
+## Revalidating panel state while processing interactions (Part 624)
+
+Both component and reaction handlers load the persisted panel mappings only after
+they acquire the shared per-member selection lock. Keep the active message/channel
+binding and selected role checks in this critical section. Do not cache mapping rows
+before waiting for the lock and then apply them later: a manager may delete the
+panel or remove an option while an interaction is queued. Stale interactions must
+fail closed without adding or removing roles.

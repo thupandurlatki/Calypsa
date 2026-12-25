@@ -2624,7 +2624,7 @@ def test_reaction_role_handlers_bind_persisted_mappings_to_invocation_channel():
     # A message ID is globally unique, but the persisted mapping's channel
     # association must still match the actual Discord interaction/event.
     assert "interaction.channel_id is None" in component_source
-    assert "row.channel_id != interaction.channel_id" in component_source
+    assert "ReactionRole.channel_id == interaction.channel_id" in component_source
     assert "mapping.channel_id != payload.channel_id" in reaction_source
     assert "ReactionRole.channel_id == payload.channel_id" in reaction_source
 
@@ -2660,3 +2660,22 @@ def test_reaction_role_handlers_serialize_and_refresh_member_state():
         "member = await guild.fetch_member(payload.user_id)"
     )
     assert "The queued interaction may carry a stale member snapshot." in component_source
+
+
+def test_reaction_role_handlers_revalidate_persisted_panels_after_locking():
+    component_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role_component,
+    )
+    reaction_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role,
+    )
+
+    # A queued click/reaction must not use a mapping deleted while it waited.
+    assert component_source.index("async with lock:") < component_source.index(
+        "select(ReactionRole)"
+    )
+    assert reaction_source.index("async with lock:") < reaction_source.index(
+        "find_reaction_role("
+    )
+    assert "requested_ids.issubset(configured_ids)" in component_source
+    assert "mapping.channel_id != payload.channel_id" in reaction_source
