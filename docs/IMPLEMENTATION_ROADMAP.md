@@ -5300,21 +5300,6 @@ argument, required slowmode permission and the removal of confirmation prompts.
 Added help-rendering regressions for both prefix and slash documentation.
 
 
-### Part 618 — validate reaction-role panel options before publishing
-
-The Extended Management role-panel form now validates all options before sending
-the creation request. Every option must have a non-empty label and a distinct
-assignable role. Reaction panels require a non-empty, unique emoji for each
-option; duplicate Unicode presentations and different custom-emoji mentions
-that reference the same Discord emoji ID are treated as duplicates. Button and
-dropdown panel emojis remain optional. The UI reports the offending option and
-does not submit invalid forms. The shared validation helper and Dashboard
-integration tests cover duplicate roles, duplicate emojis, empty rows, the
-25-option limit, and optional button/dropdown emojis. The API remains the
-authoritative validation boundary; no API contract, database migration,
-permission, dependency or Railway variable changes are required.
-
-
 ### Part 607 — align prefix lockdown mode naming and operator documentation
 
 Renamed the shared prefix lockdown helper argument from `confirmation` to
@@ -5407,7 +5392,7 @@ behavior and RBAC checks are unchanged. UI and API tests cover initialization,
 state refresh and the audit record.
 
 
-### Part 618 — retain actionable Python CI failure reports
+### Part 615 — retain actionable Python CI failure reports
 
 The Python 3.11/3.12/3.13 unit-test job now writes a JUnit XML report and
 publishes a bounded GitHub Actions job summary containing each failed test
@@ -5441,3 +5426,26 @@ Dashboard route now performs the same current channel, bot hierarchy and
 privilege validation as role-panel creation. Tests cover every blocked
 permission bit, invalid permission values and both bot handler paths;
 RBAC and audit behavior remain unchanged.
+
+### Part 618 — validate reaction-role panel options before publishing
+
+The Extended Management role-panel form now validates all options before sending
+the creation request. Every option must have a non-empty label and a distinct
+assignable role. Reaction panels require a non-empty, unique emoji for each
+option; duplicate Unicode presentations and different custom-emoji mentions
+that reference the same Discord emoji ID are treated as duplicates. Button and
+dropdown panel emojis remain optional. The UI reports the offending option and
+does not submit invalid forms. The shared validation helper and Dashboard
+integration tests cover duplicate roles, duplicate emojis, empty rows, the
+25-option limit, and optional button/dropdown emojis. The API remains the
+authoritative validation boundary; no API contract, database migration,
+permission, dependency or Railway variable changes are required.
+
+### Part 619 — restore release-history numbering and checklist formatting
+
+The release documentation had labeled the retained Python CI failure-report
+work as Part 618, while the Dashboard role-panel validation was also recorded
+as Part 618. Restored the CI diagnostics to Part 615 and placed the Dashboard
+validation after Parts 616–617. Corrected the escaped newline in the release
+checklist so OAuth verification items render as separate checkboxes. This is
+documentation-only and changes no runtime behavior or deployment settings.
