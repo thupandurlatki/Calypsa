@@ -5501,3 +5501,17 @@ multi/unique semantics, owner/component behavior, role hierarchy and live elevat
 permission checks, persistence and audit events. Tests cover lock identity/isolation
 and ensure both handlers refresh state inside the critical section. No migration or
 new dependency is required.
+
+
+### Part 624 — revalidate persisted role panels after acquiring the selection lock
+
+Parts 622–623 bound interactions to the actual channel, serialized changes per
+member/panel and refreshed Discord member state. A remaining race allowed a queued
+button, dropdown or reaction event to retain mapping rows read before it waited for
+the lock; a manager could delete the panel while it waited, yet the stale event
+could still change the member's roles. Component and reaction handlers now load
+panel mappings only after acquiring the shared lock and re-check the selected role,
+message and channel before applying any role changes. A deleted panel or removed
+option therefore fails closed. Existing valid multi/unique behavior, role hierarchy,
+Manage Roles, elevated-permission checks, persistence and audit events remain intact.
+No schema change, migration or new dependency is required.
