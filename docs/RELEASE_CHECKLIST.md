@@ -713,3 +713,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify button and dropdown interactions are rejected when the persisted panel mapping channel differs from the interaction channel.
 - [ ] Verify reaction sibling lookups and unique-role replacement remain scoped to the same message and channel.
 - [ ] Verify valid panels still support multi/unique selection and existing role removals while preserving hierarchy, elevated-permission checks and audit events.
+
+
+## Concurrent self-service role selections (Part 623)
+
+- [ ] Verify reaction events for the same member and panel use one shared lock.
+- [ ] Verify reaction, button and dropdown changes for the same member/panel share the same lock key.
+- [ ] Verify member state is refreshed from Discord after acquiring the lock before applying role changes.
+- [ ] Verify simultaneous unique-mode selections cannot leave more than one panel role assigned.
+- [ ] Verify independent members/panels are not serialized together and audit, RBAC, hierarchy and elevated-role checks remain intact.
