@@ -696,3 +696,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify normal role assignment continues to enforce bot Manage Roles, role existence, managed-role and live hierarchy checks.
 - [ ] Verify the legacy Dashboard single-reaction route uses the same current channel, role hierarchy and elevated-permission validation as reaction-role panels.
 - [ ] Verify role-selection changes continue to emit the existing audit events and multi/unique selection semantics remain unchanged.
+
+
+## Reaction-role panel channel validation (Part 621)
+
+- [ ] Verify the Dashboard exposes only guild text and announcement channels as panel targets.
+- [ ] Verify the API accepts Discord channel types 0 and 5 and rejects voice, stage, category, forum and thread channels before creating a message or reaction.
+- [ ] Verify the legacy single-reaction Dashboard route uses the same guild/channel type validation.
+- [ ] Verify an unsupported or cross-guild channel returns a clear 422 response and leaves no message or role mapping behind.
+- [ ] Preserve role hierarchy, elevated-role exclusions, roles.manage, persistence and audit behavior.
