@@ -5412,3 +5412,17 @@ their pull-request event. This removes duplicate Python, PostgreSQL, Dashboard,
 security and container jobs for the same pull-request commit while retaining
 full validation on production/base pushes and every PR update. Existing
 concurrency cancellation still removes superseded runs.
+
+
+### Part 617 — revalidate self-service role permissions at interaction time
+
+A published self-service role can become privileged later if a server
+administrator edits its Discord permissions. The bot now checks the live
+permission bits on every reaction, button and dropdown selection before
+adding a role, using the same shared policy as Dashboard configuration.
+A newly elevated role cannot be self-assigned, while members retain the
+ability to remove a role they already hold. The legacy single-reaction
+Dashboard route now performs the same current channel, bot hierarchy and
+privilege validation as role-panel creation. Tests cover every blocked
+permission bit, invalid permission values and both bot handler paths;
+RBAC and audit behavior remain unchanged.

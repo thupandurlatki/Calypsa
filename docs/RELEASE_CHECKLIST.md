@@ -674,3 +674,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify feature/fix branch pushes with an open pull request start one pull-request workflow rather than duplicate push and pull-request matrices.
 - [ ] Verify every pull-request head update still receives Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security and container checks.
 - [ ] Verify concurrency cancellation still stops a superseded run without cancelling the latest run.
+
+
+## Self-service role permission revalidation (Part 617)
+
+- [ ] Verify every configured privileged Discord permission bit is rejected when a member tries to add a reaction, button or dropdown role.
+- [ ] Verify a role that becomes privileged after panel publication is blocked at interaction time, without requiring panel recreation.
+- [ ] Verify a member can still remove an existing self-service role after its permissions have been elevated.
+- [ ] Verify normal role assignment continues to enforce bot Manage Roles, role existence, managed-role and live hierarchy checks.
+- [ ] Verify the legacy Dashboard single-reaction route uses the same current channel, role hierarchy and elevated-permission validation as reaction-role panels.
+- [ ] Verify role-selection changes continue to emit the existing audit events and multi/unique selection semantics remain unchanged.

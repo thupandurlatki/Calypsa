@@ -2549,3 +2549,19 @@ def test_unlock_all_uses_shared_per_channel_discord_permission_checks():
     source = inspect.getsource(unlock_all_command.callback)
     assert "actor.guild_permissions.manage_channels" not in source
     assert "ChannelManagementService(session).unlock_all" in source
+
+
+def test_reaction_role_handlers_revalidate_live_role_permissions():
+    component_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role_component,
+    )
+    reaction_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role,
+    )
+
+    assert "has_blocked_self_assignment_permissions" in component_source
+    assert "blocked_additions" in component_source
+    assert "has_blocked_self_assignment_permissions" in reaction_source
+    # Removing an existing role remains available even if its permissions
+    # were elevated after the self-service mapping was published.
+    assert "(add and has_blocked_self_assignment_permissions" in reaction_source

@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 614 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 617 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1916,3 +1916,19 @@ longer starts a second full Python matrix, Dashboard build, container build and
 PostgreSQL integration run for the same commit. The pull-request check remains
 required; production-branch pushes still run the full workflow. Concurrency
 cancellation continues to discard superseded runs.
+
+
+### Part 617 — revalidate self-service role permissions at interaction time
+
+Reaction-role panels and the legacy single-reaction mapping now recheck live
+Discord role permissions when a member attempts to add a role. A server
+administrator can change a role's permissions after publication; elevated
+roles are therefore refused at use time as well as at configuration time.
+Members can still remove a role they already hold if its permissions were
+later elevated. Dashboard creation of legacy mappings now shares the same
+current channel, bot hierarchy and elevated-permission validation as panel
+creation. The shared policy is used by the Dashboard API and both bot
+interaction paths, with regression coverage for every blocked permission bit,
+fail-closed malformed values and handler integration. Existing RBAC,
+audit events, multi/unique selection behavior and command surfaces are
+unchanged.

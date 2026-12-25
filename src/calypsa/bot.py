@@ -29,6 +29,7 @@ from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_sec
 from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page, permission_autocomplete_matches
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
+from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
@@ -963,6 +964,16 @@ class CalypsaBot(commands.Bot):
                 else:
                     to_add = requested_ids - owned_ids
                     to_remove = (configured_ids & owned_ids) - requested_ids
+                blocked_additions = [
+                    role_id for role_id in to_add
+                    if has_blocked_self_assignment_permissions(role_map[role_id].permissions)
+                ]
+                if blocked_additions:
+                    await interaction.followup.send(
+                        "One or more selected roles now have elevated Discord permissions and cannot be self-assigned. Ask a server manager to update this panel.",
+                        ephemeral=True,
+                    )
+                    return
                 added_roles = [role_map[item] for item in sorted(to_add)]
                 removed_roles = [role_map[item] for item in sorted(to_remove)]
                 if added_roles:
@@ -1048,6 +1059,7 @@ class CalypsaBot(commands.Bot):
             if (
                 role is None or role.is_default() or role.managed or me is None
                 or not me.guild_permissions.manage_roles or role >= me.top_role
+                or (add and has_blocked_self_assignment_permissions(role.permissions))
             ):
                 return
             removed_ids: list[int] = []
