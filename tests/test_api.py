@@ -3605,7 +3605,7 @@ async def test_dashboard_moderation_case_history_requires_logs_view_rbac():
         return httpx.Response(404)
 
     async def deny_logs(_session, _guild_id, _user_id, _is_owner, permission):
-        return permission != "logs.view"
+        return False
 
     app = create_app(
         oauth_client_id="client-id", oauth_client_secret="client-secret",
@@ -3624,8 +3624,8 @@ async def test_dashboard_moderation_case_history_requires_logs_view_rbac():
 
     assert response.status_code == 403
     assert export_response.status_code == 403
-    assert response.json()["detail"] == "Missing the logs.view permission in Calypsa."
-    assert export_response.json()["detail"] == "Missing the logs.view permission in Calypsa."
+    assert response.json()["detail"] == "Missing Calypsa permission: moderation.case.view or logs.view."
+    assert export_response.json()["detail"] == "Missing Calypsa permission: moderation.case.view or logs.view."
 
 
 
