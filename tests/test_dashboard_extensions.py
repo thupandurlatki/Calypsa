@@ -1,3 +1,4 @@
+import pytest
 from pydantic import ValidationError
 
 from calypsa.dashboard_extensions import (
@@ -168,7 +169,6 @@ def test_reaction_panel_channel_validation_allows_only_guild_text_channels():
 
 @pytest.mark.asyncio
 async def test_reaction_panel_rejects_unsupported_channel_before_role_or_message_calls(monkeypatch):
-    import pytest
     from fastapi import HTTPException
     from calypsa.dashboard_extensions import _validate_reaction_panel_targets
 
