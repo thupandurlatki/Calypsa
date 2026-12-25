@@ -657,3 +657,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] After success, the overview changes to Initialized/Enabled and exposes Disable Calypsa.
 - [ ] A user without security.manage cannot initialize or toggle server controls.
 - [ ] A failed request leaves the server uninitialized and displays a safe error; no optimistic state change.
+
+
+## Python CI failure artifacts and summaries (Part 615)
+
+- [ ] Verify each Python matrix job writes `pytest-results.xml`, including when tests fail after collection.
+- [ ] Verify the GitHub Actions job summary reports test, failure, error and skipped totals plus failing test nodes.
+- [ ] Verify the JUnit artifact uploads with `if: always()` and remains available for seven days.
+- [ ] Verify a failed pytest command still fails its job; reporting and artifact upload must never mask the test exit code.
+- [ ] Verify the existing Python 3.11/3.12/3.13 matrix, 180-second per-test timeout, concise logs, PostgreSQL integration, Dashboard build, security checks and container builds remain unchanged.

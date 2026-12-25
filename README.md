@@ -1892,3 +1892,16 @@ Updated the prefix command docstring and slash command description to state
 the accepted `full`, `slow`, and `disable` modes, the optional seconds
 argument, required slowmode permission and the removal of confirmation prompts.
 Added help-rendering regressions for both prefix and slash documentation.
+
+
+### Part 615 — retain actionable Python CI failure reports
+
+The Python unit-test matrix now writes a JUnit XML report, publishes a bounded
+failure summary in the GitHub Actions job summary, and uploads the XML report
+for seven days even when tests fail. This makes the failing test node and
+assertion available without downloading the full, potentially oversized
+pytest log. The test command remains quiet with short tracebacks and slowest
+test timing; per-test timeouts, the Python 3.11–3.13 matrix, PostgreSQL
+integration, Dashboard tests, security checks and container builds are
+unchanged. This is diagnostics only and does not mark a failed test run as
+successful.

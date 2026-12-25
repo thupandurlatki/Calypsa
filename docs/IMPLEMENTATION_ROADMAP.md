@@ -5390,3 +5390,15 @@ security.manage; it creates the settings row with is_enabled=true, then
 transitions the overview to Initialized/Enabled. Existing enable/disable
 behavior and RBAC checks are unchanged. UI and API tests cover initialization,
 state refresh and the audit record.
+
+
+### Part 615 — retain actionable Python CI failure reports
+
+The Python 3.11/3.12/3.13 unit-test job now writes a JUnit XML report and
+publishes a bounded GitHub Actions job summary containing each failed test
+node and its failure detail. The XML file is uploaded for seven days even
+when the test command fails, so an oversized workflow log is no longer the
+only way to identify a regression. Quiet pytest output, short tracebacks,
+slowest-test timing, per-test timeout behavior and the separate PostgreSQL,
+Dashboard, security and container checks remain in place. This adds
+diagnostics only; it does not change the exit code or bypass a failed test.
