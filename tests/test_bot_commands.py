@@ -2624,7 +2624,7 @@ def test_reaction_role_handlers_bind_persisted_mappings_to_invocation_channel():
     # A message ID is globally unique, but the persisted mapping's channel
     # association must still match the actual Discord interaction/event.
     assert "interaction.channel_id is None" in component_source
-    assert "row.channel_id != interaction.channel_id" in component_source
+    assert "ReactionRole.channel_id == interaction.channel_id" in component_source
     assert "mapping.channel_id != payload.channel_id" in reaction_source
     assert "ReactionRole.channel_id == payload.channel_id" in reaction_source
 
