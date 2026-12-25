@@ -127,7 +127,6 @@ def test_reaction_role_panel_payload_rejects_unknown_types_and_untrusted_option_
 
 
 def test_reaction_panel_channel_validation_allows_only_guild_text_channels():
-    import pytest
     from fastapi import HTTPException
     from calypsa.dashboard_extensions import _validate_reaction_panel_channel
 
