@@ -51,7 +51,7 @@ jobs:
           report = Path("pytest-results.xml")
           summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
           if not report.is_file():
-              summary.write_text("## Python unit-test report\\n\\nNo JUnit report was produced. Check the preceding test step.\\n", encoding="utf-8")
+              summary.write_text("## Python unit-test report\n\nNo JUnit report was produced. Check the preceding test step.\n", encoding="utf-8")
               raise SystemExit(0)
 
           root = ET.parse(report).getroot()
@@ -84,7 +84,7 @@ jobs:
               lines.extend(["", f"### `{classname}::{name}`", "", detail[:1800]])
           if len(failures) > 20:
               lines.extend(["", f"...and {len(failures) - 20} more failing test cases (see the JUnit artifact)."])
-          summary.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
           PY
       - name: Upload Python unit-test report
         if: always()
