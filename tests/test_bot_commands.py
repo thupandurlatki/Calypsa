@@ -2660,4 +2660,4 @@ def test_reaction_role_handlers_serialize_and_refresh_member_state():
         "member = await guild.fetch_member(payload.user_id)"
     )
     assert "The queued interaction may carry a stale member snapshot." in component_source
-    assert "concurrent reaction and component selections" in reaction_source
+    assert "concurrent reaction and component selections" in " ".join(reaction_source.split())
