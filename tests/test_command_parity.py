@@ -259,10 +259,10 @@ def test_lockdown_slow_disable_and_full_modes_need_no_confirmation_prompt():
     handler = source[start:end]
     assert 'if mode == "slow":' in handler
     assert 'if mode in {"disable", "off", "restore"}:' in handler
-    assert 'if mode not in {"full", "confirm"}:' in handler
+    assert 'if mode != "full":' in handler
     assert "To confirm a full-server lockdown" not in handler
     assert "Full-server lockdown successful." in handler
-    assert 'if mode not in {"full", "confirm"}:' in handler
+    assert 'if mode != "full":' in handler
     assert "Full-server lockdown successful." in handler
 
 
@@ -399,6 +399,7 @@ def test_legacy_lockdown_confirmation_ui_and_mode_are_removed():
 
 
 def test_lockdown_slash_command_matches_prefix_modes():
+    import discord
     from calypsa.bot import lockdown_command, panic_command
     from calypsa.prefix_commands import PrefixCommands
 
@@ -415,7 +416,7 @@ def test_lockdown_slash_command_matches_prefix_modes():
     assert slash.name == prefix.name == "lockdown"
     assert [parameter.name for parameter in slash.parameters] == ["mode", "seconds"]
     assert slash._params["mode"].default == "full"
-    assert slash._params["mode"].type is str
+    assert slash._params["mode"].type is discord.AppCommandOptionType.string
     assert {choice.value for choice in slash._params["mode"].choices} == {
         "full", "slow", "disable",
     }
