@@ -125,6 +125,27 @@ def test_reaction_role_panel_payload_rejects_unknown_types_and_untrusted_option_
         })
 
 
+def test_reaction_role_panel_emoji_identity_matches_dashboard_normalization():
+    from calypsa.dashboard_extensions import _reaction_panel_emoji_identity
+
+    # Variation selector and canonically equivalent Unicode spellings are the
+    # same identity, just as they are in the Dashboard validator.
+    assert _reaction_panel_emoji_identity("🎮") == _reaction_panel_emoji_identity("🎮\\ufe0f")
+    assert _reaction_panel_emoji_identity("e\\u0301") == _reaction_panel_emoji_identity("é")
+
+    # Discord's emoji ID is stable across changed names and animated markers.
+    assert _reaction_panel_emoji_identity(
+        "<:party:123456789012345678>"
+    ) == _reaction_panel_emoji_identity(
+        "<a:renamed:123456789012345678>"
+    )
+    assert _reaction_panel_emoji_identity(
+        "<:party:123456789012345678>"
+    ) != _reaction_panel_emoji_identity(
+        "<:party:123456789012345679>"
+    )
+
+
 def test_reaction_role_panel_discord_emoji_formatting():
     from calypsa.dashboard_extensions import (
         _panel_emoji_component, _panel_reaction_path_emoji, _reaction_panel_prefix,
