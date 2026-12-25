@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 619 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 620 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1954,3 +1954,16 @@ Corrected a literal escaped newline in the release checklist so its two OAuth
 verification items render as separate Markdown checkboxes. Documentation-only;
 no runtime behavior, API contract, database migration, dependency or Railway
 configuration changes.
+
+
+### Part 620 — enforce reaction emoji identity at the API boundary
+
+The Dashboard API now normalizes reaction-panel emoji identities before
+checking for duplicates, matching the Dashboard's client-side validation.
+Unicode NFC-equivalent spellings and emoji-presentation variants share an
+identity, and Discord custom emoji mentions are compared by emoji ID rather
+than name or animated marker. Direct API callers can no longer bypass the
+duplicate-emoji constraint by changing presentation selectors or custom
+emoji names. Regression tests cover Unicode normalization, variation
+selectors and custom emoji IDs. Button and dropdown emoji behavior is
+unchanged; no migration, new dependency or Railway variable is required.
