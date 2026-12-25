@@ -165,7 +165,6 @@ def test_reaction_panel_channel_validation_allows_only_guild_text_channels():
         )
 
 
-
 @pytest.mark.asyncio
 async def test_reaction_panel_rejects_unsupported_channel_before_role_or_message_calls(monkeypatch):
     from fastapi import HTTPException
