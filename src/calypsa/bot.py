@@ -2051,7 +2051,7 @@ async def panic_command(interaction: discord.Interaction) -> None:
 
 @app_commands.command(
     name="lockdown",
-    description="Lock all channels, apply global slowmode, or restore saved lockdown settings.",
+    description="Immediately run full lockdown, global slowmode, or restore saved locks.",
 )
 @app_commands.guild_only()
 @app_commands.describe(
