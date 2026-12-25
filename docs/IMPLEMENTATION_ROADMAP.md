@@ -5449,3 +5449,13 @@ as Part 618. Restored the CI diagnostics to Part 615 and placed the Dashboard
 validation after Parts 616–617. Corrected the escaped newline in the release
 checklist so OAuth verification items render as separate checkboxes. This is
 documentation-only and changes no runtime behavior or deployment settings.
+
+### Part 620 — enforce reaction emoji identity at the API boundary
+
+The Dashboard API now canonicalizes emoji identity before duplicate checks,
+using NFC normalization, variation-selector removal and case folding for
+Unicode emoji, and Discord custom emoji IDs for custom mentions. This mirrors
+the client validator while keeping server-side validation authoritative for
+direct API callers. Tests cover presentation variants, canonically equivalent
+Unicode and custom emoji names/animation markers. Button and dropdown
+behavior is unchanged; there is no schema migration or new dependency.
