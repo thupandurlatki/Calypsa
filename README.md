@@ -1905,3 +1905,14 @@ test timing; per-test timeouts, the Python 3.11–3.13 matrix, PostgreSQL
 integration, Dashboard tests, security checks and container builds are
 unchanged. This is diagnostics only and does not mark a failed test run as
 successful.
+
+
+### Part 616 — avoid duplicate CI matrices for pull-request branches
+
+The test workflow now runs push validation on the production/base branches
+(`main` and `feat/core-foundation`) and validates feature/fix branches through
+their pull-request event. A branch update that already has a pull request no
+longer starts a second full Python matrix, Dashboard build, container build and
+PostgreSQL integration run for the same commit. The pull-request check remains
+required; production-branch pushes still run the full workflow. Concurrency
+cancellation continues to discard superseded runs.

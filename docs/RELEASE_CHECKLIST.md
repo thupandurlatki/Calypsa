@@ -666,3 +666,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the JUnit artifact uploads with `if: always()` and remains available for seven days.
 - [ ] Verify a failed pytest command still fails its job; reporting and artifact upload must never mask the test exit code.
 - [ ] Verify the existing Python 3.11/3.12/3.13 matrix, 180-second per-test timeout, concise logs, PostgreSQL integration, Dashboard build, security checks and container builds remain unchanged.
+
+
+## Pull-request CI trigger efficiency (Part 616)
+
+- [ ] Verify pushes to `main` and `feat/core-foundation` run the full workflow.
+- [ ] Verify feature/fix branch pushes with an open pull request start one pull-request workflow rather than duplicate push and pull-request matrices.
+- [ ] Verify every pull-request head update still receives Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security and container checks.
+- [ ] Verify concurrency cancellation still stops a superseded run without cancelling the latest run.

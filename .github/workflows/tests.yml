@@ -9,9 +9,10 @@ concurrency:
 on:
   push:
     branches:
+      # Production/base branches run on every push. Feature and fix branches
+      # are validated by their pull_request event, avoiding duplicate matrices.
       - main
-      - "feat/**"
-      - "fix/**"
+      - feat/core-foundation
   pull_request:
     branches:
       - main

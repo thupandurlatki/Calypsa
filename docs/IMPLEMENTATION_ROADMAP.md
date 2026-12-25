@@ -5402,3 +5402,13 @@ only way to identify a regression. Quiet pytest output, short tracebacks,
 slowest-test timing, per-test timeout behavior and the separate PostgreSQL,
 Dashboard, security and container checks remain in place. This adds
 diagnostics only; it does not change the exit code or bypass a failed test.
+
+
+### Part 616 — avoid duplicate CI matrices for pull-request branches
+
+The workflow now runs push validation on `main` and the production/base
+branch `feat/core-foundation`; feature and fix branches are validated through
+their pull-request event. This removes duplicate Python, PostgreSQL, Dashboard,
+security and container jobs for the same pull-request commit while retaining
+full validation on production/base pushes and every PR update. Existing
+concurrency cancellation still removes superseded runs.
