@@ -722,3 +722,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify member state is refreshed from Discord after acquiring the lock before applying role changes.
 - [ ] Verify simultaneous unique-mode selections cannot leave more than one panel role assigned.
 - [ ] Verify independent members/panels are not serialized together and audit, RBAC, hierarchy and elevated-role checks remain intact.
+
+
+## Revalidate panel mappings inside the selection lock (Part 624)
+
+- [ ] Verify component handlers query active persisted mappings after acquiring the per-member lock.
+- [ ] Verify reaction handlers query the current mapping and sibling rows after acquiring the same lock.
+- [ ] Verify a queued interaction for a panel deleted while waiting cannot assign or remove a role.
+- [ ] Verify a queued selection for an option removed while waiting is rejected.
+- [ ] Verify current channel binding, multi/unique semantics, hierarchy, elevated-role checks and audit behavior remain unchanged.
