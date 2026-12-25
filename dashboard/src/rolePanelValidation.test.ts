@@ -57,6 +57,19 @@ describe("role panel option validation", () => {
     });
   });
 
+  it("only treats well-formed Discord custom emoji mentions as custom IDs", () => {
+    expect(validateRolePanelOptions("reaction", [
+      option("<:x:123456789>"),
+      option("<a:renamed:123456789>", "Artist", "456"),
+    ])).toEqual({
+      valid: true,
+      options: [
+        option("<:x:123456789>"),
+        option("<a:renamed:123456789>", "Artist", "456"),
+      ],
+    });
+  });
+
   it("allows optional emojis for button and dropdown panels", () => {
     for (const panelType of ["buttons", "select"] as const) {
       expect(validateRolePanelOptions(panelType, [

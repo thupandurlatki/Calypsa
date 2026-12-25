@@ -20,7 +20,7 @@ function emojiIdentity(value: string): string {
   const emoji = value.trim().normalize("NFC");
   // Discord custom emoji IDs identify the underlying emoji even if its name
   // or animated marker differs between two textual mentions.
-  const customEmoji = emoji.match(/^<a?:[^:>]+:(\d+)>$/i);
+  const customEmoji = emoji.match(/^<a?:[A-Za-z0-9_]{2,32}:(\d{1,20})>$/);
   if (customEmoji) return `discord:${customEmoji[1]}`;
 
   // Variation selector 16 is presentation-only for many emoji sequences.

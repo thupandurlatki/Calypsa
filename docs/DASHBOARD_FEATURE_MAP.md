@@ -1,6 +1,6 @@
 # Calypsa Dashboard Feature Map
 
-Updated: 2026-12-24
+Updated: 2026-12-25
 
 This document records the user-visible scope of the deployed Dashboard frontend, its API-backed operations, and the remaining bot-only execution boundaries. A feature is listed as available only when the deployed UI and a server-authorized API path exist.
 
@@ -20,7 +20,7 @@ The signed-in dashboard currently provides:
 - Scheduled Discord messages: create a scheduled send, require independent staff approval, review requests, cancel eligible jobs, retry eligible failed jobs and resolve ambiguous delivery outcomes.
 - Massban approvals: submit up to five member IDs for independent review, inspect per-target results, reject requests or approve them for execution by the live bot worker. Requesters cannot review their own request; approvals require both `moderation.massban.approve` and `moderation.ban`.
 - Private moderation case notes: read and add staff-only notes to cases. Note creation is audit-logged without copying the private note body into audit details.
-- Carl-bot-style role panels: choose a text/announcement channel and assignable Discord roles from live Dashboard pickers; publish reaction, button and dropdown panels; choose multi-role or one-role-at-a-time selection; inspect and delete published panels. Mappings persist in PostgreSQL, panel management and member role selections are audit-logged, and the live bot revalidates panel/member/bot hierarchy plus current elevated Discord permissions before every assignment. If a role is made privileged after publication, members cannot self-assign it but can still remove an existing assignment. The Dashboard validates non-empty labels, distinct role assignments and unique reaction emojis before publishing; button/dropdown emojis remain optional.
+- Carl-bot-style role panels: choose a text/announcement channel and assignable Discord roles from live Dashboard pickers; publish reaction, button and dropdown panels; choose multi-role or one-role-at-a-time selection; inspect and delete published panels. Mappings persist in PostgreSQL, panel management and member role selections are audit-logged, and the live bot revalidates panel/member/bot hierarchy plus current elevated Discord permissions before every assignment. If a role is made privileged after publication, members cannot self-assign it but can still remove an existing assignment. The Dashboard validates non-empty labels, distinct role assignments and unique reaction emojis before publishing; the API independently enforces the same normalized Unicode/custom-emoji identity checks for direct callers. Button/dropdown emojis remain optional.
 
 ### Extended Management
 

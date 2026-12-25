@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 import os
 import re
+import unicodedata
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -290,6 +291,16 @@ def _panel_emoji_component(value: str) -> dict[str, object] | None:
             "animated": bool(custom.group(1)),
         }
     return {"name": clean}
+
+
+def _reaction_panel_emoji_identity(value: str) -> str:
+    """Return the same duplicate key used by the Dashboard role-panel validator."""
+    clean = unicodedata.normalize("NFC", value.strip())
+    custom = _panel_emoji_component(clean)
+    if custom is not None and custom.get("id"):
+        return f"discord:{custom['id']}"
+    # VS16 selects emoji presentation but does not change the underlying emoji.
+    return f"unicode:{clean.replace(chr(0xFE0F), '').lower()}"
 
 
 def _panel_reaction_path_emoji(value: str) -> str:
@@ -751,9 +762,10 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             if payload.panel_type == "reaction":
                 if not emoji or len(emoji) > 65:
                     raise HTTPException(status_code=422, detail=f"Option {index} needs a valid emoji (maximum 65 characters).")
-                if emoji in seen_emojis:
+                emoji_identity = _reaction_panel_emoji_identity(emoji)
+                if emoji_identity in seen_emojis:
                     raise HTTPException(status_code=422, detail="Each reaction option must use a different emoji.")
-                seen_emojis.add(emoji)
+                seen_emojis.add(emoji_identity)
             elif emoji and len(emoji) > 100:
                 raise HTTPException(status_code=422, detail=f"Option {index} emoji is too long.")
             normalized_options.append({
