@@ -2611,3 +2611,19 @@ def test_reaction_role_handlers_revalidate_live_role_permissions():
     # Removing an existing role remains available even if its permissions
     # were elevated after the self-service mapping was published.
     assert "(add and has_blocked_self_assignment_permissions" in reaction_source
+
+
+def test_reaction_role_handlers_bind_persisted_mappings_to_invocation_channel():
+    component_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role_component,
+    )
+    reaction_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role,
+    )
+
+    # A message ID is globally unique, but the persisted mapping's channel
+    # association must still match the actual Discord interaction/event.
+    assert "interaction.channel_id is None" in component_source
+    assert "row.channel_id != interaction.channel_id" in component_source
+    assert "mapping.channel_id != payload.channel_id" in reaction_source
+    assert "ReactionRole.channel_id == payload.channel_id" in reaction_source
