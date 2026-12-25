@@ -821,7 +821,7 @@ async def test_lock_preserves_an_explicit_neutral_default_role_overwrite():
             }
 
             await ChannelManagementService(session).unlock(channel, actor)
-            channel.set_permissions.assert_awaited_once()
+            assert channel.set_permissions.await_count == 2
             restored = channel.set_permissions.await_args.kwargs["overwrite"]
             assert isinstance(restored, discord.PermissionOverwrite)
             assert restored.pair() == (discord.Permissions.none(), discord.Permissions.none())

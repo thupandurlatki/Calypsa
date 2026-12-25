@@ -110,3 +110,34 @@ def test_catalog_page_rejects_non_integer_page_values(page):
 def test_catalog_rejects_malformed_catalog_sequences(catalog):
     with pytest.raises(ValueError, match="catalog"):
         permission_catalog_pages(catalog)
+
+
+
+def test_catalog_navigation_points_forward_then_back_from_the_last_page():
+    from calypsa.permission_catalog import format_permission_catalog_navigation
+
+    assert format_permission_catalog_navigation(
+        1, 2, command_prefix=";permission-catalog ",
+    ) == "Next: ;permission-catalog 2"
+    assert format_permission_catalog_navigation(
+        2, 2, command_prefix="/permission-catalog page:",
+    ) == "Previous: /permission-catalog page:1"
+
+
+def test_single_page_catalog_has_no_fake_next_page():
+    from calypsa.permission_catalog import format_permission_catalog_navigation
+
+    assert format_permission_catalog_navigation(
+        1, 1, command_prefix=";permission-catalog ",
+    ) == "End of catalog"
+
+
+@pytest.mark.parametrize(
+    ("page", "total", "command_prefix"),
+    [(0, 2, ";permission-catalog "), (3, 2, ";permission-catalog "), (1, 0, ";permission-catalog "), (1, 1, "")],
+)
+def test_catalog_navigation_rejects_invalid_page_bounds_and_command_prefix(page, total, command_prefix):
+    from calypsa.permission_catalog import format_permission_catalog_navigation
+
+    with pytest.raises(ValueError):
+        format_permission_catalog_navigation(page, total, command_prefix=command_prefix)

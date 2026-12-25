@@ -80,3 +80,18 @@ def permission_autocomplete_matches(
 
     matches = [key for key in keys if query in key.casefold()]
     return tuple(sorted(matches, key=rank)[:limit])
+
+
+def format_permission_catalog_navigation(
+    page: int, total: int, *, command_prefix: str,
+) -> str:
+    """Return an actionable next/previous hint without looping on the last page."""
+    if type(page) is not int or type(total) is not int or total < 1 or not 1 <= page <= total:
+        raise ValueError("page must be between 1 and the positive total page count.")
+    if not isinstance(command_prefix, str) or not command_prefix.strip():
+        raise ValueError("command_prefix must be a non-empty string.")
+    if page < total:
+        return f"Next: {command_prefix}{page + 1}"
+    if page > 1:
+        return f"Previous: {command_prefix}{page - 1}"
+    return "End of catalog"

@@ -38,6 +38,7 @@ from calypsa.models import (
     TemporaryDiscordRole,
 )
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
@@ -236,11 +237,6 @@ def _serialize_community(settings, suggestions, reports, polls, giveaways, ticke
 
 DISCORD_API_BASE = "https://discord.com/api/v10"
 DISCORD_MANAGE_ROLES = 1 << 28
-DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS = sum(
-    1 << bit for bit in (
-        1, 2, 3, 4, 5, 7, 13, 27, 28, 29, 30, 33, 34, 40,
-    )
-)
 
 
 async def _discord_api_request(
@@ -341,7 +337,7 @@ async def _validate_reaction_panel_targets(guild_id: int, channel_id: int, role_
                 status_code=422,
                 detail=f"Role {role.get('name', role_id)} is above or equal to Calypsa's highest role, or is managed.",
             )
-        if role_permissions & DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS:
+        if has_blocked_self_assignment_permissions(role_permissions):
             raise HTTPException(
                 status_code=422,
                 detail=f"Role {role.get('name', role_id)} has elevated permissions and cannot be self-assigned.",
@@ -660,7 +656,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             and str(role.get("id")) != str(guild_id)
             and not role.get("managed", False)
             and int(role.get("position", 0)) < highest_bot_position
-            and not (int(role.get("permissions", "0")) & DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS)
+            and not has_blocked_self_assignment_permissions(int(role.get("permissions", "0")))
         ]
         assignable.sort(key=lambda role: (role["position"], role["name"].casefold()), reverse=True)
         return {"roles": assignable}
@@ -954,6 +950,9 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         role_id = _snowflake(payload.role_id, "Reaction-role")
         assert channel_id and message_id and role_id
         try:
+            # The legacy single-reaction route must use the same current
+            # channel, hierarchy and elevated-permission validation as panels.
+            await _validate_reaction_panel_targets(guild_id, channel_id, [role_id])
             async with db.session() as session:
                 item = await RoleLifecycleService(session).add_reaction_role(
                     guild_id, channel_id, message_id, payload.emoji, role_id, actor_id,

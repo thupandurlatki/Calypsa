@@ -9,9 +9,10 @@ concurrency:
 on:
   push:
     branches:
+      # Production/base branches run on every push. Feature and fix branches
+      # are validated by their pull_request event, avoiding duplicate matrices.
       - main
-      - "feat/**"
-      - "fix/**"
+      - feat/core-foundation
   pull_request:
     branches:
       - main
@@ -39,7 +40,61 @@ jobs:
       - name: Install project and test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
       - name: Run unit tests
-        run: python -m pytest -q -ra --tb=short --durations=20
+        run: python -m pytest -q -ra --tb=short --durations=20 --junitxml=pytest-results.xml
+      - name: Summarize failed test cases
+        if: always()
+        run: |
+          python - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("pytest-results.xml")
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          if not report.is_file():
+              summary.write_text("## Python unit-test report\n\nNo JUnit report was produced. Check the preceding test step.\n", encoding="utf-8")
+              raise SystemExit(0)
+
+          root = ET.parse(report).getroot()
+          suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+          cases = [case for suite in suites for case in suite.findall("testcase")]
+          failures = []
+          for case in cases:
+              problem = case.find("failure")
+              if problem is None:
+                  problem = case.find("error")
+              if problem is not None:
+                  detail = (problem.get("message") or problem.text or "No failure detail").strip()
+                  failures.append((case.get("classname", ""), case.get("name", ""), detail))
+
+          totals = {
+              "tests": sum(int(suite.get("tests", "0")) for suite in suites),
+              "failures": sum(int(suite.get("failures", "0")) for suite in suites),
+              "errors": sum(int(suite.get("errors", "0")) for suite in suites),
+              "skipped": sum(int(suite.get("skipped", "0")) for suite in suites),
+          }
+          lines = [
+              "## Python unit-test report",
+              "",
+              f"- Tests: {totals['tests']}",
+              f"- Failures: {totals['failures']}",
+              f"- Errors: {totals['errors']}",
+              f"- Skipped: {totals['skipped']}",
+          ]
+          for classname, name, detail in failures[:20]:
+              lines.extend(["", f"### `{classname}::{name}`", "", detail[:1800]])
+          if len(failures) > 20:
+              lines.extend(["", f"...and {len(failures) - 20} more failing test cases (see the JUnit artifact)."])
+          summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+      - name: Upload Python unit-test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-unit-test-report-${{ matrix.python-version }}
+          path: pytest-results.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
   postgres-restore-integration:
     runs-on: ubuntu-latest

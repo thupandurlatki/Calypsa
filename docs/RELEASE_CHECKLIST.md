@@ -253,7 +253,8 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify slash `/lockdown` and `/panic` have descriptions that accurately state immediate execution after authorization.
 - [ ] Verify `/panic` delegates to the same lockdown callback as `/lockdown`.
 - [ ] Verify slash commands do not add a confirmation UI; retain the regression for immediate execution.
-- [ ] Verify prefix `;lockdown full`, `;lockdown CONFIRM` and `;panic CONFIRM` remain documented distinctly from slash behavior.
+- [ ] Verify prefix `;lockdown full`, `;lockdown slow [seconds|disable]` and `;lockdown disable` work without a confirmation argument; `;panic` is argument-free and delegates to full lockdown.
+- [ ] Verify retired `CONFIRM` arguments are rejected for lockdown/panic while prefix massban remains confirmation-gated.
 - [ ] Verify prefix massban remains confirmation-gated.
 
 
@@ -589,3 +590,97 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify non-HTTP lock and unlock transport exceptions preserve recovery state and create *_outcome_unknown audit events without storing exception messages.
 
 - [ ] Verify prefix and slash help explain lockdown full/slow/disable modes, seconds, required permissions and no-confirmation behavior.
+
+
+## Prefix lockdown mode naming and documentation parity (Part 607)
+
+- [x] Rename the shared prefix lockdown helper input from a confirmation token to an explicit mode and guard its signature with a regression test.
+- [x] Align README command inventory and operator guidance with the argument-free panic command and the full/slow/disable lockdown modes.
+- [x] Align the operations runbook and historical command-surface checklist with the current behavior; preserve the separate confirmation requirement for massban.
+- [x] Preserve existing prefix/slash RBAC checks, per-channel Discord permission checks, saved-overwrite recovery and audit behavior.
+- [x] No database migration, permission, dependency, dashboard endpoint or command syntax change.
+
+
+## Dashboard selected-server state isolation (Part 608)
+
+- [ ] Verify Extended Management reloads capabilities and records after changing the selected Discord server while the panel is open.
+- [ ] Verify a slow response from the previously selected server cannot overwrite the active server's roles, channels, settings or form drafts.
+- [ ] Verify one-time structure-recovery tokens, preview data and confirmation text are cleared when the selected server changes.
+- [ ] Verify a late mutation response from a previous server cannot publish success/error state in the newly selected server's panel.
+- [ ] Preserve the existing OAuth server-access checks, per-operation RBAC, prefix/slash behavior, bot job handlers and audit events.
+- [ ] No database migration, permission, command syntax or production environment variable change.
+
+## Dashboard feature-map accuracy (Part 609)
+
+- [ ] Keep the Available list aligned with implemented API routes and visible Extended Management controls.
+- [ ] Keep only genuinely bot-only operations in the execution-boundary list; distinguish staff management controls from member-facing Discord commands.
+- [ ] Verify the permission table matches each endpoint's server-side RBAC requirement.
+
+
+## Dashboard transient read recovery (Part 610)
+
+- [ ] Verify Extended Management retries transient GET/HEAD 502, 503, 504 and network TypeError failures with bounded backoff.
+- [ ] Verify GET/HEAD responses carrying Retry-After are not retried before the requested delay.
+- [ ] Verify POST/PUT/DELETE actions are attempted exactly once after a transient 502/503/504 response.
+- [ ] Verify the retry logic does not change 400/401/403/404 handling or leak response bodies.
+
+
+## Permission catalog navigation (Part 611)
+
+- [ ] Verify page 1 links to page 2 when a second page exists.
+- [ ] Verify the last page links back to the preceding page, never to itself.
+- [ ] Verify a one-page catalog reports its end without a fake next-page link.
+- [ ] Verify prefix and slash command surfaces use the same tested navigation helper.
+
+
+## RBAC grant catalog validation (Part 612)
+
+- [ ] Verify all 40 registered permission keys can be granted or removed.
+- [ ] Verify the seeded Admin role retains its built-in global `*` grant and that role mutations cannot assign `*` to other roles.
+- [ ] Verify new unknown, misspelled and retired grants are rejected before database access.
+- [ ] Verify an existing legacy permission can still be revoked and the removal is audited.
+- [ ] Verify prefix/slash autocomplete and Dashboard pickers still use the canonical catalog.
+- [ ] Preserve existing legacy database grants for administrator review; do not silently delete them.
+
+
+## Dashboard permission picker guidance (Part 613)
+
+- [ ] Verify each role shows the remaining unassigned count against the registered catalog total.
+- [ ] Verify an existing grant is omitted from the add picker and the count decreases after granting it.
+- [ ] Verify the helper text points to the complete permission catalog and explains Discord's 25-choice autocomplete limit.
+
+
+## Dashboard first-run server initialization (Part 614)
+
+- [ ] A server without a settings row shows "Awaiting setup" and an Initialize Calypsa action to security.manage users.
+- [ ] Initialization sends a single PATCH with enabled=true, creates the guild settings row and writes an audit event with previous=null.
+- [ ] After success, the overview changes to Initialized/Enabled and exposes Disable Calypsa.
+- [ ] A user without security.manage cannot initialize or toggle server controls.
+- [ ] A failed request leaves the server uninitialized and displays a safe error; no optimistic state change.
+
+
+## Python CI failure artifacts and summaries (Part 615)
+
+- [ ] Verify each Python matrix job writes `pytest-results.xml`, including when tests fail after collection.
+- [ ] Verify the GitHub Actions job summary reports test, failure, error and skipped totals plus failing test nodes.
+- [ ] Verify the JUnit artifact uploads with `if: always()` and remains available for seven days.
+- [ ] Verify a failed pytest command still fails its job; reporting and artifact upload must never mask the test exit code.
+- [ ] Verify the existing Python 3.11/3.12/3.13 matrix, 180-second per-test timeout, concise logs, PostgreSQL integration, Dashboard build, security checks and container builds remain unchanged.
+
+
+## Pull-request CI trigger efficiency (Part 616)
+
+- [ ] Verify pushes to `main` and `feat/core-foundation` run the full workflow.
+- [ ] Verify feature/fix branch pushes with an open pull request start one pull-request workflow rather than duplicate push and pull-request matrices.
+- [ ] Verify every pull-request head update still receives Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security and container checks.
+- [ ] Verify concurrency cancellation still stops a superseded run without cancelling the latest run.
+
+
+## Self-service role permission revalidation (Part 617)
+
+- [ ] Verify every configured privileged Discord permission bit is rejected when a member tries to add a reaction, button or dropdown role.
+- [ ] Verify a role that becomes privileged after panel publication is blocked at interaction time, without requiring panel recreation.
+- [ ] Verify a member can still remove an existing self-service role after its permissions have been elevated.
+- [ ] Verify normal role assignment continues to enforce bot Manage Roles, role existence, managed-role and live hierarchy checks.
+- [ ] Verify the legacy Dashboard single-reaction route uses the same current channel, role hierarchy and elevated-permission validation as reaction-role panels.
+- [ ] Verify role-selection changes continue to emit the existing audit events and multi/unique selection semantics remain unchanged.

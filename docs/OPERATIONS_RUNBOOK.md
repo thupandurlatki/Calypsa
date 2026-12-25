@@ -1265,10 +1265,12 @@ being processed, so it cannot interrupt a request or direct execution in flight.
 Slash `/lockdown` and `/panic` immediately start the full-server channel sweep
 after checking the actor and bot Discord Manage Channels permissions and both
 Calypsa grants, `channels.lockdown` and `channels.lock`. They do not display an
-additional confirmation button. Prefix callers use `;lockdown full` or
-`;lockdown CONFIRM`; `;panic CONFIRM` is the prefix panic alias. Every path
-continues to use the shared channel-management service, which rechecks the actor
-and bot permissions and records each channel's saved overwrite/audit state.
+additional confirmation button. Prefix callers use `;lockdown full`,
+`;lockdown slow [seconds|disable]`, or `;lockdown disable`; `;panic` is an
+argument-free alias for full lockdown. Retired `CONFIRM` arguments are rejected.
+Every path continues to use the shared channel-management service, which
+rechecks the actor and bot permissions and records each channel's saved
+overwrite/audit state.
 
 
 ## Scheduled-job cancellation concurrency (Part 556)
@@ -1779,3 +1781,25 @@ Keep generated `;help lockdown` and slash help aligned with the implemented
 modes: `full`, `slow [seconds]`, and `disable`. State that commands run
 without an extra confirmation step and that global slowmode requires both
 `channels.lockdown` and per-channel `channels.slowmode` grants.
+
+
+## RBAC permission grant validation (Part 612)
+
+New role-permission grants are restricted to the canonical 40-key Calypsa
+permission catalog. The built-in global `*` wildcard remains on the seeded
+Admin role but cannot be newly assigned to arbitrary roles. Unknown, retired
+or non-assignable permission strings are rejected when granting, with a
+validation error from the shared RBAC service across prefix, slash and Dashboard
+API paths. Existing unknown rows are preserved and displayed so an
+administrator can review and revoke them; those explicit revocations remain
+audited. The application does not silently rewrite stored role policy.
+
+
+## First-run server initialization (Part 614)
+
+When a selected server shows "Not initialized" / "Awaiting setup", an operator
+with security.manage can use the Dashboard's "Initialize Calypsa" action.
+The API creates the per-guild settings row with Calypsa enabled and writes an
+audit event recording the previous value as null. This does not run a database
+migration or alter other guild configuration. Users without security.manage
+do not receive the initialization/toggle action.

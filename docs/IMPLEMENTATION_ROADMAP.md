@@ -4842,7 +4842,7 @@ changed.
 
 - Correct the slash `/panic` description to state that it immediately invokes the same guarded full-server lockdown as `/lockdown`.
 - Clarify that both slash commands run after Discord Manage Channels and Calypsa RBAC checks, without an additional button confirmation.
-- Distinguish prefix syntax: `;lockdown full` / `;lockdown CONFIRM` and `;panic CONFIRM` use the same channel sweep; prefix massban remains explicitly confirmation-gated.
+- Historical Part 554 prefix syntax was `;lockdown full` / `;lockdown CONFIRM` and `;panic CONFIRM`. This was superseded by Part 595 and Part 597: current prefix syntax is `;lockdown full`, `;lockdown slow [seconds|disable]`, `;lockdown disable`, and argument-free `;panic`; the retired confirmation forms are rejected. Prefix massban remains explicitly confirmation-gated.
 - Add a regression that command descriptions and the panic callback match the established immediate slash behavior, preserving the existing no-confirmation UI test.
 - No channel mutation policy, permission rules, schema, migration, dependency or command syntax changes.
 
@@ -5298,3 +5298,131 @@ Updated the prefix command docstring and slash command description to state
 the accepted `full`, `slow`, and `disable` modes, the optional seconds
 argument, required slowmode permission and the removal of confirmation prompts.
 Added help-rendering regressions for both prefix and slash documentation.
+
+
+### Part 607 — align prefix lockdown mode naming and operator documentation
+
+Renamed the shared prefix lockdown helper argument from `confirmation` to
+`mode`, matching the public `full`, `slow` and `disable` interface. Added a
+signature regression so a confirmation-token parameter cannot accidentally
+return. Updated the README, operations runbook and release checklist to remove
+retired `CONFIRM` lockdown/panic examples and describe argument-free `;panic`.
+The separate confirmation-gated massban workflow is unchanged. No migration,
+permission, dependency or Dashboard API change is required.
+
+
+### Part 608 — isolate Extended Management state by selected server
+
+Extended Management now binds its loaded capabilities and records to the selected
+Discord server. Switching servers clears the previous server's settings, role
+catalogue, channels, records, form drafts, recovery preview and one-time recovery
+token before loading the new server. Each refresh has a monotonic request version;
+late reads and mutation completions from a previous server cannot overwrite the
+currently selected server's state or status messages. A dedicated Dashboard test
+holds the old server's role response, switches servers, and proves the late
+response cannot replace the new server's role state.
+
+
+### Part 609 — correct the Dashboard feature map and operation boundaries
+
+Updated the Dashboard feature map to match the routes and controls already
+available in Extended Management: community staff operations, autorole and
+temporary roles, role panels, structure recovery, quarantine, audit notification
+operations, moderation policy/blacklist, security allowlist, voice diagnostics,
+job queue and moderation statistics. Moved only genuinely bot-only workflows to
+the remaining-boundaries section and documented the RBAC permission required by
+each web operation. This is a documentation correction; it does not imply that
+member-facing Discord commands or immediate moderation/channel actions have
+become web controls.
+
+
+### Part 610 — retry transient Dashboard reads without replaying mutations
+
+The Extended Management request helper now retries a bounded number of
+transient GET/HEAD failures (502/503/504 and browser network TypeErrors) with
+short backoff. It does not retry responses carrying Retry-After, preserving the
+server's rate-limit instruction. POST/PUT/DELETE operations are never retried,
+so an ambiguous mutation cannot be duplicated by the client. Dashboard tests
+cover one successful read after a transient 502 and assert that a failed role
+mutation is sent exactly once.
+
+
+### Part 611 — correct permission catalog page navigation
+
+Both `/permission-catalog` and the prefix `permission-catalog` now show a
+forward hint only when another page exists. On the final page they show a
+working previous-page hint instead of pointing back to the current page; a
+single-page catalog reports that it is at the end. Shared formatting logic
+keeps both command surfaces consistent and has direct boundary tests.
+
+
+### Part 612 — validate RBAC grants against the canonical catalog
+
+Role-permission mutations now accept only one of the 40 registered Calypsa
+permission keys. The built-in global `*` wildcard remains seeded on the Admin
+system role but cannot be newly assigned to arbitrary roles. Unknown, retired
+or non-assignable keys are rejected before a database lookup, so misspellings
+such as `moderation.case` cannot become new grants. Prefix, slash and Dashboard role-permission mutation paths
+share the same RBAC service boundary; catalog/autocomplete coverage and
+permission checks remain unchanged. Existing legacy rows are not deleted
+automatically; administrators can revoke them deliberately, and those
+explicit revocations continue to be audited.
+
+
+### Part 613 — explain the role permission picker count
+
+The Dashboard role editor now shows how many registered permission keys remain
+available for each role and explicitly explains that existing grants are
+omitted from the add-permission picker. It points operators to the complete
+paginated permission catalog and explains Discord's 25-choice autocomplete
+limit and the need to search by namespace or text. A UI regression verifies
+the available count decreases after a permission is granted.
+
+
+### Part 614 — initialize new servers from the Dashboard
+
+A guild without a GuildSettings row previously showed "Not initialized" and
+"Awaiting setup" but had no Dashboard action, because the enable/disable button
+was hidden while the saved state was null. The settings API supports creating
+that row and writes an audit event with the previous value set to null. The
+Dashboard now shows an explicit "Initialize Calypsa" action for users with
+security.manage; it creates the settings row with is_enabled=true, then
+transitions the overview to Initialized/Enabled. Existing enable/disable
+behavior and RBAC checks are unchanged. UI and API tests cover initialization,
+state refresh and the audit record.
+
+
+### Part 615 — retain actionable Python CI failure reports
+
+The Python 3.11/3.12/3.13 unit-test job now writes a JUnit XML report and
+publishes a bounded GitHub Actions job summary containing each failed test
+node and its failure detail. The XML file is uploaded for seven days even
+when the test command fails, so an oversized workflow log is no longer the
+only way to identify a regression. Quiet pytest output, short tracebacks,
+slowest-test timing, per-test timeout behavior and the separate PostgreSQL,
+Dashboard, security and container checks remain in place. This adds
+diagnostics only; it does not change the exit code or bypass a failed test.
+
+
+### Part 616 — avoid duplicate CI matrices for pull-request branches
+
+The workflow now runs push validation on `main` and the production/base
+branch `feat/core-foundation`; feature and fix branches are validated through
+their pull-request event. This removes duplicate Python, PostgreSQL, Dashboard,
+security and container jobs for the same pull-request commit while retaining
+full validation on production/base pushes and every PR update. Existing
+concurrency cancellation still removes superseded runs.
+
+
+### Part 617 — revalidate self-service role permissions at interaction time
+
+A published self-service role can become privileged later if a server
+administrator edits its Discord permissions. The bot now checks the live
+permission bits on every reaction, button and dropdown selection before
+adding a role, using the same shared policy as Dashboard configuration.
+A newly elevated role cannot be self-assigned, while members retain the
+ability to remove a role they already hold. The legacy single-reaction
+Dashboard route now performs the same current channel, bot hierarchy and
+privilege validation as role-panel creation. Tests cover every blocked
+permission bit, invalid permission values and both bot handler paths;
+RBAC and audit behavior remain unchanged.

@@ -26,9 +26,10 @@ from calypsa.security import QuarantineService
 from calypsa.structure_recovery import StructureSnapshotService
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
-from calypsa.permission_catalog import format_permission_catalog_page, permission_autocomplete_matches
+from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page, permission_autocomplete_matches
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
+from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
@@ -963,6 +964,16 @@ class CalypsaBot(commands.Bot):
                 else:
                     to_add = requested_ids - owned_ids
                     to_remove = (configured_ids & owned_ids) - requested_ids
+                blocked_additions = [
+                    role_id for role_id in to_add
+                    if has_blocked_self_assignment_permissions(role_map[role_id].permissions)
+                ]
+                if blocked_additions:
+                    await interaction.followup.send(
+                        "One or more selected roles now have elevated Discord permissions and cannot be self-assigned. Ask a server manager to update this panel.",
+                        ephemeral=True,
+                    )
+                    return
                 added_roles = [role_map[item] for item in sorted(to_add)]
                 removed_roles = [role_map[item] for item in sorted(to_remove)]
                 if added_roles:
@@ -1048,6 +1059,7 @@ class CalypsaBot(commands.Bot):
             if (
                 role is None or role.is_default() or role.managed or me is None
                 or not me.guild_permissions.manage_roles or role >= me.top_role
+                or (add and has_blocked_self_assignment_permissions(role.permissions))
             ):
                 return
             removed_ids: list[int] = []
@@ -2039,7 +2051,7 @@ async def panic_command(interaction: discord.Interaction) -> None:
 
 @app_commands.command(
     name="lockdown",
-    description="Lock all channels, apply global slowmode, or restore saved lockdown settings.",
+    description="Immediately run full lockdown, global slowmode, or disable locks; no confirmation prompt.",
 )
 @app_commands.guild_only()
 @app_commands.describe(
@@ -3521,9 +3533,11 @@ async def permission_catalog_command(
         await interaction.response.send_message(str(exc), ephemeral=True)
         return
     embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
+    navigation = format_permission_catalog_navigation(
+        page, total, command_prefix="/permission-catalog page:",
+    )
     embed.set_footer(
-        text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · "
-        f"next page: /permission-catalog page:{min(page + 1, total)}"
+        text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · {navigation}"
     )
     await interaction.response.send_message(embed=embed, ephemeral=True)
 

@@ -18,7 +18,7 @@ from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
-from calypsa.permission_catalog import format_permission_catalog_page
+from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -344,9 +344,11 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(str(exc), mention_author=False)
             return
         embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
+        navigation = format_permission_catalog_navigation(
+            page, total, command_prefix=f"{ctx.clean_prefix}permission-catalog ",
+        )
         embed.set_footer(
-            text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · "
-            f"next: {ctx.clean_prefix}permission-catalog {min(page + 1, total)}"
+            text=f"{len(RBAC_PERMISSION_CATALOG)} registered permissions · {navigation}"
         )
         await ctx.reply(embed=embed, mention_author=False)
 
@@ -837,7 +839,7 @@ class PrefixCommands(commands.Cog):
     async def lockdown_prefix(
         self, ctx: commands.Context, mode: str, seconds: str | None = None,
     ) -> None:
-        """Run full lockdown, global slowmode, or disable saved locks without a confirmation prompt.
+        """Modes: full, slow [seconds], disable (no confirmation prompt); global slowmode requires channels.lockdown and channels.slowmode.
 
         Use `;lockdown full`, `;lockdown slow [seconds]`, or `;lockdown disable`.
         Global slowmode requires channels.lockdown and channels.slowmode.
@@ -851,10 +853,10 @@ class PrefixCommands(commands.Cog):
         await self._lockdown(ctx, "full")
 
     async def _lockdown(
-        self, ctx: commands.Context, confirmation: str, seconds: str | None = None,
+        self, ctx: commands.Context, mode: str, seconds: str | None = None,
     ) -> None:
         database, guild, actor = self._database(ctx)
-        mode = confirmation.strip().casefold()
+        mode = mode.strip().casefold()
         if mode == "slow":
             # Global slowmode is a server-wide emergency action, not merely the
             # ordinary per-channel slowmode command. Require the global grant

@@ -1,0 +1,131 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import DashboardExtensions from "./DashboardExtensions";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const jsonResponse = (value: unknown): Response => new Response(JSON.stringify(value), {
+  status: 200,
+  headers: { "Content-Type": "application/json" },
+});
+
+const capabilities = {
+  community: false,
+  community_suggest: false,
+  community_report: false,
+  community_poll: false,
+  roles: true,
+  security: false,
+  audit_view: false,
+  audit_manage: false,
+  voice: false,
+  warning_policy: false,
+  mute_role: false,
+  blacklist: false,
+  allowlist: false,
+};
+
+const roleLifecycle = (autorole: string) => ({
+  autorole,
+  reaction_roles: [],
+  reaction_panels: [],
+  temporary_roles: [],
+});
+
+describe("DashboardExtensions guild isolation", () => {
+  it("retries transient GET failures but never replays a role mutation", async () => {
+    let lifecycleAttempts = 0;
+    let mutationAttempts = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) {
+        lifecycleAttempts += 1;
+        if (lifecycleAttempts === 1) {
+          return new Response(JSON.stringify({ detail: "temporary upstream failure" }), {
+            status: 502,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return jsonResponse(roleLifecycle("role-after-retry"));
+      }
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/roles/autorole") && init?.method === "PUT") {
+        mutationAttempts += 1;
+        return new Response(JSON.stringify({ detail: "temporary upstream failure" }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByLabelText("Autorole role ID")).toHaveValue("role-after-retry");
+    expect(lifecycleAttempts).toBe(2);
+
+    fireEvent.change(screen.getByLabelText("Autorole role ID"), { target: { value: "role-to-assign" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set autorole" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("temporary upstream failure");
+    expect(mutationAttempts).toBe(1);
+  });
+
+
+  it("discards stale responses and reloads role controls when the selected server changes", async () => {
+    let resolveFirstGuildRoles!: (response: Response) => void;
+    const firstGuildRoles = new Promise<Response>((resolve) => {
+      resolveFirstGuildRoles = resolve;
+    });
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/100/dashboard-extensions") || url.endsWith("/200/dashboard-extensions")) {
+        return jsonResponse(capabilities);
+      }
+      if (url.endsWith("/100/moderation/stats") || url.endsWith("/200/moderation/stats")) {
+        return jsonResponse({ rows: [] });
+      }
+      if (url.endsWith("/100/dashboard-extensions/jobs") || url.endsWith("/200/dashboard-extensions/jobs")) {
+        return jsonResponse({ jobs: [] });
+      }
+      if (url.endsWith("/100/roles/lifecycle")) return firstGuildRoles;
+      if (url.endsWith("/200/roles/lifecycle")) return jsonResponse(roleLifecycle("role-from-server-200"));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const view = render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/100/roles/lifecycle"))).toBe(true);
+    });
+
+    // Switch while the first server's role catalogue is still in flight.
+    view.rerender(<DashboardExtensions guildId="200" />);
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/200/roles/lifecycle"))).toBe(true);
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText("Autorole role ID")).toHaveValue("role-from-server-200");
+    });
+
+    // A late response from server 100 must not overwrite server 200's state.
+    resolveFirstGuildRoles(jsonResponse(roleLifecycle("stale-role-from-server-100")));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Autorole role ID")).toHaveValue("role-from-server-200");
+    });
+    expect(screen.queryByDisplayValue("stale-role-from-server-100")).not.toBeInTheDocument();
+  });
+});

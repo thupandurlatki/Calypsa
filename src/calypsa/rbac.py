@@ -103,6 +103,16 @@ def _permission_key(value: object, *, normalize: bool = False) -> str:
     return permission
 
 
+def _registered_permission_key(value: object, *, normalize: bool = False) -> str:
+    """Accept only registered grants; the seeded Admin wildcard is not assignable."""
+    permission = _permission_key(value, normalize=normalize)
+    if permission not in RBAC_PERMISSION_CATALOG:
+        raise ValueError(
+            "Unknown Calypsa permission key or non-assignable special grant. Choose a registered key from /permission-catalog."
+        )
+    return permission
+
+
 def _validate_subject(subject: object) -> Subject:
     if not isinstance(subject, Subject):
         raise ValueError("RBAC subject must be a Subject.")
@@ -309,6 +319,8 @@ class RBACService:
     ) -> None:
         role_id = _positive_integer(role_id, "Role ID", maximum=MAX_POSTGRES_INTEGER)
         permission = _permission_key(permission, normalize=True)
+        if enabled:
+            permission = _registered_permission_key(permission)
         if not isinstance(enabled, bool):
             raise ValueError("Permission enabled flag must be a boolean.")
         _validate_subject(actor)

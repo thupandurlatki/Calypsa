@@ -2,79 +2,97 @@
 
 Updated: 2026-12-24
 
-This document distinguishes features that are already operable from features that still need a bot-side execution bridge. A deployed frontend is not considered complete merely because the API service is deployed.
+This document records the user-visible scope of the deployed Dashboard frontend, its API-backed operations, and the remaining bot-only execution boundaries. A feature is listed as available only when the deployed UI and a server-authorized API path exist.
 
 ## Available in the dashboard
 
 The signed-in dashboard currently provides:
 
-- Discord OAuth sign-in, managed-server discovery, workspace selection and logout.
-- Per-server Calypsa enable/disable controls.
-- Security configuration for raid protection and anti-nuke thresholds, honeypot and alert-channel settings.
-- Calypsa RBAC roles, permission assignments and member assignments, with server-side permission enforcement.
+- Discord OAuth sign-in, manageable-server discovery, server selection, workspace loading and logout.
+- Per-server Calypsa first-run initialization and enable/disable controls. A guild without a settings row can be initialized from the Dashboard by a security.manage user; creation is audit-logged.
+- Security settings for raid protection, anti-nuke thresholds, honeypot and alert-channel configuration.
+- Calypsa RBAC roles, permission grants/revocations and member assignments, with server-side permission enforcement. New grants are restricted to the canonical registered permission catalog; unknown legacy rows remain visible for deliberate cleanup.
 - AutoMod settings, keyword/domain rules and rule enable/disable operations.
 - Moderation case history, filters and CSV export.
 - Audit history, filters, pagination and CSV export.
 - Configuration backups: create, verify, list and compare a backup against current server configuration.
-- Additive configuration restore with checksum verification, conflict detection, an actor-bound one-time authorization token, an expiry and a typed final confirmation.
+- Additive configuration restore with checksum verification, conflict detection, an actor-bound one-time authorization token, expiry and typed final confirmation.
 - Scheduled Discord messages: create a scheduled send, require independent staff approval, review requests, cancel eligible jobs, retry eligible failed jobs and resolve ambiguous delivery outcomes.
-- Massban approvals: submit up to five member IDs for independent review, inspect target-by-target results, reject requests or approve them for execution by the live bot worker. Requesters cannot review their own request; approvals require both `moderation.massban.approve` and `moderation.ban`.
-- Private moderation case notes: read and add staff-only notes to cases; creation is audit-logged without copying the private note body into audit details.
-- Carl-bot-style role panels: choose a text/announcement channel and assignable Discord roles from live Dashboard pickers; publish reaction, button and dropdown panels; choose whether members can collect multiple roles or only one role from a panel. Reaction embeds include an emoji-to-role legend. Panel mappings persist in PostgreSQL, and panel creation/deletion plus member role selections are audit-logged. The live bot handles persistent component and reaction interactions with role-hierarchy checks.
+- Massban approvals: submit up to five member IDs for independent review, inspect per-target results, reject requests or approve them for execution by the live bot worker. Requesters cannot review their own request; approvals require both `moderation.massban.approve` and `moderation.ban`.
+- Private moderation case notes: read and add staff-only notes to cases. Note creation is audit-logged without copying the private note body into audit details.
+- Carl-bot-style role panels: choose a text/announcement channel and assignable Discord roles from live Dashboard pickers; publish reaction, button and dropdown panels; choose multi-role or one-role-at-a-time selection; inspect and delete published panels. Mappings persist in PostgreSQL, panel management and member role selections are audit-logged, and the live bot revalidates panel/member/bot hierarchy plus current elevated Discord permissions before every assignment. If a role is made privileged after publication, members cannot self-assign it but can still remove an existing assignment.
 
-The new backup and scheduled-message controls are loaded only when an operator opens the Operations Center. Every API call rechecks the signed-in Discord session, OAuth server access and the relevant Calypsa RBAC permission. Message payloads are not returned wholesale by the scheduled-job list; only a bounded preview is exposed.
+### Extended Management
+
+After selecting a server, an operator can open **More server controls** to access the following permission-gated controls. The panel loads data for the selected server and discards late responses from a previously selected server.
+
+- **Community management:** configure suggestion/report destinations and ticket category/staff/transcript settings; queue polls and giveaways; review suggestions; update report statuses; inspect tickets, polls, giveaways and AFK records; queue closure for an open ticket. This is the staff management surface, not a replacement for member-facing bot commands.
+- **Role management:** configure/clear autorole, grant temporary roles, inspect existing temporary roles and legacy reaction mappings, and publish/delete reaction, button and dropdown role panels. The role/channel pickers use the API's current server role hierarchy and assignability checks; the bot repeats the privileged-permission check at every member interaction so later role edits cannot turn a panel into an elevated self-assignment path.
+- **Structure recovery:** inspect deleted channel/role snapshots, generate a read-only preview, obtain a short-lived actor-bound authorization and queue an additive restore after a typed confirmation. The live bot performs the Discord resource operation and records the result.
+- **New-member quarantine:** inspect quarantine policy/records, queue configuration or disable actions, and queue release of an active record.
+- **Audit notification operations:** inspect delivery statistics and failed notifications, configure the audit channel/notification state/history retention, and explicitly retry a failed notification. Reliability alert state is displayed, but the extended panel does not currently expose all reliability-alert tuning fields.
+- **Moderation policy and blacklist:** configure warning escalation, set the role-based mute role, and add/remove join-blacklist entries.
+- **Security allowlist:** inspect and add/remove trusted members used by security detections.
+- **Voice support:** inspect the worker voice-runtime report and queue the two-second DAVE/Opus loopback test.
+- **Extended bot job queue and moderation statistics:** inspect the status of queued extended operations and view completed/partial moderation statistics.
+
+The backup and scheduled-message controls are loaded only when an operator opens the Operations Center. Extended Management loads only when opened. Every protected API call revalidates the signed-in session, OAuth access to the selected server and the relevant Calypsa RBAC permission. Mutations that need the Discord bot are queued through durable jobs; the standalone API does not pretend it owns a connected discord.py client.
 
 ## Important execution boundaries
 
-Some Calypsa features operate on live Discord objects through the bot process. The standalone dashboard API does not own a connected discord.py client. These controls must not be presented as working web actions until a secure API-to-bot command path, result handling and audit trail have been implemented.
+The following actions are still bot-command workflows and should not be shown as completed web actions:
 
-The following areas still require that integration work:
+- **Live member moderation:** warn, timeout/mute a member, kick, ban and softban. The Dashboard exposes moderation history, case notes, policy configuration, blacklist management and a two-person massban approval workflow, but not arbitrary immediate moderation execution.
+- **Channel management:** purge, lock/unlock, ordinary slowmode, unlock-all and full/slow/disable lockdown execution.
+- **Direct massban bypass:** direct execution without independent approval remains bot-command-only. The Dashboard uses the safer review/approval path.
+- **Member-facing community actions:** submit suggestions/reports, set/clear AFK, open a ticket and participate in polls/giveaways remain member-side Discord interactions/commands. The Dashboard provides the staff/configuration and inspection tools listed above.
+- **General Discord role administration:** creating/deleting arbitrary Discord roles and unrestricted manual member-role assignment remain bot-side workflows. The Dashboard provides autorole configuration, temporary-role grants and published self-service role panels.
+- **Full voice session control:** the Dashboard provides runtime diagnostics and a loopback test, not interactive voice-channel session management.
+- **Advanced audit reliability controls:** reliability-alert configuration beyond what the panel currently displays remains outside Extended Management.
 
-- Live moderation actions: warn, timeout/mute, kick, ban, softban, warning escalation and moderation blacklist management.
-- Channel operations: purge, lock/unlock, slowmode, unlock-all and full/slow/disable lockdown modes.
-- Direct massban bypass without independent approval remains bot-command-only; the dashboard intentionally uses the safer two-person approval path.
-- Deleted-channel/role recovery: snapshot browsing can be read-only, but restoration needs the bot to recreate Discord resources and verify the resulting state.
-- Community workflows: polls, suggestions, reports, AFK, tickets and giveaways.
-- Advanced role lifecycle administration outside published self-service panels, including autorole configuration and temporary-role expiry management.
-- Voice testing and voice-session controls.
-- Audit notification routing, retry/inspection and reliability-alert configuration beyond the history already displayed.
-- Additional moderation and security configuration such as mute-role setup, warning policy, quarantine and allowlist management.
-
-These are not represented by inert buttons. They remain bot-command workflows until the relevant dashboard endpoint can invoke or enqueue a validated bot operation and return its final status.
+These are not inert buttons. They remain bot-command workflows until a secure, audited Dashboard-to-bot operation and result path is implemented for the specific action.
 
 ## Permission mapping
 
-The Operations Center uses the existing permission catalog:
+Every API operation also validates the authenticated Dashboard session and the operator's OAuth access to the selected Discord server.
 
-| Dashboard operation | Required permission |
+| Dashboard operation | Required Calypsa permission |
 | --- | --- |
+| Security settings, structure recovery, quarantine and security allowlist | `security.manage` |
+| RBAC role/permission/member management | Dashboard RBAC management authorization |
+| AutoMod configuration | `automod.manage` |
+| Moderation case history and staff statistics | `moderation.case.view` |
+| Read private moderation case notes | `moderation.case.view` |
+| Add private moderation case notes | `moderation.case.note` |
 | Create/list/preview/restore configuration backups | `backup.manage` |
 | Manage all scheduled jobs and resolve delivery states | `automation.manage` |
 | Create an immediately queued scheduled message | `automation.schedule` |
 | Submit a scheduled message for staff approval | `automation.schedule.request` |
 | Review another member's scheduled-message request | `automation.schedule.approve` |
-| Read private moderation case notes | `moderation.case.view` |
-| Add a private moderation case note | `moderation.case.note` |
 | Submit a massban request | `moderation.massban` |
-| Review and execute another member's massban request | `moderation.massban.approve` and `moderation.ban` |
-| Publish and delete reaction-role, button and dropdown panels | `roles.manage` |
-| Read private moderation case notes | `moderation.case.view` |
-| Add a private moderation case note | `moderation.case.note` |
-| Submit a massban request | `moderation.massban` |
-| Review another member's massban request | `moderation.massban.approve` plus `moderation.ban` to approve and execute |
+| Review and approve another member's massban request | `moderation.massban.approve` and `moderation.ban` |
+| Community settings, suggestion/report review, giveaways and ticket operations | `community.manage` |
+| Queue a poll | `community.poll` |
+| Configure autorole, temporary roles and role panels | `roles.manage` |
+| Read audit history and delivery status | `logs.view` |
+| Configure audit delivery/history settings and retry failed notifications | `logs.manage` |
+| Configure warning escalation | `moderation.warning_policy.manage` |
+| Configure the role-based mute role | `moderation.mute_role.manage` |
+| Manage the moderation blacklist | `moderation.blacklist.manage` |
+| Run voice diagnostics and queue the loopback test | `voice.test` |
 
-Schedule approval is a separate decision from request creation. A requester cannot approve their own request. Delivery-unknown jobs are not silently retried: an operator must explicitly mark delivery as completed or accept the duplicate-delivery risk before requeueing.
+The scheduler and extended job list remain guild-scoped. Review decisions are separate from request creation, requesters cannot approve their own requests, and delivery-unknown jobs are never silently retried. An operator must explicitly resolve an ambiguous delivery or accept the duplicate-delivery risk before requeueing.
 
 ## Deployment verification
 
-Dashboard and API are separate Railway services that build from the same Git branch. The bot is a third service and must also be healthy for bot-backed features to execute. Each release should verify all three deployments, check API readiness and exercise the bot startup path; a green Dashboard deployment alone does not prove that Discord commands or bot-side execution are healthy.
+Dashboard frontend, Dashboard API and the Discord worker are separate Railway services. A Dashboard build alone does not prove that bot-backed features execute. Each release should verify all three deployments, API readiness, the bot's startup path and the durable job worker. PostgreSQL remains the persistent source of configuration, job state, role-panel mappings, audit history and recovery records.
 
-
-### Extended-operation safety
+## Extended-operation safety
 
 Scheduled and extended Discord actions use the durable job boundary where asynchronous execution is required. Role-panel publication uses the private bot token on the API service, validates the target channel and each role against Calypsa's Manage Roles permission and role hierarchy, then persists the mappings. Self-service role grants are processed by the live bot and revalidate the panel mapping, member, bot permission and role hierarchy before changing roles.
 
+## Latest additions
 
-### Latest additions
-
-The extended Dashboard also covers ticket setup and closure, moderation statistics, warning escalation policy, mute-role configuration, moderation blacklist and security allowlist management. Ticket closure preserves the bot's transcript/archive and permission checks before scheduling Discord channel deletion.
+- Ticket setup/closure, moderation statistics, warning escalation policy, mute-role configuration, moderation blacklist and security allowlist management are available in Extended Management.
+- The selected-server state of Extended Management is reset on server changes. In-flight reads from a previous server cannot repopulate the active server's controls (Part 608).
+- Transient read-only requests have bounded retry/backoff; mutation requests are not replayed automatically, and Retry-After responses are left to the server's policy (Part 610).

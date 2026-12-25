@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 593 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 617 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -36,10 +36,10 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
 Prefix commands use `COMMAND_PREFIX` (default `;`; for example `;help`).
-The prefix interface mirrors the slash-command feature groups. Browse all 40 registered RBAC keys with `/permission-catalog` or `;permission-catalog [page]`; Discord's autocomplete limit is 25 suggestions per query, so the catalog command provides the complete list. Massban request, cancellation, review, inspection and listing services validate actor identity and enforce requester/reviewer access at the shared service boundary; execution also revalidates Discord Ban Members and validates direct target batches before bypass audit.
+The prefix interface mirrors the slash-command feature groups. Browse all 40 registered RBAC keys with `/permission-catalog` or `;permission-catalog [page]`; Discord's autocomplete limit is 25 suggestions per query, so the catalog command provides the complete list. New role-permission grants accept only the 40 registered catalog keys; the special global `*` grant remains restricted to the seeded Admin role. Existing legacy keys can still be removed, with an audit event, so stale grants can be cleaned safely. Massban request, cancellation, review, inspection and listing services validate actor identity and enforce requester/reviewer access at the shared service boundary; execution also revalidates Discord Ban Members and validates direct target batches before bypass audit.
 - General: `help`, `ping`, `status`, `permissions [@member]`, `permission-catalog [page]`
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `massban-cancel`, `massban-requests`, `massban-inspect`, `massban-review`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
-- Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown slow [seconds|disable]`, `lockdown disable`, `panic`
+- Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown full/slow/disable`, `panic`
 - RBAC: `permissions [@member]` (effective permission inspection), `permission-catalog [page]` (all registered keys), `role list/create/delete/assign/revoke/permission`
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
@@ -48,7 +48,7 @@ The prefix interface mirrors the slash-command feature groups. Browse all 40 reg
 - Automation: `schedule create/list/cancel/requests/approve/reject/inspect/resolve/health`
 - Backup & Recovery: `backup create/list/verify/preview/restore-request/restore-confirm`
 
-Use `;help <command>` for syntax. Prefix massban requires the explicit `CONFIRM` argument. Prefix full-server lockdown accepts `;lockdown full` or `;lockdown CONFIRM`, and `;panic CONFIRM` is the panic alias. Slash `/lockdown` and `/panic` begin immediately after their permission checks without an extra confirmation button; all paths retain their Discord and Calypsa permission checks plus per-channel safety validation. AutoMod punishment actions remain delete-only unless explicitly configured. Use `;automod actions` to inspect policies and `;automod action-set <rule_type> delete` or `;automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `;warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `;case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `;case-notes` (sent by DM). Massban accepts only 1–5 unique positive ASCII decimal Discord snowflake IDs
+Use `;help <command>` for syntax. Prefix massban requires the explicit `CONFIRM` argument. Prefix lockdown uses `;lockdown full`, `;lockdown slow [seconds|disable]`, or `;lockdown disable`; `;panic` is an argument-free alias for full lockdown. The retired `CONFIRM` forms are rejected for lockdown and panic. Slash `/lockdown` exposes the same `full`, `slow`, and `disable` modes, while `/panic` is also argument-free. All paths retain their Discord and Calypsa permission checks plus per-channel safety validation. AutoMod punishment actions remain delete-only unless explicitly configured. Use `;automod actions` to inspect policies and `;automod action-set <rule_type> delete` or `;automod action-set <rule_type> timeout <minutes>` to configure one. Supported rule types: `anti_spam`, `invite_link`, `anti_link`, `keyword`, `blocked_domain`, `mention_spam`, `emoji_spam`, `attachment_limit`. Message deletion requires Manage Messages; automatic timeouts additionally require Moderate Members and a higher bot role than the target. Warning escalation is disabled by default; configure it with `;warnings configure <threshold> <timeout_minutes> [window_days]`. It requires `moderation.warning_policy.manage` and automatically times out a member after the configured number of completed warnings, only when the issuing moderator and bot both have the required timeout permission and role hierarchy. Staff can add private notes with `/case-note` (or `;case-note` when Calypsa can delete the invoking message) and view them with `/case-notes` or `;case-notes` (sent by DM). Massban accepts only 1–5 unique positive ASCII decimal Discord snowflake IDs
 within PostgreSQL BIGINT range; Unicode digit lookalikes, signs, zero, leading-zero forms, duplicates,
 empty list entries and out-of-range values are rejected identically by prefix
 and slash commands.
@@ -77,7 +77,7 @@ Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/permissions [member]`, `/permission-catalog`, and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
-moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Live Discord guild/channel integration testing remains a planned follow-up.
+moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Extended Management data is now cleared and reloaded when switching servers, and late responses from a previous server cannot overwrite the active server's UI state (Part 608). Transient read-only requests retry brief upstream failures, while non-idempotent mutations are never automatically replayed (Part 610). Live Discord guild/channel integration testing remains a planned follow-up.
 
 Audit records intentionally exclude message body text. Events are retained in PostgreSQL; an optional text channel mirrors new events. Configure it with `/audit channel`, inspect it with `/audit recent`, and disable only Discord notifications with `/audit disable`. Existing deployments must apply `alembic upgrade head` before using audit logging. The bot needs the relevant gateway intents and permission to send messages in the configured log channel.
 
@@ -541,8 +541,9 @@ The staff-only runtime status snapshot now includes process-local counters for D
 ## Full-server lockdown across channel types
 
 The slash `/lockdown` and `/panic` commands execute immediately after their
-permission checks. Prefix `;lockdown full`, `;lockdown CONFIRM`, and
-`;panic CONFIRM` use the same full-server channel sweep. These flows target every channel returned by the Discord
+permission checks. Prefix `;lockdown full` and argument-free `;panic` use the
+same full-server channel sweep. `;lockdown` also supports `slow [seconds]` and
+`disable`; retired `CONFIRM` arguments are rejected. These flows target every channel returned by the Discord
 guild channel collection, with no 25-channel cap and no exclusion for the
 invocation channel. This includes categories, text/news, voice, stage, forum,
 and media channels supported by the installed discord.py version. Each channel
@@ -1891,3 +1892,43 @@ Updated the prefix command docstring and slash command description to state
 the accepted `full`, `slow`, and `disable` modes, the optional seconds
 argument, required slowmode permission and the removal of confirmation prompts.
 Added help-rendering regressions for both prefix and slash documentation.
+
+
+### Part 615 — retain actionable Python CI failure reports
+
+The Python unit-test matrix now writes a JUnit XML report, publishes a bounded
+failure summary in the GitHub Actions job summary, and uploads the XML report
+for seven days even when tests fail. This makes the failing test node and
+assertion available without downloading the full, potentially oversized
+pytest log. The test command remains quiet with short tracebacks and slowest
+test timing; per-test timeouts, the Python 3.11–3.13 matrix, PostgreSQL
+integration, Dashboard tests, security checks and container builds are
+unchanged. This is diagnostics only and does not mark a failed test run as
+successful.
+
+
+### Part 616 — avoid duplicate CI matrices for pull-request branches
+
+The test workflow now runs push validation on the production/base branches
+(`main` and `feat/core-foundation`) and validates feature/fix branches through
+their pull-request event. A branch update that already has a pull request no
+longer starts a second full Python matrix, Dashboard build, container build and
+PostgreSQL integration run for the same commit. The pull-request check remains
+required; production-branch pushes still run the full workflow. Concurrency
+cancellation continues to discard superseded runs.
+
+
+### Part 617 — revalidate self-service role permissions at interaction time
+
+Reaction-role panels and the legacy single-reaction mapping now recheck live
+Discord role permissions when a member attempts to add a role. A server
+administrator can change a role's permissions after publication; elevated
+roles are therefore refused at use time as well as at configuration time.
+Members can still remove a role they already hold if its permissions were
+later elevated. Dashboard creation of legacy mappings now shares the same
+current channel, bot hierarchy and elevated-permission validation as panel
+creation. The shared policy is used by the Dashboard API and both bot
+interaction paths, with regression coverage for every blocked permission bit,
+fail-closed malformed values and handler integration. Existing RBAC,
+audit events, multi/unique selection behavior and command surfaces are
+unchanged.
