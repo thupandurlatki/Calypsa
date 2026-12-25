@@ -333,6 +333,15 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
     class Service:
         def __init__(self, session):
             pass
+        async def claim_giveaway_announcement(self, guild_id, giveaway_id, *, claim_token):
+            item = await self.giveaway(guild_id, giveaway_id)
+            if item is not None:
+                item.announcement_claim_token = claim_token
+            return item
+        async def renew_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
+        async def release_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
         async def due_giveaways(self, *, after=None, limit=50):
             return [giveaway] if calls["announced"] == 0 else []
         async def giveaway(self, guild_id, giveaway_id):
@@ -340,7 +349,7 @@ async def test_giveaway_worker_retries_announcement_without_redrawing_or_duplica
         async def draw(self, item):
             calls["draws"] += 1
             return list(item.winners)
-        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners, claim_token=None):
             calls["mark_attempts"] += 1
             if calls["mark_attempts"] == 1:
                 raise RuntimeError("simulated database commit failure after notification")
@@ -436,6 +445,15 @@ async def test_giveaway_worker_keyset_pagination_skips_unavailable_early_records
     class Service:
         def __init__(self, session):
             pass
+        async def claim_giveaway_announcement(self, guild_id, giveaway_id, *, claim_token):
+            item = await self.giveaway(guild_id, giveaway_id)
+            if item is not None:
+                item.announcement_claim_token = claim_token
+            return item
+        async def renew_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
+        async def release_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
         async def due_giveaways(self, *, after=None, limit=50):
             page_calls.append((after, limit))
             if after is None:
@@ -445,7 +463,7 @@ async def test_giveaway_worker_keyset_pagination_skips_unavailable_early_records
             return []
         async def giveaway(self, guild_id, giveaway_id):
             return next((record for record in records if record.id == giveaway_id), None)
-        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners, claim_token=None):
             announced.append(giveaway_id)
             return True
 
@@ -545,6 +563,7 @@ async def test_giveaway_announcement_marker_rejects_stale_winner_snapshot():
 
     item = SimpleNamespace(
         ended_at=datetime.now(UTC), winners=[10, 20], announcement_sent_at=None,
+        announcement_claim_token="test-claim",
     )
 
     class Session:
@@ -555,11 +574,11 @@ async def test_giveaway_announcement_marker_rejects_stale_winner_snapshot():
 
     service = CommunityWorkflowService(Session())
     assert not await service.mark_giveaway_announced(
-        1, 2, expected_winners=[10],
+        1, 2, expected_winners=[10], claim_token="test-claim",
     )
     assert item.announcement_sent_at is None
     assert await service.mark_giveaway_announced(
-        1, 2, expected_winners=[10, 20],
+        1, 2, expected_winners=[10, 20], claim_token="test-claim",
     )
     assert item.announcement_sent_at is not None
 
@@ -1272,10 +1291,19 @@ async def test_giveaway_reroll_sends_new_winner_snapshot_notification(monkeypatc
 
     class Service:
         def __init__(self, session): pass
+        async def claim_giveaway_announcement(self, guild_id, giveaway_id, *, claim_token):
+            item = await self.giveaway(guild_id, giveaway_id)
+            if item is not None:
+                item.announcement_claim_token = claim_token
+            return item
+        async def renew_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
+        async def release_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
         async def due_giveaways(self, *, after=None, limit=50):
             return [giveaway] if calls["marked"] == 0 else []
         async def giveaway(self, guild_id, giveaway_id): return giveaway
-        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners, claim_token=None):
             assert expected_winners == current_winners
             calls["marked"] += 1
             return True
@@ -1347,10 +1375,19 @@ async def test_giveaway_worker_fetches_uncached_channel_before_skipping(monkeypa
 
     class Service:
         def __init__(self, session): pass
+        async def claim_giveaway_announcement(self, guild_id, giveaway_id, *, claim_token):
+            item = await self.giveaway(guild_id, giveaway_id)
+            if item is not None:
+                item.announcement_claim_token = claim_token
+            return item
+        async def renew_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
+        async def release_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
         async def due_giveaways(self, *, after=None, limit=50):
             return [giveaway] if calls["marked"] == 0 else []
         async def giveaway(self, guild_id, giveaway_id): return giveaway
-        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners, claim_token=None):
             assert expected_winners == [404]
             calls["marked"] += 1
             return True
@@ -1425,11 +1462,20 @@ async def test_giveaway_channel_fetch_failure_does_not_starve_later_due_records(
 
     class Service:
         def __init__(self, session): pass
+        async def claim_giveaway_announcement(self, guild_id, giveaway_id, *, claim_token):
+            item = await self.giveaway(guild_id, giveaway_id)
+            if item is not None:
+                item.announcement_claim_token = claim_token
+            return item
+        async def renew_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
+        async def release_giveaway_announcement_claim(self, guild_id, giveaway_id, *, claim_token):
+            return True
         async def due_giveaways(self, *, after=None, limit=50):
             return giveaways if after is None else []
         async def giveaway(self, guild_id, giveaway_id):
             return next(item for item in giveaways if item.id == giveaway_id)
-        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners):
+        async def mark_giveaway_announced(self, guild_id, giveaway_id, *, expected_winners, claim_token=None):
             calls["announced"].append(giveaway_id)
             return True
 
