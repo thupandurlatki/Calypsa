@@ -1836,3 +1836,13 @@ component and reaction handlers, and keep sibling reaction-role lookups scoped t
 the same channel. A mapping with a mismatched message/channel pair must never grant
 or remove a role. The check is defense in depth; operators should still correct any
 legacy mapping that references the wrong message or channel.
+
+
+## Concurrent role-panel selections (Part 623)
+
+Reaction, button and dropdown interactions for one member on one panel must share
+the same per-member lock. Refresh the member from Discord after acquiring that lock,
+then evaluate the current role set and apply the selected change. This is required
+for unique-mode panels: simultaneous reaction events must not leave multiple
+mutually exclusive roles assigned. Keep the lock scoped by guild, message and user
+so unrelated panels and members can still proceed independently.

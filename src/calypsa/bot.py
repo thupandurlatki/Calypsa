@@ -865,6 +865,19 @@ class CalypsaBot(commands.Bot):
                     log.exception("Community giveaway worker failed.")
             await asyncio.sleep(15)
 
+    def _reaction_role_selection_lock(
+        self, guild_id: int, message_id: int, user_id: int,
+    ) -> asyncio.Lock:
+        """Share one lock across reaction and component role-panel interactions."""
+        lock_key = (guild_id, message_id, user_id)
+        if len(self._reaction_role_locks) > 1000:
+            for stale_key, stale_lock in list(self._reaction_role_locks.items()):
+                if stale_key != lock_key and not stale_lock.locked():
+                    self._reaction_role_locks.pop(stale_key, None)
+                if len(self._reaction_role_locks) <= 750:
+                    break
+        return self._reaction_role_locks.setdefault(lock_key, asyncio.Lock())
+
     async def _handle_reaction_role_component(self, interaction: discord.Interaction) -> None:
         """Handle persistent role-panel buttons and select menus without in-memory views."""
         if self.database is None or interaction.guild is None or interaction.message is None:
@@ -890,8 +903,6 @@ class CalypsaBot(commands.Bot):
             guild = interaction.guild
             message_id = interaction.message.id
             member = interaction.user
-            if not isinstance(member, discord.Member):
-                member = await guild.fetch_member(interaction.user.id)
             if member.bot:
                 await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
                 return
@@ -938,15 +949,15 @@ class CalypsaBot(commands.Bot):
                 if not requested_ids.issubset(configured_ids):
                     await interaction.followup.send("One or more selected roles are not part of this panel.", ephemeral=True)
                     return
-            lock_key = (guild.id, message_id, member.id)
-            if len(self._reaction_role_locks) > 1000:
-                for stale_key, stale_lock in list(self._reaction_role_locks.items()):
-                    if stale_key != lock_key and not stale_lock.locked():
-                        self._reaction_role_locks.pop(stale_key, None)
-                    if len(self._reaction_role_locks) <= 750:
-                        break
-            lock = self._reaction_role_locks.setdefault(lock_key, asyncio.Lock())
+            lock = self._reaction_role_selection_lock(guild.id, message_id, member.id)
             async with lock:
+                # The queued interaction may carry a stale member snapshot.
+                # Refresh after acquiring the shared lock before evaluating a
+                # unique-mode selection against the current role set.
+                member = await guild.fetch_member(member.id)
+                if member.bot:
+                    await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
+                    return
                 me = guild.me
                 if me is None or not me.guild_permissions.manage_roles:
                     await interaction.followup.send("Calypsa needs Manage Roles to update this selection.", ephemeral=True)
@@ -1037,15 +1048,7 @@ class CalypsaBot(commands.Bot):
             except Exception:
                 log.exception("Giveaway reaction processing failed for message %s.", payload.message_id)
         member = guild.get_member(payload.user_id)
-        if member is None:
-            try:
-                member = await guild.fetch_member(payload.user_id)
-            except discord.NotFound:
-                return
-            except discord.HTTPException:
-                log.warning("Could not resolve reaction-role member %s in guild %s.", payload.user_id, guild.id)
-                return
-        if member.bot or member.id == guild.owner_id:
+        if member is not None and (member.bot or member.id == guild.owner_id):
             return
         try:
             async with self.database.session() as session:
@@ -1064,51 +1067,60 @@ class CalypsaBot(commands.Bot):
                 # Message IDs are globally unique, but keep the persisted
                 # channel binding authoritative for legacy/direct API mappings.
                 return
-            role = guild.get_role(mapping.role_id)
-            me = guild.me
-            if (
-                role is None or role.is_default() or role.managed or me is None
-                or not me.guild_permissions.manage_roles or role >= me.top_role
-                or (add and has_blocked_self_assignment_permissions(role.permissions))
-            ):
-                return
-            removed_ids: list[int] = []
-            added_ids: list[int] = []
-            if add and mapping.emoji.startswith("__calypsa_reaction_unique__:"):
-                sibling_roles = [
-                    guild.get_role(row.role_id) for row in rows
-                    if row.emoji.startswith("__calypsa_reaction_unique__:")
-                    and row.role_id != mapping.role_id
-                ]
-                removable = [
-                    sibling for sibling in sibling_roles
-                    if sibling is not None and sibling in member.roles
-                    and not sibling.is_default() and not sibling.managed
-                    and sibling < me.top_role
-                ]
-                if removable:
-                    await member.remove_roles(*removable, reason="Calypsa unique reaction-role selection")
-                    removed_ids.extend(item.id for item in removable)
-            if add:
-                if role not in member.roles:
-                    await member.add_roles(role, reason="Calypsa reaction role")
-                    added_ids.append(role.id)
-            elif role in member.roles:
-                await member.remove_roles(role, reason="Calypsa reaction role removed")
-                removed_ids.append(role.id)
-            if added_ids or removed_ids:
-                await self._audit_event(
-                    guild, "reaction_role_panel_selection",
-                    actor_id=member.id, target_id=member.id, channel_id=payload.channel_id,
-                    details={
-                        "message_id": payload.message_id,
-                        "emoji": str(payload.emoji),
-                        "roles_added": sorted(added_ids),
-                        "roles_removed": sorted(removed_ids),
-                        "selection_mode": "unique" if mapping.emoji.startswith("__calypsa_reaction_unique__:") else "multi",
-                        "panel_type": "reaction",
-                    },
-                )
+            lock = self._reaction_role_selection_lock(
+                guild.id, payload.message_id, payload.user_id,
+            )
+            async with lock:
+                # Fetch inside the shared lock so concurrent reaction and
+                # component selections observe the latest server-side roles.
+                member = await guild.fetch_member(payload.user_id)
+                if member.bot or member.id == guild.owner_id:
+                    return
+                role = guild.get_role(mapping.role_id)
+                me = guild.me
+                if (
+                    role is None or role.is_default() or role.managed or me is None
+                    or not me.guild_permissions.manage_roles or role >= me.top_role
+                    or (add and has_blocked_self_assignment_permissions(role.permissions))
+                ):
+                    return
+                removed_ids: list[int] = []
+                added_ids: list[int] = []
+                if add and mapping.emoji.startswith("__calypsa_reaction_unique__:"):
+                    sibling_roles = [
+                        guild.get_role(row.role_id) for row in rows
+                        if row.emoji.startswith("__calypsa_reaction_unique__:")
+                        and row.role_id != mapping.role_id
+                    ]
+                    removable = [
+                        sibling for sibling in sibling_roles
+                        if sibling is not None and sibling in member.roles
+                        and not sibling.is_default() and not sibling.managed
+                        and sibling < me.top_role
+                    ]
+                    if removable:
+                        await member.remove_roles(*removable, reason="Calypsa unique reaction-role selection")
+                        removed_ids.extend(item.id for item in removable)
+                if add:
+                    if role not in member.roles:
+                        await member.add_roles(role, reason="Calypsa reaction role")
+                        added_ids.append(role.id)
+                elif role in member.roles:
+                    await member.remove_roles(role, reason="Calypsa reaction role removed")
+                    removed_ids.append(role.id)
+                if added_ids or removed_ids:
+                    await self._audit_event(
+                        guild, "reaction_role_panel_selection",
+                        actor_id=member.id, target_id=member.id, channel_id=payload.channel_id,
+                        details={
+                            "message_id": payload.message_id,
+                            "emoji": str(payload.emoji),
+                            "roles_added": sorted(added_ids),
+                            "roles_removed": sorted(removed_ids),
+                            "selection_mode": "unique" if mapping.emoji.startswith("__calypsa_reaction_unique__:") else "multi",
+                            "panel_type": "reaction",
+                        },
+                    )
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Reaction role operation failed for member %s.", payload.user_id)
         except Exception:

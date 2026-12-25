@@ -2627,3 +2627,36 @@ def test_reaction_role_handlers_bind_persisted_mappings_to_invocation_channel():
     assert "row.channel_id != interaction.channel_id" in component_source
     assert "mapping.channel_id != payload.channel_id" in reaction_source
     assert "ReactionRole.channel_id == payload.channel_id" in reaction_source
+
+
+def test_reaction_role_component_and_reaction_paths_share_one_selection_lock():
+    bot = object.__new__(bot_module.CalypsaBot)
+    bot._reaction_role_locks = {}
+
+    first = bot._reaction_role_selection_lock(1, 2, 3)
+    same_actor_and_panel = bot._reaction_role_selection_lock(1, 2, 3)
+    other_actor = bot._reaction_role_selection_lock(1, 2, 4)
+    other_panel = bot._reaction_role_selection_lock(1, 9, 3)
+
+    assert first is same_actor_and_panel
+    assert first is not other_actor
+    assert first is not other_panel
+
+
+def test_reaction_role_handlers_serialize_and_refresh_member_state():
+    component_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role_component,
+    )
+    reaction_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role,
+    )
+
+    assert "self._reaction_role_selection_lock(guild.id, message_id, member.id)" in component_source
+    assert "self._reaction_role_selection_lock(" in reaction_source
+    assert component_source.index("async with lock:") < component_source.rindex(
+        "member = await guild.fetch_member(member.id)"
+    )
+    assert reaction_source.index("async with lock:") < reaction_source.rindex(
+        "member = await guild.fetch_member(payload.user_id)"
+    )
+    assert "The queued interaction may carry a stale member snapshot." in component_source
