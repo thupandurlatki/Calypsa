@@ -38,10 +38,7 @@ from calypsa.models import (
     TemporaryDiscordRole,
 )
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
-from calypsa.role_security import (
-    DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS,
-    has_blocked_self_assignment_permissions,
-)
+from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
