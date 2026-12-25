@@ -705,3 +705,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the legacy single-reaction Dashboard route uses the same guild/channel type validation.
 - [ ] Verify an unsupported or cross-guild channel returns a clear 422 response and leaves no message or role mapping behind.
 - [ ] Preserve role hierarchy, elevated-role exclusions, roles.manage, persistence and audit behavior.
+
+
+## Self-service role panel channel binding (Part 622)
+
+- [ ] Verify reaction events whose stored channel differs from the actual message channel cannot change member roles.
+- [ ] Verify button and dropdown interactions are rejected when the persisted panel mapping channel differs from the interaction channel.
+- [ ] Verify reaction sibling lookups and unique-role replacement remain scoped to the same message and channel.
+- [ ] Verify valid panels still support multi/unique selection and existing role removals while preserving hierarchy, elevated-permission checks and audit events.
