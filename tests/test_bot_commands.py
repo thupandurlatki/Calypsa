@@ -2679,3 +2679,57 @@ def test_reaction_role_handlers_revalidate_persisted_panels_after_locking():
     )
     assert "requested_ids.issubset(configured_ids)" in component_source
     assert "mapping.channel_id != payload.channel_id" in reaction_source
+
+
+@pytest.mark.asyncio
+async def test_component_interaction_fails_closed_when_panel_is_deleted():
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    class EmptyResult:
+        def all(self):
+            return []
+
+    class EmptySession:
+        async def scalars(self, _statement):
+            return EmptyResult()
+
+    class FakeDatabase:
+        @asynccontextmanager
+        async def session(self):
+            yield EmptySession()
+
+    class FakeResponse:
+        async def defer(self, **_kwargs):
+            return None
+
+    class FakeFollowup:
+        def __init__(self):
+            self.messages = []
+
+        async def send(self, message, **_kwargs):
+            self.messages.append(message)
+
+    class FakeGuild:
+        id = 123
+
+        async def fetch_member(self, _user_id):
+            raise AssertionError("A deleted panel must be rejected before member role processing.")
+
+    bot = object.__new__(bot_module.CalypsaBot)
+    bot.database = FakeDatabase()
+    bot._reaction_role_locks = {}
+    followup = FakeFollowup()
+    interaction = SimpleNamespace(
+        guild=FakeGuild(),
+        message=SimpleNamespace(id=456),
+        user=SimpleNamespace(id=789, bot=False),
+        channel_id=321,
+        data={"custom_id": "calypsa_rr_button:unique:999"},
+        response=FakeResponse(),
+        followup=followup,
+    )
+
+    await bot._handle_reaction_role_component(interaction)
+
+    assert followup.messages == ["This role panel is no longer configured."]
