@@ -5453,7 +5453,7 @@ documentation-only and changes no runtime behavior or deployment settings.
 ### Part 620 — enforce reaction emoji identity at the API boundary
 
 The Dashboard API now canonicalizes emoji identity before duplicate checks,
-using NFC normalization, variation-selector removal and case folding for
+using NFC normalization, variation-selector removal and lowercase normalization for
 Unicode emoji, and Discord custom emoji IDs for custom mentions. This mirrors
 the client validator while keeping server-side validation authoritative for
 direct API callers. Tests cover presentation variants, canonically equivalent
