@@ -5486,3 +5486,18 @@ API-created mappings with a mismatched channel/message pair; it does not alter v
 published panels, RBAC, hierarchy checks, elevated-role exclusions, selection modes,
 persistence or audit behavior. Regression coverage protects both component and
 reaction paths. No migration or new dependency is required.
+
+
+### Part 623 — serialize self-service role-panel selections across interaction types
+
+The bot previously serialized button and dropdown interactions for the same member
+and panel, but raw reaction-role events used a separate, unlocked path. Concurrent
+reactions could therefore race while removing sibling roles in a unique-selection
+panel, and component interactions could evaluate a stale member-role snapshot after
+waiting for another selection. A shared per-guild/message/member lock now covers
+reaction, button and dropdown flows. Each flow refreshes the Discord member after
+acquiring the lock before deciding which roles to add or remove. This preserves
+multi/unique semantics, owner/component behavior, role hierarchy and live elevated-
+permission checks, persistence and audit events. Tests cover lock identity/isolation
+and ensure both handlers refresh state inside the critical section. No migration or
+new dependency is required.
