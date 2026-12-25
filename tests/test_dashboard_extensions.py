@@ -132,6 +132,8 @@ def test_reaction_role_panel_emoji_identity_matches_dashboard_normalization():
     # same identity, just as they are in the Dashboard validator.
     assert _reaction_panel_emoji_identity("🎮") == _reaction_panel_emoji_identity("🎮\ufe0f")
     assert _reaction_panel_emoji_identity("e\u0301") == _reaction_panel_emoji_identity("é")
+    assert _reaction_panel_emoji_identity("I") == _reaction_panel_emoji_identity("i")
+    assert _reaction_panel_emoji_identity("ß") != _reaction_panel_emoji_identity("ss")
 
     # Discord's emoji ID is stable across changed names and animated markers.
     assert _reaction_panel_emoji_identity(
