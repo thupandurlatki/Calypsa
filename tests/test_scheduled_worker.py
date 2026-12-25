@@ -91,7 +91,7 @@ async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
             assert delivery_event.details["message_id"] == 7001
             assert stored_unknown.status == "queued"
             assert stored_unknown.attempts == 1
-            assert stored_unknown.last_error == "SchedulerError"
+            assert stored_unknown.last_error == "No handler is registered for this job type."
     finally:
         await engine.dispose()
 
