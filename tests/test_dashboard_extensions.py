@@ -140,7 +140,11 @@ def test_reaction_panel_channel_validation_allows_only_guild_text_channels():
     for channel_type in (2, 4, 10, 11, 12, 13, 15, 16):
         with pytest.raises(HTTPException) as error:
             _validate_reaction_panel_channel(
-                {"id": "234567890123456789", "guild_id": "123456789012345678", "type": channel_type},
+                {
+                    "id": "234567890123456789",
+                    "guild_id": "123456789012345678",
+                    "type": channel_type,
+                },
                 123456789012345678,
             )
         assert error.value.status_code == 422
