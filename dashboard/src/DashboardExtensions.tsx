@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { validateRolePanelOptions } from "./rolePanelValidation";
 
 type Props = { guildId: string };
 
@@ -156,6 +157,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [reactionPanelTitle, setReactionPanelTitle] = useState("Choose your roles");
   const [reactionPanelDescription, setReactionPanelDescription] = useState("Pick the roles that match your interests.");
   const [reactionPanelOptions, setReactionPanelOptions] = useState<RoleOptionDraft[]>([{emoji:"",label:"",role_id:""}]);
+  const [rolePanelValidationError, setRolePanelValidationError] = useState("");
   const [tempUser, setTempUser] = useState("");
   const [tempRole, setTempRole] = useState("");
   const [tempDuration, setTempDuration] = useState("3600");
@@ -465,18 +467,29 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <button type="submit" className="secondary-button" disabled={busy}>Set autorole</button>
                 <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => { await request(base + "/roles/autorole",{method:"DELETE"}); }, "Autorole cleared.")}>Clear autorole</button>
               </form>
-              <form className="operations-form" aria-label="Create reaction role panel" onSubmit={event => {
+              <form className="operations-form" aria-label="Create reaction role panel" onChange={() => setRolePanelValidationError("")} onSubmit={event => {
                 event.preventDefault();
-                const options = reactionPanelOptions
-                  .filter(option => option.label.trim() && option.role_id)
-                  .map(option => ({emoji:option.emoji.trim(),label:option.label.trim(),role_id:option.role_id}));
+                if (!reactionPanelTitle.trim() || reactionPanelTitle.trim().length > 256) {
+                  setRolePanelValidationError("Panel title must contain 1–256 characters.");
+                  return;
+                }
+                if (reactionPanelDescription.trim().length > 4000) {
+                  setRolePanelValidationError("Panel description cannot exceed 4,000 characters.");
+                  return;
+                }
+                const validation = validateRolePanelOptions(reactionPanelType, reactionPanelOptions);
+                if (!validation.valid) {
+                  setRolePanelValidationError(validation.error);
+                  return;
+                }
+                setRolePanelValidationError("");
                 void mutate(async () => {
                   await request(base + "/roles/reaction-panels", {
                     method:"POST", headers:{"Content-Type":"application/json"},
                     body:JSON.stringify({
-                      channel_id:reactionPanelChannel, title:reactionPanelTitle,
-                      description:reactionPanelDescription, panel_type:reactionPanelType,
-                      selection_mode:reactionPanelMode, options
+                      channel_id:reactionPanelChannel.trim(), title:reactionPanelTitle.trim(),
+                      description:reactionPanelDescription.trim(), panel_type:reactionPanelType,
+                      selection_mode:reactionPanelMode, options:validation.options
                     })
                   });
                 }, "Role panel published to Discord.");
@@ -502,16 +515,17 @@ export default function DashboardExtensions({ guildId }: Props) {
                     <option value="">Choose a role</option>
                     {roleCatalog.map(role => <option key={role.id} value={role.id}>{role.name} · {role.id}</option>)}
                   </select></label>
-                  <button type="button" className="danger-button" disabled={busy || reactionPanelOptions.length <= 1} onClick={() => setReactionPanelOptions(current => current.filter((_item,itemIndex) => itemIndex !== index))}>Remove</button>
+                  <button type="button" className="danger-button" disabled={busy || reactionPanelOptions.length <= 1} onClick={() => { setRolePanelValidationError(""); setReactionPanelOptions(current => current.filter((_item,itemIndex) => itemIndex !== index)); }}>Remove</button>
                 </div>)}
                 <div className="operations-wide operation-actions">
                   <span className="muted">{roleChannels.length} text channels · {roleCatalog.length} assignable roles.</span>
-                  <button type="button" className="secondary-button" disabled={busy || reactionPanelOptions.length >= 25} onClick={() => setReactionPanelOptions(current => [...current,{emoji:"",label:"",role_id:""}])}>Add option</button>
+                  <button type="button" className="secondary-button" disabled={busy || reactionPanelOptions.length >= 25} onClick={() => { setRolePanelValidationError(""); setReactionPanelOptions(current => [...current,{emoji:"",label:"",role_id:""}]); }}>Add option</button>
                 </div>
                 <p className="operations-wide muted">
                   Emoji reactions need a unique emoji per option. Buttons and dropdowns can use an optional emoji.
                   Calypsa only offers roles below its highest role and excludes admin/moderation permissions from self-assignment.
                 </p>
+                {rolePanelValidationError && <p className="operations-wide operation-bad" role="alert">{rolePanelValidationError}</p>}
                 <button type="submit" className="secondary-button" disabled={busy || !reactionPanelOptions.some(option => option.label.trim() && option.role_id)}>Publish role panel</button>
               </form>
               {roles.reaction_panels?.length ? <ul className="operations-list" aria-label="Published role panels">

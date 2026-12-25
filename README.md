@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 617 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 618 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -1894,7 +1894,10 @@ argument, required slowmode permission and the removal of confirmation prompts.
 Added help-rendering regressions for both prefix and slash documentation.
 
 
-### Part 615 — retain actionable Python CI failure reports
+Dashboard role-panel publishing validates option labels, unique role assignments, and reaction emoji uniqueness before making the API request (Part 618).
+
+
+### Part 618 — retain actionable Python CI failure reports
 
 The Python unit-test matrix now writes a JUnit XML report, publishes a bounded
 failure summary in the GitHub Actions job summary, and uploads the XML report
