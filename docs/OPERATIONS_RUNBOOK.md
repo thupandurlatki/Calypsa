@@ -1783,15 +1783,17 @@ without an extra confirmation step and that global slowmode requires both
 `channels.lockdown` and per-channel `channels.slowmode` grants.
 
 
-## Reaction-role panel validation (Part 618)
+## Reaction-role panel validation (Parts 618 and 620)
 
 When creating a role panel in Dashboard → Extended Management → Role management,
 fill every option with a label and a distinct role. Reaction panels additionally
 require a unique emoji for each option; the Dashboard checks normalized Unicode
-emoji and the Discord custom emoji ID before submitting. Buttons and dropdown
-menus may omit emojis. Invalid options are reported inline and no panel-creation
-request is sent. The API repeats its own role/emoji validations, so do not
-disable or bypass server-side checks when changing the UI.
+emoji and the Discord custom emoji ID before submitting. The API independently
+normalizes and checks those same identities, so direct API callers cannot bypass
+the duplicate constraint by changing a variation selector, custom emoji name or
+animated marker. Buttons and dropdown menus may omit emojis. Invalid Dashboard
+options are reported inline and no panel-creation request is sent. Preserve
+both client and server checks when changing the workflow.
 
 
 ## RBAC permission grant validation (Part 612)
