@@ -957,8 +957,8 @@ class CalypsaBot(commands.Bot):
                 # Refresh after acquiring the shared lock before evaluating a
                 # unique-mode selection against the current role set.
                 member = await guild.fetch_member(member.id)
-                if member.bot or member.id == guild.owner_id:
-                    await interaction.followup.send("Bots and the server owner cannot use this role-selection panel.", ephemeral=True)
+                if member.bot:
+                    await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
                     return
                 me = guild.me
                 if me is None or not me.guild_permissions.manage_roles:
