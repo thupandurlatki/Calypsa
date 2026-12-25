@@ -906,29 +906,9 @@ class CalypsaBot(commands.Bot):
             if member.bot:
                 await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
                 return
-            prefix = f"__calypsa_{panel_type}_{mode}__:"
-            async with self.database.session() as session:
-                rows = list((await session.scalars(
-                    select(ReactionRole).where(
-                        ReactionRole.guild_id == guild.id,
-                        ReactionRole.message_id == message_id,
-                    ).order_by(ReactionRole.id.asc()).limit(100)
-                )).all())
-            panel_rows = [row for row in rows if row.emoji.startswith(prefix)]
-            if (
-                not panel_rows
-                or interaction.channel_id is None
-                or any(row.channel_id != interaction.channel_id for row in panel_rows)
-            ):
-                await interaction.followup.send("This role panel is no longer configured.", ephemeral=True)
-                return
-            configured_ids = {row.role_id for row in panel_rows}
-            if not configured_ids:
-                await interaction.followup.send("This role panel is no longer configured.", ephemeral=True)
-                return
             if panel_type == "buttons":
-                if not role_text.isascii() or not role_text.isdecimal() or int(role_text) not in configured_ids:
-                    await interaction.followup.send("That button is not part of this role panel.", ephemeral=True)
+                if not role_text.isascii() or not role_text.isdecimal():
+                    await interaction.followup.send("That button selection is invalid.", ephemeral=True)
                     return
                 requested_ids = {int(role_text)}
             else:
@@ -946,11 +926,27 @@ class CalypsaBot(commands.Bot):
                     await interaction.followup.send("The selected role values are invalid.", ephemeral=True)
                     return
                 requested_ids = {int(value) for value in raw_values}
+            lock = self._reaction_role_selection_lock(guild.id, message_id, member.id)
+            async with lock:
+                # Re-read persisted panel rows after acquiring the lock. A
+                # deleted or edited panel must not accept a queued interaction.
+                prefix = f"__calypsa_{panel_type}_{mode}__:"
+                async with self.database.session() as session:
+                    rows = list((await session.scalars(
+                        select(ReactionRole).where(
+                            ReactionRole.guild_id == guild.id,
+                            ReactionRole.channel_id == interaction.channel_id,
+                            ReactionRole.message_id == message_id,
+                        ).order_by(ReactionRole.id.asc()).limit(100)
+                    )).all())
+                panel_rows = [row for row in rows if row.emoji.startswith(prefix)]
+                if not panel_rows or interaction.channel_id is None:
+                    await interaction.followup.send("This role panel is no longer configured.", ephemeral=True)
+                    return
+                configured_ids = {row.role_id for row in panel_rows}
                 if not requested_ids.issubset(configured_ids):
                     await interaction.followup.send("One or more selected roles are not part of this panel.", ephemeral=True)
                     return
-            lock = self._reaction_role_selection_lock(guild.id, message_id, member.id)
-            async with lock:
                 # The queued interaction may carry a stale member snapshot.
                 # Refresh after acquiring the shared lock before evaluating a
                 # unique-mode selection against the current role set.
@@ -1051,29 +1047,40 @@ class CalypsaBot(commands.Bot):
         if member is not None and (member.bot or member.id == guild.owner_id):
             return
         try:
-            async with self.database.session() as session:
-                service = RoleLifecycleService(session)
-                mapping = await service.find_reaction_role(
-                    guild.id, payload.message_id, str(payload.emoji)
-                )
-                rows = list((await session.scalars(
-                    select(ReactionRole).where(
-                        ReactionRole.guild_id == guild.id,
-                        ReactionRole.channel_id == payload.channel_id,
-                        ReactionRole.message_id == payload.message_id,
-                    ).order_by(ReactionRole.id.asc()).limit(100)
-                )).all())
-            if mapping is None or mapping.channel_id != payload.channel_id:
-                # Message IDs are globally unique, but keep the persisted
-                # channel binding authoritative for legacy/direct API mappings.
-                return
             lock = self._reaction_role_selection_lock(
                 guild.id, payload.message_id, payload.user_id,
             )
             async with lock:
+                # Re-read mappings after acquiring the lock so a queued event
+                # cannot apply a panel that was deleted while it was waiting.
+                async with self.database.session() as session:
+                    service = RoleLifecycleService(session)
+                    mapping = await service.find_reaction_role(
+                        guild.id, payload.message_id, str(payload.emoji)
+                    )
+                    rows = list((await session.scalars(
+                        select(ReactionRole).where(
+                            ReactionRole.guild_id == guild.id,
+                            ReactionRole.channel_id == payload.channel_id,
+                            ReactionRole.message_id == payload.message_id,
+                        ).order_by(ReactionRole.id.asc()).limit(100)
+                    )).all())
+                if mapping is None or mapping.channel_id != payload.channel_id:
+                    # Message IDs are globally unique, but keep the persisted
+                    # channel binding authoritative for legacy/direct API mappings.
+                    return
                 # Fetch inside the shared lock so concurrent reaction and
                 # component selections observe the latest server-side roles.
-                member = await guild.fetch_member(payload.user_id)
+                try:
+                    member = await guild.fetch_member(payload.user_id)
+                except discord.NotFound:
+                    return
+                except discord.HTTPException:
+                    log.warning(
+                        "Could not resolve reaction-role member %s in guild %s.",
+                        payload.user_id, guild.id,
+                    )
+                    return
                 if member.bot or member.id == guild.owner_id:
                     return
                 role = guild.get_role(mapping.role_id)
