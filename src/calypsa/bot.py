@@ -904,6 +904,13 @@ class CalypsaBot(commands.Bot):
                     ).order_by(ReactionRole.id.asc()).limit(100)
                 )).all())
             panel_rows = [row for row in rows if row.emoji.startswith(prefix)]
+            if (
+                not panel_rows
+                or interaction.channel_id is None
+                or any(row.channel_id != interaction.channel_id for row in panel_rows)
+            ):
+                await interaction.followup.send("This role panel is no longer configured.", ephemeral=True)
+                return
             configured_ids = {row.role_id for row in panel_rows}
             if not configured_ids:
                 await interaction.followup.send("This role panel is no longer configured.", ephemeral=True)
@@ -1049,10 +1056,13 @@ class CalypsaBot(commands.Bot):
                 rows = list((await session.scalars(
                     select(ReactionRole).where(
                         ReactionRole.guild_id == guild.id,
+                        ReactionRole.channel_id == payload.channel_id,
                         ReactionRole.message_id == payload.message_id,
                     ).order_by(ReactionRole.id.asc()).limit(100)
                 )).all())
-            if mapping is None:
+            if mapping is None or mapping.channel_id != payload.channel_id:
+                # Message IDs are globally unique, but keep the persisted
+                # channel binding authoritative for legacy/direct API mappings.
                 return
             role = guild.get_role(mapping.role_id)
             me = guild.me

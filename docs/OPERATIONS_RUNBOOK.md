@@ -1816,3 +1816,23 @@ The API creates the per-guild settings row with Calypsa enabled and writes an
 audit event recording the previous value as null. This does not run a database
 migration or alter other guild configuration. Users without security.manage
 do not receive the initialization/toggle action.
+
+
+## Reaction-role panel channel targets (Part 621)
+
+Role panels and legacy Dashboard reaction-role mappings can be created only in
+guild text channels (Discord type 0) or announcement channels (type 5). The API
+checks the live channel object and guild ownership before writing the Discord
+message or adding reaction seeds. Voice, stage, category, forum and thread
+channels are rejected with HTTP 422; do not weaken this server-side check when
+changing the Dashboard channel picker.
+
+
+## Self-service role panel channel binding (Part 622)
+
+The bot checks the stored channel ID against the incoming Discord interaction or
+raw reaction event before applying a self-service role. Keep this check in both
+component and reaction handlers, and keep sibling reaction-role lookups scoped to
+the same channel. A mapping with a mismatched message/channel pair must never grant
+or remove a role. The check is defense in depth; operators should still correct any
+legacy mapping that references the wrong message or channel.

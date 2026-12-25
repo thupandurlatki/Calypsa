@@ -310,10 +310,26 @@ def _panel_reaction_path_emoji(value: str) -> str:
     return quote(raw, safe="")
 
 
+def _validate_reaction_panel_channel(channel: Any, guild_id: int) -> None:
+    """Reject non-message channels at the API boundary, not only in the Dashboard picker."""
+    if not isinstance(channel, dict) or str(channel.get("guild_id")) != str(guild_id):
+        raise HTTPException(status_code=422, detail="The selected channel does not belong to this server.")
+    try:
+        channel_type = int(channel.get("type", -1))
+    except (TypeError, ValueError):
+        channel_type = -1
+    # Discord channel types: 0 = guild text, 5 = guild announcement.
+    # Threads, forums, voice, stage, category and DM channels are not valid panel targets.
+    if channel_type not in {0, 5}:
+        raise HTTPException(
+            status_code=422,
+            detail="Role panels can only be published in text or announcement channels.",
+        )
+
+
 async def _validate_reaction_panel_targets(guild_id: int, channel_id: int, role_ids: list[int]) -> None:
     channel = await _discord_api_request("GET", f"/channels/{channel_id}")
-    if str(channel.get("guild_id")) != str(guild_id):
-        raise HTTPException(status_code=422, detail="The selected channel does not belong to this server.")
+    _validate_reaction_panel_channel(channel, guild_id)
     roles = await _discord_api_request("GET", f"/guilds/{guild_id}/roles")
     current_user = await _discord_api_request("GET", "/users/@me")
     bot_member = await _discord_api_request("GET", f"/guilds/{guild_id}/members/{current_user['id']}")
