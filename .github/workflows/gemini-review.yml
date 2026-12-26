@@ -14,10 +14,10 @@ jobs:
   review:
     # Never expose the Google API key to fork-originated pull requests.
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.repo.full_name == github.repository
     permissions:
       contents: read
-      issues: write
       pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -263,14 +263,14 @@ jobs:
     # This avoids spending a second OpenRouter request when Nemotron already supplied a review.
     needs: [review, nemotron-review]
     permissions:
-      issues: write
       pull-requests: write
     if: >-
       always() &&
       needs.review.outputs.gemini_review_succeeded != 'true' &&
       needs.nemotron-review.outputs.nemotron_review_succeeded != 'true' &&
       (
-        github.event.pull_request.head.repo.full_name == github.repository
+        github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.repo.full_name == github.repository
       )
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -511,9 +511,9 @@ jobs:
     # Independent, read-only second opinion. Never send secrets to fork PRs.
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.repo.full_name == github.repository
     permissions:
-      issues: write
       pull-requests: write
     outputs:
       nemotron_review_succeeded: ${{ steps.nemotron.outputs.succeeded }}
