@@ -574,9 +574,68 @@ class CalypsaBot(commands.Bot):
         if before.content != after.content:
             await self._automod_message(after, edited=True)
 
+    async def _invite_records(self, guild: discord.Guild) -> list[dict[str, object]] | None:
+        """Fetch active guild invite metadata when Manage Guild permits."""
+        try:
+            invites = await guild.invites()
+        except (discord.Forbidden, discord.HTTPException):
+            log.debug("Invite usage cannot be read for guild %s; recording joins as unattributed.", guild.id)
+            return None
+        return [
+            {
+                "code": invite.code,
+                "channel_id": invite.channel.id if invite.channel else None,
+                "inviter_id": invite.inviter.id if invite.inviter else None,
+                "uses": invite.uses or 0,
+                "max_uses": invite.max_uses or 0,
+                "max_age": invite.max_age or 0,
+                "temporary": bool(invite.temporary),
+                "created_at": invite.created_at,
+            }
+            for invite in invites
+        ]
+
+    async def _sync_guild_invite_snapshots(self, guild: discord.Guild) -> None:
+        if self.database is None:
+            return
+        records = await self._invite_records(guild)
+        if records is None:
+            return
+        try:
+            async with self.database.session() as session:
+                await CommunityService(session).sync_invite_snapshots(guild.id, records)
+        except Exception:
+            log.exception("Could not refresh invite usage snapshots for guild %s.", guild.id)
+
+    async def _record_member_invite(self, member: discord.Member) -> None:
+        if self.database is None:
+            return
+        records = await self._invite_records(member.guild)
+        try:
+            async with self.database.session() as session:
+                attribution = await CommunityService(session).record_member_invite(
+                    member.guild.id, member.id, records,
+                    account_created_at=member.created_at,
+                )
+            log.info(
+                "Member invite attribution recorded: guild=%s member=%s source=%s inviter=%s.",
+                member.guild.id, member.id, attribution.source,
+                attribution.inviter_id or "unknown",
+            )
+        except Exception:
+            log.exception("Could not record invite attribution for member %s in guild %s.", member.id, member.guild.id)
+
+    async def on_guild_available(self, guild: discord.Guild) -> None:
+        await self._sync_guild_invite_snapshots(guild)
+
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        await self._sync_guild_invite_snapshots(guild)
+
     async def on_member_join(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_join", target_id=member.id,
                                 details={"account_created_at": member.created_at.isoformat()})
+        # Record joins before blacklist enforcement can return early.
+        await self._record_member_invite(member)
         if self.database is not None:
             try:
                 async with self.database.session() as session:
@@ -1439,6 +1498,7 @@ class CalypsaBot(commands.Bot):
             details={"code": invite.code, "max_age": invite.max_age, "max_uses": invite.max_uses,
                      "temporary": invite.temporary},
         )
+        await self._sync_guild_invite_snapshots(invite.guild)
 
     async def on_invite_delete(self, invite: discord.Invite) -> None:
         if invite.guild is None:
@@ -1447,6 +1507,12 @@ class CalypsaBot(commands.Bot):
             invite.guild, "invite_delete", channel_id=invite.channel.id if invite.channel else None,
             details={"code": invite.code},
         )
+        if self.database is not None:
+            try:
+                async with self.database.session() as session:
+                    await CommunityService(session).remove_invite_snapshot(invite.guild.id, invite.code)
+            except Exception:
+                log.exception("Could not remove deleted invite snapshot %s in guild %s.", invite.code, invite.guild.id)
 
     async def on_command_error(self, ctx: commands.Context[commands.Bot], error: commands.CommandError) -> None:
         record_command_outcome(self, False)

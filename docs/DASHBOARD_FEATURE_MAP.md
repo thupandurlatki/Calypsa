@@ -177,3 +177,7 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - **Part 666:** Added a regression for a historical legacy row whose message ID and emoji match a published panel but whose stored channel ID differs. The Dashboard conflict index correctly keeps it out of the conflict/remediation list; message/channel identity isolation and existing API fields remain unchanged.
 
 - **Part 667:** Welcome/leave/boost message templates are configured per server in Extended Management. Text/announcement channel IDs are validated against Discord and the active guild, template size is capped at 1,500 characters, welcome DMs are optional, bot joins are excluded by default, and only an explicit member placeholder can ping the event member. Settings changes are audit-logged without recording template bodies.
+
+- **Part 668 — Invite Tracker:** Extended Management lists the most recent 50 join attributions with member ID, inviter ID, invite code, source and timestamps. Attribution is recorded durably and is guild-scoped. The API reports ambiguous or unavailable attribution without guessing an inviter; no invite codes are exposed in audit event payloads.
+
+- **Part 669:** Extended Management adds a top-inviter leaderboard. Only confirmed single-invite-use increases contribute; ambiguous/unknown joins are excluded, and ties are ordered deterministically.

@@ -6195,3 +6195,37 @@ hooks.
 No new slash/prefix command, RBAC key, scheduler job type or Railway variable
 is introduced. Existing community destinations, tickets, suggestions,
 reports, polls, giveaways and AFK flows remain compatible.
+
+
+### Part 668 — durable invite attribution and Dashboard activity
+
+Add guild-scoped invite-use snapshots and one durable attribution row per
+member join. The bot warms snapshots when a guild becomes available, updates
+them on invite creation/deletion, and compares invite uses during member-join
+processing before blacklist/quarantine early exits. The shared service locks
+observed snapshots, records only a single unambiguous +1 increase as an
+attributed invite, and marks multiple-use or competing increments as
+`ambiguous`. Missing Manage Guild access or unavailable invite reads create
+an `unknown` attribution; they never invent an inviter. Snapshot use counts
+are monotonic so an older concurrently fetched result cannot roll the
+baseline backward. A guild/member unique constraint makes duplicate join
+dispatch idempotent.
+
+Extended Management exposes the newest 50 attribution rows to existing
+`community.manage` users. A reversible migration stores snapshots and
+attributions; no invite metadata or member attribution is written into audit
+event details. The bot needs Manage Server permission to read invite lists.
+Vanity URL attribution and exact attribution during simultaneous join bursts
+remain explicitly out of scope: uncertain deltas are presented as ambiguous
+instead of assigning the wrong inviter. No prefix/slash command or Railway
+variable is added.
+
+
+### Part 669 — confirmed invite leaderboard
+
+Expose a guild-scoped top-inviter leaderboard through the existing community
+management API and Dashboard. Count only attribution records classified as
+`invite` with a non-null inviter ID. Unknown/ambiguous joins never contribute.
+Order by count descending, then inviter ID ascending for deterministic ties;
+cap the query at 25 and the Dashboard at the top 10. No new permission, command,
+table, or Railway variable is introduced.

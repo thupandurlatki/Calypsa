@@ -373,3 +373,32 @@ def test_community_greeting_templates_have_api_length_limits():
         CommunitySettingsPayload.model_validate({"welcome_message": "x" * 1501})
     with pytest.raises(ValidationError):
         CommunitySettingsPayload.model_validate({"boost_message": "x" * 1501})
+
+
+
+def test_community_serializer_includes_guild_invite_attributions():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from calypsa.dashboard_extensions import _serialize_community
+
+    attribution = SimpleNamespace(
+        member_id=100,
+        inviter_id=200,
+        invite_code="InviteCode",
+        source="invite",
+        joined_at=datetime(2026, 12, 26, tzinfo=UTC),
+        account_created_at=datetime(2024, 1, 1, tzinfo=UTC),
+    )
+    payload = _serialize_community(
+        None, [], [], [], [], [], [], [attribution],
+        [{"inviter_id": 200, "invite_count": 1}],
+    )
+    assert payload["invites"] == [{
+        "member_id": "100",
+        "inviter_id": "200",
+        "invite_code": "InviteCode",
+        "source": "invite",
+        "joined_at": "2026-12-26T00:00:00+00:00",
+        "account_created_at": "2024-01-01T00:00:00+00:00",
+    }]
+    assert payload["invite_leaderboard"] == [{"inviter_id": "200", "invite_count": 1}]

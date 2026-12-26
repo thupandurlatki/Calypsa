@@ -989,3 +989,25 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify placeholders are literal substitutions (no expression evaluation), and oversized templates are rejected at both API and service boundaries.
 - [ ] Verify delivery failures do not prevent audit, quarantine, raid, autorole or other member lifecycle hooks from completing.
 - [ ] Run community service/API tests, Dashboard component tests/build, Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, container builds and security checks.
+
+
+## Durable Invite Tracker and Dashboard attribution (Part 668)
+
+- [ ] Verify invite snapshots are guild-scoped and uniquely keyed by invite code.
+- [ ] Verify a single invite use increase of exactly one records the invite code and inviter.
+- [ ] Verify multiple invite increments, a delta greater than one, no prior baseline, and missing Manage Server access do not invent an inviter.
+- [ ] Verify snapshot uses never move backwards when an older Discord fetch finishes after a newer observation.
+- [ ] Verify duplicate member-join dispatch creates only one guild/member attribution row.
+- [ ] Verify invite create/delete events update the snapshot and deleted codes are removed.
+- [ ] Verify Dashboard attribution is guild-scoped, newest-first, bounded to 50 rows, and visible only through the existing community.manage boundary.
+- [ ] Verify migrations upgrade/downgrade cleanly and preserve all existing community settings, suggestions, reports, tickets, polls, giveaways and AFK data.
+- [ ] Run community/API tests, bot event tests, Dashboard component tests/build, Python 3.11/3.12/3.13, PostgreSQL restore integration, container builds and security checks.
+
+
+## Confirmed invite leaderboard (Part 669)
+
+- [ ] Verify only `source=invite` attribution rows with non-null inviter IDs contribute to the leaderboard.
+- [ ] Verify ambiguous/unknown joins do not increase anyone's count.
+- [ ] Verify counts are guild-scoped, deterministic on ties, and capped at the requested limit.
+- [ ] Verify Extended Management renders the top 10 inviters and clearly labels counts as confirmed attributions.
+- [ ] Run invite service, Dashboard API/component, Python matrix, PostgreSQL restore, Dashboard build, container and security checks.

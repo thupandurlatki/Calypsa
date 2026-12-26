@@ -441,6 +441,42 @@ class GuildCommunitySettings(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 
+class GuildInviteSnapshot(Base):
+    """Last observed use counts for active guild invite codes."""
+    __tablename__ = "guild_invite_snapshots"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "code", name="uq_guild_invite_snapshots_guild_code"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    code: Mapped[str] = mapped_column(String(32), nullable=False)
+    channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    inviter_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    uses: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_uses: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_age: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    temporary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class GuildMemberInviteAttribution(Base):
+    """Best-effort, durable invite attribution for each guild member join."""
+    __tablename__ = "guild_member_invite_attributions"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "member_id", name="uq_guild_member_invite_attribution"),
+        Index("ix_guild_member_invite_attributions_recent", "guild_id", "joined_at", "id"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    member_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    inviter_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    invite_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="unknown")
+    account_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class CommunityPoll(Base):
     """Persistent poll metadata; option labels are stored without message content."""
     __tablename__ = "community_polls"

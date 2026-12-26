@@ -2262,3 +2262,24 @@ Leave announcements never ping the departed member. Welcome DMs suppress all
 mentions. Bot accounts are excluded from public welcome messages by default.
 Delivery failures are logged and do not block the rest of the member lifecycle
 processing.
+
+
+## Invite tracking
+
+Invite attribution appears in Extended Management under Community management.
+The Calypsa bot needs Discord's **Manage Server** permission to fetch invite
+use counts. Without it, joins are still recorded as `unknown`; the Dashboard
+does not guess an inviter. A join is attributed only when exactly one invite
+code increases by exactly one since the previous snapshot. Multiple invite
+increments or a delta greater than one are shown as `ambiguous`, which can
+occur during simultaneous joins or after a gateway/API interruption.
+
+The tracker stores invite codes, inviter IDs, use-count snapshots, the joined
+member ID and account-creation/join timestamps in guild-scoped tables. It does
+not put invite codes or member-to-inviter mappings in the audit event details.
+Vanity invite attribution is not included in this initial implementation.
+
+
+The Community management panel also shows a top-inviter leaderboard. It counts
+only confirmed single-use invite increases; ambiguous/unknown events are
+excluded, so leaderboard counts may be lower than total member joins.
