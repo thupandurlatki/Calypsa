@@ -1,6 +1,7 @@
 """Discord client and application lifecycle."""
 from __future__ import annotations
 import asyncio
+from contextlib import asynccontextmanager
 import io
 import hashlib
 import logging
