@@ -397,7 +397,7 @@ class SchedulerService:
         job.delivery_started_at = None
         job.lease_token = None
         job.lease_expires_at = None
-        if job.attempts >= job.max_attempts:
+        if terminal or job.attempts >= job.max_attempts:
             job.status = "failed"
             event_type = "scheduled_job_failed"
         else:
