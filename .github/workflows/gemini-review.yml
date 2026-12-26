@@ -243,7 +243,7 @@ jobs:
               + f"## Gemini 3.5 Flash-Lite review · {pr_sha[:7]}\n\n"
               + "> Independent advisory review. Read-only; not an approval.\n\n"
               + (f"> **Warning:** The diff was truncated to the first 120,000 characters.\n> See [the full PR diff](https://github.com/{repo}/pull/{pr_number}.diff) for omitted changes.\n\n" if was_truncated else "")
-              + review[:18000]
+              + review[:50000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
           comment_headers = dict(github_headers)
@@ -489,7 +489,7 @@ jobs:
               "> Gemini's primary review job failed, so this read-only fallback was used. "
               "The router selects only free models. This is an advisory review, not an approval.\n\n"
               + (f"> **Warning:** The diff was truncated to the first 120,000 characters.\n> See [the full PR diff](https://github.com/{repo}/pull/{pr_number}.diff) for omitted changes.\n\n" if was_truncated else "")
-              + review[:18000]
+              + review[:50000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
           comment_headers = {
@@ -735,7 +735,7 @@ jobs:
               + f"## Nemotron 3.5 Lightning review · {pr_sha[:7]}\n\n"
               "> Independent advisory review via OpenRouter. Read-only; not an approval.\n\n"
               + (f"> **Warning:** The diff was truncated to the first 120,000 characters.\n> See [the full PR diff](https://github.com/{repo}/pull/{pr_number}.diff) for omitted changes.\n\n" if was_truncated else "")
-              + review[:18000]
+              + review[:50000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
           comment_headers = {
