@@ -2,6 +2,10 @@
 
 This repository provides a browser-operated, on-demand AI code reviewer through GitHub Actions and OpenRouter. No terminal, local IDE, JavaScript SDK, or separate provider account is required.
 
+## Internal agent boundary
+
+These models are internal engineering collaborators for code review and development analysis only. They are not Calypsa runtime agents or user-facing product features. Do not add AI commands, bot responses, Dashboard pages, agent-management panels, or per-server AI controls for them. Review existing Dashboard behavior only for compatibility when a change touches its current contracts.
+
 ## How to run it
 
 After this change is merged into the repository's default branch:
