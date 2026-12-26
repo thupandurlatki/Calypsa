@@ -181,13 +181,13 @@ class SchedulerService:
         if type(lease_seconds) is not int or not 10 <= lease_seconds <= 900:
             raise SchedulerError("Lease duration must be an integer between 10 and 900 seconds.")
         current = datetime.now(UTC) if now is None else _aware_datetime(now, "Claim time")
-        # A send_message job that crossed the external side-effect boundary cannot
-        # be retried automatically after its lease expires: Discord may already
-        # have accepted the message before the worker crashed.
+        # Once any registered external-effect handler crosses its durable
+        # side-effect boundary, lease expiry is ambiguous: the worker may have
+        # crashed after the remote service applied the change. Never replay it.
         uncertain = list((await self.session.scalars(
             select(ScheduledJob).where(
                 ScheduledJob.status == "running",
-                ScheduledJob.job_type == "send_message",
+                ScheduledJob.job_type.in_(EXTERNAL_EFFECT_JOB_TYPES),
                 ScheduledJob.delivery_started_at.is_not(None),
                 ScheduledJob.lease_expires_at <= current,
             ).with_for_update(skip_locked=True)
@@ -196,7 +196,7 @@ class SchedulerService:
             job.status = "delivery_unknown"
             job.lease_token = None
             job.lease_expires_at = None
-            job.last_error = "Worker lease expired after delivery started; external delivery outcome is unknown."
+            job.last_error = "Worker lease expired after external action started; outcome is unknown."
             self.session.add(AuditLogEntry(
                 guild_id=job.guild_id,
                 event_type="scheduled_job_delivery_unknown",
@@ -240,7 +240,7 @@ class SchedulerService:
                     (ScheduledJob.status == "running")
                     & (ScheduledJob.lease_expires_at <= current)
                     & or_(
-                        ScheduledJob.job_type != "send_message",
+                        ScheduledJob.job_type.notin_(EXTERNAL_EFFECT_JOB_TYPES),
                         ScheduledJob.delivery_started_at.is_(None),
                     ),
                 ),
