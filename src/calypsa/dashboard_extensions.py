@@ -88,9 +88,11 @@ class TicketClosePayload(_StrictPayload):
 
 
 class ChannelActionPayload(_StrictPayload):
-    action: Literal["lock", "unlock", "slowmode"]
+    action: Literal["lock", "unlock", "slowmode", "purge"]
     channel_id: StrictStr
     slowmode_seconds: StrictInt | None = None
+    amount: StrictInt | None = None
+    confirmation: StrictStr | None = None
 
 
 class ModStatsQueryPayload(_StrictPayload):
@@ -394,9 +396,13 @@ def _validate_channel_management_target(channel: Any, guild_id: int, action: str
         channel_type = int(channel.get("type", -1))
     except (TypeError, ValueError):
         channel_type = -1
-    if action == "slowmode":
+    if action in {"slowmode", "purge"}:
         allowed_types = {0, 5}
-        message = "Slowmode is only available for text or announcement channels."
+        message = (
+            "Slowmode is only available for text or announcement channels."
+            if action == "slowmode"
+            else "Purge is only available for text or announcement channels."
+        )
     else:
         allowed_types = {0, 2, 4, 5, 13, 15, 16}
         message = "Choose a supported guild channel, category, forum or voice channel."
@@ -419,7 +425,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "roles.manage", "security.manage", "logs.view", "logs.manage", "voice.test",
             "moderation.warning_policy.manage", "moderation.mute_role.manage",
             "moderation.blacklist.manage", "channels.lock", "channels.unlock",
-            "channels.slowmode",
+            "channels.slowmode", "channels.purge",
         )
         _db, _actor, _guild, permissions = await dashboard_access(request, guild_id, requested)
         return {
@@ -439,13 +445,14 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "channel_lock": permissions.get("channels.lock", False),
             "channel_unlock": permissions.get("channels.unlock", False),
             "channel_slowmode": permissions.get("channels.slowmode", False),
+            "channel_purge": permissions.get("channels.purge", False),
         }
 
     @app.get("/api/v1/guilds/{guild_id}/dashboard-extensions/jobs", tags=["dashboard"])
     async def dashboard_extension_jobs(guild_id: int, request: Request) -> dict[str, object]:
         requested = (
             "community.manage", "roles.manage", "security.manage", "voice.test", "logs.view",
-            "channels.lock", "channels.unlock", "channels.slowmode",
+            "channels.lock", "channels.unlock", "channels.slowmode", "channels.purge",
         )
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
         if not any(permissions.values()):
@@ -460,7 +467,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
     
     @app.get("/api/v1/guilds/{guild_id}/channels/catalog", tags=["dashboard"])
     async def dashboard_channel_catalog(guild_id: int, request: Request) -> dict[str, object]:
-        requested = ("channels.lock", "channels.unlock", "channels.slowmode")
+        requested = ("channels.lock", "channels.unlock", "channels.slowmode", "channels.purge")
         _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
         if not any(permissions.get(key, False) for key in requested):
             raise HTTPException(status_code=403, detail="Missing Calypsa channel-management permission.")
@@ -487,6 +494,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "lock": "channels.lock",
             "unlock": "channels.unlock",
             "slowmode": "channels.slowmode",
+            "purge": "channels.purge",
         }[payload.action]
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, (permission,))
         if not permissions.get(permission, False):
@@ -496,8 +504,17 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         if payload.action == "slowmode":
             if type(payload.slowmode_seconds) is not int or not 0 <= payload.slowmode_seconds <= 21_600:
                 raise HTTPException(status_code=422, detail="Slowmode must be between 0 and 21600 seconds.")
-        elif payload.slowmode_seconds is not None:
-            raise HTTPException(status_code=422, detail="slowmode_seconds is only valid for slowmode actions.")
+            if payload.amount is not None or payload.confirmation is not None:
+                raise HTTPException(status_code=422, detail="Purge fields are only valid for purge actions.")
+        elif payload.action == "purge":
+            if type(payload.amount) is not int or not 1 <= payload.amount <= 100:
+                raise HTTPException(status_code=422, detail="Purge amount must be between 1 and 100.")
+            if payload.confirmation != f"PURGE {payload.amount}":
+                raise HTTPException(status_code=422, detail=f"Type PURGE {payload.amount} exactly to confirm this deletion.")
+            if payload.slowmode_seconds is not None:
+                raise HTTPException(status_code=422, detail="slowmode_seconds is only valid for slowmode actions.")
+        elif payload.slowmode_seconds is not None or payload.amount is not None or payload.confirmation is not None:
+            raise HTTPException(status_code=422, detail="Action-specific fields were provided for the wrong action.")
         channel = await _discord_api_request("GET", f"/channels/{channel_id}")
         _validate_channel_management_target(channel, guild_id, payload.action)
         job_payload: dict[str, object] = {
@@ -505,6 +522,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         }
         if payload.action == "slowmode":
             job_payload["slowmode_seconds"] = payload.slowmode_seconds
+        elif payload.action == "purge":
+            job_payload["amount"] = payload.amount
         try:
             async with db.session() as session:
                 job = await SchedulerService(session).enqueue(

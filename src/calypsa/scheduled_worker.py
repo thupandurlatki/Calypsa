@@ -600,7 +600,13 @@ class ScheduledJobWorker:
                 ambiguous_channel = (
                     job.job_type == "channel_action"
                     and isinstance(exc, ChannelManagementError)
-                    and "partially completed" in str(exc).casefold()
+                    and (
+                        "partially completed" in str(exc).casefold()
+                        or (
+                            job.payload.get("action") == "purge"
+                            and "discord rejected the purge operation" in str(exc).casefold()
+                        )
+                    )
                 )
                 ambiguous_recovery = (
                     job.job_type == "structure_restore"
