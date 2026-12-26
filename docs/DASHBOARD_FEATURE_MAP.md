@@ -113,3 +113,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Dashboard panel deletion retries the idempotent Discord message DELETE once when the request is cancelled after mapping removal commits, then propagates the original cancellation; a failed retry is logged while the panel remains inert because its mappings are gone (Part 632).
 
 - A dedicated PostgreSQL integration test now exercises cancellation after role-panel mappings and the creation audit event are flushed, proving through a fresh session that both roll back on PATCH/PUT cancellation and the partial Discord message receives a compensating DELETE (Part 633).
+
+- A PostgreSQL integration test now proves that cancellation during Dashboard panel deletion still leaves the authoritative mapping removed and one deletion audit event committed; it also verifies the idempotent Discord DELETE retry when the first request is cancelled (Part 634).
