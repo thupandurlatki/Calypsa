@@ -881,3 +881,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify an invalid payload or unavailable target that raises `SchedulerError` before the Discord side effect becomes terminal `failed`, not `delivery_unknown`.
 - [ ] Verify Dashboard resolution offers only `applied` or `not_applied` for these non-message jobs, requires explicit inspection confirmation, rejects cross-type message actions and records the operator resolution.
 - [ ] Run the scheduled-worker test suite, full Python 3.11/3.12/3.13 matrix, PostgreSQL integration, Dashboard tests/build, container builds and security checks.
+
+## Resumable ticket closure after ambiguous channel deletion (Part 655)
+
+- [ ] Force channel deletion to fail before application after the ticket record is committed closed; verify the job becomes `delivery_unknown` and a manual not-applied resolution requeues it.
+- [ ] Verify the retried handler loads the closed ticket, skips transcript generation/archive and completes channel deletion without a duplicate transcript.
+- [ ] Simulate channel deletion applying before the response is lost; verify the job becomes `delivery_unknown` and an operator can mark it applied without a second delete.
+- [ ] Verify a missing channel plus a persisted closed ticket is treated as completed, while a missing channel plus an open ticket fails closed.
+- [ ] Verify ticket opener/staff/owner authorization remains enforced on resumed closure and the existing transcript/audit behavior is unchanged.
+- [ ] Run scheduled-worker and community-workflow tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
