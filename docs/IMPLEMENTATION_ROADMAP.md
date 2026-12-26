@@ -6229,3 +6229,15 @@ management API and Dashboard. Count only attribution records classified as
 Order by count descending, then inviter ID ascending for deterministic ties;
 cap the query at 25 and the Dashboard at the top 10. No new permission, command,
 table, or Railway variable is introduced.
+
+
+### Part 670 — receive invite create/delete gateway events
+
+The durable invite tracker already reads active invite snapshots and records
+member joins conservatively, but the Discord client had not enabled the
+`invites` gateway intent required for `on_invite_create` and
+`on_invite_delete` dispatch. Enable `Intents.invites` explicitly and add a
+constructor regression proving the invite intent remains on alongside the
+existing guild/member intents. This keeps snapshots synchronized as invite
+codes are created or deleted, without changing permissions, data schema,
+prefix/slash commands, or Dashboard contracts.
