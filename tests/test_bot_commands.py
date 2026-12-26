@@ -2860,7 +2860,7 @@ async def test_prefix_moderation_reports_unknown_and_partial_outcomes(monkeypatc
 @pytest.mark.parametrize(
     ("outcome_type", "expected_phrase"),
     [
-        ("denied", "Action denied"),
+        ("denied", "Moderation blocked"),
         ("unknown", "outcome is unknown"),
         ("partial", "partially completed"),
     ],
