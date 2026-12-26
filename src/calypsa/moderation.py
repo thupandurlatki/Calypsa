@@ -28,6 +28,29 @@ class ModerationPartialOutcome(ModerationOutcomeUnknown):
     """Raised when part of a multi-step moderation action applied and needs review."""
 
 
+def format_moderation_failure(error: ModerationError, *, fallback: str = "Action denied") -> str:
+    """Tell moderators whether a failed command is safe to repeat or needs reconciliation."""
+    if not isinstance(error, ModerationError):
+        raise TypeError("error must be a ModerationError.")
+    detail = str(error).strip() or "No additional details were provided."
+    if isinstance(error, ModerationPartialOutcome):
+        return (
+            "Moderation action partially completed. Manual review is required; do not repeat "
+            "the action until the member's Discord state and moderation case are reconciled. "
+            f"{detail}"
+        )
+    if isinstance(error, ModerationOutcomeUnknown):
+        return (
+            "Moderation action outcome is unknown. Inspect Discord and the moderation case "
+            "before retrying; do not assume the action was rejected. "
+            f"{detail}"
+        )
+    clean_fallback = fallback.strip() if isinstance(fallback, str) else ""
+    if not clean_fallback:
+        raise ValueError("fallback must be a non-empty string.")
+    return f"{clean_fallback}: {detail}"
+
+
 def parse_massban_member_ids(value: object) -> list[int]:
     """Parse 1–5 unique positive ASCII Discord snowflakes within PostgreSQL BIGINT."""
     if not isinstance(value, str):
@@ -413,7 +436,10 @@ class ModerationService:
                 details={"case_number": case_number, "action": "mute", "status": case.status},
             ))
             await self.session.commit()
-            raise ModerationError(f"Discord could not confirm role mute case #{case_number}; its expiry record was retained for safe cleanup.") from exc
+            raise ModerationPartialOutcome(
+                f"Role-mute case #{case_number} has an uncertain Discord outcome; its expiry record "
+                "was retained for safe cleanup. Verify whether the role is assigned before retrying."
+            ) from exc
         self.session.add(AuditLogEntry(
             guild_id=guild.id, event_type="moderation_action", actor_id=actor.id,
             target_id=target.id, moderation_case_id=case.id,
@@ -460,7 +486,10 @@ class ModerationService:
                 details={"case_number": case_number, "action": "unmute", "status": case.status},
             ))
             await self.session.commit()
-            raise ModerationError(f"Discord could not remove the mute role for case #{case_number}; an immediate expiry retry was queued.") from exc
+            raise ModerationPartialOutcome(
+                f"Role-unmute case #{case_number} has an uncertain Discord outcome; an immediate "
+                "expiry retry was queued. Verify the member's current role state before retrying."
+            ) from exc
         if existing is not None:
             await self.session.delete(existing)
         case.status = "completed"
