@@ -897,3 +897,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the unknown moderation job is not returned by `claim_due` and the Dashboard exposes only action-resolution controls, not Safe retry.
 - [ ] Verify a definite `ModerationError` and `SchedulerError` from preflight validation remain terminal `failed` outcomes.
 - [ ] Run scheduled-worker and moderation tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
+
+## Partially completed softban recovery (Part 657)
+
+- [ ] Simulate a successful Discord ban followed by a rejected unban; verify the moderation case is `partial` and the service raises `ModerationPartialOutcome`.
+- [ ] Verify a scheduled softban receiving `ModerationPartialOutcome` becomes `delivery_unknown`, retains the start marker and is excluded from `claim_due`.
+- [ ] Verify the Dashboard does not show the generic Safe retry for that job, and the operator can only resolve it after inspecting and reconciling the actual member ban state.
+- [ ] Verify definite moderation validation/authorization/Discord 4xx failures remain terminal and that ordinary ban/kick/timeout/warn behavior is unchanged.
+- [ ] Run moderation and scheduler worker tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
