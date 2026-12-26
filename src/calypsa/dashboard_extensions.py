@@ -918,16 +918,21 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                                     "PUT",
                                     f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji_path}/@me",
                                 )
-            except Exception:
+            except BaseException:
+                # Include task cancellation: cancellation after PATCH must still
+                # roll back mappings and remove any now-unmapped interactive message.
                 try:
-                    # Best-effort removal also handles a panel that Discord
-                    # activated but whose DB transaction failed to commit.
                     await _discord_api_request(
                         "DELETE", f"/channels/{channel_id}/messages/{message_id}",
                         allow_not_found=True,
                     )
                 except HTTPException:
-                    pass
+                    # The database transaction has rolled back; a leftover Discord
+                    # message is inert because no ReactionRole mappings were committed.
+                    log.exception(
+                        "Could not remove failed or cancelled role panel message %s.",
+                        message_id,
+                    )
                 raise
             return {
                 "message_id": str(message_id), "channel_id": str(channel_id),
