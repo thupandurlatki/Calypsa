@@ -5988,3 +5988,19 @@ exclude it from automatic claims. Definite authorization, validation and Discord
 moderation failures remain terminal `failed` outcomes. Add worker regression coverage
 proving that an unknown moderation exception is never exposed as a safe retry.
 No schema, migration, permission or command contract change is required.
+
+### Part 657 — quarantine partially completed softban jobs
+
+A softban first bans the member and then unbans them. When the ban succeeded but
+Discord rejected or failed to confirm the unban, `ModerationService` persisted a
+`partial` moderation case but raised the generic `ModerationError`. The worker
+classified that as a terminal failure, cleared the external-effect marker and
+allowed the Dashboard's generic Safe retry even though the member was already banned.
+
+Introduce `ModerationPartialOutcome` as a specialized `ModerationOutcomeUnknown`
+so direct and scheduled moderation flows preserve the partial/manual-review signal.
+The scheduled worker therefore leaves the job `delivery_unknown` and out of automatic
+claims. The case details explicitly direct staff to reconcile the member's ban state
+before marking the job complete or re-queuing it. Regression tests cover both unknown
+and partial moderation outcomes. Definite validation and rejection failures remain
+terminal. No schema, permission or command-contract change is required.
