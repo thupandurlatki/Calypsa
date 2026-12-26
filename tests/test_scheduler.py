@@ -1022,3 +1022,38 @@ async def test_started_external_effect_job_cannot_be_replayed_after_lease_expiry
         assert len(events) == 1
         assert events[0].details["reason"] == "worker_lease_expired"
 
+
+
+@pytest.mark.asyncio
+async def test_terminal_external_action_failure_ignores_remaining_attempts(sessions):
+    now = datetime(2026, 12, 26, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        job = await service.enqueue(
+            guild_id=100,
+            job_type="channel_action",
+            payload={"channel_id": 55, "action": "slowmode"},
+            run_at=now - timedelta(seconds=1),
+            max_attempts=5,
+        )
+        await session.commit()
+
+        async with session.begin():
+            claimed = (await service.claim_due(now=now))[0]
+            assert await service.mark_delivery_started(
+                job_id=job.id, lease_token=claimed.lease_token, now=now,
+            )
+            assert await service.fail(
+                job_id=job.id,
+                lease_token=claimed.lease_token,
+                error="Definite Discord 403 rejection",
+                now=now,
+                terminal=True,
+            )
+
+        stored = await session.get(ScheduledJob, job.id)
+        assert stored.status == "failed"
+        assert stored.attempts == 1
+        assert stored.delivery_started_at is None
+        async with session.begin():
+            assert await service.claim_due(now=now + timedelta(seconds=1)) == []
