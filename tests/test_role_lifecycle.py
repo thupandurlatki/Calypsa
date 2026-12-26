@@ -419,8 +419,11 @@ async def test_legacy_reaction_role_cannot_be_added_to_an_interactive_panel_mess
             ))
             await session.commit()
 
+            service = RoleLifecycleService(session)
             with pytest.raises(RoleLifecycleError, match="already a Calypsa role panel"):
-                await RoleLifecycleService(session).add_reaction_role(
+                await service.validate_legacy_reaction_target(970, 601)
+            with pytest.raises(RoleLifecycleError, match="already a Calypsa role panel"):
+                await service.add_reaction_role(
                     970, 701, 601, "🎮", 802, 9001,
                 )
 
