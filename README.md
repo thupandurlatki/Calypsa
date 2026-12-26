@@ -2052,3 +2052,11 @@ return the actionable 502 response, verifies the panel stays visible with its
 Delete panel action, then retries and receives success. This locks down the
 existing mutation behavior that keeps failed operations on screen instead of
 silently hiding or replaying them.
+
+
+### Part 637 — explain how to retry a failed role-panel message cleanup
+
+When a panel's mappings are already disabled but Discord cannot remove the
+message, the API error now explicitly tells the operator to retry Delete panel
+first and only manually delete the Discord message if Discord remains
+unavailable. API and frontend regression tests assert this actionable guidance.
