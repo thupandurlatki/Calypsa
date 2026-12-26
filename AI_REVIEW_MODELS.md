@@ -51,6 +51,6 @@ Never send credentials, private user data, tokens, private messages, or confiden
 - The on-demand workflow file is on the PR branch. GitHub's manual `workflow_dispatch` control is available only when the workflow file is present on the repository's default branch. The file must reach `main` before it can be launched from the Actions UI.
 - The on-demand workflow currently submits PR diffs as text. It does not attach screenshots or other images to Super VL, Nano Omni, Gemma 4, or Particle-1 even though some of these models accept multimodal inputs.
 - Decision/scoring-only models (for example Perplexity Decider), tool-call-only models (for example ScaleDown Toolcall), and trajectory graders (for example LangChain Raven) are intentionally not offered in the text-review selector because they do not return a normal prose code review through this chat workflow.
-- PR diffs are capped at 60,000 characters and truncated at the last complete line before the limit where possible; comments warn when truncation occurs. Later changes may be omitted.
+- PR diffs are capped at 120,000 characters and truncated at the last complete line before the limit where possible; comments warn when truncation occurs. Later changes may be omitted.
 - Model availability, free quotas, output formats, and provider response times may change. Empty or malformed model responses are treated as failed reviews, not successful approvals.
 - AI findings are suggestions, not proof. Confirm each issue against the repository and tests before changing code.
