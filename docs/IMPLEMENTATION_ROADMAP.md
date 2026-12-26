@@ -6072,3 +6072,23 @@ rows, command preflight ordering and a PostgreSQL concurrency test proving a
 legacy write waits for panel publication and then rejects the collision. No
 schema, migration, permission, command syntax or Railway variable change is
 required.
+
+### Part 662 — surface historical reaction-role conflicts in Dashboard
+
+Part 661 makes the bot fail closed when a legacy reaction mapping and a
+published reaction panel resolve the same visible emoji on one message. Older
+or directly-written rows can still contain that collision, and an operator
+previously had to discover it from bot logs and compare IDs manually.
+
+The role-lifecycle API now returns a bounded, explicit conflict list alongside
+the existing legacy mappings and published panels. It compares the same
+normalized Unicode/custom-emoji identity used by panel validation and includes
+the message/channel, emoji, legacy mapping ID and both role IDs. Extended
+Management displays an actionable warning and points managers to the existing
+Remove mapping control. The underlying panel remains listed and can still be
+deleted normally.
+
+Add API and Dashboard regressions for conflict detection/display, while
+preserving the existing response fields, role-panel actions and RBAC boundary.
+No schema, migration, permission, command syntax or Railway variable change
+is required.
