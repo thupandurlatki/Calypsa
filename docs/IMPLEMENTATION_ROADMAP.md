@@ -5636,3 +5636,16 @@ the idempotent Discord DELETE once after catching cancellation, with
 fails, log it and preserve the same inert-message guarantee. Endpoint tests
 cover both a successful retry and a failed retry. No schema, migration,
 dependency or Railway variable changes are required.
+
+
+### Part 633 — prove panel cancellation rollback against PostgreSQL
+
+The endpoint-level unit tests model session rollback with a fake context manager.
+Add a second layer that runs the real Dashboard route, SQLAlchemy AsyncSession,
+PostgreSQL transaction and cross-service advisory lock against the dedicated CI
+PostgreSQL service. Inject cancellation during Discord PATCH and reaction PUT
+after the mappings and audit event have been flushed. Query PostgreSQL from a
+new session to prove both row sets were rolled back, and assert the compensating
+Discord DELETE was attempted. Wire the test into the PostgreSQL integration
+job after Alembic upgrade/check. No production schema or runtime configuration
+changes are needed.
