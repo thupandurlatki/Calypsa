@@ -260,4 +260,4 @@ def test_dashboard_panel_deletion_uses_exclusive_cross_service_lock():
     discord_delete = handler.index('"DELETE", f"/channels/{channel_id}/messages/{mid}"')
     database_cleanup = handler.index("await session.delete(row)")
     assert handler.index("shared=False", lock) < discord_delete
-    assert discord_delete < database_cleanup
+    assert database_cleanup < discord_delete
