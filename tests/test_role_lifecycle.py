@@ -308,73 +308,95 @@ async def test_reaction_role_lookup_resolves_panel_mode_wrapped_emojis():
 
 
 @pytest.mark.asyncio
-async def test_reaction_role_panel_access_lock_pairs_shared_and_exclusive_postgres_locks():
+async def test_reaction_role_panel_access_lock_uses_matching_shared_and_exclusive_postgres_keys():
     from contextlib import asynccontextmanager
     from types import SimpleNamespace
     from sqlalchemy.dialects.postgresql import dialect
     from calypsa.role_lifecycle import reaction_role_panel_access_lock
 
     statements = []
+    parameters = []
+    events = []
 
-    class FakeConnection:
+    class FakeSession:
+        def get_bind(self):
+            return SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+        @asynccontextmanager
+        async def begin(self):
+            events.append("begin")
+            try:
+                yield
+            except BaseException:
+                events.append("rollback")
+                raise
+            else:
+                events.append("commit")
+
         async def execute(self, statement):
-            statements.append(str(statement.compile(dialect=dialect())))
+            compiled = statement.compile(dialect=dialect())
+            statements.append(str(compiled))
+            parameters.append(compiled.params)
 
-        async def commit(self):
-            return None
+    session = FakeSession()
 
-        async def invalidate(self):
-            return None
+    async with reaction_role_panel_access_lock(session, 123, 456, shared=True):
+        assert len(statements) == 1
+        assert "pg_advisory_xact_lock_shared" in statements[0]
 
-    connection = FakeConnection()
+    async with reaction_role_panel_access_lock(session, 123, 456, shared=False):
+        assert len(statements) == 2
+        assert "pg_advisory_xact_lock(" in statements[1]
 
-    @asynccontextmanager
-    async def connect():
-        yield connection
-
-    engine = SimpleNamespace(
-        dialect=SimpleNamespace(name="postgresql"),
-        connect=connect,
+    assert events == ["begin", "commit", "begin", "commit"]
+    assert parameters[0] == parameters[1]
+    assert parameters[0]["hashtextextended_1"] == (
+        "calypsa:reaction-role-panel:guild:123:message:456"
     )
-
-    async with reaction_role_panel_access_lock(engine, 123, 456, shared=True):
-        assert any("pg_advisory_lock_shared" in statement for statement in statements)
-        assert not any("pg_advisory_unlock_shared" in statement for statement in statements)
-
-    async with reaction_role_panel_access_lock(engine, 123, 456, shared=False):
-        assert any("pg_advisory_lock(" in statement for statement in statements)
-        assert any("pg_advisory_unlock_shared" in statement for statement in statements)
-        assert not any("pg_advisory_unlock(" in statement for statement in statements)
-
-    assert len(statements) == 4
-    assert "hashtextextended" in statements[0]
-    assert statements[0].split("hashtextextended", 1)[1] == statements[1].split(
-        "hashtextextended", 1
-    )[1]
-    assert statements[2].split("hashtextextended", 1)[1] == statements[3].split(
-        "hashtextextended", 1
-    )[1]
 
 
 @pytest.mark.asyncio
-async def test_reaction_role_panel_access_lock_is_backend_safe_on_sqlite():
+async def test_reaction_role_panel_access_lock_rolls_back_on_exception_and_skips_sqlite():
     from contextlib import asynccontextmanager
     from types import SimpleNamespace
     from calypsa.role_lifecycle import reaction_role_panel_access_lock
 
-    class FakeEngine:
-        dialect = SimpleNamespace(name="sqlite")
+    class FakeSession:
+        def __init__(self, dialect_name):
+            self.dialect_name = dialect_name
+            self.begin_calls = 0
+            self.execute_calls = 0
+            self.events = []
 
-        def __init__(self):
-            self.connect_calls = 0
+        def get_bind(self):
+            return SimpleNamespace(dialect=SimpleNamespace(name=self.dialect_name))
 
         @asynccontextmanager
-        async def connect(self):
-            self.connect_calls += 1
-            yield None
+        async def begin(self):
+            self.begin_calls += 1
+            self.events.append("begin")
+            try:
+                yield
+            except BaseException:
+                self.events.append("rollback")
+                raise
+            else:
+                self.events.append("commit")
 
-    engine = FakeEngine()
-    async with reaction_role_panel_access_lock(engine, 123, 456, shared=True):
-        assert engine.connect_calls == 0
-    async with reaction_role_panel_access_lock(engine, 123, 456, shared=False):
-        assert engine.connect_calls == 0
+        async def execute(self, _statement):
+            self.execute_calls += 1
+
+    postgres_session = FakeSession("postgresql")
+    with pytest.raises(RuntimeError, match="simulate handler failure"):
+        async with reaction_role_panel_access_lock(
+            postgres_session, 123, 456, shared=True,
+        ):
+            raise RuntimeError("simulate handler failure")
+    assert postgres_session.execute_calls == 1
+    assert postgres_session.events == ["begin", "rollback"]
+
+    sqlite_session = FakeSession("sqlite")
+    async with reaction_role_panel_access_lock(sqlite_session, 123, 456, shared=True):
+        pass
+    assert sqlite_session.begin_calls == 0
+    assert sqlite_session.execute_calls == 0
