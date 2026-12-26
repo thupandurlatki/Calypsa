@@ -144,6 +144,7 @@ jobs:
           import urllib.error
           import urllib.request
           import re
+          import time
 
           SECRET_PATTERNS = [
               (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])(?!\$|\{\{)([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
@@ -228,6 +229,28 @@ jobs:
               with urllib.request.urlopen(req, timeout=timeout) as response:
                   return response.read()
 
+          def request_with_retry(url, headers, data=None, timeout=180):
+              # One bounded retry for temporary OpenRouter or network errors.
+              for attempt in range(2):
+                  try:
+                      return request(url, headers, data, timeout=timeout)
+                  except urllib.error.HTTPError as exc:
+                      if exc.code not in {429, 500, 502, 503, 504} or attempt == 1:
+                          raise
+                      retry_after = exc.headers.get("Retry-After", "")
+                      try:
+                          delay = min(max(float(retry_after), 1.0), 10.0)
+                      except (TypeError, ValueError):
+                          delay = 3.0
+                      print(f"::warning::OpenRouter returned HTTP {exc.code}; retrying once after {delay:g}s.")
+                      time.sleep(delay)
+                  except (urllib.error.URLError, TimeoutError) as exc:
+                      if attempt == 1:
+                          raise
+                      print(f"::warning::OpenRouter network error ({exc}); retrying once after 3s.")
+                      time.sleep(3)
+              raise RuntimeError("OpenRouter request failed after the bounded retry.")
+
           diff_headers = {
               "Authorization": f"Bearer {github_token}",
               "Accept": "application/vnd.github.v3.diff",
@@ -287,7 +310,7 @@ jobs:
               "X-Title": "Calypsa On-demand Nemotron Review",
           }
           try:
-              raw = request(
+              raw = request_with_retry(
                   "https://openrouter.ai/api/v1/chat/completions",
                   router_headers,
                   payload,
