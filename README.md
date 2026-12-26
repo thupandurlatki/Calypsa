@@ -2043,3 +2043,12 @@ the channel. A repeated Dashboard delete request can use that record to retry
 the idempotent Discord DELETE instead of returning 404 because the mappings
 are already gone. It does not create a duplicate audit event and still returns
 404 when neither a panel mapping nor a prior deletion record exists.
+
+
+### Part 636 — test the Dashboard retry interaction for failed panel deletion
+
+Add a frontend interaction regression that makes the first panel-delete request
+return the actionable 502 response, verifies the panel stays visible with its
+Delete panel action, then retries and receives success. This locks down the
+existing mutation behavior that keeps failed operations on screen instead of
+silently hiding or replaying them.
