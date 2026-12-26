@@ -57,7 +57,10 @@ jobs:
           match = script.match(/python - <<.PY.\n(.*?)\nPY/m)
           abort "Embedded Python heredoc is missing" unless match
           File.write("/tmp/calypsa_ai_review.py", match[1])
-          helper = match[1].match(/^import re\n.*?(?=^def request)/m)
+          abort "OpenRouter environment lookup is missing" unless script.include?('api_key = os.environ.get("OPENROUTER_API_KEY", "")')
+          abort "Allowed model validation is missing" unless script.include?("if model not in allowed_models")
+          abort "PR context environment lookup is missing" unless script.include?('repo = os.environ["GITHUB_REPOSITORY"]')
+          helper = match[1].match(/^import re\n.*?(?=^api_key = os\.environ)/m)
           abort "Secret redactor helper is missing" unless helper
           File.write("/tmp/calypsa_ai_redactor.py", helper[0])
           puts "Workflow YAML and embedded Python extracted successfully."
