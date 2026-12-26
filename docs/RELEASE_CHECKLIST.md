@@ -804,3 +804,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cancellation during Discord DELETE causes one idempotent retry with allow-not-found behavior.
 - [ ] Verify a successful retry still propagates the original request cancellation.
 - [ ] Verify a failed retry is logged and the already-removed mapping set leaves the message inert.
+
+
+## PostgreSQL transaction rollback for role-panel cancellation (Part 633)
+
+- [ ] Verify the dedicated PostgreSQL CI job executes the new Dashboard cancellation integration test after Alembic upgrade/check.
+- [ ] Verify cancellation during PATCH and PUT rolls back all ReactionRole mappings.
+- [ ] Verify the associated `reaction_role_panel_created` audit event is also rolled back.
+- [ ] Verify the compensating Discord DELETE is attempted after rollback.
