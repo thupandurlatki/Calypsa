@@ -2033,3 +2033,13 @@ and deletion audit event are committed before external cleanup, a second
 idempotent Discord DELETE is attempted, and the database remains in the safe
 inert state whether that retry succeeds or fails. Run it in the PostgreSQL CI
 job after the migration chain is applied.
+
+
+### Part 635 — let Dashboard retry a previously disabled role panel
+
+When Discord cannot remove the message after the role mappings have been
+committed as deleted, keep the deletion audit record as the durable lookup for
+the channel. A repeated Dashboard delete request can use that record to retry
+the idempotent Discord DELETE instead of returning 404 because the mappings
+are already gone. It does not create a duplicate audit event and still returns
+404 when neither a panel mapping nor a prior deletion record exists.
