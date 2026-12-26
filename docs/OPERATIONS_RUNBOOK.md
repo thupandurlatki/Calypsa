@@ -1895,3 +1895,13 @@ sessions to prove that a held shared panel lock blocks an exclusive lock attempt
 and that a held exclusive panel lock blocks a shared lock attempt, both using the
 same guild/message key. Re-run this integration test when changing the advisory-lock
 helper, key construction, transaction scope or driver/session configuration.
+
+
+## Role-panel creation cancellation (Part 627)
+
+Do not narrow the panel-creation compensation handler to `Exception`. Async task
+cancellation can arrive after the Discord message has been activated but before the
+PostgreSQL transaction commits. The handler must also cover `BaseException`, attempt
+to delete the placeholder/partially activated Discord message, and then re-raise the
+cancellation. The database transaction rolls back; if Discord cleanup fails, the
+uncommitted mappings still ensure the message is inert.
