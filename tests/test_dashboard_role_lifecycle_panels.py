@@ -192,8 +192,8 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel(mon
                 role_id=GUILD_ID + 9_000,
                 created_by=ACTOR_ID,
             ))
-            # Historical data can contain several legacy rows for one panel
-            # emoji. Resolving those rows must not rescan every panel option.
+            # Historical data can contain many legacy rows across distinct panel
+            # emojis. Resolving them must not rescan every panel option.
             for index in range(1, 25):
                 rows.append(ReactionRole(
                     guild_id=GUILD_ID,
