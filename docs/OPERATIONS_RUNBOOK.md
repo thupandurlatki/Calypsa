@@ -2187,3 +2187,15 @@ resolution in the audit log. Prefix users can use
 choose `sent`/`retry` only for messages and `applied`/`not_applied` only
 for other external actions. Do not use an unknown-outcome retry simply as a
 generic retry button.
+
+## Ambiguous poll and giveaway creation (Part 654)
+
+Dashboard-created polls and giveaways publish the announcement to Discord before
+the worker finishes adding reactions and persisting the corresponding database
+record. A worker error after the durable external-effect start marker can therefore
+mean that the announcement exists even when the job did not complete. Calypsa now
+records unexpected errors for these job types as `delivery_unknown`; it will not
+automatically retry them. Inspect the target channel and the job/audit record before
+manually resolving the outcome. Mark the action applied only when the announcement
+exists; queue it again only after verifying that no announcement was created.
+Preflight `SchedulerError` validation failures remain terminal `failed` jobs.
