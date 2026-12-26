@@ -32,6 +32,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Validate AI review workflow YAML
         run: |
           ruby -ryaml -e '
@@ -179,6 +182,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -235,6 +241,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -260,6 +269,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -280,6 +292,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Build standalone dashboard API image
         run: docker build -f Dockerfile.api -t calypsa-api:test .
       - name: Build dashboard frontend image
