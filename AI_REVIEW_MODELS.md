@@ -13,7 +13,7 @@ After this change is merged into the repository's default branch:
 5. Select one model from the dropdown and start the workflow.
 6. Read the generated advisory review in the pull request's conversation.
 
-The workflow validates the selected model against an allowlist, reads the PR diff, applies best-effort secret redaction, sends a text-only review request to OpenRouter, and posts the response as a PR comment.
+The workflow first verifies that both the PR head and base belong to this repository; fork-originated PRs are rejected before the OpenRouter key is exposed to a step. It then validates the selected model against an allowlist that CI checks against the dropdown options, reads the PR diff, applies best-effort secret redaction, sends a text-only review request to OpenRouter, and posts the response as a PR comment.
 
 ## Available free model endpoints
 
@@ -49,6 +49,7 @@ No credit purchase is required for the free endpoints. Do not buy credits just t
 ## Security and limitations
 
 - The workflow is an advisory reviewer only. It cannot push source changes, approve or merge PRs, or deploy Railway.
+- The manual review refuses fork-originated PRs before the OpenRouter key is available to the model-calling step.
 - The workflow's GitHub token can read the requested PR and write a comment; it has no source-content write permission.
 - PR diffs are treated as untrusted input. The workflow applies best-effort redaction for common API-key formats, Bearer tokens, database URLs, PEM private keys, and quoted secret-like assignments before sending text to an external model.
 - Redaction is not a guarantee. Never commit credentials, private user data, private messages, or confidential production information to a PR diff.
