@@ -608,10 +608,7 @@ class ScheduledJobWorker:
                     and isinstance(exc, ChannelManagementError)
                     and (
                         "partially completed" in str(exc).casefold()
-                        or (
-                            job.payload.get("action") == "purge"
-                            and "purge outcome is unknown" in str(exc).casefold()
-                        )
+                        or "outcome is unknown" in str(exc).casefold()
                     )
                 )
                 ambiguous_recovery = (
