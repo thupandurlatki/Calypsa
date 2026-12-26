@@ -31,7 +31,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management
 - Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
 - Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping; BackupService validates IDs, UUIDs, tokens and cleanup bounds before database access (Part 537)
-- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, channel mutations and community announcements, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–657)
+- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, moderation, channel changes, community announcements and ticket closure, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–657)
 - Dashboard Extended Management: permission-gated per-channel lock/unlock/slowmode, safe purge, and typed-confirmation server-wide lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review and action-specific unknown-outcome recovery and partial-action reconciliation (Parts 642–657).
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
@@ -2070,7 +2070,7 @@ must recover the channel from the committed deletion audit event and finish
 the idempotent Discord DELETE. Verify it leaves no role mappings and does not
 create a second deletion audit event.
 
-## Phase 16 continuation — Dashboard and external-action safety (Parts 639–652)
+## Phase 16 continuation — Dashboard and external-action safety (Parts 639–657)
 
 - **Part 639:** Failed role-panel activation now returns actionable channel/message identifiers when compensating Discord cleanup also fails; uncommitted mappings remain rolled back and the inert placeholder can be removed manually.
 - **Part 640:** The `/role permission` description explains Discord's 25-choice autocomplete limit and directs staff to the complete two-page 40-key permission catalog.
