@@ -2003,3 +2003,13 @@ the database flush (before Discord activation), in addition to message activatio
 and reaction seeding. The compensation handler now also preserves the original
 cancellation when the cleanup request raises an unexpected ordinary runtime
 exception, not only an HTTP error or a second cancellation.
+
+
+### Part 632 — finish role-panel deletion after request cancellation
+
+If the Dashboard request is cancelled while the database mappings have already
+been committed as deleted but Discord's message DELETE is in flight, retry the
+idempotent Discord DELETE once. This makes the best-effort external cleanup
+finish when possible, including when the first response was unknown. Preserve
+the original cancellation after the retry; log a retry failure while keeping
+the deleted mappings authoritative so the leftover message remains inert.
