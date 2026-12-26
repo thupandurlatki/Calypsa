@@ -44,6 +44,7 @@ The workflow accepts this command only from the repository owner and only on an 
 | NVIDIA Nemotron 3.5 Super VL | `nvidia/nemotron-3.5-super-vl:free` | Multimodal classification and rubric-grading model; this workflow sends text diffs only |
 | NVIDIA Nemotron 3 Nano Omni | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | Multimodal reasoning; this workflow sends text diffs only |
 | Google Gemma 4 26B A4B | `google/gemma-4-26b-a4b-it:free` | General instruction and reasoning review |
+| Google Gemma 4 31B | `google/gemma-4-31b-it:free` | Dense 30.7B model for coding, reasoning, and document review; 262K context |
 | Particle AI Particle-1 | `particle-ai/particle-1:free` | Coding-oriented review |
 | Z.ai GLM 5.3 | `z-ai/glm-5.3:free` | Independent code and reasoning review |
 | Recursive Flint 1.1 | `recursive/flint-v1.1:free` | Coding-focused review |
