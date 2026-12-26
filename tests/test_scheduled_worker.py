@@ -27,8 +27,6 @@ class _TestDatabase:
             yield session
 
 
-
-
 class FakeTicketChannel:
     def __init__(self, guild, channel_id, *, delete_before_failure=False):
         self.guild = guild
@@ -49,6 +47,7 @@ class FakeTicketChannel:
                 self.guild.channels.pop(self.id, None)
             raise RuntimeError("Discord channel deletion response was lost.")
         self.guild.channels.pop(self.id, None)
+
 
 
 class FakeChannel:
@@ -590,6 +589,7 @@ async def test_ticket_close_unknown_outcome_can_resume_or_reconcile(monkeypatch,
         assert channel.delete_calls == (1 if delete_before_failure else 2)
     finally:
         await engine.dispose()
+
 
 @pytest.mark.parametrize(
     "outcome_type",
