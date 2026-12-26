@@ -2044,3 +2044,13 @@ to the Part 639 HTTP 502 manual-cleanup response. The uncommitted database
 transaction still rolls back. A normal Discord HTTP/runtime cleanup failure
 continues to return channel/message IDs and manual-cleanup instructions. This
 distinction prevents task cancellation from being silently swallowed.
+
+
+## Open a published role panel from Extended Management (Part 642)
+
+Each published role panel now has an "Open in Discord" link next to its
+channel/message details. It opens the exact message in a new browser tab so
+an operator can inspect the live reactions, buttons or dropdown before
+choosing Delete panel. The link is generated only when the guild, channel and
+message identifiers are numeric snowflakes. Delete panel remains an explicit
+separate action; opening the link never mutates the server.

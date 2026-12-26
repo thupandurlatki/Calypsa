@@ -126,3 +126,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - If Discord rejects panel activation and also cannot remove the temporary placeholder, the API now returns the channel and message IDs with explicit manual-cleanup guidance. The creation transaction rolls back, so the leftover placeholder is inert and has no role mappings (Part 639).
+
+
+- Published role panels in Extended Management now include a direct, safe "Open in Discord" jump link to the exact channel/message. Malformed IDs are not turned into external links (Part 642).

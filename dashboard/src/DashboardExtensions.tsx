@@ -116,6 +116,12 @@ function date(value: string | null): string {
   return Number.isFinite(d.getTime()) ? d.toLocaleString() : "Unknown";
 }
 
+function discordMessageUrl(guildId: string, channelId: string, messageId: string): string | null {
+  const snowflakePattern = /^[1-9]\\d{0,18}$/;
+  if (![guildId, channelId, messageId].every(value => snowflakePattern.test(value))) return null;
+  return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
+}
+
 export default function DashboardExtensions({ guildId }: Props) {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [open, setOpen] = useState(false);
@@ -529,14 +535,18 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <button type="submit" className="secondary-button" disabled={busy || !reactionPanelOptions.some(option => option.label.trim() && option.role_id)}>Publish role panel</button>
               </form>
               {roles.reaction_panels?.length ? <ul className="operations-list" aria-label="Published role panels">
-                {roles.reaction_panels.map(panel => <li key={panel.message_id}><div>
-                  <strong>{panel.panel_type.toUpperCase()} · {panel.selection_mode === "unique" ? "ONE ROLE" : "MULTI ROLE"}</strong>
-                  <span>Channel {panel.channel_id} · Message {panel.message_id} · {panel.options.length} options</span>
-                  <small>{panel.options.map(option => (option.emoji ? option.emoji + " → " : "") + (roleCatalog.find(role => role.id === option.role_id)?.name ?? option.role_id)).join(" · ")}</small>
-                </div>
-                <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
-                  await request(base + "/roles/reaction-panels/" + encodeURIComponent(panel.message_id), {method:"DELETE"});
-                }, "Role panel deleted from Discord.")}>Delete panel</button></li>)}
+                {roles.reaction_panels.map(panel => {
+                  const messageUrl = discordMessageUrl(guildId, panel.channel_id, panel.message_id);
+                  return <li key={panel.message_id}><div>
+                    <strong>{panel.panel_type.toUpperCase()} · {panel.selection_mode === "unique" ? "ONE ROLE" : "MULTI ROLE"}</strong>
+                    <span>Channel {panel.channel_id} · Message {panel.message_id} · {panel.options.length} options</span>
+                    {messageUrl && <a className="operation-discord-link" href={messageUrl} target="_blank" rel="noopener noreferrer">Open in Discord ↗</a>}
+                    <small>{panel.options.map(option => (option.emoji ? option.emoji + " → " : "") + (roleCatalog.find(role => role.id === option.role_id)?.name ?? option.role_id)).join(" · ")}</small>
+                  </div>
+                  <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
+                    await request(base + "/roles/reaction-panels/" + encodeURIComponent(panel.message_id), {method:"DELETE"});
+                  }, "Role panel deleted from Discord.")}>Delete panel</button></li>;
+                })}
               </ul> : <p className="empty-state">No published role panels yet.</p>}
               {roles.reaction_roles.length > 0 && <ul className="operations-list" aria-label="Legacy reaction mappings">
                 <li><div><strong>Legacy reaction mappings</strong><span>Older manually-configured mappings remain available below.</span></div></li>
