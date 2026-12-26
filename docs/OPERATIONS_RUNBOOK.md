@@ -2054,3 +2054,14 @@ an operator can inspect the live reactions, buttons or dropdown before
 choosing Delete panel. The link is generated only when the guild, channel and
 message identifiers are numeric snowflakes. Delete panel remains an explicit
 separate action; opening the link never mutates the server.
+
+
+## Per-member role-panel selection lock lifecycle (Part 643)
+
+The bot serializes button, dropdown and reaction events for the same
+member/panel key. Its in-process lock registry tracks both the active holder
+and queued waiters. A waiter cancelled before acquisition decrements its
+reference count; the registry entry remains until the final holder/waiter
+exits. This is required because `asyncio.Lock.locked()` alone does not report
+queued waiters during the owner-to-waiter hand-off. PostgreSQL advisory locks
+remain the cross-service boundary against Dashboard panel deletion.

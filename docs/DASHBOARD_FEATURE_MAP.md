@@ -129,3 +129,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - Published role panels in Extended Management now include a direct, safe "Open in Discord" jump link to the exact channel/message. Malformed IDs are not turned into external links (Part 642).
+
+
+- The bot's per-member/per-panel interaction lock now retains its registry entry while either a role-selection task holds it or waits for it. The entry is removed after the final holder/waiter exits, including cancellation, preventing an unlocked-but-queued waiter from being separated from later interactions (Part 643).
