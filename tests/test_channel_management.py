@@ -375,7 +375,7 @@ async def test_slowmode_discord_failure_does_not_emit_success_audit():
         channel = SimpleNamespace(
             id=994, guild=guild,
             edit=AsyncMock(side_effect=discord.HTTPException(
-                SimpleNamespace(status=500, reason="Internal Server Error"), "failed"
+                SimpleNamespace(status=403, reason="Forbidden"), "failed"
             )),
         )
         actor = SimpleNamespace(id=995)
