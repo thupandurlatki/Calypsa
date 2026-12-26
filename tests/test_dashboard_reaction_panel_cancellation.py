@@ -56,12 +56,12 @@ class _FakeDatabase:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("cancel_at", ["PATCH", "PUT"])
-@pytest.mark.parametrize("cleanup_fails", [False, True])
+@pytest.mark.parametrize("cleanup_error", [None, "http", "cancel"])
 async def test_role_panel_cancellation_rolls_back_and_deletes_partial_message(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     cancel_at: str,
-    cleanup_fails: bool,
+    cleanup_error: str | None,
 ) -> None:
     db = _FakeDatabase()
     calls: list[tuple[str, str]] = []
@@ -81,9 +81,11 @@ async def test_role_panel_cancellation_rolls_back_and_deletes_partial_message(
         if method == "POST":
             return {"id": str(MESSAGE_ID)}
         if method == cancel_at:
-            raise asyncio.CancelledError()
-        if method == "DELETE" and cleanup_fails:
+            raise asyncio.CancelledError("request cancelled during panel publication")
+        if method == "DELETE" and cleanup_error == "http":
             raise HTTPException(status_code=503, detail="Discord cleanup failed")
+        if method == "DELETE" and cleanup_error == "cancel":
+            raise asyncio.CancelledError("cleanup request was cancelled")
         return None
 
     monkeypatch.setattr(
@@ -111,7 +113,7 @@ async def test_role_panel_cancellation_rolls_back_and_deletes_partial_message(
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        with pytest.raises(asyncio.CancelledError):
+        with pytest.raises(asyncio.CancelledError, match="request cancelled"):
             await client.post(f"/api/v1/guilds/{GUILD_ID}/roles/reaction-panels", json=payload)
 
     expected_methods = ["POST", "PATCH"]
@@ -129,5 +131,5 @@ async def test_role_panel_cancellation_rolls_back_and_deletes_partial_message(
     assert session.closed
     assert session.pending == []
 
-    if cleanup_fails:
+    if cleanup_error is not None:
         assert "Could not remove failed or cancelled role panel message" in caplog.text
