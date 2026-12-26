@@ -12,7 +12,7 @@ This page documents the optional, read-only AI reviewers available to the reposi
 
 The automatic workflow is advisory only. It must not push code, approve, merge, or deploy.
 
-Gemini and Nemotron each retry once for transient provider/network errors. A failure from one reviewer does not fail the overall AI-review workflow when another reviewer has posted successfully. The generic OpenRouter fallback runs only when neither primary reviewer posts a result.
+Gemini and Nemotron each retry once for transient provider/network errors. A failure from one reviewer does not fail the overall AI-review workflow when another reviewer has posted successfully. The generic OpenRouter fallback runs only when neither primary reviewer posts a result. The fallback also uses a bounded retry and is non-blocking if the provider remains unavailable; application tests and build checks run independently.
 
 ## On-demand model selector
 
