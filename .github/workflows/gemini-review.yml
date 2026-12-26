@@ -109,7 +109,7 @@ jobs:
     needs: [review, nemotron-review]
     permissions:
       issues: write
-      pull-requests: read
+      pull-requests: write
     if: >-
       always() &&
       needs.review.result == 'failure' &&
@@ -295,7 +295,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       issues: write
-      pull-requests: read
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
