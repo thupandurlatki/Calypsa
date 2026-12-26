@@ -763,3 +763,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify an exclusive deletion lock prevents a shared lock attempt from a second PostgreSQL session.
 - [ ] Verify releasing the exclusive lock allows a shared try-lock to succeed.
 - [ ] Confirm the dedicated PostgreSQL integration CI job executes this test; a skipped local run without `TEST_DATABASE_URL` is not production verification.
+
+
+## Cancellation during role-panel activation (Part 627)
+
+- [ ] Verify task cancellation after Discord message PATCH enters the same compensation path as ordinary failures.
+- [ ] Verify uncommitted mappings and audit records roll back.
+- [ ] Verify the partially activated Discord message is removed on a best-effort basis.
+- [ ] Verify cancellation is re-raised after cleanup rather than converted into an HTTP success or swallowed.
+- [ ] Verify a Discord cleanup failure cannot leave persisted mappings capable of assigning roles.

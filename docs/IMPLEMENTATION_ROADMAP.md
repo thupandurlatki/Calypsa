@@ -5570,3 +5570,17 @@ release. This validates the cross-process coordination primitive against the rea
 PostgreSQL engine used in production. The test skips locally without
 `TEST_DATABASE_URL`; the dedicated PostgreSQL CI job executes it. No runtime code,
 schema, migration, dependency or Railway variable changes are required.
+
+
+### Part 627 — clean up role panels when API activation is cancelled
+
+Part 626 rolls back the database transaction and removes the placeholder/activated
+Discord message when ordinary exceptions occur during message patching or reaction
+seeding. Python task cancellation raises `BaseException` rather than `Exception`, so
+a cancelled API request could previously bypass that cleanup after Discord controls
+had been activated. The panel-creation compensation now also runs for cancellation,
+then re-raises the original cancellation. The transaction context rolls back the
+uncommitted mappings, and the cleanup request removes the Discord message; if
+Discord cleanup itself fails, the message is still inert because the mappings were
+never committed. A regression guard ensures cancellation is covered by the same
+cleanup path. No migration, dependency or Railway configuration change is needed.
