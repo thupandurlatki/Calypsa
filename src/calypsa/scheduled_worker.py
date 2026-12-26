@@ -32,7 +32,7 @@ from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.security import QuarantineService
 from calypsa.structure_recovery import recovery_outcome_is_ambiguous, restore_structure_snapshot, StructureRecoveryService
 from calypsa.voice_support import run_voice_loopback_test
-from calypsa.scheduler import SchedulerError, SchedulerService
+from calypsa.scheduler import EXTERNAL_EFFECT_JOB_TYPES, SchedulerError, SchedulerService
 
 if TYPE_CHECKING:
     from discord.ext.commands import Bot
@@ -572,11 +572,7 @@ class ScheduledJobWorker:
             try:
                 if handler is None:
                     raise SchedulerError("No handler is registered for this job type.")
-                if job.job_type in {
-                    "send_message", "moderation_action", "channel_action",
-                    "role_action", "structure_restore", "security_action", "voice_test",
-                    "community_poll_create", "community_giveaway_create", "ticket_close",
-                }:
+                if job.job_type in EXTERNAL_EFFECT_JOB_TYPES:
                     async with self.database.session() as session:
                         async with session.begin():
                             started = await SchedulerService(session).mark_delivery_started(
