@@ -144,3 +144,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - Dashboard purge requires the exact phrase `PURGE {amount}` at both the UI and API boundaries. A Discord-side purge rejection with uncertain partial deletion is recorded as `delivery_unknown` and is never automatically retried (Part 647).
+
+
+- Server-wide full/slow/disable lockdown is available in Extended Management for `channels.lockdown` users with exact phrases `LOCKDOWN FULL`, `LOCKDOWN SLOW {seconds}`, and `LOCKDOWN DISABLE`. The single lockdown permission authorizes the underlying bulk lock/unlock/slowmode operations while Discord Manage Channels is still checked per channel (Part 648).

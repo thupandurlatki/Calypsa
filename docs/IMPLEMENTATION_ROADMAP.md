@@ -5853,3 +5853,26 @@ or terminal failure, and keep the job out of the due queue. Add API, Dashboard
 and worker regression tests for exact confirmation, range/channel-type
 rejection and ambiguous outcomes. Existing lock/unlock/slowmode, prefix/slash
 commands, role-management compatibility and database schema remain unchanged.
+
+
+### Part 648 — expose full/slow/disable server-wide lockdown in Dashboard
+
+Add server-wide lockdown controls to Extended Management. Full lockdown,
+global text-channel slowmode and disable/restore each require a distinct exact
+typed phrase: `LOCKDOWN FULL`, `LOCKDOWN SLOW {seconds}` or
+`LOCKDOWN DISABLE`. The API validates the phrase and bounds before queueing
+one single-attempt `channel_action` job; the typed phrase is not stored in
+the job. The live worker already rechecks current membership and
+`channels.lockdown`, then operates across supported channels with bounded
+concurrency and reports partial/ambiguous outcomes as `delivery_unknown`.
+
+A compatibility review also found that global lockdown checked
+`channels.lockdown` before invoking the per-channel service, but the service
+then independently required `channels.lock`, `channels.unlock` or
+`channels.slowmode`. This meant the advertised lockdown permission alone
+could still fail. Add an explicit `allow_lockdown` authorization path for
+bulk operations only; per-channel operations continue to require their
+specific permissions. Preserve Discord Manage Channels checks, saved overwrite
+restoration and audit behavior. Update the existing slash-command lockdown
+callback and add unit/API/Dashboard regression coverage. Prefix/slash
+command parity and database schema remain unchanged.

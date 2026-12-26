@@ -8,6 +8,7 @@ type Capabilities = {
   roles: boolean; security: boolean; audit_view: boolean; audit_manage: boolean; voice: boolean;
   warning_policy: boolean; mute_role: boolean; blacklist: boolean; allowlist: boolean;
   channel_lock: boolean; channel_unlock: boolean; channel_slowmode: boolean; channel_purge: boolean;
+  channel_lockdown: boolean;
 };
 
 type CommunityData = {
@@ -148,6 +149,10 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [purgeTarget, setPurgeTarget] = useState("");
   const [purgeAmount, setPurgeAmount] = useState("10");
   const [purgeConfirmation, setPurgeConfirmation] = useState("");
+  const [lockdownSlowSeconds, setLockdownSlowSeconds] = useState("5");
+  const [lockdownFullConfirmation, setLockdownFullConfirmation] = useState("");
+  const [lockdownSlowConfirmation, setLockdownSlowConfirmation] = useState("");
+  const [lockdownDisableConfirmation, setLockdownDisableConfirmation] = useState("");
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
   const [audit, setAudit] = useState<AuditData | null>(null);
   const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
@@ -229,7 +234,7 @@ export default function DashboardExtensions({ guildId }: Props) {
         (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(requestBase + "/moderation/policies") : Promise.resolve(null),
         caps.allowlist ? request<AllowlistData>(requestBase + "/security/allowlist") : Promise.resolve(null),
         caps.voice ? request<VoiceRuntime>(requestBase + "/voice/runtime") : Promise.resolve(null),
-        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge)
+        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge || caps.channel_lockdown)
           ? request<ChannelCatalogData>(requestBase + "/channels/catalog").catch(() => ({channels:[]}))
           : Promise.resolve({channels:[]})
       );
@@ -301,6 +306,10 @@ export default function DashboardExtensions({ guildId }: Props) {
     setPurgeTarget("");
     setPurgeAmount("10");
     setPurgeConfirmation("");
+    setLockdownSlowSeconds("5");
+    setLockdownFullConfirmation("");
+    setLockdownSlowConfirmation("");
+    setLockdownDisableConfirmation("");
     setRecovery(null);
     setAudit(null);
     setQuarantine(null);
@@ -389,8 +398,8 @@ export default function DashboardExtensions({ guildId }: Props) {
           {!isLoadedForCurrentGuild && !busy && <button type="button" className="secondary-button" onClick={() => void refresh()}>Load extended controls</button>}
           {busy && <p role="status" className="muted">Loading server controls…</p>}
 
-          {isLoadedForCurrentGuild && managementChannels.length > 0
-            && (capabilities?.channel_lock || capabilities?.channel_unlock || capabilities?.channel_slowmode || capabilities?.channel_purge) && (
+          {isLoadedForCurrentGuild
+            && (capabilities?.channel_lock || capabilities?.channel_unlock || capabilities?.channel_slowmode || capabilities?.channel_purge || capabilities?.channel_lockdown) && (
             <section className="operations-subpanel" aria-label="Channel management">
               <div className="operations-subheading"><div><h3>Channel management</h3><p>Queue per-channel locks, unlocks and text-channel slowmode through Calypsa's audited bot worker.</p></div></div>
               {(capabilities.channel_lock || capabilities.channel_unlock) && <form className="operations-form" onSubmit={event => event.preventDefault()}>
@@ -469,6 +478,71 @@ export default function DashboardExtensions({ guildId }: Props) {
                   Purge messages
                 </button>
               </form>}
+              {capabilities.channel_lockdown && <div className="operations-subpanel" aria-label="Server-wide lockdown">
+                <div className="operations-subheading"><div><h4>Server-wide lockdown</h4><p>These actions affect the whole server and require an exact confirmation phrase.</p></div></div>
+                <form className="operations-form" aria-label="Full server lockdown" onSubmit={event => {
+                  event.preventDefault();
+                  if (lockdownFullConfirmation.trim() !== "LOCKDOWN FULL") return;
+                  void mutate(async () => {
+                    await request(base + "/channels/actions", {
+                      method:"POST", headers:{"Content-Type":"application/json"},
+                      body:JSON.stringify({action:"lockdown_full",confirmation:lockdownFullConfirmation.trim()})
+                    });
+                    setLockdownFullConfirmation("");
+                  }, "Full server lockdown queued to Calypsa.");
+                }}>
+                  <label className="operations-wide"><span>Type LOCKDOWN FULL</span><input value={lockdownFullConfirmation}
+                    onChange={event => setLockdownFullConfirmation(event.target.value)}
+                    placeholder="LOCKDOWN FULL" autoComplete="off" required /></label>
+                  <button type="submit" className="danger-button" disabled={busy || lockdownFullConfirmation.trim() !== "LOCKDOWN FULL"}>Start full lockdown</button>
+                </form>
+                <form className="operations-form" aria-label="Global slowmode" onSubmit={event => {
+                  event.preventDefault();
+                  const seconds = Number(lockdownSlowSeconds);
+                  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 21600
+                    || lockdownSlowConfirmation.trim() !== `LOCKDOWN SLOW ${seconds}`) return;
+                  void mutate(async () => {
+                    await request(base + "/channels/actions", {
+                      method:"POST", headers:{"Content-Type":"application/json"},
+                      body:JSON.stringify({
+                        action:"lockdown_slow",slowmode_seconds:seconds,
+                        confirmation:lockdownSlowConfirmation.trim()
+                      })
+                    });
+                    setLockdownSlowConfirmation("");
+                  }, "Server-wide slowmode queued to Calypsa.");
+                }}>
+                  <label><span>Slowmode seconds (0 disables)</span><input type="number" min="0" max="21600" value={lockdownSlowSeconds}
+                    onChange={event => { setLockdownSlowSeconds(event.target.value); setLockdownSlowConfirmation(""); }} required /></label>
+                  <label><span>Type LOCKDOWN SLOW {Number(lockdownSlowSeconds)}</span><input value={lockdownSlowConfirmation}
+                    onChange={event => setLockdownSlowConfirmation(event.target.value)}
+                    placeholder={`LOCKDOWN SLOW ${Number(lockdownSlowSeconds)}`} autoComplete="off" required /></label>
+                  <button type="submit" className="danger-button"
+                    disabled={busy || !Number.isInteger(Number(lockdownSlowSeconds)) || Number(lockdownSlowSeconds) < 0
+                      || Number(lockdownSlowSeconds) > 21600
+                      || lockdownSlowConfirmation.trim() !== `LOCKDOWN SLOW ${Number(lockdownSlowSeconds)}`}>
+                    Apply global slowmode
+                  </button>
+                </form>
+                <form className="operations-form" aria-label="Disable server-wide lockdown" onSubmit={event => {
+                  event.preventDefault();
+                  if (lockdownDisableConfirmation.trim() !== "LOCKDOWN DISABLE") return;
+                  void mutate(async () => {
+                    await request(base + "/channels/actions", {
+                      method:"POST", headers:{"Content-Type":"application/json"},
+                      body:JSON.stringify({action:"lockdown_disable",confirmation:lockdownDisableConfirmation.trim()})
+                    });
+                    setLockdownDisableConfirmation("");
+                  }, "Disable server-wide lockdown queued to Calypsa.");
+                }}>
+                  <label className="operations-wide"><span>Type LOCKDOWN DISABLE</span><input value={lockdownDisableConfirmation}
+                    onChange={event => setLockdownDisableConfirmation(event.target.value)}
+                    placeholder="LOCKDOWN DISABLE" autoComplete="off" required /></label>
+                  <button type="submit" className="secondary-button" disabled={busy || lockdownDisableConfirmation.trim() !== "LOCKDOWN DISABLE"}>
+                    Disable server-wide lockdown
+                  </button>
+                </form>
+              </div>}
               <p className="operations-wide muted">The bot rechecks Discord Manage Channels and Calypsa permissions at execution time. Mutations are queued once and never automatically replayed.</p>
             </section>
           )}

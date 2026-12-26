@@ -2111,3 +2111,22 @@ one attempt and are never automatically replayed. If Discord rejects a purge
 after an uncertain partial deletion, the worker marks the job
 `delivery_unknown`; inspect the channel and job record before considering
 any manual follow-up.
+
+
+## Dashboard server-wide lockdown (Part 648)
+
+Operators with `channels.lockdown` can queue three server-wide actions from
+Extended Management:
+- Full: type `LOCKDOWN FULL`.
+- Global slowmode: choose 0–21600 seconds and type
+  `LOCKDOWN SLOW {seconds}`.
+- Disable/restore: type `LOCKDOWN DISABLE`.
+
+These are durable single-attempt jobs. The phrase is validated at the API
+boundary but is not persisted. The live bot rechecks current server membership
+and `channels.lockdown`, and still checks Discord Manage Channels on each
+channel. The bulk operation uses the lockdown permission as an explicit
+alternative to the underlying per-channel lock/unlock/slowmode permission;
+that alternative is not available for ordinary per-channel actions. Inspect
+the queued job before manual intervention; partial or ambiguous bulk outcomes
+are marked `delivery_unknown` rather than automatically replayed.
