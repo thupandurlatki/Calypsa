@@ -60,8 +60,17 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
                         role_id=GUILD_ID + 1_000 + panel_index * 25 + option_index,
                         created_by=ACTOR_ID,
                     ))
-            # A legacy mapping remains independently visible even when the
-            # full panel collection exceeds the former 100-row combined cap.
+            # This historical/directly-written legacy row overlaps the
+            # first reaction-panel option and must be surfaced for cleanup.
+            rows.append(ReactionRole(
+                guild_id=GUILD_ID,
+                channel_id=GUILD_ID + 100,
+                message_id=GUILD_ID + 10,
+                emoji="emoji-0-0",
+                role_id=GUILD_ID + 9_000,
+                created_by=ACTOR_ID,
+            ))
+            # A legacy mapping on a separate message remains independently visible.
             rows.append(ReactionRole(
                 guild_id=GUILD_ID,
                 channel_id=GUILD_ID + 101,
@@ -101,14 +110,26 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
         assert {panel["message_id"] for panel in panels} == {
             str(GUILD_ID + 10 + index) for index in range(6)
         }
-        assert payload["reaction_roles"] == [{
-            "id": payload["reaction_roles"][0]["id"],
-            "channel_id": str(GUILD_ID + 101),
-            "message_id": str(GUILD_ID + 500),
-            "emoji": "✅",
-            "role_id": str(GUILD_ID + 501),
-            "created_by": str(ACTOR_ID),
-            "created_at": payload["reaction_roles"][0]["created_at"],
-        }]
+        assert len(payload["reaction_roles"]) == 2
+        separate_legacy = next(
+            row for row in payload["reaction_roles"] if row["message_id"] == str(GUILD_ID + 500)
+        )
+        assert separate_legacy["channel_id"] == str(GUILD_ID + 101)
+        assert separate_legacy["emoji"] == "✅"
+        assert separate_legacy["role_id"] == str(GUILD_ID + 501)
+
+        conflicts = payload["reaction_role_conflicts"]
+        assert len(conflicts) == 1
+        assert conflicts[0] == {
+            "legacy_mapping_id": next(
+                row["id"] for row in payload["reaction_roles"]
+                if row["message_id"] == str(GUILD_ID + 10)
+            ),
+            "message_id": str(GUILD_ID + 10),
+            "channel_id": str(GUILD_ID + 100),
+            "emoji": "emoji-0-0",
+            "legacy_role_id": str(GUILD_ID + 9_000),
+            "panel_role_id": str(GUILD_ID + 1_000),
+        }
     finally:
         await engine.dispose()
