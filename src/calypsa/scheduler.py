@@ -622,7 +622,7 @@ class SchedulerService:
         action: str, confirmation: str, note: str = "",
         now: datetime | None = None,
     ) -> bool:
-        """Resolve an ambiguous message outcome after an explicit human inspection."""
+        """Resolve an ambiguous external-action outcome after human inspection."""
         _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
         _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
         _positive_integer(actor_id, "Actor ID", maximum=MAX_POSTGRES_BIGINT)
