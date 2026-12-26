@@ -1919,3 +1919,13 @@ failure is logged without replacing the original cancellation. A local fake
 session checks the route's context-manager rollback contract; the PostgreSQL
 integration suite remains the authority for actual database lock semantics
 (Part 628).
+
+
+## Repeated cancellation during role-panel cleanup (Part 630)
+
+The creation compensation path must preserve the original failure/cancellation
+even if the best-effort Discord DELETE itself is cancelled. The handler logs
+cleanup interruption and re-raises the exception that triggered rollback.
+Re-run the Part 629 endpoint tests with `cleanup_error="cancel"` as well as
+the HTTP cleanup-error case. If DELETE cannot finish, uncommitted role mappings
+remain rolled back, so any leftover Discord message is inert.
