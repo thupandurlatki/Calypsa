@@ -5894,3 +5894,18 @@ tests proving ambiguous outcomes are audited and never automatically replayed.
 The Dashboard must direct operators to inspect the affected channel state
 before any manually confirmed follow-up; the database schema and ordinary
 per-channel RBAC contract remain unchanged.
+
+
+### Part 650 — quarantine expired external-effect leases
+
+The scheduler already persisted a `delivery_started_at` marker for every
+registered external-effect handler, but lease recovery only treated
+`send_message` as non-repeatable. Other external handlers could be reclaimed
+after a worker crash and executed again even when Discord or another remote
+service may already have applied the first request. Generalize lease-expiry
+recovery to every job type in `EXTERNAL_EFFECT_JOB_TYPES`: once the marker is
+present, transition the expired job to `delivery_unknown`, write the existing
+audit event and exclude it from automatic claims regardless of remaining
+attempts. Jobs whose external-effect marker was never committed remain
+recoverable. Add a parameterized test for every registered external-effect
+type. No schema change is required.
