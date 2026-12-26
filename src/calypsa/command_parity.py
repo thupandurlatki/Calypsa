@@ -418,6 +418,12 @@ async def roles_reaction_add(interaction: discord.Interaction, message_id: str, 
         if not isinstance(channel, discord.TextChannel):
             raise ValueError("Run this command in the channel containing the target message.")
         message = await channel.fetch_message(mid)
+        # Do not seed a visible reaction on an interactive panel: its
+        # raw-reaction event already belongs to the panel's persisted options.
+        async with db.session() as session:
+            await RoleLifecycleService(session).validate_legacy_reaction_target(
+                guild.id, message.id,
+            )
         await message.add_reaction(emoji)
         async with db.session() as session:
             await RoleLifecycleService(session).add_reaction_role(guild.id, channel.id, mid, emoji, role.id, actor.id)
