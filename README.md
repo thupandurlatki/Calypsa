@@ -1985,3 +1985,12 @@ its original cancellation, the uncommitted session work is rolled back, the
 partial Discord message is deleted on a best-effort basis, and a cleanup error
 does not replace the cancellation. This is test/documentation coverage only;
 runtime behavior, schema, dependencies and Railway variables are unchanged.
+
+
+### Part 630 — preserve the original cancellation during cleanup
+
+Harden role-panel compensation against a second task cancellation arriving while
+the best-effort Discord DELETE is running. The cleanup failure is logged, then
+the original cancellation is re-raised so cleanup cannot replace the triggering
+request outcome. Regression cases cover HTTP cleanup errors and cancellation
+during cleanup.
