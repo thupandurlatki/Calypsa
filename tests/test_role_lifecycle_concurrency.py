@@ -4,7 +4,7 @@ import asyncio
 import os
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.models import (
@@ -115,4 +115,42 @@ async def test_concurrent_reaction_role_updates_serialize_same_mapping_and_audit
             assert mappings[0].role_id == events[-1].resource_id
     finally:
         await _clear_guild(session_factory, guild_id)
+        await engine.dispose()
+
+
+
+async def test_reaction_role_panel_shared_and_exclusive_advisory_locks_conflict_across_sessions():
+    from calypsa.role_lifecycle import reaction_role_panel_access_lock
+
+    engine = create_async_engine(_database_url(), pool_size=5, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_741
+    message_id = guild_id + 1
+    lock_name = f"calypsa:reaction-role-panel:guild:{guild_id}:message:{message_id}"
+    lock_hash = func.hashtextextended(lock_name, 0)
+
+    async def try_lock(lock_function) -> bool:
+        async with session_factory() as probe, probe.begin():
+            result = await probe.scalar(select(lock_function(lock_hash)))
+            return bool(result)
+
+    try:
+        # A shared selection lock must prevent another connection from acquiring
+        # the exclusive deletion lock for the same guild/message key.
+        async with session_factory() as selection_session:
+            async with reaction_role_panel_access_lock(
+                selection_session, guild_id, message_id, shared=True,
+            ):
+                assert await try_lock(func.pg_try_advisory_xact_lock) is False
+        assert await try_lock(func.pg_try_advisory_xact_lock) is True
+
+        # The exclusive deletion lock must also prevent a new bot-side shared
+        # selection lock from being acquired through a different connection.
+        async with session_factory() as deletion_session:
+            async with reaction_role_panel_access_lock(
+                deletion_session, guild_id, message_id, shared=False,
+            ):
+                assert await try_lock(func.pg_try_advisory_xact_lock_shared) is False
+        assert await try_lock(func.pg_try_advisory_xact_lock_shared) is True
+    finally:
         await engine.dispose()

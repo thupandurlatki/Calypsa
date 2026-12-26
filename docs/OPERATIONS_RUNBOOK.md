@@ -1885,3 +1885,13 @@ interactions take a shared lock and therefore wait until the committed mappings 
 visible. On failure, roll back and remove the placeholder/partially activated
 message; if Discord cleanup fails, the remaining message must be inert because no
 mapping was committed.
+
+
+## Verify cross-service role-panel locks against PostgreSQL (Part 628)
+
+Unit tests that inspect generated SQL are not a substitute for a real PostgreSQL
+lock-conflict check. The PostgreSQL integration suite now uses two independent
+sessions to prove that a held shared panel lock blocks an exclusive lock attempt,
+and that a held exclusive panel lock blocks a shared lock attempt, both using the
+same guild/message key. Re-run this integration test when changing the advisory-lock
+helper, key construction, transaction scope or driver/session configuration.
