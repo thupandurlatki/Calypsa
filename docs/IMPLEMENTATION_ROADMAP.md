@@ -5554,3 +5554,17 @@ Discord activation block on the shared lock and then see the committed mapping.
 Any failure rolls back the transaction and triggers best-effort placeholder/message
 cleanup; if cleanup itself fails, no mapping exists, so the leftover message is
 inert. No schema change, migration, new dependency or Railway variable is required.
+
+
+### Part 627 — clean up role panels when API activation is cancelled
+
+Part 626 rolls back the database transaction and removes the placeholder/activated
+Discord message when ordinary exceptions occur during message patching or reaction
+seeding. Python task cancellation raises `BaseException` rather than `Exception`, so
+a cancelled API request could previously bypass that cleanup after Discord controls
+had been activated. The panel-creation compensation now also runs for cancellation,
+then re-raises the original cancellation. The transaction context rolls back the
+uncommitted mappings, and the cleanup request removes the Discord message; if
+Discord cleanup itself fails, the message is still inert because the mappings were
+never committed. A regression guard ensures cancellation is covered by the same
+cleanup path. No migration, dependency or Railway configuration change is needed.
