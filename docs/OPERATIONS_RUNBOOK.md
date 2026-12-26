@@ -2283,3 +2283,9 @@ Vanity invite attribution is not included in this initial implementation.
 The Community management panel also shows a top-inviter leaderboard. It counts
 only confirmed single-use invite increases; ambiguous/unknown events are
 excluded, so leaderboard counts may be lower than total member joins.
+
+
+Invite create/delete events are received through the Discord invite gateway
+intent, which Calypsa enables automatically. The bot still needs Manage Server
+permission for the REST invite-use list; the gateway intent does not replace
+that permission.

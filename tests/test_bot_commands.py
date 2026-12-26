@@ -2961,3 +2961,13 @@ def test_prefix_and_slash_legacy_reaction_commands_preflight_panel_conflicts():
     for source in (prefix_source, slash_source):
         assert "validate_legacy_reaction_target" in source
         assert source.index("validate_legacy_reaction_target") < source.index("message.add_reaction")
+
+
+def test_bot_enables_invite_gateway_intent():
+    from calypsa.bot import CalypsaBot
+    from calypsa.config import Settings
+
+    bot = CalypsaBot(Settings(discord_token="test-token"))
+    assert bot.intents.guilds is True
+    assert bot.intents.members is True
+    assert bot.intents.invites is True

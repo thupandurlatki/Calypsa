@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 669 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 670 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2149,3 +2149,5 @@ the bounded list while ensuring every detected collision remains removable
 from Extended Management.
 
 - Invite tracking stores active invite-use snapshots and per-join attribution, plus a leaderboard based only on confirmed single-use attributions. Simultaneous/multiple-use changes are marked ambiguous and unavailable invite reads are recorded as unknown rather than guessed (Parts 668–669).
+
+- **Part 670:** Enable the Discord invite gateway intent so invite-create/delete events keep active invite-use snapshots current; no new privileged intent or command is introduced.

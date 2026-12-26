@@ -60,6 +60,7 @@ class CalypsaBot(commands.Bot):
     def __init__(self, settings: Settings) -> None:
         intents = discord.Intents.default()
         intents.guilds = True
+        intents.invites = True
         intents.members = True
         intents.message_content = True
         super().__init__(

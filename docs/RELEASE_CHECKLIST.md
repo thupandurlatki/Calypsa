@@ -1011,3 +1011,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify counts are guild-scoped, deterministic on ties, and capped at the requested limit.
 - [ ] Verify Extended Management renders the top 10 inviters and clearly labels counts as confirmed attributions.
 - [ ] Run invite service, Dashboard API/component, Python matrix, PostgreSQL restore, Dashboard build, container and security checks.
+
+
+## Invite gateway lifecycle intent (Part 670)
+
+- [ ] Verify Calypsa enables the Discord invite gateway intent alongside guild/member intents.
+- [ ] Verify the intent is non-privileged and does not alter existing privileged-intent requirements.
+- [ ] Verify invite create/delete event handlers remain wired to snapshot synchronization/removal.
+- [ ] Run bot constructor/event tests and the Python 3.11/3.12/3.13, PostgreSQL, Dashboard, container and security CI jobs.
