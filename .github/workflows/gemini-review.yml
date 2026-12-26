@@ -57,6 +57,7 @@ jobs:
           import urllib.error
           import urllib.request
           import re
+          import time
 
           repo = os.environ["GITHUB_REPOSITORY"]
           pr_number = os.environ["PR_NUMBER"]
@@ -125,6 +126,28 @@ jobs:
               with urllib.request.urlopen(req, timeout=timeout) as response:
                   return response.read()
 
+          def request_with_retry(url, headers, data, timeout=120):
+              # One bounded retry for transient provider/network failures; never loop indefinitely.
+              for attempt in range(2):
+                  try:
+                      return request(url, headers, data, timeout=timeout)
+                  except urllib.error.HTTPError as exc:
+                      if exc.code not in {429, 500, 502, 503, 504} or attempt == 1:
+                          raise
+                      retry_after = exc.headers.get("Retry-After", "")
+                      try:
+                          delay = min(max(float(retry_after), 1.0), 10.0)
+                      except (TypeError, ValueError):
+                          delay = 3.0
+                      print(f"::warning::Gemini API returned HTTP {exc.code}; retrying once after {delay:g}s.")
+                      time.sleep(delay)
+                  except (urllib.error.URLError, TimeoutError) as exc:
+                      if attempt == 1:
+                          raise
+                      print(f"::warning::Gemini network error ({exc}); retrying once after 3s.")
+                      time.sleep(3)
+              raise RuntimeError("Gemini request failed after the bounded retry.")
+
           github_headers = {
               "Authorization": f"Bearer {github_token}",
               "Accept": "application/vnd.github+json",
@@ -180,7 +203,7 @@ jobs:
           }
           model_url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
           try:
-              raw = request(model_url, gemini_headers, payload, timeout=120)
+              raw = request_with_retry(model_url, gemini_headers, payload, timeout=120)
               result = json.loads(raw)
               candidates = result.get("candidates") or []
               candidate = candidates[0] if candidates else {}
