@@ -970,15 +970,25 @@ async def test_scheduler_listing_health_and_retention_validate_inputs_before_dat
     with pytest.raises(SchedulerError):
         await call(service)
 
+@pytest.mark.parametrize(
+    "job_type",
+    [
+        "send_message", "moderation_action", "channel_action", "role_action",
+        "structure_restore", "security_action", "voice_test",
+        "community_poll_create", "community_giveaway_create", "ticket_close",
+    ],
+)
 @pytest.mark.asyncio
-async def test_started_scheduled_message_cannot_be_failed_back_into_retry_queue(sessions):
+async def test_started_external_effect_job_cannot_be_replayed_after_lease_expiry(sessions, job_type):
     now = datetime(2026, 12, 22, 12, tzinfo=UTC)
     async with sessions() as session:
         service = SchedulerService(session)
         job = await service.enqueue(
-            guild_id=100, job_type="send_message",
+            guild_id=100,
+            job_type=job_type,
             payload={"channel_id": 55, "content": "Avoid duplicate"},
-            run_at=now - timedelta(seconds=1), max_attempts=3,
+            run_at=now - timedelta(seconds=1),
+            max_attempts=3,
         )
         await session.commit()
 
@@ -989,7 +999,7 @@ async def test_started_scheduled_message_cannot_be_failed_back_into_retry_queue(
             )
             assert not await service.fail(
                 job_id=job.id, lease_token=claimed.lease_token,
-                error="ambiguous post-send error", now=now,
+                error="ambiguous external action error", now=now,
             )
 
         stored = await session.get(ScheduledJob, job.id)
@@ -1003,4 +1013,12 @@ async def test_started_scheduled_message_cannot_be_failed_back_into_retry_queue(
         stored = await session.get(ScheduledJob, job.id)
         assert stored.status == "delivery_unknown"
         assert stored.attempts == 1
+        assert stored.lease_token is None
+        events = list((await session.scalars(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+            AuditLogEntry.details["job_id"].as_integer() == job.id,
+        ))).all())
+        assert len(events) == 1
+        assert events[0].details["reason"] == "worker_lease_expired"
 
