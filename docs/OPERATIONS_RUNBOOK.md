@@ -1974,3 +1974,14 @@ cancels the first Discord request and checks the second attempt. A fresh
 session must observe zero remaining ReactionRole mappings and one committed
 deletion audit event, regardless of whether the retry succeeds. This confirms
 that interrupted external cleanup cannot reactivate the panel.
+
+
+## Retry a role-panel message after mapping removal (Part 635)
+
+If the first Discord DELETE fails after role mappings are committed as deleted,
+the Dashboard can retry the same delete action. The API uses the existing
+`reaction_role_panel_deleted` audit event to recover the original channel ID
+when no mappings remain, then repeats the idempotent Discord DELETE without
+adding another audit row. This keeps the UI retry button useful while the panel
+remains inert. A request for a message with neither mappings nor a deletion
+audit record still returns 404.
