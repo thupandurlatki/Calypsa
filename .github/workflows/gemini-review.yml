@@ -16,8 +16,6 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
 
 jobs:
   review:
@@ -25,6 +23,10 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -97,6 +99,9 @@ jobs:
     # Try the generic router only when Gemini fails AND the pinned Nemotron reviewer did not succeed.
     # This avoids spending a second OpenRouter request when Nemotron already supplied a review.
     needs: [review, nemotron-review]
+    permissions:
+      issues: write
+      pull-requests: read
     if: >-
       always() &&
       needs.review.result == 'failure' &&
@@ -280,6 +285,9 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      issues: write
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
