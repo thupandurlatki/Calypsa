@@ -873,3 +873,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify prefix/slash command parity, RBAC catalog completeness, help/usage text, audit logging, Dashboard capabilities, API validation, service/worker behavior and regression tests across the complete integration surface.
 - [ ] Confirm Python 3.11/3.12/3.13 tests, PostgreSQL migration/concurrency integration tests, Dashboard tests/build, container builds and security checks pass before production rollout.
 - [ ] After rollout, verify bot, API, Dashboard and PostgreSQL are healthy; there are no pending deployments or staged environment changes; inspect runtime errors and HTTP 5xx before declaring release complete.
+
+## Ambiguous poll and giveaway announcement creation (Part 654)
+
+- [ ] Force a worker failure after a poll announcement is sent but before the poll record is committed; verify the job becomes `delivery_unknown`, writes one audit event and is excluded from automatic claims.
+- [ ] Repeat the same failure after a giveaway announcement is sent; verify the worker does not requeue or repeat the Discord send.
+- [ ] Verify an invalid payload or unavailable target that raises `SchedulerError` before the Discord side effect becomes terminal `failed`, not `delivery_unknown`.
+- [ ] Verify Dashboard resolution offers only `applied` or `not_applied` for these non-message jobs, requires explicit inspection confirmation, rejects cross-type message actions and records the operator resolution.
+- [ ] Run the scheduled-worker test suite, full Python 3.11/3.12/3.13 matrix, PostgreSQL integration, Dashboard tests/build, container builds and security checks.
