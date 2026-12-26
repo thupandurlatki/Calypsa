@@ -5972,3 +5972,19 @@ the worker start marker become `delivery_unknown`; an operator can mark an alrea
 deleted channel as applied or, after verifying the channel still exists, requeue the
 resumable delete. `SchedulerError` preflight failures remain terminal. Add worker
 regressions for both ambiguous outcomes. No migration or permission change is required.
+
+### Part 656 — preserve ambiguous moderation outcomes in the scheduler
+
+`ModerationService` already raises the dedicated `ModerationOutcomeUnknown` subclass
+after recording a Discord timeout or server error as an unknown moderation-case state.
+The scheduled worker treated every `ModerationError` as a definite terminal failure;
+because `ModerationOutcomeUnknown` inherits from `ModerationError`, the durable job was
+incorrectly set to `failed`, its external-effect marker cleared, and the Dashboard showed
+a generic Safe retry path despite the warning in the moderation case.
+
+Handle `ModerationOutcomeUnknown` before the generic `ModerationError` branch. Keep the
+scheduled job in `delivery_unknown`, preserve the start marker and audit event, and
+exclude it from automatic claims. Definite authorization, validation and Discord 4xx
+moderation failures remain terminal `failed` outcomes. Add worker regression coverage
+proving that an unknown moderation exception is never exposed as a safe retry.
+No schema, migration, permission or command contract change is required.
