@@ -5699,3 +5699,17 @@ and retain manual deletion only as a fallback if Discord remains unavailable.
 Extend both the API retry test and Dashboard interaction test to assert the
 guidance is visible and actionable. No request/response shape, permission,
 schema, dependency or Railway variable changes are required.
+
+
+### Part 638 — verify user retry after cancellation and failed compensation
+
+Parts 632 and 634 preserve the inert database state when cancellation occurs
+during Discord panel deletion and the one best-effort DELETE retry also fails.
+Part 635 lets the Dashboard recover the channel from the prior deletion audit
+event when the panel mapping is already gone. Extend the real PostgreSQL
+integration test to exercise these together: cancel the first Discord DELETE,
+make the compensating retry fail, then issue a second Dashboard DELETE request.
+The second request must use the committed audit record, finish the idempotent
+Discord DELETE, leave zero ReactionRole rows and keep exactly one
+`reaction_role_panel_deleted` audit event. No runtime behavior, schema,
+migration, dependency or Railway variable changes are required.
