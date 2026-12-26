@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 655 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 656 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2094,3 +2094,7 @@ Unexpected worker errors after a poll or giveaway announcement has been sent now
 ### Part 655 — make interrupted ticket closure resumable
 
 Ticket-close worker failures after the external-action start marker now become `delivery_unknown` instead of an unsafe terminal retry. The worker can resume a previously closed ticket by retrying only the Discord channel deletion, without duplicating the archived transcript; an already missing channel is reconciled as completed. Staff must verify channel state before resolving the outcome.
+
+### Part 656 — keep ambiguous moderation actions out of Safe retry
+
+The scheduler now recognizes `ModerationOutcomeUnknown` before its generic `ModerationError` handling. Discord timeouts/server errors recorded by the moderation service remain `delivery_unknown` with their durable start marker and audit trail; they are not exposed as failed jobs eligible for Safe retry. Definite authorization/validation/4xx failures remain terminal.
