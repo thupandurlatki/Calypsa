@@ -181,3 +181,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - **Part 668 — Invite Tracker:** Extended Management lists the most recent 50 join attributions with member ID, inviter ID, invite code, source and timestamps. Attribution is recorded durably and is guild-scoped. The API reports ambiguous or unavailable attribution without guessing an inviter; no invite codes are exposed in audit event payloads.
 
 - **Part 669:** Extended Management adds a top-inviter leaderboard. Only confirmed single-invite-use increases contribute; ambiguous/unknown joins are excluded, and ties are ordered deterministically.
+
+- **Part 671:** Recent invite activity reports account age at join and highlights accounts younger than seven full days. Unknown/future creation timestamps are shown as unavailable, and no automated moderation action is taken.

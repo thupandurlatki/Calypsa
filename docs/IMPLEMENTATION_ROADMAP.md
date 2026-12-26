@@ -6241,3 +6241,14 @@ constructor regression proving the invite intent remains on alongside the
 existing guild/member intents. This keeps snapshots synchronized as invite
 codes are created or deleted, without changing permissions, data schema,
 prefix/slash commands, or Dashboard contracts.
+
+
+### Part 671 — surface new-account age as an invite review signal
+
+Use the existing member account-creation timestamp and join timestamp to
+calculate account age at the time of joining. Extended Management highlights
+accounts younger than seven full days as a review signal, while showing
+unavailable for missing or future timestamps. The classification does not
+assert that an account is fake, change invite attribution, or automatically
+punish a member. No new schema, permission, command, or configuration value is
+required.

@@ -224,6 +224,21 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if isinstance(value, datetime) else None
 
 
+def _account_age_days_at_join(
+    account_created_at: datetime | None,
+    joined_at: datetime | None,
+) -> int | None:
+    """Compute the account's age on the join date without assuming timezone data."""
+    if not isinstance(account_created_at, datetime) or not isinstance(joined_at, datetime):
+        return None
+    created = account_created_at if account_created_at.tzinfo else account_created_at.replace(tzinfo=UTC)
+    joined = joined_at if joined_at.tzinfo else joined_at.replace(tzinfo=UTC)
+    age = joined - created
+    if age.total_seconds() < 0:
+        return None
+    return age.days
+
+
 def _serialize_community(
     settings, suggestions, reports, polls, giveaways, tickets, afk, invites,
     invite_leaderboard: list[dict[str, int]] | None = None,
@@ -279,6 +294,10 @@ def _serialize_community(
             "source": str(row.source),
             "joined_at": _iso(row.joined_at),
             "account_created_at": _iso(row.account_created_at),
+            "account_age_days_at_join": (
+                age_days := _account_age_days_at_join(row.account_created_at, row.joined_at)
+            ),
+            "new_account_at_join": age_days is not None and age_days < 7,
         } for row in invites],
         "invite_leaderboard": [{
             "inviter_id": str(row["inviter_id"]),
