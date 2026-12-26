@@ -124,7 +124,7 @@ jobs:
           import re
 
           SECRET_PATTERNS = [
-              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
+              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])(?!\$|\{\{)([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
               (re.compile(r'(?i)\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*'), r'\1[REDACTED]'),
               (re.compile(r'\bsk-or-v1-[A-Za-z0-9_-]{16,}\b'), '[REDACTED_OPENROUTER_KEY]'),
               (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), '[REDACTED_GITHUB_TOKEN]'),
@@ -149,6 +149,9 @@ jobs:
           _python_env_probe = 'api_key = os.environ.get("OPENROUTER_API_KEY", "")'
           if redact_secrets(_python_env_probe)[0] != _python_env_probe:
               raise RuntimeError("Secret redactor modified Python environment lookup code.")
+          _env_reference_probe = '"GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"'
+          if redact_secrets(_env_reference_probe)[0] != _env_reference_probe:
+              raise RuntimeError("Secret redactor modified an environment-variable placeholder.")
           _pattern_probe = "SECRET_PATTERNS = []"
           if redact_secrets(_pattern_probe)[0] != _pattern_probe:
               raise RuntimeError("Secret redactor modified its own pattern definition.")
@@ -298,7 +301,7 @@ jobs:
           import re
 
           SECRET_PATTERNS = [
-              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
+              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])(?!\$|\{\{)([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
               (re.compile(r'(?i)\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*'), r'\1[REDACTED]'),
               (re.compile(r'\bsk-or-v1-[A-Za-z0-9_-]{16,}\b'), '[REDACTED_OPENROUTER_KEY]'),
               (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), '[REDACTED_GITHUB_TOKEN]'),
@@ -323,6 +326,9 @@ jobs:
           _python_env_probe = 'api_key = os.environ.get("OPENROUTER_API_KEY", "")'
           if redact_secrets(_python_env_probe)[0] != _python_env_probe:
               raise RuntimeError("Secret redactor modified Python environment lookup code.")
+          _env_reference_probe = '"GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"'
+          if redact_secrets(_env_reference_probe)[0] != _env_reference_probe:
+              raise RuntimeError("Secret redactor modified an environment-variable placeholder.")
           _pattern_probe = "SECRET_PATTERNS = []"
           if redact_secrets(_pattern_probe)[0] != _pattern_probe:
               raise RuntimeError("Secret redactor modified its own pattern definition.")
