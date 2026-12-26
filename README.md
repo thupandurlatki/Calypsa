@@ -1994,3 +1994,12 @@ the best-effort Discord DELETE is running. The cleanup failure is logged, then
 the original cancellation is re-raised so cleanup cannot replace the triggering
 request outcome. Regression cases cover HTTP cleanup errors and cancellation
 during cleanup.
+
+
+### Part 631 — cover cancellation during persistence and unexpected cleanup errors
+
+Extend the role-panel cancellation behavior tests to exercise cancellation during
+the database flush (before Discord activation), in addition to message activation
+and reaction seeding. The compensation handler now also preserves the original
+cancellation when the cleanup request raises an unexpected ordinary runtime
+exception, not only an HTTP error or a second cancellation.
