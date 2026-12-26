@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -86,7 +87,7 @@ async def test_role_panel_delete_retries_discord_after_request_cancellation(
     async def fake_discord_request(method: str, path: str, **_kwargs):
         delete_calls.append((method, path))
         if len(delete_calls) == 1:
-            raise __import__("asyncio").CancelledError(
+            raise asyncio.CancelledError(
                 "request cancelled during panel message deletion",
             )
         if retry_fails:
