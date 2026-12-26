@@ -905,3 +905,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the Dashboard does not show the generic Safe retry for that job, and the operator can only resolve it after inspecting and reconciling the actual member ban state.
 - [ ] Verify definite moderation validation/authorization/Discord 4xx failures remain terminal and that ordinary ban/kick/timeout/warn behavior is unchanged.
 - [ ] Run moderation and scheduler worker tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
+
+## Partial timed mute and direct moderation outcome handling (Parts 658–659)
+
+- [ ] Simulate Discord uncertainty while applying a timed mute role; verify the case is `partial`, the audit event is present, the expiry record remains, and `ModerationPartialOutcome` is raised.
+- [ ] Simulate Discord uncertainty while removing a timed mute role; verify the case is `partial`, the immediate expiry cleanup is queued, and `ModerationPartialOutcome` is raised.
+- [ ] Verify prefix `ban`, `kick`, `softban`, `warn`, `timeout`, timed mute and unmute commands show a manual-review warning for unknown/partial outcomes rather than a definite denial.
+- [ ] Verify slash moderation commands show the same outcome wording, include the moderation case detail and instruct staff to inspect Discord before retrying.
+- [ ] Verify definite `ModerationError` validation/authorization failures retain their existing denial wording, and massban's specialized per-target `unknown`/`failed` handling is unchanged.
+- [ ] Run moderation/mute-role and bot-command tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
