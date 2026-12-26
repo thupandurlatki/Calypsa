@@ -74,44 +74,18 @@ jobs:
           _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
           if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
               raise RuntimeError("Secret redactor altered a GitHub Actions secret expression.")
-          _secret_probe = "OPENROUTER_API_KEY=sk-or-v1-0123456789abcdef"
-          if "sk-or-v1-" in redact_secrets(_secret_probe)[0]:
-              raise RuntimeError("Secret redactor failed its API-key self-test.")
+          _python_env_probe = 'api_key = os.environ.get("OPENROUTER_API_KEY", "")'
+          if redact_secrets(_python_env_probe)[0] != _python_env_probe:
+              raise RuntimeError("Secret redactor modified Python environment lookup code.")
           _pattern_probe = "SECRET_PATTERNS = []"
           if redact_secrets(_pattern_probe)[0] != _pattern_probe:
-          _code_probe = 'api_key = os.environ.get("OPENROUTER_API_KEY", "")'
-          if redact_secrets(_code_probe)[0] != _code_probe:
-              raise RuntimeError("Secret redactor modified Python environment lookup code.")
+              raise RuntimeError("Secret redactor modified its own pattern definition.")
           _quoted_secret_probe = 'MY_PASSWORD="a-very-secret-password"'
           if "a-very-secret-password" in redact_secrets(_quoted_secret_probe)[0]:
               raise RuntimeError("Secret redactor failed its quoted-password self-test.")
-              raise RuntimeError("Secret redactor modified its own pattern definition.")
-
-
-          api_key = os.environ.get("OPENROUTER_API_KEY", "")
-          if not api_key:
-              raise SystemExit(
-                  "::error::OPENROUTER_API_KEY is missing from repository Actions secrets."
-              )
-
-          repo = os.environ["GITHUB_REPOSITORY"]
-          pr_number = os.environ["PR_NUMBER"]
-          model = os.environ["MODEL"]
-          github_token = os.environ["GH_TOKEN"]
-
-          allowed_models = {
-              "nvidia/nemotron-3.5-lightning:free",
-              "nvidia/nemotron-3-ultra-550b-a55b:free",
-              "nvidia/nemotron-3.5-super-vl:free",
-              "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-              "google/gemma-4-26b-a4b-it:free",
-              "particle-ai/particle-1:free",
-              "z-ai/glm-5.3:free",
-              "recursive/flint-v1.1:free",
-              "prime-intellect/intellect-4:free",
-          }
-          if model not in allowed_models:
-              raise SystemExit("Selected model is not in the allowed model list.")
+          _token_probe = "OPENROUTER_API_KEY=sk-or-v1-0123456789abcdef"
+          if "sk-or-v1-" in redact_secrets(_token_probe)[0]:
+              raise RuntimeError("Secret redactor failed its API-key self-test.")
 
           def request(url, headers, data=None, timeout=180):
               req = urllib.request.Request(url, headers=headers, data=data)
