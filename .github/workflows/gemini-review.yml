@@ -54,6 +54,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+          # The CLI requires a trusted workspace in headless CI. Core shell/file tools are disabled;
+          # the only enabled tools are the narrowly scoped GitHub PR read/review MCP tools below.
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           workflow_name: gemini-review
