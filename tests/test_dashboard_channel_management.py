@@ -87,10 +87,8 @@ async def test_dashboard_channel_actions_are_authorized_and_durably_queued(monke
                 AuditLogEntry.event_type == "scheduled_job_created",
             ))).all())
             assert len(events) == 2
-        assert calls == [
-            ("GET", f"/channels/{CHANNEL_ID}"),
-            ("GET", f"/channels/{CHANNEL_ID}"),
-        ]
+        # The invalid confirmation is rejected before contacting Discord.
+        assert calls == [("GET", f"/channels/{CHANNEL_ID}")]
     finally:
         await engine.dispose()
 
