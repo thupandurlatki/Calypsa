@@ -350,3 +350,79 @@ async def test_ambiguous_channel_mutation_outcomes_are_not_retried(action, error
         assert calls == [action]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_unexpected_channel_action_error_is_delivery_unknown():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def transport_failure(_guild_id, _payload, _job_id):
+        calls.append("called")
+        raise TimeoutError("connection dropped after Discord request")
+
+    worker.handlers["channel_action"] = transport_failure
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900,
+                job_type="channel_action",
+                payload={"actor_id": 902, "action": "purge", "channel_id": 901, "amount": 10},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+                max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert "connection dropped" in stored.last_error
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["called"]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_definite_channel_action_rejection_remains_terminal_failure():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+
+    async def rejected_action(_guild_id, _payload, _job_id):
+        raise ChannelManagementError("Discord rejected the slowmode update.")
+
+    worker.handlers["channel_action"] = rejected_action
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900,
+                job_type="channel_action",
+                payload={"actor_id": 902, "action": "slowmode", "channel_id": 901, "slowmode_seconds": 30},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+                max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "failed"
+            assert stored.attempts == 1
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+    finally:
+        await engine.dispose()
