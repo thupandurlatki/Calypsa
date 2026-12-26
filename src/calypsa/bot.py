@@ -928,7 +928,7 @@ class CalypsaBot(commands.Bot):
                 requested_ids = {int(value) for value in raw_values}
             lock = self._reaction_role_selection_lock(guild.id, message_id, member.id)
             async with lock:
-                Keep the database panel lock until role mutation and audit complete; Dashboard deletion takes it exclusively.
+                # Keep the database panel lock until role mutation and audit complete; Dashboard deletion takes it exclusively.
                 async with reaction_role_panel_access_lock(
                     self.database.engine, guild.id, message_id, shared=True,
                 ):
@@ -1055,7 +1055,7 @@ class CalypsaBot(commands.Bot):
                 guild.id, payload.message_id, payload.user_id,
             )
             async with lock:
-                Share a cross-service read lock so panel deletion cannot race this role assignment.
+                # Share a cross-service read lock so panel deletion cannot race this role assignment.
                 async with reaction_role_panel_access_lock(
                     self.database.engine, guild.id, payload.message_id, shared=True,
                 ):
