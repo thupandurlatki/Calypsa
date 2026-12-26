@@ -913,26 +913,41 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         reaction_role_conflicts: list[dict[str, object]] = []
         conflicting_legacy_ids: set[int] = set()
         reaction_panels = list(panel_map.values())
+        # Index each published reaction option once. A guild can have up to
+        # 100 panels; scanning every panel/option for every historical legacy
+        # mapping makes the response cost multiply by both result sizes.
+        panel_roles_by_identity: dict[tuple[str, str, str], list[str]] = {}
+        for panel in reaction_panels:
+            if panel["panel_type"] != "reaction":
+                continue
+            message_id = str(panel["message_id"])
+            channel_id = str(panel["channel_id"])
+            for option in panel["options"]:
+                identity_key = (
+                    message_id,
+                    channel_id,
+                    _reaction_panel_emoji_identity(str(option["emoji"])),
+                )
+                panel_roles_by_identity.setdefault(identity_key, []).append(
+                    str(option["role_id"])
+                )
+
         for legacy in panel_legacy_reactions:
-            legacy_identity = _reaction_panel_emoji_identity(legacy.emoji)
-            for panel in reaction_panels:
-                if (
-                    panel["panel_type"] != "reaction"
-                    or panel["message_id"] != str(legacy.message_id)
-                    or panel["channel_id"] != str(legacy.channel_id)
-                ):
-                    continue
-                for option in panel["options"]:
-                    if _reaction_panel_emoji_identity(str(option["emoji"])) == legacy_identity:
-                        conflicting_legacy_ids.add(int(legacy.id))
-                        reaction_role_conflicts.append({
-                            "legacy_mapping_id": int(legacy.id),
-                            "message_id": str(legacy.message_id),
-                            "channel_id": str(legacy.channel_id),
-                            "emoji": legacy.emoji,
-                            "legacy_role_id": str(legacy.role_id),
-                            "panel_role_id": str(option["role_id"]),
-                        })
+            identity_key = (
+                str(legacy.message_id),
+                str(legacy.channel_id),
+                _reaction_panel_emoji_identity(legacy.emoji),
+            )
+            for panel_role_id in panel_roles_by_identity.get(identity_key, []):
+                conflicting_legacy_ids.add(int(legacy.id))
+                reaction_role_conflicts.append({
+                    "legacy_mapping_id": int(legacy.id),
+                    "message_id": str(legacy.message_id),
+                    "channel_id": str(legacy.channel_id),
+                    "emoji": legacy.emoji,
+                    "legacy_role_id": str(legacy.role_id),
+                    "panel_role_id": panel_role_id,
+                })
         # The 100-row legacy preview remains bounded. Append only older rows
         # that need remediation so the Dashboard can always render Remove.
         preview_legacy_ids = {int(row.id) for row in legacy_reactions}

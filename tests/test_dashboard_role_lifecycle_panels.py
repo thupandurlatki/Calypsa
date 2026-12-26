@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from calypsa import dashboard_extensions
 from calypsa.dashboard_extensions import (
     _legacy_reaction_emoji_candidate_filter,
     _legacy_reaction_panel_candidate_filter,
@@ -147,7 +148,7 @@ class _Database:
 
 
 @pytest.mark.asyncio
-async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
+async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel(monkeypatch):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     db = _Database(sessions)
@@ -191,6 +192,17 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
                 role_id=GUILD_ID + 9_000,
                 created_by=ACTOR_ID,
             ))
+            # Historical data can contain several legacy rows for one panel
+            # emoji. Resolving those rows must not rescan every panel option.
+            for index in range(10):
+                rows.append(ReactionRole(
+                    guild_id=GUILD_ID,
+                    channel_id=GUILD_ID + 100,
+                    message_id=GUILD_ID + 10,
+                    emoji="emoji-0-0",
+                    role_id=GUILD_ID + 9_100 + index,
+                    created_by=ACTOR_ID,
+                ))
             # A legacy mapping on a separate message remains independently visible.
             rows.append(ReactionRole(
                 guild_id=GUILD_ID,
@@ -224,6 +236,20 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
             session.add_all(rows)
             await session.commit()
 
+        identity_calls = 0
+        original_identity = dashboard_extensions._reaction_panel_emoji_identity
+
+        def counted_identity(value):
+            nonlocal identity_calls
+            identity_calls += 1
+            return original_identity(value)
+
+        monkeypatch.setattr(
+            dashboard_extensions,
+            "_reaction_panel_emoji_identity",
+            counted_identity,
+        )
+
         async def dashboard_access(_request, guild_id, _required_permissions):
             assert guild_id == GUILD_ID
             return db, ACTOR_ID, {}, {"roles.manage": True}
@@ -246,24 +272,31 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
         }
         # The ordinary preview remains capped at 100 rows, plus any older
         # conflict rows that an operator must be able to remove.
-        assert len(payload["reaction_roles"]) == 101
+        assert len(payload["reaction_roles"]) == 111
         assert not any(
             row["message_id"] == str(GUILD_ID + 500)
             for row in payload["reaction_roles"]
         )
 
         conflicts = payload["reaction_role_conflicts"]
-        assert len(conflicts) == 1
-        assert conflicts[0] == {
-            "legacy_mapping_id": next(
-                row["id"] for row in payload["reaction_roles"]
-                if row["message_id"] == str(GUILD_ID + 10)
-            ),
-            "message_id": str(GUILD_ID + 10),
-            "channel_id": str(GUILD_ID + 100),
-            "emoji": "emoji-0-0",
-            "legacy_role_id": str(GUILD_ID + 9_000),
-            "panel_role_id": str(GUILD_ID + 1_000),
+        visible_collision_rows = [
+            row for row in payload["reaction_roles"]
+            if row["message_id"] == str(GUILD_ID + 10)
+        ]
+        assert len(visible_collision_rows) == 11
+        assert {row["legacy_mapping_id"] for row in conflicts} == {
+            row["id"] for row in visible_collision_rows
         }
+        assert len(conflicts) == 11
+        assert {
+            (row["legacy_role_id"], row["panel_role_id"])
+            for row in conflicts
+        } == {
+            (str(GUILD_ID + 9_000 + index), str(GUILD_ID + 1_000))
+            for index in range(11)
+        }
+        # Two reaction panels have 25 options each, and 11 candidate legacy
+        # rows are checked. Each identity should be normalized once.
+        assert identity_calls == 61
     finally:
         await engine.dispose()
