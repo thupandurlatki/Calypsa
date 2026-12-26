@@ -820,3 +820,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the real route commits mapping removal and its audit event before Discord cleanup.
 - [ ] Verify cancellation triggers a second Discord DELETE attempt.
 - [ ] Verify a fresh session sees no ReactionRole mappings and exactly one deletion audit event after both successful and failed retries.
+
+
+## Retry previously disabled role-panel messages (Part 635)
+
+- [ ] Verify a Discord DELETE failure returns an actionable error after mappings and the audit event commit.
+- [ ] Verify a second Dashboard DELETE request reads the prior deletion audit event and retries Discord cleanup.
+- [ ] Verify the retry does not create a duplicate deletion audit event.
+- [ ] Verify a missing message with no mapping and no prior deletion event still returns 404.
+- [ ] Verify mixed legacy reaction mappings remain protected by the existing 409 conflict behavior.
