@@ -376,3 +376,13 @@ message ID, and confirms that no role mappings were committed. The Dashboard
 displays this detail; an operator should manually delete the inert placeholder
 before trying Publish again. Request cancellation is not converted into an
 HTTP response and continues to propagate.
+
+
+### Role-panel publication compensation cancellation (Part 641)
+
+If Discord activation fails after the temporary message is created, Calypsa
+attempts a compensating DELETE while the database transaction rolls back. If
+that DELETE itself is cancelled, the cancellation is propagated rather than
+being converted into the Part 639 manual-cleanup HTTP 502. A normal HTTP/runtime
+DELETE failure still returns the actionable 502 with the inert placeholder's
+channel and message IDs.

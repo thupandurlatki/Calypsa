@@ -2034,3 +2034,13 @@ the RBAC catalog is missing entries. Type a namespace (for example
 keys. For the complete catalog, use `/permission-catalog` or
 `;permission-catalog`; each command displays 20 keys per page. The slash
 option description now calls out this distinction.
+
+
+## Cancellation during failed role-panel publication cleanup (Part 641)
+
+If the initial Discord activation PATCH fails and the compensating DELETE is
+cancelled, the API now propagates that cancellation instead of converting it
+to the Part 639 HTTP 502 manual-cleanup response. The uncommitted database
+transaction still rolls back. A normal Discord HTTP/runtime cleanup failure
+continues to return channel/message IDs and manual-cleanup instructions. This
+distinction prevents task cancellation from being silently swallowed.

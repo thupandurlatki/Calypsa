@@ -927,23 +927,35 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 # Include task cancellation: cancellation after PATCH must still
                 # roll back mappings and remove any now-unmapped interactive message.
                 cleanup_failed = False
+                cleanup_cancellation: asyncio.CancelledError | None = None
                 try:
                     await _discord_api_request(
                         "DELETE", f"/channels/{channel_id}/messages/{message_id}",
                         allow_not_found=True,
                     )
-                except (Exception, asyncio.CancelledError):
+                except asyncio.CancelledError as cleanup_error:
                     cleanup_failed = True
-                    # Cleanup is best-effort. An HTTP/runtime failure or a repeated
-                    # task cancellation must not replace the failure that triggered
-                    # rollback. The database transaction has rolled back, so a leftover
-                    # message remains inert because no ReactionRole mappings committed.
+                    cleanup_cancellation = cleanup_error
+                    # Preserve cancellation that arrives during compensation. A
+                    # normal activation error must not turn a cancelled request into
+                    # an HTTP 502 response.
+                    log.exception(
+                        "Could not remove failed or cancelled role panel message %s.",
+                        message_id,
+                    )
+                except Exception:
+                    cleanup_failed = True
+                    # An HTTP/runtime cleanup failure is best-effort. The database
+                    # transaction has rolled back, so a leftover message remains
+                    # inert because no ReactionRole mappings committed.
                     log.exception(
                         "Could not remove failed or cancelled role panel message %s.",
                         message_id,
                     )
                 if isinstance(original_error, asyncio.CancelledError):
                     raise
+                if cleanup_cancellation is not None:
+                    raise cleanup_cancellation from None
                 if cleanup_failed and isinstance(original_error, Exception):
                     # Unlike cancellation, a normal failed request can tell the
                     # operator how to find and remove the inert placeholder. The
