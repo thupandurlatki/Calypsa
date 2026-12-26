@@ -86,9 +86,11 @@ class ChannelManagementService:
                 limit=amount, reason=f"Requested by {actor} ({actor.id})"
             )
         except discord.HTTPException as exc:
-            raise ChannelManagementError(
-                "Discord rejected the purge operation."
-            ) from exc
+            if _discord_outcome_is_ambiguous(exc):
+                raise ChannelManagementError(
+                    "Purge outcome is unknown; Discord may have deleted some messages."
+                ) from exc
+            raise ChannelManagementError("Discord rejected the purge operation.") from exc
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_purge",
             resource_type="discord_channel", resource_id=channel.id,

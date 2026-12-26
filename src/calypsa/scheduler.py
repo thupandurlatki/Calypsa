@@ -301,7 +301,7 @@ class SchedulerService:
         job = await self.session.scalar(
             select(ScheduledJob).where(
                 ScheduledJob.id == job_id,
-                ScheduledJob.job_type == "send_message",
+                ScheduledJob.job_type.in_(EXTERNAL_EFFECT_JOB_TYPES),
                 ScheduledJob.status == "running",
                 ScheduledJob.lease_token == lease_token,
                 ScheduledJob.lease_expires_at > current,

@@ -356,7 +356,7 @@ async def test_purge_discord_failure_returns_service_error_without_success_audit
         async with sessions() as session:
             service = ChannelManagementService(session)
             service._authorize = AsyncMock(return_value=guild.me)
-            with pytest.raises(ChannelManagementError, match="Discord rejected the purge"):
+            with pytest.raises(ChannelManagementError, match="Purge outcome is unknown"):
                 await service.purge(channel, actor, 3)
             assert await session.scalar(select(AuditLogEntry)) is None
             channel.purge.assert_awaited_once()
@@ -911,5 +911,32 @@ async def test_non_http_unlock_transport_failure_preserves_state_and_records_unk
             assert event is not None
             assert event.details["discord_status"] is None
             assert event.details["error_type"] == "ConnectionError"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_purge_definite_discord_rejection_is_not_marked_ambiguous():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=996, me=object())
+        channel = SimpleNamespace(
+            id=997, guild=guild,
+            permissions_for=lambda _member: SimpleNamespace(read_message_history=True),
+            purge=AsyncMock(side_effect=discord.HTTPException(
+                SimpleNamespace(status=403, reason="Forbidden"), "denied"
+            )),
+        )
+        actor = SimpleNamespace(id=998)
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            with pytest.raises(ChannelManagementError, match="Discord rejected the purge"):
+                await service.purge(channel, actor, 3)
+            assert await session.scalar(select(AuditLogEntry)) is None
+            channel.purge.assert_awaited_once()
     finally:
         await engine.dispose()

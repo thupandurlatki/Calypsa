@@ -169,3 +169,95 @@ async def test_dashboard_slowmode_rejects_out_of_range_before_discord_request(mo
             assert await session.scalar(select(ScheduledJob)) is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_purge_requires_exact_confirmation_and_queues_once(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    db = _Database(sessions)
+    calls = []
+
+    async def dashboard_access(_request, _guild_id, _required):
+        return db, ACTOR_ID, {}, {"channels.purge": True}
+
+    async def discord_request(method, path, **_kwargs):
+        calls.append((method, path))
+        return {"id": str(CHANNEL_ID), "guild_id": str(GUILD_ID), "type": 0}
+
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            rejected = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "purge", "channel_id": str(CHANNEL_ID), "amount": 10, "confirmation": "PURGE"},
+            )
+            accepted = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "purge", "channel_id": str(CHANNEL_ID), "amount": 10, "confirmation": "PURGE 10"},
+            )
+        assert rejected.status_code == 422
+        assert accepted.status_code == 202
+        async with sessions() as session:
+            jobs = list((await session.scalars(select(ScheduledJob).where(
+                ScheduledJob.guild_id == GUILD_ID, ScheduledJob.job_type == "channel_action",
+            ))).all())
+            assert len(jobs) == 1
+            assert jobs[0].payload == {
+                "actor_id": ACTOR_ID, "action": "purge", "channel_id": CHANNEL_ID, "amount": 10,
+            }
+            assert jobs[0].max_attempts == 1
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == GUILD_ID,
+                AuditLogEntry.event_type == "scheduled_job_created",
+            ))).all())
+            assert len(events) == 1
+        # The invalid confirmation is rejected before contacting Discord;
+        # only the confirmed purge resolves the target channel.
+        assert calls == [("GET", f"/channels/{CHANNEL_ID}")]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_purge_rejects_non_text_target_and_unbounded_amount(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    db = _Database(sessions)
+    calls = []
+
+    async def dashboard_access(_request, _guild_id, _required):
+        return db, ACTOR_ID, {}, {"channels.purge": True}
+
+    async def discord_request(method, path, **_kwargs):
+        calls.append(path)
+        return {"id": str(CHANNEL_ID), "guild_id": str(GUILD_ID), "type": 2}
+
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            wrong_type = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "purge", "channel_id": str(CHANNEL_ID), "amount": 10, "confirmation": "PURGE 10"},
+            )
+            bad_amount = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "purge", "channel_id": str(CHANNEL_ID), "amount": 101, "confirmation": "PURGE 101"},
+            )
+        assert wrong_type.status_code == 422
+        assert bad_amount.status_code == 422
+        assert calls == [f"/channels/{CHANNEL_ID}"]
+        async with sessions() as session:
+            assert await session.scalar(select(ScheduledJob)) is None
+    finally:
+        await engine.dispose()

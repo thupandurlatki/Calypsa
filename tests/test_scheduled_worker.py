@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from calypsa.channel_management import ChannelManagementError
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
@@ -253,6 +254,44 @@ async def test_dashboard_channel_action_fetches_actor_when_member_cache_misses(m
         assert result == 901
         assert fetched == [actor.id]
         assert mutations == [(901, actor.id)]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_dashboard_purge_is_marked_delivery_unknown_not_retried():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    bot = SimpleNamespace(get_guild=lambda _guild_id: None)
+    worker = ScheduledJobWorker(bot, database)
+    calls = []
+
+    async def ambiguous_purge(_guild_id, _payload, _job_id):
+        calls.append("purge")
+        raise ChannelManagementError("Purge outcome is unknown; Discord may have deleted some messages.")
+
+    worker.handlers["channel_action"] = ambiguous_purge
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="channel_action",
+                payload={"actor_id": 902, "action": "purge", "channel_id": 901, "amount": 10},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=1,
+            )
+            await session.commit()
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert "outcome is unknown" in stored.last_error.casefold()
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["purge"]
     finally:
         await engine.dispose()
 

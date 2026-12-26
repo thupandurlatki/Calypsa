@@ -2098,3 +2098,16 @@ The bot rechecks current membership, Calypsa RBAC and Discord Manage Channels
 permissions before the Discord operation. The original overwrite is saved
 before locking and restored by unlock. Server-wide lockdown, unlock-all and
 purge remain bot-command workflows.
+
+
+## Dashboard message purge (Part 647)
+
+Operators with `channels.purge` can queue a purge of 1–100 messages from a
+text or announcement channel. The UI and API both require the exact phrase
+`PURGE {amount}` (for example, `PURGE 10`). The phrase is validated but is
+not persisted in the queued job. The bot rechecks membership, Calypsa RBAC,
+Discord Manage Messages and Read Message History before deletion. Jobs have
+one attempt and are never automatically replayed. If Discord rejects a purge
+after an uncertain partial deletion, the worker marks the job
+`delivery_unknown`; inspect the channel and job record before considering
+any manual follow-up.
