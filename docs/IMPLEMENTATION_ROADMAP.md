@@ -5554,3 +5554,19 @@ Discord activation block on the shared lock and then see the committed mapping.
 Any failure rolls back the transaction and triggers best-effort placeholder/message
 cleanup; if cleanup itself fails, no mapping exists, so the leftover message is
 inert. No schema change, migration, new dependency or Railway variable is required.
+
+
+### Part 628 — verify advisory-lock conflicts across independent PostgreSQL sessions
+
+The Part 625 cross-service lock helper had unit coverage for SQL generation and
+transaction cleanup, but a mocked session cannot prove PostgreSQL actually blocks
+conflicting modes when the bot and Dashboard API use separate connections. The
+PostgreSQL concurrency suite now holds the helper's shared lock in one AsyncSession
+and verifies `pg_try_advisory_xact_lock` fails from a second session for the exact
+same guild/message key. After releasing the shared lock, the exclusive try-lock must
+succeed. The test then reverses the modes: an exclusive helper lock must prevent a
+shared try-lock from a different session, and the shared try-lock must succeed after
+release. This validates the cross-process coordination primitive against the real
+PostgreSQL engine used in production. The test skips locally without
+`TEST_DATABASE_URL`; the dedicated PostgreSQL CI job executes it. No runtime code,
+schema, migration, dependency or Railway variable changes are required.
