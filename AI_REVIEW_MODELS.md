@@ -21,6 +21,9 @@ Open GitHub Actions and choose **On-demand AI Review**. Enter the pull-request n
 | NVIDIA Nemotron 3.5 Lightning | `nvidia/nemotron-3.5-lightning:free` | Quick second opinion |
 | NVIDIA Nemotron 3 Ultra | `nvidia/nemotron-3-ultra-550b-a55b:free` | Complex reasoning and cross-file review |
 | NVIDIA Nemotron 3.5 Super VL | `nvidia/nemotron-3.5-super-vl:free` | Multimodal-capable model; this workflow currently sends text diffs only |
+| NVIDIA Nemotron 3 Nano Omni | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | Multimodal alternative for document, image, video, and audio understanding; this workflow sends text diffs only |
+| Google Gemma 4 26B A4B | `google/gemma-4-26b-a4b-it:free` | General instruction model with image/video input support; this workflow sends text diffs only |
+| Particle AI Particle-1 | `particle-ai/particle-1:free` | Coding-focused agentic model for codebase and test-oriented review |
 | Z.ai GLM 5.3 | `z-ai/glm-5.3:free` | Independent code and reasoning review |
 | Recursive Flint 1.1 | `recursive/flint-v1.1:free` | Coding-focused review |
 | Prime Intellect INTELLECT-4 | `prime-intellect/intellect-4:free` | Long-context and agentic-oriented review; tool execution is not enabled in this workflow |
@@ -45,6 +48,7 @@ Never send credentials, private user data, tokens, private messages, or confiden
 ## Current limitations
 
 - The on-demand workflow file is on the PR branch. GitHub's manual `workflow_dispatch` control is available only when the workflow file is present on the repository's default branch. The file must reach `main` before it can be launched from the Actions UI.
-- The on-demand workflow currently submits PR diffs as text. It does not attach screenshots or other images to Super VL.
+- The on-demand workflow currently submits PR diffs as text. It does not attach screenshots or other images to Super VL, Nano Omni, Gemma 4, or Particle-1 even though some of these models accept multimodal inputs.
+- Decision/scoring-only models (for example Perplexity Decider), tool-call-only models (for example ScaleDown Toolcall), and trajectory graders (for example LangChain Raven) are intentionally not offered in the text-review selector because they do not return a normal prose code review through this chat workflow.
 - Model availability, free quotas, output formats, and provider response times may change. Empty or malformed model responses are treated as failed reviews, not successful approvals.
 - AI findings are suggestions, not proof. Confirm each issue against the repository and tests before changing code.
