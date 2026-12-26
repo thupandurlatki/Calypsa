@@ -1994,3 +1994,11 @@ response of 502 followed by success. The published panel should remain visible
 after the error, keep its Delete panel action enabled once the request finishes,
 and accept a second explicit click. The test checks exactly two DELETE calls;
 the Dashboard must not automatically replay a mutation.
+
+
+## Operator guidance after a failed role-panel message DELETE (Part 637)
+
+A 502 after mapping removal now explains the correct recovery order: click
+Delete panel again to retry the idempotent Discord DELETE; manually delete the
+Discord message only if Discord continues to be unavailable. The API unit test
+and Dashboard interaction test assert the retry instruction is present.
