@@ -2752,4 +2752,5 @@ def test_role_panel_handlers_hold_shared_database_lock_through_mutation():
         mutation = source.index("member.add_roles(", lock_start)
         unlock_scope_end = source.find("except (discord.", lock_start)
         assert "shared=True" in source[lock_start:mutation]
+        assert "session=panel_session" in source
         assert mutation < unlock_scope_end
