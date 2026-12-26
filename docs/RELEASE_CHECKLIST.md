@@ -754,3 +754,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the transaction commits and releases the exclusive lock only after panel activation completes.
 - [ ] Verify failure at flush, message patch or reaction seeding rolls back mappings and attempts to delete the placeholder/partial message.
 - [ ] Verify a cleanup failure leaves no persisted role mappings, so the leftover message cannot assign roles.
+
+
+## Cancellation during role-panel activation (Part 627)
+
+- [ ] Verify task cancellation after Discord message PATCH enters the same compensation path as ordinary failures.
+- [ ] Verify uncommitted mappings and audit records roll back.
+- [ ] Verify the partially activated Discord message is removed on a best-effort basis.
+- [ ] Verify cancellation is re-raised after cleanup rather than converted into an HTTP success or swallowed.
+- [ ] Verify a Discord cleanup failure cannot leave persisted mappings capable of assigning roles.
