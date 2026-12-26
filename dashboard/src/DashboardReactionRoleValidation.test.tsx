@@ -68,4 +68,53 @@ describe("Dashboard reaction role panel publishing", () => {
       )).toBe(false);
     });
   });
+  it("shows manual cleanup details when Discord cannot remove a failed publication placeholder", async () => {
+    const cleanupGuidance = "Role panel publication failed and Discord could not remove the temporary message. "
+      + "The inert placeholder may still exist in channel 456 with message ID 789. "
+      + "Delete that message manually. No role mappings were committed.";
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({
+        community: false, community_suggest: false, community_report: false,
+        community_poll: false, roles: true, security: false, audit_view: false,
+        audit_manage: false, voice: false, warning_policy: false,
+        mute_role: false, blacklist: false, allowlist: false,
+      });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse({
+        autorole: null, reaction_roles: [], reaction_panels: [], temporary_roles: [],
+      });
+      if (url.endsWith("/roles/catalog")) return jsonResponse({
+        roles: [{ id: "123", name: "Gamer", position: 5, color: 0 }],
+      });
+      if (url.endsWith("/roles/channels")) return jsonResponse({
+        channels: [{ id: "456", name: "role-panels", type: 0, parent_id: null, position: 1 }],
+      });
+      if (url.endsWith("/roles/reaction-panels") && init?.method === "POST") {
+        return new Response(JSON.stringify({ detail: cleanupGuidance }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error("Unexpected request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+
+    const form = await screen.findByRole("form", { name: "Create reaction role panel" });
+    fireEvent.change(within(form).getByLabelText("Post panel in"), { target: { value: "456" } });
+    fireEvent.change(within(form).getByLabelText("Emoji 1"), { target: { value: "🎮" } });
+    fireEvent.change(within(form).getByLabelText("Option label"), { target: { value: "Gamer" } });
+    fireEvent.change(within(form).getByLabelText("Discord role"), { target: { value: "123" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Publish role panel" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(cleanupGuidance);
+    expect(fetchMock.mock.calls.filter(([input, init]) =>
+      String(input).endsWith("/roles/reaction-panels") && init?.method === "POST",
+    )).toHaveLength(1);
+  });
+
 });

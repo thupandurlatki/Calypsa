@@ -365,3 +365,14 @@ header. This is important for both Discord OAuth callbacks: authorization
 codes, signed state values and issuer parameters are query parameters and must
 not be persisted in ordinary Railway access logs. Keep the log-format assertions
 in the container-build CI job when changing the Nginx template.
+
+
+### Reaction-role panel publication cleanup failures
+
+The POST reaction-role-panel endpoint still rolls back uncommitted role
+mappings when Discord activation fails. If the compensating Discord message
+DELETE also fails, the API returns HTTP 502 with the channel ID and temporary
+message ID, and confirms that no role mappings were committed. The Dashboard
+displays this detail; an operator should manually delete the inert placeholder
+before trying Publish again. Request cancellation is not converted into an
+HTTP response and continues to propagate.

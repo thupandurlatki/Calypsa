@@ -5713,3 +5713,19 @@ The second request must use the committed audit record, finish the idempotent
 Discord DELETE, leave zero ReactionRole rows and keep exactly one
 `reaction_role_panel_deleted` audit event. No runtime behavior, schema,
 migration, dependency or Railway variable changes are required.
+
+
+### Part 639 — surface orphaned role-panel placeholders after failed cleanup
+
+When Discord rejected role-panel activation and the compensating message DELETE
+also failed, the API logged the message ID but returned only the original
+activation error. Operators could not reliably identify the inert placeholder
+to remove. Preserve request cancellation semantics and best-effort cleanup,
+but return an actionable 502 for ordinary failures that includes the target
+channel/message IDs and states that no role mappings were committed. Add an
+API regression test proving the DB transaction rolls back and both Discord
+requests are attempted. Add a Dashboard interaction test proving that the
+error detail reaches the operator without automatically replaying the
+mutation. Existing authorization, channel/role validation, audit behavior,
+bot-side role selection, deletion retry, slash/prefix commands and database
+schema remain unchanged.

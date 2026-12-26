@@ -923,15 +923,17 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                                     "PUT",
                                     f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji_path}/@me",
                                 )
-            except BaseException:
+            except BaseException as original_error:
                 # Include task cancellation: cancellation after PATCH must still
                 # roll back mappings and remove any now-unmapped interactive message.
+                cleanup_failed = False
                 try:
                     await _discord_api_request(
                         "DELETE", f"/channels/{channel_id}/messages/{message_id}",
                         allow_not_found=True,
                     )
                 except (Exception, asyncio.CancelledError):
+                    cleanup_failed = True
                     # Cleanup is best-effort. An HTTP/runtime failure or a repeated
                     # task cancellation must not replace the failure that triggered
                     # rollback. The database transaction has rolled back, so a leftover
@@ -940,6 +942,21 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                         "Could not remove failed or cancelled role panel message %s.",
                         message_id,
                     )
+                if isinstance(original_error, asyncio.CancelledError):
+                    raise
+                if cleanup_failed and isinstance(original_error, Exception):
+                    # Unlike cancellation, a normal failed request can tell the
+                    # operator how to find and remove the inert placeholder. The
+                    # message has no committed mappings and cannot assign roles.
+                    raise HTTPException(
+                        status_code=502,
+                        detail=(
+                            "Role panel publication failed and Discord could not remove the temporary message. "
+                            f"The inert placeholder may still exist in channel {channel_id} "
+                            f"with message ID {message_id}. Delete that message manually. "
+                            "No role mappings were committed."
+                        ),
+                    ) from None
                 raise
             return {
                 "message_id": str(message_id), "channel_id": str(channel_id),
