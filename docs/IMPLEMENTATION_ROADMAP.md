@@ -5937,3 +5937,20 @@ job-type/action pairing in the scheduler service and update prefix
 operators from seeing or submitting message-only semantics for channel, role,
 moderation or other external actions. Add Dashboard and scheduler regression
 tests for both resolution paths and reject cross-type actions.
+
+### Part 654 — quarantine ambiguous community announcement creation outcomes
+
+The scheduled worker previously treated every exception from `community_poll_create` and
+`community_giveaway_create` as a terminal failure. Both handlers publish the Discord
+announcement before adding reactions and persisting the poll/giveaway record. If a
+reaction request or database write failed after the message was sent, the worker
+cleared the external-effect marker and exposed the failed job to the generic safe-retry
+path. Retrying could create a duplicate announcement.
+
+Classify unexpected exceptions from these two job types as `delivery_unknown` after
+the durable start marker, preserving the audit record and excluding the job from
+automatic claims until an operator inspects Discord. Keep `SchedulerError` preflight
+validation failures terminal. Add worker regression tests for both job types, proving
+ambiguous outcomes are audited and never re-claimed while preflight failures become
+terminal `failed` jobs. No database schema, prefix/slash command, RBAC, or Railway
+configuration change is required.
