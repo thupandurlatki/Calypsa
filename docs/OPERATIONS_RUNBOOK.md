@@ -2199,3 +2199,14 @@ automatically retry them. Inspect the target channel and the job/audit record be
 manually resolving the outcome. Mark the action applied only when the announcement
 exists; queue it again only after verifying that no announcement was created.
 Preflight `SchedulerError` validation failures remain terminal `failed` jobs.
+
+## Ambiguous ticket-close outcomes (Part 655)
+
+Ticket closure commits the closed ticket record before deleting the Discord channel.
+If Discord times out or returns an unexpected error, the job is `delivery_unknown`.
+Inspect both the persisted ticket and the Discord channel before resolving it:
+- If the channel is already absent, mark the action applied.
+- If the channel still exists, resolve as not applied; the worker will resume the
+  persisted closed ticket at channel deletion and will not post the transcript again.
+An open ticket still follows the normal archive-and-close sequence. Validation errors
+before the external operation remain terminal `failed` jobs.
