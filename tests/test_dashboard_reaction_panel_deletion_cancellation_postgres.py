@@ -46,7 +46,7 @@ async def _clear_test_rows(session_factory) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("retry_fails", [False, True])
-async def test_role_panel_delete_cancellation_keeps_committed_postgres_inert_state(
+async def test_role_panel_delete_cancellation_keeps_inert_state_and_allows_retry(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     retry_fails: bool,
@@ -70,7 +70,7 @@ async def test_role_panel_delete_cancellation_keeps_committed_postgres_inert_sta
         calls.append((method, path))
         if len(calls) == 1:
             raise asyncio.CancelledError("request cancelled during panel message deletion")
-        if retry_fails:
+        if retry_fails and len(calls) == 2:
             raise RuntimeError("unexpected Discord cleanup failure")
         return None
 
@@ -103,10 +103,22 @@ async def test_role_panel_delete_cancellation_keeps_committed_postgres_inert_sta
                     f"/api/v1/guilds/{GUILD_ID}/roles/reaction-panels/{MESSAGE_ID}",
                 )
 
-        assert calls == [
-            ("DELETE", f"/channels/{CHANNEL_ID}/messages/{MESSAGE_ID}"),
-            ("DELETE", f"/channels/{CHANNEL_ID}/messages/{MESSAGE_ID}"),
-        ]
+            if retry_fails:
+                # The first request removed and committed the mappings, but its
+                # best-effort Discord retry failed. A later Dashboard click must
+                # recover the channel from the deletion audit event and finish.
+                retried = await client.delete(
+                    f"/api/v1/guilds/{GUILD_ID}/roles/reaction-panels/{MESSAGE_ID}",
+                )
+                assert retried.status_code == 200
+                assert retried.json() == {"deleted": True, "message_id": str(MESSAGE_ID)}
+
+        expected_delete_calls = 3 if retry_fails else 2
+        assert len(calls) == expected_delete_calls
+        assert all(
+            call == ("DELETE", f"/channels/{CHANNEL_ID}/messages/{MESSAGE_ID}")
+            for call in calls
+        )
 
         async with session_factory() as session:
             mapping_count = await session.scalar(
