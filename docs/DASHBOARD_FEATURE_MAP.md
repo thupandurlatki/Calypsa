@@ -109,3 +109,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Cleanup interruption is also handled: if a second task cancellation arrives during the compensating Discord DELETE, the Dashboard API logs the cleanup interruption and preserves the original cancellation; any leftover message remains inert because its mappings were rolled back (Part 630).
 
 - Cancellation regression coverage now includes rollback during mapping flush before Discord activation and cleanup failures from HTTP errors, unexpected runtime exceptions and repeated task cancellation; all preserve the original request cancellation (Part 631).
+
+- Dashboard panel deletion retries the idempotent Discord message DELETE once when the request is cancelled after mapping removal commits, then propagates the original cancellation; a failed retry is logged while the panel remains inert because its mappings are gone (Part 632).
