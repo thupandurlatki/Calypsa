@@ -117,7 +117,7 @@ function date(value: string | null): string {
 }
 
 function discordMessageUrl(guildId: string, channelId: string, messageId: string): string | null {
-  const snowflakePattern = /^[1-9]\\d{0,18}$/;
+  const snowflakePattern = /^[1-9]\d{0,18}$/;
   if (![guildId, channelId, messageId].every(value => snowflakePattern.test(value))) return null;
   return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
 }
