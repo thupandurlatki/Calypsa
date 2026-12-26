@@ -788,3 +788,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a second cancellation during the cleanup DELETE is logged.
 - [ ] Verify the original request cancellation is re-raised rather than replaced by the cleanup cancellation.
 - [ ] Verify the transaction's uncommitted role mappings remain rolled back when cleanup is interrupted.
+
+
+## Pre-activation cancellation and cleanup exception coverage (Part 631)
+
+- [ ] Verify cancellation during database flush removes the inert placeholder and rolls back the mappings.
+- [ ] Verify cancellation during message activation and reaction seeding still removes the partial message.
+- [ ] Verify HTTP errors, unexpected runtime errors and a second cancellation during cleanup are logged.
+- [ ] Verify all cleanup failure variants preserve the original request cancellation.

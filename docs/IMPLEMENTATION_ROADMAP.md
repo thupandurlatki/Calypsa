@@ -5610,3 +5610,16 @@ the inert-message guarantee from the rolled-back mapping transaction, and
 re-raise the original exception. Extend Part 629's endpoint-level tests to cover
 both an HTTP failure and a second cancellation during DELETE. No schema,
 migration, dependency or Railway variable changes are needed.
+
+
+### Part 631 — cover pre-activation cancellation and arbitrary cleanup errors
+
+Part 629 tested cancellation during Discord PATCH and reaction PUT; Part 630
+covered HTTP cleanup errors and repeated cancellation during DELETE. Extend the
+endpoint tests to cancel during the mapping flush before the message is made
+interactive, proving the placeholder is still deleted and the transaction rolls
+back. Broaden the best-effort cleanup handler to log any ordinary exception as
+well as a second `asyncio.CancelledError`, then re-raise the original failure.
+This prevents an unexpected runtime/transport bug during cleanup from replacing
+the cancellation that triggered compensation. No schema, migration, dependency
+or Railway variable changes are required.
