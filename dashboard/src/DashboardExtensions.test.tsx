@@ -28,7 +28,7 @@ const capabilities = {
   allowlist: false,
 };
 
-const roleLifecycle = (autorole: string) => ({
+const roleLifecycle = (autorole: string | null) => ({
   autorole,
   reaction_roles: [],
   reaction_panels: [],
