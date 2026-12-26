@@ -50,6 +50,7 @@ class FakeTicketChannel:
             raise RuntimeError("Discord channel deletion response was lost.")
         self.guild.channels.pop(self.id, None)
 
+
 class FakeChannel:
     def __init__(self, guild):
         self.guild = guild
