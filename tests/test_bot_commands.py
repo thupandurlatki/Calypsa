@@ -2691,6 +2691,10 @@ async def test_component_interaction_fails_closed_when_panel_is_deleted():
             return []
 
     class EmptySession:
+        def get_bind(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+
         async def scalars(self, _statement):
             return EmptyResult()
 
@@ -2733,3 +2737,20 @@ async def test_component_interaction_fails_closed_when_panel_is_deleted():
     await bot._handle_reaction_role_component(interaction)
 
     assert followup.messages == ["This role panel is no longer configured."]
+
+
+def test_role_panel_handlers_hold_shared_database_lock_through_mutation():
+    component_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role_component,
+    )
+    reaction_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role,
+    )
+
+    for source in (component_source, reaction_source):
+        lock_start = source.index("async with reaction_role_panel_access_lock(")
+        mutation = source.index("member.add_roles(", lock_start)
+        unlock_scope_end = source.find("except (discord.", lock_start)
+        assert "shared=True" in source[lock_start:mutation]
+        assert "session=panel_session" in source
+        assert mutation < unlock_scope_end

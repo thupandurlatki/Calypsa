@@ -238,3 +238,26 @@ def test_reaction_role_panels_block_privileged_self_assignable_roles():
 
     for permission_bit in (1, 2, 3, 4, 5, 7, 13, 27, 28, 29, 30, 33, 34, 40):
         assert DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS & (1 << permission_bit)
+
+
+def test_dashboard_panel_deletion_uses_exclusive_cross_service_lock():
+    import inspect
+    import calypsa.dashboard_extensions as dashboard_extensions
+
+    source = inspect.getsource(
+        dashboard_extensions.register_dashboard_extension_routes,
+    )
+    delete_route = source.index(
+        '@app.delete("/api/v1/guilds/{guild_id}/roles/reaction-panels/{message_id}"'
+    )
+    legacy_route = source.index(
+        '@app.post("/api/v1/guilds/{guild_id}/roles/reaction"',
+        delete_route,
+    )
+    handler = source[delete_route:legacy_route]
+
+    lock = handler.index("reaction_role_panel_access_lock(")
+    discord_delete = handler.index('"DELETE", f"/channels/{channel_id}/messages/{mid}"')
+    database_cleanup = handler.index("await session.delete(row)")
+    assert handler.index("shared=False", lock) < discord_delete
+    assert database_cleanup < discord_delete

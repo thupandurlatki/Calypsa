@@ -38,7 +38,11 @@ from calypsa.models import (
     ReactionRole,
     TemporaryDiscordRole,
 )
-from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+from calypsa.role_lifecycle import (
+    RoleLifecycleError,
+    RoleLifecycleService,
+    reaction_role_panel_access_lock,
+)
 from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -927,41 +931,58 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         assert mid is not None
         try:
             async with db.session() as session:
-                rows = list((await session.scalars(
-                    select(ReactionRole).where(
-                        ReactionRole.guild_id == guild_id,
-                        ReactionRole.message_id == mid,
-                    ).with_for_update()
-                )).all())
-                panel_rows = [
-                    row for row in rows
-                    if any(
-                        row.emoji.startswith(_reaction_panel_prefix(panel_type, mode))
-                        for panel_type in ("reaction", "buttons", "select")
-                        for mode in ("multi", "unique")
-                    )
-                ]
-                if not panel_rows:
-                    raise HTTPException(status_code=404, detail="Published reaction-role panel was not found.")
-                if len(panel_rows) != len(rows):
-                    raise HTTPException(
-                        status_code=409,
-                        detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
-                    )
-                channel_id = panel_rows[0].channel_id
+                # Wait for in-flight selections, then remove the authoritative
+                # mappings before releasing the exclusive cross-service lock.
+                async with reaction_role_panel_access_lock(
+                    session, guild_id, mid, shared=False,
+                ):
+                    rows = list((await session.scalars(
+                        select(ReactionRole).where(
+                            ReactionRole.guild_id == guild_id,
+                            ReactionRole.message_id == mid,
+                        ).with_for_update()
+                    )).all())
+                    panel_rows = [
+                        row for row in rows
+                        if any(
+                            row.emoji.startswith(_reaction_panel_prefix(panel_type, mode))
+                            for panel_type in ("reaction", "buttons", "select")
+                            for mode in ("multi", "unique")
+                        )
+                    ]
+                    if not panel_rows:
+                        raise HTTPException(status_code=404, detail="Published reaction-role panel was not found.")
+                    if len(panel_rows) != len(rows):
+                        raise HTTPException(
+                            status_code=409,
+                            detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
+                        )
+                    channel_id = panel_rows[0].channel_id
+                    option_count = len(panel_rows)
+                    for row in panel_rows:
+                        await session.delete(row)
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id, event_type="reaction_role_panel_deleted",
+                        actor_id=actor_id, channel_id=channel_id,
+                        resource_type="discord_message", resource_id=mid,
+                        details={"option_count": option_count},
+                    ))
+            # Mappings are committed before the external Discord delete. If
+            # Discord is temporarily unavailable, the remaining message is inert:
+            # all queued/new bot events fail closed because no mapping remains.
+            try:
                 await _discord_api_request(
                     "DELETE", f"/channels/{channel_id}/messages/{mid}",
                     allow_not_found=True,
                 )
-                for row in panel_rows:
-                    await session.delete(row)
-                session.add(AuditLogEntry(
-                    guild_id=guild_id, event_type="reaction_role_panel_deleted",
-                    actor_id=actor_id, channel_id=channel_id,
-                    resource_type="discord_message", resource_id=mid,
-                    details={"option_count": len(panel_rows)},
-                ))
-                await session.commit()
+            except HTTPException:
+                raise HTTPException(
+                    status_code=502,
+                    detail=(
+                        "The role panel was disabled and its mappings were deleted, "
+                        "but Discord could not remove the message. Delete that message manually."
+                    ),
+                ) from None
             return {"deleted": True, "message_id": str(mid)}
         except HTTPException:
             raise

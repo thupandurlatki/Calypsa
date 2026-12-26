@@ -1856,3 +1856,18 @@ binding and selected role checks in this critical section. Do not cache mapping 
 before waiting for the lock and then apply them later: a manager may delete the
 panel or remove an option while an interaction is queued. Stale interactions must
 fail closed without adding or removing roles.
+
+
+## Cross-service reaction-role panel deletion locking (Part 625)
+
+The bot's role-selection handlers use one database session for the PostgreSQL
+shared transaction advisory lock, current mapping reads and audit emission. The
+lock remains held while Discord roles are changed, without reserving a second
+connection solely for lock ownership. The Dashboard deletion endpoint takes
+the matching exclusive transaction lock while removing mappings and committing the
+deletion audit event. It deletes the Discord message only after that commit. If
+Discord cleanup fails, the visible message is inert because its mappings are already
+gone. Keep the lock name/key identical in both paths. Do not replace the PostgreSQL
+transaction-level lock with an in-process `asyncio.Lock`: the bot and Dashboard API
+are separate Railway services and do not share Python memory. Non-PostgreSQL test
+backends skip the advisory lock.

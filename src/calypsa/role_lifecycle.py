@@ -1,11 +1,43 @@
 """Persistent Discord role lifecycle services."""
 from __future__ import annotations
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AuditLogEntry, GuildAutoRole, ReactionRole, TemporaryDiscordRole
+
+@asynccontextmanager
+async def reaction_role_panel_access_lock(
+    session: AsyncSession,
+    guild_id: int,
+    message_id: int,
+    *,
+    shared: bool,
+) -> AsyncIterator[None]:
+    """Coordinate panel selection (shared) and panel deletion (exclusive) across services.
+
+    Transaction-level PostgreSQL advisory locks are used because the bot and
+    Dashboard API are separate Railway processes. Keep the transaction open
+    through the panel read and any role mutation. Deletion commits the mapping
+    removal while holding the exclusive lock, then removes the now-inert message.
+    Non-PostgreSQL test backends skip the PostgreSQL-specific lock.
+    """
+    bind = session.get_bind()
+    if bind.dialect.name != "postgresql":
+        yield
+        return
+
+    lock_name = f"calypsa:reaction-role-panel:guild:{guild_id}:message:{message_id}"
+    lock_hash = func.hashtextextended(lock_name, 0)
+    acquire = func.pg_advisory_xact_lock_shared if shared else func.pg_advisory_xact_lock
+
+    async with session.begin():
+        await session.execute(select(acquire(lock_hash)))
+        yield
+
 
 class RoleLifecycleError(ValueError):
     """Invalid role lifecycle configuration or operation."""

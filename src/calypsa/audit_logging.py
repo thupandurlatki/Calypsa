@@ -1022,6 +1022,7 @@ class AuditLogService:
         resource_type: str | None = None, resource_id: int | None = None,
         details: dict[str, object] | None = None,
         notification_dispatcher: AuditNotificationDispatcher | None = None,
+        commit: bool = True,
     ) -> None:
         if not event_type or len(event_type) > 50:
             raise ValueError("Audit event type must contain 1–50 characters.")
@@ -1050,4 +1051,5 @@ class AuditLogService:
                 audit_log_entry_id=entry.id, guild_id=guild.id,
                 channel_id=settings.log_channel_id, payload=embed.to_dict(),
             ))
-        await self.session.commit()
+        if commit:
+            await self.session.commit()
