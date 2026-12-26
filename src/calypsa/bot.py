@@ -929,10 +929,10 @@ class CalypsaBot(commands.Bot):
             lock = self._reaction_role_selection_lock(guild.id, message_id, member.id)
             async with lock:
                 # Keep the database panel lock until role mutation and audit complete; Dashboard deletion takes it exclusively.
-                    async with self.database.session() as panel_session:
+                async with self.database.session() as panel_session:
                     async with reaction_role_panel_access_lock(
-                    panel_session, guild.id, message_id, shared=True,
-                ):
+                        panel_session, guild.id, message_id, shared=True,
+                    ):
                         # Re-read persisted panel rows after acquiring the lock. A
                         # deleted or edited panel must not accept a queued interaction.
                         prefix = f"__calypsa_{panel_type}_{mode}__:"
@@ -1057,9 +1057,9 @@ class CalypsaBot(commands.Bot):
             async with lock:
                 # Share a cross-service read lock so panel deletion cannot race this role assignment.
                 async with self.database.session() as panel_session:
-                async with reaction_role_panel_access_lock(
-                    panel_session, guild.id, payload.message_id, shared=True,
-                ):
+                    async with reaction_role_panel_access_lock(
+                        panel_session, guild.id, payload.message_id, shared=True,
+                    ):
                         # Re-read mappings after acquiring the lock so a queued event
                         # cannot apply a panel that was deleted while it was waiting.
                         service = RoleLifecycleService(panel_session)
