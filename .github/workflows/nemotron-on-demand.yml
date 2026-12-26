@@ -66,6 +66,7 @@ jobs:
           File.write("/tmp/calypsa_ai_review.py", match[1])
           abort "OpenRouter environment lookup is missing" unless script.include?("OPENROUTER_API_KEY") && script.include?("os.environ.get")
           abort "Allowed model validation is missing" unless script.include?("if model not in allowed_models")
+          abort "Free-endpoint suffix guard is missing" unless script.include?('model.endswith(":free")')
           abort "PR context environment lookup is missing" unless script.include?("GITHUB_REPOSITORY")
           helper = match[1].match(/^import re\n.*?(?=^api_key = os\.environ)/m)
           abort "Secret redactor helper is missing" unless helper
@@ -235,6 +236,8 @@ jobs:
           }
           if model not in allowed_models:
               raise SystemExit("Selected model is not in the allowed model list.")
+          if not model.endswith(":free"):
+              raise SystemExit("Only explicitly free OpenRouter model endpoints ending in :free are allowed.")
 
           def request(url, headers, data=None, timeout=180):
               req = urllib.request.Request(url, headers=headers, data=data)
