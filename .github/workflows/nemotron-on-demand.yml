@@ -174,7 +174,7 @@ jobs:
               message = choice.get("message") or {}
               content = message.get("content")
               if isinstance(content, list):
-                  content = "\\n".join(
+                  content = chr(10).join(
                       part.get("text", "") for part in content
                       if isinstance(part, dict) and isinstance(part.get("text"), str)
                   )
