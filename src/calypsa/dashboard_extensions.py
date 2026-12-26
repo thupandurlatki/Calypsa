@@ -1047,7 +1047,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     status_code=502,
                     detail=(
                         "The role panel was disabled and its mappings were deleted, "
-                        "but Discord could not remove the message. Delete that message manually."
+                        "but Discord could not remove the message. Try Delete panel again; "
+                        "if Discord remains unavailable, delete that message manually."
                     ),
                 ) from None
             return {"deleted": True, "message_id": str(mid)}
