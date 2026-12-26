@@ -1,9 +1,9 @@
 """Supervised worker for explicitly registered scheduled job handlers.
 
-For Discord message sends, the worker persists a delivery-start marker before
-calling the API. If the outcome becomes ambiguous, it stops automatic retries
-and marks the job delivery_unknown rather than risking a duplicate. Other
-registered handlers retain bounded at-least-once retries.
+Before invoking an external-effect handler, the worker persists a
+delivery-start marker. Ambiguous outcomes and expired leases after that marker
+become delivery_unknown rather than being replayed. Non-external handlers and
+external jobs that have not crossed the marker retain bounded recovery.
 """
 from __future__ import annotations
 
