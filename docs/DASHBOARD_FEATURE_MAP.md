@@ -119,3 +119,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - If Discord message removal fails after panel mappings are deleted, the Dashboard can retry its delete action using the original deletion audit record to recover the channel ID; retry does not add another audit event, and the disabled message remains unable to assign roles (Part 635).
 
 - The Dashboard role-panel list keeps a panel and its Delete panel action visible after the API reports that mapping removal succeeded but Discord message cleanup failed; operators can explicitly retry the idempotent delete from the same UI (Part 636).
+
+- When Discord cannot remove a message after panel mappings have been disabled, the error now tells the operator to retry Delete panel first and manually delete the Discord message only if Discord remains unavailable (Part 637).
