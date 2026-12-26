@@ -203,6 +203,16 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel(mon
                     role_id=GUILD_ID + 9_000 + index,
                     created_by=ACTOR_ID,
                 ))
+            # A matching emoji on the same message ID but a different
+            # channel is historical corruption, not a panel conflict.
+            rows.append(ReactionRole(
+                guild_id=GUILD_ID,
+                channel_id=GUILD_ID + 999,
+                message_id=GUILD_ID + 11,
+                emoji="emoji-1-0",
+                role_id=GUILD_ID + 9_999,
+                created_by=ACTOR_ID,
+            ))
             # A legacy mapping on a separate message remains independently visible.
             rows.append(ReactionRole(
                 guild_id=GUILD_ID,
@@ -274,7 +284,7 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel(mon
         # conflict rows that an operator must be able to remove.
         assert len(payload["reaction_roles"]) == 125
         assert not any(
-            row["message_id"] == str(GUILD_ID + 500)
+            row["message_id"] in {str(GUILD_ID + 500), str(GUILD_ID + 11)}
             for row in payload["reaction_roles"]
         )
 
@@ -297,6 +307,6 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel(mon
         }
         # Two reaction panels have 25 options each, and 25 distinct legacy
         # candidates match the first panel. Each identity is normalized once.
-        assert identity_calls == 75
+        assert identity_calls == 76
     finally:
         await engine.dispose()

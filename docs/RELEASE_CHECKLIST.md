@@ -968,3 +968,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cross-message and cross-channel rows do not become conflicts, and button/select panels remain excluded from reaction collisions.
 - [ ] Verify identity-normalization calls scale with panel options plus SQL-filtered legacy candidates, not their product.
 - [ ] Run role-lifecycle API tests, Dashboard frontend tests, Python 3.11/3.12/3.13, PostgreSQL restore integration, container builds and security checks.
+
+
+## Historical reaction conflict channel isolation (Part 666)
+
+- [ ] Verify a same-message/same-emoji legacy candidate with a different stored channel ID is not reported as a panel conflict.
+- [ ] Verify cross-message candidates remain isolated and button/select panels do not produce reaction conflicts.
+- [ ] Verify correctly scoped historical conflicts remain individually removable and the 100-row preview remains bounded.
+- [ ] Run role-lifecycle API tests, Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, container builds and security checks.
