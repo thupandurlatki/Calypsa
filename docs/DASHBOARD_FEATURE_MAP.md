@@ -161,3 +161,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Ticket-close jobs with uncertain Discord deletion results now enter `delivery_unknown`. A verified-not-applied retry resumes from the persisted closed ticket without reposting the transcript; an already deleted channel can be marked applied (Part 655).
 
 - Scheduled moderation jobs that receive `ModerationOutcomeUnknown` now remain `delivery_unknown`, preserving the operator inspection gate instead of showing a generic Safe retry. Definite validation and rejected-action failures remain terminal (Part 656).
+
+- Partially completed softban actions now use a dedicated `ModerationPartialOutcome` review signal. Scheduled softban jobs stay `delivery_unknown`, retain the audit trail and do not show the generic Safe retry until staff reconcile the member's ban state (Part 657).
