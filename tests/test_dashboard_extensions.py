@@ -324,3 +324,52 @@ def test_dashboard_role_panel_creation_cleans_up_uncommitted_placeholder():
     assert "allow_not_found=True" in handler[cleanup:cleanup + 180]
     assert handler.rfind("raise") > cleanup
     assert "task cancellation" in handler[rollback_cleanup:cleanup].lower()
+
+
+def test_community_greeting_payload_and_channel_scope_are_strict():
+    from fastapi import HTTPException
+    from calypsa.dashboard_extensions import _validate_community_text_channel
+
+    payload = CommunitySettingsPayload.model_validate({
+        "welcome_channel_id": "123456789012345678",
+        "welcome_message": "Welcome {mention}",
+        "welcome_dm_message": None,
+        "welcome_include_bots": False,
+        "leave_channel_id": None,
+        "leave_message": None,
+        "boost_channel_id": "223456789012345678",
+        "boost_message": "Thanks!",
+    })
+    assert payload.welcome_channel_id == "123456789012345678"
+    assert payload.welcome_include_bots is False
+
+    with pytest.raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"welcome_channel_id": 123456789012345678})
+    with pytest.raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"welcome_include_bots": "false"})
+
+    _validate_community_text_channel(
+        {"guild_id": "123456789012345678", "type": 0},
+        123456789012345678,
+        "Welcome channel",
+    )
+    with pytest.raises(HTTPException) as wrong_guild:
+        _validate_community_text_channel(
+            {"guild_id": "999999999999999999", "type": 0},
+            123456789012345678,
+            "Welcome channel",
+        )
+    assert wrong_guild.value.status_code == 422
+    with pytest.raises(HTTPException):
+        _validate_community_text_channel(
+            {"guild_id": "123456789012345678", "type": 2},
+            123456789012345678,
+            "Welcome channel",
+        )
+
+
+def test_community_greeting_templates_have_api_length_limits():
+    with pytest.raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"welcome_message": "x" * 1501})
+    with pytest.raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"boost_message": "x" * 1501})

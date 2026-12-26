@@ -5,7 +5,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from calypsa.models import CommunityPoll, CommunityReport, CommunitySuggestion, GuildCommunitySettings, MemberAFK
+from calypsa.models import AuditLogEntry, CommunityPoll, CommunityReport, CommunitySuggestion, GuildCommunitySettings, MemberAFK
 
 class CommunityService:
     MAX_BIGINT = 9_223_372_036_854_775_807
@@ -93,6 +93,100 @@ class CommunityService:
             item.report_channel_id = reports
         item.updated_by = actor_id
         await self.session.commit()
+        return item
+
+    async def configure_community_settings(
+        self, guild_id: int, actor_id: int, *,
+        suggestions: int | None = None, reports: int | None = None,
+        welcome_channel_id: int | None = None, welcome_message: str | None = None,
+        welcome_dm_message: str | None = None, welcome_include_bots: bool = False,
+        leave_channel_id: int | None = None, leave_message: str | None = None,
+        boost_channel_id: int | None = None, boost_message: str | None = None,
+        update_fields: set[str] | None = None,
+    ) -> GuildCommunitySettings:
+        """Atomically patch community destinations/greetings and audit the resulting state."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        channel_values = {
+            "Suggestion channel ID": suggestions, "Report channel ID": reports,
+            "Welcome channel ID": welcome_channel_id, "Leave channel ID": leave_channel_id,
+            "Boost channel ID": boost_channel_id,
+        }
+        for label, value in channel_values.items():
+            if value is not None:
+                self._validate_id(value, label)
+        if type(welcome_include_bots) is not bool:
+            raise ValueError("Welcome include-bots setting must be a boolean.")
+
+        def clean_template(value: object, label: str) -> str | None:
+            if value is None:
+                return None
+            if not isinstance(value, str):
+                raise ValueError(f"{label} must be a string or null.")
+            clean = value.strip()
+            if not clean:
+                return None
+            if len(clean) > 1500:
+                raise ValueError(f"{label} cannot exceed 1,500 characters.")
+            return clean
+
+        welcome_message = clean_template(welcome_message, "Welcome message")
+        welcome_dm_message = clean_template(welcome_dm_message, "Welcome DM message")
+        leave_message = clean_template(leave_message, "Leave message")
+        boost_message = clean_template(boost_message, "Boost message")
+        values: dict[str, object] = {
+            "suggestion_channel_id": suggestions, "report_channel_id": reports,
+            "welcome_channel_id": welcome_channel_id, "welcome_message": welcome_message,
+            "welcome_dm_message": welcome_dm_message, "welcome_include_bots": welcome_include_bots,
+            "leave_channel_id": leave_channel_id, "leave_message": leave_message,
+            "boost_channel_id": boost_channel_id, "boost_message": boost_message,
+            "updated_by": actor_id, "updated_at": datetime.now(UTC),
+        }
+        field_names = {
+            "suggestion_channel_id", "report_channel_id", "welcome_channel_id",
+            "welcome_message", "welcome_dm_message", "welcome_include_bots",
+            "leave_channel_id", "leave_message", "boost_channel_id", "boost_message",
+        }
+        selected_fields = field_names if update_fields is None else set(update_fields)
+        if not selected_fields.issubset(field_names):
+            raise ValueError("Community settings update contains an unsupported field.")
+        update_values = {name: values[name] for name in selected_fields}
+        update_values.update({"updated_by": actor_id, "updated_at": values["updated_at"]})
+        dialect = self.session.get_bind().dialect.name
+        if dialect not in {"postgresql", "sqlite"}:
+            raise RuntimeError("Community settings require PostgreSQL or SQLite upsert support.")
+        insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+        statement = insert_statement(GuildCommunitySettings).values(guild_id=guild_id, **values).on_conflict_do_update(
+            index_elements=[GuildCommunitySettings.guild_id], set_=update_values,
+        )
+        await self.session.execute(statement)
+        item = await self.session.scalar(
+            select(GuildCommunitySettings).where(GuildCommunitySettings.guild_id == guild_id)
+            .execution_options(populate_existing=True)
+        )
+        if item is None:
+            raise RuntimeError("Community settings upsert completed without a persisted row.")
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="community_greetings_configured", actor_id=actor_id,
+            details={
+                "suggestion_channel_id": item.suggestion_channel_id,
+                "report_channel_id": item.report_channel_id,
+                "welcome_channel_id": item.welcome_channel_id,
+                "welcome_enabled": bool(item.welcome_channel_id and item.welcome_message),
+                "welcome_dm_enabled": bool(item.welcome_dm_message),
+                "welcome_include_bots": bool(item.welcome_include_bots),
+                "welcome_template_length": len(item.welcome_message or ""),
+                "welcome_dm_template_length": len(item.welcome_dm_message or ""),
+                "leave_channel_id": item.leave_channel_id,
+                "leave_enabled": bool(item.leave_channel_id and item.leave_message),
+                "leave_template_length": len(item.leave_message or ""),
+                "boost_channel_id": item.boost_channel_id,
+                "boost_enabled": bool(item.boost_channel_id and item.boost_message),
+                "boost_template_length": len(item.boost_message or ""),
+            },
+        ))
+        await self.session.commit()
+        await self.session.refresh(item)
         return item
 
     async def create_poll(self, guild_id: int, channel_id: int, message_id: int, creator_id: int,

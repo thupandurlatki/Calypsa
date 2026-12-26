@@ -33,6 +33,7 @@ from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.role_lifecycle import RoleLifecycleService, reaction_role_panel_access_lock
 from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.community import CommunityService
+from calypsa.community_greetings import render_greeting_template
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
@@ -610,7 +611,64 @@ class CalypsaBot(commands.Bot):
 
         await self._security_raid_join(member)
         await self._apply_autorole(member)
+        await self._send_community_greeting(member, "welcome")
 
+    async def _send_community_greeting(self, member: discord.Member, kind: str) -> None:
+        """Deliver configured greetings without interrupting other lifecycle work."""
+        if self.database is None or kind not in {"welcome", "leave", "boost"}:
+            return
+        try:
+            async with self.database.session() as session:
+                settings = await CommunityService(session).settings(member.guild.id)
+            if settings is None:
+                return
+            if kind == "welcome" and member.bot and not settings.welcome_include_bots:
+                return
+            channel_id = getattr(settings, f"{kind}_channel_id", None)
+            template = getattr(settings, f"{kind}_message", None)
+            if channel_id and template:
+                channel = member.guild.get_channel(channel_id)
+                if channel is None:
+                    try:
+                        channel = await member.guild.fetch_channel(channel_id)
+                    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                        log.warning(
+                            "Community %s channel %s is unavailable in guild %s.",
+                            kind, channel_id, member.guild.id,
+                        )
+                        channel = None
+                if isinstance(channel, discord.TextChannel) and channel.guild.id == member.guild.id:
+                    try:
+                        await channel.send(
+                            render_greeting_template(
+                                template, member, allow_member_mention=kind != "leave",
+                            ),
+                            allowed_mentions=(
+                                discord.AllowedMentions.none()
+                                if kind == "leave"
+                                else discord.AllowedMentions(
+                                    users=[member], roles=False, everyone=False, replied_user=False,
+                                )
+                            ),
+                        )
+                    except (discord.Forbidden, discord.HTTPException):
+                        log.warning("Could not send community %s message in guild %s.", kind, member.guild.id)
+            if kind == "welcome" and settings.welcome_dm_message and not member.bot:
+                try:
+                    await member.send(
+                        render_greeting_template(settings.welcome_dm_message, member),
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except (discord.Forbidden, discord.HTTPException):
+                    log.info(
+                        "Welcome DM could not be delivered to member %s in guild %s.",
+                        member.id, member.guild.id,
+                    )
+        except Exception:
+            log.exception(
+                "Community %s greeting processing failed for member %s in guild %s.",
+                kind, member.id, member.guild.id,
+            )
 
     async def _apply_autorole(self, member: discord.Member) -> None:
         if self.database is None or member.bot or member.id == member.guild.owner_id:
@@ -1229,6 +1287,7 @@ class CalypsaBot(commands.Bot):
     async def on_member_remove(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_leave", target_id=member.id,
                                 details={"username": str(member)})
+        await self._send_community_greeting(member, "leave")
 
     async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:
         old_roles = {role.id for role in before.roles}
@@ -1241,6 +1300,8 @@ class CalypsaBot(commands.Bot):
             details["roles_removed"] = sorted(old_roles - new_roles)
         if details:
             await self._audit_event(after.guild, "member_update", target_id=after.id, details=details)
+        if before.premium_since is None and after.premium_since is not None:
+            await self._send_community_greeting(after, "boost")
 
     async def on_voice_state_update(
         self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState

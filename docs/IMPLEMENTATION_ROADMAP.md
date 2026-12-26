@@ -6170,3 +6170,28 @@ while the final indexed identity lookup rejects it because the channel differs.
 Keep it out of the conflict list and the appended remediation rows. No runtime
 code, schema, migration, RBAC, API contract, Dashboard control, command, or
 Railway variable changes are required.
+
+
+### Part 667 — configurable welcome, leave and boost messages
+
+The community settings record now stores per-guild welcome, leave and server
+boost destinations/templates, an optional welcome DM, and an explicit
+include-bots toggle. Extended Management edits these fields through the
+existing `community.manage` boundary; the API validates text/announcement
+channels against the active Discord guild and caps each template at 1,500
+characters. The shared service atomically upserts the supplied settings fields
+and writes a metadata-only `community_greetings_configured` audit event.
+
+The bot renders a small, non-executable placeholder set for member/server
+identity, member count and account creation date. Join greetings run after
+blacklist/quarantine/security/autorole processing; leave announcements use
+the existing member-remove event; boost messages fire only on a new
+`premium_since` transition. Bot joins are excluded by default. Channel sends
+permit only the event member mention for welcome/boost, suppress role/everyone
+mentions, and never ping a departed member; welcome DMs suppress all mentions.
+Delivery failures are isolated and logged without interrupting other lifecycle
+hooks.
+
+No new slash/prefix command, RBAC key, scheduler job type or Railway variable
+is introduced. Existing community destinations, tickets, suggestions,
+reports, polls, giveaways and AFK flows remain compatible.

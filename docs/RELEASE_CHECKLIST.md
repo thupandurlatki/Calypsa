@@ -976,3 +976,16 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cross-message candidates remain isolated and button/select panels do not produce reaction conflicts.
 - [ ] Verify correctly scoped historical conflicts remain individually removable and the 100-row preview remains bounded.
 - [ ] Run role-lifecycle API tests, Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, container builds and security checks.
+
+
+## Community welcome, leave and boost messages (Part 667)
+
+- [ ] Verify partial settings updates preserve all omitted legacy and greeting fields; explicit null/empty values clear only selected fields.
+- [ ] Verify community settings audit records actor, channel IDs, enablement and template lengths but never template bodies.
+- [ ] Verify only text/announcement channels belonging to the active guild can be saved as greeting destinations.
+- [ ] Verify welcome channel and optional DM, leave announcement and first-boost transition use the configured templates.
+- [ ] Verify bot joins are excluded by default, the include-bots toggle is honored, and leave/boost never send a welcome DM.
+- [ ] Verify only the explicit `{mention}` placeholder can ping the affected member on welcome/boost; leave and role/everyone mentions remain suppressed.
+- [ ] Verify placeholders are literal substitutions (no expression evaluation), and oversized templates are rejected at both API and service boundaries.
+- [ ] Verify delivery failures do not prevent audit, quarantine, raid, autorole or other member lifecycle hooks from completing.
+- [ ] Run community service/API tests, Dashboard component tests/build, Python 3.11/3.12/3.13, PostgreSQL migration/restore integration, container builds and security checks.
