@@ -5742,3 +5742,18 @@ incomplete catalog. Extend the command-parity regression test to pin the
 description to the actual Discord limit and the full-catalog command. No
 authorization logic, permission key, role behavior, API, Dashboard route,
 schema or migration changes.
+
+
+### Part 641 — do not swallow cancellation during role-panel compensation
+
+Part 639 returned actionable manual-cleanup details when an ordinary Discord
+DELETE failure followed a failed panel activation. The compensation handler
+also caught `asyncio.CancelledError`, but only checked whether the *original*
+activation error was cancellation. If activation had failed normally and the
+cleanup DELETE was then cancelled, the handler incorrectly converted that
+cancellation into HTTP 502. Preserve cancellation raised by the cleanup request
+as well as cancellation that triggered the outer handler. Add an API regression
+test verifying the cancellation reaches the caller and the uncommitted mapping
+transaction still rolls back. Existing normal-cleanup-failure guidance,
+original-cancellation behavior, Dashboard no-auto-replay behavior, RBAC,
+audit, prefix/slash commands and schema remain unchanged.
