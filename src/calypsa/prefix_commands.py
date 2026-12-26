@@ -16,7 +16,7 @@ from calypsa.automod import AutoModService
 from calypsa.audit_logging import AuditLogService
 from calypsa.models import AutoModRule
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
-from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
+from calypsa.moderation import ModerationError, ModerationService, format_moderation_failure, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
 from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
@@ -109,7 +109,7 @@ class PrefixCommands(commands.Cog):
                 case = await ModerationService(session).execute(guild, actor, target, "warn", reason)
             await ctx.reply(f"Warned {target.mention}. Case **#{case.case_number}**.", mention_author=False)
         except ModerationError as exc:
-            await ctx.reply(f"Action denied: {exc}", mention_author=False)
+            await ctx.reply(format_moderation_failure(exc), mention_author=False)
 
     @commands.command(name="timeout", aliases=["mute"])
     async def timeout_prefix(self, ctx: commands.Context, target: discord.Member, minutes: int, *, reason: str) -> None:
@@ -125,7 +125,7 @@ class PrefixCommands(commands.Cog):
                 )
             await ctx.reply(f"Timed out {target.mention} for {minutes} minute(s). Case **#{case.case_number}**.", mention_author=False)
         except ModerationError as exc:
-            await ctx.reply(f"Action denied: {exc}", mention_author=False)
+            await ctx.reply(format_moderation_failure(exc), mention_author=False)
 
     @commands.group(name="mute-role", invoke_without_command=True)
     async def mute_role_prefix(self, ctx: commands.Context) -> None:
@@ -149,7 +149,7 @@ class PrefixCommands(commands.Cog):
                 case = await ModerationService(session).apply_role_mute(guild, actor, target, timedelta(minutes=minutes), reason)
             await ctx.reply(f"Applied the configured mute role to {target.mention} for {minutes} minute(s). Case **#{case.case_number}**.", mention_author=False)
         except ModerationError as exc:
-            await ctx.reply(f"Role mute denied: {exc}", mention_author=False)
+            await ctx.reply(format_moderation_failure(exc, fallback="Role mute denied"), mention_author=False)
 
     @mute_role_prefix.command(name="remove")
     async def mute_role_remove_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str = "Manual role unmute") -> None:
@@ -159,7 +159,7 @@ class PrefixCommands(commands.Cog):
                 case = await ModerationService(session).remove_role_mute(guild, actor, target, reason)
             await ctx.reply(f"Removed the configured mute role from {target.mention}. Case **#{case.case_number}**.", mention_author=False)
         except ModerationError as exc:
-            await ctx.reply(f"Role unmute denied: {exc}", mention_author=False)
+            await ctx.reply(format_moderation_failure(exc, fallback="Role unmute denied"), mention_author=False)
 
     @commands.command(name="kick")
     async def kick_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str) -> None:
@@ -176,7 +176,7 @@ class PrefixCommands(commands.Cog):
                 case = await ModerationService(session).execute(guild, actor, target, action, reason)
             await ctx.reply(f"{action.title()} completed for {target.mention}. Case **#{case.case_number}**.", mention_author=False)
         except ModerationError as exc:
-            await ctx.reply(f"Action denied: {exc}", mention_author=False)
+            await ctx.reply(format_moderation_failure(exc), mention_author=False)
 
     @commands.command(name="purge")
     async def purge_prefix(self, ctx: commands.Context, amount: int) -> None:

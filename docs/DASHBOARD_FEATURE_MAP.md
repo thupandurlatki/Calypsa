@@ -163,3 +163,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Scheduled moderation jobs that receive `ModerationOutcomeUnknown` now remain `delivery_unknown`, preserving the operator inspection gate instead of showing a generic Safe retry. Definite validation and rejected-action failures remain terminal (Part 656).
 
 - Partially completed softban actions now use a dedicated `ModerationPartialOutcome` review signal. Scheduled softban jobs stay `delivery_unknown`, retain the audit trail and do not show the generic Safe retry until staff reconcile the member's ban state (Part 657).
+
+- Timed role-mute and role-unmute operations now raise `ModerationPartialOutcome` when Discord cannot confirm a role mutation. Their existing case, audit and expiry/cleanup records are retained for manual reconciliation (Part 658).
+- Prefix and slash moderation commands now distinguish definite denials from unknown and partially completed Discord outcomes, warning staff to inspect the member's Discord state and linked case before retrying (Part 659).

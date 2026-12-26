@@ -20,7 +20,7 @@ from calypsa.automod import AutoModService
 from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.database import Database
 from calypsa.command_sync import CommandSyncService, command_tree_fingerprint
-from calypsa.moderation import ModerationError, ModerationService, parse_massban_member_ids
+from calypsa.moderation import ModerationError, ModerationService, format_moderation_failure, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
 from calypsa.models import AutoModRule, ReactionRole
 from calypsa.prefix_commands import PrefixCommands
@@ -2550,7 +2550,10 @@ async def _moderation_command(
                 interaction.guild, interaction.user, target, action, reason, duration=duration
             )
     except ModerationError as exc:
-        await interaction.followup.send(f"Moderation blocked: {exc}", ephemeral=True)
+        await interaction.followup.send(
+            format_moderation_failure(exc, fallback="Moderation blocked"),
+            ephemeral=True,
+        )
         return
     except Exception:
         log.exception("Moderation command failed unexpectedly.")

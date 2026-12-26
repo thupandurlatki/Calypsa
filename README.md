@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 657 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 659 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -18,6 +18,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Scheduled-job cancellation takes a row lock before changing a queued/approval-pending job, so it cannot race a worker's `SKIP LOCKED` claim and leave a cancelled job executing (Part 556)
 - Scheduled-job retry, terminal failure, lease recovery and attempt-exhaustion transitions now write atomic audit events without copying error text into the audit record (Part 558)
 - Moderation service: warn, timeout/mute, kick, ban, softban, bounded massban with independent second-staff approval or explicit RBAC bypass; direct bypass revalidates `moderation.massban`, `moderation.massban.bypass_approval`, and `moderation.ban` at the shared service boundary before audit or execution (Part 566), alongside Discord permissions, hierarchy, exemptions, batch/reason validation (Parts 539–548), and staff statistics
+- Moderation actions distinguish definite denials from ambiguous Discord outcomes; partial softban/timed-role changes remain visible as partial cases and direct commands require state inspection before retrying (Parts 657–659).
 - Durable per-guild case numbers and pending/completed/failed/partial case states
 - Database-bound slash command callbacks acknowledge interactions before RBAC/database work; CI checks this ordering across registered commands.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
@@ -2102,3 +2103,11 @@ The scheduler now recognizes `ModerationOutcomeUnknown` before its generic `Mode
 ### Part 657 — protect partially completed softban operations
 
 When a softban bans a member but Discord rejects the follow-up unban, Calypsa now raises `ModerationPartialOutcome`, preserving the case's partial/manual-review state. Scheduled jobs remain `delivery_unknown` instead of becoming failed jobs eligible for generic Safe retry. Staff must reconcile the member's ban state before resolving or re-queuing the action.
+
+### Part 658 — retain manual review for partial timed mute changes
+
+Timed role-mute and role-unmute failures that persist a `partial` case now raise `ModerationPartialOutcome`. Existing expiry records are retained, or the immediate cleanup retry is kept queued, and the caller is told to reconcile Discord's current role state before repeating the action.
+
+### Part 659 — report uncertain moderation outcomes accurately
+
+Prefix and slash moderation commands now distinguish definite denials from unknown and partially completed Discord actions. Unknown/partial responses include the moderation case context and explicitly tell staff to inspect Discord before retrying, rather than incorrectly saying that the action was denied.

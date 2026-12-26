@@ -2810,3 +2810,101 @@ def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_ope
     assert ".slowmode(" in source and "allow_lockdown=True" in source
     assert "unlock_all(" in source and "interaction.guild, actor" in source
     assert "channel, actor, allow_lockdown=True" in source
+
+@pytest.mark.parametrize(
+    ("outcome_type", "expected_phrase"),
+    [
+        ("denied", "Action denied"),
+        ("unknown", "outcome is unknown"),
+        ("partial", "partially completed"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_prefix_moderation_reports_unknown_and_partial_outcomes(monkeypatch, outcome_type, expected_phrase):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationPartialOutcome
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Member:
+        id = 4401
+
+    monkeypatch.setattr("calypsa.prefix_commands.discord.Member", Member)
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    error_type = ModerationError if outcome_type == "denied" else (ModerationOutcomeUnknown if outcome_type == "unknown" else ModerationPartialOutcome)
+    async def fail_execute(self, *args, **kwargs):
+        raise error_type("Case #4402 needs manual Discord-state inspection.")
+
+    monkeypatch.setattr("calypsa.prefix_commands.ModerationService.execute", fail_execute)
+    actor, target = Member(), Member()
+    guild = SimpleNamespace(id=4400, owner_id=actor.id)
+    ctx = SimpleNamespace(guild=guild, author=actor, reply=AsyncMock())
+    cog = PrefixCommands(SimpleNamespace(database=Database()))
+
+    await cog._moderate(ctx, target, "softban", "test reason")
+
+    ctx.reply.assert_awaited_once()
+    message = ctx.reply.await_args.args[0]
+    assert expected_phrase in message
+    assert "Case #4402" in message
+    assert ("Action denied" in message) is (outcome_type == "denied")
+
+
+@pytest.mark.parametrize(
+    ("outcome_type", "expected_phrase"),
+    [
+        ("denied", "Moderation blocked"),
+        ("unknown", "outcome is unknown"),
+        ("partial", "partially completed"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_slash_moderation_reports_unknown_and_partial_outcomes(monkeypatch, outcome_type, expected_phrase):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa import bot as bot_module
+    from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationPartialOutcome
+
+    class Member:
+        id = 5501
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    class FakeBot:
+        def __init__(self): self.database = Database()
+
+    monkeypatch.setattr(bot_module.discord, "Member", Member)
+    monkeypatch.setattr(bot_module, "CalypsaBot", FakeBot)
+    error_type = ModerationError if outcome_type == "denied" else (ModerationOutcomeUnknown if outcome_type == "unknown" else ModerationPartialOutcome)
+    async def fail_execute(self, *args, **kwargs):
+        raise error_type("Case #5502 needs manual Discord-state inspection.")
+
+    monkeypatch.setattr(bot_module.ModerationService, "execute", fail_execute)
+    actor, target = Member(), Member()
+    guild = SimpleNamespace(id=5500, owner_id=actor.id)
+    interaction = SimpleNamespace(
+        guild=guild, user=actor, client=FakeBot(),
+        response=SimpleNamespace(defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    await bot_module._moderation_command(interaction, target, "softban", "test reason")
+
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True)
+    interaction.followup.send.assert_awaited_once()
+    message = interaction.followup.send.await_args.args[0]
+    assert expected_phrase in message
+    assert "Case #5502" in message
+    assert ("Moderation blocked" in message) is (outcome_type == "denied")
