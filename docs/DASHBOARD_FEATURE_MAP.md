@@ -147,3 +147,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - Server-wide full/slow/disable lockdown is available in Extended Management for `channels.lockdown` users with exact phrases `LOCKDOWN FULL`, `LOCKDOWN SLOW {seconds}`, and `LOCKDOWN DISABLE`. The single lockdown permission authorizes the underlying bulk lock/unlock/slowmode operations while Discord Manage Channels is still checked per channel (Part 648).
+
+- Channel lock, unlock, slowmode, purge and bulk lockdown jobs whose Discord-side outcome is uncertain are recorded as `delivery_unknown` and are not automatically replayed. Slowmode uncertainty also creates a dedicated audit event; operators must inspect actual channel state before manually resolving an operation (Part 649).
