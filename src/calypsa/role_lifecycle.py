@@ -20,8 +20,9 @@ async def reaction_role_panel_access_lock(
     """Coordinate panel selection (shared) and panel deletion (exclusive) across services.
 
     Transaction-level PostgreSQL advisory locks are used because the bot and
-    Dashboard API are separate Railway processes. The caller must keep this
-    context open through its panel read and associated Discord operation.
+    Dashboard API are separate Railway processes. Keep the transaction open
+    through the panel read and any role mutation. Deletion commits the mapping
+    removal while holding the exclusive lock, then removes the now-inert message.
     Non-PostgreSQL test backends skip the PostgreSQL-specific lock.
     """
     bind = session.get_bind()
