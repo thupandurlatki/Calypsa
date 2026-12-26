@@ -1,5 +1,5 @@
 from __future__ import annotations
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 import discord
 import pytest
@@ -278,7 +278,7 @@ async def test_ambiguous_role_unmute_assignment_raises_partial_outcome_and_queue
         async with sessions() as session:
             assignment = TemporaryDiscordRole(
                 guild_id=guild.id, user_id=target.id, role_id=role.id,
-                granted_by=actor.id, expires_at=__import__("datetime").datetime.now(__import__("datetime").UTC) + timedelta(days=2),
+                granted_by=actor.id, expires_at=datetime.now(UTC) + timedelta(days=2),
             )
             session.add(assignment)
             await session.commit()
