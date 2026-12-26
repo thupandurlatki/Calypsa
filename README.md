@@ -1967,3 +1967,11 @@ duplicate-emoji constraint by changing presentation selectors or custom
 emoji names. Regression tests cover Unicode normalization, variation
 selectors and custom emoji IDs. Button and dropdown emoji behavior is
 unchanged; no migration, new dependency or Railway variable is required.
+
+
+### Part 627 — cancellation-safe role-panel cleanup
+
+Dashboard role-panel creation now runs its rollback and Discord message cleanup
+compensation on task cancellation as well as ordinary exceptions. The original
+cancellation is re-raised after cleanup, and an uncommitted mapping set leaves any
+message that could not be deleted inert.
