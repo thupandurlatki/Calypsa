@@ -796,6 +796,18 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     ~ReactionRole.emoji.startswith("__calypsa_", autoescape=True),
                 ).order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc()).limit(100)
             )).all())
+            # The visible legacy list is intentionally capped at 100, but a
+            # conflict on any published panel message must remain discoverable
+            # even when that legacy row is older than the preview window.
+            panel_legacy_reactions = []
+            if panel_message_ids:
+                panel_legacy_reactions = list((await session.scalars(
+                    select(ReactionRole).where(
+                        ReactionRole.guild_id == guild_id,
+                        ReactionRole.message_id.in_(panel_message_ids),
+                        ~ReactionRole.emoji.startswith("__calypsa_", autoescape=True),
+                    ).order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc())
+                )).all())
             temporary = list((await session.scalars(
                 select(TemporaryDiscordRole).where(
                     TemporaryDiscordRole.guild_id == guild_id,
@@ -834,8 +846,9 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         # Keep historical/directly-written conflicts visible so a manager can
         # remove the legacy row that makes the bot deliberately fail closed.
         reaction_role_conflicts: list[dict[str, object]] = []
+        conflicting_legacy_ids: set[int] = set()
         reaction_panels = list(panel_map.values())
-        for legacy in legacy_reactions:
+        for legacy in panel_legacy_reactions:
             legacy_identity = _reaction_panel_emoji_identity(legacy.emoji)
             for panel in reaction_panels:
                 if (
@@ -846,6 +859,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     continue
                 for option in panel["options"]:
                     if _reaction_panel_emoji_identity(str(option["emoji"])) == legacy_identity:
+                        conflicting_legacy_ids.add(int(legacy.id))
                         reaction_role_conflicts.append({
                             "legacy_mapping_id": int(legacy.id),
                             "message_id": str(legacy.message_id),
@@ -854,6 +868,17 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                             "legacy_role_id": str(legacy.role_id),
                             "panel_role_id": str(option["role_id"]),
                         })
+        # The 100-row legacy preview remains bounded. Append only older rows
+        # that need remediation so the Dashboard can always render Remove.
+        legacy_rows_by_id = {int(row.id): row for row in legacy_reactions}
+        for row in panel_legacy_reactions:
+            if int(row.id) in conflicting_legacy_ids:
+                legacy_rows_by_id.setdefault(int(row.id), row)
+        visible_legacy_reactions = list(legacy_reactions) + [
+            row for row in panel_legacy_reactions
+            if int(row.id) in conflicting_legacy_ids
+            and int(row.id) not in {int(item.id) for item in legacy_reactions}
+        ]
 
         return {
             "autorole": str(autorole.role_id) if autorole else None,
@@ -861,7 +886,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
                 "emoji": row.emoji, "role_id": str(row.role_id), "created_by": str(row.created_by) if row.created_by else None,
                 "created_at": _iso(row.created_at),
-            } for row in legacy_reactions],
+            } for row in visible_legacy_reactions],
             "reaction_panels": reaction_panels,
             "reaction_role_conflicts": reaction_role_conflicts,
             "temporary_roles": [{
