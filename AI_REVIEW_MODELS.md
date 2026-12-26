@@ -2,6 +2,10 @@
 
 This page documents the optional, read-only AI reviewers available to the repository. All reviews run in GitHub Actions: Gemini uses Google's Generative Language API directly, while Nemotron and the generic free-model fallback use OpenRouter. No local terminal, IDE, or JavaScript SDK is required.
 
+## Internal agent boundary
+
+These models are internal engineering collaborators for code review and development analysis only. They are not Calypsa runtime agents or user-facing product features. Do not add AI commands, bot responses, Dashboard pages, agent-management panels, or per-server AI controls for them. Review existing Dashboard behavior only for compatibility when a change touches its current contracts.
+
 ## Automatic review
 
 | Reviewer | Model | Use |
