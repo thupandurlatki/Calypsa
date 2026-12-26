@@ -4,11 +4,13 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import discord
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.channel_management import ChannelManagementError
+from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
@@ -23,6 +25,29 @@ class _TestDatabase:
         async with self.sessions() as session:
             yield session
 
+
+
+
+class FakeTicketChannel:
+    def __init__(self, guild, channel_id, *, delete_before_failure=False):
+        self.guild = guild
+        self.id = channel_id
+        self.delete_calls = 0
+        self.fail_first_delete = True
+        self.delete_before_failure = delete_before_failure
+
+    async def history(self, *, limit, oldest_first=False):
+        if False:
+            yield None
+
+    async def delete(self, *, delay=10):
+        self.delete_calls += 1
+        if self.fail_first_delete:
+            self.fail_first_delete = False
+            if self.delete_before_failure:
+                self.guild.channels.pop(self.id, None)
+            raise RuntimeError("Discord channel deletion response was lost.")
+        self.guild.channels.pop(self.id, None)
 
 class FakeChannel:
     def __init__(self, guild):
@@ -501,5 +526,65 @@ async def test_community_creation_preflight_scheduler_error_is_terminal(job_type
         async with sessions() as session:
             async with session.begin():
                 assert await SchedulerService(session).claim_due() == []
+    finally:
+        await engine.dispose()
+
+@pytest.mark.parametrize("delete_before_failure", [False, True])
+@pytest.mark.asyncio
+async def test_ticket_close_unknown_outcome_can_resume_or_reconcile(monkeypatch, delete_before_failure):
+    monkeypatch.setattr(discord, "TextChannel", FakeTicketChannel)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    actor = SimpleNamespace(id=902, roles=[])
+    channels = {}
+    guild = SimpleNamespace(
+        id=900, owner_id=900, channels=channels,
+        get_member=lambda user_id: actor if user_id == actor.id else None,
+        get_channel=lambda channel_id: channels.get(channel_id),
+        get_role=lambda _role_id: None,
+    )
+    channel = FakeTicketChannel(guild, 901, delete_before_failure=delete_before_failure)
+    channels[901] = channel
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None, user=None)
+    worker = ScheduledJobWorker(bot, database)
+    try:
+        async with sessions() as session:
+            await CommunityWorkflowService(session).create_ticket(900, 901, 902)
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="ticket_close",
+                payload={"actor_id": 902, "channel_id": 901},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            ticket = await CommunityWorkflowService(session).ticket_for_close(901)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert ticket is not None and ticket.status == "closed"
+
+        action = "applied" if delete_before_failure else "not_applied"
+        confirmation = "I_VERIFIED_ACTION_APPLIED" if delete_before_failure else "I_VERIFIED_ACTION_NOT_APPLIED"
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).resolve_delivery_unknown(
+                    guild_id=900, job_id=job.id, actor_id=902,
+                    action=action, confirmation=confirmation,
+                )
+
+        if not delete_before_failure:
+            assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            ticket = await CommunityWorkflowService(session).ticket_for_close(901)
+            assert stored.status == "succeeded"
+            assert ticket is not None and ticket.status == "closed"
+        assert 901 not in channels
+        assert channel.delete_calls == (1 if delete_before_failure else 2)
     finally:
         await engine.dispose()
