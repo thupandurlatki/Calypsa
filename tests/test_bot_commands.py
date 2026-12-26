@@ -2632,6 +2632,7 @@ def test_reaction_role_handlers_bind_persisted_mappings_to_invocation_channel():
 def test_reaction_role_component_and_reaction_paths_share_one_selection_lock():
     bot = object.__new__(bot_module.CalypsaBot)
     bot._reaction_role_locks = {}
+    bot._reaction_role_lock_users = {}
 
     first = bot._reaction_role_selection_lock(1, 2, 3)
     same_actor_and_panel = bot._reaction_role_selection_lock(1, 2, 3)
@@ -2651,12 +2652,12 @@ def test_reaction_role_handlers_serialize_and_refresh_member_state():
         bot_module.CalypsaBot._handle_reaction_role,
     )
 
-    assert "self._reaction_role_selection_lock(guild.id, message_id, member.id)" in component_source
-    assert "self._reaction_role_selection_lock(" in reaction_source
-    assert component_source.index("async with lock:") < component_source.rindex(
+    assert "self._reaction_role_selection_guard(guild.id, message_id, member.id)" in component_source
+    assert "self._reaction_role_selection_guard(" in reaction_source
+    assert component_source.index("async with self._reaction_role_selection_guard(") < component_source.rindex(
         "member = await guild.fetch_member(member.id)"
     )
-    assert reaction_source.index("async with lock:") < reaction_source.rindex(
+    assert reaction_source.index("async with self._reaction_role_selection_guard(") < reaction_source.rindex(
         "member = await guild.fetch_member(payload.user_id)"
     )
     assert "The queued interaction may carry a stale member snapshot." in component_source
@@ -2679,6 +2680,52 @@ def test_reaction_role_handlers_revalidate_persisted_panels_after_locking():
     )
     assert "requested_ids.issubset(configured_ids)" in component_source
     assert "mapping.channel_id != payload.channel_id" in reaction_source
+
+
+@pytest.mark.asyncio
+async def test_reaction_role_selection_guard_keeps_waiters_on_the_same_lock_and_cleans_up():
+    bot = object.__new__(bot_module.CalypsaBot)
+    bot._reaction_role_locks = {}
+    bot._reaction_role_lock_users = {}
+    key = (1, 2, 3)
+    first_entered = asyncio.Event()
+    release_first = asyncio.Event()
+    later_entered = asyncio.Event()
+
+    async def hold_first():
+        async with bot._reaction_role_selection_guard(*key):
+            first_entered.set()
+            await release_first.wait()
+
+    async def wait_for_same_panel():
+        async with bot._reaction_role_selection_guard(*key):
+            later_entered.set()
+
+    first = asyncio.create_task(hold_first())
+    await first_entered.wait()
+    original_lock = bot._reaction_role_locks[key]
+
+    cancelled_waiter = asyncio.create_task(wait_for_same_panel())
+    await asyncio.sleep(0)
+    assert bot._reaction_role_locks[key] is original_lock
+    assert bot._reaction_role_lock_users[key] == 2
+
+    cancelled_waiter.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await cancelled_waiter
+    assert bot._reaction_role_locks[key] is original_lock
+    assert bot._reaction_role_lock_users[key] == 1
+
+    next_waiter = asyncio.create_task(wait_for_same_panel())
+    await asyncio.sleep(0)
+    assert bot._reaction_role_locks[key] is original_lock
+    assert bot._reaction_role_lock_users[key] == 2
+
+    release_first.set()
+    await asyncio.wait_for(asyncio.gather(first, next_waiter), timeout=2)
+    assert later_entered.is_set()
+    assert key not in bot._reaction_role_locks
+    assert key not in bot._reaction_role_lock_users
 
 
 @pytest.mark.asyncio

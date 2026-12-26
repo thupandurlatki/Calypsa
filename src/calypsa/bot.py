@@ -74,6 +74,7 @@ class CalypsaBot(commands.Bot):
         self._automod_cache_ttl = 5.0
         self._role_expiry_task: asyncio.Task | None = None
         self._reaction_role_locks: dict[tuple[int, int, int], asyncio.Lock] = {}
+        self._reaction_role_lock_users: dict[tuple[int, int, int], int] = {}
         self._community_worker_task: asyncio.Task | None = None
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
@@ -882,15 +883,41 @@ class CalypsaBot(commands.Bot):
     def _reaction_role_selection_lock(
         self, guild_id: int, message_id: int, user_id: int,
     ) -> asyncio.Lock:
-        """Share one lock across reaction and component role-panel interactions."""
+        """Return the shared per-member/panel lock used by reaction and component events."""
         lock_key = (guild_id, message_id, user_id)
-        if len(self._reaction_role_locks) > 1000:
-            for stale_key, stale_lock in list(self._reaction_role_locks.items()):
-                if stale_key != lock_key and not stale_lock.locked():
-                    self._reaction_role_locks.pop(stale_key, None)
-                if len(self._reaction_role_locks) <= 750:
-                    break
         return self._reaction_role_locks.setdefault(lock_key, asyncio.Lock())
+
+    @asynccontextmanager
+    async def _reaction_role_selection_guard(
+        self, guild_id: int, message_id: int, user_id: int,
+    ):
+        """Serialize same-member selections without evicting a lock with queued waiters.
+
+        asyncio.Lock.locked() becomes false as soon as the owner releases it,
+        before a woken waiter necessarily resumes. Pruning on locked() alone can
+        therefore replace a lock during that hand-off and let the same member
+        acquire two different locks for one panel. Count active and waiting
+        users before awaiting acquisition, then remove the entry only after the
+        last holder/waiter exits (including cancellation while waiting).
+        """
+        lock_key = (guild_id, message_id, user_id)
+        lock = self._reaction_role_selection_lock(guild_id, message_id, user_id)
+        users = getattr(self, "_reaction_role_lock_users", None)
+        if users is None:
+            users = {}
+            self._reaction_role_lock_users = users
+        users[lock_key] = users.get(lock_key, 0) + 1
+        try:
+            async with lock:
+                yield
+        finally:
+            remaining = users.get(lock_key, 1) - 1
+            if remaining <= 0:
+                users.pop(lock_key, None)
+                if self._reaction_role_locks.get(lock_key) is lock:
+                    self._reaction_role_locks.pop(lock_key, None)
+            else:
+                users[lock_key] = remaining
 
     async def _handle_reaction_role_component(self, interaction: discord.Interaction) -> None:
         """Handle persistent role-panel buttons and select menus without in-memory views."""
@@ -940,8 +967,7 @@ class CalypsaBot(commands.Bot):
                     await interaction.followup.send("The selected role values are invalid.", ephemeral=True)
                     return
                 requested_ids = {int(value) for value in raw_values}
-            lock = self._reaction_role_selection_lock(guild.id, message_id, member.id)
-            async with lock:
+            async with self._reaction_role_selection_guard(guild.id, message_id, member.id):
                 # Keep the database panel lock until role mutation and audit complete; Dashboard deletion takes it exclusively.
                 async with self.database.session() as panel_session:
                     async with reaction_role_panel_access_lock(
@@ -1066,10 +1092,9 @@ class CalypsaBot(commands.Bot):
         if member is not None and (member.bot or member.id == guild.owner_id):
             return
         try:
-            lock = self._reaction_role_selection_lock(
+            async with self._reaction_role_selection_guard(
                 guild.id, payload.message_id, payload.user_id,
-            )
-            async with lock:
+            ):
                 # Share a cross-service read lock so panel deletion cannot race this role assignment.
                 async with self.database.session() as panel_session:
                     async with reaction_role_panel_access_lock(

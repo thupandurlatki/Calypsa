@@ -5770,3 +5770,20 @@ not become an arbitrary external link. Add a Dashboard interaction test for
 both the valid deep link and malformed message-ID rejection. Deletion remains
 an explicit, separate mutation. No API contract, role behavior, RBAC, audit,
 schema, prefix/slash command or Railway variable changes.
+
+
+### Part 643 — retain per-member role-panel locks across waiter hand-off
+
+The bot pruned entries from its in-process per-member/panel `asyncio.Lock`
+registry whenever `lock.locked()` was false. During `asyncio.Lock` hand-off,
+the flag becomes false as the old owner releases it, before a woken waiter has
+necessarily resumed. A concurrent interaction could prune that entry and
+create a second lock for the same member/panel, allowing overlapping role
+selections in the same process. Replace opportunistic pruning with an async
+guard that increments a reference count before awaiting acquisition and
+decrements it in `finally`. Remove the entry only after the final holder or
+waiter exits, including cancelled waiters. Use the guard for both reaction
+events and button/dropdown interactions. Add regression coverage for queued
+waiters, waiter cancellation, lock identity and final cleanup. PostgreSQL
+shared/exclusive advisory locks, role mutation, audit, authorization, panel
+deletion, prefix/slash commands and schema remain unchanged.
