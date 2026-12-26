@@ -1,0 +1,62 @@
+# Calypsa AI Review Models
+
+This repository provides a browser-operated, on-demand AI code reviewer through GitHub Actions and OpenRouter. No terminal, local IDE, JavaScript SDK, or separate provider account is required.
+
+## How to run it
+
+After this change is merged into the repository's default branch:
+
+1. Open the repository's **Actions** tab.
+2. Select **On-demand AI Review**.
+3. Click **Run workflow**.
+4. Enter the pull-request number.
+5. Select one model from the dropdown and start the workflow.
+6. Read the generated advisory review in the pull request's conversation.
+
+The workflow validates the selected model against an allowlist, reads the PR diff, applies best-effort secret redaction, sends a text-only review request to OpenRouter, and posts the response as a PR comment.
+
+## Available free model endpoints
+
+| Provider / family | Model ID | Suggested use |
+|---|---|---|
+| NVIDIA Nemotron 3.5 Lightning | `nvidia/nemotron-3.5-lightning:free` | Quick second opinion |
+| NVIDIA Nemotron 3 Ultra | `nvidia/nemotron-3-ultra-550b-a55b:free` | Complex reasoning and cross-file review |
+| NVIDIA Nemotron 3.5 Super VL | `nvidia/nemotron-3.5-super-vl:free` | Multimodal-capable model; this workflow sends text diffs only |
+| NVIDIA Nemotron 3 Nano Omni | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | Multimodal reasoning; this workflow sends text diffs only |
+| Google Gemma 4 26B A4B | `google/gemma-4-26b-a4b-it:free` | General instruction and reasoning review |
+| Particle AI Particle-1 | `particle-ai/particle-1:free` | Coding-oriented review |
+| Z.ai GLM 5.3 | `z-ai/glm-5.3:free` | Independent code and reasoning review |
+| Recursive Flint 1.1 | `recursive/flint-v1.1:free` | Coding-focused review |
+| Prime Intellect INTELLECT-4 | `prime-intellect/intellect-4:free` | Long-context and reasoning review |
+
+Model IDs and free availability may change. The workflow intentionally accepts only the model IDs listed in its input allowlist.
+
+## Required GitHub secret
+
+The only required repository Actions secret for this workflow is:
+
+- `OPENROUTER_API_KEY`: the OpenRouter key already used by the other Calypsa review workflow.
+
+One OpenRouter key works across all supported models. Do not place API keys in workflow files, PR comments, or source code. Do not create a separate key for every model.
+
+## Cost and rate limits
+
+The `:free` model variants are listed at $0 input/output on OpenRouter. OpenRouter's free-tier rules currently list a limit of 20 requests per minute and 50 requests per day per account. These limits and model availability can change. The workflow is manual by design so heavier models do not consume requests on every PR update.
+
+No credit purchase is required for the free endpoints. Do not buy credits just to increase these limits.
+
+## Security and limitations
+
+- The workflow is an advisory reviewer only. It cannot push source changes, approve or merge PRs, or deploy Railway.
+- The workflow's GitHub token can read the requested PR and write a comment; it has no source-content write permission.
+- PR diffs are treated as untrusted input. The workflow applies best-effort redaction for common API-key formats, Bearer tokens, database URLs, PEM private keys, and quoted secret-like assignments before sending text to an external model.
+- Redaction is not a guarantee. Never commit credentials, private user data, private messages, or confidential production information to a PR diff.
+- NVIDIA's free Nemotron endpoint terms restrict uploading confidential information or personal data. Check the current terms on the provider's model page before using those models.
+- The workflow currently sends a text diff only. It does not attach screenshots, image files, audio, or video to multimodal models.
+- Large diffs are limited to the first 60,000 characters. A review may therefore omit later changes.
+- Empty, malformed, unavailable, or rate-limited model responses are treated as failed reviews, not as successful approvals.
+- AI findings can be wrong. Verify each finding against the actual code and tests before changing anything.
+
+## Validation
+
+Pull requests that modify this workflow or this document run a validation-only job. It checks the workflow YAML, compiles the embedded Python review script, and executes the secret-redaction self-tests. It does not call an AI model or consume OpenRouter quota.
