@@ -299,3 +299,54 @@ async def test_ambiguous_dashboard_purge_is_marked_delivery_unknown_not_retried(
 async def _return_custom_reference(guild_id: int, payload: dict[str, object], job_id: int) -> int:
     return 777
 
+
+
+@pytest.mark.parametrize(
+    ("action", "error_message"),
+    [
+        ("lock", "Discord lock outcome is unknown; saved overwrite state was retained."),
+        ("unlock", "Discord unlock outcome is unknown; saved state was retained."),
+        ("slowmode", "Discord slowmode outcome is unknown; inspect the channel before retrying."),
+        ("lockdown_full", "Full-server lockdown partially completed; inspect affected channels."),
+        ("lockdown_slow", "Global slowmode partially completed; inspect affected channels."),
+        ("lockdown_disable", "Disable lockdown partially completed; inspect affected channels."),
+    ],
+)
+@pytest.mark.asyncio
+async def test_ambiguous_channel_mutation_outcomes_are_not_retried(action, error_message):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def ambiguous_action(_guild_id, _payload, _job_id):
+        calls.append(action)
+        raise ChannelManagementError(error_message)
+
+    worker.handlers["channel_action"] = ambiguous_action
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900,
+                job_type="channel_action",
+                payload={"actor_id": 902, "action": action, "channel_id": 901},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+                max_attempts=1,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert "outcome is unknown" in stored.last_error.casefold() or "partially completed" in stored.last_error.casefold()
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == [action]
+    finally:
+        await engine.dispose()
