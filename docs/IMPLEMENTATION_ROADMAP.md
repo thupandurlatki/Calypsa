@@ -5922,3 +5922,16 @@ attempts. Keep non-terminal failures on bounded exponential retry, and keep
 started external actions protected from non-terminal failure/requeue.
 Add scheduler and worker tests proving definite channel-action rejections
 are terminal while ambiguous outcomes remain `delivery_unknown`.
+
+
+### Part 652 — distinguish message delivery from action resolution in Dashboard
+
+The shared scheduled-job panel previously labeled every `delivery_unknown`
+job with message-specific controls ("Mark delivered" and "Retry (duplicate
+risk)"). Reuse the existing scheduler resolution API with job-type-aware
+Dashboard controls: messages retain `sent`/`retry` and delivery-specific
+confirmation strings; other external actions use `applied`/`not_applied`
+with explicit inspection prompts and confirmation strings. This matches the
+existing scheduler service contract and prevents operators from seeing or
+submitting message-only semantics for channel, role, moderation or other
+external actions. Add a Dashboard interaction test for both resolutions.
