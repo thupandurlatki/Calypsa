@@ -1865,6 +1865,6 @@ panel message while checking the current mappings, changing member roles and
 emitting the selection audit event. The Dashboard deletion endpoint takes the
 matching exclusive lock before deleting the Discord message and persisted mappings.
 Keep the lock name/key identical in both paths. Do not replace the PostgreSQL
-session-level lock with an in-process `asyncio.Lock`: the bot and Dashboard API are
+transaction-level lock with an in-process `asyncio.Lock`: the bot and Dashboard API are
 separate Railway services and do not share Python memory. Non-PostgreSQL test
 backends skip the advisory lock.
