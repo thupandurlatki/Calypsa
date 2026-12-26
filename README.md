@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 656 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 657 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2098,3 +2098,7 @@ Ticket-close worker failures after the external-action start marker now become `
 ### Part 656 — keep ambiguous moderation actions out of Safe retry
 
 The scheduler now recognizes `ModerationOutcomeUnknown` before its generic `ModerationError` handling. Discord timeouts/server errors recorded by the moderation service remain `delivery_unknown` with their durable start marker and audit trail; they are not exposed as failed jobs eligible for Safe retry. Definite authorization/validation/4xx failures remain terminal.
+
+### Part 657 — protect partially completed softban operations
+
+When a softban bans a member but Discord rejects the follow-up unban, Calypsa now raises `ModerationPartialOutcome`, preserving the case's partial/manual-review state. Scheduled jobs remain `delivery_unknown` instead of becoming failed jobs eligible for generic Safe retry. Staff must reconcile the member's ban state before resolving or re-queuing the action.
