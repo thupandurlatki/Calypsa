@@ -5523,7 +5523,7 @@ Parts 623–624 serialized role selections inside the bot process and revalidate
 persisted panel rows after acquiring the per-member lock. The Dashboard API runs in
 a separate Railway service, so that in-process lock could not prevent the API from
 deleting a panel while the bot was applying a role. A shared helper now acquires a
-PostgreSQL session-level advisory lock using the same guild/message key in both
+PostgreSQL transaction-level advisory lock using the same guild/message key in both
 services. Reaction, button and dropdown handlers take a shared transaction lock and keep it
 through Discord role changes and audit emission. Dashboard panel deletion takes the
 matching exclusive transaction lock, removes the mappings and writes the audit event,
