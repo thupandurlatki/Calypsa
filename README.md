@@ -2023,3 +2023,13 @@ cross-service advisory lock helper. Cancellation during PATCH or reaction PUT
 must roll back both the persisted ReactionRole mappings and the panel-created
 audit event, then attempt to delete the partial Discord message. The
 PostgreSQL CI job runs this test after applying the full migration chain.
+
+
+### Part 634 — verify cancellation-safe panel deletion on PostgreSQL
+
+Add a real PostgreSQL integration test for Dashboard panel deletion when the
+first Discord DELETE is cancelled. The test verifies that the mapping removal
+and deletion audit event are committed before external cleanup, a second
+idempotent Discord DELETE is attempted, and the database remains in the safe
+inert state whether that retry succeeds or fails. Run it in the PostgreSQL CI
+job after the migration chain is applied.
