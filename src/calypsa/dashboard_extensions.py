@@ -14,7 +14,7 @@ import httpx
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from calypsa.audit_logging import AuditLogService
@@ -321,6 +321,54 @@ def _reaction_panel_emoji_identity(value: str) -> str:
         return f"discord:{custom['id']}"
     # VS16 selects emoji presentation but does not change the underlying emoji.
     return f"unicode:{clean.replace(chr(0xFE0F), '').lower()}"
+
+
+def _legacy_reaction_emoji_candidate_filter(panel_emojis: list[str]) -> Any | None:
+    """Build a bounded DB-side prefilter for possible legacy/panel emoji collisions.
+
+    Python performs the final identity comparison. This predicate keeps the
+    endpoint from loading every legacy row attached to a panel message just to
+    discard unrelated emojis afterwards.
+    """
+    unicode_candidates: set[str] = set()
+    custom_ids: set[str] = set()
+    for value in panel_emojis:
+        clean = unicodedata.normalize("NFC", value.strip())
+        custom = _panel_emoji_component(clean)
+        if custom is not None and custom.get("id"):
+            # Discord custom emoji identity is its stable snowflake, not its
+            # display name or animated/static presentation.
+            custom_ids.add(str(custom["id"]))
+            continue
+        normalized = clean.replace(chr(0xFE0F), "").lower()
+        if normalized:
+            unicode_candidates.add(normalized)
+            # Match canonical-equivalent values stored before normalization.
+            unicode_candidates.add(unicodedata.normalize("NFD", normalized))
+
+    predicates = []
+    if unicode_candidates:
+        stored_unicode = func.lower(
+            func.replace(func.trim(ReactionRole.emoji), chr(0xFE0F), "")
+        )
+        predicates.append(stored_unicode.in_(tuple(sorted(unicode_candidates))))
+    predicates.extend(
+        ReactionRole.emoji.endswith(f":{emoji_id}>")
+        for emoji_id in sorted(custom_ids)
+    )
+    return or_(*predicates) if predicates else None
+
+
+def _legacy_reaction_panel_candidate_filter(
+    panel_emojis_by_message: dict[int, list[str]],
+) -> Any | None:
+    """Match each candidate emoji only against its own published panel message."""
+    predicates = []
+    for message_id, emojis in sorted(panel_emojis_by_message.items()):
+        emoji_filter = _legacy_reaction_emoji_candidate_filter(emojis)
+        if emoji_filter is not None:
+            predicates.append(and_(ReactionRole.message_id == message_id, emoji_filter))
+    return or_(*predicates) if predicates else None
 
 
 def _panel_reaction_path_emoji(value: str) -> str:
@@ -799,13 +847,30 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             # The visible legacy list is intentionally capped at 100, but a
             # conflict on any published panel message must remain discoverable
             # even when that legacy row is older than the preview window.
+            # Filter by panel emoji identity in SQL first so unrelated legacy
+            # rows on those messages never need to be materialized in Python.
+            reaction_panel_prefixes = tuple(
+                _reaction_panel_prefix("reaction", selection_mode)
+                for selection_mode in ("multi", "unique")
+            )
+            reaction_panel_emojis_by_message: dict[int, list[str]] = {}
+            for row in panel_rows:
+                for prefix in reaction_panel_prefixes:
+                    if row.emoji.startswith(prefix):
+                        reaction_panel_emojis_by_message.setdefault(
+                            int(row.message_id), []
+                        ).append(row.emoji[len(prefix):])
+            legacy_candidate_filter = _legacy_reaction_panel_candidate_filter(
+                reaction_panel_emojis_by_message
+            )
             panel_legacy_reactions = []
-            if panel_message_ids:
+            if panel_message_ids and legacy_candidate_filter is not None:
                 panel_legacy_reactions = list((await session.scalars(
                     select(ReactionRole).where(
                         ReactionRole.guild_id == guild_id,
                         ReactionRole.message_id.in_(panel_message_ids),
                         ~ReactionRole.emoji.startswith("__calypsa_", autoescape=True),
+                        legacy_candidate_filter,
                     ).order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc())
                 )).all())
             temporary = list((await session.scalars(

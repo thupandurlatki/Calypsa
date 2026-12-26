@@ -6111,3 +6111,25 @@ older legacy mappings remain outside the bounded preview.
 Regression coverage creates more than 100 newer unrelated mappings and verifies
 that the older collision is still returned. No API route, schema, migration,
 RBAC, or command contract changes are required.
+
+### Part 664 — prefilter historical reaction-role conflicts in the database
+
+Part 663 made older legacy/panel conflicts visible even when they fall outside
+the normal 100-row legacy preview. Its candidate query still loaded every
+legacy mapping attached to up to 100 selected panel messages and filtered
+unrelated emoji values in Python. A message with a large volume of stale or
+directly-written mappings could therefore inflate database transfer and API
+memory use without adding any actionable conflicts.
+
+Build database-side candidate predicates from the selected reaction-panel
+options before loading legacy rows. Unicode candidates preserve canonical
+equivalence and optional VS16 behavior; custom emoji candidates use the stable
+Discord emoji ID, independent of name or animated/static presentation. Keep
+the existing Python identity comparison as the final confirmation and retain
+the same guild/message isolation, 100-row preview, conflict response fields,
+and Remove mapping remediation.
+
+Add regression coverage for VS16 variants, canonically equivalent Unicode,
+renamed/animated custom emoji and unrelated legacy mappings. No schema,
+migration, RBAC, API contract, Dashboard control, or prefix/slash command
+change is required.

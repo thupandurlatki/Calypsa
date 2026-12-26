@@ -950,3 +950,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the older conflicting row is still included in the response and can be removed from Extended Management.
 - [ ] Verify unrelated older legacy mappings are not appended and button/select panels do not produce reaction-emoji conflicts.
 - [ ] Run role lifecycle Dashboard API tests, Dashboard frontend tests, all Python versions, PostgreSQL integration, container builds and security checks.
+
+
+## Bound historical reaction-role conflict lookup (Part 664)
+
+- [ ] Verify the legacy candidate query is filtered in SQL rather than loading every legacy mapping from the selected panel messages.
+- [ ] Verify Unicode emoji candidates match optional VS16 and canonical NFC/NFD variants.
+- [ ] Verify custom emoji candidates match by stable Discord emoji ID across changed names and animated/static forms.
+- [ ] Verify unrelated legacy emojis are not returned, while a conflicting mapping outside the 100-row preview remains removable.
+- [ ] Run role-lifecycle API tests, Dashboard frontend tests, Python 3.11/3.12/3.13, PostgreSQL integration, container builds and security checks.
