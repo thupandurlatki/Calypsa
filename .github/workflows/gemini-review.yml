@@ -89,13 +89,18 @@ jobs:
               if len(value) <= limit:
                   return value, False
               boundary = value.rfind("\n", 0, limit)
-              end = boundary + 1 if boundary >= 0 else limit
-              return value[:end], True
+              if boundary < 0:
+                  print("::warning::A single diff line exceeds the review limit; that line was cut mid-line.")
+                  return value[:limit] + "\n[TRUNCATED: one source line exceeded the review character limit.]\n", True
+              return value[:boundary + 1], True
 
           _truncation_probe = "first\nsecond\nthird"
           _truncated_probe, _was_truncated_probe = truncate_diff(_truncation_probe, 8)
           if not _was_truncated_probe or not _truncated_probe.endswith("\n"):
               raise RuntimeError("Diff truncation did not preserve the last complete line.")
+          _single_line_probe, _single_line_truncated = truncate_diff("x" * 20, 8)
+          if not _single_line_truncated or "[TRUNCATED:" not in _single_line_probe or not _single_line_probe.endswith("\n"):
+              raise RuntimeError("Single-line diff truncation did not include an explicit marker.")
 
           _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
           if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
@@ -234,7 +239,7 @@ jobs:
               marker + "\n\n"
               + f"## Gemini 3.5 Flash-Lite review · {pr_sha[:7]}\n\n"
               + "> Independent advisory review. Read-only; not an approval.\n\n"
-              + ("> **Warning:** The diff was truncated to the first 120,000 characters.\n\n" if was_truncated else "")
+              + (f"> **Warning:** The diff was truncated to the first 120,000 characters.\n> See [the full PR diff](https://github.com/{repo}/pull/{pr_number}.diff) for omitted changes.\n\n" if was_truncated else "")
               + review[:18000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
@@ -310,13 +315,18 @@ jobs:
               if len(value) <= limit:
                   return value, False
               boundary = value.rfind("\n", 0, limit)
-              end = boundary + 1 if boundary >= 0 else limit
-              return value[:end], True
+              if boundary < 0:
+                  print("::warning::A single diff line exceeds the review limit; that line was cut mid-line.")
+                  return value[:limit] + "\n[TRUNCATED: one source line exceeded the review character limit.]\n", True
+              return value[:boundary + 1], True
 
           _truncation_probe = "first\nsecond\nthird"
           _truncated_probe, _was_truncated_probe = truncate_diff(_truncation_probe, 8)
           if not _was_truncated_probe or not _truncated_probe.endswith("\n"):
               raise RuntimeError("Diff truncation did not preserve the last complete line.")
+          _single_line_probe, _single_line_truncated = truncate_diff("x" * 20, 8)
+          if not _single_line_truncated or "[TRUNCATED:" not in _single_line_probe or not _single_line_probe.endswith("\n"):
+              raise RuntimeError("Single-line diff truncation did not include an explicit marker.")
 
           _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
           if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
@@ -476,7 +486,7 @@ jobs:
               + "## OpenRouter backup review (free-model router)\n\n"
               "> Gemini's primary review job failed, so this read-only fallback was used. "
               "The router selects only free models. This is an advisory review, not an approval.\n\n"
-              + ("> **Warning:** The diff was truncated to the first 120,000 characters.\n\n" if was_truncated else "")
+              + (f"> **Warning:** The diff was truncated to the first 120,000 characters.\n> See [the full PR diff](https://github.com/{repo}/pull/{pr_number}.diff) for omitted changes.\n\n" if was_truncated else "")
               + review[:18000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
@@ -548,13 +558,18 @@ jobs:
               if len(value) <= limit:
                   return value, False
               boundary = value.rfind("\n", 0, limit)
-              end = boundary + 1 if boundary >= 0 else limit
-              return value[:end], True
+              if boundary < 0:
+                  print("::warning::A single diff line exceeds the review limit; that line was cut mid-line.")
+                  return value[:limit] + "\n[TRUNCATED: one source line exceeded the review character limit.]\n", True
+              return value[:boundary + 1], True
 
           _truncation_probe = "first\nsecond\nthird"
           _truncated_probe, _was_truncated_probe = truncate_diff(_truncation_probe, 8)
           if not _was_truncated_probe or not _truncated_probe.endswith("\n"):
               raise RuntimeError("Diff truncation did not preserve the last complete line.")
+          _single_line_probe, _single_line_truncated = truncate_diff("x" * 20, 8)
+          if not _single_line_truncated or "[TRUNCATED:" not in _single_line_probe or not _single_line_probe.endswith("\n"):
+              raise RuntimeError("Single-line diff truncation did not include an explicit marker.")
 
           _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
           if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
@@ -713,7 +728,7 @@ jobs:
               marker + "\n\n"
               + f"## Nemotron 3.5 Lightning review · {pr_sha[:7]}\n\n"
               "> Independent advisory review via OpenRouter. Read-only; not an approval.\n\n"
-              + ("> **Warning:** The diff was truncated to the first 120,000 characters.\n\n" if was_truncated else "")
+              + (f"> **Warning:** The diff was truncated to the first 120,000 characters.\n> See [the full PR diff](https://github.com/{repo}/pull/{pr_number}.diff) for omitted changes.\n\n" if was_truncated else "")
               + review[:18000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
