@@ -76,8 +76,13 @@ jobs:
           abort "Dropdown model options and Python allowlist differ" unless options.sort == allowed.sort
           abort "A non-free endpoint appears in the model dropdown" unless options.all? { |model_id| model_id.end_with?(":free") }
           model_docs = File.read("AI_REVIEW_MODELS.md")
-          abort "AI_REVIEW_MODELS.md is missing an allowed model ID" unless allowed.all? { |model_id| model_docs.include?(model_id) }
-          puts "Workflow YAML, model allowlist, free-only IDs, documentation, and embedded Python validated."
+          model_heading = model_docs.include?("## Available free model endpoints") ? "## Available free model endpoints" : "## On-demand model selector"
+          model_section = model_docs.split(model_heading, 2)[1]
+          abort "AI model table is missing from AI_REVIEW_MODELS.md" unless model_section
+          model_section = model_section.split(/^## /, 2).first
+          doc_models = model_section.scan(/^\\|[^|\\n]+\\|\\s*\x60([^\x60]+)\x60\\s*\\|/).flatten
+          abort "Model table and dropdown differ" unless doc_models.sort == options.sort
+          puts "Workflow YAML, model allowlist, free-only IDs, documentation table, and embedded Python validated."
           '
           python -m py_compile /tmp/calypsa_ai_preflight.py /tmp/calypsa_ai_review.py
           python /tmp/calypsa_ai_redactor.py
