@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 657 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 659 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -31,7 +31,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management
 - Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
 - Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping; BackupService validates IDs, UUIDs, tokens and cleanup bounds before database access (Part 537)
-- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, moderation, channel changes, community announcements and ticket closure, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–657)
+- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, moderation, channel changes, community announcements and ticket closure, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–659)
 - Dashboard Extended Management: permission-gated per-channel lock/unlock/slowmode, safe purge, and typed-confirmation server-wide lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review and action-specific unknown-outcome recovery and partial-action reconciliation (Parts 642–657).
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
@@ -2102,3 +2102,11 @@ The scheduler now recognizes `ModerationOutcomeUnknown` before its generic `Mode
 ### Part 657 — protect partially completed softban operations
 
 When a softban bans a member but Discord rejects the follow-up unban, Calypsa now raises `ModerationPartialOutcome`, preserving the case's partial/manual-review state. Scheduled jobs remain `delivery_unknown` instead of becoming failed jobs eligible for generic Safe retry. Staff must reconcile the member's ban state before resolving or re-queuing the action.
+
+### Part 658 — retain manual review for partial timed mute changes
+
+Timed role-mute and role-unmute failures that persist a `partial` case now raise `ModerationPartialOutcome`. Existing expiry records are retained, or the immediate cleanup retry is kept queued, and the caller is told to reconcile Discord's current role state before repeating the action.
+
+### Part 659 — report uncertain moderation outcomes accurately
+
+Prefix and slash moderation commands now distinguish definite denials from unknown and partially completed Discord actions. Unknown/partial responses include the moderation case context and explicitly tell staff to inspect Discord before retrying, rather than incorrectly saying that the action was denied.
