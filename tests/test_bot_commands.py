@@ -2691,6 +2691,10 @@ async def test_component_interaction_fails_closed_when_panel_is_deleted():
             return []
 
     class EmptySession:
+        def get_bind(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+
         async def scalars(self, _statement):
             return EmptyResult()
 
