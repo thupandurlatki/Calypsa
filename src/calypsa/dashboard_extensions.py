@@ -984,22 +984,39 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                         )
                     ]
                     if not panel_rows:
-                        raise HTTPException(status_code=404, detail="Published reaction-role panel was not found.")
-                    if len(panel_rows) != len(rows):
-                        raise HTTPException(
-                            status_code=409,
-                            detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
-                        )
-                    channel_id = panel_rows[0].channel_id
-                    option_count = len(panel_rows)
-                    for row in panel_rows:
-                        await session.delete(row)
-                    session.add(AuditLogEntry(
-                        guild_id=guild_id, event_type="reaction_role_panel_deleted",
-                        actor_id=actor_id, channel_id=channel_id,
-                        resource_type="discord_message", resource_id=mid,
-                        details={"option_count": option_count},
-                    ))
+                        # A previous delete may have committed the mapping removal
+                        # but failed/cancelled before Discord removed the message.
+                        # Let the Dashboard retry that idempotent cleanup using the
+                        # channel recorded in the original deletion audit event.
+                        previous_delete = None
+                        if not rows:
+                            previous_delete = await session.scalar(
+                                select(AuditLogEntry).where(
+                                    AuditLogEntry.guild_id == guild_id,
+                                    AuditLogEntry.event_type == "reaction_role_panel_deleted",
+                                    AuditLogEntry.resource_type == "discord_message",
+                                    AuditLogEntry.resource_id == mid,
+                                ).order_by(AuditLogEntry.id.desc()).limit(1)
+                            )
+                        if previous_delete is None or previous_delete.channel_id is None:
+                            raise HTTPException(status_code=404, detail="Published reaction-role panel was not found.")
+                        channel_id = previous_delete.channel_id
+                    else:
+                        if len(panel_rows) != len(rows):
+                            raise HTTPException(
+                                status_code=409,
+                                detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
+                            )
+                        channel_id = panel_rows[0].channel_id
+                        option_count = len(panel_rows)
+                        for row in panel_rows:
+                            await session.delete(row)
+                        session.add(AuditLogEntry(
+                            guild_id=guild_id, event_type="reaction_role_panel_deleted",
+                            actor_id=actor_id, channel_id=channel_id,
+                            resource_type="discord_message", resource_id=mid,
+                            details={"option_count": option_count},
+                        ))
             # Mappings are committed before the external Discord delete. If
             # Discord is temporarily unavailable, the remaining message is inert:
             # all queued/new bot events fail closed because no mapping remains.
