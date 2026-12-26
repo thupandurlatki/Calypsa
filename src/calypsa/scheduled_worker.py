@@ -26,7 +26,7 @@ from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
 from calypsa.massban_approvals import MassbanApprovalError, execute_approved_massban
 from calypsa.models import ChannelLockState
-from calypsa.moderation import ModerationError, ModerationService
+from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.security import QuarantineService
@@ -618,7 +618,10 @@ class ScheduledJobWorker:
                 )
                 ambiguous_moderation = (
                     job.job_type == "moderation_action"
-                    and not isinstance(exc, (ModerationError, SchedulerError))
+                    and (
+                        isinstance(exc, ModerationOutcomeUnknown)
+                        or not isinstance(exc, (ModerationError, SchedulerError))
+                    )
                 )
                 ambiguous_channel = (
                     job.job_type == "channel_action"
@@ -664,6 +667,7 @@ class ScheduledJobWorker:
                 ) or (
                     job.job_type == "moderation_action"
                     and isinstance(exc, ModerationError)
+                    and not isinstance(exc, ModerationOutcomeUnknown)
                 ) or (
                     job.job_type == "channel_action"
                     and isinstance(exc, ChannelManagementError)
