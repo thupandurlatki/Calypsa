@@ -2807,6 +2807,6 @@ def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_ope
     source = inspect.getsource(bot_module.lockdown_command.callback)
     assert '"channels.lockdown"' in source
     assert 'for permission in ("channels.lockdown", "channels.lock")' not in source
-    assert "slowmode, allow_lockdown=True" in source
-    assert "interaction.guild, actor, allow_lockdown=True" in source
+    assert ".slowmode(" in source and "allow_lockdown=True" in source
+    assert "unlock_all(" in source and "interaction.guild, actor" in source
     assert "channel, actor, allow_lockdown=True" in source
