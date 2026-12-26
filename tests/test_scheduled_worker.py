@@ -426,3 +426,80 @@ async def test_definite_channel_action_rejection_remains_terminal_failure():
                 assert await SchedulerService(session).claim_due() == []
     finally:
         await engine.dispose()
+
+@pytest.mark.parametrize("job_type", ["community_poll_create", "community_giveaway_create"])
+@pytest.mark.asyncio
+async def test_ambiguous_community_creation_is_not_automatically_retried(job_type):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def publish_then_fail(_guild_id, _payload, _job_id):
+        calls.append("published")
+        raise RuntimeError("database persistence failed after the Discord announcement")
+
+    worker.handlers[job_type] = publish_then_fail
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type=job_type, payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert stored.delivery_started_at is not None
+            events = (await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 900,
+                AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+            ))).all()
+            assert len(events) == 1
+            assert events[0].details["job_id"] == job.id
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["published"]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.parametrize("job_type", ["community_poll_create", "community_giveaway_create"])
+@pytest.mark.asyncio
+async def test_community_creation_preflight_scheduler_error_is_terminal(job_type):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+
+    async def reject_before_discord(_guild_id, _payload, _job_id):
+        raise SchedulerError("Target channel is unavailable.")
+
+    worker.handlers[job_type] = reject_before_discord
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type=job_type, payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "failed"
+            assert stored.attempts == 1
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+    finally:
+        await engine.dispose()
