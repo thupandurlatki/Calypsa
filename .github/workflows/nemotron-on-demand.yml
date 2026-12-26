@@ -171,13 +171,18 @@ jobs:
               if len(value) <= limit:
                   return value, False
               boundary = value.rfind("\n", 0, limit)
-              end = boundary + 1 if boundary >= 0 else limit
-              return value[:end], True
+              if boundary < 0:
+                  print("::warning::A single diff line exceeds the review limit; that line was cut mid-line.")
+                  return value[:limit] + "\n[TRUNCATED: one source line exceeded the review character limit.]\n", True
+              return value[:boundary + 1], True
 
           _truncation_probe = "first\nsecond\nthird"
           _truncated_probe, _was_truncated_probe = truncate_diff(_truncation_probe, 8)
           if not _was_truncated_probe or not _truncated_probe.endswith("\n"):
               raise RuntimeError("Diff truncation did not preserve the last complete line.")
+          _single_line_probe, _single_line_truncated = truncate_diff("x" * 20, 8)
+          if not _single_line_truncated or "[TRUNCATED:" not in _single_line_probe or not _single_line_probe.endswith("\n"):
+              raise RuntimeError("Single-line diff truncation did not include an explicit marker.")
 
           _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
           if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
@@ -353,7 +358,7 @@ jobs:
               f"- **Model:** `{model}`\n"
               f"- **PR:** #{pr_number}\n"
               f"- **Review type:** advisory, read-only; not an approval\n\n"
-              + ("**Warning:** The diff was truncated to the first 120,000 characters.\n\n" if was_truncated else "")
+              + (f"**Warning:** The diff was truncated to the first 120,000 characters. See [the full PR diff](https://github.com/{repo}/pull/{pr_number}.diff) for omitted changes.\n\n" if was_truncated else "")
               + review[:18000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
