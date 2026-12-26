@@ -1,6 +1,6 @@
 # Calypsa AI Review Models
 
-This page documents the optional, read-only AI reviewers available to the repository. All model calls are made by GitHub Actions through OpenRouter; no local terminal, IDE, or JavaScript SDK is required.
+This page documents the optional, read-only AI reviewers available to the repository. All reviews run in GitHub Actions: Gemini uses Google's Generative Language API directly, while Nemotron and the generic free-model fallback use OpenRouter. No local terminal, IDE, or JavaScript SDK is required.
 
 ## Automatic review
 
@@ -29,13 +29,13 @@ Open GitHub Actions and choose **On-demand AI Review**. Enter the pull-request n
 | Recursive Flint Latest | `~recursive/flint-latest:free` | Automatically routes to the latest free Flint-family model |
 | Prime Intellect INTELLECT-4 | `prime-intellect/intellect-4:free` | Long-context and agentic-oriented review; tool execution is not enabled in this workflow |
 
-All selected reviewers receive the PR diff as untrusted text. They cannot access repository secrets other than the OpenRouter key needed for the API request, and they do not get write permission to source files, approve PRs, merge, or deploy. Their output is posted as a PR comment and must be checked by a human.
+All reviewers receive the PR diff as untrusted text after best-effort secret redaction. Gemini receives the `GEMINI_API_KEY`; the OpenRouter jobs receive the `OPENROUTER_API_KEY`. The model receives only the diff and review prompt, not the key values or other repository secrets. GitHub tokens are scoped to reading the PR and posting a comment; reviewers cannot write source files, approve PRs, merge, or deploy. Their output is advisory and must be checked by a human.
 
 ## Secrets
 
 Only these existing repository Actions secrets are required:
 
-- `GEMINI_API_KEY` for the Gemini primary reviewer.
+- `GEMINI_API_KEY` for the Gemini primary reviewer. This key is passed only to the Gemini API request step and is never included in the diff or model prompt.
 - `OPENROUTER_API_KEY` for Nemotron and the other OpenRouter-hosted models.
 
 Do not paste API keys into workflow files, PR comments, or chat. Do not create a new key for each model: one OpenRouter key is shared across supported models.
