@@ -2075,3 +2075,11 @@ a panel with 25 options is never partially displayed. Legacy reaction-role
 mappings are queried separately with their own 100-row cap. The API regression
 test covers more than 100 panel mappings and confirms complete options plus
 legacy visibility.
+
+
+## Legacy reaction mapping visibility guard (Part 645)
+
+The Dashboard legacy reaction-mapping list excludes the entire
+`__calypsa_` internal namespace, not only the panel prefixes currently
+recognized by the frontend. This prevents unknown or future internal panel
+rows from appearing as if they were manually configured legacy mappings.
