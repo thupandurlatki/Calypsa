@@ -264,7 +264,7 @@ async def test_dashboard_purge_rejects_non_text_target_and_unbounded_amount(monk
 
 
 @pytest.mark.asyncio
-async def test_dashboard_global_lockdown_modes_require_exact_confirmation_and_queue_without_channel_id():
+async def test_dashboard_global_lockdown_modes_require_exact_confirmation_and_queue_without_channel_id(monkeypatch):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     db = _Database(sessions)

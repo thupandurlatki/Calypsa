@@ -839,10 +839,10 @@ class PrefixCommands(commands.Cog):
     async def lockdown_prefix(
         self, ctx: commands.Context, mode: str, seconds: str | None = None,
     ) -> None:
-        """Modes: full, slow [seconds], disable (no confirmation prompt); global slowmode requires channels.lockdown and channels.slowmode.
+        """Modes: full, slow [seconds], disable (no confirmation prompt); global slowmode requires channels.lockdown.
 
         Use `;lockdown full`, `;lockdown slow [seconds]`, or `;lockdown disable`.
-        Global slowmode requires channels.lockdown and channels.slowmode.
+        Global slowmode requires channels.lockdown.
         """
 
         await self._lockdown(ctx, mode, seconds)
@@ -898,7 +898,9 @@ class PrefixCommands(commands.Cog):
                 async with semaphore:
                     try:
                         async with database.session() as session:
-                            await ChannelManagementService(session).slowmode(channel, actor, duration)
+                            await ChannelManagementService(session).slowmode(
+                                channel, actor, duration, allow_lockdown=True,
+                            )
                         return True, None
                     except ChannelManagementError as exc:
                         return False, f"#{channel.name}: {exc}"
@@ -933,7 +935,9 @@ class PrefixCommands(commands.Cog):
                 if not (await RBACService(session).check(subject, "channels.lockdown")).allowed:
                     await ctx.reply("Missing Calypsa permission: channels.lockdown.", mention_author=False)
                     return
-                restored, failures = await ChannelManagementService(session).unlock_all(guild, actor)
+                restored, failures = await ChannelManagementService(session).unlock_all(
+                    guild, actor, allow_lockdown=True,
+                )
             summary = (
                 f"✅ **Full-server lockdown successfully disabled.**\n"
                 f"Channels restored: {restored}\n"
@@ -957,15 +961,17 @@ class PrefixCommands(commands.Cog):
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         async with database.session() as session:
             rbac = RBACService(session)
-            if not (await rbac.check(subject, "channels.lockdown")).allowed or not (await rbac.check(subject, "channels.lock")).allowed:
-                await ctx.reply("Missing Calypsa permission: channels.lockdown / channels.lock.", mention_author=False)
+            if not (await rbac.check(subject, "channels.lockdown")).allowed:
+                await ctx.reply("Missing Calypsa permission: channels.lockdown.", mention_author=False)
                 return
         locked_count = 0
         failures = []
         for channel in channels:
             try:
                 async with database.session() as session:
-                    await ChannelManagementService(session).lock(channel, actor)
+                    await ChannelManagementService(session).lock(
+                        channel, actor, allow_lockdown=True,
+                    )
                 locked_count += 1
             except ChannelManagementError as exc:
                 failures.append(f"{channel.name}: {exc}")
