@@ -2071,7 +2071,7 @@ must recover the channel from the committed deletion audit event and finish
 the idempotent Discord DELETE. Verify it leaves no role mappings and does not
 create a second deletion audit event.
 
-## Phase 16 continuation — Dashboard and external-action safety (Parts 639–657)
+## Phase 16 continuation — Dashboard and external-action safety (Parts 639–660)
 
 - **Part 639:** Failed role-panel activation now returns actionable channel/message identifiers when compensating Discord cleanup also fails; uncommitted mappings remain rolled back and the inert placeholder can be removed manually.
 - **Part 640:** The `/role permission` description explains Discord's 25-choice autocomplete limit and directs staff to the complete two-page 40-key permission catalog.
@@ -2111,3 +2111,12 @@ Timed role-mute and role-unmute failures that persist a `partial` case now raise
 ### Part 659 — report uncertain moderation outcomes accurately
 
 Prefix and slash moderation commands now distinguish definite denials from unknown and partially completed Discord actions. Unknown/partial responses include the moderation case context and explicitly tell staff to inspect Discord before retrying, rather than incorrectly saying that the action was denied.
+
+### Part 660 — apply self-service role-panel selections atomically
+
+Reaction, button and dropdown role panels now compute the complete role set
+from the freshly fetched member state and apply it through one Discord member
+edit. This avoids a half-applied unique selection when a separate add-role
+request succeeds but the following remove-role request fails. Existing roles
+outside the panel are preserved, and the existing audit, RBAC, hierarchy and
+cross-service panel-lock behavior remains intact.
