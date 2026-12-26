@@ -829,3 +829,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the retry does not create a duplicate deletion audit event.
 - [ ] Verify a missing message with no mapping and no prior deletion event still returns 404.
 - [ ] Verify mixed legacy reaction mappings remain protected by the existing 409 conflict behavior.
+
+
+## Dashboard retry interaction for panel deletion (Part 636)
+
+- [ ] Verify the Dashboard keeps the panel visible and retry button available after an actionable 502 from Discord message deletion.
+- [ ] Verify a second explicit click succeeds and only two one-shot DELETE requests were sent.
+- [ ] Verify the frontend does not automatically replay the failed mutation.
