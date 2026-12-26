@@ -55,7 +55,7 @@ No credit purchase is required for the free endpoints. Do not buy credits just t
 - Redaction is not a guarantee. Never commit credentials, private user data, private messages, or confidential production information to a PR diff.
 - NVIDIA's free Nemotron endpoint terms restrict uploading confidential information or personal data. Check the current terms on the provider's model page before using those models.
 - The workflow currently sends a text diff only. It does not attach screenshots, image files, audio, or video to multimodal models.
-- Large diffs are limited to the first 60,000 characters. A review may therefore omit later changes.
+- Large diffs are limited to 60,000 characters and are cut at the last complete line before the limit where possible. Review comments warn when truncation occurs, but later changes may still be omitted.
 - Empty, malformed, unavailable, or rate-limited model responses are treated as failed reviews, not as successful approvals.
 - AI findings can be wrong. Verify each finding against the actual code and tests before changing anything.
 
