@@ -261,3 +261,58 @@ def test_dashboard_panel_deletion_uses_exclusive_cross_service_lock():
     database_cleanup = handler.index("await session.delete(row)")
     assert handler.index("shared=False", lock) < discord_delete
     assert database_cleanup < discord_delete
+
+
+def test_dashboard_role_panel_persists_mappings_before_activating_discord_message():
+    import inspect
+    import calypsa.dashboard_extensions as dashboard_extensions
+
+    source = inspect.getsource(
+        dashboard_extensions.register_dashboard_extension_routes,
+    )
+    create_route = source.index(
+        '@app.post("/api/v1/guilds/{guild_id}/roles/reaction-panels"'
+    )
+    delete_route = source.index(
+        '@app.delete("/api/v1/guilds/{guild_id}/roles/reaction-panels/',
+        create_route,
+    )
+    handler = source[create_route:delete_route]
+
+    placeholder = handler.index('"Preparing Calypsa role panel…"')
+    exclusive_lock = handler.index("reaction_role_panel_access_lock(")
+    mapping_insert = handler.index("session.add_all([", exclusive_lock)
+    flush = handler.index("await session.flush()", mapping_insert)
+    activation = handler.index(
+        '"PATCH", f"/channels/{channel_id}/messages/{message_id}"',
+        flush,
+    )
+    reaction_seed = handler.index(
+        '"/channels/{channel_id}/messages/{message_id}/reactions/',
+        activation,
+    )
+
+    assert placeholder < exclusive_lock < mapping_insert < flush < activation
+    assert activation < reaction_seed
+    assert "shared=False" in handler[exclusive_lock:activation]
+
+
+def test_dashboard_role_panel_creation_cleans_up_uncommitted_placeholder():
+    import inspect
+    import calypsa.dashboard_extensions as dashboard_extensions
+
+    source = inspect.getsource(
+        dashboard_extensions.register_dashboard_extension_routes,
+    )
+    create_route = source.index(
+        '@app.post("/api/v1/guilds/{guild_id}/roles/reaction-panels"'
+    )
+    delete_route = source.index(
+        '@app.delete("/api/v1/guilds/{guild_id}/roles/reaction-panels/',
+        create_route,
+    )
+    handler = source[create_route:delete_route]
+
+    cleanup = handler.index('"DELETE", f"/channels/{channel_id}/messages/{message_id}"')
+    assert handler.index("except Exception:", handler.index("await session.flush()")) < cleanup
+    assert "allow_not_found=True" in handler[cleanup:cleanup + 180]
