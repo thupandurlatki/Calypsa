@@ -99,6 +99,12 @@ jobs:
           end
 
           abort "Expected at least four guarded AI reviewer prompts" if review_prompt_count < 4
+          on_demand = File.read(".github/workflows/nemotron-on-demand.yml")
+          abort "Internal AI comment trigger is missing" unless on_demand.include?("  issue_comment:\\n    types: [created]")
+          abort "AI comment trigger is not restricted to repository owner" unless on_demand.include?("github.event.comment.user.login == github.repository_owner") && on_demand.include?("startsWith(github.event.comment.body, '/ai-review ')")
+          abort "AI review command parser or its self-test is missing" unless on_demand.include?("def parse_ai_review_command(body)") && on_demand.include?("AI review comment command parser self-test failed.")
+          abort "AI review task limit is missing" unless on_demand.include?("strip()[:500]")
+          abort "Internal AI delegation is undocumented" unless File.read("AI_REVIEW_MODELS.md").include?("/ai-review model=<free-model-id> task=<optional focus>")
           abort "No embedded AI-review Python scripts found" if python_files.empty?
           abort "No secret-redactor helpers found" if redactor_files.empty?
           File.write("/tmp/calypsa_ai_python_files.txt", python_files.join("\n"))
