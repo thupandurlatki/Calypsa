@@ -400,6 +400,8 @@ def test_community_serializer_includes_guild_invite_attributions():
         "source": "invite",
         "joined_at": "2026-12-26T00:00:00+00:00",
         "account_created_at": "2024-01-01T00:00:00+00:00",
+        "account_age_days_at_join": 1090,
+        "new_account_at_join": False,
     }]
     assert payload["invite_leaderboard"] == [{"inviter_id": "200", "invite_count": 1}]
     assert payload["invites"][0]["account_age_days_at_join"] == 1090
