@@ -5729,3 +5729,16 @@ error detail reaches the operator without automatically replaying the
 mutation. Existing authorization, channel/role validation, audit behavior,
 bot-side role selection, deletion retry, slash/prefix commands and database
 schema remain unchanged.
+
+
+### Part 640 — make the RBAC autocomplete choice limit explicit
+
+Discord permits at most 25 autocomplete choices in one response, while Calypsa
+has 40 registered permission keys. The autocomplete already searches the full
+catalog as the user types and the prefix/slash `permission-catalog` commands
+browse every key in two pages. Clarify this directly in the `/role permission`
+option description so the initial 25-item dropdown is not mistaken for an
+incomplete catalog. Extend the command-parity regression test to pin the
+description to the actual Discord limit and the full-catalog command. No
+authorization logic, permission key, role behavior, API, Dashboard route,
+schema or migration changes.

@@ -51,3 +51,14 @@ Apply with `alembic upgrade head` after setting `DATABASE_URL`. The RBAC migrati
 ## Two-person massban approval
 
 Massban initiation, bypass and review are deliberately separate permissions. `moderation.massban` allows a moderator to submit a bounded request; `moderation.massban.approve` allows a different staff member to inspect, approve or reject it. The built-in Moderator role receives `moderation.massban.approve` but does not receive `moderation.massban` or `moderation.massban.bypass_approval` by default. `moderation.massban.bypass_approval` is an explicit opt-in permission: a holder who also has `moderation.massban` can request direct execution without a second-staff approval. The shared direct-execution service is the final authorization boundary and rechecks `moderation.massban`, `moderation.massban.bypass_approval`, and `moderation.ban` together before writing the bypass audit event or running any ban (Part 566); command-level checks remain as early feedback and slash confirmation-time protection. Direct execution still passes through `ModerationService`, which enforces Discord Ban Members permission, target exemptions and role hierarchy and creates normal moderation cases. Every direct bypass writes a `massban_approval_bypassed` audit event with actor and target IDs. Without the bypass permission, the ordinary independent-review route remains in force: the reviewer must hold `moderation.massban.approve` and `moderation.ban`, and cannot be the requester. Admin wildcard and guild-owner RBAC bypass include the catalog permissions; Moderator does not receive bypass by default.
+
+
+## Permission autocomplete and complete catalog
+
+Discord limits an autocomplete response to 25 choices. The `/role permission`
+option therefore shows up to 25 relevant matches at a time, not all 40 catalog
+entries in a single empty-query dropdown. Type a namespace such as
+`moderation.`, a permission segment, or more of the key to narrow the matches;
+all registered keys remain searchable. To browse every key without filtering,
+use `/permission-catalog` or `;permission-catalog` (20 entries per page).
+This is a Discord client/API limit, not a missing or truncated RBAC catalog.

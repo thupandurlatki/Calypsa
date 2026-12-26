@@ -2023,3 +2023,14 @@ and the leftover message cannot grant roles. Do not retry Publish blindly
 until the placeholder is removed; use the explicit error details to clean it
 up first. Cancellation continues to propagate unchanged after best-effort
 cleanup.
+
+
+## RBAC permission selection (Part 640)
+
+The `/role permission` autocomplete returns no more than 25 suggestions
+because Discord caps autocomplete responses at 25 choices. This does not mean
+the RBAC catalog is missing entries. Type a namespace (for example
+`moderation.`) or additional permission text to filter across all registered
+keys. For the complete catalog, use `/permission-catalog` or
+`;permission-catalog`; each command displays 20 keys per page. The slash
+option description now calls out this distinction.
