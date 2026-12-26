@@ -462,10 +462,10 @@ export default function DashboardExtensions({ guildId }: Props) {
                 </select></label>
                 <label><span>Maximum messages (1–100)</span><input type="number" min="1" max="100" step="1" value={purgeAmount}
                   onChange={event => { setPurgeAmount(event.target.value); setPurgeConfirmation(""); }} required /></label>
-                <label className="operations-wide"><span>Type PURGE {purgeAmount} to confirm</span><input value={purgeConfirmation}
-                  onChange={event => setPurgeConfirmation(event.target.value)} placeholder={`PURGE ${purgeAmount}`} autoComplete="off" required /></label>
+                <label className="operations-wide"><span>Type PURGE {Number(purgeAmount)} to confirm</span><input value={purgeConfirmation}
+                  onChange={event => setPurgeConfirmation(event.target.value)} placeholder={`PURGE ${Number(purgeAmount)}`} autoComplete="off" required /></label>
                 <button type="submit" className="danger-button"
-                  disabled={busy || !purgeTarget || !Number.isInteger(Number(purgeAmount)) || Number(purgeAmount) < 1 || Number(purgeAmount) > 100 || purgeConfirmation.trim() !== `PURGE ${purgeAmount}`}>
+                  disabled={busy || !purgeTarget || !Number.isInteger(Number(purgeAmount)) || Number(purgeAmount) < 1 || Number(purgeAmount) > 100 || purgeConfirmation.trim() !== `PURGE ${Number(purgeAmount)}`}>
                   Purge messages
                 </button>
               </form>}
