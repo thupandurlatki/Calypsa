@@ -43,7 +43,7 @@ Do not paste API keys into workflow files, PR comments, or chat. Do not create a
 
 OpenRouter's current free-variant rules state a limit of 20 requests/minute and 50 requests/day per account; failed attempts count toward the daily cap. These limits can change. This repository intentionally uses on-demand selection for heavier models to conserve quota. Do not purchase credits just to raise the limit.
 
-Never send credentials, private user data, tokens, private messages, or confidential production data to free model endpoints. In particular, the Super VL free endpoint has NVIDIA data-use conditions described on its model page.
+Never send credentials, private user data, tokens, private messages, or confidential production data to free model endpoints. The workflows now redact common API-key/token formats, secret-like assignments, database URLs, and PEM private-key blocks from PR diffs before external review. This is best-effort filtering, not a guarantee: do not commit secrets or include confidential material in a PR diff. In particular, NVIDIA's free Nemotron endpoints have data-use terms that prohibit uploading confidential information or personal data; review each model's endpoint terms before use.
 
 ## Current limitations
 
