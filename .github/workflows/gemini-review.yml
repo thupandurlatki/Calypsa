@@ -21,6 +21,8 @@ jobs:
       pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      gemini_configured: ${{ steps.auth.outputs.configured }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -81,6 +83,18 @@ jobs:
                   total += count
               return value, total
 
+          def truncate_diff(value, limit=60000):
+              if len(value) <= limit:
+                  return value, False
+              boundary = value.rfind("\n", 0, limit)
+              end = boundary + 1 if boundary >= 0 else limit
+              return value[:end], True
+
+          _truncation_probe = "first\nsecond\nthird"
+          _truncated_probe, _was_truncated_probe = truncate_diff(_truncation_probe, 8)
+          if not _was_truncated_probe or not _truncated_probe.endswith("\n"):
+              raise RuntimeError("Diff truncation did not preserve the last complete line.")
+
           _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
           if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
               raise RuntimeError("Secret redactor altered a GitHub Actions secret expression.")
@@ -133,8 +147,7 @@ jobs:
           diff, redacted_count = redact_secrets(diff)
           if redacted_count:
               print(f"::warning::Redacted {redacted_count} potential secret value(s) before Gemini review.")
-          was_truncated = len(diff) > 60000
-          diff = diff[:60000]
+          diff, was_truncated = truncate_diff(diff)
 
           system_prompt = (
               "You are Calypsa's independent, read-only pull-request reviewer. "
@@ -214,7 +227,10 @@ jobs:
       pull-requests: write
     if: >-
       always() &&
-      needs.review.result == 'failure' &&
+      (
+        needs.review.result == 'failure' ||
+        needs.review.outputs.gemini_configured != 'true'
+      ) &&
       needs.nemotron-review.result != 'success' &&
       (
         github.event.pull_request.head.repo.full_name == github.repository
@@ -257,6 +273,18 @@ jobs:
                   value, count = pattern.subn(replacement, value)
                   total += count
               return value, total
+
+          def truncate_diff(value, limit=60000):
+              if len(value) <= limit:
+                  return value, False
+              boundary = value.rfind("\n", 0, limit)
+              end = boundary + 1 if boundary >= 0 else limit
+              return value[:end], True
+
+          _truncation_probe = "first\nsecond\nthird"
+          _truncated_probe, _was_truncated_probe = truncate_diff(_truncation_probe, 8)
+          if not _was_truncated_probe or not _truncated_probe.endswith("\n"):
+              raise RuntimeError("Diff truncation did not preserve the last complete line.")
 
           _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
           if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
@@ -318,8 +346,7 @@ jobs:
           diff, redacted_count = redact_secrets(diff)
           if redacted_count:
               print(f"::warning::Redacted {redacted_count} potential secret value(s) before external AI review.")
-          was_truncated = len(diff) > 60000
-          diff = diff[:60000]
+          diff, was_truncated = truncate_diff(diff)
 
           system_prompt = (
               "You are Calypsa's backup, read-only pull-request code reviewer. "
@@ -455,6 +482,18 @@ jobs:
                   total += count
               return value, total
 
+          def truncate_diff(value, limit=60000):
+              if len(value) <= limit:
+                  return value, False
+              boundary = value.rfind("\n", 0, limit)
+              end = boundary + 1 if boundary >= 0 else limit
+              return value[:end], True
+
+          _truncation_probe = "first\nsecond\nthird"
+          _truncated_probe, _was_truncated_probe = truncate_diff(_truncation_probe, 8)
+          if not _was_truncated_probe or not _truncated_probe.endswith("\n"):
+              raise RuntimeError("Diff truncation did not preserve the last complete line.")
+
           _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
           if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
               raise RuntimeError("Secret redactor altered a GitHub Actions secret expression.")
@@ -515,8 +554,7 @@ jobs:
           diff, redacted_count = redact_secrets(diff)
           if redacted_count:
               print(f"::warning::Redacted {redacted_count} potential secret value(s) before external AI review.")
-          was_truncated = len(diff) > 60000
-          diff = diff[:60000]
+          diff, was_truncated = truncate_diff(diff)
 
           system_prompt = (
               "You are an independent, read-only code reviewer for Calypsa. "
