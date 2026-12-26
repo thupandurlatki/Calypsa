@@ -32,11 +32,93 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
+      - name: Validate AI review workflow YAML
+        run: |
+          ruby -ryaml -e '
+          ARGV.each do |path|
+            YAML.parse_file(path)
+            puts "Validated #{path}"
+          end
+          ' .github/workflows/gemini-review.yml .github/workflows/nemotron-on-demand.yml
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+      - name: Compile AI review scripts and run secret-redaction self-tests
+        run: |
+          ruby -ryaml - <<'RUBY'
+          workflows = [
+            ".github/workflows/gemini-review.yml",
+            ".github/workflows/nemotron-on-demand.yml"
+          ]
+          python_files = []
+          redactor_files = []
+          review_prompt_count = 0
+
+          workflows.each do |path|
+            parsed = YAML.load_file(path)
+            parsed.fetch("jobs").each do |job_name, job|
+              (job["steps"] || []).each_with_index do |step, index|
+                run_script = step["run"]
+                next unless run_script
+
+                if run_script.include?("system_prompt = (")
+                  boundary_markers = [
+                    "The AI agents are internal development reviewers only",
+                    "do not propose user-facing AI commands",
+                    "Review existing Dashboard compatibility only when the diff changes it"
+                  ]
+                  missing = boundary_markers.reject { |marker| run_script.include?(marker) }
+                  abort "AI reviewer prompt in #{path} / #{job_name} is missing its internal-only boundary: #{missing.join(", ")}" unless missing.empty?
+                  review_prompt_count += 1
+                end
+
+                heredoc = run_script.match(/python - <<.PY.\n(.*?)\nPY/m)
+                next unless heredoc
+
+                safe_job = job_name.to_s.gsub(/[^a-zA-Z0-9_-]/, "_")
+                prefix = File.basename(path).gsub(/[^a-zA-Z0-9_-]/, "_")
+                python_path = "/tmp/calypsa_ai_script_#{prefix}_#{safe_job}_#{index}.py"
+                File.write(python_path, heredoc[1])
+                python_files << python_path
+
+                helper_start = heredoc[1].index("SECRET_PATTERNS = [")
+                helper_end = heredoc[1].index("\napi_key = os.environ", helper_start || 0)
+                next unless helper_start && helper_end
+
+                helper_source = "import re\n\n" + heredoc[1][helper_start...helper_end]
+                helper_path = "/tmp/calypsa_ai_redactor_#{prefix}_#{safe_job}_#{index}.py"
+                File.write(helper_path, helper_source)
+                redactor_files << helper_path
+              end
+            end
+          end
+
+          abort "Expected at least four guarded AI reviewer prompts" if review_prompt_count < 4
+          on_demand = File.read(".github/workflows/nemotron-on-demand.yml")
+          abort "Internal AI comment trigger is missing" unless on_demand.include?("  issue_comment:\n    types: [created]")
+          abort "AI comment trigger is not restricted to repository owner" unless on_demand.include?("github.event.comment.user.login == github.repository_owner") && on_demand.include?("startsWith(github.event.comment.body, '/ai-review ')")
+          abort "AI review command parser or its self-test is missing" unless on_demand.include?("def parse_ai_review_command(body)") && on_demand.include?("AI review comment command parser self-test failed.")
+          abort "AI review task limit is missing" unless on_demand.include?("strip()[:500]")
+          abort "Internal AI delegation is undocumented" unless File.read("AI_REVIEW_MODELS.md").include?("/ai-review model=<free-model-id> task=<optional focus>")
+          abort "No embedded AI-review Python scripts found" if python_files.empty?
+          abort "No secret-redactor helpers found" if redactor_files.empty?
+          File.write("/tmp/calypsa_ai_python_files.txt", python_files.join("\n"))
+          File.write("/tmp/calypsa_ai_redactor_files.txt", redactor_files.join("\n"))
+          puts "Extracted #{python_files.length} embedded Python scripts and #{redactor_files.length} redactor self-tests."
+          RUBY
+
+          while IFS= read -r script; do
+            python -m py_compile "$script"
+          done < /tmp/calypsa_ai_python_files.txt
+
+          while IFS= read -r redactor; do
+            python "$redactor"
+          done < /tmp/calypsa_ai_redactor_files.txt
       - name: Install project and test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
       - name: Run unit tests
@@ -119,6 +201,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -175,6 +260,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -200,6 +288,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -220,6 +311,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
       - name: Build standalone dashboard API image
         run: docker build -f Dockerfile.api -t calypsa-api:test .
       - name: Build dashboard frontend image
