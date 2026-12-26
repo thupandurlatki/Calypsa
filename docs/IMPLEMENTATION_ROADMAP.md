@@ -6050,3 +6050,25 @@ permission/hierarchy checks and dashboard panel lifecycle are unchanged. Add a
 regression proving both reaction and component paths use a single bulk member
 edit while keeping the mutation inside the shared panel lock. No schema,
 migration, permission, command syntax or Railway variable change is required.
+
+### Part 661 — prevent legacy reaction mappings from colliding with role panels
+
+Legacy single-reaction mappings and the newer reaction-role panel format both
+consume the same raw Discord reaction events. Because the database stores
+panel emojis with an internal prefix, the same visible emoji could previously
+match both a raw legacy mapping and a panel option. The bot's lookup had no
+deterministic winner, so a member could be granted the wrong role or the event
+could behave differently across query plans.
+
+Legacy mapping writes now acquire the same exclusive PostgreSQL advisory-lock
+key used by Dashboard panel creation/deletion, then reject messages that already
+contain a Calypsa-internal panel mapping. Prefix and slash commands perform the
+same validation before adding the bot's visible reaction, and the service
+rechecks under the write lock. Reaction lookup also fails closed when old or
+directly written data contains multiple matches instead of choosing arbitrarily.
+
+Regression coverage includes existing-panel rejection, ambiguous historical
+rows, command preflight ordering and a PostgreSQL concurrency test proving a
+legacy write waits for panel publication and then rejects the collision. No
+schema, migration, permission, command syntax or Railway variable change is
+required.
