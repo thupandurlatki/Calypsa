@@ -153,3 +153,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Expired worker leases for any registered external-effect job are now moved to `delivery_unknown` after the durable side-effect marker is set. They are excluded from automatic re-claim even when attempts remain; jobs that never crossed the marker can still be recovered (Part 650).
 
 - Explicit terminal external-action rejections now transition directly to `failed` even when a job has unused attempts; only classified non-terminal failures remain retryable. Ambiguous side effects still stay `delivery_unknown` (Part 651).
+
+- The Scheduled Jobs panel now uses message-specific "Mark delivered"/duplicate-risk actions only for `send_message`; all other ambiguous external actions use "Mark applied" or "Retry (verified not applied)" with the scheduler's action-specific confirmation tokens (Part 652).
