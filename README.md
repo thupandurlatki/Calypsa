@@ -2060,3 +2060,12 @@ When a panel's mappings are already disabled but Discord cannot remove the
 message, the API error now explicitly tells the operator to retry Delete panel
 first and only manually delete the Discord message if Discord remains
 unavailable. API and frontend regression tests assert this actionable guidance.
+
+
+### Part 638 — prove a later Dashboard retry recovers from cancelled cleanup
+
+Extend the real PostgreSQL deletion-cancellation test: when the compensating
+Discord DELETE is also interrupted, a later Dashboard Delete panel request
+must recover the channel from the committed deletion audit event and finish
+the idempotent Discord DELETE. Verify it leaves no role mappings and does not
+create a second deletion audit event.
