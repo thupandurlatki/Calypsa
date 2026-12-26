@@ -1871,3 +1871,17 @@ gone. Keep the lock name/key identical in both paths. Do not replace the Postgre
 transaction-level lock with an in-process `asyncio.Lock`: the bot and Dashboard API
 are separate Railway services and do not share Python memory. Non-PostgreSQL test
 backends skip the advisory lock.
+
+
+## Publishing reaction-role panels safely (Part 626)
+
+The Dashboard API must never publish a Discord message with active buttons,
+dropdowns or reaction options before its `ReactionRole` mappings are committed.
+Create an inert placeholder first. Under the matching exclusive guild/message
+advisory lock, insert mappings and the creation audit event, flush to detect DB
+errors, then patch the message with its full content/components and seed reactions.
+Commit/release the lock only after the interactive message is ready. Bot-side
+interactions take a shared lock and therefore wait until the committed mappings are
+visible. On failure, roll back and remove the placeholder/partially activated
+message; if Discord cleanup fails, the remaining message must be inert because no
+mapping was committed.
