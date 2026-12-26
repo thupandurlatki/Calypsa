@@ -2071,7 +2071,7 @@ must recover the channel from the committed deletion audit event and finish
 the idempotent Discord DELETE. Verify it leaves no role mappings and does not
 create a second deletion audit event.
 
-## Phase 16 continuation — Dashboard and external-action safety (Parts 639–662)
+## Phase 16 continuation — Dashboard and external-action safety (Parts 639–663)
 
 - **Part 639:** Failed role-panel activation now returns actionable channel/message identifiers when compensating Discord cleanup also fails; uncommitted mappings remain rolled back and the inert placeholder can be removed manually.
 - **Part 640:** The `/role permission` description explains Discord's 25-choice autocomplete limit and directs staff to the complete two-page 40-key permission catalog.
@@ -2138,3 +2138,11 @@ message, emoji and both role IDs, and directs the manager to remove the
 conflicting legacy mapping using the existing Dashboard control. The API
 compares normalized Unicode/custom-emoji identities; existing panel and legacy
 mapping data remains visible, and no database migration is required.
+
+### Part 663 — find older reaction-role conflicts outside the 100-row preview
+
+Dashboard conflict detection now checks legacy mappings attached to the
+published panel messages independently of the normal 100-row legacy preview.
+It appends only older conflicting mappings to the API response, preserving
+the bounded list while ensuring every detected collision remains removable
+from Extended Management.
