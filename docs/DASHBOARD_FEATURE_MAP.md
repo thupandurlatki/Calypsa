@@ -132,3 +132,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - The bot's per-member/per-panel interaction lock now retains its registry entry while either a role-selection task holds it or waits for it. The entry is removed after the final holder/waiter exits, including cancellation, preventing an unlocked-but-queued waiter from being separated from later interactions (Part 643).
+
+
+- Role lifecycle inspection now caps the number of published panels rather than applying a combined 100-row cap to panel options and legacy mappings. All options belonging to each of the newest 100 panels are returned together; up to 100 legacy mappings remain independently visible (Part 644).

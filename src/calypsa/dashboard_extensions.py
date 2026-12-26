@@ -14,7 +14,7 @@ import httpx
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from calypsa.audit_logging import AuditLogService
@@ -599,11 +599,53 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
         if not permissions.get("roles.manage", False):
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        panel_prefixes = tuple(
+            _reaction_panel_prefix(panel_type, selection_mode)
+            for panel_type in ("reaction", "buttons", "select")
+            for selection_mode in ("multi", "unique")
+        )
+        panel_predicates = tuple(
+            ReactionRole.emoji.startswith(prefix, autoescape=True)
+            for prefix in panel_prefixes
+        )
+        panel_filter = or_(*panel_predicates)
         async with db.session() as session:
             autorole = await session.get(GuildAutoRole, guild_id)
-            reactions = list((await session.scalars(
-                select(ReactionRole).where(ReactionRole.guild_id == guild_id)
-                .order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc()).limit(100)
+            # Bound the number of panels, not the number of mapping rows. A
+            # 25-option panel must never be split by a row-level LIMIT when a
+            # guild has more than four other panels.
+            panel_groups = list((await session.execute(
+                select(
+                    ReactionRole.message_id,
+                    ReactionRole.channel_id,
+                    func.max(ReactionRole.created_at).label("latest_created_at"),
+                    func.max(ReactionRole.id).label("latest_id"),
+                ).where(
+                    ReactionRole.guild_id == guild_id,
+                    panel_filter,
+                ).group_by(
+                    ReactionRole.message_id,
+                    ReactionRole.channel_id,
+                ).order_by(
+                    func.max(ReactionRole.created_at).desc(),
+                    func.max(ReactionRole.id).desc(),
+                ).limit(100)
+            )).all())
+            panel_message_ids = [int(row.message_id) for row in panel_groups]
+            panel_rows = []
+            if panel_message_ids:
+                panel_rows = list((await session.scalars(
+                    select(ReactionRole).where(
+                        ReactionRole.guild_id == guild_id,
+                        ReactionRole.message_id.in_(panel_message_ids),
+                        panel_filter,
+                    ).order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc())
+                )).all())
+            legacy_reactions = list((await session.scalars(
+                select(ReactionRole).where(
+                    ReactionRole.guild_id == guild_id,
+                    ~panel_filter,
+                ).order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc()).limit(100)
             )).all())
             temporary = list((await session.scalars(
                 select(TemporaryDiscordRole).where(
@@ -612,7 +654,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 ).order_by(TemporaryDiscordRole.expires_at.asc(), TemporaryDiscordRole.id.asc()).limit(100)
             )).all())
         panel_map: dict[int, dict[str, Any]] = {}
-        for row in reactions:
+        for row in panel_rows:
             panel_type = "reaction"
             selection_mode = "multi"
             option_emoji = row.emoji
@@ -644,7 +686,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
                 "emoji": row.emoji, "role_id": str(row.role_id), "created_by": str(row.created_by) if row.created_by else None,
                 "created_at": _iso(row.created_at),
-            } for row in reactions if not row.emoji.startswith("__calypsa_")],
+            } for row in legacy_reactions],
             "reaction_panels": list(panel_map.values()),
             "temporary_roles": [{
                 "id": int(row.id), "user_id": str(row.user_id), "role_id": str(row.role_id),

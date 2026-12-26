@@ -5787,3 +5787,18 @@ events and button/dropdown interactions. Add regression coverage for queued
 waiters, waiter cancellation, lock identity and final cleanup. PostgreSQL
 shared/exclusive advisory locks, role mutation, audit, authorization, panel
 deletion, prefix/slash commands and schema remain unchanged.
+
+
+### Part 644 — return complete role panels from Dashboard lifecycle inspection
+
+The role lifecycle API applied a single 100-row limit to all reaction-role
+mappings before grouping them into panels. Since one panel can contain up to
+25 options, this could split a panel or hide newer panels whenever a guild
+contained more than 100 total mappings. Separate panel and legacy queries:
+first select at most 100 newest panel groups, then fetch every option belonging
+to those groups; query up to 100 legacy mappings independently. Add an
+end-to-end SQLite/API regression test covering six 25-option panels (150
+mappings) plus a legacy mapping, verifying every panel remains complete and
+the legacy entry remains visible. Existing Dashboard payload shape, role
+panel ordering, RBAC, audit, bot interactions, prefix/slash commands, schema
+and Railway environment remain unchanged.
