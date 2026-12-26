@@ -5662,3 +5662,17 @@ mapping is gone and exactly one `reaction_role_panel_deleted` audit event is
 committed, both when retry succeeds and when it raises an unexpected error.
 Wire this test into the PostgreSQL integration job. No schema, migration,
 runtime dependency or Railway variable changes are required.
+
+
+### Part 635 — make failed Discord panel deletion retryable from the Dashboard
+
+The panel deletion flow intentionally commits mapping removal before calling
+Discord, so an external DELETE failure leaves an inert message and returns an
+actionable 502. The Dashboard keeps the failed panel visible after a mutation
+error, but a second click previously returned 404 because the authoritative
+ReactionRole rows were already deleted. Use the existing
+`reaction_role_panel_deleted` audit event (guild, message ID and channel ID)
+as a durable retry locator when no mappings remain. Retry the idempotent Discord
+DELETE without writing a second audit event. Preserve 404 when there is no
+mapping and no prior deletion event, and keep legacy mappings protected. No
+schema, migration, dependency or Railway configuration changes are required.
