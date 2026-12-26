@@ -5535,3 +5535,22 @@ queued interactions see no mapping and fail closed. SQLite/non-PostgreSQL tests 
 the PostgreSQL-only lock while retaining the existing in-process lock. Tests cover shared/exclusive
 lock pairing, rollback on errors, backend compatibility, audit emission inside the
 caller transaction, bot lock scope and Dashboard delete ordering. No schema change, migration, dependency or Railway variable is required.
+
+
+### Part 626 — persist role-panel mappings before exposing interactive controls
+
+The Dashboard previously created the fully interactive Discord message, seeded
+reaction emojis and only then committed the corresponding `ReactionRole` rows. A
+member who clicked a button/dropdown or reacted immediately after publication could
+reach the bot before the mapping existed; the bot correctly failed closed, but the
+first valid interaction was lost. The API now creates an inert placeholder message
+without embeds, buttons, dropdowns or reaction seeds. It then opens a database
+transaction and acquires the same exclusive guild/message advisory lock used by
+panel deletion. While holding that lock it inserts the mapping and creation-audit
+rows, flushes to catch persistence failures, patches the message with the complete
+panel, and seeds reaction emojis where applicable. Only after those steps does the
+transaction commit and release the lock. Bot interactions emitted immediately after
+Discord activation block on the shared lock and then see the committed mapping.
+Any failure rolls back the transaction and triggers best-effort placeholder/message
+cleanup; if cleanup itself fails, no mapping exists, so the leftover message is
+inert. No schema change, migration, new dependency or Railway variable is required.
