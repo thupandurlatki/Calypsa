@@ -52,7 +52,7 @@ jobs:
           import re
 
           SECRET_PATTERNS = [
-              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(?!\$\{\{|\$[A-Za-z_])(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s,;]+)'), r'\1[REDACTED]'),
+              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
               (re.compile(r'(?i)\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*'), r'\1[REDACTED]'),
               (re.compile(r'\bsk-or-v1-[A-Za-z0-9_-]{16,}\b'), '[REDACTED_OPENROUTER_KEY]'),
               (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), '[REDACTED_GITHUB_TOKEN]'),
@@ -79,6 +79,12 @@ jobs:
               raise RuntimeError("Secret redactor failed its API-key self-test.")
           _pattern_probe = "SECRET_PATTERNS = []"
           if redact_secrets(_pattern_probe)[0] != _pattern_probe:
+          _code_probe = 'api_key = os.environ.get("OPENROUTER_API_KEY", "")'
+          if redact_secrets(_code_probe)[0] != _code_probe:
+              raise RuntimeError("Secret redactor modified Python environment lookup code.")
+          _quoted_secret_probe = 'MY_PASSWORD="a-very-secret-password"'
+          if "a-very-secret-password" in redact_secrets(_quoted_secret_probe)[0]:
+              raise RuntimeError("Secret redactor failed its quoted-password self-test.")
               raise RuntimeError("Secret redactor modified its own pattern definition.")
 
 
