@@ -1940,6 +1940,12 @@ class PrefixCommands(commands.Cog):
             message = await ctx.channel.fetch_message(message_id)
             if message.guild is None or message.guild.id != guild.id:
                 raise RoleLifecycleError("The message must belong to this server.")
+            # Refuse panel/legacy message conflicts before adding a visible
+            # bot reaction. The service rechecks under the same lock on write.
+            async with database.session() as session:
+                await RoleLifecycleService(session).validate_legacy_reaction_target(
+                    guild.id, message.id,
+                )
             await message.add_reaction(emoji)
             async with database.session() as session:
                 await RoleLifecycleService(session).add_reaction_role(

@@ -47,6 +47,22 @@ class RoleLifecycleService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    async def validate_legacy_reaction_target(self, guild_id: int, message_id: int) -> None:
+        """Reject legacy mappings on messages already owned by an interactive role panel."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        await self._serialize_reaction_role_panel_configuration(guild_id, message_id)
+        existing_emojis = list((await self.session.scalars(
+            select(ReactionRole.emoji).where(
+                ReactionRole.guild_id == guild_id,
+                ReactionRole.message_id == message_id,
+            )
+        )).all())
+        if any(value.startswith("__calypsa_") for value in existing_emojis):
+            raise RoleLifecycleError(
+                "This message is already a Calypsa role panel. Add or edit its options in Dashboard instead of creating a legacy reaction mapping."
+            )
+
     @staticmethod
     def _validate_id(
         value: object, label: str, *, maximum: int = 9_223_372_036_854_775_807,
@@ -70,6 +86,26 @@ class RoleLifecycleService:
         if bind.dialect.name != "postgresql":
             return
         lock_name = f"calypsa:autorole-configuration:guild:{guild_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
+    async def _serialize_reaction_role_panel_configuration(
+        self, guild_id: int, message_id: int,
+    ) -> None:
+        """Coordinate legacy mapping writes with Dashboard panel creation/deletion.
+
+        Use the same transaction-scoped exclusive advisory-lock key as
+        reaction_role_panel_access_lock so a legacy mapping cannot be added
+        to a message while an interactive panel is being created or deleted.
+        """
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            return
+        bind = get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:reaction-role-panel:guild:{guild_id}:message:{message_id}"
         await self.session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
         )
@@ -140,6 +176,9 @@ class RoleLifecycleService:
         emoji = emoji.strip()
         if not emoji or len(emoji) > 100:
             raise RoleLifecycleError("Emoji must contain 1–100 characters.")
+        # Legacy mappings and interactive panels share one raw-reaction event
+        # stream. The locked check prevents the same message from holding both.
+        await self.validate_legacy_reaction_target(guild_id, message_id)
         await self._serialize_reaction_role_configuration(guild_id, message_id, emoji)
         item = await self.session.scalar(select(ReactionRole).where(
             ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
@@ -190,15 +229,25 @@ class RoleLifecycleService:
         if not isinstance(emoji, str) or not emoji.strip() or len(emoji.strip()) > 100:
             raise RoleLifecycleError("Emoji must contain 1–100 characters.")
         emoji = emoji.strip()
-        return await self.session.scalar(select(ReactionRole).where(
-            ReactionRole.guild_id == guild_id,
-            ReactionRole.message_id == message_id,
-            ReactionRole.emoji.in_([
-                emoji,
-                f"__calypsa_reaction_multi__:{emoji}",
-                f"__calypsa_reaction_unique__:{emoji}",
-            ]),
-        ))
+        matches = list((await self.session.scalars(
+            select(ReactionRole).where(
+                ReactionRole.guild_id == guild_id,
+                ReactionRole.message_id == message_id,
+                ReactionRole.emoji.in_([
+                    emoji,
+                    f"__calypsa_reaction_multi__:{emoji}",
+                    f"__calypsa_reaction_unique__:{emoji}",
+                ]),
+            ).order_by(ReactionRole.id.asc())
+        )).all())
+        if len(matches) > 1:
+            # Older data or a pre-fix direct write may contain a legacy mapping
+            # and a panel option for the same visible emoji. Never guess which
+            # role the member intended to toggle.
+            raise RoleLifecycleError(
+                "This reaction matches multiple role mappings. Remove the conflicting legacy mapping or repair the panel before members use it."
+            )
+        return matches[0] if matches else None
 
     async def grant_temporary_role(self, guild_id: int, user_id: int, role_id: int,
                                    actor_id: int, duration: timedelta) -> TemporaryDiscordRole:

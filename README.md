@@ -2071,7 +2071,7 @@ must recover the channel from the committed deletion audit event and finish
 the idempotent Discord DELETE. Verify it leaves no role mappings and does not
 create a second deletion audit event.
 
-## Phase 16 continuation — Dashboard and external-action safety (Parts 639–660)
+## Phase 16 continuation — Dashboard and external-action safety (Parts 639–661)
 
 - **Part 639:** Failed role-panel activation now returns actionable channel/message identifiers when compensating Discord cleanup also fails; uncommitted mappings remain rolled back and the inert placeholder can be removed manually.
 - **Part 640:** The `/role permission` description explains Discord's 25-choice autocomplete limit and directs staff to the complete two-page 40-key permission catalog.
@@ -2120,3 +2120,12 @@ edit. This avoids a half-applied unique selection when a separate add-role
 request succeeds but the following remove-role request fails. Existing roles
 outside the panel are preserved, and the existing audit, RBAC, hierarchy and
 cross-service panel-lock behavior remains intact.
+
+### Part 661 — prevent legacy reaction mappings from colliding with role panels
+
+Legacy reaction-role configuration now rejects messages already used by
+interactive Calypsa role panels. The check shares the panel's PostgreSQL
+advisory lock with Dashboard publication/deletion, and prefix/slash commands
+validate before seeding a visible bot reaction. Ambiguous legacy-plus-panel
+rows left by older/direct writes fail closed rather than randomly selecting
+one of the mapped roles. No database migration is needed.

@@ -154,3 +154,72 @@ async def test_reaction_role_panel_shared_and_exclusive_advisory_locks_conflict_
         assert await try_lock(func.pg_try_advisory_xact_lock_shared) is True
     finally:
         await engine.dispose()
+
+async def test_legacy_reaction_mapping_waits_for_panel_publish_and_then_fails_closed():
+    from calypsa.role_lifecycle import reaction_role_panel_access_lock, RoleLifecycleError
+
+    engine = create_async_engine(_database_url(), pool_size=5, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_751
+    message_id = guild_id + 1
+    channel_id = guild_id + 2
+    panel_role_id = guild_id + 3
+    legacy_role_id = guild_id + 4
+    panel_locked = asyncio.Event()
+    release_panel = asyncio.Event()
+
+    async def publish_panel_mapping():
+        async with session_factory() as session:
+            async with reaction_role_panel_access_lock(
+                session, guild_id, message_id, shared=False,
+            ):
+                session.add(ReactionRole(
+                    guild_id=guild_id,
+                    channel_id=channel_id,
+                    message_id=message_id,
+                    emoji="__calypsa_reaction_multi__:✅",
+                    role_id=panel_role_id,
+                ))
+                await session.flush()
+                panel_locked.set()
+                await release_panel.wait()
+
+    async def configure_legacy_mapping():
+        async with session_factory() as session:
+            await RoleLifecycleService(session).add_reaction_role(
+                guild_id, channel_id, message_id, "✅", legacy_role_id, guild_id + 5,
+            )
+
+    panel_task = None
+    legacy_task = None
+    try:
+        await _clear_guild(session_factory, guild_id)
+        panel_task = asyncio.create_task(publish_panel_mapping())
+        await asyncio.wait_for(panel_locked.wait(), timeout=5)
+        legacy_task = asyncio.create_task(configure_legacy_mapping())
+        await asyncio.sleep(0.05)
+        assert not legacy_task.done(), "Legacy configuration must wait for the panel's exclusive lock."
+
+        release_panel.set()
+        await asyncio.wait_for(panel_task, timeout=5)
+        with pytest.raises(RoleLifecycleError, match="already a Calypsa role panel"):
+            await asyncio.wait_for(legacy_task, timeout=5)
+
+        async with session_factory() as session:
+            rows = list((await session.scalars(select(ReactionRole).where(
+                ReactionRole.guild_id == guild_id,
+                ReactionRole.message_id == message_id,
+            ))).all())
+            assert len(rows) == 1
+            assert rows[0].emoji == "__calypsa_reaction_multi__:✅"
+    finally:
+        release_panel.set()
+        for task in (legacy_task, panel_task):
+            if task is not None and not task.done():
+                task.cancel()
+        await asyncio.gather(
+            *(task for task in (legacy_task, panel_task) if task is not None),
+            return_exceptions=True,
+        )
+        await _clear_guild(session_factory, guild_id)
+        await engine.dispose()
