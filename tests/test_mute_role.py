@@ -5,8 +5,8 @@ import discord
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from calypsa.models import AuditLogEntry, Base, GuildMuteRoleSettings
-from calypsa.moderation import ModerationError, ModerationService, validate_role_mute_duration
+from calypsa.models import AuditLogEntry, Base, GuildMuteRoleSettings, ModerationCase, TemporaryDiscordRole
+from calypsa.moderation import ModerationError, ModerationPartialOutcome, ModerationService, validate_role_mute_duration
 
 class FakeRole:
     def __init__(self, guild, role_id: int, position: int, permissions: discord.Permissions | None = None):
@@ -213,3 +213,87 @@ async def test_manual_unmute_acquires_guild_lock_before_reading_assignment():
     service._next_case_number = allocate_case
     await service.remove_role_mute(guild, actor, target, "concurrent remove")
     assert events[:2] == ["guild-lock", "assignment-read"]
+
+@pytest.mark.asyncio
+async def test_ambiguous_role_mute_assignment_raises_partial_outcome(monkeypatch):
+    class SimulatedHTTPError(Exception):
+        pass
+
+    monkeypatch.setattr(discord, "HTTPException", SimulatedHTTPError)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=1040, owner_id=1041, me=None)
+        actor = FakeMember(guild, 1041, 110)
+        target = FakeMember(guild, 1042, 10)
+        target.roles = []
+        role = FakeRole(guild, 1043, 50)
+
+        async def add_roles(selected_role, *, reason):
+            raise SimulatedHTTPError("Discord role-add response was lost")
+
+        target.add_roles = add_roles
+        async with sessions() as session:
+            service = ModerationService(session)
+            async def validated_role(*args, **kwargs): return role
+            async def next_case_number(guild_id): return 1
+            service._validate_mute_role_action = validated_role
+            service._next_case_number = next_case_number
+            with pytest.raises(ModerationPartialOutcome, match="expiry record was retained") as raised:
+                await service.apply_role_mute(guild, actor, target, timedelta(minutes=5), "uncertain mute")
+            assert "Case #1" in str(raised.value)
+            case = await session.scalar(select(ModerationCase).where(ModerationCase.case_number == 1))
+            assignment = await session.scalar(select(TemporaryDiscordRole).where(TemporaryDiscordRole.guild_id == guild.id))
+            assert case is not None and case.status == "partial"
+            assert assignment is not None and assignment.role_id == role.id
+            events = list((await session.scalars(select(AuditLogEntry).where(AuditLogEntry.event_type == "moderation_action"))).all())
+            assert len(events) == 1 and events[0].details["status"] == "partial"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_role_unmute_assignment_raises_partial_outcome_and_queues_cleanup(monkeypatch):
+    class SimulatedHTTPError(Exception):
+        pass
+
+    monkeypatch.setattr(discord, "HTTPException", SimulatedHTTPError)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=1050, owner_id=1051, me=None)
+        actor = FakeMember(guild, 1051, 110)
+        target = FakeMember(guild, 1052, 10)
+        role = FakeRole(guild, 1053, 50)
+        target.roles = [role]
+
+        async def remove_roles(selected_role, *, reason):
+            raise SimulatedHTTPError("Discord role-remove response was lost")
+
+        target.remove_roles = remove_roles
+        async with sessions() as session:
+            assignment = TemporaryDiscordRole(
+                guild_id=guild.id, user_id=target.id, role_id=role.id,
+                granted_by=actor.id, expires_at=__import__("datetime").datetime.now(__import__("datetime").UTC) + timedelta(days=2),
+            )
+            session.add(assignment)
+            await session.commit()
+            service = ModerationService(session)
+            async def validated_role(*args, **kwargs): return role
+            async def next_case_number(guild_id): return 1
+            service._validate_mute_role_action = validated_role
+            service._next_case_number = next_case_number
+            with pytest.raises(ModerationPartialOutcome, match="immediate expiry retry was queued") as raised:
+                await service.remove_role_mute(guild, actor, target, "uncertain unmute")
+            assert "Case #1" in str(raised.value)
+            case = await session.scalar(select(ModerationCase).where(ModerationCase.case_number == 1))
+            stored_assignment = await session.scalar(select(TemporaryDiscordRole).where(TemporaryDiscordRole.guild_id == guild.id))
+            assert case is not None and case.status == "partial"
+            assert stored_assignment is not None
+            assert stored_assignment.expires_at is not None and stored_assignment.expires_at <= __import__("datetime").datetime.now(__import__("datetime").UTC)
+    finally:
+        await engine.dispose()
