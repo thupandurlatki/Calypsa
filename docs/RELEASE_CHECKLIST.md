@@ -942,3 +942,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify Extended Management displays an accessible warning and leaves the existing Remove mapping control available for remediation.
 - [ ] Verify non-conflicting legacy mappings and reaction, button and dropdown panels remain visible and functional.
 - [ ] Run Dashboard Extensions frontend tests, role-lifecycle API tests, Python 3.11/3.12/3.13, PostgreSQL integration, container builds and security checks.
+
+## Legacy conflicts outside the mapping preview (Part 663)
+
+- [ ] Create more than 100 newer unrelated legacy mappings and an older legacy mapping that overlaps a published reaction panel option.
+- [ ] Verify the regular legacy mapping preview remains capped at 100 rows.
+- [ ] Verify the older conflicting row is still included in the response and can be removed from Extended Management.
+- [ ] Verify unrelated older legacy mappings are not appended and button/select panels do not produce reaction-emoji conflicts.
+- [ ] Run role lifecycle Dashboard API tests, Dashboard frontend tests, all Python versions, PostgreSQL integration, container builds and security checks.

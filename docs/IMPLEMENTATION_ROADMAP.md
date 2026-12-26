@@ -6092,3 +6092,22 @@ Add API and Dashboard regressions for conflict detection/display, while
 preserving the existing response fields, role-panel actions and RBAC boundary.
 No schema, migration, permission, command syntax or Railway variable change
 is required.
+
+### Part 663 — detect reaction-role conflicts beyond the legacy preview window
+
+Part 662 returned historical legacy/panel emoji collisions to Extended
+Management, but candidate detection reused the legacy-mapping list's 100-row
+preview query. A conflict created earlier than the newest 100 unrelated
+legacy mappings was therefore still invisible, even though bot interaction
+correctly failed closed for it.
+
+Keep the regular legacy list capped at 100, while independently loading legacy
+mappings attached to the at-most-100 panel messages already selected for this
+Dashboard response. Compare those candidates against the normalized reaction
+panel option identities; append only conflicting older mappings to the
+response so the existing Remove mapping action can remediate them. Unrelated
+older legacy mappings remain outside the bounded preview.
+
+Regression coverage creates more than 100 newer unrelated mappings and verifies
+that the older collision is still returned. No API route, schema, migration,
+RBAC, or command contract changes are required.
