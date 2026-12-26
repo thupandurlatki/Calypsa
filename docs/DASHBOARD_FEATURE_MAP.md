@@ -159,3 +159,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Poll and giveaway creation jobs that fail unexpectedly after the Discord announcement side effect are now recorded as `delivery_unknown` and are not automatically retried. Operators must inspect the target channel before resolving the job; preflight validation failures remain terminal (Part 654).
 
 - Ticket-close jobs with uncertain Discord deletion results now enter `delivery_unknown`. A verified-not-applied retry resumes from the persisted closed ticket without reposting the transcript; an already deleted channel can be marked applied (Part 655).
+
+- Scheduled moderation jobs that receive `ModerationOutcomeUnknown` now remain `delivery_unknown`, preserving the operator inspection gate instead of showing a generic Safe retry. Definite validation and rejected-action failures remain terminal (Part 656).
