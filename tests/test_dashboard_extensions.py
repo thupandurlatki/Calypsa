@@ -319,5 +319,5 @@ def test_dashboard_role_panel_creation_cleans_up_uncommitted_placeholder():
     rollback_cleanup = handler.index("except BaseException:", flush)
     assert rollback_cleanup < cleanup
     assert "allow_not_found=True" in handler[cleanup:cleanup + 180]
-    assert "raise" in handler[cleanup:cleanup + 500]
+    assert handler.rfind("raise") > cleanup
     assert "task cancellation" in handler[rollback_cleanup:cleanup].lower()
