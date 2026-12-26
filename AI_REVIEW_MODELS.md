@@ -6,7 +6,7 @@ This page documents the optional, read-only AI reviewers available to the reposi
 
 | Reviewer | Model | Use |
 |---|---|---|
-| Gemini primary | Google Gemini via `GEMINI_API_KEY` | First-pass review when the Google free-tier quota is available |
+| Gemini primary | `gemini-3.5-flash-lite` via `GEMINI_API_KEY` | Lightweight first-pass review when this project has free-tier quota |
 | Nemotron secondary | `nvidia/nemotron-3.5-lightning:free` | Fast independent text review |
 | OpenRouter fallback | `openrouter/free` | Dynamic free-model fallback if Gemini fails |
 
