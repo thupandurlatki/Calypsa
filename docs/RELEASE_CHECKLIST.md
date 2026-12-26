@@ -743,3 +743,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify deletion waits for selections already in progress and queued interactions after deletion fail closed.
 - [ ] Verify lock acquisition and release are paired for both shared and exclusive modes, including exception paths.
 - [ ] Verify SQLite tests bypass PostgreSQL-only advisory SQL and retain existing in-process serialization.
+
+
+## Publish role panels only after mappings are ready (Part 626)
+
+- [ ] Verify the API first creates an inert placeholder with no active components or reaction seeds.
+- [ ] Verify the database transaction and exclusive guild/message advisory lock are acquired before inserting mappings.
+- [ ] Verify mapping and creation-audit rows are flushed successfully before the message is patched with embeds/components.
+- [ ] Verify reaction seeds are added only after the active message content is patched, while the exclusive lock remains held.
+- [ ] Verify the transaction commits and releases the exclusive lock only after panel activation completes.
+- [ ] Verify failure at flush, message patch or reaction seeding rolls back mappings and attempts to delete the placeholder/partial message.
+- [ ] Verify a cleanup failure leaves no persisted role mappings, so the leftover message cannot assign roles.
