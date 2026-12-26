@@ -52,8 +52,9 @@ No credit purchase is required for the free endpoints. Do not buy credits just t
 - The manual review refuses fork-originated PRs before the OpenRouter key is available to the model-calling step.
 - The workflow's GitHub token can read the requested PR and write a comment; it has no source-content write permission.
 - PR diffs are treated as untrusted input. The workflow applies best-effort redaction for common API-key formats, Bearer tokens, database URLs, PEM private keys, and quoted secret-like assignments before sending text to an external model.
-- Redaction is not a guarantee. Never commit credentials, private user data, private messages, or confidential production information to a PR diff.
+- Redaction is not a guarantee. Credential-bearing database URLs are redacted even when shown in documentation or examples, and secret-looking assignments may mask example values. Never commit credentials, private user data, private messages, or confidential production information to a PR diff.
 - NVIDIA's free Nemotron endpoint terms restrict uploading confidential information or personal data. Check the current terms on the provider's model page before using those models.
+- The on-demand workflow enforces a static allowlist and a runtime `:free` suffix check; paid OpenRouter model IDs are rejected even if accidentally added to the dropdown.
 - The workflow currently sends a text diff only. It does not attach screenshots, image files, audio, or video to multimodal models.
 - PR diffs are capped at 120,000 characters and truncated at the last complete line before the limit where possible. If one line alone exceeds the cap, that line is cut with an explicit `[TRUNCATED]` marker. Review comments link to the full PR diff so omitted changes can be inspected.
 - Empty, malformed, unavailable, or rate-limited model responses are treated as failed reviews, not as successful approvals.
