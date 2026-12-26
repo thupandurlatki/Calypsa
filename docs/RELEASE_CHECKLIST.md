@@ -781,3 +781,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the partially activated Discord message receives a best-effort DELETE.
 - [ ] Verify a Discord DELETE HTTP error is logged and does not replace the original cancellation.
 - [ ] Confirm the complete Python matrix and Dashboard/container build jobs pass before release.
+
+
+## Repeated cancellation during role-panel cleanup (Part 630)
+
+- [ ] Verify a second cancellation during the cleanup DELETE is logged.
+- [ ] Verify the original request cancellation is re-raised rather than replaced by the cleanup cancellation.
+- [ ] Verify the transaction's uncommitted role mappings remain rolled back when cleanup is interrupted.
