@@ -2002,3 +2002,12 @@ A 502 after mapping removal now explains the correct recovery order: click
 Delete panel again to retry the idempotent Discord DELETE; manually delete the
 Discord message only if Discord continues to be unavailable. The API unit test
 and Dashboard interaction test assert the retry instruction is present.
+
+
+## Follow-up retry after cancelled panel deletion (Part 638)
+
+The PostgreSQL deletion-cancellation integration test also exercises the full
+recovery sequence: first Discord DELETE is cancelled, the handler's immediate
+retry fails, and a later Dashboard DELETE call uses the committed deletion
+audit event to recover the channel and finish cleanup. Check that the final
+database state has no panel mapping and exactly one deletion audit record.
