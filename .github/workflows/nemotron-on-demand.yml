@@ -15,6 +15,9 @@ on:
           - nvidia/nemotron-3.5-lightning:free
           - nvidia/nemotron-3-ultra-550b-a55b:free
           - nvidia/nemotron-3.5-super-vl:free
+          - nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free
+          - google/gemma-4-26b-a4b-it:free
+          - particle-ai/particle-1:free
           - z-ai/glm-5.3:free
           - recursive/flint-v1.1:free
           - prime-intellect/intellect-4:free
@@ -62,6 +65,9 @@ jobs:
               "nvidia/nemotron-3.5-lightning:free",
               "nvidia/nemotron-3-ultra-550b-a55b:free",
               "nvidia/nemotron-3.5-super-vl:free",
+              "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+              "google/gemma-4-26b-a4b-it:free",
+              "particle-ai/particle-1:free",
               "z-ai/glm-5.3:free",
               "recursive/flint-v1.1:free",
               "prime-intellect/intellect-4:free",
