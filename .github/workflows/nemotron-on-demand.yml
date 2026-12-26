@@ -1,4 +1,4 @@
-name: On-demand Nemotron Review
+name: On-demand AI Review
 
 on:
   workflow_dispatch:
@@ -8,12 +8,16 @@ on:
         required: true
         type: number
       model:
-        description: Choose the Nemotron model for this review
+        description: Choose the AI model for this review
         required: true
         type: choice
         options:
+          - nvidia/nemotron-3.5-lightning:free
           - nvidia/nemotron-3-ultra-550b-a55b:free
           - nvidia/nemotron-3.5-super-vl:free
+          - z-ai/glm-5.3:free
+          - recursive/flint-v1.1:free
+          - prime-intellect/intellect-4:free
 
 permissions:
   contents: read
@@ -55,8 +59,12 @@ jobs:
           github_token = os.environ["GH_TOKEN"]
 
           allowed_models = {
+              "nvidia/nemotron-3.5-lightning:free",
               "nvidia/nemotron-3-ultra-550b-a55b:free",
               "nvidia/nemotron-3.5-super-vl:free",
+              "z-ai/glm-5.3:free",
+              "recursive/flint-v1.1:free",
+              "prime-intellect/intellect-4:free",
           }
           if model not in allowed_models:
               raise SystemExit("Selected model is not in the allowed model list.")
@@ -108,7 +116,8 @@ jobs:
           payload = json.dumps({
               "model": model,
               "temperature": 0.1,
-              "max_tokens": 4000,
+              "max_tokens": 6000,
+              "reasoning": {"max_tokens": 1500, "exclude": True},
               "stream": False,
               "messages": [
                   {"role": "system", "content": system_prompt},
@@ -129,14 +138,25 @@ jobs:
                   payload,
               )
               result = json.loads(raw)
-              review = result["choices"][0]["message"]["content"]
-              if isinstance(review, list):
-                  review = "\n".join(
-                      part.get("text", "") for part in review
-                      if isinstance(part, dict)
+              choices = result.get("choices") or []
+              choice = choices[0] if choices else {}
+              message = choice.get("message") or {}
+              content = message.get("content")
+              if isinstance(content, list):
+                  content = "\\n".join(
+                      part.get("text", "") for part in content
+                      if isinstance(part, dict) and isinstance(part.get("text"), str)
                   )
-              if not isinstance(review, str) or not review.strip():
-                  raise RuntimeError("Selected Nemotron model returned an empty review.")
+              review = content.strip() if isinstance(content, str) else ""
+              if not review:
+                  usage = result.get("usage") or {}
+                  details = usage.get("completion_tokens_details") or {}
+                  raise RuntimeError(
+                      "Selected model returned no visible review text "
+                      f"(finish_reason={choice.get('finish_reason')}, "
+                      f"completion_tokens={usage.get('completion_tokens')}, "
+                      f"reasoning_tokens={details.get('reasoning_tokens')})."
+                  )
           except urllib.error.HTTPError as exc:
               detail = exc.read(1200).decode("utf-8", errors="replace")
               raise RuntimeError(
