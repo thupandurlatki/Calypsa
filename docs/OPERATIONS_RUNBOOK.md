@@ -2147,3 +2147,16 @@ taking any manual action. A definite Discord 4xx rejection is recorded as a
 terminal failure, not as an unknown outcome. Only resolve or retry an unknown
 job after independently confirming whether Discord applied the requested
 change.
+
+
+## Expired external-action worker leases (Part 650)
+
+The worker records a durable `delivery_started_at` marker before invoking
+registered external-effect handlers. If a worker lease expires after that
+marker is present, Calypsa records the job as `delivery_unknown` and will not
+automatically claim it again. This applies to messages, moderation, channel
+mutations, role/security actions, structure recovery, voice tests, poll and
+giveaway creation, and ticket closure. Inspect the remote state and job audit
+record before resolving the job. An expired job whose external-effect marker
+was never committed remains safe for worker recovery because the handler had
+not crossed the recorded side-effect boundary.
