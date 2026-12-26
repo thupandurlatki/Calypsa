@@ -57,6 +57,7 @@ jobs:
           ]
           python_files = []
           redactor_files = []
+          review_prompt_count = 0
 
           workflows.each do |path|
             parsed = YAML.load_file(path)
@@ -64,6 +65,17 @@ jobs:
               (job["steps"] || []).each_with_index do |step, index|
                 run_script = step["run"]
                 next unless run_script
+
+                if run_script.include?("system_prompt = (")
+                  boundary_markers = [
+                    "The AI agents are internal development reviewers only",
+                    "do not propose user-facing AI commands",
+                    "Review existing Dashboard compatibility only when the diff changes it"
+                  ]
+                  missing = boundary_markers.reject { |marker| run_script.include?(marker) }
+                  abort "AI reviewer prompt in #{path} / #{job_name} is missing its internal-only boundary: #{missing.join(", ")}" unless missing.empty?
+                  review_prompt_count += 1
+                end
 
                 heredoc = run_script.match(/python - <<.PY.\n(.*?)\nPY/m)
                 next unless heredoc
@@ -86,6 +98,7 @@ jobs:
             end
           end
 
+          abort "Expected at least four guarded AI reviewer prompts" if review_prompt_count < 4
           abort "No embedded AI-review Python scripts found" if python_files.empty?
           abort "No secret-redactor helpers found" if redactor_files.empty?
           File.write("/tmp/calypsa_ai_python_files.txt", python_files.join("\n"))
