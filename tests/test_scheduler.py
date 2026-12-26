@@ -1057,3 +1057,46 @@ async def test_terminal_external_action_failure_ignores_remaining_attempts(sessi
         assert stored.delivery_started_at is None
         async with session.begin():
             assert await service.claim_due(now=now + timedelta(seconds=1)) == []
+
+
+@pytest.mark.asyncio
+async def test_delivery_unknown_resolution_action_matches_job_type(sessions):
+    now = datetime(2026, 12, 26, 12, tzinfo=UTC)
+    async with sessions() as session:
+        service = SchedulerService(session)
+        action_job = await service.enqueue(
+            guild_id=100,
+            job_type="channel_action",
+            payload={"channel_id": 55, "action": "lock"},
+            run_at=now,
+        )
+        action_job.status = "delivery_unknown"
+        action_job.delivery_started_at = now
+        message_job = await service.enqueue(
+            guild_id=100,
+            job_type="send_message",
+            payload={"channel_id": 56, "content": "Hello"},
+            run_at=now,
+        )
+        message_job.status = "delivery_unknown"
+        message_job.delivery_started_at = now
+        await session.commit()
+
+        with pytest.raises(SchedulerError, match="External-action jobs must be resolved"):
+            await service.resolve_delivery_unknown(
+                guild_id=100,
+                job_id=action_job.id,
+                actor_id=99,
+                action="sent",
+                confirmation="I_VERIFIED_DELIVERY",
+            )
+        with pytest.raises(SchedulerError, match="Message jobs must be resolved"):
+            await service.resolve_delivery_unknown(
+                guild_id=100,
+                job_id=message_job.id,
+                actor_id=99,
+                action="applied",
+                confirmation="I_VERIFIED_ACTION_APPLIED",
+            )
+        assert (await session.get(ScheduledJob, action_job.id)).status == "delivery_unknown"
+        assert (await session.get(ScheduledJob, message_job.id)).status == "delivery_unknown"
