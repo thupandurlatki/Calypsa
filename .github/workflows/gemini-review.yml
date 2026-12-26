@@ -124,7 +124,7 @@ jobs:
           import re
 
           SECRET_PATTERNS = [
-              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)[A-Z0-9_-]*["\']?\s*[:=]\s*)(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s,;]+)'), r'\1[REDACTED]'),
+              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)[A-Z0-9_-]*["\']?\s*[:=]\s*)(?!\$\{\{|\$[A-Za-z_])(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s,;]+)'), r'\1[REDACTED]'),
               (re.compile(r'(?i)\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*'), r'\1[REDACTED]'),
               (re.compile(r'\bsk-or-v1-[A-Za-z0-9_-]{16,}\b'), '[REDACTED_OPENROUTER_KEY]'),
               (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), '[REDACTED_GITHUB_TOKEN]'),
@@ -142,6 +142,13 @@ jobs:
                   value, count = pattern.subn(replacement, value)
                   total += count
               return value, total
+
+          _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
+          if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
+              raise RuntimeError("Secret redactor altered a GitHub Actions secret expression.")
+          _secret_probe = "OPENROUTER_API_KEY=sk-or-v1-0123456789abcdef"
+          if "sk-or-v1-" in redact_secrets(_secret_probe)[0]:
+              raise RuntimeError("Secret redactor failed its API-key self-test.")
 
 
           api_key = os.environ.get("OPENROUTER_API_KEY", "")
@@ -284,7 +291,7 @@ jobs:
           import re
 
           SECRET_PATTERNS = [
-              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)[A-Z0-9_-]*["\']?\s*[:=]\s*)(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s,;]+)'), r'\1[REDACTED]'),
+              (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)[A-Z0-9_-]*["\']?\s*[:=]\s*)(?!\$\{\{|\$[A-Za-z_])(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s,;]+)'), r'\1[REDACTED]'),
               (re.compile(r'(?i)\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*'), r'\1[REDACTED]'),
               (re.compile(r'\bsk-or-v1-[A-Za-z0-9_-]{16,}\b'), '[REDACTED_OPENROUTER_KEY]'),
               (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), '[REDACTED_GITHUB_TOKEN]'),
@@ -302,6 +309,13 @@ jobs:
                   value, count = pattern.subn(replacement, value)
                   total += count
               return value, total
+
+          _github_expression_probe = "GEMINI_API_KEY: " + chr(36) + "{{ secrets.GEMINI_API_KEY }}"
+          if redact_secrets(_github_expression_probe)[0] != _github_expression_probe:
+              raise RuntimeError("Secret redactor altered a GitHub Actions secret expression.")
+          _secret_probe = "OPENROUTER_API_KEY=sk-or-v1-0123456789abcdef"
+          if "sk-or-v1-" in redact_secrets(_secret_probe)[0]:
+              raise RuntimeError("Secret redactor failed its API-key self-test.")
 
 
           api_key = os.environ.get("OPENROUTER_API_KEY", "")
