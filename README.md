@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 652 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 654 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -31,7 +31,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management
 - Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
 - Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping; BackupService validates IDs, UUIDs, tokens and cleanup bounds before database access (Part 537)
-- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–652)
+- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, channel mutations and community announcements, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–654)
 - Dashboard Extended Management: permission-gated per-channel lock/unlock/slowmode, safe purge, and typed-confirmation server-wide lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review and action-specific unknown-outcome recovery (Parts 642–652).
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
@@ -2086,3 +2086,7 @@ create a second deletion audit event.
 - **Part 650:** Expired leases after a durable external-effect start marker move to `delivery_unknown` for every registered external-action job type.
 - **Part 651:** Explicitly classified terminal worker failures become `failed` immediately, even when attempts remain; ambiguous outcomes stay protected from automatic replay.
 - **Part 652:** Scheduled-job resolution is job-type-aware: messages use delivered/duplicate-risk choices, while other external actions use applied/verified-not-applied choices. The scheduler enforces the same pairing and records the operator decision.
+
+### Part 654 — prevent duplicate poll and giveaway announcements after uncertain failures
+
+Unexpected worker errors after a poll or giveaway announcement has been sent now move the job to `delivery_unknown` instead of clearing its external-effect marker and exposing a safe-retry action. Staff must inspect Discord before choosing whether the job was applied or not applied. Preflight `SchedulerError` failures remain terminal. Worker regressions cover both community job types and verify that ambiguous jobs are audited and never automatically reclaimed.
