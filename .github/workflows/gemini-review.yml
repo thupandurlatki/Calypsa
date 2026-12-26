@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       gemini_configured: ${{ steps.auth.outputs.configured }}
+      gemini_review_succeeded: ${{ steps.gemini.outputs.succeeded }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -43,7 +44,9 @@ jobs:
           fi
 
       - name: Run Gemini code review
+        id: gemini
         if: steps.auth.outputs.configured == 'true'
+        continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GH_TOKEN: ${{ github.token }}
@@ -252,6 +255,8 @@ jobs:
               timeout=60,
           )
           print(f"Gemini review posted to PR #{pr_number} for commit {pr_sha[:7]}.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("succeeded=true\n")
           PY
   openrouter-fallback:
     # Try the generic router only when Gemini fails AND the pinned Nemotron reviewer did not succeed.
@@ -262,11 +267,8 @@ jobs:
       pull-requests: write
     if: >-
       always() &&
-      (
-        needs.review.result == 'failure' ||
-        needs.review.outputs.gemini_configured != 'true'
-      ) &&
-      needs.nemotron-review.result != 'success' &&
+      needs.review.outputs.gemini_review_succeeded != 'true' &&
+      needs.nemotron-review.outputs.nemotron_review_succeeded != 'true' &&
       (
         github.event.pull_request.head.repo.full_name == github.repository
       )
@@ -513,10 +515,14 @@ jobs:
     permissions:
       issues: write
       pull-requests: write
+    outputs:
+      nemotron_review_succeeded: ${{ steps.nemotron.outputs.succeeded }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Run Nemotron review through OpenRouter
+        id: nemotron
+        continue-on-error: true
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GH_TOKEN: ${{ github.token }}
@@ -745,4 +751,6 @@ jobs:
               comment_payload,
           )
           print("Nemotron review posted to the pull request.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("succeeded=true\n")
           PY
