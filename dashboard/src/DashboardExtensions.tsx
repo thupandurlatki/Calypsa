@@ -12,7 +12,12 @@ type Capabilities = {
 };
 
 type CommunityData = {
-  settings: { suggestion_channel_id: string | null; report_channel_id: string | null };
+  settings: {
+    suggestion_channel_id: string | null; report_channel_id: string | null;
+    welcome_channel_id: string | null; welcome_message: string | null; welcome_dm_message: string | null;
+    welcome_include_bots: boolean; leave_channel_id: string | null; leave_message: string | null;
+    boost_channel_id: string | null; boost_message: string | null;
+  };
   suggestions: { id:number; author_id:string; content:string; status:string; created_at:string|null; reviewed_by:string|null }[];
   reports: { id:number; reporter_id:string; target_id:string; reason:string; status:string; created_at:string|null }[];
   polls: { id:number; question:string; options:string[]; ends_at:string|null }[];
@@ -166,6 +171,14 @@ export default function DashboardExtensions({ guildId }: Props) {
 
   const [suggestionChannel, setSuggestionChannel] = useState("");
   const [reportChannel, setReportChannel] = useState("");
+  const [welcomeChannel, setWelcomeChannel] = useState("");
+  const [welcomeMessage, setWelcomeMessage] = useState("");
+  const [welcomeDmMessage, setWelcomeDmMessage] = useState("");
+  const [welcomeIncludeBots, setWelcomeIncludeBots] = useState(false);
+  const [leaveChannel, setLeaveChannel] = useState("");
+  const [leaveMessage, setLeaveMessage] = useState("");
+  const [boostChannel, setBoostChannel] = useState("");
+  const [boostMessage, setBoostMessage] = useState("");
   const [autoroleRole, setAutoroleRole] = useState("");
   const [pollChannel, setPollChannel] = useState("");
   const [pollQuestion, setPollQuestion] = useState("");
@@ -277,6 +290,14 @@ export default function DashboardExtensions({ guildId }: Props) {
       setMuteRoleId((moderationData as ModerationPolicies | null)?.mute_role_id ?? "");
       setSuggestionChannel((communityData as CommunityData | null)?.settings.suggestion_channel_id ?? "");
       setReportChannel((communityData as CommunityData | null)?.settings.report_channel_id ?? "");
+      setWelcomeChannel((communityData as CommunityData | null)?.settings.welcome_channel_id ?? "");
+      setWelcomeMessage((communityData as CommunityData | null)?.settings.welcome_message ?? "");
+      setWelcomeDmMessage((communityData as CommunityData | null)?.settings.welcome_dm_message ?? "");
+      setWelcomeIncludeBots((communityData as CommunityData | null)?.settings.welcome_include_bots ?? false);
+      setLeaveChannel((communityData as CommunityData | null)?.settings.leave_channel_id ?? "");
+      setLeaveMessage((communityData as CommunityData | null)?.settings.leave_message ?? "");
+      setBoostChannel((communityData as CommunityData | null)?.settings.boost_channel_id ?? "");
+      setBoostMessage((communityData as CommunityData | null)?.settings.boost_message ?? "");
       setLoaded(true);
     } catch (reason) {
       if (isCurrentRequest()) {
@@ -322,6 +343,14 @@ export default function DashboardExtensions({ guildId }: Props) {
     setVoiceRuntime(null);
     setSuggestionChannel("");
     setReportChannel("");
+    setWelcomeChannel("");
+    setWelcomeMessage("");
+    setWelcomeDmMessage("");
+    setWelcomeIncludeBots(false);
+    setLeaveChannel("");
+    setLeaveMessage("");
+    setBoostChannel("");
+    setBoostMessage("");
     setAutoroleRole("");
     setPollChannel("");
     setPollQuestion("");
