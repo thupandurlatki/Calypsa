@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from calypsa.channel_management import ChannelManagementError
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
-from calypsa.moderation import ModerationOutcomeUnknown
+from calypsa.moderation import ModerationOutcomeUnknown, ModerationPartialOutcome
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
 
@@ -590,8 +590,12 @@ async def test_ticket_close_unknown_outcome_can_resume_or_reconcile(monkeypatch,
     finally:
         await engine.dispose()
 
+@pytest.mark.parametrize(
+    "outcome_type",
+    [ModerationOutcomeUnknown, ModerationPartialOutcome],
+)
 @pytest.mark.asyncio
-async def test_moderation_outcome_unknown_is_quarantined_not_marked_failed():
+async def test_moderation_review_required_outcomes_are_quarantined_not_marked_failed(outcome_type):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -602,8 +606,8 @@ async def test_moderation_outcome_unknown_is_quarantined_not_marked_failed():
 
     async def ambiguous_moderation(_guild_id, _payload, _job_id):
         calls.append("moderation")
-        raise ModerationOutcomeUnknown(
-            "Discord may have applied the moderation action; inspect the moderation case."
+        raise outcome_type(
+            "Discord may have applied or partially applied the moderation action; inspect the moderation case."
         )
 
     worker.handlers["moderation_action"] = ambiguous_moderation
