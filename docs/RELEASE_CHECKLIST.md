@@ -836,3 +836,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the Dashboard keeps the panel visible and retry button available after an actionable 502 from Discord message deletion.
 - [ ] Verify a second explicit click succeeds and only two one-shot DELETE requests were sent.
 - [ ] Verify the frontend does not automatically replay the failed mutation.
+
+
+## User-facing role-panel retry guidance (Part 637)
+
+- [ ] Verify the 502 detail recommends retrying Delete panel before manual Discord cleanup.
+- [ ] Verify the Dashboard surfaces the retry instruction after the first failed deletion.
+- [ ] Verify manual deletion is described only as the fallback when Discord remains unavailable.
