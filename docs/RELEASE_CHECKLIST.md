@@ -812,3 +812,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cancellation during PATCH and PUT rolls back all ReactionRole mappings.
 - [ ] Verify the associated `reaction_role_panel_created` audit event is also rolled back.
 - [ ] Verify the compensating Discord DELETE is attempted after rollback.
+
+
+## PostgreSQL verification for panel-deletion cancellation (Part 634)
+
+- [ ] Verify the dedicated PostgreSQL CI job executes the deletion-cancellation integration test after Alembic upgrade/check.
+- [ ] Verify the real route commits mapping removal and its audit event before Discord cleanup.
+- [ ] Verify cancellation triggers a second Discord DELETE attempt.
+- [ ] Verify a fresh session sees no ReactionRole mappings and exactly one deletion audit event after both successful and failed retries.
