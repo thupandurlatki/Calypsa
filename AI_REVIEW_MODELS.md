@@ -27,6 +27,7 @@ The workflow validates the selected model against an allowlist, reads the PR dif
 | Particle AI Particle-1 | `particle-ai/particle-1:free` | Coding-oriented review |
 | Z.ai GLM 5.3 | `z-ai/glm-5.3:free` | Independent code and reasoning review |
 | Recursive Flint 1.1 | `recursive/flint-v1.1:free` | Coding-focused review |
+| Recursive Flint Latest | `~recursive/flint-latest:free` | Automatically routes to the latest free Flint-family model |
 | Prime Intellect INTELLECT-4 | `prime-intellect/intellect-4:free` | Long-context and reasoning review |
 
 Model IDs and free availability may change. The workflow intentionally accepts only the model IDs listed in its input allowlist.
