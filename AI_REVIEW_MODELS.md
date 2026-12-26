@@ -26,6 +26,7 @@ Open GitHub Actions and choose **On-demand AI Review**. Enter the pull-request n
 | Particle AI Particle-1 | `particle-ai/particle-1:free` | Coding-focused agentic model for codebase and test-oriented review |
 | Z.ai GLM 5.3 | `z-ai/glm-5.3:free` | Independent code and reasoning review |
 | Recursive Flint 1.1 | `recursive/flint-v1.1:free` | Coding-focused review |
+| Recursive Flint Latest | `~recursive/flint-latest:free` | Automatically routes to the latest free Flint-family model |
 | Prime Intellect INTELLECT-4 | `prime-intellect/intellect-4:free` | Long-context and agentic-oriented review; tool execution is not enabled in this workflow |
 
 All selected reviewers receive the PR diff as untrusted text. They cannot access repository secrets other than the OpenRouter key needed for the API request, and they do not get write permission to source files, approve PRs, merge, or deploy. Their output is posted as a PR comment and must be checked by a human.
