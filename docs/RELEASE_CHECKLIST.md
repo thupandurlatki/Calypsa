@@ -933,3 +933,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify historical/directly-written legacy-plus-panel emoji collisions fail closed rather than selecting one matching role arbitrarily.
 - [ ] Verify ordinary legacy mappings, panel interactions, audit history, Dashboard listing/deletion and role-selection locks remain unchanged.
 - [ ] Run role lifecycle, bot-command and PostgreSQL concurrency tests, Python 3.11/3.12/3.13, Dashboard build, container builds and security checks.
+
+## Dashboard visibility for historical reaction-role conflicts (Part 662)
+
+- [ ] Verify the role-lifecycle API returns conflicts only when a legacy mapping and a reaction-panel option share the same message, channel and normalized emoji identity.
+- [ ] Verify custom emoji IDs and Unicode presentation variants use the same identity rules as panel publication validation.
+- [ ] Verify conflict details identify the legacy mapping ID, message/channel, emoji, legacy role and panel role.
+- [ ] Verify Extended Management displays an accessible warning and leaves the existing Remove mapping control available for remediation.
+- [ ] Verify non-conflicting legacy mappings and reaction, button and dropdown panels remain visible and functional.
+- [ ] Run Dashboard Extensions frontend tests, role-lifecycle API tests, Python 3.11/3.12/3.13, PostgreSQL integration, container builds and security checks.

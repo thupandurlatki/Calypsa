@@ -829,6 +829,32 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             panel["options"].append({
                 "emoji": option_emoji, "role_id": str(row.role_id),
             })
+
+        # Legacy mappings and reaction panels listen to the same message event.
+        # Keep historical/directly-written conflicts visible so a manager can
+        # remove the legacy row that makes the bot deliberately fail closed.
+        reaction_role_conflicts: list[dict[str, object]] = []
+        reaction_panels = list(panel_map.values())
+        for legacy in legacy_reactions:
+            legacy_identity = _reaction_panel_emoji_identity(legacy.emoji)
+            for panel in reaction_panels:
+                if (
+                    panel["panel_type"] != "reaction"
+                    or panel["message_id"] != str(legacy.message_id)
+                    or panel["channel_id"] != str(legacy.channel_id)
+                ):
+                    continue
+                for option in panel["options"]:
+                    if _reaction_panel_emoji_identity(str(option["emoji"])) == legacy_identity:
+                        reaction_role_conflicts.append({
+                            "legacy_mapping_id": int(legacy.id),
+                            "message_id": str(legacy.message_id),
+                            "channel_id": str(legacy.channel_id),
+                            "emoji": legacy.emoji,
+                            "legacy_role_id": str(legacy.role_id),
+                            "panel_role_id": str(option["role_id"]),
+                        })
+
         return {
             "autorole": str(autorole.role_id) if autorole else None,
             "reaction_roles": [{
@@ -836,7 +862,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 "emoji": row.emoji, "role_id": str(row.role_id), "created_by": str(row.created_by) if row.created_by else None,
                 "created_at": _iso(row.created_at),
             } for row in legacy_reactions],
-            "reaction_panels": list(panel_map.values()),
+            "reaction_panels": reaction_panels,
+            "reaction_role_conflicts": reaction_role_conflicts,
             "temporary_roles": [{
                 "id": int(row.id), "user_id": str(row.user_id), "role_id": str(row.role_id),
                 "expires_at": _iso(row.expires_at), "granted_by": str(row.granted_by) if row.granted_by else None,
