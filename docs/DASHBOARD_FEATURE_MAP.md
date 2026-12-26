@@ -117,3 +117,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - A PostgreSQL integration test now proves that cancellation during Dashboard panel deletion still leaves the authoritative mapping removed and one deletion audit event committed; it also verifies the idempotent Discord DELETE retry when the first request is cancelled (Part 634).
 
 - If Discord message removal fails after panel mappings are deleted, the Dashboard can retry its delete action using the original deletion audit record to recover the channel ID; retry does not add another audit event, and the disabled message remains unable to assign roles (Part 635).
+
+- The Dashboard role-panel list keeps a panel and its Delete panel action visible after the API reports that mapping removal succeeded but Discord message cleanup failed; operators can explicitly retry the idempotent delete from the same UI (Part 636).
