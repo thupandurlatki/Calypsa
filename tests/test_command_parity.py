@@ -100,7 +100,7 @@ def test_role_permission_slash_command_has_permission_autocomplete_and_boolean_t
     ]
     assert command.parameters[2].type is discord.AppCommandOptionType.boolean
     assert callable(command._params["permission"].autocomplete)
-    description = command._params["permission"].description
+    description = str(command._params["permission"].description)
     assert "25 suggestions max" in description
     assert "/permission-catalog" in description
 
