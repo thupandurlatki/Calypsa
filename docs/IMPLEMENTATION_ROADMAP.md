@@ -5954,3 +5954,21 @@ validation failures terminal. Add worker regression tests for both job types, pr
 ambiguous outcomes are audited and never re-claimed while preflight failures become
 terminal `failed` jobs. No database schema, prefix/slash command, RBAC, or Railway
 configuration change is required.
+
+### Part 655 — resume ticket closure after an ambiguous Discord deletion
+
+Ticket closure archives the transcript and commits the ticket's closed state before
+requesting Discord channel deletion. Previously every worker exception was forced
+to terminal `failed`; a transient Discord deletion error therefore exposed a generic
+Safe retry even though the closed database record caused the retry handler to reject
+the ticket as no longer open. The operator could not finish the pending channel
+deletion from the Dashboard.
+
+Load ticket records in either open or closed state for the trusted close worker.
+An open ticket follows the existing transcript/archive/close sequence; a closed ticket
+resumes at channel deletion without rebuilding or reposting the transcript. If the
+channel is already absent, treat the close as complete. Non-validation failures after
+the worker start marker become `delivery_unknown`; an operator can mark an already
+deleted channel as applied or, after verifying the channel still exists, requeue the
+resumable delete. `SchedulerError` preflight failures remain terminal. Add worker
+regressions for both ambiguous outcomes. No migration or permission change is required.
