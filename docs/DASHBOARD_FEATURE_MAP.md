@@ -151,3 +151,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Channel lock, unlock, slowmode, purge and bulk lockdown jobs whose Discord-side outcome is uncertain are recorded as `delivery_unknown` and are not automatically replayed. Unexpected transport or persistence errors after a channel-action handler starts are also treated as unknown. Slowmode uncertainty creates a dedicated audit event; operators must inspect actual channel state before manually resolving an operation (Part 649).
 
 - Expired worker leases for any registered external-effect job are now moved to `delivery_unknown` after the durable side-effect marker is set. They are excluded from automatic re-claim even when attempts remain; jobs that never crossed the marker can still be recovered (Part 650).
+
+- Explicit terminal external-action rejections now transition directly to `failed` even when a job has unused attempts; only classified non-terminal failures remain retryable. Ambiguous side effects still stay `delivery_unknown` (Part 651).
