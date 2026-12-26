@@ -43,11 +43,11 @@ jobs:
       - name: Run Gemini code review
         if: steps.auth.outputs.configured == 'true'
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
-          GH_TOKEN: \${{ github.token }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
-          PR_NUMBER: \${{ github.event.pull_request.number }}
-          PR_SHA: \${{ github.event.pull_request.head.sha }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python - <<'PY'
           import json
