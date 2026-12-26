@@ -14,7 +14,7 @@ import httpx
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from calypsa.audit_logging import AuditLogService
@@ -356,6 +356,18 @@ def _legacy_reaction_emoji_candidate_filter(panel_emojis: list[str]) -> Any | No
         ReactionRole.emoji.endswith(f":{emoji_id}>")
         for emoji_id in sorted(custom_ids)
     )
+    return or_(*predicates) if predicates else None
+
+
+def _legacy_reaction_panel_candidate_filter(
+    panel_emojis_by_message: dict[int, list[str]],
+) -> Any | None:
+    """Match each candidate emoji only against its own published panel message."""
+    predicates = []
+    for message_id, emojis in sorted(panel_emojis_by_message.items()):
+        emoji_filter = _legacy_reaction_emoji_candidate_filter(emojis)
+        if emoji_filter is not None:
+            predicates.append(and_(ReactionRole.message_id == message_id, emoji_filter))
     return or_(*predicates) if predicates else None
 
 
@@ -841,14 +853,15 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 _reaction_panel_prefix("reaction", selection_mode)
                 for selection_mode in ("multi", "unique")
             )
-            reaction_panel_emojis = [
-                row.emoji[len(prefix):]
-                for row in panel_rows
-                for prefix in reaction_panel_prefixes
-                if row.emoji.startswith(prefix)
-            ]
-            legacy_candidate_filter = _legacy_reaction_emoji_candidate_filter(
-                reaction_panel_emojis
+            reaction_panel_emojis_by_message: dict[int, list[str]] = {}
+            for row in panel_rows:
+                for prefix in reaction_panel_prefixes:
+                    if row.emoji.startswith(prefix):
+                        reaction_panel_emojis_by_message.setdefault(
+                            int(row.message_id), []
+                        ).append(row.emoji[len(prefix):])
+            legacy_candidate_filter = _legacy_reaction_panel_candidate_filter(
+                reaction_panel_emojis_by_message
             )
             panel_legacy_reactions = []
             if panel_message_ids and legacy_candidate_filter is not None:

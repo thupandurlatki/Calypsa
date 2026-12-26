@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.dashboard_extensions import (
     _legacy_reaction_emoji_candidate_filter,
+    _legacy_reaction_panel_candidate_filter,
     register_dashboard_extension_routes,
 )
 from calypsa.models import Base, ReactionRole
@@ -66,6 +67,70 @@ async def test_legacy_reaction_candidate_filter_matches_normalized_emoji_identit
             "❤️",
             "e\u0301",
             "<a:renamed_custom:123456789>",
+        }
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_legacy_reaction_candidate_filter_keeps_panel_message_pairs_isolated():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            session.add_all([
+                ReactionRole(
+                    guild_id=GUILD_ID,
+                    channel_id=GUILD_ID + 100,
+                    message_id=GUILD_ID + 10,
+                    emoji="❤️",
+                    role_id=GUILD_ID + 510,
+                    created_by=ACTOR_ID,
+                ),
+                ReactionRole(
+                    guild_id=GUILD_ID,
+                    channel_id=GUILD_ID + 100,
+                    message_id=GUILD_ID + 10,
+                    emoji="<a:renamed_custom:123456789>",
+                    role_id=GUILD_ID + 511,
+                    created_by=ACTOR_ID,
+                ),
+                ReactionRole(
+                    guild_id=GUILD_ID,
+                    channel_id=GUILD_ID + 100,
+                    message_id=GUILD_ID + 11,
+                    emoji="❤️",
+                    role_id=GUILD_ID + 512,
+                    created_by=ACTOR_ID,
+                ),
+                ReactionRole(
+                    guild_id=GUILD_ID,
+                    channel_id=GUILD_ID + 100,
+                    message_id=GUILD_ID + 11,
+                    emoji="<a:renamed_custom:123456789>",
+                    role_id=GUILD_ID + 513,
+                    created_by=ACTOR_ID,
+                ),
+            ])
+            await session.commit()
+
+            candidate_filter = _legacy_reaction_panel_candidate_filter({
+                GUILD_ID + 10: ["❤"],
+                GUILD_ID + 11: ["<:original_custom:123456789>"],
+            })
+            rows = list((await session.scalars(
+                select(ReactionRole).where(
+                    ReactionRole.guild_id == GUILD_ID,
+                    candidate_filter,
+                )
+            )).all())
+
+        assert {(row.message_id, row.emoji) for row in rows} == {
+            (GUILD_ID + 10, "❤️"),
+            (GUILD_ID + 11, "<a:renamed_custom:123456789>"),
         }
     finally:
         await engine.dispose()
