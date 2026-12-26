@@ -6140,16 +6140,16 @@ change is required.
 Part 664 moved historical legacy/panel conflict filtering into SQL, but the
 remaining response assembly compared each candidate legacy row with every
 published reaction panel and option. With up to 100 selected panels and many
-historical duplicate mappings on their messages, this repeated the same emoji
+historical mappings across their distinct options, this repeated the same emoji
 normalization and made CPU work grow as the product of candidate rows and
 panel options.
 
 Build a per-response index keyed by message ID, channel ID and the normalized
 reaction emoji identity. Normalize each published reaction option once, then
 resolve each SQL-filtered legacy candidate through a dictionary lookup. Keep
-all matches (including duplicate historical rows/options), existing ordering,
+all matches across historical mapping rows/options, existing ordering,
 the 100-row public preview, and the final conflict/remediation fields unchanged.
-Add an API regression with multiple historical mappings for one panel emoji
-and an identity-call counter proving option normalization is linear in the
-panel-option and candidate counts. No schema, migration, RBAC, API contract,
+Add an API regression with multiple historical mappings across distinct
+reaction-panel emoji options and an identity-call counter proving option
+normalization is linear in the panel-option and candidate counts. No schema, migration, RBAC, API contract,
 Dashboard control, command, or Railway variable change is required.

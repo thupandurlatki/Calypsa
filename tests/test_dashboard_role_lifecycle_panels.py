@@ -194,13 +194,13 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel(mon
             ))
             # Historical data can contain several legacy rows for one panel
             # emoji. Resolving those rows must not rescan every panel option.
-            for index in range(10):
+            for index in range(1, 25):
                 rows.append(ReactionRole(
                     guild_id=GUILD_ID,
                     channel_id=GUILD_ID + 100,
                     message_id=GUILD_ID + 10,
-                    emoji="emoji-0-0",
-                    role_id=GUILD_ID + 9_100 + index,
+                    emoji=f"emoji-0-{index}",
+                    role_id=GUILD_ID + 9_000 + index,
                     created_by=ACTOR_ID,
                 ))
             # A legacy mapping on a separate message remains independently visible.
@@ -272,7 +272,7 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel(mon
         }
         # The ordinary preview remains capped at 100 rows, plus any older
         # conflict rows that an operator must be able to remove.
-        assert len(payload["reaction_roles"]) == 111
+        assert len(payload["reaction_roles"]) == 125
         assert not any(
             row["message_id"] == str(GUILD_ID + 500)
             for row in payload["reaction_roles"]
@@ -283,20 +283,20 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel(mon
             row for row in payload["reaction_roles"]
             if row["message_id"] == str(GUILD_ID + 10)
         ]
-        assert len(visible_collision_rows) == 11
+        assert len(visible_collision_rows) == 25
         assert {row["legacy_mapping_id"] for row in conflicts} == {
             row["id"] for row in visible_collision_rows
         }
-        assert len(conflicts) == 11
+        assert len(conflicts) == 25
         assert {
             (row["legacy_role_id"], row["panel_role_id"])
             for row in conflicts
         } == {
-            (str(GUILD_ID + 9_000 + index), str(GUILD_ID + 1_000))
-            for index in range(11)
+            (str(GUILD_ID + 9_000 + index), str(GUILD_ID + 1_000 + index))
+            for index in range(25)
         }
-        # Two reaction panels have 25 options each, and 11 candidate legacy
-        # rows are checked. Each identity should be normalized once.
-        assert identity_calls == 61
+        # Two reaction panels have 25 options each, and 25 distinct legacy
+        # candidates match the first panel. Each identity is normalized once.
+        assert identity_calls == 75
     finally:
         await engine.dispose()
