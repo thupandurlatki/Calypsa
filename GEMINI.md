@@ -24,6 +24,10 @@ Calypsa is a multi-guild Discord bot with a Python async backend, PostgreSQL/SQL
 - Lifecycle: startup/shutdown hooks, workers, retries, leases, cancellation, and ambiguous external outcomes.
 - Docs: README, roadmap, feature map, runbook, and release checklist where the change affects them.
 
+## Internal AI-agent boundary
+
+These models are internal engineering collaborators for code review and development analysis only. They are not Calypsa runtime agents or user-facing product features. Do not add AI commands, bot responses, Dashboard pages, agent-management panels, or per-server AI controls for them. Review existing Dashboard behavior only for compatibility when a change touches its current contracts. External reviewers remain read-only: comments and recommendations only; no source edits, commits, approvals, merges, or deployments.
+
 ## Review rules
 
 - Report only actionable findings supported by the diff and code context.
