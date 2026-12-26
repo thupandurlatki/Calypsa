@@ -438,7 +438,7 @@ class ModerationService:
             ))
             await self.session.commit()
             raise ModerationPartialOutcome(
-                f"Role-mute case #{case_number} has an uncertain Discord outcome; its expiry record "
+                f"Role-mute action has a partial outcome (Case #{case_number}); its expiry record "
                 "was retained for safe cleanup. Verify whether the role is assigned before retrying."
             ) from exc
         self.session.add(AuditLogEntry(
@@ -488,7 +488,7 @@ class ModerationService:
             ))
             await self.session.commit()
             raise ModerationPartialOutcome(
-                f"Role-unmute case #{case_number} has an uncertain Discord outcome; an immediate "
+                f"Role-unmute action has a partial outcome (Case #{case_number}); an immediate "
                 "expiry retry was queued. Verify the member's current role state before retrying."
             ) from exc
         if existing is not None:
