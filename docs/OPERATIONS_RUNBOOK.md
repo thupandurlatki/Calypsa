@@ -1940,3 +1940,14 @@ activated. The cleanup-error matrix also injects an unexpected runtime
 exception in addition to HTTP failure and repeated cancellation. All cleanup
 failures must be logged while the original request cancellation remains the
 propagated exception.
+
+
+## Cancellation while deleting a role panel (Part 632)
+
+The delete endpoint commits the removal of panel mappings before calling
+Discord. If cancellation occurs during the message DELETE, it retries that
+idempotent operation once and then propagates the original cancellation. A
+failed retry is logged; the role mappings are already removed, so the remaining
+message cannot grant roles. Run
+`tests/test_dashboard_reaction_panel_deletion_cancellation.py` when changing
+this sequence. Confirm the test covers both successful and failed retries.
