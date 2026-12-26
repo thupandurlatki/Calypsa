@@ -1905,3 +1905,17 @@ PostgreSQL transaction commits. The handler must also cover `BaseException`, att
 to delete the placeholder/partially activated Discord message, and then re-raise the
 cancellation. The database transaction rolls back; if Discord cleanup fails, the
 uncommitted mappings still ensure the message is inert.
+
+
+## Role-panel cancellation regression checks (Part 629)
+
+When changing the role-panel creation sequence or its compensation handler,
+run `tests/test_dashboard_reaction_panel_cancellation.py`. The endpoint-level
+tests inject cancellation during Discord message activation (PATCH) and
+reaction seeding (PUT), then assert that a DELETE is attempted, flushed
+uncommitted session work is discarded, and cancellation is re-raised. The
+cleanup-failure cases inject an HTTP error for DELETE and verify the cleanup
+failure is logged without replacing the original cancellation. A local fake
+session checks the route's context-manager rollback contract; the PostgreSQL
+integration suite remains the authority for actual database lock semantics
+(Part 628).
