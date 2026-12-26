@@ -850,3 +850,26 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a PostgreSQL test cancels the first Discord DELETE and fails the in-handler retry.
 - [ ] Verify a later Dashboard DELETE request recovers the channel from the committed audit record and succeeds.
 - [ ] Verify the follow-up cleanup removes no extra database rows and does not duplicate the deletion audit event.
+
+## Role-panel activation and release documentation reconciliation (Parts 639–645)
+
+- [ ] Part 639: Force panel activation and compensating DELETE to fail; verify the API returns channel/message identifiers and states that mappings were not committed, while the Dashboard surfaces the detail without replaying the mutation.
+- [ ] Part 640: Verify the permission option description names Discord's 25-choice limit and the prefix/slash catalog commands still expose every registered permission.
+- [ ] Part 641: Cancel the compensating DELETE after an ordinary activation failure; verify cancellation propagates and the mapping transaction rolls back.
+- [ ] Part 642: Verify valid panel IDs produce the exact Discord channel/message jump link and malformed IDs produce no external link.
+- [ ] Part 643: Verify reaction, button and dropdown interactions retain one shared per-member/panel lock across holder/waiter hand-off and cancellation; verify the registry entry is removed after the final waiter exits.
+- [ ] Part 644: Verify the lifecycle listing returns complete options for each selected panel while bounding the panel count and legacy mapping list independently.
+- [ ] Part 645: Verify all internal `__calypsa_` mappings stay out of the legacy reaction-mapping view, including unknown future internal prefixes.
+
+## Dashboard channel controls and external-action recovery (Parts 646–652)
+
+- [ ] Part 646: Verify the Dashboard channel catalogue and per-channel lock/unlock/slowmode controls are capability-gated, guild-bound, audited and queued once; the live bot rechecks membership, Calypsa RBAC and Discord Manage Channels.
+- [ ] Part 647: Verify purge accepts only text/announcement channels and 1–100 messages, requires exact `PURGE {amount}` confirmation at UI and API boundaries, and is never auto-replayed after an ambiguous Discord response.
+- [ ] Part 648: Verify full/slow/disable server-wide lockdown each requires its own exact typed phrase, uses `channels.lockdown` for the bulk action, and still checks Discord Manage Channels for each affected channel. Confirm ordinary per-channel RBAC is unchanged.
+- [ ] Part 649: Simulate timeout/server-error outcomes for lock, unlock, slowmode and partial bulk lockdown; verify the job and applicable audit events record `delivery_unknown` and no automatic retry occurs. Verify definite Discord 4xx responses are terminal.
+- [ ] Part 650: Expire a worker lease after the durable side-effect marker for every registered external-effect job type; verify each becomes `delivery_unknown` and is excluded from automatic claims. Verify jobs without the marker remain recoverable.
+- [ ] Part 651: Verify a classified terminal worker rejection goes directly to `failed` even when attempts remain; transient safe failures retain bounded retries and ambiguous outcomes remain non-retryable.
+- [ ] Part 652: Verify `send_message` exposes only `sent`/`retry`, other external-effect jobs expose only `applied`/`not_applied`, incorrect cross-type actions are rejected, and every manual resolution is audit-recorded.
+- [ ] Verify prefix/slash command parity, RBAC catalog completeness, help/usage text, audit logging, Dashboard capabilities, API validation, service/worker behavior and regression tests across the complete integration surface.
+- [ ] Confirm Python 3.11/3.12/3.13 tests, PostgreSQL migration/concurrency integration tests, Dashboard tests/build, container builds and security checks pass before production rollout.
+- [ ] After rollout, verify bot, API, Dashboard and PostgreSQL are healthy; there are no pending deployments or staged environment changes; inspect runtime errors and HTTP 5xx before declaring release complete.
