@@ -280,6 +280,7 @@ jobs:
           if not api_key:
               print("::warning::OpenRouter fallback skipped: OPENROUTER_API_KEY is not configured.")
               sys.exit(0)
+          print(f"::add-mask::{api_key}")
 
           repo = os.environ["GITHUB_REPOSITORY"]
           pr_number = os.environ["PR_NUMBER"]
@@ -461,6 +462,7 @@ jobs:
           if not api_key:
               print("::warning::Nemotron review skipped: OPENROUTER_API_KEY is not configured.")
               raise SystemExit(0)
+          print(f"::add-mask::{api_key}")
 
           repo = os.environ["GITHUB_REPOSITORY"]
           pr_number = os.environ["PR_NUMBER"]
