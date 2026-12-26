@@ -757,7 +757,11 @@ export default function DashboardExtensions({ guildId }: Props) {
               </ul> : <p className="empty-state">No published role panels yet.</p>}
               {roles.reaction_roles.length > 0 && <ul className="operations-list" aria-label="Legacy reaction mappings">
                 <li><div><strong>Legacy reaction mappings</strong><span>Older manually-configured mappings remain available below.</span></div></li>
-                {roles.reaction_roles.slice(0, 12).map(item => <li key={item.id}>
+                {roles.reaction_roles.filter((item, index) =>
+                  index < 12 || roles.reaction_role_conflicts?.some(
+                    conflict => conflict.legacy_mapping_id === item.id,
+                  )
+                ).map(item => <li key={item.id}>
                   <div><strong>{item.emoji} → {item.role_id}</strong><span>Message {item.message_id} · Channel {item.channel_id}</span></div>
                   <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
                     await request(base + "/roles/reaction?message_id=" + encodeURIComponent(item.message_id) + "&emoji=" + encodeURIComponent(item.emoji), {method:"DELETE"});
