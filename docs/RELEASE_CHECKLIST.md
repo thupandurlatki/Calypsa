@@ -737,6 +737,7 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify the bot takes a shared PostgreSQL advisory lock keyed by guild and panel message before querying persisted options.
 - [ ] Verify the shared lock remains held through role changes and audit emission for reaction, button and dropdown paths.
+- [ ] Verify panel audit emission reuses the locked session and does not allocate a second connection or commit the advisory lock early.
 - [ ] Verify the Dashboard delete endpoint takes the matching exclusive advisory lock, removes mappings and commits the audit event before releasing the lock.
 - [ ] Verify Discord message cleanup happens after the mapping commit; a Discord deletion failure must leave an inert message with no role mappings.
 - [ ] Verify deletion waits for selections already in progress and queued interactions after deletion fail closed.
