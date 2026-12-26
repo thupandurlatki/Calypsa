@@ -5802,3 +5802,18 @@ mappings) plus a legacy mapping, verifying every panel remains complete and
 the legacy entry remains visible. Existing Dashboard payload shape, role
 panel ordering, RBAC, audit, bot interactions, prefix/slash commands, schema
 and Railway environment remain unchanged.
+
+
+### Part 645 — keep unknown internal role-panel rows out of the legacy list
+
+Part 644 split panel groups and legacy reaction mappings into separate
+queries. Its first version classified legacy rows as every mapping that did
+not match one of the six currently recognized panel prefixes. That differed
+from the previous API contract, which hid every `__calypsa_` internal row.
+An unknown/future internal prefix could therefore be exposed as a manually
+configured legacy mapping in the Dashboard. Keep the legacy query limited to
+rows whose emoji does not start with the Calypsa internal namespace, and
+extend the Part 644 end-to-end test with an unknown internal-prefix row.
+Complete panel grouping, the 100-panel cap, legacy 100-row cap, RBAC,
+authorization, audit, bot selection, prefix/slash commands and schema remain
+unchanged.

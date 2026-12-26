@@ -644,7 +644,10 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             legacy_reactions = list((await session.scalars(
                 select(ReactionRole).where(
                     ReactionRole.guild_id == guild_id,
-                    ~panel_filter,
+                    # Preserve the legacy contract: internal Calypsa-prefixed
+                    # rows are never exposed as manually configured mappings,
+                    # even when their prefix is unknown to this panel version.
+                    ~ReactionRole.emoji.startswith("__calypsa_", autoescape=True),
                 ).order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc()).limit(100)
             )).all())
             temporary = list((await session.scalars(

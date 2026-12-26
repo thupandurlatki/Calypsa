@@ -135,3 +135,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - Role lifecycle inspection now caps the number of published panels rather than applying a combined 100-row cap to panel options and legacy mappings. All options belonging to each of the newest 100 panels are returned together; up to 100 legacy mappings remain independently visible (Part 644).
+
+
+- The separate legacy role-mapping query continues to hide every Calypsa-internal `__calypsa_` namespace, including unrecognized future prefixes, so internal panel rows cannot leak into the legacy list (Part 645).

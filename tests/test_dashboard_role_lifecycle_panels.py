@@ -70,6 +70,14 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
                 role_id=GUILD_ID + 501,
                 created_by=ACTOR_ID,
             ))
+            rows.append(ReactionRole(
+                guild_id=GUILD_ID,
+                channel_id=GUILD_ID + 101,
+                message_id=GUILD_ID + 501,
+                emoji="__calypsa_future_internal__:stale",
+                role_id=GUILD_ID + 502,
+                created_by=ACTOR_ID,
+            ))
             session.add_all(rows)
             await session.commit()
 
