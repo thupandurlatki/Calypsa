@@ -159,6 +159,14 @@ jobs:
           if "sk-or-v1-" in redact_secrets(_token_probe)[0]:
               raise RuntimeError("Secret redactor failed its API-key self-test.")
 
+          api_key = os.environ.get("OPENROUTER_API_KEY", "")
+          if not api_key:
+              print("::warning::OpenRouter fallback skipped: OPENROUTER_API_KEY is not configured.")
+              sys.exit(0)
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          pr_number = os.environ["PR_NUMBER"]
+          github_token = os.environ["GH_TOKEN"]
           def request(url, headers, data=None):
               req = urllib.request.Request(url, headers=headers, data=data)
               with urllib.request.urlopen(req, timeout=90) as response:
@@ -325,6 +333,15 @@ jobs:
           if "sk-or-v1-" in redact_secrets(_token_probe)[0]:
               raise RuntimeError("Secret redactor failed its API-key self-test.")
 
+          api_key = os.environ.get("OPENROUTER_API_KEY", "")
+          if not api_key:
+              print("::warning::Nemotron review skipped: OPENROUTER_API_KEY is not configured.")
+              raise SystemExit(0)
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          pr_number = os.environ["PR_NUMBER"]
+          pr_sha = os.environ["PR_SHA"]
+          github_token = os.environ["GH_TOKEN"]
           def request(url, headers, data=None):
               req = urllib.request.Request(url, headers=headers, data=data)
               with urllib.request.urlopen(req, timeout=90) as response:
