@@ -400,3 +400,89 @@ async def test_reaction_role_panel_access_lock_rolls_back_on_exception_and_skips
         pass
     assert sqlite_session.begin_calls == 0
     assert sqlite_session.execute_calls == 0
+
+@pytest.mark.asyncio
+async def test_legacy_reaction_role_cannot_be_added_to_an_interactive_panel_message():
+    from sqlalchemy import select, func
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base, ReactionRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(ReactionRole(
+                guild_id=970, channel_id=701, message_id=601,
+                emoji="__calypsa_reaction_unique__:🎮", role_id=801,
+            ))
+            await session.commit()
+
+            with pytest.raises(RoleLifecycleError, match="already a Calypsa role panel"):
+                await RoleLifecycleService(session).add_reaction_role(
+                    970, 701, 601, "🎮", 802, 9001,
+                )
+
+            assert await session.scalar(
+                select(func.count()).select_from(ReactionRole).where(
+                    ReactionRole.guild_id == 970,
+                    ReactionRole.message_id == 601,
+                )
+            ) == 1
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_legacy_and_panel_reaction_lookup_fails_closed():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base, ReactionRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add_all([
+                ReactionRole(
+                    guild_id=970, channel_id=701, message_id=601,
+                    emoji="🎮", role_id=801,
+                ),
+                ReactionRole(
+                    guild_id=970, channel_id=701, message_id=601,
+                    emoji="__calypsa_reaction_multi__:🎮", role_id=802,
+                ),
+            ])
+            await session.commit()
+
+            with pytest.raises(RoleLifecycleError, match="multiple role mappings"):
+                await RoleLifecycleService(session).find_reaction_role(970, 601, "🎮")
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_legacy_reaction_mapping_uses_the_same_postgres_panel_advisory_lock():
+    from types import SimpleNamespace
+    from sqlalchemy.dialects.postgresql import dialect
+
+    statements = []
+
+    class FakeSession:
+        def get_bind(self):
+            return SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+        async def execute(self, statement):
+            statements.append(statement.compile(dialect=dialect()))
+
+    service = RoleLifecycleService(FakeSession())
+    await service._serialize_reaction_role_panel_configuration(123, 456)
+
+    assert len(statements) == 1
+    compiled = statements[0]
+    assert "pg_advisory_xact_lock(" in str(compiled)
+    assert compiled.params["hashtextextended_1"] == (
+        "calypsa:reaction-role-panel:guild:123:message:456"
+    )
