@@ -36,7 +36,7 @@ After selecting a server, an operator can open **More server controls** to acces
 - **Voice support:** inspect the worker voice-runtime report and queue the two-second DAVE/Opus loopback test.
 - **Extended bot job queue and moderation statistics:** inspect the status of queued extended operations and view completed/partial moderation statistics.
 
-The backup and scheduled-message controls are loaded only when an operator opens the Operations Center. Extended Management loads only when opened. Every protected API call revalidates the signed-in session, OAuth access to the selected server and the relevant Calypsa RBAC permission. Mutations that need the Discord bot are queued through durable jobs; the standalone API does not pretend it owns a connected discord.py client.
+The backup and scheduled-message controls are loaded only when an operator opens the Operations Center. Extended Management loads only when opened. Every protected API call revalidates the signed-in session, OAuth guild access and the relevant Calypsa RBAC permission. Mutations that need the Discord bot are queued through durable jobs; the standalone API does not pretend it owns a connected discord.py client.
 
 ## Important execution boundaries
 
@@ -104,3 +104,4 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Dashboard panel deletion uses the same PostgreSQL advisory lock key as bot-side interactions: member selections take shared locks, and panel deletion takes an exclusive lock (Part 625).
 - Role-panel creation publishes an inert placeholder first, persists mappings while holding the matching exclusive panel lock, then activates controls/reactions before releasing the lock (Part 626).
 - Role-panel publication cleanup also handles request/task cancellation after Discord activation: database mappings roll back and the partially published Discord message is removed on a best-effort basis (Part 627).
+- Regression coverage now exercises cancellation through the authenticated Dashboard API route at both message activation and reaction seeding. It asserts uncommitted mappings are rolled back, the partial Discord message is deleted on a best-effort basis, and cancellation is re-raised even when Discord cleanup fails (Part 629).
