@@ -189,6 +189,7 @@ jobs:
               raise SystemExit(
                   "::error::OPENROUTER_API_KEY is missing from repository Actions secrets."
               )
+          print(f"::add-mask::{api_key}")
 
           repo = os.environ["GITHUB_REPOSITORY"]
           pr_number = os.environ["PR_NUMBER"]
@@ -311,6 +312,7 @@ jobs:
               f"- **Model:** `{model}`\n"
               f"- **PR:** #{pr_number}\n"
               f"- **Review type:** advisory, read-only; not an approval\n\n"
+              + ("**Warning:** The diff was truncated to the first 60,000 characters.\n\n" if was_truncated else "")
               + review[:18000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
