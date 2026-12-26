@@ -931,8 +931,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         assert mid is not None
         try:
             async with db.session() as session:
-                # The bot takes a shared lock while applying a selection. The
-                # exclusive lock below is held through Discord deletion and DB cleanup.
+                # Wait for in-flight selections, then remove the authoritative
+                # mappings before releasing the exclusive cross-service lock.
                 async with reaction_role_panel_access_lock(
                     session, guild_id, mid, shared=False,
                 ):
@@ -958,18 +958,31 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                             detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
                         )
                     channel_id = panel_rows[0].channel_id
-                    await _discord_api_request(
-                        "DELETE", f"/channels/{channel_id}/messages/{mid}",
-                        allow_not_found=True,
-                    )
+                    option_count = len(panel_rows)
                     for row in panel_rows:
                         await session.delete(row)
                     session.add(AuditLogEntry(
                         guild_id=guild_id, event_type="reaction_role_panel_deleted",
                         actor_id=actor_id, channel_id=channel_id,
                         resource_type="discord_message", resource_id=mid,
-                        details={"option_count": len(panel_rows)},
+                        details={"option_count": option_count},
                     ))
+            # Mappings are committed before the external Discord delete. If
+            # Discord is temporarily unavailable, the remaining message is inert:
+            # all queued/new bot events fail closed because no mapping remains.
+            try:
+                await _discord_api_request(
+                    "DELETE", f"/channels/{channel_id}/messages/{mid}",
+                    allow_not_found=True,
+                )
+            except HTTPException:
+                raise HTTPException(
+                    status_code=502,
+                    detail=(
+                        "The role panel was disabled and its mappings were deleted, "
+                        "but Discord could not remove the message. Delete that message manually."
+                    ),
+                ) from None
             return {"deleted": True, "message_id": str(mid)}
         except HTTPException:
             raise
