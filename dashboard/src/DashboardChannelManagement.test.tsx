@@ -17,7 +17,7 @@ const baseCapabilities = {
   community_poll: false, roles: false, security: false, audit_view: false,
   audit_manage: false, voice: false, warning_policy: false, mute_role: false,
   blacklist: false, allowlist: false, channel_lock: true, channel_unlock: true,
-  channel_slowmode: true,
+  channel_slowmode: true, channel_purge: false,
 };
 
 function channelFetch(actions: Record<string, unknown>[], caps = baseCapabilities) {
