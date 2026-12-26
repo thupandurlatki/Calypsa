@@ -33,6 +33,10 @@ type RoleData = {
     message_id:string; channel_id:string; panel_type:"reaction"|"buttons"|"select";
     selection_mode:"multi"|"unique"; options:{emoji:string; role_id:string}[]; created_at:string|null;
   }[];
+  reaction_role_conflicts?: {
+    legacy_mapping_id:number; message_id:string; channel_id:string; emoji:string;
+    legacy_role_id:string; panel_role_id:string;
+  }[];
   temporary_roles: { id:number; user_id:string; role_id:string; expires_at:string|null }[];
 };
 
@@ -723,6 +727,20 @@ export default function DashboardExtensions({ guildId }: Props) {
                 {rolePanelValidationError && <p className="operations-wide operation-bad" role="alert">{rolePanelValidationError}</p>}
                 <button type="submit" className="secondary-button" disabled={busy || !reactionPanelOptions.some(option => option.label.trim() && option.role_id)}>Publish role panel</button>
               </form>
+              {roles.reaction_role_conflicts?.length ? <div className="operations-wide operation-preview" role="alert">
+                <strong>Conflicting reaction-role mappings need attention</strong>
+                <p className="operation-bad">
+                  These reactions match both a legacy mapping and a published reaction panel. Calypsa now refuses the ambiguous reaction so it cannot grant an arbitrary role. Remove the matching legacy mapping below to restore the panel.
+                </p>
+                <ul className="operations-list" aria-label="Conflicting reaction-role mappings">
+                  {roles.reaction_role_conflicts.map(conflict => <li key={conflict.legacy_mapping_id}>
+                    <div>
+                      <strong>{conflict.emoji} · conflicting role mappings</strong>
+                      <span>Message {conflict.message_id} · legacy role {conflict.legacy_role_id} · panel role {conflict.panel_role_id}</span>
+                    </div>
+                  </li>)}
+                </ul>
+              </div> : null}
               {roles.reaction_panels?.length ? <ul className="operations-list" aria-label="Published role panels">
                 {roles.reaction_panels.map(panel => {
                   const messageUrl = discordMessageUrl(guildId, panel.channel_id, panel.message_id);
