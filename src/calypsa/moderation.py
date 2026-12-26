@@ -24,6 +24,7 @@ class ModerationError(Exception):
 class ModerationOutcomeUnknown(ModerationError):
     """Raised when Discord may have applied an action but its response was lost/ambiguous."""
 
+
 class ModerationPartialOutcome(ModerationOutcomeUnknown):
     """Raised when part of a multi-step moderation action applied and needs review."""
 
