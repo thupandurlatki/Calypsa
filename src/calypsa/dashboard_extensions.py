@@ -870,14 +870,11 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                         })
         # The 100-row legacy preview remains bounded. Append only older rows
         # that need remediation so the Dashboard can always render Remove.
-        legacy_rows_by_id = {int(row.id): row for row in legacy_reactions}
-        for row in panel_legacy_reactions:
-            if int(row.id) in conflicting_legacy_ids:
-                legacy_rows_by_id.setdefault(int(row.id), row)
+        preview_legacy_ids = {int(row.id) for row in legacy_reactions}
         visible_legacy_reactions = list(legacy_reactions) + [
             row for row in panel_legacy_reactions
             if int(row.id) in conflicting_legacy_ids
-            and int(row.id) not in {int(item.id) for item in legacy_reactions}
+            and int(row.id) not in preview_legacy_ids
         ]
 
         return {
