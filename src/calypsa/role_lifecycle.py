@@ -1,17 +1,17 @@
 """Persistent Discord role lifecycle services."""
 from __future__ import annotations
-from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AuditLogEntry, GuildAutoRole, ReactionRole, TemporaryDiscordRole
 
 @asynccontextmanager
 async def reaction_role_panel_access_lock(
-    engine: AsyncEngine,
+    session: AsyncSession,
     guild_id: int,
     message_id: int,
     *,
@@ -19,33 +19,23 @@ async def reaction_role_panel_access_lock(
 ) -> AsyncIterator[None]:
     """Coordinate panel selection (shared) and panel deletion (exclusive) across services.
 
-    PostgreSQL session-level advisory locks are used because the bot and Dashboard
-    API are separate Railway processes. Non-PostgreSQL test backends retain the
-    in-process lock behavior and do not issue PostgreSQL-specific SQL.
+    Transaction-level PostgreSQL advisory locks are used because the bot and
+    Dashboard API are separate Railway processes. The caller must keep this
+    context open through its panel read and associated Discord operation.
+    Non-PostgreSQL test backends skip the PostgreSQL-specific lock.
     """
-    if engine.dialect.name != "postgresql":
+    bind = session.get_bind()
+    if bind.dialect.name != "postgresql":
         yield
         return
 
     lock_name = f"calypsa:reaction-role-panel:guild:{guild_id}:message:{message_id}"
     lock_hash = func.hashtextextended(lock_name, 0)
-    acquire = func.pg_advisory_lock_shared if shared else func.pg_advisory_lock
-    release = func.pg_advisory_unlock_shared if shared else func.pg_advisory_unlock
+    acquire = func.pg_advisory_xact_lock_shared if shared else func.pg_advisory_xact_lock
 
-    async with engine.connect() as connection:
-        await connection.execute(select(acquire(lock_hash)))
-        await connection.commit()
-        try:
-            yield
-        finally:
-            try:
-                await connection.execute(select(release(lock_hash)))
-                await connection.commit()
-            except BaseException:
-                # A pooled connection must never retain a session-level lock.
-                await connection.invalidate()
-                raise
-
+    async with session.begin():
+        await session.execute(select(acquire(lock_hash)))
+        yield
 
 
 class RoleLifecycleError(ValueError):
