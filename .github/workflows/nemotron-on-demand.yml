@@ -1,6 +1,10 @@
 name: On-demand AI Review
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/nemotron-on-demand.yml"
+      - "AI_REVIEW_MODELS.md"
   workflow_dispatch:
     inputs:
       pr_number:
@@ -25,18 +29,107 @@ on:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
 
 concurrency:
   group: ai-review-on-demand-${{ inputs.pr_number }}
   cancel-in-progress: true
 
 jobs:
+  validate:
+    # Validate only the workflow definition on PRs; never call external AI APIs here.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out PR
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate YAML, embedded Python, and redaction self-tests
+        run: |
+          ruby -ryaml -e '
+          workflow = YAML.load_file(".github/workflows/nemotron-on-demand.yml")
+          steps = workflow.fetch("jobs").fetch("review").fetch("steps")
+          guard_step = steps.find { |entry| entry["name"] == "Validate PR origin before exposing OpenRouter key" }
+          abort "PR origin guard step is missing" unless guard_step
+          guard_match = guard_step.fetch("run").match(/python - <<.PY.\n(.*?)\nPY/m)
+          abort "PR origin guard Python heredoc is missing" unless guard_match
+          File.write("/tmp/calypsa_ai_preflight.py", guard_match[1])
+
+          step = steps.find { |entry| entry["name"] == "Run selected AI model through OpenRouter" }
+          abort "AI review step is missing" unless step
+          script = step.fetch("run")
+          match = script.match(/python - <<.PY.\n(.*?)\nPY/m)
+          abort "Embedded Python heredoc is missing" unless match
+          File.write("/tmp/calypsa_ai_review.py", match[1])
+          abort "OpenRouter environment lookup is missing" unless script.include?("OPENROUTER_API_KEY") && script.include?("os.environ.get")
+          abort "Allowed model validation is missing" unless script.include?("if model not in allowed_models")
+          abort "PR context environment lookup is missing" unless script.include?("GITHUB_REPOSITORY")
+          helper = match[1].match(/^import re\n.*?(?=^api_key = os\.environ)/m)
+          abort "Secret redactor helper is missing" unless helper
+          File.write("/tmp/calypsa_ai_redactor.py", helper[0])
+          options = File.read(".github/workflows/nemotron-on-demand.yml").scan(/^          - (~?(?:nvidia|google|particle-ai|z-ai|recursive|prime-intellect)\/[^ \n]+)$/).flatten
+          allowed = script.scan(/^\s+"(~?(?:nvidia|google|particle-ai|z-ai|recursive|prime-intellect)\/[^"]+)",?$/).flatten
+          abort "Dropdown model options and Python allowlist differ" unless options.sort == allowed.sort
+          puts "Workflow YAML, model allowlist, and embedded Python extracted successfully."
+          '
+          python -m py_compile /tmp/calypsa_ai_preflight.py /tmp/calypsa_ai_review.py
+          python /tmp/calypsa_ai_redactor.py
+
   review:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Validate PR origin before exposing OpenRouter key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          pr_number = os.environ["PR_NUMBER"]
+          token = os.environ["GH_TOKEN"]
+          url = f"https://api.github.com/repos/{repo}/pulls/{pr_number}"
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "Calypsa-PR-Origin-Guard",
+          }
+          request = urllib.request.Request(url, headers=headers)
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  pull_request = json.loads(response.read())
+          except urllib.error.HTTPError as exc:
+              detail = exc.read(1000).decode("utf-8", errors="replace")
+              raise SystemExit(
+                  f"::error::Cannot validate PR #{pr_number}: GitHub HTTP {exc.code}: {detail}"
+              ) from exc
+
+          head_repo = (pull_request.get("head") or {}).get("repo") or {}
+          base_repo = (pull_request.get("base") or {}).get("repo") or {}
+          if head_repo.get("full_name") != repo or base_repo.get("full_name") != repo:
+              raise SystemExit(
+                  "::error::AI review is disabled for fork-originated PRs. "
+                  "The PR head and base must both belong to this repository."
+              )
+          if pull_request.get("state") != "open":
+              raise SystemExit(f"::error::PR #{pr_number} is not open.")
+          print(f"Validated same-repository PR #{pr_number}.")
+          PY
+
       - name: Run selected AI model through OpenRouter
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -108,6 +201,7 @@ jobs:
               raise SystemExit(
                   "::error::OPENROUTER_API_KEY is missing from repository Actions secrets."
               )
+          print(f"::add-mask::{api_key}")
 
           repo = os.environ["GITHUB_REPOSITORY"]
           pr_number = os.environ["PR_NUMBER"]
@@ -128,6 +222,7 @@ jobs:
           }
           if model not in allowed_models:
               raise SystemExit("Selected model is not in the allowed model list.")
+
           def request(url, headers, data=None, timeout=180):
               req = urllib.request.Request(url, headers=headers, data=data)
               with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -228,6 +323,7 @@ jobs:
               f"- **Model:** `{model}`\n"
               f"- **PR:** #{pr_number}\n"
               f"- **Review type:** advisory, read-only; not an approval\n\n"
+              + ("**Warning:** The diff was truncated to the first 60,000 characters.\n\n" if was_truncated else "")
               + review[:18000]
           )
           comment_payload = json.dumps({"body": comment}).encode("utf-8")
