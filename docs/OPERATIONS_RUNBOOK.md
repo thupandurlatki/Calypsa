@@ -1885,3 +1885,13 @@ interactions take a shared lock and therefore wait until the committed mappings 
 visible. On failure, roll back and remove the placeholder/partially activated
 message; if Discord cleanup fails, the remaining message must be inert because no
 mapping was committed.
+
+
+## Role-panel creation cancellation (Part 627)
+
+Do not narrow the panel-creation compensation handler to `Exception`. Async task
+cancellation can arrive after the Discord message has been activated but before the
+PostgreSQL transaction commits. The handler must also cover `BaseException`, attempt
+to delete the placeholder/partially activated Discord message, and then re-raise the
+cancellation. The database transaction rolls back; if Discord cleanup fails, the
+uncommitted mappings still ensure the message is inert.
