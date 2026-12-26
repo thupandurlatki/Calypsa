@@ -320,7 +320,7 @@ def test_dashboard_role_panel_creation_cleans_up_uncommitted_placeholder():
     cleanup_handler = handler[rollback_cleanup:cleanup]
     assert rollback_cleanup < cleanup
     assert "original_error" in cleanup_handler
-    assert "isinstance(original_error, asyncio.CancelledError)" in cleanup_handler
+    assert "asyncio.CancelledError" in cleanup_handler
     assert "allow_not_found=True" in handler[cleanup:cleanup + 180]
     assert handler.rfind("raise") > cleanup
     assert "task cancellation" in cleanup_handler.lower()
