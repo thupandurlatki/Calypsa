@@ -1985,3 +1985,12 @@ when no mappings remain, then repeats the idempotent Discord DELETE without
 adding another audit row. This keeps the UI retry button useful while the panel
 remains inert. A request for a message with neither mappings nor a deletion
 audit record still returns 404.
+
+
+## Dashboard retry interaction for failed panel deletion (Part 636)
+
+Run the DashboardExtensions interaction test that simulates a first DELETE
+response of 502 followed by success. The published panel should remain visible
+after the error, keep its Delete panel action enabled once the request finishes,
+and accept a second explicit click. The test checks exactly two DELETE calls;
+the Dashboard must not automatically replay a mutation.
