@@ -24,6 +24,9 @@ class ModerationError(Exception):
 class ModerationOutcomeUnknown(ModerationError):
     """Raised when Discord may have applied an action but its response was lost/ambiguous."""
 
+class ModerationPartialOutcome(ModerationOutcomeUnknown):
+    """Raised when part of a multi-step moderation action applied and needs review."""
+
 
 def parse_massban_member_ids(value: object) -> list[int]:
     """Parse 1–5 unique positive ASCII Discord snowflakes within PostgreSQL BIGINT."""
@@ -240,9 +243,10 @@ class ModerationService:
                         details={"case_number": case_number, "action": action, "status": case.status},
                     ))
                     await self.session.commit()
-                    raise ModerationError(
+                    raise ModerationPartialOutcome(
                         f"Softban case #{case_number} partially completed: member was banned "
-                        "but Discord rejected the unban. Review the member's ban state."
+                        "but Discord rejected the unban. Review and reconcile the member's ban state "
+                        "before marking the scheduled action complete or re-queuing it."
                     )
             case.status = "completed"
         except ModerationError:
