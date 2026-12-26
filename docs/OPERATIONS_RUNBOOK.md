@@ -2130,3 +2130,17 @@ alternative to the underlying per-channel lock/unlock/slowmode permission;
 that alternative is not available for ordinary per-channel actions. Inspect
 the queued job before manual intervention; partial or ambiguous bulk outcomes
 are marked `delivery_unknown` rather than automatically replayed.
+
+
+## Ambiguous channel mutation outcomes (Part 649)
+
+Discord can apply a channel lock, unlock or slowmode change even when the
+request times out or returns a server error. Calypsa records these as
+`delivery_unknown`; slowmode uncertainty also writes a
+`channel_slowmode_outcome_unknown` audit entry. Bulk lockdown operations
+with partial completion are likewise marked unknown. These jobs are never
+automatically replayed. Inspect the affected channels and their saved lock
+state before taking any manual action. A definite Discord 4xx rejection is
+recorded as a terminal failure, not as an unknown outcome. Only resolve or
+retry an unknown job after independently confirming whether Discord applied
+the requested change.
