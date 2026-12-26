@@ -41,7 +41,7 @@ The workflow accepts this command only from the repository owner and only on an 
 |---|---|---|
 | NVIDIA Nemotron 3.5 Lightning | `nvidia/nemotron-3.5-lightning:free` | Quick second opinion |
 | NVIDIA Nemotron 3 Ultra | `nvidia/nemotron-3-ultra-550b-a55b:free` | Complex reasoning and cross-file review |
-| NVIDIA Nemotron 3.5 Super VL | `nvidia/nemotron-3.5-super-vl:free` | Multimodal-capable model; this workflow sends text diffs only |
+| NVIDIA Nemotron 3.5 Super VL | `nvidia/nemotron-3.5-super-vl:free` | Multimodal classification and rubric-grading model; this workflow sends text diffs only |
 | NVIDIA Nemotron 3 Nano Omni | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | Multimodal reasoning; this workflow sends text diffs only |
 | Google Gemma 4 26B A4B | `google/gemma-4-26b-a4b-it:free` | General instruction and reasoning review |
 | Particle AI Particle-1 | `particle-ai/particle-1:free` | Coding-oriented review |
