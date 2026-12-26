@@ -82,7 +82,6 @@ jobs:
   review:
     if: github.event_name == 'workflow_dispatch'
     permissions:
-      issues: write
       pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
