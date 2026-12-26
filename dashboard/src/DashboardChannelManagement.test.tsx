@@ -139,7 +139,7 @@ describe("Dashboard channel management", () => {
     fireEvent.click(fullButton);
     expect(await screen.findByText("Full server lockdown queued to Calypsa.")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Slowmode seconds (0 disables)"), { target: { value: "120" } });
+    fireEvent.change(await screen.findByLabelText("Global slowmode seconds (0 disables)"), { target: { value: "120" } });
     fireEvent.change(await screen.findByLabelText("Type LOCKDOWN SLOW 120"), { target: { value: "LOCKDOWN SLOW 120" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply global slowmode" }));
     expect(await screen.findByText("Server-wide slowmode queued to Calypsa.")).toBeInTheDocument();

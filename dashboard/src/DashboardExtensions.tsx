@@ -512,7 +512,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                     setLockdownSlowConfirmation("");
                   }, "Server-wide slowmode queued to Calypsa.");
                 }}>
-                  <label><span>Slowmode seconds (0 disables)</span><input type="number" min="0" max="21600" value={lockdownSlowSeconds}
+                  <label><span>Global slowmode seconds (0 disables)</span><input type="number" min="0" max="21600" value={lockdownSlowSeconds}
                     onChange={event => { setLockdownSlowSeconds(event.target.value); setLockdownSlowConfirmation(""); }} required /></label>
                   <label><span>Type LOCKDOWN SLOW {Number(lockdownSlowSeconds)}</span><input value={lockdownSlowConfirmation}
                     onChange={event => setLockdownSlowConfirmation(event.target.value)}
