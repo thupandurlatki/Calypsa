@@ -218,6 +218,45 @@ async def test_custom_non_message_handler_result_is_not_stored_as_discord_messag
         await engine.dispose()
 
 
+@pytest.mark.asyncio
+async def test_dashboard_channel_action_fetches_actor_when_member_cache_misses(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    actor = SimpleNamespace(id=902)
+    fetched = []
+
+    async def fetch_member(user_id):
+        fetched.append(user_id)
+        return actor
+
+    guild = SimpleNamespace(
+        id=900, owner_id=actor.id, get_member=lambda _user_id: None,
+        fetch_member=fetch_member,
+        get_channel=lambda channel_id: channel if channel_id == 901 else None,
+    )
+    channel = SimpleNamespace(id=901, guild=guild)
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None)
+    worker = ScheduledJobWorker(bot, database)
+    mutations = []
+
+    async def fake_lock(_service, target, member):
+        mutations.append((target.id, member.id))
+
+    monkeypatch.setattr("calypsa.scheduled_worker.ChannelManagementService.lock", fake_lock)
+    try:
+        result = await worker._execute_channel_action(
+            900, {"actor_id": actor.id, "action": "lock", "channel_id": 901}, 77,
+        )
+        assert result == 901
+        assert fetched == [actor.id]
+        assert mutations == [(901, actor.id)]
+    finally:
+        await engine.dispose()
+
+
 async def _return_custom_reference(guild_id: int, payload: dict[str, object], job_id: int) -> int:
     return 777
 

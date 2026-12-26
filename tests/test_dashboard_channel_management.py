@@ -1,0 +1,171 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from calypsa.dashboard_extensions import register_dashboard_extension_routes
+from calypsa.models import AuditLogEntry, Base, ScheduledJob
+
+
+GUILD_ID = 8_000_000_000_000_009_101
+CHANNEL_ID = GUILD_ID + 1
+ACTOR_ID = GUILD_ID + 2
+
+
+class _Database:
+    def __init__(self, session_factory):
+        self.session_factory = session_factory
+
+    @asynccontextmanager
+    async def session(self):
+        async with self.session_factory() as session:
+            yield session
+
+
+@pytest.mark.asyncio
+async def test_dashboard_channel_actions_are_authorized_and_durably_queued(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    db = _Database(sessions)
+    calls = []
+
+    async def dashboard_access(_request, guild_id, required):
+        assert guild_id == GUILD_ID
+        assert required in (("channels.lock",), ("channels.slowmode",))
+        return db, ACTOR_ID, {}, {
+            "channels.lock": True, "channels.unlock": False, "channels.slowmode": True,
+        }
+
+    async def discord_request(method, path, **_kwargs):
+        calls.append((method, path))
+        if path == f"/channels/{CHANNEL_ID}":
+            return {"id": str(CHANNEL_ID), "guild_id": str(GUILD_ID), "type": 0}
+        raise AssertionError(f"Unexpected Discord request: {method} {path}")
+
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            lock_response = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "lock", "channel_id": str(CHANNEL_ID)},
+            )
+            slow_response = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "slowmode", "channel_id": str(CHANNEL_ID), "slowmode_seconds": 120},
+            )
+
+        assert lock_response.status_code == 202
+        assert slow_response.status_code == 202
+        assert lock_response.json()["status"] == "queued"
+        assert slow_response.json()["status"] == "queued"
+        async with sessions() as session:
+            jobs = list((await session.scalars(select(ScheduledJob).where(
+                ScheduledJob.guild_id == GUILD_ID,
+                ScheduledJob.job_type == "channel_action",
+            ).order_by(ScheduledJob.id))).all())
+            assert len(jobs) == 2
+            assert jobs[0].payload == {
+                "actor_id": ACTOR_ID, "action": "lock", "channel_id": CHANNEL_ID,
+            }
+            assert jobs[1].payload == {
+                "actor_id": ACTOR_ID, "action": "slowmode",
+                "channel_id": CHANNEL_ID, "slowmode_seconds": 120,
+            }
+            assert all(job.created_by == ACTOR_ID and job.max_attempts == 1 for job in jobs)
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == GUILD_ID,
+                AuditLogEntry.event_type == "scheduled_job_created",
+            ))).all())
+            assert len(events) == 2
+        assert calls == [
+            ("GET", f"/channels/{CHANNEL_ID}"),
+            ("GET", f"/channels/{CHANNEL_ID}"),
+        ]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_channel_action_rejects_wrong_guild_and_missing_permission(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    db = _Database(sessions)
+    calls = []
+
+    async def dashboard_access(_request, _guild_id, _required):
+        return db, ACTOR_ID, {}, {
+            "channels.lock": True, "channels.unlock": False, "channels.slowmode": False,
+        }
+
+    async def discord_request(method, path, **_kwargs):
+        calls.append(path)
+        return {"id": str(CHANNEL_ID), "guild_id": str(GUILD_ID + 99), "type": 0}
+
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            wrong_guild = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "lock", "channel_id": str(CHANNEL_ID)},
+            )
+            denied = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "unlock", "channel_id": str(CHANNEL_ID)},
+            )
+
+        assert wrong_guild.status_code == 422
+        assert denied.status_code == 403
+        assert calls == [f"/channels/{CHANNEL_ID}"]
+        async with sessions() as session:
+            assert await session.scalar(select(ScheduledJob)) is None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_slowmode_rejects_out_of_range_before_discord_request(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    db = _Database(sessions)
+    calls = []
+
+    async def dashboard_access(_request, _guild_id, _required):
+        return db, ACTOR_ID, {}, {"channels.slowmode": True}
+
+    async def discord_request(method, path, **_kwargs):
+        calls.append(path)
+        return {"id": str(CHANNEL_ID), "guild_id": str(GUILD_ID), "type": 0}
+
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "slowmode", "channel_id": str(CHANNEL_ID), "slowmode_seconds": 21601},
+            )
+        assert response.status_code == 422
+        assert calls == []
+        async with sessions() as session:
+            assert await session.scalar(select(ScheduledJob)) is None
+    finally:
+        await engine.dispose()

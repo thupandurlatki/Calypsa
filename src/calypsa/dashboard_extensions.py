@@ -87,6 +87,12 @@ class TicketClosePayload(_StrictPayload):
     channel_id: StrictStr
 
 
+class ChannelActionPayload(_StrictPayload):
+    action: Literal["lock", "unlock", "slowmode"]
+    channel_id: StrictStr
+    slowmode_seconds: StrictInt | None = None
+
+
 class ModStatsQueryPayload(_StrictPayload):
     moderator_user_id: StrictStr | None = None
 
@@ -380,6 +386,28 @@ async def _validate_reaction_panel_targets(guild_id: int, channel_id: int, role_
             )
 
 
+def _validate_channel_management_target(channel: Any, guild_id: int, action: str) -> int:
+    """Validate channel ownership and type before queuing a bot-side mutation."""
+    if not isinstance(channel, dict) or str(channel.get("guild_id")) != str(guild_id):
+        raise HTTPException(status_code=422, detail="The selected channel does not belong to this server.")
+    try:
+        channel_type = int(channel.get("type", -1))
+    except (TypeError, ValueError):
+        channel_type = -1
+    if action == "slowmode":
+        allowed_types = {0, 5}
+        message = "Slowmode is only available for text or announcement channels."
+    else:
+        allowed_types = {0, 2, 4, 5, 13, 15, 16}
+        message = "Choose a supported guild channel, category, forum or voice channel."
+    if channel_type not in allowed_types:
+        raise HTTPException(status_code=422, detail=message)
+    channel_id = _snowflake(str(channel.get("id", "")), "Channel")
+    if channel_id is None:
+        raise HTTPException(status_code=422, detail="The selected channel ID is invalid.")
+    return channel_id
+
+
 def _reaction_panel_prefix(panel_type: str, mode: str) -> str:
     return f"__calypsa_{panel_type}_{mode}__:"
 
@@ -390,7 +418,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "community.manage", "community.suggest", "community.report", "community.poll",
             "roles.manage", "security.manage", "logs.view", "logs.manage", "voice.test",
             "moderation.warning_policy.manage", "moderation.mute_role.manage",
-            "moderation.blacklist.manage",
+            "moderation.blacklist.manage", "channels.lock", "channels.unlock",
+            "channels.slowmode",
         )
         _db, _actor, _guild, permissions = await dashboard_access(request, guild_id, requested)
         return {
@@ -407,11 +436,17 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "mute_role": permissions.get("moderation.mute_role.manage", False),
             "blacklist": permissions.get("moderation.blacklist.manage", False),
             "allowlist": permissions.get("security.manage", False),
+            "channel_lock": permissions.get("channels.lock", False),
+            "channel_unlock": permissions.get("channels.unlock", False),
+            "channel_slowmode": permissions.get("channels.slowmode", False),
         }
 
     @app.get("/api/v1/guilds/{guild_id}/dashboard-extensions/jobs", tags=["dashboard"])
     async def dashboard_extension_jobs(guild_id: int, request: Request) -> dict[str, object]:
-        requested = ("community.manage", "roles.manage", "security.manage", "voice.test", "logs.view")
+        requested = (
+            "community.manage", "roles.manage", "security.manage", "voice.test", "logs.view",
+            "channels.lock", "channels.unlock", "channels.slowmode",
+        )
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
         if not any(permissions.values()):
             raise HTTPException(status_code=403, detail="No extended dashboard job permission is available.")
@@ -423,6 +458,67 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "last_error": job.last_error, "attempts": int(job.attempts), "max_attempts": int(job.max_attempts),
         } for job in jobs]}
     
+    @app.get("/api/v1/guilds/{guild_id}/channels/catalog", tags=["dashboard"])
+    async def dashboard_channel_catalog(guild_id: int, request: Request) -> dict[str, object]:
+        requested = ("channels.lock", "channels.unlock", "channels.slowmode")
+        _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
+        if not any(permissions.get(key, False) for key in requested):
+            raise HTTPException(status_code=403, detail="Missing Calypsa channel-management permission.")
+        channels = await _discord_api_request("GET", f"/guilds/{guild_id}/channels")
+        rows = [
+            {
+                "id": str(channel.get("id")),
+                "name": str(channel.get("name", "unnamed")),
+                "type": int(channel.get("type", -1)),
+                "parent_id": str(channel.get("parent_id")) if channel.get("parent_id") else None,
+                "position": int(channel.get("position", 0)),
+            }
+            for channel in channels
+            if isinstance(channel, dict) and int(channel.get("type", -1)) in {0, 2, 4, 5, 13, 15, 16}
+        ]
+        rows.sort(key=lambda row: (row["parent_id"] or "", row["position"], row["name"].casefold()))
+        return {"channels": rows}
+
+    @app.post("/api/v1/guilds/{guild_id}/channels/actions", status_code=202, tags=["dashboard"])
+    async def queue_dashboard_channel_action(
+        guild_id: int, payload: ChannelActionPayload, request: Request,
+    ) -> dict[str, object]:
+        permission = {
+            "lock": "channels.lock",
+            "unlock": "channels.unlock",
+            "slowmode": "channels.slowmode",
+        }[payload.action]
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, (permission,))
+        if not permissions.get(permission, False):
+            raise HTTPException(status_code=403, detail=f"Missing Calypsa permission: {permission}.")
+        channel_id = _snowflake(payload.channel_id, "Channel")
+        assert channel_id is not None
+        if payload.action == "slowmode":
+            if type(payload.slowmode_seconds) is not int or not 0 <= payload.slowmode_seconds <= 21_600:
+                raise HTTPException(status_code=422, detail="Slowmode must be between 0 and 21600 seconds.")
+        elif payload.slowmode_seconds is not None:
+            raise HTTPException(status_code=422, detail="slowmode_seconds is only valid for slowmode actions.")
+        channel = await _discord_api_request("GET", f"/channels/{channel_id}")
+        _validate_channel_management_target(channel, guild_id, payload.action)
+        job_payload: dict[str, object] = {
+            "actor_id": actor_id, "action": payload.action, "channel_id": channel_id,
+        }
+        if payload.action == "slowmode":
+            job_payload["slowmode_seconds"] = payload.slowmode_seconds
+        try:
+            async with db.session() as session:
+                job = await SchedulerService(session).enqueue(
+                    guild_id=guild_id, job_type="channel_action", payload=job_payload,
+                    run_at=datetime.now(UTC), created_by=actor_id, max_attempts=1,
+                )
+                await session.commit()
+            return {"job_id": int(job.id), "status": str(job.status), "action": payload.action}
+        except SchedulerError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Channel action could not be queued.") from None
+
+
     @app.get("/api/v1/guilds/{guild_id}/community", tags=["dashboard"])
     async def dashboard_community(guild_id: int, request: Request) -> dict[str, object]:
         db, _actor_id, _guild, permissions = await dashboard_access(

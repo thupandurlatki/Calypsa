@@ -203,9 +203,16 @@ class ScheduledJobWorker:
         if action in {"slowmode","lockdown_slow"} and (type(slowmode_seconds) is not int or not 0 <= slowmode_seconds <= 21_600):
             raise SchedulerError("Slowmode must be between 0 and 21600 seconds.")
         guild = self.bot.get_guild(guild_id)
-        actor = guild.get_member(actor_id) if guild else None
-        if guild is None or actor is None:
-            raise SchedulerError("The dashboard operator is no longer in this server.")
+        if guild is None:
+            raise SchedulerError("The target server is no longer available to Calypsa.")
+        actor = guild.get_member(actor_id)
+        if actor is None:
+            try:
+                actor = await guild.fetch_member(actor_id)
+            except discord.NotFound:
+                raise SchedulerError("The dashboard operator is no longer in the server.") from None
+            except discord.HTTPException:
+                raise SchedulerError("Calypsa could not verify the operator's current server membership.") from None
         if action.startswith("lockdown_"):
             async with self.database.session() as session:
                 decision = await RBACService(session).check(
