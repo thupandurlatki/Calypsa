@@ -862,45 +862,66 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                         "options": select_options,
                     }],
                 }]
+            # Create an inert placeholder first. Publishing the interactive
+            # message before its mappings exist can lose a fast click/reaction.
             created_message = await _discord_api_request(
-                "POST", f"/channels/{channel_id}/messages", payload=message_body,
+                "POST",
+                f"/channels/{channel_id}/messages",
+                payload={
+                    "content": "Preparing Calypsa role panel…",
+                    "allowed_mentions": {"parse": []},
+                },
             )
             message_id = _snowflake(str(created_message.get("id", "")), "Created Discord message")
             assert message_id is not None
             try:
-                if payload.panel_type == "reaction":
-                    for option in normalized_options:
-                        emoji_path = _panel_reaction_path_emoji(str(option["emoji"]))
-                        await _discord_api_request(
-                            "PUT",
-                            f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji_path}/@me",
-                        )
                 prefix = _reaction_panel_prefix(payload.panel_type, payload.selection_mode)
                 async with db.session() as session:
-                    session.add_all([
-                        ReactionRole(
-                            guild_id=guild_id, channel_id=channel_id, message_id=message_id,
-                            emoji=prefix + (
-                                str(option["emoji"]) if payload.panel_type == "reaction"
-                                else str(option["role_id"])
-                            ),
-                            role_id=int(option["role_id"]), created_by=actor_id,
+                    # Hold the exclusive cross-service panel lock while the
+                    # mappings are inserted and the visible controls are activated.
+                    async with reaction_role_panel_access_lock(
+                        session, guild_id, message_id, shared=False,
+                    ):
+                        session.add_all([
+                            ReactionRole(
+                                guild_id=guild_id, channel_id=channel_id, message_id=message_id,
+                                emoji=prefix + (
+                                    str(option["emoji"]) if payload.panel_type == "reaction"
+                                    else str(option["role_id"])
+                                ),
+                                role_id=int(option["role_id"]), created_by=actor_id,
+                            )
+                            for option in normalized_options
+                        ])
+                        session.add(AuditLogEntry(
+                            guild_id=guild_id, event_type="reaction_role_panel_created",
+                            actor_id=actor_id, channel_id=channel_id,
+                            resource_type="discord_message", resource_id=message_id,
+                            details={
+                                "panel_type": payload.panel_type,
+                                "selection_mode": payload.selection_mode,
+                                "option_count": len(normalized_options),
+                            },
+                        ))
+                        # Surface constraint/flush failures before exposing the
+                        # panel, while keeping the transaction and lock open.
+                        await session.flush()
+                        await _discord_api_request(
+                            "PATCH",
+                            f"/channels/{channel_id}/messages/{message_id}",
+                            payload=message_body,
                         )
-                        for option in normalized_options
-                    ])
-                    session.add(AuditLogEntry(
-                        guild_id=guild_id, event_type="reaction_role_panel_created",
-                        actor_id=actor_id, channel_id=channel_id,
-                        resource_type="discord_message", resource_id=message_id,
-                        details={
-                            "panel_type": payload.panel_type,
-                            "selection_mode": payload.selection_mode,
-                            "option_count": len(normalized_options),
-                        },
-                    ))
-                    await session.commit()
+                        if payload.panel_type == "reaction":
+                            for option in normalized_options:
+                                emoji_path = _panel_reaction_path_emoji(str(option["emoji"]))
+                                await _discord_api_request(
+                                    "PUT",
+                                    f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji_path}/@me",
+                                )
             except Exception:
                 try:
+                    # Best-effort removal also handles a panel that Discord
+                    # activated but whose DB transaction failed to commit.
                     await _discord_api_request(
                         "DELETE", f"/channels/{channel_id}/messages/{message_id}",
                         allow_not_found=True,
