@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -87,6 +88,19 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
                 role_id=GUILD_ID + 502,
                 created_by=ACTOR_ID,
             ))
+            # More than 100 newer unrelated legacy mappings push the older
+            # collision outside the public legacy preview. It must still be
+            # returned as an actionable conflict row.
+            for index in range(105):
+                rows.append(ReactionRole(
+                    guild_id=GUILD_ID,
+                    channel_id=GUILD_ID + 102,
+                    message_id=GUILD_ID + 2_000 + index,
+                    emoji=f"noise-{index}",
+                    role_id=GUILD_ID + 3_000 + index,
+                    created_by=ACTOR_ID,
+                    created_at=datetime(2030, 1, 1, tzinfo=UTC) + timedelta(seconds=index),
+                ))
             session.add_all(rows)
             await session.commit()
 
@@ -110,13 +124,13 @@ async def test_dashboard_role_lifecycle_never_truncates_a_multi_option_panel():
         assert {panel["message_id"] for panel in panels} == {
             str(GUILD_ID + 10 + index) for index in range(6)
         }
-        assert len(payload["reaction_roles"]) == 2
-        separate_legacy = next(
-            row for row in payload["reaction_roles"] if row["message_id"] == str(GUILD_ID + 500)
+        # The ordinary preview remains capped at 100 rows, plus any older
+        # conflict rows that an operator must be able to remove.
+        assert len(payload["reaction_roles"]) == 101
+        assert not any(
+            row["message_id"] == str(GUILD_ID + 500)
+            for row in payload["reaction_roles"]
         )
-        assert separate_legacy["channel_id"] == str(GUILD_ID + 101)
-        assert separate_legacy["emoji"] == "✅"
-        assert separate_legacy["role_id"] == str(GUILD_ID + 501)
 
         conflicts = payload["reaction_role_conflicts"]
         assert len(conflicts) == 1
