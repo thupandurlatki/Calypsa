@@ -1,0 +1,50 @@
+# Calypsa AI Review Models
+
+This page documents the optional, read-only AI reviewers available to the repository. All model calls are made by GitHub Actions through OpenRouter; no local terminal, IDE, or JavaScript SDK is required.
+
+## Automatic review
+
+| Reviewer | Model | Use |
+|---|---|---|
+| Gemini primary | Google Gemini via `GEMINI_API_KEY` | First-pass review when the Google free-tier quota is available |
+| Nemotron secondary | `nvidia/nemotron-3.5-lightning:free` | Fast independent text review |
+| OpenRouter fallback | `openrouter/free` | Dynamic free-model fallback if Gemini fails |
+
+The automatic workflow is advisory only. It must not push code, approve, merge, or deploy.
+
+## On-demand model selector
+
+Open GitHub Actions and choose **On-demand AI Review**. Enter the pull-request number, select one model, then run the workflow.
+
+| Provider / family | Model ID | Suggested use |
+|---|---|---|
+| NVIDIA Nemotron 3.5 Lightning | `nvidia/nemotron-3.5-lightning:free` | Quick second opinion |
+| NVIDIA Nemotron 3 Ultra | `nvidia/nemotron-3-ultra-550b-a55b:free` | Complex reasoning and cross-file review |
+| NVIDIA Nemotron 3.5 Super VL | `nvidia/nemotron-3.5-super-vl:free` | Multimodal-capable model; this workflow currently sends text diffs only |
+| Z.ai GLM 5.3 | `z-ai/glm-5.3:free` | Independent code and reasoning review |
+| Recursive Flint 1.1 | `recursive/flint-v1.1:free` | Coding-focused review |
+| Prime Intellect INTELLECT-4 | `prime-intellect/intellect-4:free` | Long-context and agentic-oriented review; tool execution is not enabled in this workflow |
+
+All selected reviewers receive the PR diff as untrusted text. They cannot access repository secrets other than the OpenRouter key needed for the API request, and they do not get write permission to source files, approve PRs, merge, or deploy. Their output is posted as a PR comment and must be checked by a human.
+
+## Secrets
+
+Only these existing repository Actions secrets are required:
+
+- `GEMINI_API_KEY` for the Gemini primary reviewer.
+- `OPENROUTER_API_KEY` for Nemotron and the other OpenRouter-hosted models.
+
+Do not paste API keys into workflow files, PR comments, or chat. Do not create a new key for each model: one OpenRouter key is shared across supported models.
+
+## Free-tier limits and privacy
+
+OpenRouter's current free-variant rules state a limit of 20 requests/minute and 50 requests/day per account; failed attempts count toward the daily cap. These limits can change. This repository intentionally uses on-demand selection for heavier models to conserve quota. Do not purchase credits just to raise the limit.
+
+Never send credentials, private user data, tokens, private messages, or confidential production data to free model endpoints. In particular, the Super VL free endpoint has NVIDIA data-use conditions described on its model page.
+
+## Current limitations
+
+- The on-demand workflow file is on the PR branch. GitHub's manual `workflow_dispatch` control is available only when the workflow file is present on the repository's default branch. The file must reach `main` before it can be launched from the Actions UI.
+- The on-demand workflow currently submits PR diffs as text. It does not attach screenshots or other images to Super VL.
+- Model availability, free quotas, output formats, and provider response times may change. Empty or malformed model responses are treated as failed reviews, not successful approvals.
+- AI findings are suggestions, not proof. Confirm each issue against the repository and tests before changing code.
