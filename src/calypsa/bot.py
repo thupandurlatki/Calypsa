@@ -1071,7 +1071,10 @@ class CalypsaBot(commands.Bot):
                                 },
                             )
                         if panel_type == "buttons":
-                            status = "Role removed." if to_remove else "Role added."
+                            # In unique mode, selecting a new option may also
+                            # remove the previous role; the primary action is
+                            # still adding/selecting the new role.
+                            status = "Role removed." if target_id in owned_ids else "Role added."
                         else:
                             status = f"Selection saved: {len(requested_ids)} role(s) active."
                         await interaction.followup.send(status, ephemeral=True)
