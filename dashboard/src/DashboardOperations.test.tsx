@@ -5,6 +5,7 @@ import DashboardOperations from "./DashboardOperations";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const jsonResponse = (value: unknown, status = 200) =>
@@ -267,6 +268,69 @@ describe("DashboardOperations", () => {
         body: JSON.stringify({ note: "Reviewed appeal." })
       })
     ));
+  });
+
+
+  it("uses action-specific confirmations when resolving an ambiguous channel action", async () => {
+    const actionJobResponse = {
+      ...jobResponse,
+      jobs: [{
+        ...jobResponse.jobs[0],
+        job_type: "channel_action",
+        status: "delivery_unknown",
+        last_error: "Discord lock outcome is unknown."
+      }],
+      health: {
+        ...jobResponse.health,
+        status_counts: { delivery_unknown: 1 },
+        delivery_unknown: 1
+      }
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/scheduled-jobs/42/resolve")) {
+        return jsonResponse({ job_id: 42, status: "resolved" });
+      }
+      if (url.endsWith("/scheduled-jobs")) return jsonResponse(actionJobResponse);
+      if (url.endsWith("/backups")) return jsonResponse({ backups: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    render(<DashboardOperations {...defaultProps} canManageBackups={false} canSchedule={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByText(/#42 · channel action · delivery unknown/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark applied" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/scheduled-jobs/42/resolve",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          action: "applied",
+          confirmation: "I_VERIFIED_ACTION_APPLIED"
+        })
+      })
+    ));
+    expect(confirmSpy).toHaveBeenCalledWith(
+      "Confirm that you inspected the affected resource and verified the action was applied."
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry (verified not applied)" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/scheduled-jobs/42/resolve",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          action: "not_applied",
+          confirmation: "I_VERIFIED_ACTION_NOT_APPLIED"
+        })
+      })
+    ));
+    expect(confirmSpy).toHaveBeenCalledWith(
+      "Confirm that you inspected the affected resource and verified the action was not applied. This will queue the action again."
+    );
   });
 
 });
