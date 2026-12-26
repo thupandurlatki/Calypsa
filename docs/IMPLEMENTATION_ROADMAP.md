@@ -5876,3 +5876,19 @@ specific permissions. Preserve Discord Manage Channels checks, saved overwrite
 restoration and audit behavior. Update the existing slash-command lockdown
 callback and add unit/API/Dashboard regression coverage. Prefix/slash
 command parity and database schema remain unchanged.
+
+
+### Part 649 — classify ambiguous lock, unlock and slowmode outcomes safely
+
+Extend the Part 647 purge safeguard to every channel mutation submitted
+through the durable channel-action worker. A Discord lock, unlock or slowmode
+request can time out or return a server error after Discord may already have
+applied it. Preserve saved lock-overwrite recovery state, write a dedicated
+slowmode unknown-outcome audit event, and mark the queued action
+`delivery_unknown` rather than failed/retryable. Bulk lockdown partial
+completion remains ambiguous as well. Definite Discord 4xx rejections remain
+ordinary terminal failures. Add service and worker regression tests proving
+ambiguous outcomes are audited and never automatically replayed. The
+Dashboard must direct operators to inspect the affected channel state before
+any manually confirmed follow-up; the database schema and ordinary
+per-channel RBAC contract remain unchanged.
