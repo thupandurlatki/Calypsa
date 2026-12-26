@@ -18,6 +18,22 @@ The automatic workflow is advisory only. It must not push code, approve, merge, 
 
 Gemini and Nemotron each retry once for transient provider/network errors. A failure from one reviewer does not fail the overall AI-review workflow when another reviewer has posted successfully. The generic OpenRouter fallback runs only when neither primary reviewer posts a result. The fallback also uses a bounded retry and is non-blocking if the provider remains unavailable; application tests and build checks run independently.
 
+## Delegate a review directly from the PR conversation
+
+After this workflow is merged into the repository's default branch, the repository owner can request a read-only AI review by commenting on an open, same-repository pull request:
+
+```text
+/ai-review model=<free-model-id> task=<optional focus>
+```
+
+Example:
+
+```text
+/ai-review model=nvidia/nemotron-3.5-lightning:free task=Check RBAC, prefix/slash parity, and cancellation safety
+```
+
+ChatGPT can submit this command through its connected GitHub integration; the workflow then runs the chosen free reviewer and posts its advisory result on the PR. Only the repository owner can trigger it. The task focus is limited to 500 characters and is treated as untrusted input. The manual Actions selector remains available too.
+
 ## On-demand model selector
 
 Open GitHub Actions and choose **On-demand AI Review**. Enter the pull-request number, select one model, then run the workflow.
