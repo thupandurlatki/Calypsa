@@ -2013,3 +2013,13 @@ idempotent Discord DELETE once. This makes the best-effort external cleanup
 finish when possible, including when the first response was unknown. Preserve
 the original cancellation after the retry; log a retry failure while keeping
 the deleted mappings authoritative so the leftover message remains inert.
+
+
+### Part 633 — verify role-panel cancellation rollback on real PostgreSQL
+
+Add a dedicated PostgreSQL integration test that exercises the registered
+Dashboard API endpoint with a real SQLAlchemy AsyncSession and the production
+cross-service advisory lock helper. Cancellation during PATCH or reaction PUT
+must roll back both the persisted ReactionRole mappings and the panel-created
+audit event, then attempt to delete the partial Discord message. The
+PostgreSQL CI job runs this test after applying the full migration chain.
