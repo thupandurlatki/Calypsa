@@ -654,6 +654,10 @@ class SchedulerService:
         )
         if job is None:
             return False
+        if job.job_type == "send_message" and action not in {"sent", "retry"}:
+            raise SchedulerError("Message jobs must be resolved with sent or retry.")
+        if job.job_type != "send_message" and action not in {"applied", "not_applied"}:
+            raise SchedulerError("External-action jobs must be resolved with applied or not_applied.")
         if action in {"sent", "applied"}:
             job.status = "succeeded"
             job.last_error = None
