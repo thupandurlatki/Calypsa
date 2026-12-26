@@ -208,7 +208,6 @@ jobs:
               "model": model,
               "temperature": 0.1,
               "max_tokens": 6000,
-              "reasoning": {"max_tokens": 1500, "exclude": True},
               "stream": False,
               "messages": [
                   {"role": "system", "content": system_prompt},
