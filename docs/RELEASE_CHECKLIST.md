@@ -923,3 +923,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify exact added/removed role IDs are still audit-logged and mutations remain inside the per-member guard and shared PostgreSQL panel lock.
 - [ ] Verify existing role hierarchy, elevated-permission checks, multi/unique semantics, Dashboard panel publication/deletion and legacy single-reaction behavior remain unchanged.
 - [ ] Run bot-command and role-panel regressions, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
+
+## Legacy reaction-role and panel collision protection (Part 661)
+
+- [ ] Verify legacy mapping creation rejects a message containing any Calypsa-internal role-panel mapping before persisting a legacy row.
+- [ ] Verify prefix and slash reaction-role add commands run the same preflight before adding the bot's visible reaction.
+- [ ] Verify the service rechecks the message under the same PostgreSQL exclusive advisory-lock key used by panel creation/deletion.
+- [ ] Verify a legacy write waits for an in-flight panel publication, then rejects after the panel mapping commits.
+- [ ] Verify historical/directly-written legacy-plus-panel emoji collisions fail closed rather than selecting one matching role arbitrarily.
+- [ ] Verify ordinary legacy mappings, panel interactions, audit history, Dashboard listing/deletion and role-selection locks remain unchanged.
+- [ ] Run role lifecycle, bot-command and PostgreSQL concurrency tests, Python 3.11/3.12/3.13, Dashboard build, container builds and security checks.
