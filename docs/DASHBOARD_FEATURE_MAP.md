@@ -107,3 +107,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Regression coverage now exercises cancellation through the authenticated Dashboard API route at both message activation and reaction seeding. It asserts uncommitted mappings are rolled back, the partial Discord message is deleted on a best-effort basis, and cancellation is re-raised even when Discord cleanup fails (Part 629).
 
 - Cleanup interruption is also handled: if a second task cancellation arrives during the compensating Discord DELETE, the Dashboard API logs the cleanup interruption and preserves the original cancellation; any leftover message remains inert because its mappings were rolled back (Part 630).
+
+- Cancellation regression coverage now includes rollback during mapping flush before Discord activation and cleanup failures from HTTP errors, unexpected runtime exceptions and repeated task cancellation; all preserve the original request cancellation (Part 631).
