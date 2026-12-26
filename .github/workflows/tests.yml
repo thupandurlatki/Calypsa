@@ -71,11 +71,13 @@ jobs:
                 File.write(python_path, heredoc[1])
                 python_files << python_path
 
-                helper = heredoc[1].match(/^import re\n.*?(?=^api_key = os\.environ)/m)
-                next unless helper
+                helper_start = heredoc[1].index("SECRET_PATTERNS = [")
+                helper_end = heredoc[1].index("\napi_key = os.environ", helper_start || 0)
+                next unless helper_start && helper_end
 
+                helper_source = "import re\n\n" + heredoc[1][helper_start...helper_end]
                 helper_path = "/tmp/calypsa_ai_redactor_#{prefix}_#{safe_job}_#{index}.py"
-                File.write(helper_path, helper[0])
+                File.write(helper_path, helper_source)
                 redactor_files << helper_path
               end
             end
