@@ -32,6 +32,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Validate AI review workflow YAML
+        run: |
+          ruby -ryaml -e '
+          ARGV.each do |path|
+            YAML.parse_file(path)
+            puts "Validated #{path}"
+          end
+          ' .github/workflows/gemini-review.yml .github/workflows/nemotron-on-demand.yml
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
