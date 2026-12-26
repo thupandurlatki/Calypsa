@@ -10,6 +10,7 @@ from typing import Literal
 from uuid import uuid4
 import discord
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from discord import app_commands
 from discord.ext import commands
 from calypsa.config import Settings
@@ -301,13 +302,26 @@ class CalypsaBot(commands.Bot):
                 log.exception("Health alert monitoring failed.")
 
     async def _audit_event(
-        self, guild: discord.Guild | None, event_type: str, **kwargs: object
+        self,
+        guild: discord.Guild | None,
+        event_type: str,
+        *,
+        session: AsyncSession | None = None,
+        **kwargs: object,
     ) -> None:
         if guild is None or self.database is None:
             return
         try:
-            async with self.database.session() as session:
+            if session is not None:
                 await AuditLogService(session).emit(
+                    guild, event_type,
+                    notification_dispatcher=self._audit_notification_dispatcher,
+                    commit=False,
+                    **kwargs,
+                )
+                return
+            async with self.database.session() as audit_session:
+                await AuditLogService(audit_session).emit(
                     guild, event_type,
                     notification_dispatcher=self._audit_notification_dispatcher,
                     **kwargs,
@@ -1001,6 +1015,7 @@ class CalypsaBot(commands.Bot):
                         if to_add or to_remove:
                             await self._audit_event(
                                 guild, "reaction_role_panel_selection",
+                                session=panel_session,
                                 actor_id=member.id, target_id=member.id,
                                 channel_id=interaction.channel_id,
                                 details={
@@ -1126,6 +1141,7 @@ class CalypsaBot(commands.Bot):
                         if added_ids or removed_ids:
                             await self._audit_event(
                                 guild, "reaction_role_panel_selection",
+                                session=panel_session,
                                 actor_id=member.id, target_id=member.id, channel_id=payload.channel_id,
                                 details={
                                     "message_id": payload.message_id,
