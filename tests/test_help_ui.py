@@ -114,7 +114,7 @@ def test_runtime_status_is_discoverable_in_dynamic_prefix_and_slash_help():
 
 
 
-def test_global_lockdown_help_explains_both_required_permissions():
+def test_global_lockdown_help_explains_its_bulk_permission():
     from types import SimpleNamespace
 
     from calypsa.prefix_commands import PrefixCommands
@@ -126,7 +126,7 @@ def test_global_lockdown_help_explains_both_required_permissions():
     )
     assert "`;lockdown" in rendered
     assert "channels.lockdown" in rendered
-    assert "channels.slowmode" in rendered
+    assert "channels.slowmode" not in rendered
     assert "full" in rendered
     assert "slow [seconds]" in rendered
     assert "disable" in rendered

@@ -330,22 +330,37 @@ export default function DashboardOperations({
     }
   }
 
-  async function resolveJob(jobId: number, action: "sent" | "retry") {
-    const message = action === "sent"
-      ? "Confirm that you inspected Discord and the scheduled message was delivered."
-      : "Retrying may post a duplicate message. Accept that duplicate-delivery risk?";
-    if (!window.confirm(message)) return;
+  async function resolveJob(
+    jobId: number,
+    action: "sent" | "retry" | "applied" | "not_applied"
+  ) {
+    const prompts = {
+      sent: "Confirm that you inspected Discord and the scheduled message was delivered.",
+      retry: "Retrying may post a duplicate message. Accept that duplicate-delivery risk?",
+      applied: "Confirm that you inspected the affected resource and verified the action was applied.",
+      not_applied: "Confirm that you inspected the affected resource and verified the action was not applied. This will queue the action again."
+    };
+    const confirmations = {
+      sent: "I_VERIFIED_DELIVERY",
+      retry: "I_ACCEPT_DUPLICATE_RISK",
+      applied: "I_VERIFIED_ACTION_APPLIED",
+      not_applied: "I_VERIFIED_ACTION_NOT_APPLIED"
+    };
+    if (!window.confirm(prompts[action])) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await apiRequest(base + "/scheduled-jobs/" + jobId + "/resolve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          confirmation: action === "sent" ? "I_VERIFIED_DELIVERY" : "I_ACCEPT_DUPLICATE_RISK"
-        })
+        body: JSON.stringify({ action, confirmation: confirmations[action] })
       });
-      setNotice(`Delivery status for job #${jobId} was resolved as ${action}.`);
+      const outcome = {
+        sent: "marked delivered",
+        retry: "re-queued with duplicate risk accepted",
+        applied: "marked as applied",
+        not_applied: "re-queued after verifying the action was not applied"
+      };
+      setNotice(`Job #${jobId} was ${outcome[action]}.`);
       setLoaded(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Delivery outcome could not be resolved.");
@@ -540,10 +555,16 @@ export default function DashboardOperations({
                         {canManageAutomation && job.status === "failed" && (
                           <button type="button" className="secondary-button" disabled={busy} onClick={() => void retryJob(job.id)}>Safe retry</button>
                         )}
-                        {canManageAutomation && job.status === "delivery_unknown" && (
+                        {canManageAutomation && job.status === "delivery_unknown" && job.job_type === "send_message" && (
                           <>
                             <button type="button" className="secondary-button" disabled={busy} onClick={() => void resolveJob(job.id, "sent")}>Mark delivered</button>
                             <button type="button" className="danger-button" disabled={busy} onClick={() => void resolveJob(job.id, "retry")}>Retry (duplicate risk)</button>
+                          </>
+                        )}
+                        {canManageAutomation && job.status === "delivery_unknown" && job.job_type !== "send_message" && (
+                          <>
+                            <button type="button" className="secondary-button" disabled={busy} onClick={() => void resolveJob(job.id, "applied")}>Mark applied</button>
+                            <button type="button" className="danger-button" disabled={busy} onClick={() => void resolveJob(job.id, "not_applied")}>Retry (verified not applied)</button>
                           </>
                         )}
                       </div>

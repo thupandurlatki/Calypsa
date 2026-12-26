@@ -375,7 +375,7 @@ async def test_slowmode_discord_failure_does_not_emit_success_audit():
         channel = SimpleNamespace(
             id=994, guild=guild,
             edit=AsyncMock(side_effect=discord.HTTPException(
-                SimpleNamespace(status=500, reason="Internal Server Error"), "failed"
+                SimpleNamespace(status=403, reason="Forbidden"), "failed"
             )),
         )
         actor = SimpleNamespace(id=995)
@@ -938,5 +938,132 @@ async def test_purge_definite_discord_rejection_is_not_marked_ambiguous():
                 await service.purge(channel, actor, 3)
             assert await session.scalar(select(AuditLogEntry)) is None
             channel.purge.assert_awaited_once()
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_lockdown_permission_authorizes_bulk_channel_operations_only_when_explicit():
+    service = ChannelManagementService(object())
+    guild = SimpleNamespace(id=990, owner_id=991, me=SimpleNamespace(id=992))
+    actor = SimpleNamespace(id=993, guild=guild)
+    channel = SimpleNamespace(
+        guild=guild,
+        permissions_for=lambda _member: SimpleNamespace(manage_channels=True),
+    )
+    checked = []
+
+    async def check(_subject, permission):
+        checked.append(permission)
+        return SimpleNamespace(allowed=permission == "channels.lockdown")
+
+    service.rbac = SimpleNamespace(check=AsyncMock(side_effect=check))
+    for action in ("lock", "unlock", "slowmode"):
+        assert await service._authorize(
+            channel, actor, action, "manage_channels", allow_lockdown=True,
+        ) is guild.me
+
+    assert checked == [
+        "channels.lock", "channels.lockdown",
+        "channels.unlock", "channels.lockdown",
+        "channels.slowmode", "channels.lockdown",
+    ]
+
+    checked.clear()
+    with pytest.raises(ChannelManagementError, match="channels.lock"):
+        await service._authorize(channel, actor, "lock", "manage_channels")
+    assert checked == ["channels.lock"]
+
+
+@pytest.mark.parametrize("status", [408, 500])
+@pytest.mark.asyncio
+async def test_slowmode_ambiguous_discord_outcome_is_audited(status):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=1001, me=SimpleNamespace(id=1002))
+        actor = SimpleNamespace(id=1003, guild=guild)
+        channel = SimpleNamespace(
+            id=1004,
+            guild=guild,
+            edit=AsyncMock(side_effect=discord.HTTPException(
+                SimpleNamespace(status=status, reason="Ambiguous server response"),
+                "slowmode update",
+            )),
+        )
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            with pytest.raises(ChannelManagementError, match="slowmode outcome is unknown"):
+                await service.slowmode(channel, actor, 120)
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild.id,
+                AuditLogEntry.event_type == "channel_slowmode_outcome_unknown",
+            ))
+            assert event is not None
+            assert event.details == {
+                "discord_status": status,
+                "slowmode_seconds": 120,
+            }
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_slowmode_transport_failure_is_audited_as_unknown():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=1005, me=SimpleNamespace(id=1006))
+        actor = SimpleNamespace(id=1007, guild=guild)
+        channel = SimpleNamespace(
+            id=1008,
+            guild=guild,
+            edit=AsyncMock(side_effect=TimeoutError("connection reset")),
+        )
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            with pytest.raises(ChannelManagementError, match="slowmode outcome is unknown"):
+                await service.slowmode(channel, actor, 30)
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild.id,
+                AuditLogEntry.event_type == "channel_slowmode_outcome_unknown",
+            ))
+            assert event is not None
+            assert event.details["discord_status"] is None
+            assert event.details["slowmode_seconds"] == 30
+            assert event.details["error_type"] == "TimeoutError"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_slowmode_definite_discord_rejection_is_not_marked_ambiguous():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=1009, me=SimpleNamespace(id=1010))
+        actor = SimpleNamespace(id=1011, guild=guild)
+        channel = SimpleNamespace(
+            id=1012,
+            guild=guild,
+            edit=AsyncMock(side_effect=discord.HTTPException(
+                SimpleNamespace(status=403, reason="Forbidden"),
+                "denied",
+            )),
+        )
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            with pytest.raises(ChannelManagementError, match="Discord rejected the slowmode update"):
+                await service.slowmode(channel, actor, 30)
+            assert await session.scalar(select(AuditLogEntry)) is None
     finally:
         await engine.dispose()

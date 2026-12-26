@@ -181,13 +181,13 @@ class SchedulerService:
         if type(lease_seconds) is not int or not 10 <= lease_seconds <= 900:
             raise SchedulerError("Lease duration must be an integer between 10 and 900 seconds.")
         current = datetime.now(UTC) if now is None else _aware_datetime(now, "Claim time")
-        # A send_message job that crossed the external side-effect boundary cannot
-        # be retried automatically after its lease expires: Discord may already
-        # have accepted the message before the worker crashed.
+        # Once any registered external-effect handler crosses its durable
+        # side-effect boundary, lease expiry is ambiguous: the worker may have
+        # crashed after the remote service applied the change. Never replay it.
         uncertain = list((await self.session.scalars(
             select(ScheduledJob).where(
                 ScheduledJob.status == "running",
-                ScheduledJob.job_type == "send_message",
+                ScheduledJob.job_type.in_(EXTERNAL_EFFECT_JOB_TYPES),
                 ScheduledJob.delivery_started_at.is_not(None),
                 ScheduledJob.lease_expires_at <= current,
             ).with_for_update(skip_locked=True)
@@ -196,7 +196,7 @@ class SchedulerService:
             job.status = "delivery_unknown"
             job.lease_token = None
             job.lease_expires_at = None
-            job.last_error = "Worker lease expired after delivery started; external delivery outcome is unknown."
+            job.last_error = "Worker lease expired after external action started; outcome is unknown."
             self.session.add(AuditLogEntry(
                 guild_id=job.guild_id,
                 event_type="scheduled_job_delivery_unknown",
@@ -240,7 +240,7 @@ class SchedulerService:
                     (ScheduledJob.status == "running")
                     & (ScheduledJob.lease_expires_at <= current)
                     & or_(
-                        ScheduledJob.job_type != "send_message",
+                        ScheduledJob.job_type.notin_(EXTERNAL_EFFECT_JOB_TYPES),
                         ScheduledJob.delivery_started_at.is_(None),
                     ),
                 ),
@@ -397,7 +397,7 @@ class SchedulerService:
         job.delivery_started_at = None
         job.lease_token = None
         job.lease_expires_at = None
-        if job.attempts >= job.max_attempts:
+        if terminal or job.attempts >= job.max_attempts:
             job.status = "failed"
             event_type = "scheduled_job_failed"
         else:
@@ -622,7 +622,7 @@ class SchedulerService:
         action: str, confirmation: str, note: str = "",
         now: datetime | None = None,
     ) -> bool:
-        """Resolve an ambiguous message outcome after an explicit human inspection."""
+        """Resolve an ambiguous external-action outcome after human inspection."""
         _positive_integer(guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT)
         _positive_integer(job_id, "Job ID", maximum=MAX_POSTGRES_INTEGER)
         _positive_integer(actor_id, "Actor ID", maximum=MAX_POSTGRES_BIGINT)
@@ -654,6 +654,10 @@ class SchedulerService:
         )
         if job is None:
             return False
+        if job.job_type == "send_message" and action not in {"sent", "retry"}:
+            raise SchedulerError("Message jobs must be resolved with sent or retry.")
+        if job.job_type != "send_message" and action not in {"applied", "not_applied"}:
+            raise SchedulerError("External-action jobs must be resolved with applied or not_applied.")
         if action in {"sent", "applied"}:
             job.status = "succeeded"
             job.last_error = None

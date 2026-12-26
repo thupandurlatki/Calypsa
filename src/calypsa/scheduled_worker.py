@@ -1,9 +1,9 @@
 """Supervised worker for explicitly registered scheduled job handlers.
 
-For Discord message sends, the worker persists a delivery-start marker before
-calling the API. If the outcome becomes ambiguous, it stops automatic retries
-and marks the job delivery_unknown rather than risking a duplicate. Other
-registered handlers retain bounded at-least-once retries.
+Before invoking an external-effect handler, the worker persists a
+delivery-start marker. Ambiguous outcomes and expired leases after that marker
+become delivery_unknown rather than being replayed. Non-external handlers and
+external jobs that have not crossed the marker retain bounded recovery.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from calypsa.role_lifecycle import RoleLifecycleService
 from calypsa.security import QuarantineService
 from calypsa.structure_recovery import recovery_outcome_is_ambiguous, restore_structure_snapshot, StructureRecoveryService
 from calypsa.voice_support import run_voice_loopback_test
-from calypsa.scheduler import SchedulerError, SchedulerService
+from calypsa.scheduler import EXTERNAL_EFFECT_JOB_TYPES, SchedulerError, SchedulerService
 
 if TYPE_CHECKING:
     from discord.ext.commands import Bot
@@ -247,7 +247,9 @@ class ScheduledJobWorker:
             return channel_id
         if action == "lockdown_disable":
             async with self.database.session() as session:
-                _restored, failures = await ChannelManagementService(session).unlock_all(guild, actor)
+                _restored, failures = await ChannelManagementService(session).unlock_all(
+                    guild, actor, allow_lockdown=True,
+                )
             if failures:
                 raise ChannelManagementError("Disable lockdown partially completed; inspect affected channels before retrying.")
             return guild_id
@@ -266,9 +268,13 @@ class ScheduledJobWorker:
                             ))
                             if existing is not None:
                                 return
-                            await ChannelManagementService(session).lock(channel, actor)
+                            await ChannelManagementService(session).lock(
+                                channel, actor, allow_lockdown=True,
+                            )
                         else:
-                            await ChannelManagementService(session).slowmode(channel, actor, slowmode_seconds)
+                            await ChannelManagementService(session).slowmode(
+                                channel, actor, slowmode_seconds, allow_lockdown=True,
+                            )
                 except Exception as exc:
                     failures.append(f"{channel.id}: {str(exc)[:180]}")
         await asyncio.gather(*(one(ch) for ch in channels))
@@ -566,11 +572,7 @@ class ScheduledJobWorker:
             try:
                 if handler is None:
                     raise SchedulerError("No handler is registered for this job type.")
-                if job.job_type in {
-                    "send_message", "moderation_action", "channel_action",
-                    "role_action", "structure_restore", "security_action", "voice_test",
-                    "community_poll_create", "community_giveaway_create", "ticket_close",
-                }:
+                if job.job_type in EXTERNAL_EFFECT_JOB_TYPES:
                     async with self.database.session() as session:
                         async with session.begin():
                             started = await SchedulerService(session).mark_delivery_started(
@@ -599,12 +601,14 @@ class ScheduledJobWorker:
                 )
                 ambiguous_channel = (
                     job.job_type == "channel_action"
-                    and isinstance(exc, ChannelManagementError)
                     and (
-                        "partially completed" in str(exc).casefold()
+                        not isinstance(exc, (ChannelManagementError, SchedulerError))
                         or (
-                            job.payload.get("action") == "purge"
-                            and "purge outcome is unknown" in str(exc).casefold()
+                            isinstance(exc, ChannelManagementError)
+                            and (
+                                "partially completed" in str(exc).casefold()
+                                or "outcome is unknown" in str(exc).casefold()
+                            )
                         )
                     )
                 )

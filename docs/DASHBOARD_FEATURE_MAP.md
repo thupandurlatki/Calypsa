@@ -43,7 +43,7 @@ The backup and scheduled-message controls are loaded only when an operator opens
 The following actions are still bot-command workflows and should not be shown as completed web actions:
 
 - **Live member moderation:** warn, timeout/mute a member, kick, ban and softban. The Dashboard exposes moderation history, case notes, policy configuration, blacklist management and a two-person massban approval workflow, but not arbitrary immediate moderation execution.
-- **Channel management:** unlock-all and full/slow/disable server-wide lockdown remain bot-command workflows. Dashboard users with the matching permissions can queue per-channel lock/unlock, ordinary slowmode and text-channel purge (up to 100 messages with exact typed confirmation); the live bot rechecks current membership, Calypsa RBAC and Discord permissions before execution.
+- **Channel management:** Dashboard users with `channels.lockdown` can queue full-server lock, server-wide slowmode and disable/restore with exact typed confirmation. Operators with the matching per-channel permissions can also queue lock/unlock, ordinary slowmode and text-channel purge (up to 100 messages with exact typed confirmation). Purge and global lockdown remain available through bot commands as well; the live bot rechecks current membership, Calypsa RBAC and Discord permissions before execution.
 - **Direct massban bypass:** direct execution without independent approval remains bot-command-only. The Dashboard uses the safer review/approval path.
 - **Member-facing community actions:** submit suggestions/reports, set/clear AFK, open a ticket and participate in polls/giveaways remain member-side Discord interactions/commands. The Dashboard provides the staff/configuration and inspection tools listed above.
 - **General Discord role administration:** creating/deleting arbitrary Discord roles and unrestricted manual member-role assignment remain bot-side workflows. The Dashboard provides autorole configuration, temporary-role grants and published self-service role panels.
@@ -144,3 +144,14 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - Dashboard purge requires the exact phrase `PURGE {amount}` at both the UI and API boundaries. A Discord-side purge rejection with uncertain partial deletion is recorded as `delivery_unknown` and is never automatically retried (Part 647).
+
+
+- Server-wide full/slow/disable lockdown is available in Extended Management for `channels.lockdown` users with exact phrases `LOCKDOWN FULL`, `LOCKDOWN SLOW {seconds}`, and `LOCKDOWN DISABLE`. The single lockdown permission authorizes the underlying bulk lock/unlock/slowmode operations while Discord Manage Channels is still checked per channel (Part 648).
+
+- Channel lock, unlock, slowmode, purge and bulk lockdown jobs whose Discord-side outcome is uncertain are recorded as `delivery_unknown` and are not automatically replayed. Unexpected transport or persistence errors after a channel-action handler starts are also treated as unknown. Slowmode uncertainty creates a dedicated audit event; operators must inspect actual channel state before manually resolving an operation (Part 649).
+
+- Expired worker leases for any registered external-effect job are now moved to `delivery_unknown` after the durable side-effect marker is set. They are excluded from automatic re-claim even when attempts remain; jobs that never crossed the marker can still be recovered (Part 650).
+
+- Explicit terminal external-action rejections now transition directly to `failed` even when a job has unused attempts; only classified non-terminal failures remain retryable. Ambiguous side effects still stay `delivery_unknown` (Part 651).
+
+- The Scheduled Jobs panel now uses message-specific "Mark delivered"/duplicate-risk actions only for `send_message`; all other ambiguous external actions use "Mark applied" or "Retry (verified not applied)" with action-specific confirmation tokens. The scheduler rejects resolution actions that do not match the job type, and the prefix `schedule resolve` syntax communicates the same choices (Part 652).

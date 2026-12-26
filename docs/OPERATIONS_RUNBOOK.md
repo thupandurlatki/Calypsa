@@ -2111,3 +2111,79 @@ one attempt and are never automatically replayed. If Discord rejects a purge
 after an uncertain partial deletion, the worker marks the job
 `delivery_unknown`; inspect the channel and job record before considering
 any manual follow-up.
+
+
+## Dashboard server-wide lockdown (Part 648)
+
+Operators with `channels.lockdown` can queue three server-wide actions from
+Extended Management:
+- Full: type `LOCKDOWN FULL`.
+- Global slowmode: choose 0–21600 seconds and type
+  `LOCKDOWN SLOW {seconds}`.
+- Disable/restore: type `LOCKDOWN DISABLE`.
+
+These are durable single-attempt jobs. The phrase is validated at the API
+boundary but is not persisted. The live bot rechecks current server membership
+and `channels.lockdown`, and still checks Discord Manage Channels on each
+channel. The bulk operation uses the lockdown permission as an explicit
+alternative to the underlying per-channel lock/unlock/slowmode permission;
+that alternative is not available for ordinary per-channel actions. Inspect
+the queued job before manual intervention; partial or ambiguous bulk outcomes
+are marked `delivery_unknown` rather than automatically replayed.
+
+
+## Ambiguous channel mutation outcomes (Part 649)
+
+Discord can apply a channel lock, unlock or slowmode change even when the
+request times out or returns a server error. Calypsa records these as
+`delivery_unknown`; slowmode uncertainty also writes a
+`channel_slowmode_outcome_unknown` audit entry. Unexpected non-domain
+exceptions after a channel-action handler starts (including transport or
+persistence errors) are also treated as unknown because the Discord change
+may already have been applied. Bulk lockdown operations with partial
+completion are likewise marked unknown. These jobs are never automatically
+replayed. Inspect the affected channels and their saved lock state before
+taking any manual action. A definite Discord 4xx rejection is recorded as a
+terminal failure, not as an unknown outcome. Only resolve or retry an unknown
+job after independently confirming whether Discord applied the requested
+change.
+
+
+## Expired external-action worker leases (Part 650)
+
+The worker records a durable `delivery_started_at` marker before invoking
+registered external-effect handlers. If a worker lease expires after that
+marker is present, Calypsa records the job as `delivery_unknown` and will not
+automatically claim it again. This applies to messages, moderation, channel
+mutations, role/security actions, structure recovery, voice tests, poll and
+giveaway creation, and ticket closure. Inspect the remote state and job audit
+record before resolving the job. An expired job whose external-effect marker
+was never committed remains safe for worker recovery because the handler had
+not crossed the recorded side-effect boundary.
+
+
+## Definite external-action failures (Part 651)
+
+When the worker classifies a response as a definite terminal rejection (for
+example, a Discord 4xx permission rejection), the job is now marked
+`failed` immediately even when its configured attempt budget is greater than
+one. It is not re-queued. This differs from `delivery_unknown`, which means
+the remote side may have applied the change and requires inspection before
+manual resolution. Only transient errors explicitly classified as
+non-terminal remain eligible for bounded retries.
+
+
+## Resolve ambiguous jobs in Dashboard (Part 652)
+
+The Scheduled Jobs panel uses message-specific resolution choices only for
+`send_message` jobs: mark delivered after verifying the message exists, or
+accept duplicate risk before retrying. For every other external-effect job,
+the panel instead offers "Mark applied" or "Retry (verified not applied)".
+Choose the first only after independently verifying the action was applied;
+choose the second only after verifying it was not applied. The scheduler
+service enforces this job-type/action pairing and records the operator
+resolution in the audit log. Prefix users can use
+`<prefix>schedule resolve <job_id> sent|retry|applied|not_applied <confirmation>`;
+choose `sent`/`retry` only for messages and `applied`/`not_applied` only
+for other external actions. Do not use an unknown-outcome retry simply as a
+generic retry button.

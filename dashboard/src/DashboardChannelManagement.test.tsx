@@ -17,7 +17,7 @@ const baseCapabilities = {
   community_poll: false, roles: false, security: false, audit_view: false,
   audit_manage: false, voice: false, warning_policy: false, mute_role: false,
   blacklist: false, allowlist: false, channel_lock: true, channel_unlock: true,
-  channel_slowmode: true, channel_purge: false,
+  channel_slowmode: true, channel_purge: false, channel_lockdown: false,
 };
 
 function channelFetch(actions: Record<string, unknown>[], caps = baseCapabilities) {
@@ -121,6 +121,50 @@ describe("Dashboard channel management", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
     expect(await screen.findByLabelText("Channel to lock or unlock")).toBeInTheDocument();
     expect(screen.queryByRole("form", { name: "Purge messages" })).not.toBeInTheDocument();
+  });
+
+
+  it("requires typed confirmation for full, slow and disable server-wide lockdown", async () => {
+    const actions: Record<string, unknown>[] = [];
+    const fetchMock = channelFetch(actions, { ...baseCapabilities, channel_lockdown: true });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+
+    const fullButton = await screen.findByRole("button", { name: "Start full lockdown" });
+    expect(fullButton).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Type LOCKDOWN FULL"), { target: { value: "LOCKDOWN" } });
+    expect(fullButton).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Type LOCKDOWN FULL"), { target: { value: "LOCKDOWN FULL" } });
+    fireEvent.click(fullButton);
+    expect(await screen.findByText("Full server lockdown queued to Calypsa.")).toBeInTheDocument();
+
+    fireEvent.change(await screen.findByLabelText("Global slowmode seconds (0 disables)"), { target: { value: "120" } });
+    fireEvent.change(await screen.findByLabelText("Type LOCKDOWN SLOW 120"), { target: { value: "LOCKDOWN SLOW 120" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply global slowmode" }));
+    expect(await screen.findByText("Server-wide slowmode queued to Calypsa.")).toBeInTheDocument();
+
+    fireEvent.change(await screen.findByLabelText("Type LOCKDOWN DISABLE"), { target: { value: "LOCKDOWN DISABLE" } });
+    fireEvent.click(screen.getByRole("button", { name: "Disable server-wide lockdown" }));
+    expect(await screen.findByText("Disable server-wide lockdown queued to Calypsa.")).toBeInTheDocument();
+
+    expect(actions).toEqual([
+      { action: "lockdown_full", confirmation: "LOCKDOWN FULL" },
+      { action: "lockdown_slow", slowmode_seconds: 120, confirmation: "LOCKDOWN SLOW 120" },
+      { action: "lockdown_disable", confirmation: "LOCKDOWN DISABLE" },
+    ]);
+  });
+
+  it("hides server-wide lockdown controls without channels.lockdown", async () => {
+    const actions: Record<string, unknown>[] = [];
+    const fetchMock = channelFetch(actions, { ...baseCapabilities, channel_lockdown: false });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByLabelText("Channel to lock or unlock")).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Full server lockdown" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Global slowmode" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Disable server-wide lockdown" })).not.toBeInTheDocument();
   });
 
 });

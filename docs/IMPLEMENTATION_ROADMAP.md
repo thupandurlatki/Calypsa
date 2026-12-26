@@ -5853,3 +5853,87 @@ or terminal failure, and keep the job out of the due queue. Add API, Dashboard
 and worker regression tests for exact confirmation, range/channel-type
 rejection and ambiguous outcomes. Existing lock/unlock/slowmode, prefix/slash
 commands, role-management compatibility and database schema remain unchanged.
+
+
+### Part 648 — expose full/slow/disable server-wide lockdown in Dashboard
+
+Add server-wide lockdown controls to Extended Management. Full lockdown,
+global text-channel slowmode and disable/restore each require a distinct exact
+typed phrase: `LOCKDOWN FULL`, `LOCKDOWN SLOW {seconds}` or
+`LOCKDOWN DISABLE`. The API validates the phrase and bounds before queueing
+one single-attempt `channel_action` job; the typed phrase is not stored in
+the job. The live worker already rechecks current membership and
+`channels.lockdown`, then operates across supported channels with bounded
+concurrency and reports partial/ambiguous outcomes as `delivery_unknown`.
+
+A compatibility review also found that global lockdown checked
+`channels.lockdown` before invoking the per-channel service, but the service
+then independently required `channels.lock`, `channels.unlock` or
+`channels.slowmode`. This meant the advertised lockdown permission alone
+could still fail. Add an explicit `allow_lockdown` authorization path for
+bulk operations only; per-channel operations continue to require their
+specific permissions. Preserve Discord Manage Channels checks, saved overwrite
+restoration and audit behavior. Update the existing slash-command lockdown
+callback and add unit/API/Dashboard regression coverage. Prefix/slash
+command parity and database schema remain unchanged.
+
+
+### Part 649 — classify ambiguous lock, unlock and slowmode outcomes safely
+
+Extend the Part 647 purge safeguard to every channel mutation submitted
+through the durable channel-action worker. A Discord lock, unlock or slowmode
+request can time out or return a server error after Discord may already have
+applied it. Preserve saved lock-overwrite recovery state, write a dedicated
+slowmode unknown-outcome audit event, and mark the queued action
+`delivery_unknown` rather than failed/retryable. Unexpected non-domain
+exceptions after an action starts are also treated as unknown because Discord
+may have applied the change before a transport or persistence error surfaced.
+Bulk lockdown partial completion remains ambiguous. Definite Discord 4xx
+rejections remain ordinary terminal failures. Add service and worker regression
+tests proving ambiguous outcomes are audited and never automatically replayed.
+The Dashboard must direct operators to inspect the affected channel state
+before any manually confirmed follow-up; the database schema and ordinary
+per-channel RBAC contract remain unchanged.
+
+
+### Part 650 — quarantine expired external-effect leases
+
+The scheduler already persisted a `delivery_started_at` marker for every
+registered external-effect handler, but lease recovery only treated
+`send_message` as non-repeatable. Other external handlers could be reclaimed
+after a worker crash and executed again even when Discord or another remote
+service may already have applied the first request. Generalize lease-expiry
+recovery to every job type in `EXTERNAL_EFFECT_JOB_TYPES`: once the marker is
+present, transition the expired job to `delivery_unknown`, write the existing
+audit event and exclude it from automatic claims regardless of remaining
+attempts. Jobs whose external-effect marker was never committed remain
+recoverable. Add a parameterized test for every registered external-effect
+type. No schema change is required.
+
+
+### Part 651 — make explicit terminal worker failures final
+
+The scheduler's `fail(terminal=True)` flag already allowed a worker to close
+a job after a known definite external rejection, but the status transition
+still re-queued the job whenever its attempt budget had not been exhausted.
+Honor the terminal flag when selecting the final status: a classified
+permanent failure becomes `failed` immediately regardless of remaining
+attempts. Keep non-terminal failures on bounded exponential retry, and keep
+started external actions protected from non-terminal failure/requeue.
+Add scheduler and worker tests proving definite channel-action rejections
+are terminal while ambiguous outcomes remain `delivery_unknown`.
+
+
+### Part 652 — distinguish message delivery from action resolution in Dashboard
+
+The shared scheduled-job panel previously labeled every `delivery_unknown`
+job with message-specific controls ("Mark delivered" and "Retry (duplicate
+risk)"). Reuse the existing scheduler resolution API with job-type-aware
+Dashboard controls: messages retain `sent`/`retry` and delivery-specific
+confirmation strings; other external actions use `applied`/`not_applied`
+with explicit inspection prompts and confirmation strings. Enforce the same
+job-type/action pairing in the scheduler service and update prefix
+`schedule resolve` usage and outcome messages for parity. This prevents
+operators from seeing or submitting message-only semantics for channel, role,
+moderation or other external actions. Add Dashboard and scheduler regression
+tests for both resolution paths and reject cross-type actions.
