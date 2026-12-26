@@ -2243,3 +2243,22 @@ Prefix and slash moderation commands now report definite denials separately from
 unknown and partially completed outcomes. An unknown result is not evidence that
 Discord rejected the action. Always inspect the Discord state and moderation case
 before deciding whether another moderation attempt is safe.
+
+
+## Community greetings
+
+Extended Management users with `community.manage` can configure per-guild
+welcome, leave and first-boost announcements, plus an optional welcome DM.
+Set a destination channel and a non-empty template to enable that message;
+clear either field to disable it. Only guild text and announcement channels
+are accepted. The live bot role needs View Channel and Send Messages in each
+destination, and members must allow DMs for the optional private greeting.
+
+Supported placeholders are `{user}`, `{mention}`, `{username}`,
+`{display_name}`, `{server}`, `{member_count}`, `{user_id}`,
+`{server_id}`, and `{account_created}`. Only `{mention}` creates a
+member ping for welcome/boost; role, everyone and here mentions are suppressed.
+Leave announcements never ping the departed member. Welcome DMs suppress all
+mentions. Bot accounts are excluded from public welcome messages by default.
+Delivery failures are logged and do not block the rest of the member lifecycle
+processing.

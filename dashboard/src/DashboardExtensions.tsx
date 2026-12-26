@@ -592,14 +592,34 @@ export default function DashboardExtensions({ guildId }: Props) {
                     method:"PUT", headers:{"Content-Type":"application/json"},
                     body:JSON.stringify({
                       suggestion_channel_id: suggestionChannel.trim() || null,
-                      report_channel_id: reportChannel.trim() || null
+                      report_channel_id: reportChannel.trim() || null,
+                      welcome_channel_id: welcomeChannel.trim() || null,
+                      welcome_message: welcomeMessage.trim() || null,
+                      welcome_dm_message: welcomeDmMessage.trim() || null,
+                      welcome_include_bots: welcomeIncludeBots,
+                      leave_channel_id: leaveChannel.trim() || null,
+                      leave_message: leaveMessage.trim() || null,
+                      boost_channel_id: boostChannel.trim() || null,
+                      boost_message: boostMessage.trim() || null
                     })
                   });
                 }, "Community destinations updated.");
               }}>
                 <label><span>Suggestion channel ID</span><input inputMode="numeric" value={suggestionChannel} onChange={event => setSuggestionChannel(event.target.value)} /></label>
                 <label><span>Report channel ID</span><input inputMode="numeric" value={reportChannel} onChange={event => setReportChannel(event.target.value)} /></label>
-                <button className="secondary-button" type="submit" disabled={busy}>Save community settings</button>
+                <div className="operations-wide"><h4>Welcome messages</h4><p>Send a public greeting and an optional private DM when a member joins. Bot accounts are excluded by default.</p></div>
+                <label><span>Welcome channel ID</span><input inputMode="numeric" value={welcomeChannel} onChange={event => setWelcomeChannel(event.target.value)} /></label>
+                <label className="operations-wide"><span>Welcome message</span><textarea maxLength={1500} value={welcomeMessage} onChange={event => setWelcomeMessage(event.target.value)} placeholder="Welcome {mention} to {server}! You are member #{member_count}." /></label>
+                <label className="operations-wide"><span>Optional welcome DM</span><textarea maxLength={1500} value={welcomeDmMessage} onChange={event => setWelcomeDmMessage(event.target.value)} placeholder="Hi {user}, welcome to {server}." /></label>
+                <label className="operations-wide"><input type="checkbox" checked={welcomeIncludeBots} onChange={event => setWelcomeIncludeBots(event.target.checked)} /> Include bot accounts in public welcome messages</label>
+                <div className="operations-wide"><h4>Leave messages</h4><p>Announce when a member leaves. The member is not pinged.</p></div>
+                <label><span>Leave channel ID</span><input inputMode="numeric" value={leaveChannel} onChange={event => setLeaveChannel(event.target.value)} /></label>
+                <label className="operations-wide"><span>Leave message</span><textarea maxLength={1500} value={leaveMessage} onChange={event => setLeaveMessage(event.target.value)} placeholder="{user} has left {server}. We now have {member_count} members." /></label>
+                <div className="operations-wide"><h4>Server boost messages</h4><p>Celebrate when a member starts boosting the server.</p></div>
+                <label><span>Boost channel ID</span><input inputMode="numeric" value={boostChannel} onChange={event => setBoostChannel(event.target.value)} /></label>
+                <label className="operations-wide"><span>Boost message</span><textarea maxLength={1500} value={boostMessage} onChange={event => setBoostMessage(event.target.value)} placeholder="Thank you {mention} for boosting {server}!" /></label>
+                <p className="operations-wide muted">Placeholders: {"{user}"}, {"{mention}"}, {"{username}"}, {"{display_name}"}, {"{server}"}, {"{member_count}"}, {"{user_id}"}, {"{server_id}"}, {"{account_created}"}.</p>
+                <button className="secondary-button" type="submit" disabled={busy}>Save community and greeting settings</button>
               </form>
               <form className="operations-form" onSubmit={event=>{event.preventDefault();void mutate(async()=>{
                 await request(base+"/community/tickets/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({

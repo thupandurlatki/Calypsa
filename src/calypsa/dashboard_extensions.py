@@ -13,7 +13,7 @@ from urllib.parse import quote
 import httpx
 
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -63,6 +63,14 @@ class _StrictPayload(BaseModel):
 class CommunitySettingsPayload(_StrictPayload):
     suggestion_channel_id: StrictStr | None = None
     report_channel_id: StrictStr | None = None
+    welcome_channel_id: StrictStr | None = None
+    welcome_message: StrictStr | None = Field(default=None, max_length=1500)
+    welcome_dm_message: StrictStr | None = Field(default=None, max_length=1500)
+    welcome_include_bots: StrictBool = False
+    leave_channel_id: StrictStr | None = None
+    leave_message: StrictStr | None = Field(default=None, max_length=1500)
+    boost_channel_id: StrictStr | None = None
+    boost_message: StrictStr | None = Field(default=None, max_length=1500)
 
 class PollCreatePayload(_StrictPayload):
     channel_id: StrictStr
@@ -220,6 +228,14 @@ def _serialize_community(settings, suggestions, reports, polls, giveaways, ticke
         "settings": {
             "suggestion_channel_id": str(settings.suggestion_channel_id) if settings and settings.suggestion_channel_id else None,
             "report_channel_id": str(settings.report_channel_id) if settings and settings.report_channel_id else None,
+            "welcome_channel_id": str(settings.welcome_channel_id) if settings and settings.welcome_channel_id else None,
+            "welcome_message": settings.welcome_message if settings else None,
+            "welcome_dm_message": settings.welcome_dm_message if settings else None,
+            "welcome_include_bots": bool(settings.welcome_include_bots) if settings else False,
+            "leave_channel_id": str(settings.leave_channel_id) if settings and settings.leave_channel_id else None,
+            "leave_message": settings.leave_message if settings else None,
+            "boost_channel_id": str(settings.boost_channel_id) if settings and settings.boost_channel_id else None,
+            "boost_message": settings.boost_message if settings else None,
         },
         "suggestions": [{
             "id": int(row.id), "author_id": str(row.author_id), "channel_id": str(row.channel_id),
@@ -465,6 +481,17 @@ def _validate_channel_management_target(channel: Any, guild_id: int, action: str
     return channel_id
 
 
+def _validate_community_text_channel(channel: Any, guild_id: int, field: str) -> None:
+    """Ensure a greeting destination is a text/news channel in the active guild."""
+    if not isinstance(channel, dict) or str(channel.get("guild_id")) != str(guild_id):
+        raise HTTPException(status_code=422, detail=f"{field} must belong to this server.")
+    try:
+        channel_type = int(channel.get("type", -1))
+    except (TypeError, ValueError):
+        channel_type = -1
+    if channel_type not in {0, 5}:
+        raise HTTPException(status_code=422, detail=f"{field} must be a text or announcement channel.")
+
 def _reaction_panel_prefix(panel_type: str, mode: str) -> str:
     return f"__calypsa_{panel_type}_{mode}__:"
 
@@ -665,15 +692,42 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         )
         if not permissions.get("community.manage", False):
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
-        suggestions = _snowflake(payload.suggestion_channel_id, "Suggestion channel")
-        reports = _snowflake(payload.report_channel_id, "Report channel")
+        fields_set = set(payload.model_fields_set)
+        if not fields_set:
+            raise HTTPException(status_code=422, detail="At least one community setting must be supplied.")
+        suggestions = _snowflake(payload.suggestion_channel_id, "Suggestion channel") if "suggestion_channel_id" in fields_set else None
+        reports = _snowflake(payload.report_channel_id, "Report channel") if "report_channel_id" in fields_set else None
+        welcome_channel = _snowflake(payload.welcome_channel_id, "Welcome channel") if "welcome_channel_id" in fields_set else None
+        leave_channel = _snowflake(payload.leave_channel_id, "Leave channel") if "leave_channel_id" in fields_set else None
+        boost_channel = _snowflake(payload.boost_channel_id, "Boost channel") if "boost_channel_id" in fields_set else None
         try:
+            for channel_id, field_name, input_name in (
+                (welcome_channel, "Welcome channel", "welcome_channel_id"),
+                (leave_channel, "Leave channel", "leave_channel_id"),
+                (boost_channel, "Boost channel", "boost_channel_id"),
+            ):
+                if input_name in fields_set and channel_id is not None:
+                    channel = await _discord_api_request("GET", f"/channels/{channel_id}")
+                    _validate_community_text_channel(channel, guild_id, field_name)
             async with db.session() as session:
-                item = await CommunityService(session).configure_channel(
-                    guild_id, actor_id, suggestions=suggestions, reports=reports,
+                item = await CommunityService(session).configure_community_settings(
+                    guild_id, actor_id,
+                    suggestions=suggestions, reports=reports,
+                    welcome_channel_id=welcome_channel,
+                    welcome_message=payload.welcome_message,
+                    welcome_dm_message=payload.welcome_dm_message,
+                    welcome_include_bots=payload.welcome_include_bots,
+                    leave_channel_id=leave_channel, leave_message=payload.leave_message,
+                    boost_channel_id=boost_channel, boost_message=payload.boost_message,
+                    update_fields=fields_set,
                 )
-            return {"suggestion_channel_id": str(item.suggestion_channel_id) if item.suggestion_channel_id else None,
-                    "report_channel_id": str(item.report_channel_id) if item.report_channel_id else None}
+            return {
+                "suggestion_channel_id": str(item.suggestion_channel_id) if item.suggestion_channel_id else None,
+                "report_channel_id": str(item.report_channel_id) if item.report_channel_id else None,
+                "welcome_channel_id": str(item.welcome_channel_id) if item.welcome_channel_id else None,
+                "leave_channel_id": str(item.leave_channel_id) if item.leave_channel_id else None,
+                "boost_channel_id": str(item.boost_channel_id) if item.boost_channel_id else None,
+            }
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
         except SQLAlchemyError:

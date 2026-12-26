@@ -424,11 +424,19 @@ class TemporaryDiscordRole(Base):
 
 
 class GuildCommunitySettings(Base):
-    """Guild destinations for community suggestions and member reports."""
+    """Guild destinations and member-facing community greeting templates."""
     __tablename__ = "guild_community_settings"
     guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     suggestion_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     report_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    welcome_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    welcome_message: Mapped[str | None] = mapped_column(String(1500), nullable=True)
+    welcome_dm_message: Mapped[str | None] = mapped_column(String(1500), nullable=True)
+    welcome_include_bots: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    leave_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    leave_message: Mapped[str | None] = mapped_column(String(1500), nullable=True)
+    boost_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    boost_message: Mapped[str | None] = mapped_column(String(1500), nullable=True)
     updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 

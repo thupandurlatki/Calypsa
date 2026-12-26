@@ -37,6 +37,60 @@ const roleLifecycle = (autorole: string | null) => ({
 });
 
 describe("DashboardExtensions guild isolation", () => {
+  it("loads and saves welcome, leave and boost settings for the selected server", async () => {
+    const communitySettings = {
+      suggestion_channel_id: null,
+      report_channel_id: null,
+      welcome_channel_id: "300",
+      welcome_message: "Welcome {mention} to {server}",
+      welcome_dm_message: "Hello {user}",
+      welcome_include_bots: false,
+      leave_channel_id: "301",
+      leave_message: "{user} left {server}",
+      boost_channel_id: "302",
+      boost_message: "Thanks {mention} for boosting!",
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/community")) return jsonResponse({
+        settings: communitySettings, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+      });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/community/settings") && init?.method === "PUT") return jsonResponse(communitySettings);
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByLabelText("Welcome channel ID")).toHaveValue("300");
+    expect(screen.getByLabelText("Welcome message")).toHaveValue("Welcome {mention} to {server}");
+    expect(screen.getByLabelText("Optional welcome DM")).toHaveValue("Hello {user}");
+    expect(screen.getByLabelText("Leave channel ID")).toHaveValue("301");
+    expect(screen.getByLabelText("Leave message")).toHaveValue("{user} left {server}");
+    expect(screen.getByLabelText("Boost channel ID")).toHaveValue("302");
+    expect(screen.getByLabelText("Boost message")).toHaveValue("Thanks {mention} for boosting!");
+
+    fireEvent.change(screen.getByLabelText("Welcome message"), { target: { value: "Hello {user}!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save community and greeting settings" }));
+    await waitFor(() => {
+      const saveCall = fetchMock.mock.calls.find(([input, init]) =>
+        String(input).endsWith("/community/settings") && init?.method === "PUT"
+      );
+      expect(saveCall).toBeDefined();
+      const body = JSON.parse(String(saveCall?.[1]?.body));
+      expect(body.welcome_message).toBe("Hello {user}!");
+      expect(body.welcome_channel_id).toBe("300");
+      expect(body.leave_message).toBe("{user} left {server}");
+      expect(body.boost_channel_id).toBe("302");
+    });
+  });
+
   it("retries transient GET failures but never replays a role mutation", async () => {
     let lifecycleAttempts = 0;
     let mutationAttempts = 0;

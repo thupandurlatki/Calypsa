@@ -67,3 +67,16 @@ def test_open_ticket_partial_unique_index_is_registered() -> None:
     assert CommunityTicket.__tablename__ == "community_tickets"
     assert index.unique is True
     assert {column.name for column in index.columns} == {"guild_id", "opener_id"}
+
+
+def test_community_greeting_columns_are_registered():
+    from calypsa.models import GuildCommunitySettings
+
+    table = Base.metadata.tables["guild_community_settings"]
+    assert GuildCommunitySettings.__tablename__ == "guild_community_settings"
+    for column in (
+        "welcome_channel_id", "welcome_message", "welcome_dm_message",
+        "welcome_include_bots", "leave_channel_id", "leave_message",
+        "boost_channel_id", "boost_message",
+    ):
+        assert column in table.c
