@@ -323,6 +323,42 @@ def _reaction_panel_emoji_identity(value: str) -> str:
     return f"unicode:{clean.replace(chr(0xFE0F), '').lower()}"
 
 
+def _legacy_reaction_emoji_candidate_filter(panel_emojis: list[str]) -> Any | None:
+    """Build a bounded DB-side prefilter for possible legacy/panel emoji collisions.
+
+    Python performs the final identity comparison. This predicate keeps the
+    endpoint from loading every legacy row attached to a panel message just to
+    discard unrelated emojis afterwards.
+    """
+    unicode_candidates: set[str] = set()
+    custom_ids: set[str] = set()
+    for value in panel_emojis:
+        clean = unicodedata.normalize("NFC", value.strip())
+        custom = _panel_emoji_component(clean)
+        if custom is not None and custom.get("id"):
+            # Discord custom emoji identity is its stable snowflake, not its
+            # display name or animated/static presentation.
+            custom_ids.add(str(custom["id"]))
+            continue
+        normalized = clean.replace(chr(0xFE0F), "").lower()
+        if normalized:
+            unicode_candidates.add(normalized)
+            # Match canonical-equivalent values stored before normalization.
+            unicode_candidates.add(unicodedata.normalize("NFD", normalized))
+
+    predicates = []
+    if unicode_candidates:
+        stored_unicode = func.lower(
+            func.replace(func.trim(ReactionRole.emoji), chr(0xFE0F), "")
+        )
+        predicates.append(stored_unicode.in_(tuple(sorted(unicode_candidates))))
+    predicates.extend(
+        ReactionRole.emoji.endswith(f":{emoji_id}>")
+        for emoji_id in sorted(custom_ids)
+    )
+    return or_(*predicates) if predicates else None
+
+
 def _panel_reaction_path_emoji(value: str) -> str:
     clean = value.strip()
     custom = re.fullmatch(r"<a?:([A-Za-z0-9_]{2,32}):(\d{1,20})>", clean)
@@ -799,13 +835,29 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             # The visible legacy list is intentionally capped at 100, but a
             # conflict on any published panel message must remain discoverable
             # even when that legacy row is older than the preview window.
+            # Filter by panel emoji identity in SQL first so unrelated legacy
+            # rows on those messages never need to be materialized in Python.
+            reaction_panel_prefixes = tuple(
+                _reaction_panel_prefix("reaction", selection_mode)
+                for selection_mode in ("multi", "unique")
+            )
+            reaction_panel_emojis = [
+                row.emoji[len(prefix):]
+                for row in panel_rows
+                for prefix in reaction_panel_prefixes
+                if row.emoji.startswith(prefix)
+            ]
+            legacy_candidate_filter = _legacy_reaction_emoji_candidate_filter(
+                reaction_panel_emojis
+            )
             panel_legacy_reactions = []
-            if panel_message_ids:
+            if panel_message_ids and legacy_candidate_filter is not None:
                 panel_legacy_reactions = list((await session.scalars(
                     select(ReactionRole).where(
                         ReactionRole.guild_id == guild_id,
                         ReactionRole.message_id.in_(panel_message_ids),
                         ~ReactionRole.emoji.startswith("__calypsa_", autoescape=True),
+                        legacy_candidate_filter,
                     ).order_by(ReactionRole.created_at.desc(), ReactionRole.id.desc())
                 )).all())
             temporary = list((await session.scalars(

@@ -6,14 +6,69 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from calypsa.dashboard_extensions import register_dashboard_extension_routes
+from calypsa.dashboard_extensions import (
+    _legacy_reaction_emoji_candidate_filter,
+    register_dashboard_extension_routes,
+)
 from calypsa.models import Base, ReactionRole
 
 
 GUILD_ID = 8_000_000_000_000_009_001
 ACTOR_ID = GUILD_ID + 1
+
+
+@pytest.mark.asyncio
+async def test_legacy_reaction_candidate_filter_matches_normalized_emoji_identities():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        legacy_emojis = [
+            "❤️",  # VS16 is optional for reaction identity.
+            "e\u0301",  # Canonically equivalent to the composed panel value.
+            "<a:renamed_custom:123456789>",  # Name/animation do not define custom identity.
+            "🚀",
+            "<:different_custom:987654321>",
+        ]
+        async with sessions() as session:
+            session.add_all([
+                ReactionRole(
+                    guild_id=GUILD_ID,
+                    channel_id=GUILD_ID + 100,
+                    message_id=GUILD_ID + 10,
+                    emoji=emoji,
+                    role_id=GUILD_ID + 500 + index,
+                    created_by=ACTOR_ID,
+                )
+                for index, emoji in enumerate(legacy_emojis)
+            ])
+            await session.commit()
+
+            candidate_filter = _legacy_reaction_emoji_candidate_filter([
+                "❤",
+                "é",
+                "<:original_custom:123456789>",
+            ])
+            rows = list((await session.scalars(
+                select(ReactionRole).where(
+                    ReactionRole.guild_id == GUILD_ID,
+                    ReactionRole.message_id == GUILD_ID + 10,
+                    candidate_filter,
+                )
+            )).all())
+
+        assert {row.emoji for row in rows} == {
+            "❤️",
+            "e\u0301",
+            "<a:renamed_custom:123456789>",
+        }
+    finally:
+        await engine.dispose()
 
 
 class _Database:
