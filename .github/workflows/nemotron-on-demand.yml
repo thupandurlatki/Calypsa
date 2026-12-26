@@ -20,6 +20,7 @@ on:
           - particle-ai/particle-1:free
           - z-ai/glm-5.3:free
           - recursive/flint-v1.1:free
+          - ~recursive/flint-latest:free
           - prime-intellect/intellect-4:free
 
 permissions:
@@ -110,6 +111,7 @@ jobs:
               "particle-ai/particle-1:free",
               "z-ai/glm-5.3:free",
               "recursive/flint-v1.1:free",
+              "~recursive/flint-latest:free",
               "prime-intellect/intellect-4:free",
           }
           if model not in allowed_models:
