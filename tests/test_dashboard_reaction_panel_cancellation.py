@@ -141,3 +141,81 @@ async def test_role_panel_cancellation_rolls_back_and_deletes_partial_message(
 
     if cleanup_error is not None:
         assert "Could not remove failed or cancelled role panel message" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_role_panel_publish_reports_orphan_placeholder_when_cleanup_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    db = _FakeDatabase()
+    calls: list[tuple[str, str]] = []
+
+    async def dashboard_access(_request, _guild_id, _required_permissions):
+        return db, ACTOR_ID, {}, {"roles.manage": True}
+
+    @asynccontextmanager
+    async def no_op_panel_lock(*_args, **_kwargs):
+        yield
+
+    async def valid_panel_targets(*_args, **_kwargs) -> None:
+        return None
+
+    async def fake_discord_request(method: str, path: str, **_kwargs):
+        calls.append((method, path))
+        if method == "POST":
+            return {"id": str(MESSAGE_ID)}
+        if method == "PATCH":
+            raise HTTPException(status_code=502, detail="Discord rejected panel activation")
+        if method == "DELETE":
+            raise HTTPException(status_code=503, detail="Discord cleanup failed")
+        return None
+
+    monkeypatch.setattr(
+        "calypsa.dashboard_extensions.reaction_role_panel_access_lock",
+        no_op_panel_lock,
+    )
+    monkeypatch.setattr(
+        "calypsa.dashboard_extensions._validate_reaction_panel_targets",
+        valid_panel_targets,
+    )
+    monkeypatch.setattr(
+        "calypsa.dashboard_extensions._discord_api_request",
+        fake_discord_request,
+    )
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    payload = {
+        "channel_id": str(CHANNEL_ID),
+        "title": "Choose roles",
+        "panel_type": "reaction",
+        "selection_mode": "multi",
+        "options": [{"emoji": "✅", "label": "Announcements", "role_id": str(ROLE_ID)}],
+    }
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            f"/api/v1/guilds/{GUILD_ID}/roles/reaction-panels",
+            json=payload,
+        )
+
+    assert response.status_code == 502
+    detail = response.json()["detail"]
+    assert f"channel {CHANNEL_ID}" in detail
+    assert f"message ID {MESSAGE_ID}" in detail
+    assert "Delete that message manually." in detail
+    assert "No role mappings were committed." in detail
+    assert calls == [
+        ("POST", f"/channels/{CHANNEL_ID}/messages"),
+        ("PATCH", f"/channels/{CHANNEL_ID}/messages/{MESSAGE_ID}"),
+        ("DELETE", f"/channels/{CHANNEL_ID}/messages/{MESSAGE_ID}"),
+    ]
+    session = db.last_session
+    assert session is not None
+    assert session.flush_called
+    assert session.rolled_back
+    assert session.closed
+    assert session.pending == []
+    assert "Could not remove failed or cancelled role panel message" in caplog.text

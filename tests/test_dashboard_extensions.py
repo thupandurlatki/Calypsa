@@ -316,8 +316,11 @@ def test_dashboard_role_panel_creation_cleans_up_uncommitted_placeholder():
 
     cleanup = handler.index('"DELETE", f"/channels/{channel_id}/messages/{message_id}"')
     flush = handler.index("await session.flush()")
-    rollback_cleanup = handler.index("except BaseException:", flush)
+    rollback_cleanup = handler.index("except BaseException", flush)
+    cleanup_handler = handler[rollback_cleanup:]
     assert rollback_cleanup < cleanup
+    assert "original_error" in cleanup_handler
+    assert "asyncio.CancelledError" in cleanup_handler
     assert "allow_not_found=True" in handler[cleanup:cleanup + 180]
     assert handler.rfind("raise") > cleanup
     assert "task cancellation" in handler[rollback_cleanup:cleanup].lower()

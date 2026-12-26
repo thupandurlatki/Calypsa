@@ -2011,3 +2011,15 @@ recovery sequence: first Discord DELETE is cancelled, the handler's immediate
 retry fails, and a later Dashboard DELETE call uses the committed deletion
 audit event to recover the channel and finish cleanup. Check that the final
 database state has no panel mapping and exactly one deletion audit record.
+
+
+## Failed role-panel publication with failed placeholder cleanup (Part 639)
+
+If panel activation fails and Discord also rejects the compensating DELETE,
+the Dashboard API returns HTTP 502 with the target channel ID and temporary
+message ID. Open that channel and manually delete the identified placeholder.
+The database transaction has rolled back, so no role mappings were committed
+and the leftover message cannot grant roles. Do not retry Publish blindly
+until the placeholder is removed; use the explicit error details to clean it
+up first. Cancellation continues to propagate unchanged after best-effort
+cleanup.

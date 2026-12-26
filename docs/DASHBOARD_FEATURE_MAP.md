@@ -123,3 +123,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - When Discord cannot remove a message after panel mappings have been disabled, the error now tells the operator to retry Delete panel first and manually delete the Discord message only if Discord remains unavailable (Part 637).
 
 - PostgreSQL coverage now exercises the complete deletion recovery chain: cancellation during the first Discord DELETE, failed in-handler retry, and a later Dashboard retry that succeeds using the committed deletion audit record without recreating panel mappings or duplicating its audit event (Part 638).
+
+
+- If Discord rejects panel activation and also cannot remove the temporary placeholder, the API now returns the channel and message IDs with explicit manual-cleanup guidance. The creation transaction rolls back, so the leftover placeholder is inert and has no role mappings (Part 639).
