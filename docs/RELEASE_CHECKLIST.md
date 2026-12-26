@@ -843,3 +843,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the 502 detail recommends retrying Delete panel before manual Discord cleanup.
 - [ ] Verify the Dashboard surfaces the retry instruction after the first failed deletion.
 - [ ] Verify manual deletion is described only as the fallback when Discord remains unavailable.
+
+
+## Follow-up retry after failed cancellation cleanup (Part 638)
+
+- [ ] Verify a PostgreSQL test cancels the first Discord DELETE and fails the in-handler retry.
+- [ ] Verify a later Dashboard DELETE request recovers the channel from the committed audit record and succeeds.
+- [ ] Verify the follow-up cleanup removes no extra database rows and does not duplicate the deletion audit event.
