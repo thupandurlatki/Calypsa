@@ -5676,3 +5676,15 @@ as a durable retry locator when no mappings remain. Retry the idempotent Discord
 DELETE without writing a second audit event. Preserve 404 when there is no
 mapping and no prior deletion event, and keep legacy mappings protected. No
 schema, migration, dependency or Railway configuration changes are required.
+
+
+### Part 636 — cover Dashboard retry UX after a partial role-panel deletion
+
+Part 635 makes the API retryable through the existing Dashboard Delete panel
+action after a first Discord message DELETE fails. Add a frontend interaction
+test that loads a published panel, returns the API's actionable 502 on the
+first delete, verifies the panel and its delete action remain visible, then
+clicks again and verifies a successful response/notice. The test also asserts
+exactly two one-shot DELETE requests were made. No frontend production behavior,
+API contract, permissions, schema, dependency or Railway variable changes are
+needed; this protects the current UI mutation semantics against regressions.
