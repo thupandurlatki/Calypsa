@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ai-review-on-demand-${{ inputs.pr_number }}
+  group: ai-review-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
