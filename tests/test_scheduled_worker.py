@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from calypsa.channel_management import ChannelManagementError
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
+from calypsa.moderation import ModerationOutcomeUnknown
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
 
@@ -586,5 +587,49 @@ async def test_ticket_close_unknown_outcome_can_resume_or_reconcile(monkeypatch,
             assert ticket is not None and ticket.status == "closed"
         assert 901 not in channels
         assert channel.delete_calls == (1 if delete_before_failure else 2)
+    finally:
+        await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_moderation_outcome_unknown_is_quarantined_not_marked_failed():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def ambiguous_moderation(_guild_id, _payload, _job_id):
+        calls.append("moderation")
+        raise ModerationOutcomeUnknown(
+            "Discord may have applied the moderation action; inspect the moderation case."
+        )
+
+    worker.handlers["moderation_action"] = ambiguous_moderation
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="moderation_action", payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert stored.delivery_started_at is not None
+            events = (await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 900,
+                AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+            ))).all()
+            assert len(events) == 1
+            assert events[0].details["job_id"] == job.id
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["moderation"]
     finally:
         await engine.dispose()
