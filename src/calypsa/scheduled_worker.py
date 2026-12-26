@@ -605,10 +605,15 @@ class ScheduledJobWorker:
                 )
                 ambiguous_channel = (
                     job.job_type == "channel_action"
-                    and isinstance(exc, ChannelManagementError)
                     and (
-                        "partially completed" in str(exc).casefold()
-                        or "outcome is unknown" in str(exc).casefold()
+                        not isinstance(exc, (ChannelManagementError, SchedulerError))
+                        or (
+                            isinstance(exc, ChannelManagementError)
+                            and (
+                                "partially completed" in str(exc).casefold()
+                                or "outcome is unknown" in str(exc).casefold()
+                            )
+                        )
                     )
                 )
                 ambiguous_recovery = (
