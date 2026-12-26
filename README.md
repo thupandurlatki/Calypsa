@@ -1975,3 +1975,13 @@ Dashboard role-panel creation now runs its rollback and Discord message cleanup
 compensation on task cancellation as well as ordinary exceptions. The original
 cancellation is re-raised after cleanup, and an uncommitted mapping set leaves any
 message that could not be deleted inert.
+
+
+### Part 629 — exercise role-panel cancellation cleanup
+
+Add asynchronous API-route regression tests for cancellation during Discord
+message activation and reaction seeding. The tests verify the request propagates
+its original cancellation, the uncommitted session work is rolled back, the
+partial Discord message is deleted on a best-effort basis, and a cleanup error
+does not replace the cancellation. This is test/documentation coverage only;
+runtime behavior, schema, dependencies and Railway variables are unchanged.
