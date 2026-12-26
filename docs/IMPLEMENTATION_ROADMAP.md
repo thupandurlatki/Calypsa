@@ -5515,3 +5515,20 @@ message and channel before applying any role changes. A deleted panel or removed
 option therefore fails closed. Existing valid multi/unique behavior, role hierarchy,
 Manage Roles, elevated-permission checks, persistence and audit events remain intact.
 No schema change, migration or new dependency is required.
+
+
+### Part 625 — coordinate panel deletion with live selections across Railway services
+
+Parts 623–624 serialized role selections inside the bot process and revalidated
+persisted panel rows after acquiring the per-member lock. The Dashboard API runs in
+a separate Railway service, so that in-process lock could not prevent the API from
+deleting a panel while the bot was applying a role. A shared helper now acquires a
+PostgreSQL session-level advisory lock using the same guild/message key in both
+services. Reaction, button and dropdown handlers take a shared lock and keep it
+through Discord role changes and audit emission. Dashboard panel deletion takes the
+exclusive lock and keeps it through Discord message deletion, database cleanup and
+audit commit. Thus deletion waits for in-flight selections; later queued interactions
+see no mapping and fail closed. SQLite/non-PostgreSQL tests skip the PostgreSQL-only
+lock while retaining the existing in-process lock. Tests cover shared/exclusive
+acquire/release pairing, backend compatibility, bot lock scope and Dashboard delete
+ordering. No schema change, migration, dependency or Railway variable is required.
