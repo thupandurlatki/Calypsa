@@ -5937,3 +5937,70 @@ job-type/action pairing in the scheduler service and update prefix
 operators from seeing or submitting message-only semantics for channel, role,
 moderation or other external actions. Add Dashboard and scheduler regression
 tests for both resolution paths and reject cross-type actions.
+
+### Part 654 — quarantine ambiguous community announcement creation outcomes
+
+The scheduled worker previously treated every exception from `community_poll_create` and
+`community_giveaway_create` as a terminal failure. Both handlers publish the Discord
+announcement before adding reactions and persisting the poll/giveaway record. If a
+reaction request or database write failed after the message was sent, the worker
+cleared the external-effect marker and exposed the failed job to the generic safe-retry
+path. Retrying could create a duplicate announcement.
+
+Classify unexpected exceptions from these two job types as `delivery_unknown` after
+the durable start marker, preserving the audit record and excluding the job from
+automatic claims until an operator inspects Discord. Keep `SchedulerError` preflight
+validation failures terminal. Add worker regression tests for both job types, proving
+ambiguous outcomes are audited and never re-claimed while preflight failures become
+terminal `failed` jobs. No database schema, prefix/slash command, RBAC, or Railway
+configuration change is required.
+
+### Part 655 — resume ticket closure after an ambiguous Discord deletion
+
+Ticket closure archives the transcript and commits the ticket's closed state before
+requesting Discord channel deletion. Previously every worker exception was forced
+to terminal `failed`; a transient Discord deletion error therefore exposed a generic
+Safe retry even though the closed database record caused the retry handler to reject
+the ticket as no longer open. The operator could not finish the pending channel
+deletion from the Dashboard.
+
+Load ticket records in either open or closed state for the trusted close worker.
+An open ticket follows the existing transcript/archive/close sequence; a closed ticket
+resumes at channel deletion without rebuilding or reposting the transcript. If the
+channel is already absent, treat the close as complete. Non-validation failures after
+the worker start marker become `delivery_unknown`; an operator can mark an already
+deleted channel as applied or, after verifying the channel still exists, requeue the
+resumable delete. `SchedulerError` preflight failures remain terminal. Add worker
+regressions for both ambiguous outcomes. No migration or permission change is required.
+
+### Part 656 — preserve ambiguous moderation outcomes in the scheduler
+
+`ModerationService` already raises the dedicated `ModerationOutcomeUnknown` subclass
+after recording a Discord timeout or server error as an unknown moderation-case state.
+The scheduled worker treated every `ModerationError` as a definite terminal failure;
+because `ModerationOutcomeUnknown` inherits from `ModerationError`, the durable job was
+incorrectly set to `failed`, its external-effect marker cleared, and the Dashboard showed
+a generic Safe retry path despite the warning in the moderation case.
+
+Handle `ModerationOutcomeUnknown` before the generic `ModerationError` branch. Keep the
+scheduled job in `delivery_unknown`, preserve the start marker and audit event, and
+exclude it from automatic claims. Definite authorization, validation and Discord 4xx
+moderation failures remain terminal `failed` outcomes. Add worker regression coverage
+proving that an unknown moderation exception is never exposed as a safe retry.
+No schema, migration, permission or command contract change is required.
+
+### Part 657 — quarantine partially completed softban jobs
+
+A softban first bans the member and then unbans them. When the ban succeeded but
+Discord rejected or failed to confirm the unban, `ModerationService` persisted a
+`partial` moderation case but raised the generic `ModerationError`. The worker
+classified that as a terminal failure, cleared the external-effect marker and
+allowed the Dashboard's generic Safe retry even though the member was already banned.
+
+Introduce `ModerationPartialOutcome` as a specialized `ModerationOutcomeUnknown`
+so direct and scheduled moderation flows preserve the partial/manual-review signal.
+The scheduled worker therefore leaves the job `delivery_unknown` and out of automatic
+claims. The case details explicitly direct staff to reconcile the member's ban state
+before marking the job complete or re-queuing it. Regression tests cover both unknown
+and partial moderation outcomes. Definite validation and rejection failures remain
+terminal. No schema, permission or command-contract change is required.

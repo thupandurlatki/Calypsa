@@ -873,3 +873,35 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify prefix/slash command parity, RBAC catalog completeness, help/usage text, audit logging, Dashboard capabilities, API validation, service/worker behavior and regression tests across the complete integration surface.
 - [ ] Confirm Python 3.11/3.12/3.13 tests, PostgreSQL migration/concurrency integration tests, Dashboard tests/build, container builds and security checks pass before production rollout.
 - [ ] After rollout, verify bot, API, Dashboard and PostgreSQL are healthy; there are no pending deployments or staged environment changes; inspect runtime errors and HTTP 5xx before declaring release complete.
+
+## Ambiguous poll and giveaway announcement creation (Part 654)
+
+- [ ] Force a worker failure after a poll announcement is sent but before the poll record is committed; verify the job becomes `delivery_unknown`, writes one audit event and is excluded from automatic claims.
+- [ ] Repeat the same failure after a giveaway announcement is sent; verify the worker does not requeue or repeat the Discord send.
+- [ ] Verify an invalid payload or unavailable target that raises `SchedulerError` before the Discord side effect becomes terminal `failed`, not `delivery_unknown`.
+- [ ] Verify Dashboard resolution offers only `applied` or `not_applied` for these non-message jobs, requires explicit inspection confirmation, rejects cross-type message actions and records the operator resolution.
+- [ ] Run the scheduled-worker test suite, full Python 3.11/3.12/3.13 matrix, PostgreSQL integration, Dashboard tests/build, container builds and security checks.
+
+## Resumable ticket closure after ambiguous channel deletion (Part 655)
+
+- [ ] Force channel deletion to fail before application after the ticket record is committed closed; verify the job becomes `delivery_unknown` and a manual not-applied resolution requeues it.
+- [ ] Verify the retried handler loads the closed ticket, skips transcript generation/archive and completes channel deletion without a duplicate transcript.
+- [ ] Simulate channel deletion applying before the response is lost; verify the job becomes `delivery_unknown` and an operator can mark it applied without a second delete.
+- [ ] Verify a missing channel plus a persisted closed ticket is treated as completed, while a missing channel plus an open ticket fails closed.
+- [ ] Verify ticket opener/staff/owner authorization remains enforced on resumed closure and the existing transcript/audit behavior is unchanged.
+- [ ] Run scheduled-worker and community-workflow tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
+
+## Preserve unknown moderation action outcomes (Part 656)
+
+- [ ] Simulate `ModerationOutcomeUnknown` from a scheduled moderation handler after the durable external-effect start marker; verify the job becomes `delivery_unknown`, retains the marker and writes one scheduler audit event.
+- [ ] Verify the unknown moderation job is not returned by `claim_due` and the Dashboard exposes only action-resolution controls, not Safe retry.
+- [ ] Verify a definite `ModerationError` and `SchedulerError` from preflight validation remain terminal `failed` outcomes.
+- [ ] Run scheduled-worker and moderation tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
+
+## Partially completed softban recovery (Part 657)
+
+- [ ] Simulate a successful Discord ban followed by a rejected unban; verify the moderation case is `partial` and the service raises `ModerationPartialOutcome`.
+- [ ] Verify a scheduled softban receiving `ModerationPartialOutcome` becomes `delivery_unknown`, retains the start marker and is excluded from `claim_due`.
+- [ ] Verify the Dashboard does not show the generic Safe retry for that job, and the operator can only resolve it after inspecting and reconciling the actual member ban state.
+- [ ] Verify definite moderation validation/authorization/Discord 4xx failures remain terminal and that ordinary ban/kick/timeout/warn behavior is unchanged.
+- [ ] Run moderation and scheduler worker tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.

@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 652 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 657 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -31,8 +31,8 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management
 - Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
 - Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping; BackupService validates IDs, UUIDs, tokens and cleanup bounds before database access (Part 537)
-- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–652)
-- Dashboard Extended Management: permission-gated per-channel lock/unlock/slowmode, safe purge, and typed-confirmation server-wide lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review and action-specific unknown-outcome recovery (Parts 642–652).
+- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, moderation, channel changes, community announcements and ticket closure, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–657)
+- Dashboard Extended Management: permission-gated per-channel lock/unlock/slowmode, safe purge, and typed-confirmation server-wide lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review and action-specific unknown-outcome recovery and partial-action reconciliation (Parts 642–657).
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
 Prefix commands use `COMMAND_PREFIX` (default `;`; for example `;help`).
@@ -2070,7 +2070,7 @@ must recover the channel from the committed deletion audit event and finish
 the idempotent Discord DELETE. Verify it leaves no role mappings and does not
 create a second deletion audit event.
 
-## Phase 16 continuation — Dashboard and external-action safety (Parts 639–652)
+## Phase 16 continuation — Dashboard and external-action safety (Parts 639–657)
 
 - **Part 639:** Failed role-panel activation now returns actionable channel/message identifiers when compensating Discord cleanup also fails; uncommitted mappings remain rolled back and the inert placeholder can be removed manually.
 - **Part 640:** The `/role permission` description explains Discord's 25-choice autocomplete limit and directs staff to the complete two-page 40-key permission catalog.
@@ -2086,3 +2086,19 @@ create a second deletion audit event.
 - **Part 650:** Expired leases after a durable external-effect start marker move to `delivery_unknown` for every registered external-action job type.
 - **Part 651:** Explicitly classified terminal worker failures become `failed` immediately, even when attempts remain; ambiguous outcomes stay protected from automatic replay.
 - **Part 652:** Scheduled-job resolution is job-type-aware: messages use delivered/duplicate-risk choices, while other external actions use applied/verified-not-applied choices. The scheduler enforces the same pairing and records the operator decision.
+
+### Part 654 — prevent duplicate poll and giveaway announcements after uncertain failures
+
+Unexpected worker errors after a poll or giveaway announcement has been sent now move the job to `delivery_unknown` instead of clearing its external-effect marker and exposing a safe-retry action. Staff must inspect Discord before choosing whether the job was applied or not applied. Preflight `SchedulerError` failures remain terminal. Worker regressions cover both community job types and verify that ambiguous jobs are audited and never automatically reclaimed.
+
+### Part 655 — make interrupted ticket closure resumable
+
+Ticket-close worker failures after the external-action start marker now become `delivery_unknown` instead of an unsafe terminal retry. The worker can resume a previously closed ticket by retrying only the Discord channel deletion, without duplicating the archived transcript; an already missing channel is reconciled as completed. Staff must verify channel state before resolving the outcome.
+
+### Part 656 — keep ambiguous moderation actions out of Safe retry
+
+The scheduler now recognizes `ModerationOutcomeUnknown` before its generic `ModerationError` handling. Discord timeouts/server errors recorded by the moderation service remain `delivery_unknown` with their durable start marker and audit trail; they are not exposed as failed jobs eligible for Safe retry. Definite authorization/validation/4xx failures remain terminal.
+
+### Part 657 — protect partially completed softban operations
+
+When a softban bans a member but Discord rejects the follow-up unban, Calypsa now raises `ModerationPartialOutcome`, preserving the case's partial/manual-review state. Scheduled jobs remain `delivery_unknown` instead of becoming failed jobs eligible for generic Safe retry. Staff must reconcile the member's ban state before resolving or re-queuing the action.

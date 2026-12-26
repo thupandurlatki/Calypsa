@@ -2187,3 +2187,46 @@ resolution in the audit log. Prefix users can use
 choose `sent`/`retry` only for messages and `applied`/`not_applied` only
 for other external actions. Do not use an unknown-outcome retry simply as a
 generic retry button.
+
+## Ambiguous poll and giveaway creation (Part 654)
+
+Dashboard-created polls and giveaways publish the announcement to Discord before
+the worker finishes adding reactions and persisting the corresponding database
+record. A worker error after the durable external-effect start marker can therefore
+mean that the announcement exists even when the job did not complete. Calypsa now
+records unexpected errors for these job types as `delivery_unknown`; it will not
+automatically retry them. Inspect the target channel and the job/audit record before
+manually resolving the outcome. Mark the action applied only when the announcement
+exists; queue it again only after verifying that no announcement was created.
+Preflight `SchedulerError` validation failures remain terminal `failed` jobs.
+
+## Ambiguous ticket-close outcomes (Part 655)
+
+Ticket closure commits the closed ticket record before deleting the Discord channel.
+If Discord times out or returns an unexpected error, the job is `delivery_unknown`.
+Inspect both the persisted ticket and the Discord channel before resolving it:
+- If the channel is already absent, mark the action applied.
+- If the channel still exists, resolve as not applied; the worker will resume the
+  persisted closed ticket at channel deletion and will not post the transcript again.
+An open ticket still follows the normal archive-and-close sequence. Validation errors
+before the external operation remain terminal `failed` jobs.
+
+## Ambiguous scheduled moderation outcomes (Part 656)
+
+The moderation service records a case as unknown when Discord times out or returns
+a server error that may have arrived after the action was applied. The worker preserves
+that state as `delivery_unknown`; it does not clear the start marker or expose the job
+as a generic failed-job Safe retry. Inspect the member's current Discord state and the
+linked moderation case before any manual resolution. Definite authorization, validation
+and rejected-action failures remain terminal `failed` jobs.
+
+## Partially completed softban actions (Part 657)
+
+A softban consists of a Discord ban followed by an unban. If the ban succeeds but
+the unban is rejected or cannot be confirmed, Calypsa records the moderation case
+as `partial` and raises `ModerationPartialOutcome`. Scheduled jobs remain
+`delivery_unknown`; do not use a generic retry. Inspect the linked moderation case
+and the member's current ban state. Complete the necessary manual reconciliation
+before marking the scheduled job applied. Only re-queue after verifying that the
+original operation is safe to repeat. The outcome and operator decision remain in
+the moderation and scheduler audit trails.
