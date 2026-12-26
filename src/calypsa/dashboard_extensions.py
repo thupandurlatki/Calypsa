@@ -930,13 +930,12 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         mid = _snowflake(message_id, "Reaction-role panel message")
         assert mid is not None
         try:
-            # The bot takes a shared lock while applying a selection. Holding the
-            # exclusive lock through Discord deletion and DB cleanup prevents a
-            # queued event from assigning a role after the panel is removed.
-            async with reaction_role_panel_access_lock(
-                db.engine, guild_id, mid, shared=False,
-            ):
-                async with db.session() as session:
+            async with db.session() as session:
+                # The bot takes a shared lock while applying a selection. The
+                # exclusive lock below is held through Discord deletion and DB cleanup.
+                async with reaction_role_panel_access_lock(
+                    session, guild_id, mid, shared=False,
+                ):
                     rows = list((await session.scalars(
                         select(ReactionRole).where(
                             ReactionRole.guild_id == guild_id,
@@ -971,7 +970,6 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                         resource_type="discord_message", resource_id=mid,
                         details={"option_count": len(panel_rows)},
                     ))
-                    await session.commit()
             return {"deleted": True, "message_id": str(mid)}
         except HTTPException:
             raise
