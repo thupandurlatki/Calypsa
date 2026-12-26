@@ -157,3 +157,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - The Scheduled Jobs panel now uses message-specific "Mark delivered"/duplicate-risk actions only for `send_message`; all other ambiguous external actions use "Mark applied" or "Retry (verified not applied)" with action-specific confirmation tokens. The scheduler rejects resolution actions that do not match the job type, and the prefix `schedule resolve` syntax communicates the same choices (Part 652).
 
 - Poll and giveaway creation jobs that fail unexpectedly after the Discord announcement side effect are now recorded as `delivery_unknown` and are not automatically retried. Operators must inspect the target channel before resolving the job; preflight validation failures remain terminal (Part 654).
+
+- Ticket-close jobs with uncertain Discord deletion results now enter `delivery_unknown`. A verified-not-applied retry resumes from the persisted closed ticket without reposting the transcript; an already deleted channel can be marked applied (Part 655).
