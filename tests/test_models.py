@@ -80,3 +80,25 @@ def test_community_greeting_columns_are_registered():
         "boost_channel_id", "boost_message",
     ):
         assert column in table.c
+
+
+
+def test_invite_tracking_tables_have_guild_scoped_uniqueness_and_indexes():
+    from calypsa.models import GuildInviteSnapshot, GuildMemberInviteAttribution
+
+    snapshot = Base.metadata.tables["guild_invite_snapshots"]
+    attribution = Base.metadata.tables["guild_member_invite_attributions"]
+    assert GuildInviteSnapshot.__tablename__ == "guild_invite_snapshots"
+    assert GuildMemberInviteAttribution.__tablename__ == "guild_member_invite_attributions"
+    assert any(
+        constraint.name == "uq_guild_invite_snapshots_guild_code"
+        for constraint in snapshot.constraints
+    )
+    assert any(
+        constraint.name == "uq_guild_member_invite_attribution"
+        for constraint in attribution.constraints
+    )
+    assert any(
+        index.name == "ix_guild_member_invite_attributions_recent"
+        for index in attribution.indexes
+    )

@@ -160,3 +160,107 @@ async def test_community_greeting_service_rejects_oversized_templates_and_non_bo
                 )
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_invite_tracker_attributes_only_unambiguous_single_use_increases():
+    from datetime import UTC, datetime
+    from calypsa.models import GuildInviteSnapshot
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        baseline = [{
+            "code": "Invite_One",
+            "channel_id": 300,
+            "inviter_id": 400,
+            "uses": 3,
+            "max_uses": 0,
+            "max_age": 0,
+            "temporary": False,
+            "created_at": datetime(2026, 1, 1, tzinfo=UTC),
+        }]
+        async with sessions() as session:
+            no_baseline = await CommunityService(session).record_member_invite(100, 499, baseline)
+            assert no_baseline.source == "unknown"
+            assert no_baseline.inviter_id is None
+
+        async with sessions() as session:
+            await CommunityService(session).sync_invite_snapshots(100, baseline)
+
+        async with sessions() as session:
+            one_use = await CommunityService(session).record_member_invite(
+                100, 500, [{**baseline[0], "uses": 4}],
+                account_created_at=datetime(2025, 1, 1, tzinfo=UTC),
+            )
+            assert one_use.source == "invite"
+            assert one_use.invite_code == "Invite_One"
+            assert one_use.inviter_id == 400
+
+        async with sessions() as session:
+            multi_use = await CommunityService(session).record_member_invite(
+                100, 501, [{**baseline[0], "uses": 6}],
+            )
+            assert multi_use.source == "ambiguous"
+            assert multi_use.invite_code is None
+            assert multi_use.inviter_id is None
+
+        async with sessions() as session:
+            unavailable = await CommunityService(session).record_member_invite(
+                100, 502, None,
+            )
+            assert unavailable.source == "unknown"
+            assert unavailable.inviter_id is None
+
+        async with sessions() as session:
+            duplicate = await CommunityService(session).record_member_invite(
+                100, 500, [{**baseline[0], "uses": 7}],
+            )
+            assert duplicate.id == one_use.id
+            rows = await CommunityService(session).recent_invite_attributions(100)
+            assert len(rows) == 4
+            assert {row.source for row in rows} == {"invite", "ambiguous", "unknown"}
+            snapshot = await session.scalar(select(GuildInviteSnapshot).where(
+                GuildInviteSnapshot.guild_id == 100,
+                GuildInviteSnapshot.code == "Invite_One",
+            ))
+            assert snapshot is not None
+            assert snapshot.uses == 7
+            await CommunityService(session).sync_invite_snapshots(
+                100, [{**baseline[0], "uses": 5}],
+            )
+
+        async with sessions() as session:
+            refreshed = await session.scalar(select(GuildInviteSnapshot).where(
+                GuildInviteSnapshot.guild_id == 100,
+                GuildInviteSnapshot.code == "Invite_One",
+            ))
+            assert refreshed is not None
+            assert refreshed.uses == 7
+            leaderboard = await CommunityService(session).top_invite_leaderboard(100)
+            assert leaderboard == [{"inviter_id": 400, "invite_count": 1}]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_invite_tracker_rejects_malformed_snapshot_records():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = CommunityService(session)
+            with pytest.raises(ValueError, match="non-negative integer"):
+                await service.sync_invite_snapshots(100, [{"code": "validCode", "uses": True}])
+            with pytest.raises(ValueError, match="unsupported characters"):
+                await service.sync_invite_snapshots(100, [{"code": "bad code", "uses": 0}])
+            with pytest.raises(ValueError, match="boolean"):
+                await service.sync_invite_snapshots(100, [{"code": "validCode", "temporary": 1}])
+    finally:
+        await engine.dispose()

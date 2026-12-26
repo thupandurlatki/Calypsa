@@ -30,6 +30,7 @@ from calypsa.models import (
     CommunityTicket,
     GuildAutoRole,
     GuildCommunitySettings,
+    GuildMemberInviteAttribution,
     GuildQuarantineSettings,
     GuildWarningPolicy,
     GuildMuteRoleSettings,
@@ -223,7 +224,10 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if isinstance(value, datetime) else None
 
 
-def _serialize_community(settings, suggestions, reports, polls, giveaways, tickets, afk) -> dict[str, object]:
+def _serialize_community(
+    settings, suggestions, reports, polls, giveaways, tickets, afk, invites,
+    invite_leaderboard: list[dict[str, int]] | None = None,
+) -> dict[str, object]:
     return {
         "settings": {
             "suggestion_channel_id": str(settings.suggestion_channel_id) if settings and settings.suggestion_channel_id else None,
@@ -268,6 +272,18 @@ def _serialize_community(settings, suggestions, reports, polls, giveaways, ticke
         "afk": [{
             "user_id": str(row.user_id), "reason": str(row.reason)[:200], "since": _iso(row.since),
         } for row in afk],
+        "invites": [{
+            "member_id": str(row.member_id),
+            "inviter_id": str(row.inviter_id) if row.inviter_id else None,
+            "invite_code": row.invite_code,
+            "source": str(row.source),
+            "joined_at": _iso(row.joined_at),
+            "account_created_at": _iso(row.account_created_at),
+        } for row in invites],
+        "invite_leaderboard": [{
+            "inviter_id": str(row["inviter_id"]),
+            "invite_count": int(row["invite_count"]),
+        } for row in (invite_leaderboard or [])],
     }
 
 
@@ -683,7 +699,19 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     MemberAFK.guild_id == guild_id,
                 ).order_by(MemberAFK.since.desc(), MemberAFK.id.desc()).limit(50)
             )).all())
-        return _serialize_community(settings, suggestions, reports, polls, giveaways, tickets, afk)
+            invite_attributions = list((await session.scalars(
+                select(GuildMemberInviteAttribution).where(
+                    GuildMemberInviteAttribution.guild_id == guild_id,
+                ).order_by(
+                    GuildMemberInviteAttribution.joined_at.desc(),
+                    GuildMemberInviteAttribution.id.desc(),
+                ).limit(50)
+            )).all())
+            invite_leaderboard = await CommunityService(session).top_invite_leaderboard(guild_id, limit=10)
+        return _serialize_community(
+            settings, suggestions, reports, polls, giveaways, tickets, afk,
+            invite_attributions, invite_leaderboard,
+        )
 
     @app.put("/api/v1/guilds/{guild_id}/community/settings", tags=["dashboard"])
     async def dashboard_community_settings(guild_id: int, payload: CommunitySettingsPayload, request: Request) -> dict[str, object]:

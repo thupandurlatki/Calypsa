@@ -1,11 +1,11 @@
 """Database operations for community utilities."""
 from __future__ import annotations
 from datetime import UTC, datetime, timedelta
-from sqlalchemy import delete, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from calypsa.models import AuditLogEntry, CommunityPoll, CommunityReport, CommunitySuggestion, GuildCommunitySettings, MemberAFK
+from calypsa.models import AuditLogEntry, CommunityPoll, CommunityReport, CommunitySuggestion, GuildCommunitySettings, GuildInviteSnapshot, GuildMemberInviteAttribution, MemberAFK
 
 class CommunityService:
     MAX_BIGINT = 9_223_372_036_854_775_807
@@ -188,6 +188,226 @@ class CommunityService:
         await self.session.commit()
         await self.session.refresh(item)
         return item
+
+    @classmethod
+    def _normalize_invite_records(cls, records: object) -> list[dict[str, object]]:
+        if not isinstance(records, list):
+            raise ValueError("Invite records must be provided as a list.")
+        normalized: list[dict[str, object]] = []
+        seen_codes: set[str] = set()
+        for record in records:
+            if not isinstance(record, dict):
+                raise ValueError("Each invite record must be an object.")
+            code = record.get("code")
+            if not isinstance(code, str) or not code.isascii() or not 1 <= len(code) <= 32:
+                raise ValueError("Invite code must contain 1–32 ASCII characters.")
+            if any(not (char.isalnum() or char in "_-") for char in code):
+                raise ValueError("Invite code contains unsupported characters.")
+            if code in seen_codes:
+                raise ValueError("Invite codes must be unique within a snapshot.")
+            seen_codes.add(code)
+            values: dict[str, object] = {"code": code}
+            for field in ("uses", "max_uses", "max_age"):
+                raw_value = record.get(field, 0)
+                value = 0 if raw_value is None else raw_value
+                if type(value) is not int or not 0 <= value <= cls.MAX_INTEGER:
+                    raise ValueError(f"Invite {field} must be a non-negative integer.")
+                values[field] = value
+            for field in ("channel_id", "inviter_id"):
+                value = record.get(field)
+                values[field] = None if value is None else cls._validate_id(value, f"Invite {field}")
+            temporary = record.get("temporary", False)
+            if type(temporary) is not bool:
+                raise ValueError("Invite temporary flag must be a boolean.")
+            values["temporary"] = temporary
+            created_at = record.get("created_at")
+            if created_at is not None and (
+                not isinstance(created_at, datetime) or created_at.tzinfo is None
+            ):
+                raise ValueError("Invite creation time must be a timezone-aware datetime or null.")
+            values["created_at"] = created_at
+            normalized.append(values)
+        return normalized
+
+    async def sync_invite_snapshots(self, guild_id: int, records: list[dict[str, object]]) -> int:
+        """Upsert active invite counts without regressing newer observations."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        normalized = self._normalize_invite_records(records)
+        now = datetime.now(UTC)
+        dialect = self.session.get_bind().dialect.name
+        if dialect not in {"postgresql", "sqlite"}:
+            raise RuntimeError("Invite tracking requires PostgreSQL or SQLite upsert support.")
+        if normalized:
+            values = [
+                {"guild_id": guild_id, **item, "observed_at": now}
+                for item in normalized
+            ]
+            insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+            statement = insert_statement(GuildInviteSnapshot).values(values).on_conflict_do_update(
+                index_elements=[GuildInviteSnapshot.guild_id, GuildInviteSnapshot.code],
+                set_={
+                    "channel_id": insert_statement(GuildInviteSnapshot).excluded.channel_id,
+                    "inviter_id": insert_statement(GuildInviteSnapshot).excluded.inviter_id,
+                    "uses": case(
+                        (GuildInviteSnapshot.uses > insert_statement(GuildInviteSnapshot).excluded.uses, GuildInviteSnapshot.uses),
+                        else_=insert_statement(GuildInviteSnapshot).excluded.uses,
+                    ),
+                    "max_uses": insert_statement(GuildInviteSnapshot).excluded.max_uses,
+                    "max_age": insert_statement(GuildInviteSnapshot).excluded.max_age,
+                    "temporary": insert_statement(GuildInviteSnapshot).excluded.temporary,
+                    "created_at": insert_statement(GuildInviteSnapshot).excluded.created_at,
+                    "observed_at": now,
+                },
+            )
+            await self.session.execute(statement)
+
+        else:
+            await self.session.execute(delete(GuildInviteSnapshot).where(
+                GuildInviteSnapshot.guild_id == guild_id,
+            ))
+        await self.session.commit()
+        return len(normalized)
+
+    async def record_member_invite(
+        self, guild_id: int, member_id: int, invite_records: list[dict[str, object]] | None,
+        *, account_created_at: datetime | None = None,
+    ) -> GuildMemberInviteAttribution:
+        """Record best-effort attribution; never guess when invite-use deltas are ambiguous."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        member_id = self._validate_id(member_id, "Member ID")
+        if account_created_at is not None and (
+            not isinstance(account_created_at, datetime) or account_created_at.tzinfo is None
+        ):
+            raise ValueError("Account creation time must be timezone-aware or null.")
+        normalized = None if invite_records is None else self._normalize_invite_records(invite_records)
+        source = "unknown"
+        invite_code: str | None = None
+        inviter_id: int | None = None
+        if normalized is not None:
+            previous = list((await self.session.scalars(
+                select(GuildInviteSnapshot).where(
+                    GuildInviteSnapshot.guild_id == guild_id,
+                ).order_by(GuildInviteSnapshot.code).with_for_update()
+            )).all())
+            previous_uses = {row.code: row.uses for row in previous}
+            increases = [
+                item for item in normalized
+                if item["code"] in previous_uses and int(item["uses"]) > previous_uses[str(item["code"])]
+            ]
+            if len(increases) == 1:
+                delta = int(increases[0]["uses"]) - previous_uses[str(increases[0]["code"])]
+                if delta == 1:
+                    source = "invite"
+                    invite_code = str(increases[0]["code"])
+                    inviter_id = increases[0]["inviter_id"] if isinstance(increases[0]["inviter_id"], int) else None
+                else:
+                    source = "ambiguous"
+            elif increases:
+                source = "ambiguous"
+        dialect = self.session.get_bind().dialect.name
+        if dialect not in {"postgresql", "sqlite"}:
+            raise RuntimeError("Invite attribution requires PostgreSQL or SQLite upsert support.")
+        insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+        statement = insert_statement(GuildMemberInviteAttribution).values(
+            guild_id=guild_id, member_id=member_id, inviter_id=inviter_id,
+            invite_code=invite_code, source=source, account_created_at=account_created_at,
+            joined_at=datetime.now(UTC),
+        ).on_conflict_do_nothing(
+            index_elements=[GuildMemberInviteAttribution.guild_id, GuildMemberInviteAttribution.member_id],
+        )
+        await self.session.execute(statement)
+        if normalized is not None:
+            now = datetime.now(UTC)
+            if normalized:
+                values = [{"guild_id": guild_id, **item, "observed_at": now} for item in normalized]
+                snapshot_insert = pg_insert if dialect == "postgresql" else sqlite_insert
+                snapshot_stmt = snapshot_insert(GuildInviteSnapshot).values(values).on_conflict_do_update(
+                    index_elements=[GuildInviteSnapshot.guild_id, GuildInviteSnapshot.code],
+                    set_={
+                        "channel_id": snapshot_insert(GuildInviteSnapshot).excluded.channel_id,
+                        "inviter_id": snapshot_insert(GuildInviteSnapshot).excluded.inviter_id,
+                        "uses": case(
+                            (GuildInviteSnapshot.uses > snapshot_insert(GuildInviteSnapshot).excluded.uses, GuildInviteSnapshot.uses),
+                            else_=snapshot_insert(GuildInviteSnapshot).excluded.uses,
+                        ),
+                        "max_uses": snapshot_insert(GuildInviteSnapshot).excluded.max_uses,
+                        "max_age": snapshot_insert(GuildInviteSnapshot).excluded.max_age,
+                        "temporary": snapshot_insert(GuildInviteSnapshot).excluded.temporary,
+                        "created_at": snapshot_insert(GuildInviteSnapshot).excluded.created_at,
+                        "observed_at": now,
+                    },
+                )
+                await self.session.execute(snapshot_stmt)
+
+            else:
+                await self.session.execute(delete(GuildInviteSnapshot).where(
+                    GuildInviteSnapshot.guild_id == guild_id,
+                ))
+        item = await self.session.scalar(
+            select(GuildMemberInviteAttribution).where(
+                GuildMemberInviteAttribution.guild_id == guild_id,
+                GuildMemberInviteAttribution.member_id == member_id,
+            ).execution_options(populate_existing=True)
+        )
+        if item is None:
+            raise RuntimeError("Invite attribution insert completed without a persisted row.")
+        await self.session.commit()
+        await self.session.refresh(item)
+        return item
+
+    async def top_invite_leaderboard(
+        self, guild_id: int, *, limit: int = 10,
+    ) -> list[dict[str, int]]:
+        """Return the most successful inviters using confirmed attribution only."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 25:
+            raise ValueError("Invite leaderboard limit must be between 1 and 25.")
+        result = await self.session.execute(
+            select(
+                GuildMemberInviteAttribution.inviter_id,
+                func.count(GuildMemberInviteAttribution.id).label("invite_count"),
+            ).where(
+                GuildMemberInviteAttribution.guild_id == guild_id,
+                GuildMemberInviteAttribution.source == "invite",
+                GuildMemberInviteAttribution.inviter_id.is_not(None),
+            ).group_by(
+                GuildMemberInviteAttribution.inviter_id,
+            ).order_by(
+                func.count(GuildMemberInviteAttribution.id).desc(),
+                GuildMemberInviteAttribution.inviter_id.asc(),
+            ).limit(limit)
+        )
+        return [
+            {"inviter_id": int(row.inviter_id), "invite_count": int(row.invite_count)}
+            for row in result.all()
+            if row.inviter_id is not None
+        ]
+
+    async def remove_invite_snapshot(self, guild_id: int, code: str) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if not isinstance(code, str) or not code.isascii() or not 1 <= len(code) <= 32:
+            raise ValueError("Invite code must contain 1–32 ASCII characters.")
+        result = await self.session.execute(delete(GuildInviteSnapshot).where(
+            GuildInviteSnapshot.guild_id == guild_id, GuildInviteSnapshot.code == code,
+        ))
+        await self.session.commit()
+        return bool(result.rowcount)
+
+    async def recent_invite_attributions(
+        self, guild_id: int, *, limit: int = 50,
+    ) -> list[GuildMemberInviteAttribution]:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("Invite attribution limit must be between 1 and 100.")
+        result = await self.session.scalars(
+            select(GuildMemberInviteAttribution).where(
+                GuildMemberInviteAttribution.guild_id == guild_id,
+            ).order_by(
+                GuildMemberInviteAttribution.joined_at.desc(),
+                GuildMemberInviteAttribution.id.desc(),
+            ).limit(limit)
+        )
+        return list(result.all())
 
     async def create_poll(self, guild_id: int, channel_id: int, message_id: int, creator_id: int,
                           question: str, options: list[str], duration: timedelta) -> CommunityPoll:

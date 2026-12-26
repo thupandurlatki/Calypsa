@@ -24,6 +24,8 @@ type CommunityData = {
   giveaways: { id:number; prize:string; entrants:number; winners:string[]; ends_at:string|null; ended_at:string|null }[];
   tickets: { id:number; channel_id:string; opener_id:string; status:string; has_transcript:boolean }[];
   afk: { user_id:string; reason:string; since:string|null }[];
+  invites?: { member_id:string; inviter_id:string|null; invite_code:string|null; source:string; joined_at:string|null; account_created_at:string|null }[];
+  invite_leaderboard?: { inviter_id:string; invite_count:number }[];
 };
 
 type ChannelCatalogData = { channels:{id:string; name:string; type:number; parent_id:string|null; position:number}[] };
@@ -664,6 +666,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <span>{community.suggestions.length} suggestions</span><span>{community.reports.length} reports</span>
                 <span>{community.polls.length} polls</span><span>{community.giveaways.length} giveaways</span>
                 <span>{community.tickets.length} tickets</span><span>{community.afk.length} AFK records</span>
+                <span>{(community.invites ?? []).length} tracked joins</span>
               </div>
               <ul className="operations-list">
                 {community.suggestions.slice(0, 8).map(item => (
@@ -697,6 +700,38 @@ export default function DashboardExtensions({ guildId }: Props) {
                   </li>
                 ))}
               </ul>
+              <section className="operations-subpanel" aria-label="Invite tracking">
+                <div className="operations-subheading"><div><h4>Invite activity</h4><p>Recent join attribution. Ambiguous or unavailable invite usage is shown without guessing an inviter.</p></div></div>
+                {(community.invites ?? []).length === 0 ? (
+                  <p className="muted">No tracked joins yet. Invite attribution requires the bot's Manage Server permission to read invite usage.</p>
+                ) : (
+                  <ul className="operations-list">
+                    {(community.invites ?? []).slice(0, 50).map(item => (
+                      <li key={item.member_id}>
+                        <div>
+                          <strong>Member {item.member_id}</strong>
+                          <span>Inviter {item.inviter_id ?? "Unknown"} · Code {item.invite_code ?? "Unavailable"} · {item.source}</span>
+                          <small>{date(item.joined_at)} · Account created {date(item.account_created_at)}</small>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section className="operations-subpanel" aria-label="Invite leaderboard">
+                <div className="operations-subheading"><div><h4>Top inviters</h4><p>Counts include confirmed single-use invite attributions only.</p></div></div>
+                {(community.invite_leaderboard ?? []).length === 0 ? (
+                  <p className="muted">No confirmed inviter counts yet.</p>
+                ) : (
+                  <ol className="operations-list">
+                    {(community.invite_leaderboard ?? []).slice(0, 10).map((item, index) => (
+                      <li key={item.inviter_id}>
+                        <div><strong>#{index + 1} · Member {item.inviter_id}</strong><span>{item.invite_count} confirmed invite{item.invite_count === 1 ? "" : "s"}</span></div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
             </section>
           )}
 

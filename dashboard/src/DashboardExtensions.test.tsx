@@ -55,6 +55,12 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
       if (url.endsWith("/community")) return jsonResponse({
         settings: communitySettings, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        invites: [{
+          member_id: "400", inviter_id: "401", invite_code: "InviteCode1",
+          source: "invite", joined_at: "2026-12-26T12:00:00Z",
+          account_created_at: "2024-01-01T00:00:00Z",
+        }],
+        invite_leaderboard: [{ inviter_id: "401", invite_count: 1 }],
       });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
@@ -69,6 +75,10 @@ describe("DashboardExtensions guild isolation", () => {
     render(<DashboardExtensions guildId="100" />);
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
     expect(await screen.findByLabelText("Welcome channel ID")).toHaveValue("300");
+    expect(await screen.findByText("Member 400")).toBeInTheDocument();
+    expect(screen.getByText("Inviter 401 · Code InviteCode1 · invite")).toBeInTheDocument();
+    expect(await screen.findByText("#1 · Member 401")).toBeInTheDocument();
+    expect(screen.getByText("1 confirmed invite")).toBeInTheDocument();
     expect(screen.getByLabelText("Welcome message")).toHaveValue("Welcome {mention} to {server}");
     expect(screen.getByLabelText("Optional welcome DM")).toHaveValue("Hello {user}");
     expect(screen.getByLabelText("Leave channel ID")).toHaveValue("301");
