@@ -5885,10 +5885,12 @@ through the durable channel-action worker. A Discord lock, unlock or slowmode
 request can time out or return a server error after Discord may already have
 applied it. Preserve saved lock-overwrite recovery state, write a dedicated
 slowmode unknown-outcome audit event, and mark the queued action
-`delivery_unknown` rather than failed/retryable. Bulk lockdown partial
-completion remains ambiguous as well. Definite Discord 4xx rejections remain
-ordinary terminal failures. Add service and worker regression tests proving
-ambiguous outcomes are audited and never automatically replayed. The
-Dashboard must direct operators to inspect the affected channel state before
-any manually confirmed follow-up; the database schema and ordinary
+`delivery_unknown` rather than failed/retryable. Unexpected non-domain
+exceptions after an action starts are also treated as unknown because Discord
+may have applied the change before a transport or persistence error surfaced.
+Bulk lockdown partial completion remains ambiguous. Definite Discord 4xx
+rejections remain ordinary terminal failures. Add service and worker regression
+tests proving ambiguous outcomes are audited and never automatically replayed.
+The Dashboard must direct operators to inspect the affected channel state
+before any manually confirmed follow-up; the database schema and ordinary
 per-channel RBAC contract remain unchanged.
