@@ -315,5 +315,9 @@ def test_dashboard_role_panel_creation_cleans_up_uncommitted_placeholder():
     handler = source[create_route:delete_route]
 
     cleanup = handler.index('"DELETE", f"/channels/{channel_id}/messages/{message_id}"')
-    assert handler.index("except Exception:", handler.index("await session.flush()")) < cleanup
+    flush = handler.index("await session.flush()")
+    rollback_cleanup = handler.index("except BaseException:", flush)
+    assert rollback_cleanup < cleanup
     assert "allow_not_found=True" in handler[cleanup:cleanup + 180]
+    assert handler.rfind("raise") > cleanup
+    assert "task cancellation" in handler[rollback_cleanup:cleanup].lower()
