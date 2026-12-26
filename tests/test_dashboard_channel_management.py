@@ -87,8 +87,10 @@ async def test_dashboard_channel_actions_are_authorized_and_durably_queued(monke
                 AuditLogEntry.event_type == "scheduled_job_created",
             ))).all())
             assert len(events) == 2
-        # The invalid confirmation is rejected before contacting Discord.
-        assert calls == [("GET", f"/channels/{CHANNEL_ID}")]
+        assert calls == [
+            ("GET", f"/channels/{CHANNEL_ID}"),
+            ("GET", f"/channels/{CHANNEL_ID}"),
+        ]
     finally:
         await engine.dispose()
 
@@ -215,10 +217,9 @@ async def test_dashboard_purge_requires_exact_confirmation_and_queues_once(monke
                 AuditLogEntry.event_type == "scheduled_job_created",
             ))).all())
             assert len(events) == 1
-        assert calls == [
-            ("GET", f"/channels/{CHANNEL_ID}"),
-            ("GET", f"/channels/{CHANNEL_ID}"),
-        ]
+        # The invalid confirmation is rejected before contacting Discord;
+        # only the confirmed purge resolves the target channel.
+        assert calls == [("GET", f"/channels/{CHANNEL_ID}")]
     finally:
         await engine.dispose()
 
