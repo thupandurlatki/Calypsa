@@ -133,13 +133,22 @@ describe("DashboardExtensions guild isolation", () => {
   it("warns managers when a legacy reaction mapping conflicts with a published role panel", async () => {
     const roleData = {
       ...roleLifecycle(null),
-      reaction_roles: [{
-        id: 71,
-        channel_id: "223456789012345678",
-        message_id: "123456789012345678",
-        emoji: "✅",
-        role_id: "323456789012345678",
-      }],
+      reaction_roles: [
+        ...Array.from({ length: 12 }, (_unused, index) => ({
+          id: index + 1,
+          channel_id: "223456789012345678",
+          message_id: String(523456789012345678 + index),
+          emoji: "🎮" + index,
+          role_id: String(623456789012345678 + index),
+        })),
+        {
+          id: 71,
+          channel_id: "223456789012345678",
+          message_id: "123456789012345678",
+          emoji: "✅",
+          role_id: "323456789012345678",
+        },
+      ],
       reaction_panels: [{
         message_id: "123456789012345678",
         channel_id: "223456789012345678",
@@ -177,7 +186,9 @@ describe("DashboardExtensions guild isolation", () => {
     expect(warning).toHaveTextContent("Calypsa now refuses the ambiguous reaction");
     expect(warning).toHaveTextContent("legacy role 323456789012345678");
     expect(warning).toHaveTextContent("panel role 423456789012345678");
-    expect(screen.getByRole("button", { name: "Remove mapping" })).toBeInTheDocument();
+    // Conflicting rows remain removable even when they fall beyond the normal 12-row preview.
+    expect(screen.getAllByRole("button", { name: "Remove mapping" })).toHaveLength(13);
+    expect(screen.getByText("Message 123456789012345678 · Channel 223456789012345678")).toBeInTheDocument();
   });
 
 
