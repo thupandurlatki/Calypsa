@@ -2818,6 +2818,10 @@ def test_self_service_role_panel_mutations_use_one_bulk_member_edit():
 
     assert "updated_role_ids = (owned_ids | to_add) - to_remove" in component_source
     assert "target_role_ids.difference_update(removable_ids)" in reaction_source
+    # discord.py's Member.roles includes @everyone, but it must not be
+    # submitted as an explicit role in the Discord member PATCH.
+    assert "if role_id != guild.default_role.id" in component_source
+    assert "if role_id != guild.default_role.id" in reaction_source
 
 
 def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_operations():
