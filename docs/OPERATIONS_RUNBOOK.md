@@ -2160,3 +2160,14 @@ giveaway creation, and ticket closure. Inspect the remote state and job audit
 record before resolving the job. An expired job whose external-effect marker
 was never committed remains safe for worker recovery because the handler had
 not crossed the recorded side-effect boundary.
+
+
+## Definite external-action failures (Part 651)
+
+When the worker classifies a response as a definite terminal rejection (for
+example, a Discord 4xx permission rejection), the job is now marked
+`failed` immediately even when its configured attempt budget is greater than
+one. It is not re-queued. This differs from `delivery_unknown`, which means
+the remote side may have applied the change and requires inspection before
+manual resolution. Only transient errors explicitly classified as
+non-terminal remain eligible for bounded retries.
