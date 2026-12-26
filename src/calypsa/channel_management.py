@@ -378,7 +378,44 @@ class ChannelManagementService:
                 reason=f"Slowmode changed by {actor} ({actor.id}) via Calypsa",
             )
         except discord.HTTPException as exc:
+            if _discord_outcome_is_ambiguous(exc):
+                status = getattr(exc, "status", None)
+                self.session.add(AuditLogEntry(
+                    guild_id=channel.guild.id,
+                    event_type="channel_slowmode_outcome_unknown",
+                    resource_type="discord_channel",
+                    resource_id=channel.id,
+                    actor_id=actor.id,
+                    channel_id=channel.id,
+                    details={
+                        "discord_status": status,
+                        "slowmode_seconds": seconds,
+                    },
+                ))
+                await self.session.commit()
+                raise ChannelManagementError(
+                    "Discord slowmode outcome is unknown; inspect the channel before retrying."
+                ) from exc
             raise ChannelManagementError("Discord rejected the slowmode update.") from exc
+        except Exception as exc:
+            log.exception("Slowmode outcome is unknown for channel ID %s.", channel.id)
+            self.session.add(AuditLogEntry(
+                guild_id=channel.guild.id,
+                event_type="channel_slowmode_outcome_unknown",
+                resource_type="discord_channel",
+                resource_id=channel.id,
+                actor_id=actor.id,
+                channel_id=channel.id,
+                details={
+                    "discord_status": None,
+                    "slowmode_seconds": seconds,
+                    "error_type": type(exc).__name__[:100],
+                },
+            ))
+            await self.session.commit()
+            raise ChannelManagementError(
+                "Discord slowmode outcome is unknown; inspect the channel before retrying."
+            ) from exc
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id, event_type="channel_slowmode",
             resource_type="discord_channel", resource_id=channel.id,
