@@ -88,8 +88,11 @@ class TicketClosePayload(_StrictPayload):
 
 
 class ChannelActionPayload(_StrictPayload):
-    action: Literal["lock", "unlock", "slowmode", "purge"]
-    channel_id: StrictStr
+    action: Literal[
+        "lock", "unlock", "slowmode", "purge",
+        "lockdown_full", "lockdown_slow", "lockdown_disable",
+    ]
+    channel_id: StrictStr | None = None
     slowmode_seconds: StrictInt | None = None
     amount: StrictInt | None = None
     confirmation: StrictStr | None = None
@@ -425,7 +428,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "roles.manage", "security.manage", "logs.view", "logs.manage", "voice.test",
             "moderation.warning_policy.manage", "moderation.mute_role.manage",
             "moderation.blacklist.manage", "channels.lock", "channels.unlock",
-            "channels.slowmode", "channels.purge",
+            "channels.slowmode", "channels.purge", "channels.lockdown",
         )
         _db, _actor, _guild, permissions = await dashboard_access(request, guild_id, requested)
         return {
@@ -446,6 +449,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "channel_unlock": permissions.get("channels.unlock", False),
             "channel_slowmode": permissions.get("channels.slowmode", False),
             "channel_purge": permissions.get("channels.purge", False),
+            "channel_lockdown": permissions.get("channels.lockdown", False),
         }
 
     @app.get("/api/v1/guilds/{guild_id}/dashboard-extensions/jobs", tags=["dashboard"])
@@ -453,6 +457,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         requested = (
             "community.manage", "roles.manage", "security.manage", "voice.test", "logs.view",
             "channels.lock", "channels.unlock", "channels.slowmode", "channels.purge",
+            "channels.lockdown",
         )
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
         if not any(permissions.values()):
@@ -467,7 +472,10 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
     
     @app.get("/api/v1/guilds/{guild_id}/channels/catalog", tags=["dashboard"])
     async def dashboard_channel_catalog(guild_id: int, request: Request) -> dict[str, object]:
-        requested = ("channels.lock", "channels.unlock", "channels.slowmode", "channels.purge")
+        requested = (
+            "channels.lock", "channels.unlock", "channels.slowmode", "channels.purge",
+            "channels.lockdown",
+        )
         _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
         if not any(permissions.get(key, False) for key in requested):
             raise HTTPException(status_code=403, detail="Missing Calypsa channel-management permission.")
@@ -490,40 +498,63 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
     async def queue_dashboard_channel_action(
         guild_id: int, payload: ChannelActionPayload, request: Request,
     ) -> dict[str, object]:
-        permission = {
-            "lock": "channels.lock",
-            "unlock": "channels.unlock",
-            "slowmode": "channels.slowmode",
-            "purge": "channels.purge",
-        }[payload.action]
+        global_actions = {"lockdown_full", "lockdown_slow", "lockdown_disable"}
+        permission = (
+            "channels.lockdown" if payload.action in global_actions else {
+                "lock": "channels.lock",
+                "unlock": "channels.unlock",
+                "slowmode": "channels.slowmode",
+                "purge": "channels.purge",
+            }[payload.action]
+        )
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, (permission,))
         if not permissions.get(permission, False):
             raise HTTPException(status_code=403, detail=f"Missing Calypsa permission: {permission}.")
-        channel_id = _snowflake(payload.channel_id, "Channel")
-        assert channel_id is not None
-        if payload.action == "slowmode":
-            if type(payload.slowmode_seconds) is not int or not 0 <= payload.slowmode_seconds <= 21_600:
-                raise HTTPException(status_code=422, detail="Slowmode must be between 0 and 21600 seconds.")
-            if payload.amount is not None or payload.confirmation is not None:
-                raise HTTPException(status_code=422, detail="Purge fields are only valid for purge actions.")
-        elif payload.action == "purge":
-            if type(payload.amount) is not int or not 1 <= payload.amount <= 100:
-                raise HTTPException(status_code=422, detail="Purge amount must be between 1 and 100.")
-            if payload.confirmation != f"PURGE {payload.amount}":
-                raise HTTPException(status_code=422, detail=f"Type PURGE {payload.amount} exactly to confirm this deletion.")
-            if payload.slowmode_seconds is not None:
-                raise HTTPException(status_code=422, detail="slowmode_seconds is only valid for slowmode actions.")
-        elif payload.slowmode_seconds is not None or payload.amount is not None or payload.confirmation is not None:
-            raise HTTPException(status_code=422, detail="Action-specific fields were provided for the wrong action.")
-        channel = await _discord_api_request("GET", f"/channels/{channel_id}")
-        _validate_channel_management_target(channel, guild_id, payload.action)
-        job_payload: dict[str, object] = {
-            "actor_id": actor_id, "action": payload.action, "channel_id": channel_id,
-        }
-        if payload.action == "slowmode":
-            job_payload["slowmode_seconds"] = payload.slowmode_seconds
-        elif payload.action == "purge":
-            job_payload["amount"] = payload.amount
+
+        job_payload: dict[str, object] = {"actor_id": actor_id, "action": payload.action}
+        if payload.action in global_actions:
+            if payload.channel_id is not None or payload.amount is not None:
+                raise HTTPException(status_code=422, detail="Server-wide lockdown does not accept a channel ID or purge amount.")
+            if payload.action == "lockdown_slow":
+                if type(payload.slowmode_seconds) is not int or not 0 <= payload.slowmode_seconds <= 21_600:
+                    raise HTTPException(status_code=422, detail="Global slowmode must be between 0 and 21600 seconds.")
+                expected_confirmation = f"LOCKDOWN SLOW {payload.slowmode_seconds}"
+                job_payload["slowmode_seconds"] = payload.slowmode_seconds
+            else:
+                if payload.slowmode_seconds is not None:
+                    raise HTTPException(status_code=422, detail="slowmode_seconds is only valid for global slowmode.")
+                expected_confirmation = (
+                    "LOCKDOWN FULL" if payload.action == "lockdown_full" else "LOCKDOWN DISABLE"
+                )
+            if payload.confirmation != expected_confirmation:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Type {expected_confirmation} exactly to confirm this server-wide action.",
+                )
+        else:
+            channel_id = _snowflake(payload.channel_id, "Channel")
+            assert channel_id is not None
+            if payload.action == "slowmode":
+                if type(payload.slowmode_seconds) is not int or not 0 <= payload.slowmode_seconds <= 21_600:
+                    raise HTTPException(status_code=422, detail="Slowmode must be between 0 and 21600 seconds.")
+                if payload.amount is not None or payload.confirmation is not None:
+                    raise HTTPException(status_code=422, detail="Purge fields are only valid for purge actions.")
+            elif payload.action == "purge":
+                if type(payload.amount) is not int or not 1 <= payload.amount <= 100:
+                    raise HTTPException(status_code=422, detail="Purge amount must be between 1 and 100.")
+                if payload.confirmation != f"PURGE {payload.amount}":
+                    raise HTTPException(status_code=422, detail=f"Type PURGE {payload.amount} exactly to confirm this deletion.")
+                if payload.slowmode_seconds is not None:
+                    raise HTTPException(status_code=422, detail="slowmode_seconds is only valid for slowmode actions.")
+            elif payload.slowmode_seconds is not None or payload.amount is not None or payload.confirmation is not None:
+                raise HTTPException(status_code=422, detail="Action-specific fields were provided for the wrong action.")
+            channel = await _discord_api_request("GET", f"/channels/{channel_id}")
+            _validate_channel_management_target(channel, guild_id, payload.action)
+            job_payload["channel_id"] = channel_id
+            if payload.action == "slowmode":
+                job_payload["slowmode_seconds"] = payload.slowmode_seconds
+            elif payload.action == "purge":
+                job_payload["amount"] = payload.amount
         try:
             async with db.session() as session:
                 job = await SchedulerService(session).enqueue(

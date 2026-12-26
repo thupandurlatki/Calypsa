@@ -261,3 +261,87 @@ async def test_dashboard_purge_rejects_non_text_target_and_unbounded_amount(monk
             assert await session.scalar(select(ScheduledJob)) is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_global_lockdown_modes_require_exact_confirmation_and_queue_without_channel_id():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    db = _Database(sessions)
+    calls = []
+
+    async def dashboard_access(_request, _guild_id, required):
+        assert required == ("channels.lockdown",)
+        return db, ACTOR_ID, {}, {"channels.lockdown": True}
+
+    async def discord_request(method, path, **_kwargs):
+        calls.append((method, path))
+        raise AssertionError("Server-wide lockdown must not fetch an individual channel.")
+
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            invalid = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "lockdown_full", "confirmation": "LOCKDOWN"},
+            )
+            full = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "lockdown_full", "confirmation": "LOCKDOWN FULL"},
+            )
+            slow = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "lockdown_slow", "slowmode_seconds": 120, "confirmation": "LOCKDOWN SLOW 120"},
+            )
+            disable = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "lockdown_disable", "confirmation": "LOCKDOWN DISABLE"},
+            )
+        assert invalid.status_code == 422
+        assert full.status_code == slow.status_code == disable.status_code == 202
+        assert calls == []
+        async with sessions() as session:
+            jobs = list((await session.scalars(select(ScheduledJob).where(
+                ScheduledJob.guild_id == GUILD_ID, ScheduledJob.job_type == "channel_action",
+            ).order_by(ScheduledJob.id))).all())
+            assert [job.payload for job in jobs] == [
+                {"actor_id": ACTOR_ID, "action": "lockdown_full"},
+                {"actor_id": ACTOR_ID, "action": "lockdown_slow", "slowmode_seconds": 120},
+                {"actor_id": ACTOR_ID, "action": "lockdown_disable"},
+            ]
+            assert all(job.max_attempts == 1 for job in jobs)
+            assert all("confirmation" not in job.payload for job in jobs)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_global_lockdown_rejects_missing_permission():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    db = _Database(sessions)
+
+    async def dashboard_access(_request, _guild_id, _required):
+        return db, ACTOR_ID, {}, {"channels.lockdown": False}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            denied = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "lockdown_full", "confirmation": "LOCKDOWN FULL"},
+            )
+        assert denied.status_code == 403
+        async with sessions() as session:
+            assert await session.scalar(select(ScheduledJob)) is None
+    finally:
+        await engine.dispose()
