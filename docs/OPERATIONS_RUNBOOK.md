@@ -1860,9 +1860,10 @@ fail closed without adding or removing roles.
 
 ## Cross-service reaction-role panel deletion locking (Part 625)
 
-The bot's role-selection handlers hold a PostgreSQL shared transaction advisory
-lock for the panel message while checking the current mappings, changing member
-roles and emitting the selection audit event. The Dashboard deletion endpoint takes
+The bot's role-selection handlers use one database session for the PostgreSQL
+shared transaction advisory lock, current mapping reads and audit emission. The
+lock remains held while Discord roles are changed, without reserving a second
+connection solely for lock ownership. The Dashboard deletion endpoint takes
 the matching exclusive transaction lock while removing mappings and committing the
 deletion audit event. It deletes the Discord message only after that commit. If
 Discord cleanup fails, the visible message is inert because its mappings are already
