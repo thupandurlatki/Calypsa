@@ -1033,12 +1033,29 @@ class CalypsaBot(commands.Bot):
                                 ephemeral=True,
                             )
                             return
-                        added_roles = [role_map[item] for item in sorted(to_add)]
-                        removed_roles = [role_map[item] for item in sorted(to_remove)]
-                        if added_roles:
-                            await member.add_roles(*added_roles, reason="Calypsa role-selection panel")
-                        if removed_roles:
-                            await member.remove_roles(*removed_roles, reason="Calypsa role-selection panel")
+                        if to_add or to_remove:
+                            # Replace the complete role set in one Discord member
+                            # edit. Two sequential add/remove requests could leave a
+                            # unique panel half-applied if the second request failed.
+                            updated_role_ids = (owned_ids | to_add) - to_remove
+                            all_roles = {role.id: role for role in guild.roles}
+                            all_roles.update({role.id: role for role in member.roles})
+                            if not updated_role_ids.issubset(all_roles):
+                                await interaction.followup.send(
+                                    "A role changed while this selection was being processed. Refresh your roles and try again.",
+                                    ephemeral=True,
+                                )
+                                return
+                            await member.edit(
+                                # discord.py's Member.roles includes @everyone,
+                                # but Discord does not accept it in the roles PATCH.
+                                roles=[
+                                    all_roles[role_id]
+                                    for role_id in sorted(updated_role_ids)
+                                    if role_id != guild.default_role.id
+                                ],
+                                reason="Calypsa role-selection panel",
+                            )
                         if to_add or to_remove:
                             await self._audit_event(
                                 guild, "reaction_role_panel_selection",
@@ -1054,7 +1071,10 @@ class CalypsaBot(commands.Bot):
                                 },
                             )
                         if panel_type == "buttons":
-                            status = "Role removed." if to_remove else "Role added."
+                            # In unique mode, selecting a new option may also
+                            # remove the previous role; the primary action is
+                            # still adding/selecting the new role.
+                            status = "Role removed." if target_id in owned_ids else "Role added."
                         else:
                             status = f"Selection saved: {len(requested_ids)} role(s) active."
                         await interaction.followup.send(status, ephemeral=True)
@@ -1140,30 +1160,53 @@ class CalypsaBot(commands.Bot):
                             or (add and has_blocked_self_assignment_permissions(role.permissions))
                         ):
                             return
-                        removed_ids: list[int] = []
-                        added_ids: list[int] = []
-                        if add and mapping.emoji.startswith("__calypsa_reaction_unique__:"):
-                            sibling_roles = [
-                                guild.get_role(row.role_id) for row in rows
-                                if row.emoji.startswith("__calypsa_reaction_unique__:")
-                                and row.role_id != mapping.role_id
-                            ]
-                            removable = [
-                                sibling for sibling in sibling_roles
-                                if sibling is not None and sibling in member.roles
-                                and not sibling.is_default() and not sibling.managed
-                                and sibling < me.top_role
-                            ]
-                            if removable:
-                                await member.remove_roles(*removable, reason="Calypsa unique reaction-role selection")
-                                removed_ids.extend(item.id for item in removable)
+                        current_role_ids = {item.id for item in member.roles}
+                        target_role_ids = set(current_role_ids)
                         if add:
-                            if role not in member.roles:
-                                await member.add_roles(role, reason="Calypsa reaction role")
-                                added_ids.append(role.id)
-                        elif role in member.roles:
-                            await member.remove_roles(role, reason="Calypsa reaction role removed")
-                            removed_ids.append(role.id)
+                            if mapping.emoji.startswith("__calypsa_reaction_unique__:"):
+                                sibling_role_ids = {
+                                    row.role_id for row in rows
+                                    if row.emoji.startswith("__calypsa_reaction_unique__:")
+                                    and row.role_id != mapping.role_id
+                                }
+                                removable_ids = {
+                                    sibling_id for sibling_id in sibling_role_ids
+                                    if (
+                                        (sibling := guild.get_role(sibling_id)) is not None
+                                        and sibling in member.roles
+                                        and not sibling.is_default()
+                                        and not sibling.managed
+                                        and sibling < me.top_role
+                                    )
+                                }
+                                target_role_ids.difference_update(removable_ids)
+                            target_role_ids.add(role.id)
+                        else:
+                            target_role_ids.discard(role.id)
+
+                        # One member PATCH avoids partially applying a unique
+                        # selection through separate remove_roles/add_roles calls.
+                        if target_role_ids != current_role_ids:
+                            all_roles = {item.id: item for item in guild.roles}
+                            all_roles.update({item.id: item for item in member.roles})
+                            if not target_role_ids.issubset(all_roles):
+                                log.warning(
+                                    "Skipping reaction-role update for member %s: a current role is missing from the guild cache.",
+                                    member.id,
+                                )
+                                return
+                            await member.edit(
+                                # Keep @everyone in the local state diff, but omit it
+                                # from the explicit role list sent to Discord.
+                                roles=[
+                                    all_roles[role_id]
+                                    for role_id in sorted(target_role_ids)
+                                    if role_id != guild.default_role.id
+                                ],
+                                reason="Calypsa reaction role selection",
+                            )
+                        added_ids = sorted(target_role_ids - current_role_ids)
+                        removed_ids = sorted(current_role_ids - target_role_ids)
                         if added_ids or removed_ids:
                             await self._audit_event(
                                 guild, "reaction_role_panel_selection",

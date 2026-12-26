@@ -2796,11 +2796,33 @@ def test_role_panel_handlers_hold_shared_database_lock_through_mutation():
 
     for source in (component_source, reaction_source):
         lock_start = source.index("async with reaction_role_panel_access_lock(")
-        mutation = source.index("member.add_roles(", lock_start)
+        mutation = source.index("member.edit(", lock_start)
         unlock_scope_end = source.find("except (discord.", lock_start)
         assert "shared=True" in source[lock_start:mutation]
         assert "session=panel_session" in source
         assert mutation < unlock_scope_end
+
+
+def test_self_service_role_panel_mutations_use_one_bulk_member_edit():
+    component_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role_component,
+    )
+    reaction_source = inspect.getsource(
+        bot_module.CalypsaBot._handle_reaction_role,
+    )
+
+    for source in (component_source, reaction_source):
+        assert "await member.edit(" in source
+        assert "await member.add_roles(" not in source
+        assert "await member.remove_roles(" not in source
+
+    assert "updated_role_ids = (owned_ids | to_add) - to_remove" in component_source
+    assert "target_role_ids.difference_update(removable_ids)" in reaction_source
+    # discord.py's Member.roles includes @everyone, but it must not be
+    # submitted as an explicit role in the Discord member PATCH.
+    assert "if role_id != guild.default_role.id" in component_source
+    assert "if role_id != guild.default_role.id" in reaction_source
+    assert 'status = "Role removed." if target_id in owned_ids else "Role added."' in component_source
 
 
 def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_operations():

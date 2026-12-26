@@ -914,3 +914,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify slash moderation commands show the same outcome wording, include the moderation case detail and instruct staff to inspect Discord before retrying.
 - [ ] Verify definite `ModerationError` validation/authorization failures retain their existing denial wording, and massban's specialized per-target `unknown`/`failed` handling is unchanged.
 - [ ] Run moderation/mute-role and bot-command tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
+
+## Atomic self-service role-panel updates (Part 660)
+
+- [ ] Verify button and dropdown selections calculate the final role set from a freshly fetched member and use one Discord member edit.
+- [ ] Verify unique reaction selections remove eligible sibling roles and assign the selected role through one member edit, without separate role-mutation requests.
+- [ ] Verify unrelated member roles remain assigned and stale/missing role objects fail closed rather than being silently dropped.
+- [ ] Verify exact added/removed role IDs are still audit-logged and mutations remain inside the per-member guard and shared PostgreSQL panel lock.
+- [ ] Verify existing role hierarchy, elevated-permission checks, multi/unique semantics, Dashboard panel publication/deletion and legacy single-reaction behavior remain unchanged.
+- [ ] Run bot-command and role-panel regressions, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.

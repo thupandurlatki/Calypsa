@@ -6033,3 +6033,20 @@ handlers and the slash moderation callback. Unknown/partial responses explicitly
 tell staff to inspect Discord and the case before retrying; definite validation
 and authorization errors keep their existing denial meaning. Add command-level
 regressions for both prefix and slash surfaces and for both outcome types.
+
+### Part 660 — apply self-service role-panel selections atomically
+
+Button, dropdown and reaction role-panel handlers previously issued separate
+Discord add-role and remove-role requests. A unique-mode selection could
+therefore add the new role successfully but fail while removing its previous
+selection, leaving the member with a partial result. The handlers now compute
+the complete intended role set from the freshly fetched member state and apply
+it with one Discord member edit. Existing non-panel roles are preserved;
+missing/stale role objects fail closed instead of being silently dropped.
+
+Audit details continue to record the exact added and removed role IDs, and the
+existing per-member/per-panel serialization, PostgreSQL shared panel lock,
+permission/hierarchy checks and dashboard panel lifecycle are unchanged. Add a
+regression proving both reaction and component paths use a single bulk member
+edit while keeping the mutation inside the shared panel lock. No schema,
+migration, permission, command syntax or Railway variable change is required.

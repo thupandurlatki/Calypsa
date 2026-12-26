@@ -166,3 +166,4 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 - Timed role-mute and role-unmute operations now raise `ModerationPartialOutcome` when Discord cannot confirm a role mutation. Their existing case, audit and expiry/cleanup records are retained for manual reconciliation (Part 658).
 - Prefix and slash moderation commands now distinguish definite denials from unknown and partially completed Discord outcomes, warning staff to inspect the member's Discord state and linked case before retrying (Part 659).
+- **Part 660:** Self-service reaction, button and dropdown selections now calculate the final member role set and apply it with one Discord member edit rather than separate add/remove calls. Existing roles outside the panel are retained; exact add/remove audit details, per-member serialization, the PostgreSQL panel lock, RBAC and role hierarchy checks are preserved.
