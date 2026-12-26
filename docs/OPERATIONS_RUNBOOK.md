@@ -1951,3 +1951,15 @@ failed retry is logged; the role mappings are already removed, so the remaining
 message cannot grant roles. Run
 `tests/test_dashboard_reaction_panel_deletion_cancellation.py` when changing
 this sequence. Confirm the test covers both successful and failed retries.
+
+
+## Real PostgreSQL role-panel rollback test (Part 633)
+
+Run `tests/test_dashboard_reaction_panel_cancellation_postgres.py` in the
+PostgreSQL CI job after migrations are upgraded. The test uses a real
+AsyncSession and advisory lock, cancels after the mappings and creation audit
+event have been flushed, then queries through a new session to verify both
+sets of rows were rolled back. It covers cancellation during message PATCH
+and reaction PUT. The local fake-session test remains a fast unit-level
+guard; this integration test is the proof of the actual production database
+transaction behavior.
