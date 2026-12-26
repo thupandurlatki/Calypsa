@@ -80,7 +80,7 @@ jobs:
           model_section = model_docs.split(model_heading, 2)[1]
           abort "AI model table is missing from AI_REVIEW_MODELS.md" unless model_section
           model_section = model_section.split(/^## /, 2).first
-          doc_models = model_section.scan(/^\\|[^|\\n]+\\|\\s*\x60([^\x60]+)\x60\\s*\\|/).flatten
+          doc_models = model_section.scan(/^\|[^|\n]+\|\s*\x60([^\x60]+)\x60\s*\|/).flatten
           abort "Model table and dropdown differ" unless doc_models.sort == options.sort
           puts "Workflow YAML, model allowlist, free-only IDs, documentation table, and embedded Python validated."
           '
