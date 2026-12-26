@@ -95,11 +95,13 @@ jobs:
           prompt: /pr-code-review
 
   openrouter-fallback:
-    # Run only if the primary Gemini job fails. Never expose secrets to fork PRs.
-    needs: review
+    # Try the generic router only when Gemini fails AND the pinned Nemotron reviewer did not succeed.
+    # This avoids spending a second OpenRouter request when Nemotron already supplied a review.
+    needs: [review, nemotron-review]
     if: >-
       always() &&
       needs.review.result == 'failure' &&
+      needs.nemotron-review.result != 'success' &&
       (
         github.event_name == 'workflow_dispatch' ||
         github.event.pull_request.head.repo.full_name == github.repository
