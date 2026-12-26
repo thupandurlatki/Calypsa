@@ -157,7 +157,7 @@ describe("DashboardExtensions guild isolation", () => {
         deleteAttempts += 1;
         if (deleteAttempts === 1) {
           return new Response(JSON.stringify({
-            detail: "The role panel was disabled and its mappings were deleted, but Discord could not remove the message. Delete that message manually.",
+            detail: "The role panel was disabled and its mappings were deleted, but Discord could not remove the message. Try Delete panel again; if Discord remains unavailable, delete that message manually.",
           }), { status: 502, headers: { "Content-Type": "application/json" } });
         }
         return jsonResponse({ deleted: true, message_id: panelMessageId });
@@ -171,7 +171,7 @@ describe("DashboardExtensions guild isolation", () => {
     expect(await screen.findByText("Channel 223456789012345678 · Message " + panelMessageId + " · 1 options")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete panel" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Discord could not remove the message");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try Delete panel again");
     expect(screen.getByText("Channel 223456789012345678 · Message " + panelMessageId + " · 1 options")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete panel" }));
