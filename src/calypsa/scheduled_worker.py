@@ -453,61 +453,82 @@ class ScheduledJobWorker:
             raise SchedulerError("Dashboard ticket-close payload is invalid.")
         guild = self.bot.get_guild(guild_id)
         actor = guild.get_member(actor_id) if guild else None
-        channel = guild.get_channel(channel_id) if guild else None
-        if guild is None or actor is None or not isinstance(channel, discord.TextChannel):
-            raise SchedulerError("The ticket channel or dashboard operator is unavailable.")
+        if guild is None or actor is None:
+            raise SchedulerError("The dashboard operator or server is unavailable.")
+        channel = guild.get_channel(channel_id)
         async with self.database.session() as session:
             service = CommunityWorkflowService(session)
-            ticket = await service.ticket(channel_id)
+            ticket = await service.ticket_for_close(channel_id)
             settings = await service.ticket_settings(guild_id)
         if ticket is None:
-            raise SchedulerError("This channel is not an open Calypsa ticket.")
+            raise SchedulerError("This channel is not a Calypsa ticket.")
         staff_role = guild.get_role(settings.staff_role_id) if settings and settings.staff_role_id else None
         if actor.id != ticket.opener_id and (staff_role is None or staff_role not in actor.roles) and actor.id != guild.owner_id:
             raise SchedulerError("Only the ticket opener, configured staff, or server owner can close this ticket.")
-        messages = [message async for message in channel.history(limit=200, oldest_first=False)]
-        messages.reverse()
-        entries: list[str] = []
-        for message in messages:
-            entry = [
-                f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): "
-                f"{discord.utils.escape_mentions(message.content)}"
-            ]
-            for attachment in getattr(message, "attachments", ()):
-                entry.append(f"  Attachment: {attachment.filename} ({attachment.size} bytes) — {attachment.url}")
-            for embed in getattr(message, "embeds", ()):
-                entry.append("  Embed: " + json.dumps(embed.to_dict(), ensure_ascii=False, sort_keys=True))
-            entries.append("\n".join(entry))
-        transcript = "\n".join(entries)
-        if settings and settings.transcript_channel_id:
-            destination = guild.get_channel(settings.transcript_channel_id)
-            if not isinstance(destination, discord.TextChannel):
-                raise SchedulerError("The transcript archive channel is unavailable; the ticket remains open.")
-            marker = f"[Calypsa ticket transcript #{ticket.id}]"
-            already_archived = False
-            if self.bot.user is not None:
-                async for archived in destination.history(limit=100):
-                    if archived.author.id == self.bot.user.id and marker in archived.content:
-                        already_archived = True
-                        break
-            if not already_archived:
-                transcript_file = discord.File(
-                    io.BytesIO((transcript or "No messages recorded.").encode("utf-8")),
-                    filename=f"ticket-{ticket.id}-transcript.txt",
-                )
-                await destination.send(
-                    f"{marker}\n**Ticket transcript · #{ticket.id}**",
-                    file=transcript_file,
-                )
-        async with self.database.session() as session:
-            closed = await CommunityWorkflowService(session).close_ticket(ticket, actor.id, transcript)
-        if not closed:
-            raise SchedulerError("This ticket has already been closed.")
+
+        # A previous attempt may have committed the closed state before Discord
+        # accepted the channel deletion. Resume from that state without rebuilding
+        # or re-posting the transcript.
+        if ticket.status == "open":
+            if not isinstance(channel, discord.TextChannel):
+                raise SchedulerError("The open ticket channel is unavailable; the ticket remains open.")
+            messages = [message async for message in channel.history(limit=200, oldest_first=False)]
+            messages.reverse()
+            entries: list[str] = []
+            for message in messages:
+                entry = [
+                    f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): "
+                    f"{discord.utils.escape_mentions(message.content)}"
+                ]
+                for attachment in getattr(message, "attachments", ()):
+                    entry.append(f"  Attachment: {attachment.filename} ({attachment.size} bytes) — {attachment.url}")
+                for embed in getattr(message, "embeds", ()):
+                    entry.append("  Embed: " + json.dumps(embed.to_dict(), ensure_ascii=False, sort_keys=True))
+                entries.append("\n".join(entry))
+            transcript = "\n".join(entries)
+            if settings and settings.transcript_channel_id:
+                destination = guild.get_channel(settings.transcript_channel_id)
+                if not isinstance(destination, discord.TextChannel):
+                    raise SchedulerError("The transcript archive channel is unavailable; the ticket remains open.")
+                marker = f"[Calypsa ticket transcript #{ticket.id}]"
+                already_archived = False
+                if self.bot.user is not None:
+                    async for archived in destination.history(limit=100):
+                        if archived.author.id == self.bot.user.id and marker in archived.content:
+                            already_archived = True
+                            break
+                if not already_archived:
+                    transcript_file = discord.File(
+                        io.BytesIO((transcript or "No messages recorded.").encode("utf-8")),
+                        filename=f"ticket-{ticket.id}-transcript.txt",
+                    )
+                    await destination.send(
+                        f"{marker}\n**Ticket transcript · #{ticket.id}**",
+                        file=transcript_file,
+                    )
+            async with self.database.session() as session:
+                closed = await CommunityWorkflowService(session).close_ticket(ticket, actor.id, transcript)
+            if not closed:
+                async with self.database.session() as session:
+                    ticket = await CommunityWorkflowService(session).ticket_for_close(channel_id)
+                if ticket is None or ticket.status != "closed":
+                    raise SchedulerError("The ticket could not be moved into the closed state.")
+        elif ticket.status != "closed":
+            raise SchedulerError("The ticket is not in a closable state.")
+
+        # If Discord already deleted the channel before a timeout/connection loss,
+        # the persisted closed ticket is sufficient to finish this job on retry.
+        if channel is None:
+            return int(ticket.id)
+        if not isinstance(channel, discord.TextChannel):
+            raise SchedulerError("The closed ticket channel is no longer a supported text channel.")
         try:
             await channel.delete(delay=10)
+        except discord.NotFound:
+            pass
         except (discord.Forbidden, discord.HTTPException) as exc:
             raise ChannelManagementError(
-                "Ticket is closed and archived, but Discord channel deletion failed."
+                "Ticket channel deletion outcome is unknown; inspect whether the channel still exists before retrying."
             ) from exc
         return int(ticket.id)
 
@@ -630,6 +651,10 @@ class ScheduledJobWorker:
                     job.job_type in {"community_poll_create", "community_giveaway_create"}
                     and not isinstance(exc, SchedulerError)
                 )
+                ambiguous_ticket_close = (
+                    job.job_type == "ticket_close"
+                    and not isinstance(exc, SchedulerError)
+                )
                 terminal_external_failure = (
                     job.job_type in {
                         "moderation_action", "channel_action", "role_action",
@@ -648,6 +673,7 @@ class ScheduledJobWorker:
                     and isinstance(exc, SchedulerError)
                 ) or (
                     job.job_type == "ticket_close"
+                    and isinstance(exc, SchedulerError)
                 )
                 await self._finish(
                     job,
@@ -656,6 +682,7 @@ class ScheduledJobWorker:
                         ambiguous_message or ambiguous_moderation
                         or ambiguous_channel or ambiguous_recovery or ambiguous_external
                         or ambiguous_community_create
+                        or ambiguous_ticket_close
                     ),
                     terminal_failure=terminal_external_failure,
                 )
