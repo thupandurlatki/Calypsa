@@ -2822,6 +2822,7 @@ def test_self_service_role_panel_mutations_use_one_bulk_member_edit():
     # submitted as an explicit role in the Discord member PATCH.
     assert "if role_id != guild.default_role.id" in component_source
     assert "if role_id != guild.default_role.id" in reaction_source
+    assert 'status = "Role removed." if target_id in owned_ids else "Role added."' in component_source
 
 
 def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_operations():
