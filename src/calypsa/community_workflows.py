@@ -379,6 +379,13 @@ class CommunityWorkflowService:
             CommunityTicket.status == "open",
         ).with_for_update().execution_options(populate_existing=True))
 
+    async def ticket_for_close(self, channel_id: int) -> CommunityTicket | None:
+        """Fetch an open or closed ticket so interrupted closure can resume safely."""
+        channel_id = self._validate_id(channel_id, "Ticket channel ID")
+        return await self.session.scalar(select(CommunityTicket).where(
+            CommunityTicket.channel_id == channel_id,
+        ).with_for_update().execution_options(populate_existing=True))
+
     async def close_ticket(self, item: CommunityTicket, actor_id: int, transcript: str) -> bool:
         ticket_id = self._validate_id(getattr(item, "id", None), "Ticket ID", maximum=2_147_483_647)
         actor_id = self._validate_id(actor_id, "Ticket closer ID")
