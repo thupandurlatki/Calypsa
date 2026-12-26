@@ -5688,3 +5688,14 @@ clicks again and verifies a successful response/notice. The test also asserts
 exactly two one-shot DELETE requests were made. No frontend production behavior,
 API contract, permissions, schema, dependency or Railway variable changes are
 needed; this protects the current UI mutation semantics against regressions.
+
+
+### Part 637 — make failed role-panel cleanup guidance match the retry path
+
+Part 635 made a failed Discord DELETE retryable from the Dashboard, but the
+502 detail still told operators to manually delete the Discord message
+immediately. Update the error to recommend clicking Delete panel again first,
+and retain manual deletion only as a fallback if Discord remains unavailable.
+Extend both the API retry test and Dashboard interaction test to assert the
+guidance is visible and actionable. No request/response shape, permission,
+schema, dependency or Railway variable changes are required.
