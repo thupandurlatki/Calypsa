@@ -2210,3 +2210,12 @@ Inspect both the persisted ticket and the Discord channel before resolving it:
   persisted closed ticket at channel deletion and will not post the transcript again.
 An open ticket still follows the normal archive-and-close sequence. Validation errors
 before the external operation remain terminal `failed` jobs.
+
+## Ambiguous scheduled moderation outcomes (Part 656)
+
+The moderation service records a case as unknown when Discord times out or returns
+a server error that may have arrived after the action was applied. The worker preserves
+that state as `delivery_unknown`; it does not clear the start marker or expose the job
+as a generic failed-job Safe retry. Inspect the member's current Discord state and the
+linked moderation case before any manual resolution. Definite authorization, validation
+and rejected-action failures remain terminal `failed` jobs.
