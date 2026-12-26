@@ -5649,3 +5649,16 @@ new session to prove both row sets were rolled back, and assert the compensating
 Discord DELETE was attempted. Wire the test into the PostgreSQL integration
 job after Alembic upgrade/check. No production schema or runtime configuration
 changes are needed.
+
+
+### Part 634 — prove committed inert state after panel-deletion cancellation
+
+Add the PostgreSQL counterpart to Part 632's fake-session endpoint test. Seed
+a real ReactionRole mapping, call the registered Dashboard delete route with
+the production exclusive advisory lock, and cancel the first Discord DELETE.
+The endpoint must retry the idempotent external delete once while preserving
+the original cancellation. From a fresh database session, verify the role
+mapping is gone and exactly one `reaction_role_panel_deleted` audit event is
+committed, both when retry succeeds and when it raises an unexpected error.
+Wire this test into the PostgreSQL integration job. No schema, migration,
+runtime dependency or Railway variable changes are required.
