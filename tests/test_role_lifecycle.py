@@ -305,3 +305,76 @@ async def test_reaction_role_lookup_resolves_panel_mode_wrapped_emojis():
             assert await service.find_reaction_role(971, 601, "🎮") is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_reaction_role_panel_access_lock_pairs_shared_and_exclusive_postgres_locks():
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+    from sqlalchemy.dialects.postgresql import dialect
+    from calypsa.role_lifecycle import reaction_role_panel_access_lock
+
+    statements = []
+
+    class FakeConnection:
+        async def execute(self, statement):
+            statements.append(str(statement.compile(dialect=dialect())))
+
+        async def commit(self):
+            return None
+
+        async def invalidate(self):
+            return None
+
+    connection = FakeConnection()
+
+    @asynccontextmanager
+    async def connect():
+        yield connection
+
+    engine = SimpleNamespace(
+        dialect=SimpleNamespace(name="postgresql"),
+        connect=connect,
+    )
+
+    async with reaction_role_panel_access_lock(engine, 123, 456, shared=True):
+        assert any("pg_advisory_lock_shared" in statement for statement in statements)
+        assert not any("pg_advisory_unlock_shared" in statement for statement in statements)
+
+    async with reaction_role_panel_access_lock(engine, 123, 456, shared=False):
+        assert any("pg_advisory_lock(" in statement for statement in statements)
+        assert any("pg_advisory_unlock_shared" in statement for statement in statements)
+        assert not any("pg_advisory_unlock(" in statement for statement in statements)
+
+    assert len(statements) == 4
+    assert "hashtextextended" in statements[0]
+    assert statements[0].split("hashtextextended", 1)[1] == statements[1].split(
+        "hashtextextended", 1
+    )[1]
+    assert statements[2].split("hashtextextended", 1)[1] == statements[3].split(
+        "hashtextextended", 1
+    )[1]
+
+
+@pytest.mark.asyncio
+async def test_reaction_role_panel_access_lock_is_backend_safe_on_sqlite():
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+    from calypsa.role_lifecycle import reaction_role_panel_access_lock
+
+    class FakeEngine:
+        dialect = SimpleNamespace(name="sqlite")
+
+        def __init__(self):
+            self.connect_calls = 0
+
+        @asynccontextmanager
+        async def connect(self):
+            self.connect_calls += 1
+            yield None
+
+    engine = FakeEngine()
+    async with reaction_role_panel_access_lock(engine, 123, 456, shared=True):
+        assert engine.connect_calls == 0
+    async with reaction_role_panel_access_lock(engine, 123, 456, shared=False):
+        assert engine.connect_calls == 0
