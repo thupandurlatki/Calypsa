@@ -2230,3 +2230,16 @@ and the member's current ban state. Complete the necessary manual reconciliation
 before marking the scheduled job applied. Only re-queue after verifying that the
 original operation is safe to repeat. The outcome and operator decision remain in
 the moderation and scheduler audit trails.
+
+## Partial timed mute outcomes and direct-command recovery (Parts 658–659)
+
+Timed role-mute and role-unmute operations may persist a `partial` moderation case
+when Discord cannot confirm the role update. Calypsa raises `ModerationPartialOutcome`
+for these cases. The expiry record remains available for safe cleanup, or an immediate
+expiry retry is queued for an unmute that could not be confirmed. Inspect the member's
+current role state and the linked moderation case before manually repeating the action.
+
+Prefix and slash moderation commands now report definite denials separately from
+unknown and partially completed outcomes. An unknown result is not evidence that
+Discord rejected the action. Always inspect the Discord state and moderation case
+before deciding whether another moderation attempt is safe.
