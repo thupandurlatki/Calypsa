@@ -5623,3 +5623,16 @@ well as a second `asyncio.CancelledError`, then re-raise the original failure.
 This prevents an unexpected runtime/transport bug during cleanup from replacing
 the cancellation that triggered compensation. No schema, migration, dependency
 or Railway variable changes are required.
+
+
+### Part 632 — retry Discord panel deletion after API cancellation
+
+The Dashboard deletes the panel's PostgreSQL mappings under the exclusive
+cross-service lock, commits them, and then deletes the Discord message. If the
+API task is cancelled during that external DELETE, the mappings are safely gone
+and the message is inert, but the requested cleanup may be incomplete. Retry
+the idempotent Discord DELETE once after catching cancellation, with
+`allow_not_found=True`, then re-raise the original cancellation. If the retry
+fails, log it and preserve the same inert-message guarantee. Endpoint tests
+cover both a successful retry and a failed retry. No schema, migration,
+dependency or Railway variable changes are required.
