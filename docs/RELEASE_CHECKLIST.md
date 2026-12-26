@@ -754,3 +754,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the transaction commits and releases the exclusive lock only after panel activation completes.
 - [ ] Verify failure at flush, message patch or reaction seeding rolls back mappings and attempts to delete the placeholder/partial message.
 - [ ] Verify a cleanup failure leaves no persisted role mappings, so the leftover message cannot assign roles.
+
+
+## PostgreSQL panel lock integration (Part 628)
+
+- [ ] Verify a shared role-selection lock prevents an exclusive lock attempt from a second PostgreSQL session using the same guild/message key.
+- [ ] Verify releasing the shared lock allows the exclusive try-lock to succeed.
+- [ ] Verify an exclusive deletion lock prevents a shared lock attempt from a second PostgreSQL session.
+- [ ] Verify releasing the exclusive lock allows a shared try-lock to succeed.
+- [ ] Confirm the dedicated PostgreSQL integration CI job executes this test; a skipped local run without `TEST_DATABASE_URL` is not production verification.
