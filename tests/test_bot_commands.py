@@ -2814,6 +2814,7 @@ def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_ope
 @pytest.mark.parametrize(
     ("outcome_type", "expected_phrase"),
     [
+        ("denied", "Action denied"),
         ("unknown", "outcome is unknown"),
         ("partial", "partially completed"),
     ],
@@ -2822,7 +2823,7 @@ def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_ope
 async def test_prefix_moderation_reports_unknown_and_partial_outcomes(monkeypatch, outcome_type, expected_phrase):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
-    from calypsa.moderation import ModerationOutcomeUnknown, ModerationPartialOutcome
+    from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationPartialOutcome
     from calypsa.prefix_commands import PrefixCommands
 
     class Member:
@@ -2837,7 +2838,7 @@ async def test_prefix_moderation_reports_unknown_and_partial_outcomes(monkeypatc
     class Database:
         def session(self): return Session()
 
-    error_type = ModerationOutcomeUnknown if outcome_type == "unknown" else ModerationPartialOutcome
+    error_type = ModerationError if outcome_type == "denied" else (ModerationOutcomeUnknown if outcome_type == "unknown" else ModerationPartialOutcome)
     async def fail_execute(self, *args, **kwargs):
         raise error_type("Case #4402 needs manual Discord-state inspection.")
 
@@ -2853,12 +2854,13 @@ async def test_prefix_moderation_reports_unknown_and_partial_outcomes(monkeypatc
     message = ctx.reply.await_args.args[0]
     assert expected_phrase in message
     assert "Case #4402" in message
-    assert "Action denied" not in message
+    assert ("Action denied" in message) is (outcome_type == "denied")
 
 
 @pytest.mark.parametrize(
     ("outcome_type", "expected_phrase"),
     [
+        ("denied", "Action denied"),
         ("unknown", "outcome is unknown"),
         ("partial", "partially completed"),
     ],
@@ -2868,7 +2870,7 @@ async def test_slash_moderation_reports_unknown_and_partial_outcomes(monkeypatch
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
     from calypsa import bot as bot_module
-    from calypsa.moderation import ModerationOutcomeUnknown, ModerationPartialOutcome
+    from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationPartialOutcome
 
     class Member:
         id = 5501
@@ -2885,7 +2887,7 @@ async def test_slash_moderation_reports_unknown_and_partial_outcomes(monkeypatch
 
     monkeypatch.setattr(bot_module.discord, "Member", Member)
     monkeypatch.setattr(bot_module, "CalypsaBot", FakeBot)
-    error_type = ModerationOutcomeUnknown if outcome_type == "unknown" else ModerationPartialOutcome
+    error_type = ModerationError if outcome_type == "denied" else (ModerationOutcomeUnknown if outcome_type == "unknown" else ModerationPartialOutcome)
     async def fail_execute(self, *args, **kwargs):
         raise error_type("Case #5502 needs manual Discord-state inspection.")
 
@@ -2905,4 +2907,4 @@ async def test_slash_moderation_reports_unknown_and_partial_outcomes(monkeypatch
     message = interaction.followup.send.await_args.args[0]
     assert expected_phrase in message
     assert "Case #5502" in message
-    assert "Moderation blocked" not in message
+    assert ("Moderation blocked" in message) is (outcome_type == "denied")
