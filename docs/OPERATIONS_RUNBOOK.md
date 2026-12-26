@@ -2219,3 +2219,14 @@ that state as `delivery_unknown`; it does not clear the start marker or expose t
 as a generic failed-job Safe retry. Inspect the member's current Discord state and the
 linked moderation case before any manual resolution. Definite authorization, validation
 and rejected-action failures remain terminal `failed` jobs.
+
+## Partially completed softban actions (Part 657)
+
+A softban consists of a Discord ban followed by an unban. If the ban succeeds but
+the unban is rejected or cannot be confirmed, Calypsa records the moderation case
+as `partial` and raises `ModerationPartialOutcome`. Scheduled jobs remain
+`delivery_unknown`; do not use a generic retry. Inspect the linked moderation case
+and the member's current ban state. Complete the necessary manual reconciliation
+before marking the scheduled job applied. Only re-queue after verifying that the
+original operation is safe to repeat. The outcome and operator decision remain in
+the moderation and scheduler audit trails.
