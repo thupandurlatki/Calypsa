@@ -189,7 +189,7 @@ class PrefixCommands(commands.Cog):
             confirmation = await ctx.send(f"Deleted **{deleted}** messages.")
             await confirmation.delete(delay=5)
         except ChannelManagementError as exc:
-            await ctx.reply(format_moderation_failure(exc), mention_author=False)
+            await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
     @commands.command(name="lock")
     async def lock_prefix(self, ctx: commands.Context) -> None:
@@ -208,7 +208,7 @@ class PrefixCommands(commands.Cog):
                 await getattr(ChannelManagementService(session), action)(ctx.channel, actor)
             await ctx.reply(f"Channel {action} completed.", mention_author=False)
         except ChannelManagementError as exc:
-            await ctx.reply(format_moderation_failure(exc), mention_author=False)
+            await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
     @commands.group(name="automod", invoke_without_command=True)
     async def automod_prefix(self, ctx: commands.Context) -> None:
@@ -329,7 +329,7 @@ class PrefixCommands(commands.Cog):
                 await QuarantineService(session).disable(guild, actor)
             await ctx.reply("Account-age screening disabled. Existing quarantined members remain quarantined.", mention_author=False)
         except QuarantineError as exc:
-            await ctx.reply(format_moderation_failure(exc), mention_author=False)
+            await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
 
 
@@ -833,7 +833,7 @@ class PrefixCommands(commands.Cog):
                 await ChannelManagementService(session).slowmode(ctx.channel, actor, seconds)
             await ctx.reply(f"Slowmode set to **{seconds}s**.", mention_author=False)
         except ChannelManagementError as exc:
-            await ctx.reply(format_moderation_failure(exc), mention_author=False)
+            await ctx.reply(f"Action denied: {exc}", mention_author=False)
 
     @commands.command(name="lockdown")
     async def lockdown_prefix(
