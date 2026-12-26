@@ -1,11 +1,12 @@
 """Additional authenticated dashboard controls for Calypsa features that predate the Operations Center."""
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import asyncio
 import logging
 import os
 import re
 import unicodedata
+from datetime import UTC, datetime
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -930,9 +931,11 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                         "DELETE", f"/channels/{channel_id}/messages/{message_id}",
                         allow_not_found=True,
                     )
-                except HTTPException:
-                    # The database transaction has rolled back; a leftover Discord
-                    # message is inert because no ReactionRole mappings were committed.
+                except (HTTPException, asyncio.CancelledError):
+                    # Cleanup is best-effort. A repeated task cancellation must not
+                    # replace the cancellation (or failure) that triggered rollback.
+                    # The database transaction has rolled back, so a leftover message
+                    # remains inert because no ReactionRole mappings were committed.
                     log.exception(
                         "Could not remove failed or cancelled role panel message %s.",
                         message_id,

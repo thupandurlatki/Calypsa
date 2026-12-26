@@ -5584,3 +5584,29 @@ uncommitted mappings, and the cleanup request removes the Discord message; if
 Discord cleanup itself fails, the message is still inert because the mappings were
 never committed. A regression guard ensures cancellation is covered by the same
 cleanup path. No migration, dependency or Railway configuration change is needed.
+
+
+### Part 629 — behavior-test role-panel cancellation compensation
+
+Part 627 expanded role-panel creation compensation to include Python task
+cancellation, but its regression guard inspected source text rather than
+executing the endpoint. Add asynchronous tests that call the registered
+Dashboard API route and cancel during both the message PATCH activation and
+reaction PUT seeding steps. The tests prove that the route requests deletion of
+the partial Discord message, the session context discards flushed but
+uncommitted mappings, and the original cancellation is propagated. A second
+parameter verifies that a Discord cleanup HTTP error is logged without
+swallowing or replacing the cancellation. No runtime code, schema, migration,
+dependency or Railway configuration change is required.
+
+
+### Part 630 — preserve cancellation when role-panel cleanup is interrupted
+
+Part 627 correctly entered compensation for task cancellation, but a second
+cancellation could arrive while the best-effort Discord DELETE was awaited and
+replace the original cancellation before the handler reached its re-raise.
+Treat cancellation during cleanup like a cleanup HTTP failure: log it, preserve
+the inert-message guarantee from the rolled-back mapping transaction, and
+re-raise the original exception. Extend Part 629's endpoint-level tests to cover
+both an HTTP failure and a second cancellation during DELETE. No schema,
+migration, dependency or Railway variable changes are needed.

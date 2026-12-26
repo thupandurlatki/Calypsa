@@ -772,3 +772,19 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the partially activated Discord message is removed on a best-effort basis.
 - [ ] Verify cancellation is re-raised after cleanup rather than converted into an HTTP success or swallowed.
 - [ ] Verify a Discord cleanup failure cannot leave persisted mappings capable of assigning roles.
+
+
+## Role-panel cancellation behavior tests (Part 629)
+
+- [ ] Run `tests/test_dashboard_reaction_panel_cancellation.py` and verify cancellation during message PATCH and reaction PUT.
+- [ ] Verify the test asserts rollback/discard of flushed uncommitted session work.
+- [ ] Verify the partially activated Discord message receives a best-effort DELETE.
+- [ ] Verify a Discord DELETE HTTP error is logged and does not replace the original cancellation.
+- [ ] Confirm the complete Python matrix and Dashboard/container build jobs pass before release.
+
+
+## Repeated cancellation during role-panel cleanup (Part 630)
+
+- [ ] Verify a second cancellation during the cleanup DELETE is logged.
+- [ ] Verify the original request cancellation is re-raised rather than replaced by the cleanup cancellation.
+- [ ] Verify the transaction's uncommitted role mappings remain rolled back when cleanup is interrupted.
