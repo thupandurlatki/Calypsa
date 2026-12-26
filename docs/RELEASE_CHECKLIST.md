@@ -890,3 +890,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a missing channel plus a persisted closed ticket is treated as completed, while a missing channel plus an open ticket fails closed.
 - [ ] Verify ticket opener/staff/owner authorization remains enforced on resumed closure and the existing transcript/audit behavior is unchanged.
 - [ ] Run scheduled-worker and community-workflow tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
+
+## Preserve unknown moderation action outcomes (Part 656)
+
+- [ ] Simulate `ModerationOutcomeUnknown` from a scheduled moderation handler after the durable external-effect start marker; verify the job becomes `delivery_unknown`, retains the marker and writes one scheduler audit event.
+- [ ] Verify the unknown moderation job is not returned by `claim_due` and the Dashboard exposes only action-resolution controls, not Safe retry.
+- [ ] Verify a definite `ModerationError` and `SchedulerError` from preflight validation remain terminal `failed` outcomes.
+- [ ] Run scheduled-worker and moderation tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks.
