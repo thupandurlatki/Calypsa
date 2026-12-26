@@ -731,3 +731,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify a queued interaction for a panel deleted while waiting cannot assign or remove a role.
 - [ ] Verify a queued selection for an option removed while waiting is rejected.
 - [ ] Verify current channel binding, multi/unique semantics, hierarchy, elevated-role checks and audit behavior remain unchanged.
+
+
+## Cross-service panel deletion and role selection (Part 625)
+
+- [ ] Verify the bot takes a shared PostgreSQL advisory lock keyed by guild and panel message before querying persisted options.
+- [ ] Verify the shared lock remains held through role changes and audit emission for reaction, button and dropdown paths.
+- [ ] Verify the Dashboard delete endpoint takes the matching exclusive advisory lock before deleting the Discord message and database mappings.
+- [ ] Verify deletion waits for selections already in progress and queued interactions after deletion fail closed.
+- [ ] Verify lock acquisition and release are paired for both shared and exclusive modes, including exception paths.
+- [ ] Verify SQLite tests bypass PostgreSQL-only advisory SQL and retain existing in-process serialization.
