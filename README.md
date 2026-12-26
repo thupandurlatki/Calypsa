@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 626 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 652 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -22,8 +22,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Database-bound slash command callbacks acknowledge interactions before RBAC/database work; CI checks this ordering across registered commands.
 - Moderation checks include Calypsa permission, actor and bot Discord permissions,
   Discord role hierarchy and target exemptions
-- Channel management: service-level numeric validation, normalized Discord failures, guild isolation and concurrent lock-claim rollback (Parts 465–468); purge, permission-preserving lock/unlock, slowmode and
-  prefix-triggered full-server lockdown, server-wide text-channel slowmode mode (`;lockdown slow [seconds|disable]` requires both `channels.lockdown` and per-channel `channels.slowmode`), and permission-preserving restoration; regular `;slowmode` and `;unlock` remain channel-scoped
+- Channel management: service-level numeric validation, normalized Discord failures, guild isolation and concurrent lock-claim rollback (Parts 465–468); bot-command and Dashboard per-channel lock/unlock/slowmode, typed-confirmation purge, and server-wide full/slow/disable lockdown. Bulk lockdown is authorized by `channels.lockdown` plus Discord Manage Channels checks; ordinary per-channel actions retain their specific Calypsa permissions. Ambiguous Discord outcomes are audited as `delivery_unknown` and never automatically replayed (Parts 646–651).
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
@@ -32,7 +31,8 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows, giveaways, tickets and blacklist management
 - Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
 - Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping; BackupService validates IDs, UUIDs, tokens and cleanup bounds before database access (Part 537)
-- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once delivery safeguards, manual delivery recovery, bounded retention, operational health diagnostics, and failed-job recovery
+- Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–652)
+- Dashboard Extended Management: permission-gated per-channel lock/unlock/slowmode, safe purge, and typed-confirmation server-wide lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review and action-specific unknown-outcome recovery (Parts 642–652).
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
 Prefix commands use `COMMAND_PREFIX` (default `;`; for example `;help`).
@@ -2069,3 +2069,20 @@ Discord DELETE is also interrupted, a later Dashboard Delete panel request
 must recover the channel from the committed deletion audit event and finish
 the idempotent Discord DELETE. Verify it leaves no role mappings and does not
 create a second deletion audit event.
+
+## Phase 16 continuation — Dashboard and external-action safety (Parts 639–652)
+
+- **Part 639:** Failed role-panel activation now returns actionable channel/message identifiers when compensating Discord cleanup also fails; uncommitted mappings remain rolled back and the inert placeholder can be removed manually.
+- **Part 640:** The `/role permission` description explains Discord's 25-choice autocomplete limit and directs staff to the complete two-page 40-key permission catalog.
+- **Part 641:** Cancellation raised by the cleanup DELETE during role-panel compensation propagates to the caller instead of being converted into an HTTP 502 response.
+- **Part 642:** Published Dashboard role panels include a safe direct Discord jump link, generated only from valid guild, channel and message snowflakes.
+- **Part 643:** Per-member/per-panel interaction locks retain their registry entry while active or queued waiters exist, including cancellation, preventing concurrent selections from splitting across two locks.
+- **Part 644:** Role-panel lifecycle listings cap panels rather than cutting through a panel's option set; legacy mappings retain an independent bound.
+- **Part 645:** The legacy role-mapping view excludes every internal `__calypsa_` namespace, including unknown future internal prefixes.
+- **Part 646:** Extended Management can queue audited per-channel lock/unlock/slowmode actions. The bot rechecks membership, Calypsa RBAC, channel type and Discord permissions before execution.
+- **Part 647:** Dashboard purge is limited to 1–100 messages, requires the exact `PURGE {amount}` phrase, and is never automatically replayed after an ambiguous Discord result.
+- **Part 648:** Dashboard exposes full lockdown, global slowmode and restore controls with distinct typed confirmations. Bulk actions use `channels.lockdown` while retaining Discord Manage Channels checks; ordinary per-channel permission rules remain unchanged.
+- **Part 649:** Ambiguous lock/unlock/slowmode/purge/lockdown outcomes are audited and held as `delivery_unknown`, not retried. Definite Discord 4xx rejections remain terminal failures.
+- **Part 650:** Expired leases after a durable external-effect start marker move to `delivery_unknown` for every registered external-action job type.
+- **Part 651:** Explicitly classified terminal worker failures become `failed` immediately, even when attempts remain; ambiguous outcomes stay protected from automatic replay.
+- **Part 652:** Scheduled-job resolution is job-type-aware: messages use delivered/duplicate-risk choices, while other external actions use applied/verified-not-applied choices. The scheduler enforces the same pairing and records the operator decision.
