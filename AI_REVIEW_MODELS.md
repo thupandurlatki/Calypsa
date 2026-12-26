@@ -19,6 +19,22 @@ After this change is merged into the repository's default branch:
 
 The workflow first verifies that both the PR head and base belong to this repository; fork-originated PRs are rejected before the OpenRouter key is exposed to a step. It then validates the selected model against an allowlist that CI checks against the dropdown options, and independently rejects any model ID that does not end in `:free`. It reads the PR diff, applies best-effort secret redaction, sends a text-only review request to OpenRouter, and posts the response as a PR comment. OpenRouter retries once for transient 429/5xx or network errors, then reports a failure without looping or retrying indefinitely.
 
+## Delegate a review directly from the PR conversation
+
+After this workflow is merged into the repository's default branch, the repository owner can ask an internal reviewer to inspect a PR by adding this comment to that PR:
+
+```text
+/ai-review model=<free-model-id> task=<optional focus>
+```
+
+For example:
+
+```text
+/ai-review model=nvidia/nemotron-3.5-lightning:free task=Check RBAC, prefix/slash parity, and cancellation safety
+```
+
+The workflow accepts this command only from the repository owner and only on an open pull request from the same repository. It validates the model against the free-only allowlist, caps the optional focus at 500 characters, treats that focus as untrusted data, and posts an advisory review comment. ChatGPT can submit the comment through its connected GitHub integration, so there is no need to copy the task into a separate AI website. GitHub must have this workflow on the default branch before comment-triggered runs are available. The manual Actions selector remains available too.
+
 ## Available free model endpoints
 
 | Provider / family | Model ID | Suggested use |
