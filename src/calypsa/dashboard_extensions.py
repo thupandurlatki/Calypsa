@@ -1003,12 +1003,29 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             # Mappings are committed before the external Discord delete. If
             # Discord is temporarily unavailable, the remaining message is inert:
             # all queued/new bot events fail closed because no mapping remains.
+            delete_path = f"/channels/{channel_id}/messages/{mid}"
             try:
                 await _discord_api_request(
-                    "DELETE", f"/channels/{channel_id}/messages/{mid}",
+                    "DELETE", delete_path,
                     allow_not_found=True,
                 )
-            except HTTPException:
+            except asyncio.CancelledError:
+                # Mapping deletion is already committed, so the panel is inert.
+                # Retry Discord's idempotent DELETE once before propagating the
+                # original cancellation; this also handles an unknown first result.
+                try:
+                    await _discord_api_request(
+                        "DELETE", delete_path,
+                        allow_not_found=True,
+                    )
+                except (Exception, asyncio.CancelledError):
+                    log.exception(
+                        "Could not finish cancelled role panel deletion for message %s; "
+                        "its role mappings are already disabled.",
+                        mid,
+                    )
+                raise
+            except Exception:
                 raise HTTPException(
                     status_code=502,
                     detail=(
