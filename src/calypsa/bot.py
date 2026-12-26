@@ -28,7 +28,7 @@ from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page, permission_autocomplete_matches
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
-from calypsa.role_lifecycle import RoleLifecycleService
+from calypsa.role_lifecycle import RoleLifecycleService, reaction_role_panel_access_lock
 from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
@@ -928,90 +928,94 @@ class CalypsaBot(commands.Bot):
                 requested_ids = {int(value) for value in raw_values}
             lock = self._reaction_role_selection_lock(guild.id, message_id, member.id)
             async with lock:
-                # Re-read persisted panel rows after acquiring the lock. A
-                # deleted or edited panel must not accept a queued interaction.
-                prefix = f"__calypsa_{panel_type}_{mode}__:"
-                async with self.database.session() as session:
-                    rows = list((await session.scalars(
-                        select(ReactionRole).where(
-                            ReactionRole.guild_id == guild.id,
-                            ReactionRole.channel_id == interaction.channel_id,
-                            ReactionRole.message_id == message_id,
-                        ).order_by(ReactionRole.id.asc()).limit(100)
-                    )).all())
-                panel_rows = [row for row in rows if row.emoji.startswith(prefix)]
-                if not panel_rows or interaction.channel_id is None:
-                    await interaction.followup.send("This role panel is no longer configured.", ephemeral=True)
-                    return
-                configured_ids = {row.role_id for row in panel_rows}
-                if not requested_ids.issubset(configured_ids):
-                    await interaction.followup.send("One or more selected roles are not part of this panel.", ephemeral=True)
-                    return
-                # The queued interaction may carry a stale member snapshot.
-                # Refresh after acquiring the shared lock before evaluating a
-                # unique-mode selection against the current role set.
-                member = await guild.fetch_member(member.id)
-                if member.bot:
-                    await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
-                    return
-                me = guild.me
-                if me is None or not me.guild_permissions.manage_roles:
-                    await interaction.followup.send("Calypsa needs Manage Roles to update this selection.", ephemeral=True)
-                    return
-                role_map = {role.id: role for role in guild.roles}
-                panel_roles = [role_map.get(role_id) for role_id in configured_ids]
-                if any(
-                    role is None or role.is_default() or role.managed or role >= me.top_role
-                    for role in panel_roles
+                Keep the database panel lock until role mutation and audit complete; Dashboard deletion takes it exclusively.
+                async with reaction_role_panel_access_lock(
+                    self.database.engine, guild.id, message_id, shared=True,
                 ):
-                    await interaction.followup.send("A role in this panel is missing or no longer manageable. Ask a server manager to update it.", ephemeral=True)
-                    return
-                owned_ids = {role.id for role in member.roles}
-                if panel_type == "buttons":
-                    target_id = next(iter(requested_ids))
-                    if target_id in owned_ids:
-                        to_add: set[int] = set()
-                        to_remove = {target_id}
+                    # Re-read persisted panel rows after acquiring the lock. A
+                    # deleted or edited panel must not accept a queued interaction.
+                    prefix = f"__calypsa_{panel_type}_{mode}__:"
+                    async with self.database.session() as session:
+                        rows = list((await session.scalars(
+                            select(ReactionRole).where(
+                                ReactionRole.guild_id == guild.id,
+                                ReactionRole.channel_id == interaction.channel_id,
+                                ReactionRole.message_id == message_id,
+                            ).order_by(ReactionRole.id.asc()).limit(100)
+                        )).all())
+                    panel_rows = [row for row in rows if row.emoji.startswith(prefix)]
+                    if not panel_rows or interaction.channel_id is None:
+                        await interaction.followup.send("This role panel is no longer configured.", ephemeral=True)
+                        return
+                    configured_ids = {row.role_id for row in panel_rows}
+                    if not requested_ids.issubset(configured_ids):
+                        await interaction.followup.send("One or more selected roles are not part of this panel.", ephemeral=True)
+                        return
+                    # The queued interaction may carry a stale member snapshot.
+                    # Refresh after acquiring the shared lock before evaluating a
+                    # unique-mode selection against the current role set.
+                    member = await guild.fetch_member(member.id)
+                    if member.bot:
+                        await interaction.followup.send("Bots cannot use role-selection panels.", ephemeral=True)
+                        return
+                    me = guild.me
+                    if me is None or not me.guild_permissions.manage_roles:
+                        await interaction.followup.send("Calypsa needs Manage Roles to update this selection.", ephemeral=True)
+                        return
+                    role_map = {role.id: role for role in guild.roles}
+                    panel_roles = [role_map.get(role_id) for role_id in configured_ids]
+                    if any(
+                        role is None or role.is_default() or role.managed or role >= me.top_role
+                        for role in panel_roles
+                    ):
+                        await interaction.followup.send("A role in this panel is missing or no longer manageable. Ask a server manager to update it.", ephemeral=True)
+                        return
+                    owned_ids = {role.id for role in member.roles}
+                    if panel_type == "buttons":
+                        target_id = next(iter(requested_ids))
+                        if target_id in owned_ids:
+                            to_add: set[int] = set()
+                            to_remove = {target_id}
+                        else:
+                            to_add = {target_id}
+                            to_remove = (configured_ids - {target_id}) & owned_ids if mode == "unique" else set()
                     else:
-                        to_add = {target_id}
-                        to_remove = (configured_ids - {target_id}) & owned_ids if mode == "unique" else set()
-                else:
-                    to_add = requested_ids - owned_ids
-                    to_remove = (configured_ids & owned_ids) - requested_ids
-                blocked_additions = [
-                    role_id for role_id in to_add
-                    if has_blocked_self_assignment_permissions(role_map[role_id].permissions)
-                ]
-                if blocked_additions:
-                    await interaction.followup.send(
-                        "One or more selected roles now have elevated Discord permissions and cannot be self-assigned. Ask a server manager to update this panel.",
-                        ephemeral=True,
-                    )
-                    return
-                added_roles = [role_map[item] for item in sorted(to_add)]
-                removed_roles = [role_map[item] for item in sorted(to_remove)]
-                if added_roles:
-                    await member.add_roles(*added_roles, reason="Calypsa role-selection panel")
-                if removed_roles:
-                    await member.remove_roles(*removed_roles, reason="Calypsa role-selection panel")
-                if to_add or to_remove:
-                    await self._audit_event(
-                        guild, "reaction_role_panel_selection",
-                        actor_id=member.id, target_id=member.id,
-                        channel_id=interaction.channel_id,
-                        details={
-                            "message_id": message_id,
-                            "panel_type": panel_type,
-                            "selection_mode": mode,
-                            "roles_added": sorted(to_add),
-                            "roles_removed": sorted(to_remove),
-                        },
-                    )
-                if panel_type == "buttons":
-                    status = "Role removed." if to_remove else "Role added."
-                else:
-                    status = f"Selection saved: {len(requested_ids)} role(s) active."
-                await interaction.followup.send(status, ephemeral=True)
+                        to_add = requested_ids - owned_ids
+                        to_remove = (configured_ids & owned_ids) - requested_ids
+                    blocked_additions = [
+                        role_id for role_id in to_add
+                        if has_blocked_self_assignment_permissions(role_map[role_id].permissions)
+                    ]
+                    if blocked_additions:
+                        await interaction.followup.send(
+                            "One or more selected roles now have elevated Discord permissions and cannot be self-assigned. Ask a server manager to update this panel.",
+                            ephemeral=True,
+                        )
+                        return
+                    added_roles = [role_map[item] for item in sorted(to_add)]
+                    removed_roles = [role_map[item] for item in sorted(to_remove)]
+                    if added_roles:
+                        await member.add_roles(*added_roles, reason="Calypsa role-selection panel")
+                    if removed_roles:
+                        await member.remove_roles(*removed_roles, reason="Calypsa role-selection panel")
+                    if to_add or to_remove:
+                        await self._audit_event(
+                            guild, "reaction_role_panel_selection",
+                            actor_id=member.id, target_id=member.id,
+                            channel_id=interaction.channel_id,
+                            details={
+                                "message_id": message_id,
+                                "panel_type": panel_type,
+                                "selection_mode": mode,
+                                "roles_added": sorted(to_add),
+                                "roles_removed": sorted(to_remove),
+                            },
+                        )
+                    if panel_type == "buttons":
+                        status = "Role removed." if to_remove else "Role added."
+                    else:
+                        status = f"Selection saved: {len(requested_ids)} role(s) active."
+                    await interaction.followup.send(status, ephemeral=True)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             log.exception("Discord rejected a role panel component interaction.")
             if interaction.response.is_done():
@@ -1051,83 +1055,87 @@ class CalypsaBot(commands.Bot):
                 guild.id, payload.message_id, payload.user_id,
             )
             async with lock:
-                # Re-read mappings after acquiring the lock so a queued event
-                # cannot apply a panel that was deleted while it was waiting.
-                async with self.database.session() as session:
-                    service = RoleLifecycleService(session)
-                    mapping = await service.find_reaction_role(
-                        guild.id, payload.message_id, str(payload.emoji)
-                    )
-                    rows = list((await session.scalars(
-                        select(ReactionRole).where(
-                            ReactionRole.guild_id == guild.id,
-                            ReactionRole.channel_id == payload.channel_id,
-                            ReactionRole.message_id == payload.message_id,
-                        ).order_by(ReactionRole.id.asc()).limit(100)
-                    )).all())
-                if mapping is None or mapping.channel_id != payload.channel_id:
-                    # Message IDs are globally unique, but keep the persisted
-                    # channel binding authoritative for legacy/direct API mappings.
-                    return
-                # Fetch inside the shared lock so concurrent reaction and
-                # component selections observe the latest server-side roles.
-                try:
-                    member = await guild.fetch_member(payload.user_id)
-                except discord.NotFound:
-                    return
-                except discord.HTTPException:
-                    log.warning(
-                        "Could not resolve reaction-role member %s in guild %s.",
-                        payload.user_id, guild.id,
-                    )
-                    return
-                if member.bot or member.id == guild.owner_id:
-                    return
-                role = guild.get_role(mapping.role_id)
-                me = guild.me
-                if (
-                    role is None or role.is_default() or role.managed or me is None
-                    or not me.guild_permissions.manage_roles or role >= me.top_role
-                    or (add and has_blocked_self_assignment_permissions(role.permissions))
+                Share a cross-service read lock so panel deletion cannot race this role assignment.
+                async with reaction_role_panel_access_lock(
+                    self.database.engine, guild.id, payload.message_id, shared=True,
                 ):
-                    return
-                removed_ids: list[int] = []
-                added_ids: list[int] = []
-                if add and mapping.emoji.startswith("__calypsa_reaction_unique__:"):
-                    sibling_roles = [
-                        guild.get_role(row.role_id) for row in rows
-                        if row.emoji.startswith("__calypsa_reaction_unique__:")
-                        and row.role_id != mapping.role_id
-                    ]
-                    removable = [
-                        sibling for sibling in sibling_roles
-                        if sibling is not None and sibling in member.roles
-                        and not sibling.is_default() and not sibling.managed
-                        and sibling < me.top_role
-                    ]
-                    if removable:
-                        await member.remove_roles(*removable, reason="Calypsa unique reaction-role selection")
-                        removed_ids.extend(item.id for item in removable)
-                if add:
-                    if role not in member.roles:
-                        await member.add_roles(role, reason="Calypsa reaction role")
-                        added_ids.append(role.id)
-                elif role in member.roles:
-                    await member.remove_roles(role, reason="Calypsa reaction role removed")
-                    removed_ids.append(role.id)
-                if added_ids or removed_ids:
-                    await self._audit_event(
-                        guild, "reaction_role_panel_selection",
-                        actor_id=member.id, target_id=member.id, channel_id=payload.channel_id,
-                        details={
-                            "message_id": payload.message_id,
-                            "emoji": str(payload.emoji),
-                            "roles_added": sorted(added_ids),
-                            "roles_removed": sorted(removed_ids),
-                            "selection_mode": "unique" if mapping.emoji.startswith("__calypsa_reaction_unique__:") else "multi",
-                            "panel_type": "reaction",
-                        },
-                    )
+                    # Re-read mappings after acquiring the lock so a queued event
+                    # cannot apply a panel that was deleted while it was waiting.
+                    async with self.database.session() as session:
+                        service = RoleLifecycleService(session)
+                        mapping = await service.find_reaction_role(
+                            guild.id, payload.message_id, str(payload.emoji)
+                        )
+                        rows = list((await session.scalars(
+                            select(ReactionRole).where(
+                                ReactionRole.guild_id == guild.id,
+                                ReactionRole.channel_id == payload.channel_id,
+                                ReactionRole.message_id == payload.message_id,
+                            ).order_by(ReactionRole.id.asc()).limit(100)
+                        )).all())
+                    if mapping is None or mapping.channel_id != payload.channel_id:
+                        # Message IDs are globally unique, but keep the persisted
+                        # channel binding authoritative for legacy/direct API mappings.
+                        return
+                    # Fetch inside the shared lock so concurrent reaction and
+                    # component selections observe the latest server-side roles.
+                    try:
+                        member = await guild.fetch_member(payload.user_id)
+                    except discord.NotFound:
+                        return
+                    except discord.HTTPException:
+                        log.warning(
+                            "Could not resolve reaction-role member %s in guild %s.",
+                            payload.user_id, guild.id,
+                        )
+                        return
+                    if member.bot or member.id == guild.owner_id:
+                        return
+                    role = guild.get_role(mapping.role_id)
+                    me = guild.me
+                    if (
+                        role is None or role.is_default() or role.managed or me is None
+                        or not me.guild_permissions.manage_roles or role >= me.top_role
+                        or (add and has_blocked_self_assignment_permissions(role.permissions))
+                    ):
+                        return
+                    removed_ids: list[int] = []
+                    added_ids: list[int] = []
+                    if add and mapping.emoji.startswith("__calypsa_reaction_unique__:"):
+                        sibling_roles = [
+                            guild.get_role(row.role_id) for row in rows
+                            if row.emoji.startswith("__calypsa_reaction_unique__:")
+                            and row.role_id != mapping.role_id
+                        ]
+                        removable = [
+                            sibling for sibling in sibling_roles
+                            if sibling is not None and sibling in member.roles
+                            and not sibling.is_default() and not sibling.managed
+                            and sibling < me.top_role
+                        ]
+                        if removable:
+                            await member.remove_roles(*removable, reason="Calypsa unique reaction-role selection")
+                            removed_ids.extend(item.id for item in removable)
+                    if add:
+                        if role not in member.roles:
+                            await member.add_roles(role, reason="Calypsa reaction role")
+                            added_ids.append(role.id)
+                    elif role in member.roles:
+                        await member.remove_roles(role, reason="Calypsa reaction role removed")
+                        removed_ids.append(role.id)
+                    if added_ids or removed_ids:
+                        await self._audit_event(
+                            guild, "reaction_role_panel_selection",
+                            actor_id=member.id, target_id=member.id, channel_id=payload.channel_id,
+                            details={
+                                "message_id": payload.message_id,
+                                "emoji": str(payload.emoji),
+                                "roles_added": sorted(added_ids),
+                                "roles_removed": sorted(removed_ids),
+                                "selection_mode": "unique" if mapping.emoji.startswith("__calypsa_reaction_unique__:") else "multi",
+                                "panel_type": "reaction",
+                            },
+                        )
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Reaction role operation failed for member %s.", payload.user_id)
         except Exception:
