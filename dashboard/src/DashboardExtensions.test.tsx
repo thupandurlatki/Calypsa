@@ -32,6 +32,7 @@ const roleLifecycle = (autorole: string) => ({
   autorole,
   reaction_roles: [],
   reaction_panels: [],
+  reaction_role_conflicts: [],
   temporary_roles: [],
 });
 
@@ -128,6 +129,57 @@ describe("DashboardExtensions guild isolation", () => {
     });
     expect(screen.queryByDisplayValue("stale-role-from-server-100")).not.toBeInTheDocument();
   });
+
+  it("warns managers when a legacy reaction mapping conflicts with a published role panel", async () => {
+    const roleData = {
+      ...roleLifecycle(null),
+      reaction_roles: [{
+        id: 71,
+        channel_id: "223456789012345678",
+        message_id: "123456789012345678",
+        emoji: "✅",
+        role_id: "323456789012345678",
+      }],
+      reaction_panels: [{
+        message_id: "123456789012345678",
+        channel_id: "223456789012345678",
+        panel_type: "reaction" as const,
+        selection_mode: "multi" as const,
+        options: [{ emoji: "✅", role_id: "423456789012345678" }],
+        created_at: null,
+      }],
+      reaction_role_conflicts: [{
+        legacy_mapping_id: 71,
+        message_id: "123456789012345678",
+        channel_id: "223456789012345678",
+        emoji: "✅",
+        legacy_role_id: "323456789012345678",
+        panel_role_id: "423456789012345678",
+      }],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleData);
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent("Conflicting reaction-role mappings need attention");
+    expect(warning).toHaveTextContent("Calypsa now refuses the ambiguous reaction");
+    expect(warning).toHaveTextContent("legacy role 323456789012345678");
+    expect(warning).toHaveTextContent("panel role 423456789012345678");
+    expect(screen.getByRole("button", { name: "Remove mapping" })).toBeInTheDocument();
+  });
+
 
   it("keeps a disabled role panel available for retry when Discord message deletion fails", async () => {
     let deleteAttempts = 0;
