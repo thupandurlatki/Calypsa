@@ -2065,3 +2065,13 @@ reference count; the registry entry remains until the final holder/waiter
 exits. This is required because `asyncio.Lock.locked()` alone does not report
 queued waiters during the owner-to-waiter hand-off. PostgreSQL advisory locks
 remain the cross-service boundary against Dashboard panel deletion.
+
+
+## Complete panel listings in Dashboard role lifecycle (Part 644)
+
+The roles/lifecycle API limits the list to 100 newest panel groups, not 100
+individual mapping rows. It fetches every option for each selected panel, so
+a panel with 25 options is never partially displayed. Legacy reaction-role
+mappings are queried separately with their own 100-row cap. The API regression
+test covers more than 100 panel mappings and confirms complete options plus
+legacy visibility.
