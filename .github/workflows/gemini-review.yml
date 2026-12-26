@@ -66,6 +66,7 @@ jobs:
 
           SECRET_PATTERNS = [
               (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])(?!\$|\{\{)([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
+              (re.compile(r'(?im)^([ \t]*(?:export[ \t]+)?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)[A-Z0-9_-]*[ \t]*[=:][ \t]*)(?!["\']|\$)([A-Za-z0-9_./+=:-]{12,})(?=[ \t]*(?:#.*)?$)'), r'\1[REDACTED]'),
               (re.compile(r'(?i)\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*'), r'\1[REDACTED]'),
               (re.compile(r'\bsk-or-v1-[A-Za-z0-9_-]{16,}\b'), '[REDACTED_OPENROUTER_KEY]'),
               (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), '[REDACTED_GITHUB_TOKEN]'),
@@ -111,6 +112,12 @@ jobs:
           _quoted_secret_probe = 'MY_PASSWORD="a-very-secret-password"'
           if "a-very-secret-password" in redact_secrets(_quoted_secret_probe)[0]:
               raise RuntimeError("Secret redactor failed its quoted-password self-test.")
+          _unquoted_secret_probe = "MY_SECRET=unquoted-secret-value-12345"
+          if "unquoted-secret-value-12345" in redact_secrets(_unquoted_secret_probe)[0]:
+              raise RuntimeError("Secret redactor failed its unquoted-secret self-test.")
+          _shell_placeholder_probe = "MY_SECRET=" + chr(36) + "{MY_SECRET}"
+          if redact_secrets(_shell_placeholder_probe)[0] != _shell_placeholder_probe:
+              raise RuntimeError("Secret redactor modified a shell environment placeholder.")
           _token_probe = "GEMINI_API_KEY=AIza0123456789abcdefghijklmnopqrstuvwxyz"
           if "AIza" in redact_secrets(_token_probe)[0]:
               raise RuntimeError("Secret redactor failed its Google API-key self-test.")
@@ -280,6 +287,7 @@ jobs:
 
           SECRET_PATTERNS = [
               (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])(?!\$|\{\{)([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
+              (re.compile(r'(?im)^([ \t]*(?:export[ \t]+)?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)[A-Z0-9_-]*[ \t]*[=:][ \t]*)(?!["\']|\$)([A-Za-z0-9_./+=:-]{12,})(?=[ \t]*(?:#.*)?$)'), r'\1[REDACTED]'),
               (re.compile(r'(?i)\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*'), r'\1[REDACTED]'),
               (re.compile(r'\bsk-or-v1-[A-Za-z0-9_-]{16,}\b'), '[REDACTED_OPENROUTER_KEY]'),
               (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), '[REDACTED_GITHUB_TOKEN]'),
@@ -325,6 +333,12 @@ jobs:
           _quoted_secret_probe = 'MY_PASSWORD="a-very-secret-password"'
           if "a-very-secret-password" in redact_secrets(_quoted_secret_probe)[0]:
               raise RuntimeError("Secret redactor failed its quoted-password self-test.")
+          _unquoted_secret_probe = "MY_SECRET=unquoted-secret-value-12345"
+          if "unquoted-secret-value-12345" in redact_secrets(_unquoted_secret_probe)[0]:
+              raise RuntimeError("Secret redactor failed its unquoted-secret self-test.")
+          _shell_placeholder_probe = "MY_SECRET=" + chr(36) + "{MY_SECRET}"
+          if redact_secrets(_shell_placeholder_probe)[0] != _shell_placeholder_probe:
+              raise RuntimeError("Secret redactor modified a shell environment placeholder.")
           _token_probe = "OPENROUTER_API_KEY=sk-or-v1-0123456789abcdef"
           if "sk-or-v1-" in redact_secrets(_token_probe)[0]:
               raise RuntimeError("Secret redactor failed its API-key self-test.")
@@ -511,6 +525,7 @@ jobs:
 
           SECRET_PATTERNS = [
               (re.compile(r'(?im)(["\']?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)["\']?\s*[:=]\s*)(["\'])(?!\$|\{\{)([^"\'\r\n]{8,})\2'), r'\1\2[REDACTED]\2'),
+              (re.compile(r'(?im)^([ \t]*(?:export[ \t]+)?[A-Z0-9_-]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|TOKEN|SECRET(?:[_-]?(?:KEY|TOKEN))?|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE[_-]?URL|DATABASE[_-]?DSN|DSN|WEBHOOK[_-]?URL|COOKIE)[A-Z0-9_-]*[ \t]*[=:][ \t]*)(?!["\']|\$)([A-Za-z0-9_./+=:-]{12,})(?=[ \t]*(?:#.*)?$)'), r'\1[REDACTED]'),
               (re.compile(r'(?i)\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*'), r'\1[REDACTED]'),
               (re.compile(r'\bsk-or-v1-[A-Za-z0-9_-]{16,}\b'), '[REDACTED_OPENROUTER_KEY]'),
               (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), '[REDACTED_GITHUB_TOKEN]'),
@@ -556,6 +571,12 @@ jobs:
           _quoted_secret_probe = 'MY_PASSWORD="a-very-secret-password"'
           if "a-very-secret-password" in redact_secrets(_quoted_secret_probe)[0]:
               raise RuntimeError("Secret redactor failed its quoted-password self-test.")
+          _unquoted_secret_probe = "MY_SECRET=unquoted-secret-value-12345"
+          if "unquoted-secret-value-12345" in redact_secrets(_unquoted_secret_probe)[0]:
+              raise RuntimeError("Secret redactor failed its unquoted-secret self-test.")
+          _shell_placeholder_probe = "MY_SECRET=" + chr(36) + "{MY_SECRET}"
+          if redact_secrets(_shell_placeholder_probe)[0] != _shell_placeholder_probe:
+              raise RuntimeError("Secret redactor modified a shell environment placeholder.")
           _token_probe = "OPENROUTER_API_KEY=sk-or-v1-0123456789abcdef"
           if "sk-or-v1-" in redact_secrets(_token_probe)[0]:
               raise RuntimeError("Secret redactor failed its API-key self-test.")
