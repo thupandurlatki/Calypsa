@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import logging
 import os
 import re
 import unicodedata
@@ -49,6 +50,9 @@ from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService
 
 from calypsa.dashboard_operations import DashboardAccess
+
+
+log = logging.getLogger(__name__)
 
 
 class _StrictPayload(BaseModel):
