@@ -18,9 +18,10 @@ MESSAGE_ID = 8_000_000_000_000_001_005
 
 
 class _FakeSession:
-    def __init__(self) -> None:
+    def __init__(self, *, cancel_on_flush: bool = False) -> None:
         self.pending: list[object] = []
         self.flush_called = False
+        self.cancel_on_flush = cancel_on_flush
         self.rolled_back = False
         self.closed = False
 
@@ -32,21 +33,24 @@ class _FakeSession:
 
     async def flush(self) -> None:
         self.flush_called = True
+        if self.cancel_on_flush:
+            raise asyncio.CancelledError("request cancelled during panel publication")
 
 
 class _FakeDatabase:
-    def __init__(self) -> None:
+    def __init__(self, *, cancel_on_flush: bool = False) -> None:
         self.last_session: _FakeSession | None = None
+        self.cancel_on_flush = cancel_on_flush
 
     @asynccontextmanager
     async def session(self):
-        session = _FakeSession()
+        session = _FakeSession(cancel_on_flush=self.cancel_on_flush)
         self.last_session = session
         try:
             yield session
         except BaseException:
-            # Match AsyncSession's close-on-exception behavior: work flushed in
-            # the uncommitted transaction must not become durable.
+            # Match AsyncSession's close-on-exception behavior: flushed but
+            # uncommitted work must not become durable.
             session.rolled_back = True
             session.pending.clear()
             raise
@@ -55,15 +59,15 @@ class _FakeDatabase:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cancel_at", ["PATCH", "PUT"])
-@pytest.mark.parametrize("cleanup_error", [None, "http", "cancel"])
+@pytest.mark.parametrize("cancel_at", ["FLUSH", "PATCH", "PUT"])
+@pytest.mark.parametrize("cleanup_error", [None, "http", "cancel", "runtime"])
 async def test_role_panel_cancellation_rolls_back_and_deletes_partial_message(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     cancel_at: str,
     cleanup_error: str | None,
 ) -> None:
-    db = _FakeDatabase()
+    db = _FakeDatabase(cancel_on_flush=cancel_at == "FLUSH")
     calls: list[tuple[str, str]] = []
 
     async def dashboard_access(_request, _guild_id, _required_permissions):
@@ -86,6 +90,8 @@ async def test_role_panel_cancellation_rolls_back_and_deletes_partial_message(
             raise HTTPException(status_code=503, detail="Discord cleanup failed")
         if method == "DELETE" and cleanup_error == "cancel":
             raise asyncio.CancelledError("cleanup request was cancelled")
+        if method == "DELETE" and cleanup_error == "runtime":
+            raise RuntimeError("unexpected cleanup failure")
         return None
 
     monkeypatch.setattr(
@@ -116,7 +122,9 @@ async def test_role_panel_cancellation_rolls_back_and_deletes_partial_message(
         with pytest.raises(asyncio.CancelledError, match="request cancelled"):
             await client.post(f"/api/v1/guilds/{GUILD_ID}/roles/reaction-panels", json=payload)
 
-    expected_methods = ["POST", "PATCH"]
+    expected_methods = ["POST"]
+    if cancel_at != "FLUSH":
+        expected_methods.append("PATCH")
     if cancel_at == "PUT":
         expected_methods.append("PUT")
     expected_methods.append("DELETE")
