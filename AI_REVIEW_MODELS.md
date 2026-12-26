@@ -12,6 +12,8 @@ This page documents the optional, read-only AI reviewers available to the reposi
 
 The automatic workflow is advisory only. It must not push code, approve, merge, or deploy.
 
+Gemini and Nemotron each retry once for transient provider/network errors. A failure from one reviewer does not fail the overall AI-review workflow when another reviewer has posted successfully. The generic OpenRouter fallback runs only when neither primary reviewer posts a result.
+
 ## On-demand model selector
 
 Open GitHub Actions and choose **On-demand AI Review**. Enter the pull-request number, select one model, then run the workflow.
