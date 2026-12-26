@@ -2171,3 +2171,16 @@ one. It is not re-queued. This differs from `delivery_unknown`, which means
 the remote side may have applied the change and requires inspection before
 manual resolution. Only transient errors explicitly classified as
 non-terminal remain eligible for bounded retries.
+
+
+## Resolve ambiguous jobs in Dashboard (Part 652)
+
+The Scheduled Jobs panel uses message-specific resolution choices only for
+`send_message` jobs: mark delivered after verifying the message exists, or
+accept duplicate risk before retrying. For every other external-effect job,
+the panel instead offers "Mark applied" or "Retry (verified not applied)".
+Choose the first only after independently verifying the action was applied;
+choose the second only after verifying it was not applied. The API validates
+distinct confirmation phrases for these outcomes and writes the operator
+resolution to the audit log. Do not use an unknown-outcome retry simply as a
+generic retry button.
