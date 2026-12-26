@@ -5909,3 +5909,16 @@ audit event and exclude it from automatic claims regardless of remaining
 attempts. Jobs whose external-effect marker was never committed remain
 recoverable. Add a parameterized test for every registered external-effect
 type. No schema change is required.
+
+
+### Part 651 — make explicit terminal worker failures final
+
+The scheduler's `fail(terminal=True)` flag already allowed a worker to close
+a job after a known definite external rejection, but the status transition
+still re-queued the job whenever its attempt budget had not been exhausted.
+Honor the terminal flag when selecting the final status: a classified
+permanent failure becomes `failed` immediately regardless of remaining
+attempts. Keep non-terminal failures on bounded exponential retry, and keep
+started external actions protected from non-terminal failure/requeue.
+Add scheduler and worker tests proving definite channel-action rejections
+are terminal while ambiguous outcomes remain `delivery_unknown`.
