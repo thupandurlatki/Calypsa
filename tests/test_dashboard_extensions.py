@@ -402,3 +402,34 @@ def test_community_serializer_includes_guild_invite_attributions():
         "account_created_at": "2024-01-01T00:00:00+00:00",
     }]
     assert payload["invite_leaderboard"] == [{"inviter_id": "200", "invite_count": 1}]
+    assert payload["invites"][0]["account_age_days_at_join"] == 1090
+    assert payload["invites"][0]["new_account_at_join"] is False
+
+
+
+def test_invite_account_age_signal_uses_join_time_and_exact_seven_day_boundary():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from calypsa.dashboard_extensions import _serialize_community
+
+    joined_at = datetime(2026, 12, 26, tzinfo=UTC)
+    rows = [
+        SimpleNamespace(member_id=101, inviter_id=None, invite_code=None, source="unknown",
+                        joined_at=joined_at, account_created_at=datetime(2026, 12, 20, tzinfo=UTC)),
+        SimpleNamespace(member_id=102, inviter_id=None, invite_code=None, source="unknown",
+                        joined_at=joined_at, account_created_at=datetime(2026, 12, 19, tzinfo=UTC)),
+        SimpleNamespace(member_id=103, inviter_id=None, invite_code=None, source="unknown",
+                        joined_at=joined_at, account_created_at=datetime(2026, 12, 27, tzinfo=UTC)),
+        SimpleNamespace(member_id=104, inviter_id=None, invite_code=None, source="unknown",
+                        joined_at=joined_at, account_created_at=None),
+    ]
+    payload = _serialize_community(None, [], [], [], [], [], [], rows)
+    invites = payload["invites"]
+    assert invites[0]["account_age_days_at_join"] == 6
+    assert invites[0]["new_account_at_join"] is True
+    assert invites[1]["account_age_days_at_join"] == 7
+    assert invites[1]["new_account_at_join"] is False
+    assert invites[2]["account_age_days_at_join"] is None
+    assert invites[2]["new_account_at_join"] is False
+    assert invites[3]["account_age_days_at_join"] is None
+    assert invites[3]["new_account_at_join"] is False

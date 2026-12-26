@@ -24,7 +24,7 @@ type CommunityData = {
   giveaways: { id:number; prize:string; entrants:number; winners:string[]; ends_at:string|null; ended_at:string|null }[];
   tickets: { id:number; channel_id:string; opener_id:string; status:string; has_transcript:boolean }[];
   afk: { user_id:string; reason:string; since:string|null }[];
-  invites?: { member_id:string; inviter_id:string|null; invite_code:string|null; source:string; joined_at:string|null; account_created_at:string|null }[];
+  invites?: { member_id:string; inviter_id:string|null; invite_code:string|null; source:string; joined_at:string|null; account_created_at:string|null; account_age_days_at_join:number|null; new_account_at_join:boolean }[];
   invite_leaderboard?: { inviter_id:string; invite_count:number }[];
 };
 
@@ -711,7 +711,14 @@ export default function DashboardExtensions({ guildId }: Props) {
                         <div>
                           <strong>Member {item.member_id}</strong>
                           <span>Inviter {item.inviter_id ?? "Unknown"} · Code {item.invite_code ?? "Unavailable"} · {item.source}</span>
-                          <small>{date(item.joined_at)} · Account created {date(item.account_created_at)}</small>
+                          <small>
+                            {date(item.joined_at)} · Account created {date(item.account_created_at)}
+                            {item.new_account_at_join && item.account_age_days_at_join !== null
+                              ? ` · New account (${item.account_age_days_at_join} day(s) old at join)`
+                              : item.account_age_days_at_join === null
+                                ? " · Account age unavailable"
+                                : ` · Account age ${item.account_age_days_at_join} day(s) at join`}
+                          </small>
                         </div>
                       </li>
                     ))}

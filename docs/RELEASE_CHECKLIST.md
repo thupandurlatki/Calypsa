@@ -1019,3 +1019,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the intent is non-privileged and does not alter existing privileged-intent requirements.
 - [ ] Verify invite create/delete event handlers remain wired to snapshot synchronization/removal.
 - [ ] Run bot constructor/event tests and the Python 3.11/3.12/3.13, PostgreSQL, Dashboard, container and security CI jobs.
+
+
+## New-account invite review signal (Part 671)
+
+- [ ] Verify account age is calculated at join time, not current time.
+- [ ] Verify accounts younger than seven full days are highlighted; exactly seven days is not.
+- [ ] Verify missing timestamps and future account-creation timestamps show unavailable and do not trigger the signal.
+- [ ] Verify the Dashboard signal is informational and does not automatically punish or modify member state.
+- [ ] Run serializer/API and Dashboard component tests, Python matrix, PostgreSQL, Dashboard build, containers and security checks.

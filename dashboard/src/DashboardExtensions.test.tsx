@@ -59,6 +59,12 @@ describe("DashboardExtensions guild isolation", () => {
           member_id: "400", inviter_id: "401", invite_code: "InviteCode1",
           source: "invite", joined_at: "2026-12-26T12:00:00Z",
           account_created_at: "2024-01-01T00:00:00Z",
+          account_age_days_at_join: 1090, new_account_at_join: false,
+        }, {
+          member_id: "402", inviter_id: null, invite_code: null,
+          source: "unknown", joined_at: "2026-12-26T12:00:00Z",
+          account_created_at: "2026-12-25T12:00:00Z",
+          account_age_days_at_join: 1, new_account_at_join: true,
         }],
         invite_leaderboard: [{ inviter_id: "401", invite_count: 1 }],
       });
@@ -79,6 +85,7 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.getByText("Inviter 401 · Code InviteCode1 · invite")).toBeInTheDocument();
     expect(await screen.findByText("#1 · Member 401")).toBeInTheDocument();
     expect(screen.getByText("1 confirmed invite")).toBeInTheDocument();
+    expect(screen.getByText("New account (1 day(s) old at join)")).toBeInTheDocument();
     expect(screen.getByLabelText("Welcome message")).toHaveValue("Welcome {mention} to {server}");
     expect(screen.getByLabelText("Optional welcome DM")).toHaveValue("Hello {user}");
     expect(screen.getByLabelText("Leave channel ID")).toHaveValue("301");

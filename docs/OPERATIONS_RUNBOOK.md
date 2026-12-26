@@ -2289,3 +2289,9 @@ Invite create/delete events are received through the Discord invite gateway
 intent, which Calypsa enables automatically. The bot still needs Manage Server
 permission for the REST invite-use list; the gateway intent does not replace
 that permission.
+
+
+The Invite activity list also flags accounts created fewer than seven full
+days before joining. This is an informational review signal, not proof that an
+account is fake; it never triggers automatic moderation. Missing or
+inconsistent timestamps are reported as unavailable.
