@@ -2930,3 +2930,14 @@ async def test_slash_moderation_reports_unknown_and_partial_outcomes(monkeypatch
     assert expected_phrase in message
     assert "Case #5502" in message
     assert ("Moderation blocked" in message) is (outcome_type == "denied")
+
+def test_prefix_and_slash_legacy_reaction_commands_preflight_panel_conflicts():
+    from calypsa.prefix_commands import PrefixCommands
+    import calypsa.command_parity as parity_module
+
+    prefix_source = inspect.getsource(PrefixCommands.roles_reaction_add_prefix)
+    slash_source = inspect.getsource(parity_module.roles_reaction_add.callback)
+
+    for source in (prefix_source, slash_source):
+        assert "validate_legacy_reaction_target" in source
+        assert source.index("validate_legacy_reaction_target") < source.index("message.add_reaction")
