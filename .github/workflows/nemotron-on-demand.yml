@@ -52,6 +52,12 @@ jobs:
           ruby -ryaml -e '
           workflow = YAML.load_file(".github/workflows/nemotron-on-demand.yml")
           steps = workflow.fetch("jobs").fetch("review").fetch("steps")
+          guard_step = steps.find { |entry| entry["name"] == "Validate PR origin before exposing OpenRouter key" }
+          abort "PR origin guard step is missing" unless guard_step
+          guard_match = guard_step.fetch("run").match(/python - <<.PY.\n(.*?)\nPY/m)
+          abort "PR origin guard Python heredoc is missing" unless guard_match
+          File.write("/tmp/calypsa_ai_preflight.py", guard_match[1])
+
           step = steps.find { |entry| entry["name"] == "Run selected AI model through OpenRouter" }
           abort "AI review step is missing" unless step
           script = step.fetch("run")
@@ -64,9 +70,12 @@ jobs:
           helper = match[1].match(/^import re\n.*?(?=^api_key = os\.environ)/m)
           abort "Secret redactor helper is missing" unless helper
           File.write("/tmp/calypsa_ai_redactor.py", helper[0])
-          puts "Workflow YAML and embedded Python extracted successfully."
+          options = File.read(".github/workflows/nemotron-on-demand.yml").scan(/^          - (~?(?:nvidia|google|particle-ai|z-ai|recursive|prime-intellect)\/[^ \n]+)$/).flatten
+          allowed = script.scan(/^\s+"(~?(?:nvidia|google|particle-ai|z-ai|recursive|prime-intellect)\/[^"]+)",?$/).flatten
+          abort "Dropdown model options and Python allowlist differ" unless options.sort == allowed.sort
+          puts "Workflow YAML, model allowlist, and embedded Python extracted successfully."
           '
-          python -m py_compile /tmp/calypsa_ai_review.py
+          python -m py_compile /tmp/calypsa_ai_preflight.py /tmp/calypsa_ai_review.py
           python /tmp/calypsa_ai_redactor.py
 
   review:
@@ -77,6 +86,50 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Validate PR origin before exposing OpenRouter key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          pr_number = os.environ["PR_NUMBER"]
+          token = os.environ["GH_TOKEN"]
+          url = f"https://api.github.com/repos/{repo}/pulls/{pr_number}"
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "Calypsa-PR-Origin-Guard",
+          }
+          request = urllib.request.Request(url, headers=headers)
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  pull_request = json.loads(response.read())
+          except urllib.error.HTTPError as exc:
+              detail = exc.read(1000).decode("utf-8", errors="replace")
+              raise SystemExit(
+                  f"::error::Cannot validate PR #{pr_number}: GitHub HTTP {exc.code}: {detail}"
+              ) from exc
+
+          head_repo = (pull_request.get("head") or {}).get("repo") or {}
+          base_repo = (pull_request.get("base") or {}).get("repo") or {}
+          if head_repo.get("full_name") != repo or base_repo.get("full_name") != repo:
+              raise SystemExit(
+                  "::error::AI review is disabled for fork-originated PRs. "
+                  "The PR head and base must both belong to this repository."
+              )
+          if pull_request.get("state") != "open":
+              raise SystemExit(f"::error::PR #{pr_number} is not open.")
+          print(f"Validated same-repository PR #{pr_number}.")
+          PY
+
       - name: Run selected AI model through OpenRouter
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
