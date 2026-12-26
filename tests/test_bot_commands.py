@@ -2801,3 +2801,12 @@ def test_role_panel_handlers_hold_shared_database_lock_through_mutation():
         assert "shared=True" in source[lock_start:mutation]
         assert "session=panel_session" in source
         assert mutation < unlock_scope_end
+
+
+def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_operations():
+    source = inspect.getsource(bot_module.lockdown_command)
+    assert '"channels.lockdown"' in source
+    assert 'for permission in ("channels.lockdown", "channels.lock")' not in source
+    assert "slowmode, allow_lockdown=True" in source
+    assert "interaction.guild, actor, allow_lockdown=True" in source
+    assert "channel, actor, allow_lockdown=True" in source

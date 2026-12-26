@@ -38,7 +38,7 @@ class ChannelManagementService:
 
     async def _authorize(
         self, channel: discord.abc.GuildChannel, actor: discord.Member, action: str,
-        discord_permission: str,
+        discord_permission: str, *, allow_lockdown: bool = False,
     ) -> discord.Member:
         if action not in self.REQUIRED_PERMISSIONS:
             raise ChannelManagementError("Unsupported channel action.")
@@ -56,11 +56,19 @@ class ChannelManagementService:
             user_id=actor.id,
             is_guild_owner=(actor.id == channel.guild.owner_id),
         )
-        decision = await self.rbac.check(subject, self.REQUIRED_PERMISSIONS[action])
+        required_permission = self.REQUIRED_PERMISSIONS[action]
+        decision = await self.rbac.check(subject, required_permission)
+        if not decision.allowed and allow_lockdown and action in {"lock", "unlock", "slowmode"}:
+            # A server-wide lockdown grant authorizes its constituent bulk
+            # operations, but does not grant the same per-channel actions.
+            decision = await self.rbac.check(subject, "channels.lockdown")
         if not decision.allowed:
-            raise ChannelManagementError(
-                f"Missing Calypsa permission: {self.REQUIRED_PERMISSIONS[action]}."
+            required = (
+                f"{required_permission} or channels.lockdown"
+                if allow_lockdown and action in {"lock", "unlock", "slowmode"}
+                else required_permission
             )
+            raise ChannelManagementError(f"Missing Calypsa permission: {required}.")
         return bot_member
 
     async def _serialize_channel_lock_state(self, guild_id: int, channel_id: int) -> None:
@@ -100,8 +108,13 @@ class ChannelManagementService:
         await self.session.commit()
         return len(deleted)
 
-    async def lock(self, channel: discord.abc.GuildChannel, actor: discord.Member) -> None:
-        await self._authorize(channel, actor, "lock", "manage_channels")
+    async def lock(
+        self, channel: discord.abc.GuildChannel, actor: discord.Member, *,
+        allow_lockdown: bool = False,
+    ) -> None:
+        await self._authorize(
+            channel, actor, "lock", "manage_channels", allow_lockdown=allow_lockdown,
+        )
         await self._serialize_channel_lock_state(channel.guild.id, channel.id)
         existing = await self.session.scalar(
             select(ChannelLockState).where(
@@ -231,8 +244,13 @@ class ChannelManagementService:
         ))
         await self.session.commit()
 
-    async def unlock(self, channel: discord.abc.GuildChannel, actor: discord.Member) -> None:
-        await self._authorize(channel, actor, "unlock", "manage_channels")
+    async def unlock(
+        self, channel: discord.abc.GuildChannel, actor: discord.Member, *,
+        allow_lockdown: bool = False,
+    ) -> None:
+        await self._authorize(
+            channel, actor, "unlock", "manage_channels", allow_lockdown=allow_lockdown,
+        )
         await self._serialize_channel_lock_state(channel.guild.id, channel.id)
         state = await self.session.scalar(
             select(ChannelLockState).where(
@@ -321,7 +339,8 @@ class ChannelManagementService:
         await self.session.commit()
 
     async def unlock_all(
-        self, guild: discord.Guild, actor: discord.Member,
+        self, guild: discord.Guild, actor: discord.Member, *,
+        allow_lockdown: bool = False,
     ) -> tuple[int, list[str]]:
         """Restore every saved Calypsa lock in a server, preserving failed states."""
         channel_ids = list((await self.session.scalars(
@@ -336,7 +355,7 @@ class ChannelManagementService:
                 failures.append(f"Channel ID {channel_id}: channel no longer exists; saved state retained.")
                 continue
             try:
-                await self.unlock(channel, actor)
+                await self.unlock(channel, actor, allow_lockdown=allow_lockdown)
                 restored += 1
             except ChannelManagementError as exc:
                 failures.append(f"{channel.name}: {exc}")
@@ -345,11 +364,14 @@ class ChannelManagementService:
         return restored, failures
 
     async def slowmode(
-        self, channel: discord.TextChannel, actor: discord.Member, seconds: int,
+        self, channel: discord.TextChannel, actor: discord.Member, seconds: int, *,
+        allow_lockdown: bool = False,
     ) -> None:
         if type(seconds) is not int or not 0 <= seconds <= 21600:
             raise ChannelManagementError("Slowmode must be an integer between 0 and 21600 seconds.")
-        await self._authorize(channel, actor, "slowmode", "manage_channels")
+        await self._authorize(
+            channel, actor, "slowmode", "manage_channels", allow_lockdown=allow_lockdown,
+        )
         try:
             await channel.edit(
                 slowmode_delay=seconds,

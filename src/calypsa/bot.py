@@ -2185,7 +2185,9 @@ async def lockdown_command(
                 async with semaphore:
                     try:
                         async with client.database.session() as session:
-                            await ChannelManagementService(session).slowmode(channel, actor, duration)
+                            await ChannelManagementService(session).slowmode(
+                                channel, actor, duration, allow_lockdown=True,
+                            )
                         return True, None
                     except ChannelManagementError as exc:
                         return False, f"#{channel.name}: {exc}"
@@ -2227,7 +2229,7 @@ async def lockdown_command(
                     )
                     return
                 restored, failures = await ChannelManagementService(session).unlock_all(
-                    interaction.guild, actor
+                    interaction.guild, actor, allow_lockdown=True,
                 )
             message = (
                 "✅ **Full-server lockdown successfully disabled.**\n"
@@ -2249,13 +2251,12 @@ async def lockdown_command(
     try:
         async with client.database.session() as session:
             rbac = RBACService(session)
-            for permission in ("channels.lockdown", "channels.lock"):
-                decision = await rbac.check(subject, permission)
-                if not decision.allowed:
-                    await interaction.followup.send(
-                        f"Missing Calypsa permission: {permission}.", ephemeral=True
-                    )
-                    return
+            decision = await rbac.check(subject, "channels.lockdown")
+            if not decision.allowed:
+                await interaction.followup.send(
+                    "Missing Calypsa permission: channels.lockdown.", ephemeral=True
+                )
+                return
         channels = list(interaction.guild.channels)
         if not channels:
             await interaction.followup.send(
@@ -2267,7 +2268,9 @@ async def lockdown_command(
         for channel in channels:
             try:
                 async with client.database.session() as session:
-                    await ChannelManagementService(session).lock(channel, actor)
+                    await ChannelManagementService(session).lock(
+                        channel, actor, allow_lockdown=True,
+                    )
                 locked_count += 1
             except ChannelManagementError as exc:
                 failures.append(f"{channel.name}: {exc}")

@@ -247,7 +247,9 @@ class ScheduledJobWorker:
             return channel_id
         if action == "lockdown_disable":
             async with self.database.session() as session:
-                _restored, failures = await ChannelManagementService(session).unlock_all(guild, actor)
+                _restored, failures = await ChannelManagementService(session).unlock_all(
+                    guild, actor, allow_lockdown=True,
+                )
             if failures:
                 raise ChannelManagementError("Disable lockdown partially completed; inspect affected channels before retrying.")
             return guild_id
@@ -266,9 +268,13 @@ class ScheduledJobWorker:
                             ))
                             if existing is not None:
                                 return
-                            await ChannelManagementService(session).lock(channel, actor)
+                            await ChannelManagementService(session).lock(
+                                channel, actor, allow_lockdown=True,
+                            )
                         else:
-                            await ChannelManagementService(session).slowmode(channel, actor, slowmode_seconds)
+                            await ChannelManagementService(session).slowmode(
+                                channel, actor, slowmode_seconds, allow_lockdown=True,
+                            )
                 except Exception as exc:
                     failures.append(f"{channel.id}: {str(exc)[:180]}")
         await asyncio.gather(*(one(ch) for ch in channels))

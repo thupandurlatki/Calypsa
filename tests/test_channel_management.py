@@ -940,3 +940,36 @@ async def test_purge_definite_discord_rejection_is_not_marked_ambiguous():
             channel.purge.assert_awaited_once()
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_lockdown_permission_authorizes_bulk_channel_operations_only_when_explicit():
+    service = ChannelManagementService(object())
+    guild = SimpleNamespace(id=990, owner_id=991, me=SimpleNamespace(id=992))
+    actor = SimpleNamespace(id=993, guild=guild)
+    channel = SimpleNamespace(
+        guild=guild,
+        permissions_for=lambda _member: SimpleNamespace(manage_channels=True),
+    )
+    checked = []
+
+    async def check(_subject, permission):
+        checked.append(permission)
+        return SimpleNamespace(allowed=permission == "channels.lockdown")
+
+    service.rbac = SimpleNamespace(check=AsyncMock(side_effect=check))
+    for action in ("lock", "unlock", "slowmode"):
+        assert await service._authorize(
+            channel, actor, action, "manage_channels", allow_lockdown=True,
+        ) is guild.me
+
+    assert checked == [
+        "channels.lock", "channels.lockdown",
+        "channels.unlock", "channels.lockdown",
+        "channels.slowmode", "channels.lockdown",
+    ]
+
+    checked.clear()
+    with pytest.raises(ChannelManagementError, match="channels.lock"):
+        await service._authorize(channel, actor, "lock", "manage_channels")
+    assert checked == ["channels.lock"]
