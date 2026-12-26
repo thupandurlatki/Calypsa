@@ -5623,3 +5623,93 @@ well as a second `asyncio.CancelledError`, then re-raise the original failure.
 This prevents an unexpected runtime/transport bug during cleanup from replacing
 the cancellation that triggered compensation. No schema, migration, dependency
 or Railway variable changes are required.
+
+
+### Part 632 — retry Discord panel deletion after API cancellation
+
+The Dashboard deletes the panel's PostgreSQL mappings under the exclusive
+cross-service lock, commits them, and then deletes the Discord message. If the
+API task is cancelled during that external DELETE, the mappings are safely gone
+and the message is inert, but the requested cleanup may be incomplete. Retry
+the idempotent Discord DELETE once after catching cancellation, with
+`allow_not_found=True`, then re-raise the original cancellation. If the retry
+fails, log it and preserve the same inert-message guarantee. Endpoint tests
+cover both a successful retry and a failed retry. No schema, migration,
+dependency or Railway variable changes are required.
+
+
+### Part 633 — prove panel cancellation rollback against PostgreSQL
+
+The endpoint-level unit tests model session rollback with a fake context manager.
+Add a second layer that runs the real Dashboard route, SQLAlchemy AsyncSession,
+PostgreSQL transaction and cross-service advisory lock against the dedicated CI
+PostgreSQL service. Inject cancellation during Discord PATCH and reaction PUT
+after the mappings and audit event have been flushed. Query PostgreSQL from a
+new session to prove both row sets were rolled back, and assert the compensating
+Discord DELETE was attempted. Wire the test into the PostgreSQL integration
+job after Alembic upgrade/check. No production schema or runtime configuration
+changes are needed.
+
+
+### Part 634 — prove committed inert state after panel-deletion cancellation
+
+Add the PostgreSQL counterpart to Part 632's fake-session endpoint test. Seed
+a real ReactionRole mapping, call the registered Dashboard delete route with
+the production exclusive advisory lock, and cancel the first Discord DELETE.
+The endpoint must retry the idempotent external delete once while preserving
+the original cancellation. From a fresh database session, verify the role
+mapping is gone and exactly one `reaction_role_panel_deleted` audit event is
+committed, both when retry succeeds and when it raises an unexpected error.
+Wire this test into the PostgreSQL integration job. No schema, migration,
+runtime dependency or Railway variable changes are required.
+
+
+### Part 635 — make failed Discord panel deletion retryable from the Dashboard
+
+The panel deletion flow intentionally commits mapping removal before calling
+Discord, so an external DELETE failure leaves an inert message and returns an
+actionable 502. The Dashboard keeps the failed panel visible after a mutation
+error, but a second click previously returned 404 because the authoritative
+ReactionRole rows were already deleted. Use the existing
+`reaction_role_panel_deleted` audit event (guild, message ID and channel ID)
+as a durable retry locator when no mappings remain. Retry the idempotent Discord
+DELETE without writing a second audit event. Preserve 404 when there is no
+mapping and no prior deletion event, and keep legacy mappings protected. No
+schema, migration, dependency or Railway configuration changes are required.
+
+
+### Part 636 — cover Dashboard retry UX after a partial role-panel deletion
+
+Part 635 makes the API retryable through the existing Dashboard Delete panel
+action after a first Discord message DELETE fails. Add a frontend interaction
+test that loads a published panel, returns the API's actionable 502 on the
+first delete, verifies the panel and its delete action remain visible, then
+clicks again and verifies a successful response/notice. The test also asserts
+exactly two one-shot DELETE requests were made. No frontend production behavior,
+API contract, permissions, schema, dependency or Railway variable changes are
+needed; this protects the current UI mutation semantics against regressions.
+
+
+### Part 637 — make failed role-panel cleanup guidance match the retry path
+
+Part 635 made a failed Discord DELETE retryable from the Dashboard, but the
+502 detail still told operators to manually delete the Discord message
+immediately. Update the error to recommend clicking Delete panel again first,
+and retain manual deletion only as a fallback if Discord remains unavailable.
+Extend both the API retry test and Dashboard interaction test to assert the
+guidance is visible and actionable. No request/response shape, permission,
+schema, dependency or Railway variable changes are required.
+
+
+### Part 638 — verify user retry after cancellation and failed compensation
+
+Parts 632 and 634 preserve the inert database state when cancellation occurs
+during Discord panel deletion and the one best-effort DELETE retry also fails.
+Part 635 lets the Dashboard recover the channel from the prior deletion audit
+event when the panel mapping is already gone. Extend the real PostgreSQL
+integration test to exercise these together: cancel the first Discord DELETE,
+make the compensating retry fail, then issue a second Dashboard DELETE request.
+The second request must use the committed audit record, finish the idempotent
+Discord DELETE, leave zero ReactionRole rows and keep exactly one
+`reaction_role_panel_deleted` audit event. No runtime behavior, schema,
+migration, dependency or Railway variable changes are required.

@@ -128,4 +128,58 @@ describe("DashboardExtensions guild isolation", () => {
     });
     expect(screen.queryByDisplayValue("stale-role-from-server-100")).not.toBeInTheDocument();
   });
+
+  it("keeps a disabled role panel available for retry when Discord message deletion fails", async () => {
+    let deleteAttempts = 0;
+    const panelMessageId = "123456789012345678";
+    const roleData = {
+      autorole: null,
+      reaction_roles: [],
+      reaction_panels: [{
+        message_id: panelMessageId,
+        channel_id: "223456789012345678",
+        panel_type: "reaction" as const,
+        selection_mode: "multi" as const,
+        options: [{ emoji: "✅", role_id: "323456789012345678" }],
+        created_at: null,
+      }],
+      temporary_roles: [],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleData);
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/roles/reaction-panels/" + panelMessageId) && init?.method === "DELETE") {
+        deleteAttempts += 1;
+        if (deleteAttempts === 1) {
+          return new Response(JSON.stringify({
+            detail: "The role panel was disabled and its mappings were deleted, but Discord could not remove the message. Try Delete panel again; if Discord remains unavailable, delete that message manually.",
+          }), { status: 502, headers: { "Content-Type": "application/json" } });
+        }
+        return jsonResponse({ deleted: true, message_id: panelMessageId });
+      }
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Channel 223456789012345678 · Message " + panelMessageId + " · 1 options")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete panel" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try Delete panel again");
+    expect(screen.getByText("Channel 223456789012345678 · Message " + panelMessageId + " · 1 options")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete panel" }));
+    expect(await screen.findByText("Role panel deleted from Discord.")).toBeInTheDocument();
+    await waitFor(() => expect(deleteAttempts).toBe(2));
+    expect(fetchMock.mock.calls.filter(([input, init]) =>
+      String(input).endsWith("/roles/reaction-panels/" + panelMessageId) && init?.method === "DELETE"
+    )).toHaveLength(2);
+  });
+
 });

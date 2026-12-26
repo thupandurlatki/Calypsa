@@ -1940,3 +1940,74 @@ activated. The cleanup-error matrix also injects an unexpected runtime
 exception in addition to HTTP failure and repeated cancellation. All cleanup
 failures must be logged while the original request cancellation remains the
 propagated exception.
+
+
+## Cancellation while deleting a role panel (Part 632)
+
+The delete endpoint commits the removal of panel mappings before calling
+Discord. If cancellation occurs during the message DELETE, it retries that
+idempotent operation once and then propagates the original cancellation. A
+failed retry is logged; the role mappings are already removed, so the remaining
+message cannot grant roles. Run
+`tests/test_dashboard_reaction_panel_deletion_cancellation.py` when changing
+this sequence. Confirm the test covers both successful and failed retries.
+
+
+## Real PostgreSQL role-panel rollback test (Part 633)
+
+Run `tests/test_dashboard_reaction_panel_cancellation_postgres.py` in the
+PostgreSQL CI job after migrations are upgraded. The test uses a real
+AsyncSession and advisory lock, cancels after the mappings and creation audit
+event have been flushed, then queries through a new session to verify both
+sets of rows were rolled back. It covers cancellation during message PATCH
+and reaction PUT. The local fake-session test remains a fast unit-level
+guard; this integration test is the proof of the actual production database
+transaction behavior.
+
+
+## PostgreSQL verification for role-panel deletion cancellation (Part 634)
+
+Run `tests/test_dashboard_reaction_panel_deletion_cancellation_postgres.py`
+after the migration chain is applied. It seeds a real panel mapping, calls the
+actual Dashboard DELETE route under the PostgreSQL exclusive advisory lock,
+cancels the first Discord request and checks the second attempt. A fresh
+session must observe zero remaining ReactionRole mappings and one committed
+deletion audit event, regardless of whether the retry succeeds. This confirms
+that interrupted external cleanup cannot reactivate the panel.
+
+
+## Retry a role-panel message after mapping removal (Part 635)
+
+If the first Discord DELETE fails after role mappings are committed as deleted,
+the Dashboard can retry the same delete action. The API uses the existing
+`reaction_role_panel_deleted` audit event to recover the original channel ID
+when no mappings remain, then repeats the idempotent Discord DELETE without
+adding another audit row. This keeps the UI retry button useful while the panel
+remains inert. A request for a message with neither mappings nor a deletion
+audit record still returns 404.
+
+
+## Dashboard retry interaction for failed panel deletion (Part 636)
+
+Run the DashboardExtensions interaction test that simulates a first DELETE
+response of 502 followed by success. The published panel should remain visible
+after the error, keep its Delete panel action enabled once the request finishes,
+and accept a second explicit click. The test checks exactly two DELETE calls;
+the Dashboard must not automatically replay a mutation.
+
+
+## Operator guidance after a failed role-panel message DELETE (Part 637)
+
+A 502 after mapping removal now explains the correct recovery order: click
+Delete panel again to retry the idempotent Discord DELETE; manually delete the
+Discord message only if Discord continues to be unavailable. The API unit test
+and Dashboard interaction test assert the retry instruction is present.
+
+
+## Follow-up retry after cancelled panel deletion (Part 638)
+
+The PostgreSQL deletion-cancellation integration test also exercises the full
+recovery sequence: first Discord DELETE is cancelled, the handler's immediate
+retry fails, and a later Dashboard DELETE call uses the committed deletion
+audit event to recover the channel and finish cleanup. Check that the final
+database state has no panel mapping and exactly one deletion audit record.

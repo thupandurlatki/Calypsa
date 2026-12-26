@@ -796,3 +796,57 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cancellation during message activation and reaction seeding still removes the partial message.
 - [ ] Verify HTTP errors, unexpected runtime errors and a second cancellation during cleanup are logged.
 - [ ] Verify all cleanup failure variants preserve the original request cancellation.
+
+
+## Cancellation during role-panel deletion (Part 632)
+
+- [ ] Verify the panel mapping deletion and audit event commit before the external Discord DELETE.
+- [ ] Verify cancellation during Discord DELETE causes one idempotent retry with allow-not-found behavior.
+- [ ] Verify a successful retry still propagates the original request cancellation.
+- [ ] Verify a failed retry is logged and the already-removed mapping set leaves the message inert.
+
+
+## PostgreSQL transaction rollback for role-panel cancellation (Part 633)
+
+- [ ] Verify the dedicated PostgreSQL CI job executes the new Dashboard cancellation integration test after Alembic upgrade/check.
+- [ ] Verify cancellation during PATCH and PUT rolls back all ReactionRole mappings.
+- [ ] Verify the associated `reaction_role_panel_created` audit event is also rolled back.
+- [ ] Verify the compensating Discord DELETE is attempted after rollback.
+
+
+## PostgreSQL verification for panel-deletion cancellation (Part 634)
+
+- [ ] Verify the dedicated PostgreSQL CI job executes the deletion-cancellation integration test after Alembic upgrade/check.
+- [ ] Verify the real route commits mapping removal and its audit event before Discord cleanup.
+- [ ] Verify cancellation triggers a second Discord DELETE attempt.
+- [ ] Verify a fresh session sees no ReactionRole mappings and exactly one deletion audit event after both successful and failed retries.
+
+
+## Retry previously disabled role-panel messages (Part 635)
+
+- [ ] Verify a Discord DELETE failure returns an actionable error after mappings and the audit event commit.
+- [ ] Verify a second Dashboard DELETE request reads the prior deletion audit event and retries Discord cleanup.
+- [ ] Verify the retry does not create a duplicate deletion audit event.
+- [ ] Verify a missing message with no mapping and no prior deletion event still returns 404.
+- [ ] Verify mixed legacy reaction mappings remain protected by the existing 409 conflict behavior.
+
+
+## Dashboard retry interaction for panel deletion (Part 636)
+
+- [ ] Verify the Dashboard keeps the panel visible and retry button available after an actionable 502 from Discord message deletion.
+- [ ] Verify a second explicit click succeeds and only two one-shot DELETE requests were sent.
+- [ ] Verify the frontend does not automatically replay the failed mutation.
+
+
+## User-facing role-panel retry guidance (Part 637)
+
+- [ ] Verify the 502 detail recommends retrying Delete panel before manual Discord cleanup.
+- [ ] Verify the Dashboard surfaces the retry instruction after the first failed deletion.
+- [ ] Verify manual deletion is described only as the fallback when Discord remains unavailable.
+
+
+## Follow-up retry after failed cancellation cleanup (Part 638)
+
+- [ ] Verify a PostgreSQL test cancels the first Discord DELETE and fails the in-handler retry.
+- [ ] Verify a later Dashboard DELETE request recovers the channel from the committed audit record and succeeds.
+- [ ] Verify the follow-up cleanup removes no extra database rows and does not duplicate the deletion audit event.

@@ -257,10 +257,10 @@ def test_dashboard_panel_deletion_uses_exclusive_cross_service_lock():
     handler = source[delete_route:legacy_route]
 
     lock = handler.index("reaction_role_panel_access_lock(")
-    discord_delete = handler.index('"DELETE", f"/channels/{channel_id}/messages/{mid}"')
     database_cleanup = handler.index("await session.delete(row)")
-    assert handler.index("shared=False", lock) < discord_delete
-    assert database_cleanup < discord_delete
+    delete_path = handler.index('delete_path = f"/channels/{channel_id}/messages/{mid}"')
+    discord_delete = handler.index('"DELETE", delete_path', delete_path)
+    assert handler.index("shared=False", lock) < database_cleanup < delete_path < discord_delete
 
 
 def test_dashboard_role_panel_persists_mappings_before_activating_discord_message():

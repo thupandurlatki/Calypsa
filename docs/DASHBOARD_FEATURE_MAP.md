@@ -109,3 +109,17 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Cleanup interruption is also handled: if a second task cancellation arrives during the compensating Discord DELETE, the Dashboard API logs the cleanup interruption and preserves the original cancellation; any leftover message remains inert because its mappings were rolled back (Part 630).
 
 - Cancellation regression coverage now includes rollback during mapping flush before Discord activation and cleanup failures from HTTP errors, unexpected runtime exceptions and repeated task cancellation; all preserve the original request cancellation (Part 631).
+
+- Dashboard panel deletion retries the idempotent Discord message DELETE once when the request is cancelled after mapping removal commits, then propagates the original cancellation; a failed retry is logged while the panel remains inert because its mappings are gone (Part 632).
+
+- A dedicated PostgreSQL integration test now exercises cancellation after role-panel mappings and the creation audit event are flushed, proving through a fresh session that both roll back on PATCH/PUT cancellation and the partial Discord message receives a compensating DELETE (Part 633).
+
+- A PostgreSQL integration test now proves that cancellation during Dashboard panel deletion still leaves the authoritative mapping removed and one deletion audit event committed; it also verifies the idempotent Discord DELETE retry when the first request is cancelled (Part 634).
+
+- If Discord message removal fails after panel mappings are deleted, the Dashboard can retry its delete action using the original deletion audit record to recover the channel ID; retry does not add another audit event, and the disabled message remains unable to assign roles (Part 635).
+
+- The Dashboard role-panel list keeps a panel and its Delete panel action visible after the API reports that mapping removal succeeded but Discord message cleanup failed; operators can explicitly retry the idempotent delete from the same UI (Part 636).
+
+- When Discord cannot remove a message after panel mappings have been disabled, the error now tells the operator to retry Delete panel first and manually delete the Discord message only if Discord remains unavailable (Part 637).
+
+- PostgreSQL coverage now exercises the complete deletion recovery chain: cancellation during the first Discord DELETE, failed in-handler retry, and a later Dashboard retry that succeeds using the committed deletion audit record without recreating panel mappings or duplicating its audit event (Part 638).
