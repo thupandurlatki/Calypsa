@@ -6153,3 +6153,20 @@ Add an API regression with multiple historical mappings across distinct
 reaction-panel emoji options and an identity-call counter proving option
 normalization is linear in the panel-option and candidate counts. No schema, migration, RBAC, API contract,
 Dashboard control, command, or Railway variable change is required.
+
+
+### Part 666 — verify channel isolation in historical reaction conflicts
+
+Part 665 indexes conflicts by `(message_id, channel_id, emoji_identity)`. Its
+integration regression already covers multiple distinct historical reaction
+mappings, but it did not prove that a malformed legacy row with the same
+message ID and emoji but a different stored channel cannot be reported as a
+collision. Such inconsistent rows can exist after manual or legacy database
+writes even though Discord message IDs are globally unique.
+
+Extend the Dashboard lifecycle API test with that deliberately inconsistent
+row. Confirm SQL candidate filtering can find it by its message/emoji values,
+while the final indexed identity lookup rejects it because the channel differs.
+Keep it out of the conflict list and the appended remediation rows. No runtime
+code, schema, migration, RBAC, API contract, Dashboard control, command, or
+Railway variable changes are required.
