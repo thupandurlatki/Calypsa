@@ -47,6 +47,22 @@ class RoleLifecycleService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    async def validate_legacy_reaction_target(self, guild_id: int, message_id: int) -> None:
+        """Reject legacy mappings on messages already owned by an interactive role panel."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        await self._serialize_reaction_role_panel_configuration(guild_id, message_id)
+        existing_emojis = list((await self.session.scalars(
+            select(ReactionRole.emoji).where(
+                ReactionRole.guild_id == guild_id,
+                ReactionRole.message_id == message_id,
+            )
+        )).all())
+        if any(value.startswith("__calypsa_") for value in existing_emojis):
+            raise RoleLifecycleError(
+                "This message is already a Calypsa role panel. Add or edit its options in Dashboard instead of creating a legacy reaction mapping."
+            )
+
     @staticmethod
     def _validate_id(
         value: object, label: str, *, maximum: int = 9_223_372_036_854_775_807,
@@ -160,21 +176,9 @@ class RoleLifecycleService:
         emoji = emoji.strip()
         if not emoji or len(emoji) > 100:
             raise RoleLifecycleError("Emoji must contain 1–100 characters.")
-        # Legacy single-reaction mappings and interactive panels share the
-        # same Discord message event stream. Serialize this check with panel
-        # creation/deletion, and never allow both mapping formats on one message:
-        # the raw emoji event would otherwise match two role assignments.
-        await self._serialize_reaction_role_panel_configuration(guild_id, message_id)
-        existing_emojis = list((await self.session.scalars(
-            select(ReactionRole.emoji).where(
-                ReactionRole.guild_id == guild_id,
-                ReactionRole.message_id == message_id,
-            )
-        )).all())
-        if any(value.startswith("__calypsa_") for value in existing_emojis):
-            raise RoleLifecycleError(
-                "This message is already a Calypsa role panel. Add or edit its options in Dashboard instead of creating a legacy reaction mapping."
-            )
+        # Legacy mappings and interactive panels share one raw-reaction event
+        # stream. The locked check prevents the same message from holding both.
+        await self.validate_legacy_reaction_target(guild_id, message_id)
         await self._serialize_reaction_role_configuration(guild_id, message_id, emoji)
         item = await self.session.scalar(select(ReactionRole).where(
             ReactionRole.guild_id == guild_id, ReactionRole.message_id == message_id,
