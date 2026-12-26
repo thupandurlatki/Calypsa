@@ -85,7 +85,7 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.getByText("Inviter 401 · Code InviteCode1 · invite")).toBeInTheDocument();
     expect(await screen.findByText("#1 · Member 401")).toBeInTheDocument();
     expect(screen.getByText("1 confirmed invite")).toBeInTheDocument();
-    expect(screen.getByText(/New account \(1 day\(s\) old at join\)/)).toBeInTheDocument();
+    expect(screen.getByText(/New account \(1 day old at join\)/)).toBeInTheDocument();
     expect(screen.getByLabelText("Welcome message")).toHaveValue("Welcome {mention} to {server}");
     expect(screen.getByLabelText("Optional welcome DM")).toHaveValue("Hello {user}");
     expect(screen.getByLabelText("Leave channel ID")).toHaveValue("301");

@@ -714,7 +714,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                           <small>
                             {date(item.joined_at)} · Account created {date(item.account_created_at)}
                             {item.new_account_at_join && item.account_age_days_at_join !== null
-                              ? ` · New account (${item.account_age_days_at_join} day(s) old at join)`
+                              ? ` · New account (${item.account_age_days_at_join} ${item.account_age_days_at_join === 1 ? "day" : "days"} old at join)`
                               : item.account_age_days_at_join === null
                                 ? " · Account age unavailable"
                                 : ` · Account age ${item.account_age_days_at_join} day(s) at join`}
