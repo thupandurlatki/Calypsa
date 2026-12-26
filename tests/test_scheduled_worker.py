@@ -271,7 +271,7 @@ async def test_ambiguous_dashboard_purge_is_marked_delivery_unknown_not_retried(
 
     async def ambiguous_purge(_guild_id, _payload, _job_id):
         calls.append("purge")
-        raise ChannelManagementError("Discord rejected the purge operation.")
+        raise ChannelManagementError("Purge outcome is unknown; Discord may have deleted some messages.")
 
     worker.handlers["channel_action"] = ambiguous_purge
     try:

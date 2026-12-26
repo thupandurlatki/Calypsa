@@ -604,7 +604,7 @@ class ScheduledJobWorker:
                         "partially completed" in str(exc).casefold()
                         or (
                             job.payload.get("action") == "purge"
-                            and "discord rejected the purge operation" in str(exc).casefold()
+                            and "purge outcome is unknown" in str(exc).casefold()
                         )
                     )
                 )
