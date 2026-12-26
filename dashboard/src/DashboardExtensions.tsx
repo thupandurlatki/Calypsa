@@ -7,7 +7,7 @@ type Capabilities = {
   community: boolean; community_suggest: boolean; community_report: boolean; community_poll: boolean;
   roles: boolean; security: boolean; audit_view: boolean; audit_manage: boolean; voice: boolean;
   warning_policy: boolean; mute_role: boolean; blacklist: boolean; allowlist: boolean;
-  channel_lock: boolean; channel_unlock: boolean; channel_slowmode: boolean;
+  channel_lock: boolean; channel_unlock: boolean; channel_slowmode: boolean; channel_purge: boolean;
 };
 
 type CommunityData = {
@@ -145,6 +145,9 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [channelTarget, setChannelTarget] = useState("");
   const [slowmodeTarget, setSlowmodeTarget] = useState("");
   const [slowmodeSeconds, setSlowmodeSeconds] = useState("5");
+  const [purgeTarget, setPurgeTarget] = useState("");
+  const [purgeAmount, setPurgeAmount] = useState("10");
+  const [purgeConfirmation, setPurgeConfirmation] = useState("");
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
   const [audit, setAudit] = useState<AuditData | null>(null);
   const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
@@ -226,7 +229,7 @@ export default function DashboardExtensions({ guildId }: Props) {
         (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(requestBase + "/moderation/policies") : Promise.resolve(null),
         caps.allowlist ? request<AllowlistData>(requestBase + "/security/allowlist") : Promise.resolve(null),
         caps.voice ? request<VoiceRuntime>(requestBase + "/voice/runtime") : Promise.resolve(null),
-        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode)
+        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge)
           ? request<ChannelCatalogData>(requestBase + "/channels/catalog").catch(() => ({channels:[]}))
           : Promise.resolve({channels:[]})
       );
@@ -255,6 +258,9 @@ export default function DashboardExtensions({ guildId }: Props) {
       const textRows = channelRows.filter(channel => channel.type === 0 || channel.type === 5);
       if (!textRows.some(channel => channel.id === slowmodeTarget)) {
         setSlowmodeTarget(textRows[0]?.id ?? "");
+      }
+      if (!textRows.some(channel => channel.id === purgeTarget)) {
+        setPurgeTarget(textRows[0]?.id ?? "");
       }
       setPolicyThreshold(String((moderationData as ModerationPolicies | null)?.warning_policy.threshold ?? 3));
       setPolicyWindow(String((moderationData as ModerationPolicies | null)?.warning_policy.window_days ?? 30));
@@ -292,6 +298,9 @@ export default function DashboardExtensions({ guildId }: Props) {
     setChannelTarget("");
     setSlowmodeTarget("");
     setSlowmodeSeconds("5");
+    setPurgeTarget("");
+    setPurgeAmount("10");
+    setPurgeConfirmation("");
     setRecovery(null);
     setAudit(null);
     setQuarantine(null);
@@ -381,7 +390,7 @@ export default function DashboardExtensions({ guildId }: Props) {
           {busy && <p role="status" className="muted">Loading server controls…</p>}
 
           {isLoadedForCurrentGuild && managementChannels.length > 0
-            && (capabilities?.channel_lock || capabilities?.channel_unlock || capabilities?.channel_slowmode) && (
+            && (capabilities?.channel_lock || capabilities?.channel_unlock || capabilities?.channel_slowmode || capabilities?.channel_purge) && (
             <section className="operations-subpanel" aria-label="Channel management">
               <div className="operations-subheading"><div><h3>Channel management</h3><p>Queue per-channel locks, unlocks and text-channel slowmode through Calypsa's audited bot worker.</p></div></div>
               {(capabilities.channel_lock || capabilities.channel_unlock) && <form className="operations-form" onSubmit={event => event.preventDefault()}>
@@ -429,6 +438,36 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <label><span>Slowmode seconds (0 disables)</span><input type="number" min="0" max="21600" value={slowmodeSeconds}
                   onChange={event => setSlowmodeSeconds(event.target.value)} required /></label>
                 <button type="submit" className="secondary-button" disabled={busy || !slowmodeTarget}>Apply slowmode</button>
+              </form>}
+              {capabilities.channel_purge && <form className="operations-form" aria-label="Purge messages" onSubmit={event => {
+                event.preventDefault();
+                const count = Number(purgeAmount);
+                if (!Number.isInteger(count) || count < 1 || count > 100 || purgeConfirmation.trim() !== `PURGE ${count}`) return;
+                void mutate(async () => {
+                  await request(base + "/channels/actions", {
+                    method:"POST", headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({
+                      action:"purge",channel_id:purgeTarget,amount:count,
+                      confirmation:purgeConfirmation.trim()
+                    })
+                  });
+                  setPurgeConfirmation("");
+                }, `Purge of ${count} message(s) queued to Calypsa.`);
+              }}>
+                <label><span>Text channel to purge</span><select value={purgeTarget} onChange={event => setPurgeTarget(event.target.value)} required>
+                  <option value="">Choose a text channel</option>
+                  {managementChannels.filter(channel => channel.type === 0 || channel.type === 5).map(channel => (
+                    <option key={channel.id} value={channel.id}>#{channel.name}</option>
+                  ))}
+                </select></label>
+                <label><span>Maximum messages (1–100)</span><input type="number" min="1" max="100" step="1" value={purgeAmount}
+                  onChange={event => { setPurgeAmount(event.target.value); setPurgeConfirmation(""); }} required /></label>
+                <label className="operations-wide"><span>Type PURGE {purgeAmount} to confirm</span><input value={purgeConfirmation}
+                  onChange={event => setPurgeConfirmation(event.target.value)} placeholder={`PURGE ${purgeAmount}`} autoComplete="off" required /></label>
+                <button type="submit" className="danger-button"
+                  disabled={busy || !purgeTarget || !Number.isInteger(Number(purgeAmount)) || Number(purgeAmount) < 1 || Number(purgeAmount) > 100 || purgeConfirmation.trim() !== `PURGE ${purgeAmount}`}>
+                  Purge messages
+                </button>
               </form>}
               <p className="operations-wide muted">The bot rechecks Discord Manage Channels and Calypsa permissions at execution time. Mutations are queued once and never automatically replayed.</p>
             </section>

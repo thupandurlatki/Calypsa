@@ -91,4 +91,36 @@ describe("Dashboard channel management", () => {
     expect(screen.queryByRole("button", { name: "Lock channel" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unlock channel" })).not.toBeInTheDocument();
   });
+
+  it("requires the exact PURGE count before queueing a destructive action", async () => {
+    const actions: Record<string, unknown>[] = [];
+    const fetchMock = channelFetch(actions, { ...baseCapabilities, channel_purge: true });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    fireEvent.change(await screen.findByLabelText("Text channel to purge"), { target: { value: "101" } });
+    fireEvent.change(screen.getByLabelText("Maximum messages (1–100)"), { target: { value: "10" } });
+    const button = screen.getByRole("button", { name: "Purge messages" });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Type PURGE 10 to confirm"), { target: { value: "PURGE" } });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Type PURGE 10 to confirm"), { target: { value: "PURGE 10" } });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(await screen.findByText("Purge of 10 message(s) queued to Calypsa.")).toBeInTheDocument();
+    expect(actions).toEqual([{
+      action: "purge", channel_id: "101", amount: 10, confirmation: "PURGE 10",
+    }]);
+  });
+
+  it("does not show purge controls without the purge permission", async () => {
+    const actions: Record<string, unknown>[] = [];
+    const fetchMock = channelFetch(actions, { ...baseCapabilities, channel_purge: false });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByLabelText("Channel to lock or unlock")).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Purge messages" })).not.toBeInTheDocument();
+  });
+
 });

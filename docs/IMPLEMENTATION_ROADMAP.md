@@ -5836,3 +5836,20 @@ capability-gated. Purge, unlock-all and full/slow/disable server-wide lockdown
 remain bot-command workflows pending separate typed-confirmation and
 multi-channel recovery design. Prefix/slash command behavior and schema remain
 unchanged.
+
+
+### Part 647 — add typed-confirmation purge to Dashboard channel management
+
+Extend the Part646 channel controls with a permission-gated text/announcement
+channel purge limited to 1–100 messages. Require the exact dynamic phrase
+`PURGE {amount}` in the UI and independently validate it at the API boundary;
+never store the confirmation text in the durable job payload. Preserve
+single-attempt, no-auto-replay mutation semantics. Purge is destructive, so
+the live bot still rechecks current membership, the `channels.purge` Calypsa
+permission, Discord Manage Messages and Read Message History at execution.
+Discord may reject after part of a purge has already happened; classify that
+specific worker error as `delivery_unknown` instead of an ordinary retryable
+or terminal failure, and keep the job out of the due queue. Add API, Dashboard
+and worker regression tests for exact confirmation, range/channel-type
+rejection and ambiguous outcomes. Existing lock/unlock/slowmode, prefix/slash
+commands, role-management compatibility and database schema remain unchanged.
