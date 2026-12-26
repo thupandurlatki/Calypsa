@@ -102,6 +102,7 @@ async def test_dashboard_can_retry_discord_delete_after_mappings_were_committed(
             )
             assert first.status_code == 502
             assert "mappings were deleted" in first.json()["detail"]
+            assert "Try Delete panel again" in first.json()["detail"]
 
             second = await client.delete(
                 f"/api/v1/guilds/{GUILD_ID}/roles/reaction-panels/{MESSAGE_ID}",
