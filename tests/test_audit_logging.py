@@ -2935,3 +2935,43 @@ async def test_durable_worker_pending_count_excludes_the_row_it_just_claimed():
     finally:
         await client.close()
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_audit_emit_can_join_an_existing_panel_lock_transaction():
+    from types import SimpleNamespace
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import AuditLogEntry, Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            async with session.begin():
+                await AuditLogService(session).emit(
+                    SimpleNamespace(id=975),
+                    "reaction_role_panel_selection",
+                    actor_id=123,
+                    target_id=123,
+                    details={"message_id": 456},
+                    commit=False,
+                )
+                assert session.in_transaction()
+
+        async with sessions() as observer:
+            entry = await observer.scalar(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 975,
+                    AuditLogEntry.event_type == "reaction_role_panel_selection",
+                )
+            )
+            assert entry is not None
+            assert entry.actor_id == 123
+            assert entry.details == {"message_id": 456}
+    finally:
+        await engine.dispose()
