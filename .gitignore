@@ -15,3 +15,7 @@ htmlcov/
 dist/
 build/
 .DS_Store
+
+# Gemini CLI local settings and credentials
+.gemini/
+gha-creds-*.json
