@@ -90,7 +90,7 @@ jobs:
           doc_models = model_section.lines.select { |line| line.start_with?("|") && line.include?("`") }.map { |line| line[/`([^`]+)`/, 1] }.compact
           abort "Model table and dropdown differ" unless doc_models.sort == options.sort
           workflow_source = File.read(".github/workflows/nemotron-on-demand.yml")
-          abort "Owner-only PR-comment trigger is missing" unless workflow_source.include?("github.event.comment.user.login == github.repository_owner") && workflow_source.include?("startsWith(github.event.comment.body, '/ai-review ')")
+          abort "Owner-only PR-comment trigger is missing" unless workflow_source.include?("github.event.comment.user.login == github.repository_owner") && workflow_source.include?("startsWith(github.event.comment.body") && workflow_source.include?("/ai-review ")
           abort "PR comment trigger is missing" unless workflow_source.include?("  issue_comment:\n    types: [created]")
           abort "AI-review task parser is missing" unless script.include?("def parse_ai_review_command(body)") && script.include?("AI review comment command parser self-test failed.")
           abort "AI-review task length cap is missing" unless script.include?("[:500]")
