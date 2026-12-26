@@ -1047,7 +1047,13 @@ class CalypsaBot(commands.Bot):
                                 )
                                 return
                             await member.edit(
-                                roles=[all_roles[role_id] for role_id in sorted(updated_role_ids)],
+                                # discord.py's Member.roles includes @everyone,
+                                # but Discord does not accept it in the roles PATCH.
+                                roles=[
+                                    all_roles[role_id]
+                                    for role_id in sorted(updated_role_ids)
+                                    if role_id != guild.default_role.id
+                                ],
                                 reason="Calypsa role-selection panel",
                             )
                         if to_add or to_remove:
@@ -1187,7 +1193,13 @@ class CalypsaBot(commands.Bot):
                                 )
                                 return
                             await member.edit(
-                                roles=[all_roles[role_id] for role_id in sorted(target_role_ids)],
+                                # Keep @everyone in the local state diff, but omit it
+                                # from the explicit role list sent to Discord.
+                                roles=[
+                                    all_roles[role_id]
+                                    for role_id in sorted(target_role_ids)
+                                    if role_id != guild.default_role.id
+                                ],
                                 reason="Calypsa reaction role selection",
                             )
                         added_ids = sorted(target_role_ids - current_role_ids)
