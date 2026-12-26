@@ -43,7 +43,7 @@ The backup and scheduled-message controls are loaded only when an operator opens
 The following actions are still bot-command workflows and should not be shown as completed web actions:
 
 - **Live member moderation:** warn, timeout/mute a member, kick, ban and softban. The Dashboard exposes moderation history, case notes, policy configuration, blacklist management and a two-person massban approval workflow, but not arbitrary immediate moderation execution.
-- **Channel management:** purge, lock/unlock, ordinary slowmode, unlock-all and full/slow/disable lockdown execution.
+- **Channel management:** purge, unlock-all and full/slow/disable server-wide lockdown remain bot-command workflows. Dashboard users with the matching permissions can queue reversible per-channel lock/unlock and ordinary slowmode actions; the live bot rechecks current membership, Calypsa RBAC and Discord Manage Channels before execution.
 - **Direct massban bypass:** direct execution without independent approval remains bot-command-only. The Dashboard uses the safer review/approval path.
 - **Member-facing community actions:** submit suggestions/reports, set/clear AFK, open a ticket and participate in polls/giveaways remain member-side Discord interactions/commands. The Dashboard provides the staff/configuration and inspection tools listed above.
 - **General Discord role administration:** creating/deleting arbitrary Discord roles and unrestricted manual member-role assignment remain bot-side workflows. The Dashboard provides autorole configuration, temporary-role grants and published self-service role panels.
@@ -138,3 +138,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - The separate legacy role-mapping query continues to hide every Calypsa-internal `__calypsa_` namespace, including unrecognized future prefixes, so internal panel rows cannot leak into the legacy list (Part 645).
+
+
+- Extended Management now exposes permission-gated per-channel lock/unlock and text-channel slowmode controls. Requests enter the durable `channel_action` queue, are audit-logged, are not automatically replayed and are rechecked by the live bot against current member presence, Calypsa RBAC and Discord Manage Channels permissions (Part 646).
