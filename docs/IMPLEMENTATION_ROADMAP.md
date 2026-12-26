@@ -5598,3 +5598,15 @@ uncommitted mappings, and the original cancellation is propagated. A second
 parameter verifies that a Discord cleanup HTTP error is logged without
 swallowing or replacing the cancellation. No runtime code, schema, migration,
 dependency or Railway configuration change is required.
+
+
+### Part 630 — preserve cancellation when role-panel cleanup is interrupted
+
+Part 627 correctly entered compensation for task cancellation, but a second
+cancellation could arrive while the best-effort Discord DELETE was awaited and
+replace the original cancellation before the handler reached its re-raise.
+Treat cancellation during cleanup like a cleanup HTTP failure: log it, preserve
+the inert-message guarantee from the rolled-back mapping transaction, and
+re-raise the original exception. Extend Part 629's endpoint-level tests to cover
+both an HTTP failure and a second cancellation during DELETE. No schema,
+migration, dependency or Railway variable changes are needed.
