@@ -7,6 +7,7 @@ type Capabilities = {
   community: boolean; community_suggest: boolean; community_report: boolean; community_poll: boolean;
   roles: boolean; security: boolean; audit_view: boolean; audit_manage: boolean; voice: boolean;
   warning_policy: boolean; mute_role: boolean; blacklist: boolean; allowlist: boolean;
+  channel_lock: boolean; channel_unlock: boolean; channel_slowmode: boolean;
 };
 
 type CommunityData = {
@@ -19,6 +20,7 @@ type CommunityData = {
   afk: { user_id:string; reason:string; since:string|null }[];
 };
 
+type ChannelCatalogData = { channels:{id:string; name:string; type:number; parent_id:string|null; position:number}[] };
 type RoleCatalogData = { roles:{id:string; name:string; position:number; color:number}[] };
 type RoleChannelData = { channels:{id:string; name:string; type:number; parent_id:string|null; position:number}[] };
 type RoleOptionDraft = { emoji:string; label:string; role_id:string };
@@ -139,6 +141,10 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [roles, setRoles] = useState<RoleData | null>(null);
   const [roleCatalog, setRoleCatalog] = useState<RoleCatalogData["roles"]>([]);
   const [roleChannels, setRoleChannels] = useState<RoleChannelData["channels"]>([]);
+  const [managementChannels, setManagementChannels] = useState<ChannelCatalogData["channels"]>([]);
+  const [channelTarget, setChannelTarget] = useState("");
+  const [slowmodeTarget, setSlowmodeTarget] = useState("");
+  const [slowmodeSeconds, setSlowmodeSeconds] = useState("5");
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
   const [audit, setAudit] = useState<AuditData | null>(null);
   const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
@@ -219,9 +225,12 @@ export default function DashboardExtensions({ guildId }: Props) {
         caps.security ? request<QuarantineData>(requestBase + "/security/quarantine") : Promise.resolve(null),
         (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(requestBase + "/moderation/policies") : Promise.resolve(null),
         caps.allowlist ? request<AllowlistData>(requestBase + "/security/allowlist") : Promise.resolve(null),
-        caps.voice ? request<VoiceRuntime>(requestBase + "/voice/runtime") : Promise.resolve(null)
+        caps.voice ? request<VoiceRuntime>(requestBase + "/voice/runtime") : Promise.resolve(null),
+        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode)
+          ? request<ChannelCatalogData>(requestBase + "/channels/catalog").catch(() => ({channels:[]}))
+          : Promise.resolve({channels:[]})
       );
-      const [communityData, statsData, jobsData, rolesData, roleCatalogData, roleChannelData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime] = await Promise.all(requests);
+      const [communityData, statsData, jobsData, rolesData, roleCatalogData, roleChannelData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime, channelData] = await Promise.all(requests);
       if (!isCurrentRequest()) return;
       setCapabilities(caps);
       setLoadedGuildId(requestedGuildId);
@@ -238,6 +247,15 @@ export default function DashboardExtensions({ guildId }: Props) {
       setModerationPolicies(moderationData as ModerationPolicies | null);
       setAllowlist(allowlistData as AllowlistData | null);
       setVoiceRuntime(runtime as VoiceRuntime | null);
+      const channelRows = (channelData as ChannelCatalogData).channels ?? [];
+      setManagementChannels(channelRows);
+      if (!channelRows.some(channel => channel.id === channelTarget)) {
+        setChannelTarget(channelRows[0]?.id ?? "");
+      }
+      const textRows = channelRows.filter(channel => channel.type === 0 || channel.type === 5);
+      if (!textRows.some(channel => channel.id === slowmodeTarget)) {
+        setSlowmodeTarget(textRows[0]?.id ?? "");
+      }
       setPolicyThreshold(String((moderationData as ModerationPolicies | null)?.warning_policy.threshold ?? 3));
       setPolicyWindow(String((moderationData as ModerationPolicies | null)?.warning_policy.window_days ?? 30));
       setPolicyTimeout(String((moderationData as ModerationPolicies | null)?.warning_policy.timeout_minutes ?? 60));
@@ -270,6 +288,10 @@ export default function DashboardExtensions({ guildId }: Props) {
     setRoles(null);
     setRoleCatalog([]);
     setRoleChannels([]);
+    setManagementChannels([]);
+    setChannelTarget("");
+    setSlowmodeTarget("");
+    setSlowmodeSeconds("5");
     setRecovery(null);
     setAudit(null);
     setQuarantine(null);
@@ -357,6 +379,60 @@ export default function DashboardExtensions({ guildId }: Props) {
         <div className="operations-content">
           {!isLoadedForCurrentGuild && !busy && <button type="button" className="secondary-button" onClick={() => void refresh()}>Load extended controls</button>}
           {busy && <p role="status" className="muted">Loading server controls…</p>}
+
+          {isLoadedForCurrentGuild && managementChannels.length > 0
+            && (capabilities?.channel_lock || capabilities?.channel_unlock || capabilities?.channel_slowmode) && (
+            <section className="operations-subpanel" aria-label="Channel management">
+              <div className="operations-subheading"><div><h3>Channel management</h3><p>Queue per-channel locks, unlocks and text-channel slowmode through Calypsa's audited bot worker.</p></div></div>
+              {(capabilities.channel_lock || capabilities.channel_unlock) && <form className="operations-form" onSubmit={event => event.preventDefault()}>
+                <label className="operations-wide"><span>Channel to lock or unlock</span><select value={channelTarget} onChange={event => setChannelTarget(event.target.value)} required>
+                  <option value="">Choose a channel</option>
+                  {managementChannels.map(channel => <option key={channel.id} value={channel.id}>
+                    {channel.type === 4 ? "📁 " : channel.type === 2 || channel.type === 13 ? "🔊 " : "#"}{channel.name}
+                  </option>)}
+                </select></label>
+                <div className="operations-wide operation-actions">
+                  {capabilities.channel_lock && <button type="button" className="secondary-button" disabled={busy || !channelTarget}
+                    onClick={() => void mutate(async () => {
+                      await request(base + "/channels/actions", {
+                        method:"POST", headers:{"Content-Type":"application/json"},
+                        body:JSON.stringify({action:"lock",channel_id:channelTarget})
+                      });
+                    }, "Channel lock queued to Calypsa.")}>Lock channel</button>}
+                  {capabilities.channel_unlock && <button type="button" className="secondary-button" disabled={busy || !channelTarget}
+                    onClick={() => void mutate(async () => {
+                      await request(base + "/channels/actions", {
+                        method:"POST", headers:{"Content-Type":"application/json"},
+                        body:JSON.stringify({action:"unlock",channel_id:channelTarget})
+                      });
+                    }, "Channel unlock queued to Calypsa.")}>Unlock channel</button>}
+                </div>
+              </form>}
+              {capabilities.channel_slowmode && <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/channels/actions", {
+                    method:"POST", headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({
+                      action:"slowmode",channel_id:slowmodeTarget,
+                      slowmode_seconds:Number(slowmodeSeconds)
+                    })
+                  });
+                }, "Slowmode update queued to Calypsa.");
+              }}>
+                <label><span>Text channel</span><select value={slowmodeTarget} onChange={event => setSlowmodeTarget(event.target.value)} required>
+                  <option value="">Choose a text channel</option>
+                  {managementChannels.filter(channel => channel.type === 0 || channel.type === 5).map(channel => (
+                    <option key={channel.id} value={channel.id}>#{channel.name}</option>
+                  ))}
+                </select></label>
+                <label><span>Slowmode seconds (0 disables)</span><input type="number" min="0" max="21600" value={slowmodeSeconds}
+                  onChange={event => setSlowmodeSeconds(event.target.value)} required /></label>
+                <button type="submit" className="secondary-button" disabled={busy || !slowmodeTarget}>Apply slowmode</button>
+              </form>}
+              <p className="operations-wide muted">The bot rechecks Discord Manage Channels and Calypsa permissions at execution time. Mutations are queued once and never automatically replayed.</p>
+            </section>
+          )}
 
           {isLoadedForCurrentGuild && community && capabilities?.community && (
             <section className="operations-subpanel" aria-label="Community management">

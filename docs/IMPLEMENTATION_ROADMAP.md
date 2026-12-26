@@ -5817,3 +5817,22 @@ extend the Part 644 end-to-end test with an unknown internal-prefix row.
 Complete panel grouping, the 100-panel cap, legacy 100-row cap, RBAC,
 authorization, audit, bot selection, prefix/slash commands and schema remain
 unchanged.
+
+
+### Part 646 — add audited per-channel lock, unlock and slowmode controls to Dashboard
+
+The Dashboard previously left all channel management in bot commands even
+though the durable worker already had a trusted `channel_action` handler.
+Add a permission-gated channel catalogue and controls for reversible
+per-channel lock/unlock plus text/announcement-channel slowmode. The API
+validates server ownership and channel types, then queues one non-auto-replayed
+durable job with an audit record. The live bot rechecks current membership,
+Calypsa permission and Discord Manage Channels permission at execution time.
+If the operator is missing from the member cache, fetch the member once before
+declaring the action unavailable. Add API tests for authorization, channel
+binding, bounds and durable job/audit persistence; add Dashboard interaction
+tests proving supported actions are queued exactly once and controls are
+capability-gated. Purge, unlock-all and full/slow/disable server-wide lockdown
+remain bot-command workflows pending separate typed-confirmation and
+multi-channel recovery design. Prefix/slash command behavior and schema remain
+unchanged.

@@ -2083,3 +2083,18 @@ The Dashboard legacy reaction-mapping list excludes the entire
 `__calypsa_` internal namespace, not only the panel prefixes currently
 recognized by the frontend. This prevents unknown or future internal panel
 rows from appearing as if they were manually configured legacy mappings.
+
+
+## Dashboard channel management (Part 646)
+
+Extended Management can queue per-channel lock/unlock and text-channel
+slowmode for operators with the corresponding `channels.lock`,
+`channels.unlock` or `channels.slowmode` permission. The API verifies the
+channel belongs to the selected server and is a supported Discord channel
+type, then creates one `channel_action` job and audit event. Mutation
+requests are not retried by the Dashboard and jobs are created with one
+attempt: operators should inspect job status before taking any manual action.
+The bot rechecks current membership, Calypsa RBAC and Discord Manage Channels
+permissions before the Discord operation. The original overwrite is saved
+before locking and restored by unlock. Server-wide lockdown, unlock-all and
+purge remain bot-command workflows.
