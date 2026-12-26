@@ -1963,3 +1963,14 @@ sets of rows were rolled back. It covers cancellation during message PATCH
 and reaction PUT. The local fake-session test remains a fast unit-level
 guard; this integration test is the proof of the actual production database
 transaction behavior.
+
+
+## PostgreSQL verification for role-panel deletion cancellation (Part 634)
+
+Run `tests/test_dashboard_reaction_panel_deletion_cancellation_postgres.py`
+after the migration chain is applied. It seeds a real panel mapping, calls the
+actual Dashboard DELETE route under the PostgreSQL exclusive advisory lock,
+cancels the first Discord request and checks the second attempt. A fresh
+session must observe zero remaining ReactionRole mappings and one committed
+deletion audit event, regardless of whether the retry succeeds. This confirms
+that interrupted external cleanup cannot reactivate the panel.
