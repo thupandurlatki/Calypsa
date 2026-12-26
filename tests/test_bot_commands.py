@@ -2804,7 +2804,7 @@ def test_role_panel_handlers_hold_shared_database_lock_through_mutation():
 
 
 def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_operations():
-    source = inspect.getsource(bot_module.lockdown_command)
+    source = inspect.getsource(bot_module.lockdown_command.callback)
     assert '"channels.lockdown"' in source
     assert 'for permission in ("channels.lockdown", "channels.lock")' not in source
     assert "slowmode, allow_lockdown=True" in source
