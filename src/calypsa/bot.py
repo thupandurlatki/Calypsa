@@ -2460,7 +2460,7 @@ async def role_revoke_command(
 
 @role_group.command(name="permission", description="Grant or remove a permission from a Calypsa role.")
 @app_commands.guild_only()
-@app_commands.describe(role_id="Calypsa role ID", permission="Search all 40 keys by namespace or permission text", enabled="True to grant, false to remove")
+@app_commands.describe(role_id="Calypsa role ID", permission="Search permissions (25 suggestions max); browse all 40 via /permission-catalog", enabled="True to grant, false to remove")
 
 async def role_permission_command(
     interaction: discord.Interaction, role_id: int, permission: str, enabled: bool
