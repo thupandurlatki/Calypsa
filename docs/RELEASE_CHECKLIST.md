@@ -796,3 +796,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cancellation during message activation and reaction seeding still removes the partial message.
 - [ ] Verify HTTP errors, unexpected runtime errors and a second cancellation during cleanup are logged.
 - [ ] Verify all cleanup failure variants preserve the original request cancellation.
+
+
+## Cancellation during role-panel deletion (Part 632)
+
+- [ ] Verify the panel mapping deletion and audit event commit before the external Discord DELETE.
+- [ ] Verify cancellation during Discord DELETE causes one idempotent retry with allow-not-found behavior.
+- [ ] Verify a successful retry still propagates the original request cancellation.
+- [ ] Verify a failed retry is logged and the already-removed mapping set leaves the message inert.
