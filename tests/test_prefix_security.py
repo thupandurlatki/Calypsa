@@ -672,7 +672,6 @@ async def test_global_lockdown_slow_requires_server_lockdown_permission(monkeypa
 
 def test_prefix_server_wide_lockdown_uses_its_own_permission_for_bulk_operations():
     import inspect
-    import calypsa.prefix_commands as prefix_module
 
     source = inspect.getsource(PrefixCommands._lockdown)
     assert "channels.lockdown" in source
