@@ -5931,7 +5931,9 @@ job with message-specific controls ("Mark delivered" and "Retry (duplicate
 risk)"). Reuse the existing scheduler resolution API with job-type-aware
 Dashboard controls: messages retain `sent`/`retry` and delivery-specific
 confirmation strings; other external actions use `applied`/`not_applied`
-with explicit inspection prompts and confirmation strings. This matches the
-existing scheduler service contract and prevents operators from seeing or
-submitting message-only semantics for channel, role, moderation or other
-external actions. Add a Dashboard interaction test for both resolutions.
+with explicit inspection prompts and confirmation strings. Enforce the same
+job-type/action pairing in the scheduler service and update prefix
+`schedule resolve` usage and outcome messages for parity. This prevents
+operators from seeing or submitting message-only semantics for channel, role,
+moderation or other external actions. Add Dashboard and scheduler regression
+tests for both resolution paths and reject cross-type actions.
