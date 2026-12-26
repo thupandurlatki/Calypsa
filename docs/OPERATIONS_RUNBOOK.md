@@ -2180,7 +2180,10 @@ The Scheduled Jobs panel uses message-specific resolution choices only for
 accept duplicate risk before retrying. For every other external-effect job,
 the panel instead offers "Mark applied" or "Retry (verified not applied)".
 Choose the first only after independently verifying the action was applied;
-choose the second only after verifying it was not applied. The API validates
-distinct confirmation phrases for these outcomes and writes the operator
-resolution to the audit log. Do not use an unknown-outcome retry simply as a
+choose the second only after verifying it was not applied. The scheduler
+service enforces this job-type/action pairing and records the operator
+resolution in the audit log. Prefix users can use
+`<prefix>schedule resolve <job_id> sent|retry|applied|not_applied <confirmation>`;
+choose `sent`/`retry` only for messages and `applied`/`not_applied` only
+for other external actions. Do not use an unknown-outcome retry simply as a
 generic retry button.
