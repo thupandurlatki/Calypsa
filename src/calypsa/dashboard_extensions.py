@@ -38,7 +38,11 @@ from calypsa.models import (
     ReactionRole,
     TemporaryDiscordRole,
 )
-from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+from calypsa.role_lifecycle import (
+    RoleLifecycleError,
+    RoleLifecycleService,
+    reaction_role_panel_access_lock,
+)
 from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.scheduler import SchedulerError, SchedulerService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -926,42 +930,48 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         mid = _snowflake(message_id, "Reaction-role panel message")
         assert mid is not None
         try:
-            async with db.session() as session:
-                rows = list((await session.scalars(
-                    select(ReactionRole).where(
-                        ReactionRole.guild_id == guild_id,
-                        ReactionRole.message_id == mid,
-                    ).with_for_update()
-                )).all())
-                panel_rows = [
-                    row for row in rows
-                    if any(
-                        row.emoji.startswith(_reaction_panel_prefix(panel_type, mode))
-                        for panel_type in ("reaction", "buttons", "select")
-                        for mode in ("multi", "unique")
+            # The bot takes a shared lock while applying a selection. Holding the
+            # exclusive lock through Discord deletion and DB cleanup prevents a
+            # queued event from assigning a role after the panel is removed.
+            async with reaction_role_panel_access_lock(
+                db.engine, guild_id, mid, shared=False,
+            ):
+                async with db.session() as session:
+                    rows = list((await session.scalars(
+                        select(ReactionRole).where(
+                            ReactionRole.guild_id == guild_id,
+                            ReactionRole.message_id == mid,
+                        ).with_for_update()
+                    )).all())
+                    panel_rows = [
+                        row for row in rows
+                        if any(
+                            row.emoji.startswith(_reaction_panel_prefix(panel_type, mode))
+                            for panel_type in ("reaction", "buttons", "select")
+                            for mode in ("multi", "unique")
+                        )
+                    ]
+                    if not panel_rows:
+                        raise HTTPException(status_code=404, detail="Published reaction-role panel was not found.")
+                    if len(panel_rows) != len(rows):
+                        raise HTTPException(
+                            status_code=409,
+                            detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
+                        )
+                    channel_id = panel_rows[0].channel_id
+                    await _discord_api_request(
+                        "DELETE", f"/channels/{channel_id}/messages/{mid}",
+                        allow_not_found=True,
                     )
-                ]
-                if not panel_rows:
-                    raise HTTPException(status_code=404, detail="Published reaction-role panel was not found.")
-                if len(panel_rows) != len(rows):
-                    raise HTTPException(
-                        status_code=409,
-                        detail="This message also contains legacy reaction mappings. Remove those mappings before deleting the whole panel.",
-                    )
-                channel_id = panel_rows[0].channel_id
-                await _discord_api_request(
-                    "DELETE", f"/channels/{channel_id}/messages/{mid}",
-                    allow_not_found=True,
-                )
-                for row in panel_rows:
-                    await session.delete(row)
-                session.add(AuditLogEntry(
-                    guild_id=guild_id, event_type="reaction_role_panel_deleted",
-                    actor_id=actor_id, channel_id=channel_id,
-                    resource_type="discord_message", resource_id=mid,
-                    details={"option_count": len(panel_rows)},
-                ))
-                await session.commit()
+                    for row in panel_rows:
+                        await session.delete(row)
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id, event_type="reaction_role_panel_deleted",
+                        actor_id=actor_id, channel_id=channel_id,
+                        resource_type="discord_message", resource_id=mid,
+                        details={"option_count": len(panel_rows)},
+                    ))
+                    await session.commit()
             return {"deleted": True, "message_id": str(mid)}
         except HTTPException:
             raise
