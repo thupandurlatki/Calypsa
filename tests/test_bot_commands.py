@@ -2672,10 +2672,10 @@ def test_reaction_role_handlers_revalidate_persisted_panels_after_locking():
     )
 
     # A queued click/reaction must not use a mapping deleted while it waited.
-    assert component_source.index("async with lock:") < component_source.index(
+    assert component_source.index("async with self._reaction_role_selection_guard(") < component_source.index(
         "select(ReactionRole)"
     )
-    assert reaction_source.index("async with lock:") < reaction_source.index(
+    assert reaction_source.index("async with self._reaction_role_selection_guard(") < reaction_source.index(
         "find_reaction_role("
     )
     assert "requested_ids.issubset(configured_ids)" in component_source
