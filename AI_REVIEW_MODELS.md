@@ -13,7 +13,7 @@ After this change is merged into the repository's default branch:
 5. Select one model from the dropdown and start the workflow.
 6. Read the generated advisory review in the pull request's conversation.
 
-The workflow first verifies that both the PR head and base belong to this repository; fork-originated PRs are rejected before the OpenRouter key is exposed to a step. It then validates the selected model against an allowlist that CI checks against the dropdown options, and independently rejects any model ID that does not end in `:free`. It reads the PR diff, applies best-effort secret redaction, sends a text-only review request to OpenRouter, and posts the response as a PR comment.
+The workflow first verifies that both the PR head and base belong to this repository; fork-originated PRs are rejected before the OpenRouter key is exposed to a step. It then validates the selected model against an allowlist that CI checks against the dropdown options, and independently rejects any model ID that does not end in `:free`. It reads the PR diff, applies best-effort secret redaction, sends a text-only review request to OpenRouter, and posts the response as a PR comment. OpenRouter retries once for transient 429/5xx or network errors, then reports a failure without looping or retrying indefinitely.
 
 ## Available free model endpoints
 
