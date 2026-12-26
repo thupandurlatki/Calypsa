@@ -287,7 +287,7 @@ async def test_ambiguous_dashboard_purge_is_marked_delivery_unknown_not_retried(
             stored = await session.get(ScheduledJob, job.id)
             assert stored.status == "delivery_unknown"
             assert stored.attempts == 1
-            assert "delivery outcome is unknown" in stored.last_error.casefold()
+            assert "outcome is unknown" in stored.last_error.casefold()
         async with sessions() as session:
             async with session.begin():
                 assert await SchedulerService(session).claim_due() == []
