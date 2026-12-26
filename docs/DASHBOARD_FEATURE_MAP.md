@@ -105,3 +105,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Role-panel creation publishes an inert placeholder first, persists mappings while holding the matching exclusive panel lock, then activates controls/reactions before releasing the lock (Part 626).
 - Role-panel publication cleanup also handles request/task cancellation after Discord activation: database mappings roll back and the partially published Discord message is removed on a best-effort basis (Part 627).
 - Regression coverage now exercises cancellation through the authenticated Dashboard API route at both message activation and reaction seeding. It asserts uncommitted mappings are rolled back, the partial Discord message is deleted on a best-effort basis, and cancellation is re-raised even when Discord cleanup fails (Part 629).
+
+- Cleanup interruption is also handled: if a second task cancellation arrives during the compensating Discord DELETE, the Dashboard API logs the cleanup interruption and preserves the original cancellation; any leftover message remains inert because its mappings were rolled back (Part 630).
