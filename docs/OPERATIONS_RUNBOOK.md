@@ -1929,3 +1929,14 @@ cleanup interruption and re-raises the exception that triggered rollback.
 Re-run the Part 629 endpoint tests with `cleanup_error="cancel"` as well as
 the HTTP cleanup-error case. If DELETE cannot finish, uncommitted role mappings
 remain rolled back, so any leftover Discord message is inert.
+
+
+## Role-panel cancellation before activation and unexpected cleanup errors (Part 631)
+
+Run `tests/test_dashboard_reaction_panel_cancellation.py` across its FLUSH,
+PATCH and PUT cancellation points. FLUSH verifies that a placeholder is removed
+even when mappings cannot be persisted and Discord controls were never
+activated. The cleanup-error matrix also injects an unexpected runtime
+exception in addition to HTTP failure and repeated cancellation. All cleanup
+failures must be logged while the original request cancellation remains the
+propagated exception.
