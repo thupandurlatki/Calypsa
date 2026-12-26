@@ -117,4 +117,54 @@ describe("Dashboard reaction role panel publishing", () => {
     )).toHaveLength(1);
   });
 
+
+  it("opens published panels directly in Discord and refuses malformed message IDs", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({
+        community: false, community_suggest: false, community_report: false,
+        community_poll: false, roles: true, security: false, audit_view: false,
+        audit_manage: false, voice: false, warning_policy: false,
+        mute_role: false, blacklist: false, allowlist: false,
+      });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse({
+        autorole: null, reaction_roles: [], temporary_roles: [],
+        reaction_panels: [
+          {
+            message_id: "789", channel_id: "456", panel_type: "buttons",
+            selection_mode: "unique", options: [{ emoji: "🎮", role_id: "123" }],
+            created_at: null,
+          },
+          {
+            message_id: "not-a-snowflake", channel_id: "456", panel_type: "select",
+            selection_mode: "multi", options: [{ emoji: "", role_id: "123" }],
+            created_at: null,
+          },
+        ],
+      });
+      if (url.endsWith("/roles/catalog")) return jsonResponse({
+        roles: [{ id: "123", name: "Gamer", position: 5, color: 0 }],
+      });
+      if (url.endsWith("/roles/channels")) return jsonResponse({
+        channels: [{ id: "456", name: "role-panels", type: 0, parent_id: null, position: 1 }],
+      });
+      throw new Error("Unexpected request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+
+    const links = await screen.findAllByRole("link", { name: "Open in Discord ↗" });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute(
+      "href",
+      "https://discord.com/channels/100/456/789",
+    );
+    expect(links[0]).toHaveAttribute("target", "_blank");
+    expect(links[0]).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
 });

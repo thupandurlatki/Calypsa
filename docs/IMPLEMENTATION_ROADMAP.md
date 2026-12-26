@@ -5757,3 +5757,16 @@ test verifying the cancellation reaches the caller and the uncommitted mapping
 transaction still rolls back. Existing normal-cleanup-failure guidance,
 original-cancellation behavior, Dashboard no-auto-replay behavior, RBAC,
 audit, prefix/slash commands and schema remain unchanged.
+
+
+### Part 642 — add direct Discord links to published Dashboard role panels
+
+The Dashboard listed each published role panel by channel/message IDs, but
+operators had to copy those IDs and navigate to Discord manually to inspect
+the actual post. Add an "Open in Discord" link that opens the exact
+`/channels/{guild}/{channel}/{message}` location in a new tab. Build the URL
+only when all three identifiers are numeric snowflakes; invalid API data must
+not become an arbitrary external link. Add a Dashboard interaction test for
+both the valid deep link and malformed message-ID rejection. Deletion remains
+an explicit, separate mutation. No API contract, role behavior, RBAC, audit,
+schema, prefix/slash command or Railway variable changes.
