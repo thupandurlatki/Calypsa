@@ -211,6 +211,23 @@ jobs:
           _token_probe = "OPENROUTER_API_KEY=sk-or-v1-0123456789abcdef"
           if "sk-or-v1-" in redact_secrets(_token_probe)[0]:
               raise RuntimeError("Secret redactor failed its API-key self-test.")
+          _golden_quoted, _ = redact_secrets(_quoted_secret_probe)
+          if _golden_quoted != 'MY_PASSWORD="[REDACTED]"':
+              raise RuntimeError("Quoted-secret redaction golden test failed.")
+          _golden_unquoted, _ = redact_secrets(_unquoted_secret_probe)
+          if _golden_unquoted != "MY_SECRET=[REDACTED]":
+              raise RuntimeError("Unquoted-secret redaction golden test failed.")
+          _dsn_probe = "url=postgresql://dbuser:secretpass123@db.internal:5432/calypsa?sslmode=require"
+          _dsn_redacted, _ = redact_secrets(_dsn_probe)
+          if "secretpass123" in _dsn_redacted or "[REDACTED_DATABASE_URL]" not in _dsn_redacted:
+              raise RuntimeError("Database URL redaction golden test failed.")
+          _bearer_probe = "Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789"
+          _bearer_redacted, _ = redact_secrets(_bearer_probe)
+          if "abcdefghijklmnopqrstuvwxyz0123456789" in _bearer_redacted or "[REDACTED]" not in _bearer_redacted:
+              raise RuntimeError("Bearer-token redaction golden test failed.")
+          _safe_assignment_probe = "MY_STATUS=production-ready"
+          if redact_secrets(_safe_assignment_probe)[0] != _safe_assignment_probe:
+              raise RuntimeError("Secret redactor modified a non-secret assignment.")
 
           api_key = os.environ.get("OPENROUTER_API_KEY", "")
           if not api_key:
