@@ -620,6 +620,16 @@ class ScheduledJobWorker:
                     job.job_type in {"role_action", "security_action", "voice_test"}
                     and not isinstance(exc, SchedulerError)
                 )
+                # Polls and giveaways publish to Discord before persisting their
+                # database records. Any unexpected failure after the durable
+                # start marker may therefore leave a real announcement behind.
+                # Keep those outcomes out of the retry queue until an operator
+                # has inspected Discord; SchedulerError is reserved for their
+                # preflight validation failures.
+                ambiguous_community_create = (
+                    job.job_type in {"community_poll_create", "community_giveaway_create"}
+                    and not isinstance(exc, SchedulerError)
+                )
                 terminal_external_failure = (
                     job.job_type in {
                         "moderation_action", "channel_action", "role_action",
@@ -634,7 +644,10 @@ class ScheduledJobWorker:
                     and isinstance(exc, ChannelManagementError)
                     and not ambiguous_channel
                 ) or (
-                    job.job_type in {"community_poll_create", "community_giveaway_create", "ticket_close"}
+                    job.job_type in {"community_poll_create", "community_giveaway_create"}
+                    and isinstance(exc, SchedulerError)
+                ) or (
+                    job.job_type == "ticket_close"
                 )
                 await self._finish(
                     job,
@@ -642,6 +655,7 @@ class ScheduledJobWorker:
                     delivery_unknown=(
                         ambiguous_message or ambiguous_moderation
                         or ambiguous_channel or ambiguous_recovery or ambiguous_external
+                        or ambiguous_community_create
                     ),
                     terminal_failure=terminal_external_failure,
                 )
