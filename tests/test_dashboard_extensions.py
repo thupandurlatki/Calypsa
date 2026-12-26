@@ -283,17 +283,18 @@ def test_dashboard_role_panel_persists_mappings_before_activating_discord_messag
     exclusive_lock = handler.index("reaction_role_panel_access_lock(")
     mapping_insert = handler.index("session.add_all([", exclusive_lock)
     flush = handler.index("await session.flush()", mapping_insert)
-    activation = handler.index(
-        '"PATCH", f"/channels/{channel_id}/messages/{message_id}"',
-        flush,
+    activation = handler.index('"PATCH",', flush)
+    activation_target = handler.index(
+        'f"/channels/{channel_id}/messages/{message_id}"',
+        activation,
     )
     reaction_seed = handler.index(
-        '"/channels/{channel_id}/messages/{message_id}/reactions/',
-        activation,
+        'f"/channels/{channel_id}/messages/{message_id}/reactions/',
+        activation_target,
     )
 
     assert placeholder < exclusive_lock < mapping_insert < flush < activation
-    assert activation < reaction_seed
+    assert activation < activation_target < reaction_seed
     assert "shared=False" in handler[exclusive_lock:activation]
 
 
