@@ -2607,7 +2607,7 @@ class PrefixCommands(commands.Cog):
             f"Usage: {ctx.clean_prefix}schedule create <channel> <ISO-8601 time> <message> | "
             f"{ctx.clean_prefix}schedule list | {ctx.clean_prefix}schedule cancel <job_id> | "
             f"{ctx.clean_prefix}schedule inspect <job_id> | {ctx.clean_prefix}schedule retry <job_id> I_CONFIRM_SAFE_RETRY [note] | {ctx.clean_prefix}schedule health | "
-            f"{ctx.clean_prefix}schedule resolve <job_id> sent|retry <confirmation> [note] | "
+            f"{ctx.clean_prefix}schedule resolve <job_id> sent|retry|applied|not_applied <confirmation> [note] | "
             f"{ctx.clean_prefix}schedule requests | {ctx.clean_prefix}schedule approve <job_id> [note] | "
             f"{ctx.clean_prefix}schedule reject <job_id> [note]"
         )
@@ -2824,7 +2824,12 @@ class PrefixCommands(commands.Cog):
             await ctx.reply(str(exc), mention_author=False)
             return
         if changed:
-            result = "marked as delivered" if action.lower() == "sent" else "queued for a manual retry"
+            result = {
+                "sent": "marked as delivered",
+                "retry": "queued after duplicate risk was accepted",
+                "applied": "marked as applied",
+                "not_applied": "queued after verifying the action was not applied",
+            }[action.lower()]
             await ctx.reply(f"Scheduled job #{job_id} was {result}.", mention_author=False)
         else:
             await ctx.reply("The job is not an unresolved delivery in this server, or it was already resolved.", mention_author=False)
