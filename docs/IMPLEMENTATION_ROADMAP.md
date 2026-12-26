@@ -6004,3 +6004,32 @@ claims. The case details explicitly direct staff to reconcile the member's ban s
 before marking the job complete or re-queuing it. Regression tests cover both unknown
 and partial moderation outcomes. Definite validation and rejection failures remain
 terminal. No schema, permission or command-contract change is required.
+
+### Part 658 — preserve partial timed mute outcomes for manual reconciliation
+
+Timed role-mute and role-unmute operations persist a `partial` moderation case
+when Discord cannot confirm the role change. They previously raised the generic
+`ModerationError`, losing the same explicit review signal added for softban in
+Part 657. A caller could mistake the result for a definite rejection even though
+the expiry record is intentionally retained or an immediate cleanup retry is queued.
+
+Raise `ModerationPartialOutcome` for both timed-role mutation paths. Preserve the
+existing case/audit/expiry behavior, but make the partial state visible to every
+caller through the shared moderation outcome type. Add regressions for an uncertain
+role assignment and uncertain removal, verifying the partial case, audit event and
+retained/expedited expiry record. No schema or permission change is required.
+
+### Part 659 — explain unknown and partial results in prefix and slash moderation
+
+Prefix moderation commands and the shared slash moderation callback previously
+caught every `ModerationError` as a definite denial. `ModerationOutcomeUnknown` and
+`ModerationPartialOutcome` inherit from it, so an action that may have applied could
+be reported as merely blocked. This invites staff to repeat a moderation action
+without checking Discord or the linked case.
+
+Add a shared response formatter that distinguishes definite denials, unknown
+outcomes and partially completed actions. Wire it into the prefix moderation
+handlers and the slash moderation callback. Unknown/partial responses explicitly
+tell staff to inspect Discord and the case before retrying; definite validation
+and authorization errors keep their existing denial meaning. Add command-level
+regressions for both prefix and slash surfaces and for both outcome types.
