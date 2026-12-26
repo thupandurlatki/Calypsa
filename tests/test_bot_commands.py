@@ -2936,15 +2936,27 @@ def test_prefix_and_slash_legacy_reaction_commands_preflight_panel_conflicts():
     from calypsa.prefix_commands import PrefixCommands
     import calypsa.command_parity as parity_module
 
-    prefix_source = inspect.getsource(PrefixCommands.roles_reaction_add_prefix)
+    prefix_module = inspect.getmodule(PrefixCommands)
+    assert prefix_module is not None
+    prefix_module_source = inspect.getsource(prefix_module)
+    prefix_tree = ast.parse(prefix_module_source)
+    prefix_node = next(
+        node for node in ast.walk(prefix_tree)
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "roles_reaction_add_prefix"
+    )
+    prefix_source = "\\n".join(
+        prefix_module_source.splitlines()[prefix_node.lineno - 1:prefix_node.end_lineno]
+    )
+
     slash_module_source = inspect.getsource(parity_module)
     slash_tree = ast.parse(slash_module_source)
     slash_node = next(
         node for node in ast.walk(slash_tree)
         if isinstance(node, ast.AsyncFunctionDef) and node.name == "roles_reaction_add"
     )
-    slash_lines = slash_module_source.splitlines()
-    slash_source = "\\n".join(slash_lines[slash_node.lineno - 1:slash_node.end_lineno])
+    slash_source = "\\n".join(
+        slash_module_source.splitlines()[slash_node.lineno - 1:slash_node.end_lineno]
+    )
 
     for source in (prefix_source, slash_source):
         assert "validate_legacy_reaction_target" in source
