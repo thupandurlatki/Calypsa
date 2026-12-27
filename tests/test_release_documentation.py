@@ -38,13 +38,13 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
         rf"^## .*Part {latest_part}(?:\D|$)", checklist, flags=re.MULTILINE,
     ), "Release checklist must include an entry for the latest roadmap part."
     latest_checklist = re.search(
-        rf"^## .*Part {latest_part}(?:\D|$)(.*?)(?=^## |\\Z)",
+        rf"^## .*Part {latest_part}(?:\D|$)(.*?)(?=^## |\Z)",
         checklist,
         flags=re.MULTILINE | re.DOTALL,
     )
     assert latest_checklist is not None
     assert not re.search(
-        r"^\\s*- \\[ \\] ",
+        r"^\s*- \[ \] ",
         latest_checklist.group(1),
         flags=re.MULTILINE,
     ), "The latest roadmap part cannot be marked complete while checklist tasks remain open."
