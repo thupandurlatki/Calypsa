@@ -30,5 +30,10 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
         "README Phase 16 status must match the latest numbered roadmap part."
     )
     assert re.search(
+        rf"^### Part {latest_part} — ",
+        readme,
+        flags=re.MULTILINE,
+    ), "README release history must include the latest numbered roadmap part."
+    assert re.search(
         rf"^## .*Part {latest_part}(?:\D|$)", checklist, flags=re.MULTILINE,
     ), "Release checklist must include an entry for the latest roadmap part."
