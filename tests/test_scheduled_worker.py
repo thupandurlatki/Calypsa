@@ -638,3 +638,56 @@ async def test_moderation_review_required_outcomes_are_quarantined_not_marked_fa
         assert calls == ["moderation"]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.parametrize("message_channel_type", [discord.TextChannel, discord.ForumChannel])
+@pytest.mark.asyncio
+async def test_dashboard_global_slowmode_worker_includes_forum_and_media_channels(
+    monkeypatch, message_channel_type,
+):
+    from unittest.mock import Mock
+    from calypsa.channel_management import ChannelManagementService
+    from calypsa.rbac import RBACService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+
+    guild = SimpleNamespace(id=900, owner_id=902)
+    actor = SimpleNamespace(id=902)
+    guild.get_member = lambda member_id: actor if member_id == actor.id else None
+    message_channel = Mock(spec=message_channel_type)
+    message_channel.id = 901
+    message_channel.name = "message-channel"
+    message_channel.guild = guild
+    voice_channel = Mock(spec=discord.VoiceChannel)
+    voice_channel.id = 903
+    voice_channel.guild = guild
+    guild.channels = [message_channel, voice_channel]
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None)
+    worker = ScheduledJobWorker(bot, database)
+    applied = []
+
+    async def allow_lockdown(_self, subject, permission):
+        assert subject.guild_id == guild.id
+        assert permission == "channels.lockdown"
+        return SimpleNamespace(allowed=True)
+
+    async def fake_lockdown_slowmode(_self, channel, member, seconds):
+        applied.append((channel.id, member.id, seconds))
+
+    monkeypatch.setattr(RBACService, "check", allow_lockdown)
+    monkeypatch.setattr(ChannelManagementService, "lockdown_slowmode", fake_lockdown_slowmode)
+
+    try:
+        result = await worker._execute_channel_action(
+            guild.id,
+            {"actor_id": actor.id, "action": "lockdown_slow", "slowmode_seconds": 90},
+            78,
+        )
+        assert result == guild.id
+        assert applied == [(message_channel.id, actor.id, 90)]
+    finally:
+        await engine.dispose()

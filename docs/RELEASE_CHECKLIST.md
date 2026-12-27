@@ -1118,3 +1118,4 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify migration 0068 is a linear successor of 0067 and passes PostgreSQL upgrade/current/downgrade checks.
 - [ ] Run channel service/scheduler/API tests, prefix/slash parity checks, Dashboard component tests/build, Python 3.11/3.12/3.13, PostgreSQL restore, container and security-quality jobs.
 - [ ] Verify a repeated non-zero global override is rejected while a backup exists and global slowmode zero restores original channel/forum values.
+- [ ] Verify the scheduled Dashboard lockdown worker executes global slowmode for forum/media channels and excludes voice channels.
