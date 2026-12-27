@@ -264,3 +264,58 @@ async def test_invite_tracker_rejects_malformed_snapshot_records():
                 await service.sync_invite_snapshots(100, [{"code": "validCode", "temporary": 1}])
     finally:
         await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_invite_stats_are_guild_scoped_and_count_only_confirmed_attributions():
+    from datetime import UTC, datetime
+    from calypsa.models import GuildMemberInviteAttribution
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        joined_earlier = datetime(2026, 12, 20, tzinfo=UTC)
+        joined_later = datetime(2026, 12, 21, tzinfo=UTC)
+        async with sessions() as session:
+            session.add_all([
+                GuildMemberInviteAttribution(
+                    guild_id=100, member_id=501, inviter_id=400, invite_code="first",
+                    source="invite", joined_at=joined_earlier,
+                ),
+                GuildMemberInviteAttribution(
+                    guild_id=100, member_id=502, inviter_id=400, invite_code="second",
+                    source="invite", joined_at=joined_later,
+                ),
+                GuildMemberInviteAttribution(
+                    guild_id=100, member_id=503, inviter_id=400, source="ambiguous",
+                    joined_at=datetime(2026, 12, 22, tzinfo=UTC),
+                ),
+                GuildMemberInviteAttribution(
+                    guild_id=101, member_id=504, inviter_id=400, invite_code="other-guild",
+                    source="invite", joined_at=datetime(2026, 12, 23, tzinfo=UTC),
+                ),
+                GuildMemberInviteAttribution(
+                    guild_id=100, member_id=505, inviter_id=401, invite_code="other-inviter",
+                    source="invite", joined_at=joined_later,
+                ),
+            ])
+            await session.commit()
+
+        async with sessions() as session:
+            count, recent = await CommunityService(session).invite_stats_for_inviter(
+                100, 400, recent_limit=5,
+            )
+            assert count == 2
+            assert [row.member_id for row in recent] == [502, 501]
+            assert {row.source for row in recent} == {"invite"}
+
+        async with sessions() as session:
+            service = CommunityService(session)
+            with pytest.raises(ValueError, match="Inviter ID"):
+                await service.invite_stats_for_inviter(100, 0)
+            with pytest.raises(ValueError, match="between 1 and 10"):
+                await service.invite_stats_for_inviter(100, 400, recent_limit=0)
+    finally:
+        await engine.dispose()

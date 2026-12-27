@@ -81,6 +81,64 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.reply(result, mention_author=False)
 
+    @commands.command(name="invites", aliases=["invite-stats"])
+    async def invites_prefix(self, ctx: commands.Context, target: discord.Member | None = None) -> None:
+        """Show confirmed invite attribution for yourself or a member (staff-only for others)."""
+        database, guild, actor = self._database(ctx)
+        target = target or actor
+        async with database.session() as session:
+            if target.id != actor.id and not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply(
+                    "Missing Calypsa permission: community.manage to view another "
+                    "member's invite statistics.",
+                    mention_author=False,
+                )
+                return
+            confirmed_count, recent = await CommunityService(session).invite_stats_for_inviter(
+                guild.id, target.id, recent_limit=5,
+            )
+        lines = []
+        for item in recent:
+            joined_at = item.joined_at
+            if joined_at.tzinfo is None:
+                joined_at = joined_at.replace(tzinfo=UTC)
+            lines.append(f"• <@{item.member_id}> — {discord.utils.format_dt(joined_at, style='R')}")
+        description = f"**Confirmed invites:** {confirmed_count}"
+        if lines:
+            description += "\n\n**Recent confirmed joins**\n" + "\n".join(lines)
+        else:
+            description += "\n\nNo confirmed invite attributions have been recorded for this member yet."
+        embed = discord.Embed(
+            title=f"Invite stats · {discord.utils.escape_markdown(target.display_name)}",
+            description=description,
+            color=discord.Color.blurple(),
+        )
+        embed.set_footer(
+            text=(
+                "Only confirmed single-use increases count. Ambiguous/unknown joins are excluded; "
+                "tracking starts when Calypsa is enabled."
+            ),
+        )
+        await ctx.reply(embed=embed, mention_author=False)
+
+    @commands.command(name="invite-leaderboard", aliases=["invites-top"])
+    async def invite_leaderboard_prefix(self, ctx: commands.Context) -> None:
+        """Show the top ten inviters using confirmed attribution only."""
+        database, guild, _actor = self._database(ctx)
+        async with database.session() as session:
+            leaderboard = await CommunityService(session).top_invite_leaderboard(guild.id, limit=10)
+        lines = [
+            f"**{position}.** <@{row['inviter_id']}> — **{row['invite_count']}** confirmed"
+            for position, row in enumerate(leaderboard, start=1)
+        ]
+        description = "\n".join(lines) if lines else "No confirmed invite attributions have been recorded yet."
+        embed = discord.Embed(title="Invite leaderboard", description=description, color=discord.Color.gold())
+        embed.set_footer(
+            text="Only confirmed single-use invite increases are counted. "
+            "Ambiguous/unknown joins are excluded.",
+        )
+        await ctx.reply(embed=embed, mention_author=False)
+
     @commands.command(name="ping")
     async def ping_prefix(self, ctx: commands.Context) -> None:
         await ctx.reply(f"Pong! Gateway latency: **{round(self.bot.latency * 1000)} ms**", mention_author=False)

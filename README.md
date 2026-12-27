@@ -2153,3 +2153,5 @@ from Extended Management.
 - **Part 670:** Enable the Discord invite gateway intent so invite-create/delete events keep active invite-use snapshots current; no new privileged intent or command is introduced.
 
 - **Part 671:** Invite activity highlights accounts created fewer than seven full days before joining; the signal is informational only and does not auto-punish or label an account as fake.
+
+- Part 672 — Invite Tracker command parity: add invites / slash invites for personal confirmed invite stats (staff may inspect another member with community.manage) and invite-leaderboard / slash invite-leaderboard for the top ten. Both views count only confirmed single-use invite attribution; ambiguous and unknown joins are never credited.
