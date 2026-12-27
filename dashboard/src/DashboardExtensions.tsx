@@ -42,6 +42,7 @@ type RoleOptionDraft = { emoji:string; label:string; role_id:string };
 
 type RoleData = {
   autorole: string | null;
+  persistent_roles?: { enabled:boolean; snapshot_count:number };
   reaction_roles: { id:number; channel_id:string; message_id:string; emoji:string; role_id:string }[];
   reaction_panels: {
     message_id:string; channel_id:string; panel_type:"reaction"|"buttons"|"select";
@@ -189,6 +190,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [boostChannel, setBoostChannel] = useState("");
   const [boostMessage, setBoostMessage] = useState("");
   const [autoroleRole, setAutoroleRole] = useState("");
+  const [persistentRolesEnabled, setPersistentRolesEnabled] = useState(false);
   const [pollChannel, setPollChannel] = useState("");
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState("Yes|No");
@@ -311,6 +313,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       setRoleCatalog((roleCatalogData as RoleCatalogData).roles ?? []);
       setRoleChannels((roleChannelData as RoleChannelData).channels ?? []);
       setAutoroleRole(normalizedRolesData?.autorole ?? "");
+      setPersistentRolesEnabled((rolesData as RoleData | null)?.persistent_roles?.enabled ?? false);
       setRecovery(recoveryData as RecoveryData | null);
       setAudit(auditData as AuditData | null);
       setQuarantine(quarantineData as QuarantineData | null);
@@ -856,6 +859,22 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <label className="operations-wide"><span>Autorole role ID</span><input inputMode="numeric" value={autoroleRole} onChange={event => setAutoroleRole(event.target.value)} placeholder="Role ID" required /></label>
                 <button type="submit" className="secondary-button" disabled={busy}>Set autorole</button>
                 <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => { await request(base + "/roles/autorole",{method:"DELETE"}); }, "Autorole cleared.")}>Clear autorole</button>
+              </form>
+              <form className="operations-form" aria-label="Persistent member roles" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/roles/persistent", {
+                    method:"PUT", headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({enabled:persistentRolesEnabled})
+                  });
+                }, persistentRolesEnabled ? "Persistent roles enabled." : "Persistent roles disabled.");
+              }}>
+                <label className="operations-wide">
+                  <input type="checkbox" checked={persistentRolesEnabled} onChange={event=>setPersistentRolesEnabled(event.target.checked)} />
+                  <span>Remember safe member roles when they leave and restore them if they rejoin.</span>
+                </label>
+                <p className="muted operations-wide">Stored snapshots: {roles.persistent_roles?.snapshot_count ?? 0}. Temporary roles, managed roles and roles with administrative or moderation permissions are excluded. Existing snapshots remain stored when this setting is disabled.</p>
+                <button type="submit" className="secondary-button" disabled={busy}>Save persistent-role setting</button>
               </form>
               <form className="operations-form" aria-label="Create reaction role panel" onChange={() => setRolePanelValidationError("")} onSubmit={event => {
                 event.preventDefault();

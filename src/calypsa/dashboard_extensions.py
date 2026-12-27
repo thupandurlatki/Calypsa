@@ -31,6 +31,8 @@ from calypsa.models import (
     CommunityTicket,
     GuildAutoRole,
     PersistedDiscordRole,
+    GuildPersistentRoleSettings,
+    PersistentDiscordRoleSnapshot,
     GuildCommunitySettings,
     GuildMemberInviteAttribution,
     GuildQuarantineSettings,
@@ -147,6 +149,10 @@ class ReportStatusPayload(_StrictPayload):
 
 class AutorolePayload(_StrictPayload):
     role_id: StrictStr
+
+
+class PersistentRolesPayload(_StrictPayload):
+    enabled: StrictBool
 
 
 class ReactionRolePayload(_StrictPayload):
@@ -1057,6 +1063,12 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         panel_filter = or_(*panel_predicates)
         async with db.session() as session:
             autorole = await session.get(GuildAutoRole, guild_id)
+            persistent_settings = await session.get(GuildPersistentRoleSettings, guild_id)
+            persistent_snapshot_count = await session.scalar(
+                select(func.count(PersistentDiscordRoleSnapshot.id)).where(
+                    PersistentDiscordRoleSnapshot.guild_id == guild_id,
+                )
+            )
             # Bound the number of panels, not the number of mapping rows. A
             # 25-option panel must never be split by a row-level LIMIT when a
             # guild has more than four other panels.
@@ -1216,6 +1228,10 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
 
         return {
             "autorole": str(autorole.role_id) if autorole else None,
+            "persistent_roles": {
+                "enabled": bool(persistent_settings and persistent_settings.enabled),
+                "snapshot_count": int(persistent_snapshot_count or 0),
+            },
             "reaction_roles": [{
                 "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
                 "emoji": row.emoji, "role_id": str(row.role_id), "created_by": str(row.created_by) if row.created_by else None,
@@ -1400,6 +1416,27 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Persistent role could not be removed.") from None
 
+
+
+    @app.put("/api/v1/guilds/{guild_id}/roles/persistent", tags=["dashboard"])
+    async def configure_dashboard_persistent_roles(
+        guild_id: int, payload: PersistentRolesPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("roles.manage",),
+        )
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        try:
+            async with db.session() as session:
+                item = await RoleLifecycleService(session).configure_persistent_roles(
+                    guild_id, actor_id, enabled=payload.enabled,
+                )
+            return {"enabled": bool(item.enabled)}
+        except (RoleLifecycleError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Persistent role settings could not be saved.") from None
 
     @app.post("/api/v1/guilds/{guild_id}/roles/reaction-panels", status_code=201, tags=["dashboard"])
     async def create_dashboard_reaction_panel(

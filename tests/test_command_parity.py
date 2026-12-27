@@ -30,7 +30,7 @@ def _names(group):
 def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(quarantine_group) == {"setup", "release", "disable"}
     assert _names(security_group) == {"status", "raid", "nuke", "alert", "honeypot", "incidents", "allow", "recovery"}
-    assert _names(roles_group) == {"autorole", "persist", "reaction", "temp"}
+    assert _names(roles_group) == {"autorole", "persist", "reaction", "snapshots", "temp"}
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
     assert _names(ticket_group) == {"setup", "open", "close"}
@@ -49,10 +49,12 @@ def test_nested_slash_groups_have_expected_subcommands():
     security_allow = next(command for command in security_group.commands if command.name == "allow")
     roles_reaction = next(command for command in roles_group.commands if command.name == "reaction")
     roles_persist = next(command for command in roles_group.commands if command.name == "persist")
+    roles_snapshots = next(command for command in roles_group.commands if command.name == "snapshots")
     community_config = next(command for command in community_group.commands if command.name == "config")
     assert _names(security_allow) == {"add", "remove"}
     assert _names(roles_reaction) == {"add", "remove"}
     assert _names(roles_persist) == {"add", "remove", "list"}
+    assert _names(roles_snapshots) == {"status", "enable", "disable", "clear"}
     assert _names(community_config) == {"suggestions", "reports"}
 
 
@@ -462,3 +464,25 @@ def test_read_only_info_commands_have_complete_prefix_slash_parity():
     assert {name for name in slash if name in expected} == {
         name for name in prefix if name in expected
     }
+
+
+def test_persistent_role_commands_have_prefix_slash_parity():
+    from calypsa.command_parity import roles_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix_persist = {
+        command.qualified_name.rsplit(" ", 1)[-1]
+        for command in PrefixCommands.__cog_commands__
+        if command.qualified_name.startswith("roles persist ")
+    }
+    prefix_snapshots = {
+        command.qualified_name.rsplit(" ", 1)[-1]
+        for command in PrefixCommands.__cog_commands__
+        if command.qualified_name.startswith("roles snapshots ")
+    }
+    slash_persist_group = next(command for command in roles_group.commands if command.name == "persist")
+    slash_snapshots_group = next(command for command in roles_group.commands if command.name == "snapshots")
+    slash_persist = {command.name for command in slash_persist_group.commands}
+    slash_snapshots = {command.name for command in slash_snapshots_group.commands}
+    assert prefix_persist == slash_persist == {"add", "remove", "list"}
+    assert prefix_snapshots == slash_snapshots == {"status", "enable", "disable", "clear"}
