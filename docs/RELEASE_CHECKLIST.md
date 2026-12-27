@@ -1191,3 +1191,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the README Phase 16 status marker equals that latest part number.
 - [ ] Verify the release checklist contains an entry for the same latest part.
 - [ ] Verify the test fails when any of the three documents is intentionally made stale.
+
+
+## Part 688 — release-documentation alignment
+
+- [ ] Confirm the README, roadmap and checklist consistently record the Part 687 documentation correction.
+- [ ] Confirm no runtime or Dashboard behavior is attributed to this documentation-only part.
+
+## Part 690 — release-history numbering gap
+
+- [ ] Confirm Part 688 is explicitly recorded in README, roadmap and checklist.
+- [ ] Confirm the README Phase 16 marker advances through Part 690 and the Part 689 consistency guard remains active.
