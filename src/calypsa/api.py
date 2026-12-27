@@ -151,7 +151,12 @@ def _prune_dashboard_guild_state(
             guild_rate_limits.pop(key, None)
 
     for key, lock in list(guild_cache_locks.items()):
-        if key not in guild_cache and key not in guild_rate_limits and not lock.locked():
+        if (
+            key not in guild_cache
+            and key not in guild_rate_limits
+            and not lock.locked()
+            and not getattr(lock, "_waiters", None)
+        ):
             guild_cache_locks.pop(key, None)
 
 

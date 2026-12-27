@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 699 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 700 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2255,3 +2255,14 @@ to 1,000 entries by dropping the soonest-expiring cooldowns first when capacity
 is exceeded, while preserving active locks and removing orphaned unlocked
 locks. Regression tests cover expiry, lock safety and capacity. No Dashboard
 frontend, command, RBAC, audit, database schema or migration changes.
+
+
+### Part 700 — preserve Dashboard guild locks with queued waiters
+
+A follow-up concurrency audit found that an asyncio lock can be temporarily
+unlocked after release() wakes a queued waiter but before that waiter resumes.
+The Part 699 cleanup checked only lock.locked(), so it could remove that lock
+from the registry and allow a second lock to be created for the same session.
+Retain lock objects while their waiter queue is non-empty and add a regression
+test for the wake-up scheduling window. No command, RBAC, audit, frontend,
+schema or migration behavior changes.
