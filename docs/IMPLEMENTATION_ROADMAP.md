@@ -6314,3 +6314,11 @@ the guild's configured quarantine role and the member's historical quarantine
 role, including records already marked released. The same exclusion set also
 contains temporary-role assignments and is used for both snapshot capture and
 rejoin restoration.
+
+
+Part 680 concurrency follow-up: the rejoin restore path now takes the same
+PostgreSQL per-member quarantine advisory lock used by QuarantineService,
+rechecks the persisted quarantine status, and holds that transaction through
+the Discord role edit. Active, pending, unknown, or malformed states fail
+closed. This closes the gap between the initial join-screening check and the
+later role reapplication.

@@ -507,6 +507,30 @@ class RoleLifecycleService:
             excluded.add(historical_role_id)
         return excluded
 
+    async def lock_persistent_role_restore(self, guild_id: int, user_id: int) -> bool:
+        """Serialize restoration with quarantine and fail closed for active/unknown states.
+
+        The caller must keep this transaction open until any Discord role edit
+        has completed so QuarantineService cannot begin a concurrent assignment.
+        """
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        bind = self.session.get_bind()
+        if bind.dialect.name == "postgresql":
+            lock_name = f"calypsa:quarantine-member:{guild_id}:{user_id}"
+            await self.session.execute(
+                select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+            )
+        status = await self.session.scalar(
+            select(QuarantineRecord.status).where(
+                QuarantineRecord.guild_id == guild_id,
+                QuarantineRecord.user_id == user_id,
+            ).with_for_update()
+        )
+        # Unknown/malformed statuses are deliberately unsafe. Only a released
+        # record or a recorded failed assignment permits ordinary-role restore.
+        return status is None or status in {"released", "failed"}
+
     async def capture_persistent_member_roles(
         self, guild_id: int, user_id: int, role_ids: object, *, excluded_count: int = 0,
     ) -> PersistentDiscordRoleSnapshot | None:

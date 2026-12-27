@@ -621,6 +621,39 @@ async def test_persistent_role_snapshot_capture_is_disabled_until_explicitly_ena
 
 
 
+
+@pytest.mark.asyncio
+async def test_persistent_role_restore_fails_closed_for_active_pending_unknown_and_malformed_quarantine():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import Base, QuarantineRecord
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add_all([
+                QuarantineRecord(guild_id=984, user_id=5101, role_id=8101, status="active"),
+                QuarantineRecord(guild_id=984, user_id=5102, role_id=8102, status="pending"),
+                QuarantineRecord(guild_id=984, user_id=5103, role_id=8103, status="unknown"),
+                QuarantineRecord(guild_id=984, user_id=5104, role_id=8104, status="unexpected"),
+                QuarantineRecord(guild_id=984, user_id=5105, role_id=8105, status="released"),
+                QuarantineRecord(guild_id=984, user_id=5106, role_id=8106, status="failed"),
+            ])
+            await session.commit()
+            service = RoleLifecycleService(session)
+            for user_id in (5101, 5102, 5103, 5104):
+                assert await service.lock_persistent_role_restore(984, user_id) is False
+            assert await service.lock_persistent_role_restore(984, 5105) is True
+            assert await service.lock_persistent_role_restore(984, 5106) is True
+            assert await service.lock_persistent_role_restore(984, 5199) is True
+            # The member ID is scoped with the guild; another guild has no row.
+            assert await service.lock_persistent_role_restore(985, 5101) is True
+    finally:
+        await engine.dispose()
+
+
 @pytest.mark.asyncio
 async def test_persistent_excluded_roles_include_temporary_and_historical_quarantine_roles_per_member():
     from datetime import UTC, datetime, timedelta

@@ -763,65 +763,79 @@ class CalypsaBot(commands.Bot):
 
 
     async def _restore_persistent_roles(self, member: discord.Member) -> None:
-        """Restore only safe, currently manageable roles from the member's last leave snapshot."""
+        """Restore safe roles only after a fail-closed, serialized quarantine check."""
         if self.database is None or member.bot or member.id == member.guild.owner_id:
             return
         try:
             async with self.database.session() as session:
                 service = RoleLifecycleService(session)
+                # Uses the same per-member advisory lock as QuarantineService and
+                # holds it through the Discord API edit below. Recheck the durable
+                # state here rather than relying only on the earlier join handler.
+                if not await service.lock_persistent_role_restore(member.guild.id, member.id):
+                    log.info(
+                        "Persistent roles were not restored for member %s in guild %s: quarantine is active or unknown.",
+                        member.id, member.guild.id,
+                    )
+                    return
+
                 settings = await service.get_persistent_role_settings(member.guild.id)
                 if settings is None or not settings.enabled:
                     return
                 snapshot = await service.get_persistent_member_roles(member.guild.id, member.id)
                 if snapshot is None:
                     return
-                excluded_role_ids = await service.persistent_excluded_role_ids(member.guild.id, member.id)
+                excluded_role_ids = await service.persistent_excluded_role_ids(
+                    member.guild.id, member.id,
+                )
                 stored_role_ids = list(snapshot.role_ids or [])
-            me = member.guild.me
-            if me is None or not me.guild_permissions.manage_roles:
-                log.warning(
-                    "Persistent roles could not be restored for member %s in guild %s: Manage Roles is unavailable.",
-                    member.id, member.guild.id,
-                )
-                return
-            existing_ids = {role.id for role in member.roles}
-            candidates = [
-                role for role_id in stored_role_ids
-                if (role := member.guild.get_role(role_id)) is not None
-            ]
-            restorable_ids = safe_persistent_role_ids(
-                candidates, bot_top_role=me.top_role, excluded_role_ids=excluded_role_ids,
-            )
-            restorable_roles = [
-                role for role in candidates
-                if role.id in restorable_ids and role.id not in existing_ids
-            ]
-            try:
-                if restorable_roles:
-                    await member.add_roles(
-                        *restorable_roles,
-                        reason="Calypsa persistent member roles",
-                        atomic=True,
+
+                me = member.guild.me
+                if me is None or not me.guild_permissions.manage_roles:
+                    log.warning(
+                        "Persistent roles could not be restored for member %s in guild %s: Manage Roles is unavailable.",
+                        member.id, member.guild.id,
                     )
-            except (discord.Forbidden, discord.HTTPException):
-                log.exception(
-                    "Discord rejected persistent role restoration for member %s in guild %s.",
-                    member.id, member.guild.id,
+                    return
+
+                existing_ids = {role.id for role in member.roles}
+                candidates = [
+                    role for role_id in stored_role_ids
+                    if (role := member.guild.get_role(role_id)) is not None
+                ]
+                restorable_ids = safe_persistent_role_ids(
+                    candidates, bot_top_role=me.top_role, excluded_role_ids=excluded_role_ids,
                 )
-                return
-            restored_ids = sorted(set(restorable_ids))
-            skipped_ids = sorted(set(stored_role_ids) - set(restorable_ids))
-            async with self.database.session() as session:
-                await RoleLifecycleService(session).mark_persistent_member_roles_restored(
+                restorable_roles = [
+                    role for role in candidates
+                    if role.id in restorable_ids and role.id not in existing_ids
+                ]
+                try:
+                    if restorable_roles:
+                        await member.add_roles(
+                            *restorable_roles,
+                            reason="Calypsa persistent member roles",
+                            atomic=True,
+                        )
+                except (discord.Forbidden, discord.HTTPException):
+                    log.exception(
+                        "Discord rejected persistent role restoration for member %s in guild %s.",
+                        member.id, member.guild.id,
+                    )
+                    return
+
+                restored_ids = sorted(set(restorable_ids))
+                skipped_ids = sorted(set(stored_role_ids) - set(restorable_ids))
+                await service.mark_persistent_member_roles_restored(
                     member.guild.id, member.id,
                     restored_role_ids=restored_ids,
                     skipped_role_ids=skipped_ids,
                 )
-            if restored_ids or skipped_ids:
-                log.info(
-                    "Persistent roles processed for member %s in guild %s: restored=%d skipped=%d.",
-                    member.id, member.guild.id, len(restored_ids), len(skipped_ids),
-                )
+                if restored_ids or skipped_ids:
+                    log.info(
+                        "Persistent roles processed for member %s in guild %s: restored=%d skipped=%d.",
+                        member.id, member.guild.id, len(restored_ids), len(skipped_ids),
+                    )
         except Exception:
             log.exception(
                 "Persistent role restoration failed for member %s in guild %s.",

@@ -1096,3 +1096,6 @@ Use this checklist for every production release. CI success and production appro
 
 
 - [ ] Verify the configured quarantine role and each member's historical quarantine role are excluded from both snapshot capture and rejoin restoration, including after the quarantine record is released.
+
+
+- [ ] Verify persistent-role restoration acquires the same per-member PostgreSQL advisory lock as quarantine processing, checks active/pending/unknown/malformed states, and holds the lock until the Discord role edit and audit update finish.
