@@ -906,40 +906,51 @@ class CalypsaBot(commands.Bot):
             return
         try:
             async with self.database.session() as session:
-                assignments = await RoleLifecycleService(session).list_persisted_roles(
+                service = RoleLifecycleService(session)
+                # Staff-managed mappings are a separate restore path from
+                # departure snapshots, but must obey the same quarantine gate.
+                # Keep the advisory-lock transaction open through Discord edits
+                # so quarantine cannot race this assignment.
+                if not await service.lock_persistent_role_restore(member.guild.id, member.id):
+                    log.info(
+                        "Staff-managed persisted roles were not restored for member %s in guild %s: quarantine is active or unknown.",
+                        member.id, member.guild.id,
+                    )
+                    return
+                assignments = await service.list_persisted_roles(
                     member.guild.id, member.id, limit=100,
                 )
-            current_role_ids = {role.id for role in member.roles}
-            for assignment in assignments:
-                role = member.guild.get_role(assignment.role_id)
-                if (
-                    role is None
-                    or role.id in current_role_ids
-                    or role.is_default()
-                    or role.managed
-                    or role >= me.top_role
-                ):
-                    continue
-                try:
-                    await member.add_roles(
-                        role,
-                        reason="Calypsa persisted role reapplication",
+                current_role_ids = {role.id for role in member.roles}
+                for assignment in assignments:
+                    role = member.guild.get_role(assignment.role_id)
+                    if (
+                        role is None
+                        or role.id in current_role_ids
+                        or role.is_default()
+                        or role.managed
+                        or role >= me.top_role
+                    ):
+                        continue
+                    try:
+                        await member.add_roles(
+                            role,
+                            reason="Calypsa persisted role reapplication",
+                        )
+                    except (discord.Forbidden, discord.HTTPException):
+                        log.warning(
+                            "Could not restore persisted role %s for member %s in guild %s.",
+                            assignment.role_id, member.id, member.guild.id,
+                        )
+                        continue
+                    current_role_ids.add(role.id)
+                    await self._audit_event(
+                        member.guild,
+                        "persisted_role_reapplied",
+                        target_id=member.id,
+                        resource_type="discord_role",
+                        resource_id=role.id,
+                        details={"role_id": role.id},
                     )
-                except (discord.Forbidden, discord.HTTPException):
-                    log.warning(
-                        "Could not restore persisted role %s for member %s in guild %s.",
-                        assignment.role_id, member.id, member.guild.id,
-                    )
-                    continue
-                current_role_ids.add(role.id)
-                await self._audit_event(
-                    member.guild,
-                    "persisted_role_reapplied",
-                    target_id=member.id,
-                    resource_type="discord_role",
-                    resource_id=role.id,
-                    details={"role_id": role.id},
-                )
         except Exception:
             log.exception(
                 "Persisted-role restoration failed for member %s in guild %s.",

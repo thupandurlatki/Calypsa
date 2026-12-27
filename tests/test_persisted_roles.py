@@ -35,19 +35,25 @@ class FakeMember:
 
 
 class FakeSessionContext:
-    def __init__(self):
+    def __init__(self, database):
+        self.database = database
         self.session = object()
 
     async def __aenter__(self):
+        self.database.transaction_open = True
         return self.session
 
     async def __aexit__(self, exc_type, exc, tb):
+        self.database.transaction_open = False
         return False
 
 
 class FakeDatabase:
+    def __init__(self):
+        self.transaction_open = False
+
     def session(self):
-        return FakeSessionContext()
+        return FakeSessionContext(self)
 
 
 @pytest.mark.asyncio
@@ -83,12 +89,28 @@ async def test_apply_persisted_roles_reapplies_only_manageable_missing_roles(mon
     async def audit_event(_guild, event_type: str, **details):
         audited.append((event_type, details))
 
+    lock_calls = []
+
+    async def allow_restore(_self, guild_id: int, user_id: int) -> bool:
+        lock_calls.append((guild_id, user_id))
+        return True
+
+    monkeypatch.setattr(RoleLifecycleService, "lock_persistent_role_restore", allow_restore)
     monkeypatch.setattr(RoleLifecycleService, "list_persisted_roles", persisted_rows)
     bot._audit_event = audit_event
 
     member = FakeMember(guild)
+    original_add_roles = member.add_roles
+
+    async def assert_lock_is_held(role, *, reason: str):
+        assert bot.database.transaction_open, "Quarantine lock transaction must cover Discord role edits."
+        await original_add_roles(role, reason=reason)
+
+    member.add_roles = assert_lock_is_held
     await bot._apply_persisted_roles(member)
 
+    assert not bot.database.transaction_open
+    assert lock_calls == [(950, 5001)]
     assert member.added_roles == [
         (8001, "Calypsa persisted role reapplication"),
     ]
@@ -100,6 +122,36 @@ async def test_apply_persisted_roles_reapplies_only_manageable_missing_roles(mon
             "details": {"role_id": 8001},
         }),
     ]
+
+
+@pytest.mark.asyncio
+async def test_apply_persisted_roles_fails_closed_for_quarantined_members(monkeypatch):
+    bot = object.__new__(CalypsaBot)
+    bot.database = FakeDatabase()
+    role = FakeRole(8001, 1)
+    guild = SimpleNamespace(
+        id=950,
+        me=SimpleNamespace(
+            guild_permissions=SimpleNamespace(manage_roles=True),
+            top_role=FakeRole(9000, 5),
+        ),
+    )
+    guild.get_role = {8001: role}.get
+    member = FakeMember(guild)
+
+    async def deny_restore(_self, guild_id: int, user_id: int) -> bool:
+        assert (guild_id, user_id) == (950, 5001)
+        return False
+
+    async def persisted_rows(_self, guild_id: int, user_id: int, *, limit: int = 100):
+        pytest.fail("Persisted role mappings must not be loaded for quarantined members.")
+
+    monkeypatch.setattr(RoleLifecycleService, "lock_persistent_role_restore", deny_restore)
+    monkeypatch.setattr(RoleLifecycleService, "list_persisted_roles", persisted_rows)
+
+    await bot._apply_persisted_roles(member)
+
+    assert member.added_roles == []
 
 
 @pytest.mark.asyncio

@@ -6389,3 +6389,8 @@ the two role lifecycle features do not register duplicate Discord commands.
 ### Part 684 — fail closed on non-free AI review model IDs
 
 Harden the owner-only `/ai-review` comment parser so it rejects model IDs without the explicit `:free` suffix before returning a parsed request. Add a regression self-test for a well-formed but non-free model ID and retain a separate malformed-command test. Extend the repository test workflow to fail when the parser guard or its regression case is removed. Keep the runtime static model allowlist and second suffix check as independent controls. This remains an internal GitHub Actions engineering-review workflow: no runtime bot command, Dashboard UI, RBAC permission, audit event, or database migration is introduced.
+
+
+### Part 685 — quarantine-gate staff-managed persisted role reapplication
+
+The staff-managed per-member persisted-role restore path now acquires the same durable per-member quarantine lock used by quarantine assignment and departure-snapshot restoration. Active, pending, unknown, or malformed quarantine states fail closed before staff mappings are read or applied. The transaction remains open through Discord role edits to prevent a concurrent quarantine race. Regression coverage verifies the lock is acquired for normal restoration and that a denied/quarantined member never loads or receives staff-managed role mappings. Prefix/slash commands, help, RBAC, dashboard controls, and schema are unchanged; this is a lifecycle safety correction to an existing feature.
