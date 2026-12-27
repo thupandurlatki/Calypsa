@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 694 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 695 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2224,3 +2224,8 @@ The release notes now distinguish Discord slash-command autocomplete from prefix
 ### Part 694 — synchronize README release history with the roadmap
 
 The README now records Parts 691–693 instead of advancing only its status marker. The release-documentation regression test also verifies that the latest roadmap part has a corresponding README entry.
+
+
+### Part 695 — make dashboard rate-limit bucket eviction window-aware
+
+Fix a rate-limit capacity-cleanup edge case: the limiter previously evaluated every existing bucket with the incoming request's window, so a short-window request could evict a still-active bucket belonging to a longer-window route. Track each key's longest configured window and use that value during capacity cleanup, removing its metadata together with expired buckets. Add regression coverage for mixed windows and metadata cleanup. No endpoint policy, authentication, session, RBAC, audit, database schema or migration behavior changes.

@@ -1237,3 +1237,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify the README's latest numbered part matches the latest roadmap part.
 - [x] Keep the README status marker and release checklist aligned with the roadmap.
 - [x] Confirm this documentation-only correction introduces no runtime or migration changes.
+
+
+## Part 695 — Dashboard rate-limit eviction correctness
+
+- [x] Verify capacity cleanup evaluates each bucket against its own retained window.
+- [x] Verify a short-window request cannot evict a still-active long-window bucket.
+- [x] Verify expired bucket metadata is removed together with the bucket.
+- [ ] Run focused rate-limiter tests and the full required CI matrix.
+- [ ] Confirm Dashboard/API/Bot compatibility and production deployment health.

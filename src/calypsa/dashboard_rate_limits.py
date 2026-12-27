@@ -21,6 +21,9 @@ class DashboardRateLimiter:
         self.clock = clock
         self.max_keys = max_keys
         self._buckets: dict[str, deque[float]] = {}
+        # Remember the longest window seen for each key so capacity cleanup
+        # never evicts an active bucket using an unrelated request's shorter window.
+        self._bucket_windows: dict[str, int] = {}
         self._lock = asyncio.Lock()
         self._last_now: float | None = None
 
@@ -53,14 +56,21 @@ class DashboardRateLimiter:
                 if len(self._buckets) >= self.max_keys:
                     expired = [
                         existing for existing, timestamps in self._buckets.items()
-                        if not timestamps or now - timestamps[-1] >= window_seconds
+                        if not timestamps
+                        or now - timestamps[-1] >= self._bucket_windows[existing]
                     ]
                     for existing in expired:
                         self._buckets.pop(existing, None)
+                        self._bucket_windows.pop(existing, None)
                     if len(self._buckets) >= self.max_keys:
                         return False, window_seconds
                 bucket = deque()
                 self._buckets[key] = bucket
+                self._bucket_windows[key] = window_seconds
+            else:
+                self._bucket_windows[key] = max(
+                    self._bucket_windows[key], window_seconds,
+                )
             while bucket and now - bucket[0] >= window_seconds:
                 bucket.popleft()
             if len(bucket) >= limit:
