@@ -19,6 +19,14 @@ def test_role_lifecycle_service_exposes_core_operations():
     assert issubclass(RoleLifecycleError, ValueError)
 
 
+def test_persisted_role_service_rejects_invalid_identifiers_and_limits():
+    service = object.__new__(RoleLifecycleService)
+    with pytest.raises(RoleLifecycleError):
+        service._validate_id(False, "Member ID")
+    with pytest.raises(RoleLifecycleError):
+        service._validate_id(0, "Role ID")
+
+
 @pytest.mark.asyncio
 async def test_persisted_roles_round_trip_and_audit_without_duplicate_rows():
     from sqlalchemy import select
