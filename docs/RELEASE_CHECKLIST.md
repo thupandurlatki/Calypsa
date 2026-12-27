@@ -1170,3 +1170,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify active, pending, unknown, and malformed quarantine states fail closed before staff mappings are loaded or applied.
 - [ ] Verify the lock/transaction remains open through Discord role edits, preventing a concurrent quarantine assignment race.
 - [ ] Verify ordinary eligible members still receive only missing, manageable, non-managed roles and audit events remain intact.
+
+
+## On-demand AI reviewer free-quota handling (Part 686)
+
+- [ ] Verify the explicit OpenRouter `openrouter_free_tier_daily` response posts a clearly labeled skipped-review status and exits successfully without claiming a review was generated.
+- [ ] Verify this path does not retry the exhausted daily quota or purchase credits.
+- [ ] Verify unrelated HTTP errors continue to fail normally and required application CI remains independent.

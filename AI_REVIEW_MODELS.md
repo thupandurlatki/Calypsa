@@ -78,3 +78,8 @@ Never send credentials, private user data, tokens, private messages, or confiden
 - PR diffs are capped at 120,000 characters and truncated at the last complete line before the limit where possible. If one line alone exceeds the cap, that line is cut with an explicit `[TRUNCATED]` marker. Review comments link to the full PR diff so omitted changes can be inspected.
 - Model availability, free quotas, output formats, and provider response times may change. Empty or malformed model responses are treated as failed reviews, not successful approvals.
 - AI findings are suggestions, not proof. Confirm each issue against the repository and tests before changing code.
+
+
+## Daily free quota exhaustion
+
+The on-demand reviewer recognizes OpenRouter's explicit `openrouter_free_tier_daily` response. It posts a clearly labeled **review skipped** status to the PR and exits successfully without producing a review, retrying an exhausted daily quota, or purchasing credits. Other HTTP errors still fail the workflow normally. This skip is not a review, approval, or release signal; required application tests and build checks remain independent.
