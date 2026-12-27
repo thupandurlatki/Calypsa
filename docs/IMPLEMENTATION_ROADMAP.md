@@ -6434,3 +6434,8 @@ Harden the shared RBAC permission autocomplete helper to reject malformed catalo
 ### Part 693 — clarify permission-command compatibility scope
 
 Correct the Part 692 integration wording to distinguish slash-command autocomplete from prefix-command parsing. The slash `/role permission` autocomplete uses the hardened shared matching helper; prefix and slash permission-catalog commands share the canonical permission catalog and pagination formatter, but prefix commands do not provide Discord autocomplete. This keeps release verification precise without changing runtime behavior.
+
+
+### Part 694 — synchronize README release history with the roadmap
+
+The README previously advertised the Part 693 release marker while its numbered release history stopped at Part 690. Add the missing Parts 691–693 summaries and extend the release-documentation regression test to require the latest numbered roadmap part to appear in the README as well as the existing marker/checklist checks. Keep the three release-tracking documents synchronized; no runtime, Dashboard, API, RBAC, audit, schema or migration behavior changes.
