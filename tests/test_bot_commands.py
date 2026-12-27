@@ -2578,7 +2578,7 @@ def test_slash_lockdown_uses_per_channel_permission_checks_like_prefix():
     assert "bot_member.guild_permissions.manage_channels" not in source
     assert "ChannelManagementService(session).lock" in source
     assert "ChannelManagementService(session).lockdown_slowmode" in source
-    assert "ChannelManagementService(session).unlock_all" in source
+    assert "service.unlock_all(" in source
     assert "restore_lockdown_slowmodes(" in source
 
     # Prefix and slash both leave Discord permission checks to the shared

@@ -53,7 +53,8 @@ class ChannelManagementService:
     ) -> discord.Member:
         if action not in self.REQUIRED_PERMISSIONS:
             raise ChannelManagementError("Unsupported channel action.")
-        if actor.guild.id != channel.guild.id:
+        actor_guild = getattr(actor, "guild", None)
+        if actor_guild is not None and actor_guild.id != channel.guild.id:
             raise ChannelManagementError("Actor and channel must belong to the same server.")
         bot_member = channel.guild.me
         if bot_member is None:
