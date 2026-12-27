@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 671 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 675 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2153,3 +2153,8 @@ from Extended Management.
 - **Part 670:** Enable the Discord invite gateway intent so invite-create/delete events keep active invite-use snapshots current; no new privileged intent or command is introduced.
 
 - **Part 671:** Invite activity highlights accounts created fewer than seven full days before joining; the signal is informational only and does not auto-punish or label an account as fake.
+
+
+### Parts 672–675 — community/social tooling
+
+Calypsa now extends the community layer with ServerStats-style channel counters, safe custom commands/autoresponders, a threshold-based starboard, and persistent sticky messages. These features reuse the existing `community.manage` boundary, run in supervised Discord lifecycle workers, and keep all user-entered templates bounded/non-executable. Prefix and slash command management plus Extended Management Dashboard controls are provided without adding new RBAC keys or AI runtime features.

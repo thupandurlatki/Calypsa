@@ -183,3 +183,8 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - **Part 669:** Extended Management adds a top-inviter leaderboard. Only confirmed single-invite-use increases contribute; ambiguous/unknown joins are excluded, and ties are ordered deterministically.
 
 - **Part 671:** Recent invite activity reports account age at join and highlights accounts younger than seven full days. Unknown/future creation timestamps are shown as unavailable, and no automated moderation action is taken.
+
+- **Part 672:** Extended Management adds live server-stat counter configuration with bounded metrics and channel-name templates.
+- **Part 673:** Extended Management adds safe per-guild custom commands with bounded triggers/responses and optional cooldowns; responses render only documented placeholders.
+- **Part 674:** Extended Management configures a starboard destination, threshold and emoji; source messages are projected to the starboard with source links and deterministic persistence.
+- **Part 675:** Extended Management manages one sticky message per channel, while the bot refreshes it with a short debounce and cleans stale sticky rows safely.

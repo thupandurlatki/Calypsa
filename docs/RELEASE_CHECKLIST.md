@@ -1028,3 +1028,30 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify missing timestamps and future account-creation timestamps show unavailable and do not trigger the signal.
 - [ ] Verify the Dashboard signal is informational and does not automatically punish or modify member state.
 - [ ] Run serializer/API and Dashboard component tests, Python matrix, PostgreSQL, Dashboard build, containers and security checks.
+
+
+## Community social tooling — Parts 672–675
+
+### Part 672
+- [ ] Verify counter definitions are guild-scoped, metric-validated, and label-bounded.
+- [ ] Verify the 60-second worker updates only changed channel names and isolates Discord permission/rate-limit failures.
+- [ ] Verify prefix counter, slash /counter, Dashboard create/remove and service validation remain aligned.
+
+### Part 673
+- [ ] Verify custom-command triggers cannot shadow built-in prefix commands.
+- [ ] Verify responses are capped at 2,000 characters, literal-only, and cannot execute expressions or code.
+- [ ] Verify cooldowns are per guild/member/trigger and do not block unrelated commands.
+- [ ] Verify prefix cc, slash /custom-command, Dashboard and service validation remain aligned.
+
+### Part 674
+- [ ] Verify starboard threshold/emoji settings are guild-scoped and bounded.
+- [ ] Verify add/remove reactions update or remove the projection idempotently.
+- [ ] Verify source-message deletion removes the starboard projection.
+- [ ] Verify starboard never becomes a self-reaction loop and source links remain guild/message scoped.
+
+### Part 675
+- [ ] Verify one sticky row exists per guild/channel and removal is idempotent.
+- [ ] Verify the debounce prevents rapid duplicate sticky posts.
+- [ ] Verify stale/missing Discord messages are treated as recoverable, not fatal to the worker.
+- [ ] Verify prefix sticky, slash /sticky, Dashboard and service validation remain aligned.
+- [ ] Run social service/bot/Dashboard tests, Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, container builds and security checks.

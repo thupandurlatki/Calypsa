@@ -6252,3 +6252,20 @@ unavailable for missing or future timestamps. The classification does not
 assert that an account is fake, change invite attribution, or automatically
 punish a member. No new schema, permission, command, or configuration value is
 required.
+
+
+### Part 672 — ServerStats-style live channel counters
+
+Add guild-scoped channel counters inspired by ServerStats and Arcane. Supported metrics are members, humans, bots, boosts, channels, roles and online members. Managers configure a bounded {metric}/{value} channel-name template through prefix counter, slash /counter, and Extended Management. A supervised 60-second worker updates only changed channel names and isolates Discord failures per guild. Counter definitions are durable and independently removable.
+
+### Part 673 — safe custom commands and autoresponders
+
+Add bounded per-guild custom-command definitions inspired by Carl-bot, Dyno, Mimu and MEE6. Triggers are canonicalized and restricted to safe characters; responses are limited to 2,000 characters and never evaluated as code. The dispatcher skips built-in prefix command names, supports an optional per-user/per-trigger cooldown, and renders only literal placeholders such as {mention}, {server}, {member_count} and {channel}. Prefix cc, slash /custom-command, and Extended Management provide the same service contract.
+
+### Part 674 — threshold-based starboard
+
+Add a durable per-guild starboard destination, emoji and threshold with source message projections. Reaction add/remove events recalculate the configured emoji count, create/update the starboard embed when the threshold is met, and remove the projection when it falls below the threshold. Source deletion cleans the projection. Starboard entries are guild/message scoped and do not store message body content in the database.
+
+### Part 675 — persistent sticky messages
+
+Add one sticky message configuration per guild/channel. On new messages in a configured channel, Calypsa deletes the previous sticky post (when present) and posts the configured content again, with a short per-channel debounce to avoid rapid churn. Sticky management is exposed through prefix sticky, slash /sticky, and Extended Management. The sticky worker is independently cancellable during bot shutdown.
