@@ -1291,3 +1291,14 @@ Use this checklist for every production release. CI success and production appro
 ## Part 700 — preserve Dashboard guild locks with queued waiters
 
 Verification tasks will be finalized after the required CI and production checks complete; no verification is claimed in this implementation change.
+
+
+
+## Part 701 — preserve synced child-channel overwrites during full lockdown
+
+- [ ] Verify full lockdown processes ordinary channels before categories in prefix and scheduled/Dashboard execution.
+- [ ] Add regression coverage proving categories are processed last.
+- [ ] Verify disable restores original child and category permissions without retaining temporary lockdown overwrites.
+- [ ] Run Python 3.11, 3.12 and 3.13 test matrix, PostgreSQL integration, Dashboard tests/build, security-quality checks and container builds.
+- [ ] Verify command/help/RBAC/audit compatibility and confirm no database migration is required.
+- [ ] Deploy Bot, API and Dashboard as applicable; verify production health and behavior.

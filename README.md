@@ -2266,3 +2266,14 @@ from the registry and allow a second lock to be created for the same session.
 Retain lock objects while their waiter queue is non-empty and add a regression
 test for the wake-up scheduling window. No command, RBAC, audit, frontend,
 schema or migration behavior changes.
+
+
+
+### Part 701 — preserve synced child-channel overwrites during full lockdown
+
+Process regular channels before category channels in both prefix lockdown and
+Dashboard/scheduled lockdown execution. Discord propagates category permission
+overwrites to synchronized children; locking a category first could cause a
+child's recovery snapshot to capture the temporary lockdown overwrite instead
+of its original permissions. Add a shared ordering helper and regression test.
+No database migration or schema change.

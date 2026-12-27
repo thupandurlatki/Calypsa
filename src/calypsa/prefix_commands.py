@@ -16,7 +16,7 @@ from discord.ext import commands
 from calypsa.automod import AutoModService
 from calypsa.audit_logging import AuditLogService
 from calypsa.models import AutoModRule
-from calypsa.channel_management import ChannelManagementError, ChannelManagementService, is_slowmode_channel
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService, is_slowmode_channel, lockdown_channel_order
 from calypsa.moderation import ModerationError, ModerationService, format_moderation_failure, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
 from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page
@@ -1026,7 +1026,8 @@ class PrefixCommands(commands.Cog):
             return
         # Cover all guild channel types, including categories. Threads inherit
         # the permissions of their parent channel and are covered by that lock.
-        channels = list(guild.channels)
+        # Capture child-channel overwrites before category locks propagate to synced children.
+        channels = lockdown_channel_order(guild.channels)
         if not channels:
             await ctx.reply("No server channels are available for lockdown.", mention_author=False)
             return

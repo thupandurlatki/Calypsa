@@ -6489,3 +6489,15 @@ the same session. Keep lock objects while their waiter queue is non-empty and
 add a regression test for this scheduling window. This corrects the Part 699
 lock-safety guarantee; no command, RBAC, audit, frontend, schema or migration
 behavior changes.
+
+
+
+### Part 701 — preserve synced child-channel overwrites during full lockdown
+
+A compatibility audit found a recovery-order hazard in full-server lockdown:
+Discord propagates category permission overwrites to synchronized children.
+If a category is locked before its children, a child's saved original overwrite
+may capture the temporary lockdown state. Process ordinary channels first and
+categories last in both prefix and scheduled/Dashboard execution paths. Add a
+shared ordering helper and regression coverage. No database schema or migration
+change.

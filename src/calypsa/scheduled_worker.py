@@ -20,7 +20,7 @@ import discord
 
 from sqlalchemy import select
 
-from calypsa.channel_management import ChannelManagementError, ChannelManagementService, is_slowmode_channel
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService, is_slowmode_channel, lockdown_channel_order
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
@@ -261,7 +261,7 @@ class ScheduledJobWorker:
                 )
             return guild_id
         channels = (
-            list(guild.channels)
+            lockdown_channel_order(guild.channels)
             if action == "lockdown_full"
             else [channel for channel in guild.channels if is_slowmode_channel(channel)]
         )

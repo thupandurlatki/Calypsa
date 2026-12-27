@@ -25,6 +25,18 @@ def _discord_outcome_is_ambiguous(error: discord.HTTPException) -> bool:
     return type(status) is not int or status == 408 or status >= 500
 
 
+def lockdown_channel_order(channels):
+    """Lock ordinary channels before categories during a full-server lockdown.
+
+    Category overwrites propagate to synchronized child channels. Locking a
+    category first can make a child appear already locked when its recovery
+    snapshot is captured, causing disable to restore the temporary lockdown
+    overwrite instead of the child's original state. Stable sorting keeps the
+    existing order within each group while ensuring categories are processed last.
+    """
+    return sorted(channels, key=lambda channel: isinstance(channel, discord.CategoryChannel))
+
+
 def is_slowmode_channel(channel: object) -> bool:
     """Return whether a real Discord channel exposes channel slowmode controls.
 
