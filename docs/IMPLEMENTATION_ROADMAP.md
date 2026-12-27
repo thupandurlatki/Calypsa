@@ -6297,8 +6297,3 @@ Add one durable sticky message per guild/channel with bounded content, serialize
 ### Part 678 — Community social hardening
 
 Harden Parts 674–677 after independent review: use database-native atomic starboard projection upserts when concurrent reaction events target the guild/message unique key; make prefix counter removal return clean validation like the slash surface; and add a starboard settings channel lookup index in a new migration (0065), preserving the already-released 0064 migration.
-
-
-### Part 679 — read-only server information commands
-
-Expose `serverinfo`, `userinfo`, `roleinfo`, `channelinfo` and `membercount` as matching prefix and slash commands. Use shared embed builders, current guild metadata, clear timestamp formatting and safe guild scoping. Cached bot/human splits are only shown when the guild member cache is complete; otherwise show the authoritative Discord member total without guessing. These read-only public metadata commands do not need RBAC mutations, audit writes, database tables or Dashboard settings.
