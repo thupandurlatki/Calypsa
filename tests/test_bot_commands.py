@@ -2834,6 +2834,7 @@ def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_ope
     assert "is_slowmode_channel" in source
     assert "unlock_all(" in source and "interaction.guild, actor" in source
     assert "restore_lockdown_slowmodes(" in source
+    assert "0 restores pre-lockdown values" in source
     prefix_source = inspect.getsource(bot_module.PrefixCommands._lockdown)
     worker_source = inspect.getsource(bot_module.ScheduledJobWorker._execute_channel_action)
     assert ".lockdown_slowmode(" in prefix_source

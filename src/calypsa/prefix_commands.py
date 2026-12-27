@@ -905,6 +905,7 @@ class PrefixCommands(commands.Cog):
         """Modes: full, slow [seconds], disable (no confirmation prompt); global slowmode requires channels.lockdown.
 
         Use `;lockdown full`, `;lockdown slow [seconds]`, or `;lockdown disable`.
+        Use `;lockdown slow 0` to restore pre-lockdown slowmode values.
         Global slowmode requires channels.lockdown.
         """
 
