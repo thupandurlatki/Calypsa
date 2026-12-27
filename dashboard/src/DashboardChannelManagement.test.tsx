@@ -124,7 +124,7 @@ describe("Dashboard channel management", () => {
   });
 
 
-  it("requires typed confirmation for full, slow and disable server-wide lockdown", async () => {
+  it("requires typed confirmation only for full server-wide lockdown", async () => {
     const actions: Record<string, unknown>[] = [];
     const fetchMock = channelFetch(actions, { ...baseCapabilities, channel_lockdown: true });
     vi.stubGlobal("fetch", fetchMock);
@@ -144,6 +144,9 @@ describe("Dashboard channel management", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply global slowmode" }));
     expect(await screen.findByText("Server-wide slowmode queued to Calypsa.")).toBeInTheDocument();
 
+    const reloadControls = await screen.findByRole("button", { name: "Load extended controls" });
+    fireEvent.click(reloadControls);
+    expect(await screen.findByRole("button", { name: "Disable server-wide lockdown" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Type LOCKDOWN DISABLE")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Disable server-wide lockdown" }));
     expect(await screen.findByText("Disable server-wide lockdown queued to Calypsa.")).toBeInTheDocument();

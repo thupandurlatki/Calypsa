@@ -380,8 +380,6 @@ export default function DashboardExtensions({ guildId }: Props) {
     setPurgeConfirmation("");
     setLockdownSlowSeconds("5");
     setLockdownFullConfirmation("");
-    setLockdownSlowConfirmation("");
-    setLockdownDisableConfirmation("");
     setRecovery(null);
     setAudit(null);
     setQuarantine(null);
