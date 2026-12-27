@@ -381,9 +381,11 @@ async def security_recovery_request(interaction: discord.Interaction, snapshot_i
 
 
 # Discord role lifecycle
-roles_group = app_commands.Group(name="roles", description="Configure autoroles, reaction roles and temporary roles.")
+roles_group = app_commands.Group(name="roles", description="Configure autoroles, persistent roles, reaction roles and temporary roles.")
 roles_reaction_group = app_commands.Group(name="reaction", description="Manage reaction-role mappings.")
+roles_persist_group = app_commands.Group(name="persist", description="Remember a role for a member after they rejoin.")
 roles_group.add_command(roles_reaction_group)
+roles_group.add_command(roles_persist_group)
 
 
 @roles_group.command(name="autorole", description="Set or disable the automatic role for new members.")
@@ -406,6 +408,63 @@ async def roles_autorole(interaction: discord.Interaction, role: discord.Role | 
     await interaction.response.send_message(f"New human members will receive {role.mention}.", ephemeral=True)
 
 
+@roles_persist_group.command(name="add", description="Persist a role for a member after they leave and rejoin.")
+async def roles_persist_add(interaction: discord.Interaction, member: discord.Member, role: discord.Role):
+    ctx = await _context(interaction, "roles.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    if member.guild.id != guild.id:
+        await interaction.response.send_message("Choose a member from this server.", ephemeral=True)
+        return
+    error = _role_ok(guild, role)
+    if error:
+        await interaction.response.send_message(error, ephemeral=True)
+        return
+    if actor.id != guild.owner_id and role >= actor.top_role:
+        await interaction.response.send_message("You cannot persist a role equal to or higher than your highest role.", ephemeral=True)
+        return
+    async with db.session() as session:
+        await RoleLifecycleService(session).add_persisted_role(guild.id, member.id, role.id, actor.id)
+    await interaction.response.send_message(f"{role.mention} will be restored for {member.mention} when they rejoin this server.", ephemeral=True)
+
+@roles_persist_group.command(name="remove", description="Stop restoring a persisted role for a member.")
+async def roles_persist_remove(interaction: discord.Interaction, member: discord.Member, role: discord.Role):
+    ctx = await _context(interaction, "roles.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    if member.guild.id != guild.id:
+        await interaction.response.send_message("Choose a member from this server.", ephemeral=True)
+        return
+    error = _role_ok(guild, role)
+    if error:
+        await interaction.response.send_message(error, ephemeral=True)
+        return
+    async with db.session() as session:
+        removed = await RoleLifecycleService(session).remove_persisted_role(guild.id, member.id, role.id, actor.id)
+    await interaction.response.send_message("Persistent role removed." if removed else "That persistent role mapping was not found.", ephemeral=True)
+
+@roles_persist_group.command(name="list", description="List the roles that will be restored for a member.")
+async def roles_persist_list(interaction: discord.Interaction, member: discord.Member | None = None):
+    ctx = await _context(interaction, "roles.manage")
+    if ctx is None:
+        return
+    _, db, guild, _actor = ctx
+    target = member or interaction.user
+    if not isinstance(target, discord.Member) or target.guild.id != guild.id:
+        await interaction.response.send_message("Choose a member from this server.", ephemeral=True)
+        return
+    async with db.session() as session:
+        records = await RoleLifecycleService(session).list_persisted_roles(guild.id, target.id, limit=100)
+    if not records:
+        await interaction.response.send_message(f"No persistent roles are configured for {target.mention}.", ephemeral=True)
+        return
+    lines = []
+    for record in records:
+        role = guild.get_role(record.role_id)
+        lines.append(role.mention if role is not None else f"Unknown role `{record.role_id}`")
+    await interaction.response.send_message(f"Persistent roles for {target.mention}: " + ", ".join(lines), ephemeral=True)
 @roles_reaction_group.command(name="add", description="Configure a message reaction that grants a role.")
 async def roles_reaction_add(interaction: discord.Interaction, message_id: str, emoji: str, role: discord.Role):
     ctx = await _context(interaction, "roles.manage")
