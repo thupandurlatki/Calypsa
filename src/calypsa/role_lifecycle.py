@@ -130,25 +130,53 @@ class RoleLifecycleService:
         user_id = self._validate_id(user_id, "Member ID")
         role_id = self._validate_id(role_id, "Role ID")
         actor_id = self._validate_id(actor_id, "Actor ID")
-        existing = await self.session.scalar(
-            select(PersistedDiscordRole).where(
+        values = {
+            "guild_id": guild_id, "user_id": user_id, "role_id": role_id, "created_by": actor_id,
+        }
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            raise RoleLifecycleError("Database dialect information is unavailable for persistent role persistence.")
+        dialect = get_bind().dialect.name
+        created = False
+        if dialect in {"postgresql", "sqlite"}:
+            insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+            statement = insert_statement(PersistedDiscordRole).values(**values).on_conflict_do_nothing(
+                index_elements=[
+                    PersistedDiscordRole.guild_id,
+                    PersistedDiscordRole.user_id,
+                    PersistedDiscordRole.role_id,
+                ]
+            ).returning(PersistedDiscordRole.id)
+            record_id = await self.session.scalar(statement)
+            if record_id is not None:
+                created = True
+                item = await self.session.get(PersistedDiscordRole, record_id)
+            else:
+                item = await self.session.scalar(select(PersistedDiscordRole).where(
+                    PersistedDiscordRole.guild_id == guild_id,
+                    PersistedDiscordRole.user_id == user_id,
+                    PersistedDiscordRole.role_id == role_id,
+                ))
+        else:
+            item = await self.session.scalar(select(PersistedDiscordRole).where(
                 PersistedDiscordRole.guild_id == guild_id,
                 PersistedDiscordRole.user_id == user_id,
                 PersistedDiscordRole.role_id == role_id,
-            )
-        )
-        if existing is not None:
-            return existing
-        item = PersistedDiscordRole(
-            guild_id=guild_id, user_id=user_id, role_id=role_id, created_by=actor_id,
-        )
-        self.session.add(item)
-        self.session.add(AuditLogEntry(
-            guild_id=guild_id, event_type="persisted_role_configured", actor_id=actor_id,
-            target_id=user_id, resource_type="discord_role", resource_id=role_id,
-            details={"role_id": role_id},
-        ))
+            ).with_for_update())
+            if item is None:
+                item = PersistedDiscordRole(**values)
+                self.session.add(item)
+                created = True
+        if item is None:
+            raise RoleLifecycleError("Could not persist the role assignment.")
+        if created:
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="persisted_role_configured", actor_id=actor_id,
+                target_id=user_id, resource_type="discord_role", resource_id=role_id,
+                details={"role_id": role_id},
+            ))
         await self.session.commit()
+        await self.session.refresh(item)
         return item
 
     async def remove_persisted_role(
