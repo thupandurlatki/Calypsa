@@ -140,3 +140,38 @@ def test_custom_command_cooldown_cache_prunes_expired_and_caps_growth():
     assert removed == 5
     assert len(bot._custom_command_cooldowns) == 10000
     assert all(timestamp > 2800.0 for timestamp in bot._custom_command_cooldowns.values())
+
+
+@pytest.mark.asyncio
+async def test_starboard_upsert_recovers_from_concurrent_insert_conflict():
+    from sqlalchemy.exc import IntegrityError
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = CommunityService(session)
+            first = await service.upsert_starboard_entry(
+                GUILD_ID, GUILD_ID + 500, GUILD_ID + 200, ACTOR_ID, 3, GUILD_ID + 600,
+            )
+            original_commit = session.commit
+            state = {"raised": False}
+
+            async def commit_with_one_conflict():
+                if not state["raised"]:
+                    state["raised"] = True
+                    await session.rollback()
+                    raise IntegrityError("forced race", {}, Exception("unique"))
+                await original_commit()
+
+            session.commit = commit_with_one_conflict  # type: ignore[method-assign]
+            recovered = await service.upsert_starboard_entry(
+                GUILD_ID, GUILD_ID + 500, GUILD_ID + 200, ACTOR_ID, 7, GUILD_ID + 601,
+            )
+            assert recovered.id == first.id
+            assert recovered.reaction_count == 7
+            assert recovered.starboard_message_id == GUILD_ID + 601
+    finally:
+        await engine.dispose()

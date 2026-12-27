@@ -192,3 +192,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - **Part 675:** Extended Management manages safe literal-only custom commands and cooldowns.
 - **Part 676:** Extended Management configures starboard destination, emoji and threshold; the bot maintains durable source projections.
 - **Part 677:** Extended Management manages persistent sticky messages with per-channel debounce and safe replacement.
+
+- Part 678 — Community social hardening is backend-only; existing ServerStats, Custom Commands, Starboard and Sticky dashboard controls remain compatible.
