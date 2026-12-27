@@ -1209,6 +1209,6 @@ Use this checklist for every production release. CI success and production appro
 ## Part 691 — roadmap numbering integrity
 
 - [ ] Verify numbered roadmap part headings are unique.
-- [ ] Verify numbered roadmap part headings are strictly increasing in document order.
+- [ ] Verify numbered roadmap part headings are strictly increasing in document order, including Part 627 before Part 628.
 - [ ] Verify the README marker and release checklist still match the latest roadmap part.
 - [ ] Verify the guard runs in the standard Python test matrix without external services.
