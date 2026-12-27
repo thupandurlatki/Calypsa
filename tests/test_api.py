@@ -5314,3 +5314,31 @@ def test_dashboard_guild_rate_limit_metadata_is_bounded():
     assert len(rate_limits) == DASHBOARD_GUILD_RATE_LIMIT_MAX_ENTRIES
     assert "session-0" not in rate_limits
     assert "session-1" in rate_limits
+
+
+@pytest.mark.asyncio
+async def test_dashboard_guild_state_preserves_unlocked_lock_with_queued_waiter():
+    lock = asyncio.Lock()
+    await lock.acquire()
+    waiter = asyncio.create_task(lock.acquire())
+    await asyncio.sleep(0)
+
+    assert lock.locked()
+    assert getattr(lock, "_waiters", None)
+
+    lock.release()
+    # release() wakes the waiter but it has not resumed yet, so locked() is
+    # false while the lock still has a queued waiter that must keep this object.
+    assert not lock.locked()
+
+    locks = {"pending": lock}
+    _prune_dashboard_guild_state(
+        guild_cache={},
+        guild_cache_locks=locks,
+        guild_rate_limits={},
+        now=1_000.0,
+    )
+
+    assert locks.get("pending") is lock
+    await waiter
+    lock.release()
