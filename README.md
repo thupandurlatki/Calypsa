@@ -43,6 +43,7 @@ The prefix interface mirrors the slash-command feature groups. Browse all 40 reg
 - Moderation: `warn`, `timeout`/`mute`, `kick`, `ban`, `softban`, `massban`, `massban-cancel`, `massban-requests`, `massban-inspect`, `massban-review`, `case`, `case-note`, `case-notes`, `modstats`, `warnings status/configure/disable`
 - Channels: `purge`, `lock`, `unlock`, `unlock-all`, `slowmode`, `lockdown full/slow/disable`, `panic`
 - RBAC: `permissions [@member]` (effective permission inspection), `permission-catalog [page]` (all registered keys), `role list/create/delete/assign/revoke/permission`
+- Role lifecycle: `roles autorole`, `roles reaction add/remove`, `roles temp`, `roles persist add/remove/list`
 - Audit: `audit status/channel/disable/recent`
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
 - Quarantine: `quarantine setup/release/disable`
