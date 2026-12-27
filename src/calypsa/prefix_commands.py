@@ -1953,13 +1953,13 @@ class PrefixCommands(commands.Cog):
             f"{ctx.clean_prefix}roles persist remove <member> <role>, "
             f"{ctx.clean_prefix}roles persist list [member], "
             f"{ctx.clean_prefix}roles temp <member> <role> <minutes>, "
-            f"or {ctx.clean_prefix}roles persist <enable|disable|status|clear <member_id>>.",
+            f"or {ctx.clean_prefix}roles snapshots <enable|disable|status|clear <member_id>>.",
             mention_author=False,
         )
 
 
-    @roles_prefix.group(name="persist", invoke_without_command=True)
-    async def roles_persist_prefix(self, ctx: commands.Context) -> None:
+    @roles_prefix.group(name="snapshots", invoke_without_command=True)
+    async def roles_snapshots_prefix(self, ctx: commands.Context) -> None:
         auth = await self._role_lifecycle_auth(ctx)
         if auth is None:
             return
@@ -1972,11 +1972,11 @@ class PrefixCommands(commands.Cog):
         await ctx.reply(
             f"Persistent roles are {'enabled' if enabled else 'disabled'}. "
             f"Stored member snapshots: {count}. "
-            f"Use {ctx.clean_prefix}roles persist enable or disable to change the setting.",
+            f"Use {ctx.clean_prefix}roles snapshots enable or disable to change the setting.",
             mention_author=False,
         )
 
-    @roles_persist_prefix.command(name="status")
+    @roles_snapshots_prefix.command(name="status")
     async def roles_persist_status_prefix(self, ctx: commands.Context) -> None:
         auth = await self._role_lifecycle_auth(ctx)
         if auth is None:
@@ -1992,7 +1992,7 @@ class PrefixCommands(commands.Cog):
             mention_author=False,
         )
 
-    @roles_persist_prefix.command(name="enable")
+    @roles_snapshots_prefix.command(name="enable")
     async def roles_persist_enable_prefix(self, ctx: commands.Context) -> None:
         auth = await self._role_lifecycle_auth(ctx)
         if auth is None:
@@ -2007,7 +2007,7 @@ class PrefixCommands(commands.Cog):
             mention_author=False,
         )
 
-    @roles_persist_prefix.command(name="disable")
+    @roles_snapshots_prefix.command(name="disable")
     async def roles_persist_disable_prefix(self, ctx: commands.Context) -> None:
         auth = await self._role_lifecycle_auth(ctx)
         if auth is None:
@@ -2022,7 +2022,7 @@ class PrefixCommands(commands.Cog):
             mention_author=False,
         )
 
-    @roles_persist_prefix.command(name="clear")
+    @roles_snapshots_prefix.command(name="clear")
     async def roles_persist_clear_prefix(self, ctx: commands.Context, member_id: str) -> None:
         auth = await self._role_lifecycle_auth(ctx)
         if auth is None:

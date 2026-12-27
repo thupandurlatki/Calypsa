@@ -2336,10 +2336,10 @@ Persistent mappings are configuration, not a live role-grant bypass. Calypsa rec
 
 ## Persistent member roles (Part 680)
 
-- This opt-in feature is disabled by default. Enable it with `;roles persist enable`, `/roles persist enable`, or Extended Management → Role management → Persistent member roles.
-- Check configuration and stored snapshot count with `;roles persist status` or `/roles persist status`.
-- Disable capture/restoration with `;roles persist disable` or `/roles persist disable`. Disabling retains existing snapshots; it does not delete member data.
-- Remove one stored member snapshot with `;roles persist clear <member_id>` or `/roles persist clear <member_id>`.
+- This opt-in feature is disabled by default. Enable it with `;roles snapshots enable`, `/roles snapshots enable`, or Extended Management → Role management → Persistent member roles.
+- Check configuration and stored snapshot count with `;roles snapshots status` or `/roles snapshots status`.
+- Disable capture/restoration with `;roles snapshots disable` or `/roles snapshots disable`. Disabling retains existing snapshots; it does not delete member data.
+- Remove one stored member snapshot with `;roles snapshots clear <member_id>` or `/roles snapshots clear <member_id>`.
 - Only normal roles below Calypsa's highest role are eligible. @everyone, managed/integration roles, temporary roles, and roles carrying administrative or moderation-sensitive permissions are never restored.
 - Members with an active quarantine decision, or whose quarantine lookup failed, do not receive their historical roles. Blacklisted members are still handled by the existing blacklist enforcement path before role restoration.
 - Audit events: `persistent_roles_enabled`, `persistent_roles_disabled`, `persistent_member_roles_captured`, `persistent_member_roles_restored`, `persistent_member_roles_cleared`.

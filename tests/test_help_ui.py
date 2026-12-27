@@ -261,5 +261,9 @@ def test_persistent_role_management_is_discoverable_through_roles_help():
     )
     prefix_persist = next(command for command in prefix_group.commands if command.name == "persist")
     slash_persist = next(command for command in roles_group.commands if command.name == "persist")
-    assert {command.name for command in prefix_persist.commands} == {"status", "enable", "disable", "clear"}
-    assert {command.name for command in slash_persist.commands} == {"status", "enable", "disable", "clear"}
+    prefix_snapshots = next(command for command in prefix_group.commands if command.name == "snapshots")
+    slash_snapshots = next(command for command in roles_group.commands if command.name == "snapshots")
+    assert {command.name for command in prefix_persist.commands} == {"add", "remove", "list"}
+    assert {command.name for command in slash_persist.commands} == {"add", "remove", "list"}
+    assert {command.name for command in prefix_snapshots.commands} == {"status", "enable", "disable", "clear"}
+    assert {command.name for command in slash_snapshots.commands} == {"status", "enable", "disable", "clear"}

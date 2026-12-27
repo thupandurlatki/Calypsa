@@ -6377,3 +6377,10 @@ rechecks the persisted quarantine status, and holds that transaction through
 the Discord role edit. Active, pending, unknown, or malformed states fail
 closed. This closes the gap between the initial join-screening check and the
 later role reapplication.
+
+
+Part 680 command compatibility follow-up: the existing `roles persist add|remove|list`
+commands remain reserved for staff-managed per-member role mappings (Part 681).
+Guild-wide departure/rejoin snapshots use the separate `roles snapshots
+status|enable|disable|clear` group in both prefix and slash interfaces, so
+the two role lifecycle features do not register duplicate Discord commands.

@@ -383,9 +383,11 @@ async def security_recovery_request(interaction: discord.Interaction, snapshot_i
 # Discord role lifecycle
 roles_group = app_commands.Group(name="roles", description="Configure autoroles, reaction roles, temporary roles and persistent member-role snapshots.")
 roles_reaction_group = app_commands.Group(name="reaction", description="Manage reaction-role mappings.")
-roles_persist_group = app_commands.Group(name="persist", description="Enable safe member role snapshots across departures.")
+roles_persist_group = app_commands.Group(name="persist", description="Manage per-member persistent role assignments.")
+roles_snapshots_group = app_commands.Group(name="snapshots", description="Manage saved member role snapshots on departure and rejoin.")
 roles_group.add_command(roles_reaction_group)
 roles_group.add_command(roles_persist_group)
+roles_group.add_command(roles_snapshots_group)
 
 async def _persistent_roles_context(interaction: discord.Interaction):
     ctx = await _context(interaction, "roles.manage")
@@ -399,7 +401,7 @@ async def _persistent_roles_context(interaction: discord.Interaction):
     return ctx
 
 
-@roles_persist_group.command(name="status", description="Show persistent-role settings and stored snapshot count.")
+@roles_snapshots_group.command(name="status", description="Show persistent-role settings and stored snapshot count.")
 async def roles_persist_status(interaction: discord.Interaction):
     ctx = await _persistent_roles_context(interaction)
     if ctx is None:
@@ -416,7 +418,7 @@ async def roles_persist_status(interaction: discord.Interaction):
     )
 
 
-@roles_persist_group.command(name="enable", description="Capture safe member roles on departure and restore them on rejoin.")
+@roles_snapshots_group.command(name="enable", description="Capture safe member roles on departure and restore them on rejoin.")
 async def roles_persist_enable(interaction: discord.Interaction):
     ctx = await _persistent_roles_context(interaction)
     if ctx is None:
@@ -430,7 +432,7 @@ async def roles_persist_enable(interaction: discord.Interaction):
     )
 
 
-@roles_persist_group.command(name="disable", description="Stop capturing and restoring persistent member roles.")
+@roles_snapshots_group.command(name="disable", description="Stop capturing and restoring persistent member roles.")
 async def roles_persist_disable(interaction: discord.Interaction):
     ctx = await _persistent_roles_context(interaction)
     if ctx is None:
@@ -444,7 +446,7 @@ async def roles_persist_disable(interaction: discord.Interaction):
     )
 
 
-@roles_persist_group.command(name="clear", description="Clear one member's stored persistent-role snapshot.")
+@roles_snapshots_group.command(name="clear", description="Clear one member's stored persistent-role snapshot.")
 async def roles_persist_clear(interaction: discord.Interaction, member_id: str):
     ctx = await _persistent_roles_context(interaction)
     if ctx is None:

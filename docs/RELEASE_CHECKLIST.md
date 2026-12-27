@@ -1137,7 +1137,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify safe role capture excludes @everyone, managed roles, temporary role records, roles at/above Calypsa's top role and sensitive permission flags.
 - [ ] Verify rejoin restoration is skipped for bots, the server owner, blacklisted members, quarantined members and failed quarantine lookups.
 - [ ] Verify missing/deleted roles and roles Calypsa cannot manage are skipped without aborting the join flow.
-- [ ] Verify prefix/slash parity for `roles persist status|enable|disable|clear` and the existing `roles.manage` + Discord Manage Roles checks.
+- [ ] Verify prefix/slash parity for `roles snapshots status|enable|disable|clear` and the existing `roles.manage` + Discord Manage Roles checks.
 - [ ] Verify Dashboard setting, guild isolation, snapshot count and audit events.
 - [ ] Verify capture upserts exactly one latest snapshot per guild/member and clear is guild-scoped.
 - [ ] Verify Alembic 0066 upgrade/downgrade and PostgreSQL metadata checks.
