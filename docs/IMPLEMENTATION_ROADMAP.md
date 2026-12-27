@@ -6477,3 +6477,15 @@ PostgreSQL, security-quality and container CI passed; Bot, API and Dashboard
 deployments succeeded. This is an API memory-retention correction: no command
 surface, RBAC policy, audit event, frontend behavior, database schema or
 migration changes.
+
+
+### Part 700 — preserve Dashboard guild locks with queued waiters
+
+A follow-up concurrency audit found that asyncio.Lock.locked() is false in the
+brief interval after release() wakes a queued waiter and before the waiter
+resumes. The Part 699 pruning helper could therefore discard a lock that still
+had a queued waiter, allowing a concurrent request to create a second lock for
+the same session. Keep lock objects while their waiter queue is non-empty and
+add a regression test for this scheduling window. This corrects the Part 699
+lock-safety guarantee; no command, RBAC, audit, frontend, schema or migration
+behavior changes.
