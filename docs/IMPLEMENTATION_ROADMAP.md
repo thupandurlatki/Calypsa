@@ -6394,3 +6394,8 @@ Harden the owner-only `/ai-review` comment parser so it rejects model IDs withou
 ### Part 685 — quarantine-gate staff-managed persisted role reapplication
 
 The staff-managed per-member persisted-role restore path now acquires the same durable per-member quarantine lock used by quarantine assignment and departure-snapshot restoration. Active, pending, unknown, or malformed quarantine states fail closed before staff mappings are read or applied. The transaction remains open through Discord role edits to prevent a concurrent quarantine race. Regression coverage verifies the lock is acquired for normal restoration and that a denied/quarantined member never loads or receives staff-managed role mappings. Prefix/slash commands, help, RBAC, dashboard controls, and schema are unchanged; this is a lifecycle safety correction to an existing feature.
+
+
+### Part 686 — handle exhausted free AI-review quota without failing CI
+
+The on-demand OpenRouter reviewer now recognizes the provider's explicit `openrouter_free_tier_daily` quota response, posts a clearly labeled skipped-review status to the PR, and exits successfully without retrying an exhausted daily quota or purchasing credits. Other HTTP errors continue to fail normally. A repository CI static contract protects the quota branch and its no-paid-credits status text. This changes only the optional internal reviewer workflow; it does not weaken required application tests or release gates.

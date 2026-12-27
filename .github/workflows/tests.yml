@@ -105,6 +105,7 @@ jobs:
           abort "AI review command parser or its self-test is missing" unless on_demand.include?("def parse_ai_review_command(body)") && on_demand.include?("AI review comment command parser self-test failed.")
           abort "AI review parser does not enforce free-only IDs" unless on_demand.include?('if not selected_model.endswith(":free"):') && on_demand.include?("Only explicitly free model endpoints are accepted.") && on_demand.include?("AI review command parser accepted a non-free model ID.")
           abort "AI review task limit is missing" unless on_demand.include?("strip()[:500]")
+          abort "Daily free-model quota is not handled gracefully" unless on_demand.include?('metadata.get("limit_source") == "openrouter_free_tier_daily"') && on_demand.include?("OpenRouter's shared free-model daily quota is exhausted.") && on_demand.include?("raise SystemExit(0)")
           abort "Internal AI delegation is undocumented" unless File.read("AI_REVIEW_MODELS.md").include?("/ai-review model=<free-model-id> task=<optional focus>")
           abort "No embedded AI-review Python scripts found" if python_files.empty?
           abort "No secret-redactor helpers found" if redactor_files.empty?
