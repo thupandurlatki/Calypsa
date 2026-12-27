@@ -126,3 +126,17 @@ def test_community_template_rendering_never_executes_expressions():
     assert "42" in rendered
     assert "general" in rendered
     assert "{1+1}" in rendered
+
+
+def test_custom_command_cooldown_cache_prunes_expired_and_caps_growth():
+    from calypsa.bot import CalypsaBot
+
+    bot = object.__new__(CalypsaBot)
+    bot._custom_command_cooldowns = {
+        (1, index, "rules"): (1000.0 if index < 3 else 9500.0)
+        for index in range(10005)
+    }
+    removed = bot._prune_custom_command_cooldowns(now=10000.0)
+    assert removed == 5
+    assert len(bot._custom_command_cooldowns) == 10000
+    assert all(timestamp > 2800.0 for timestamp in bot._custom_command_cooldowns.values())

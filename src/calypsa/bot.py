@@ -793,10 +793,30 @@ class CalypsaBot(commands.Bot):
             except Exception:
                 log.exception("Social counter refresh failed in guild %s.", guild.id)
 
+    def _prune_custom_command_cooldowns(self, *, now: float | None = None) -> int:
+        """Bound process-local cooldown memory and expire entries past any valid cooldown."""
+        current = time.monotonic() if now is None else now
+        expired = [
+            key for key, timestamp in self._custom_command_cooldowns.items()
+            if current - timestamp > 7200
+        ]
+        for key in expired:
+            self._custom_command_cooldowns.pop(key, None)
+        overflow = len(self._custom_command_cooldowns) - 10000
+        if overflow > 0:
+            oldest = sorted(
+                self._custom_command_cooldowns.items(),
+                key=lambda item: item[1],
+            )[:overflow]
+            for key, _timestamp in oldest:
+                self._custom_command_cooldowns.pop(key, None)
+        return len(expired) + max(0, overflow)
+
     async def _social_worker_loop(self) -> None:
         await self.wait_until_ready()
         while not self.is_closed():
             try:
+                self._prune_custom_command_cooldowns()
                 await self._refresh_social_counters_once()
             except asyncio.CancelledError:
                 raise
