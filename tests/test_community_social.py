@@ -66,6 +66,16 @@ async def test_starboard_and_sticky_configuration_round_trip():
             assert starboard.threshold == 5
             assert (await service.get_starboard_settings(GUILD_ID)).channel_id == GUILD_ID + 200
 
+            first_entry = await service.upsert_starboard_entry(
+                GUILD_ID, GUILD_ID + 300, GUILD_ID + 200, ACTOR_ID, 5, GUILD_ID + 400,
+            )
+            updated_entry = await service.upsert_starboard_entry(
+                GUILD_ID, GUILD_ID + 300, GUILD_ID + 200, ACTOR_ID, 7, GUILD_ID + 401,
+            )
+            assert updated_entry.id == first_entry.id
+            assert updated_entry.reaction_count == 7
+            assert updated_entry.starboard_message_id == GUILD_ID + 401
+
             sticky = await service.configure_sticky(
                 GUILD_ID, ACTOR_ID, GUILD_ID + 201, "Read the rules before chatting.",
             )

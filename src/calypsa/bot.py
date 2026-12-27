@@ -81,7 +81,9 @@ class CalypsaBot(commands.Bot):
         self._community_worker_task: asyncio.Task | None = None
         self._social_worker_task: asyncio.Task | None = None
         self._custom_command_cooldowns: dict[tuple[int, int, str], float] = {}
-        self._sticky_locks: dict[int, asyncio.Lock] = {}
+        # Fixed lock stripes bound memory while serializing each channel/message key.
+        self._sticky_locks = tuple(asyncio.Lock() for _ in range(64))
+        self._starboard_locks = tuple(asyncio.Lock() for _ in range(64))
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
         self._command_started_at: dict[int, float] = {}
@@ -828,7 +830,7 @@ class CalypsaBot(commands.Bot):
 
     async def _handle_sticky_message(self, message: discord.Message) -> None:
         if self.database is None or message.guild is None or message.author.bot: return
-        lock = self._sticky_locks.setdefault(message.channel.id, asyncio.Lock())
+        lock = self._sticky_locks[message.channel.id % len(self._sticky_locks)]
         async with lock:
             try:
                 async with self.database.session() as session:
@@ -856,6 +858,13 @@ class CalypsaBot(commands.Bot):
                 log.exception("Sticky message processing failed in channel %s.", message.channel.id)
 
     async def _handle_starboard_reaction(self, payload: discord.RawReactionActionEvent) -> None:
+        if payload.guild_id is None:
+            return
+        lock_key = (payload.guild_id ^ payload.message_id) % len(self._starboard_locks)
+        async with self._starboard_locks[lock_key]:
+            await self._handle_starboard_reaction_locked(payload)
+
+    async def _handle_starboard_reaction_locked(self, payload: discord.RawReactionActionEvent) -> None:
         if self.database is None or payload.guild_id is None or (self.user and payload.user_id == self.user.id): return
         guild = self.get_guild(payload.guild_id)
         if guild is None: return

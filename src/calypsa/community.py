@@ -528,15 +528,40 @@ class CommunityService:
         return await self.session.scalar(select(StarboardEntry).where(StarboardEntry.guild_id == guild_id, StarboardEntry.message_id == message_id))
 
     async def upsert_starboard_entry(self, guild_id: int, message_id: int, channel_id: int, author_id: int, reaction_count: int, starboard_message_id: int | None) -> StarboardEntry:
-        guild_id = self._validate_id(guild_id, "Guild ID"); message_id = self._validate_id(message_id, "Message ID"); channel_id = self._validate_id(channel_id, "Channel ID"); author_id = self._validate_id(author_id, "Author ID")
-        if type(reaction_count) is not int or not 0 <= reaction_count <= 1000000: raise ValueError("Invalid starboard reaction count.")
-        if starboard_message_id is not None: starboard_message_id = self._validate_id(starboard_message_id, "Starboard message ID")
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        message_id = self._validate_id(message_id, "Message ID")
+        channel_id = self._validate_id(channel_id, "Channel ID")
+        author_id = self._validate_id(author_id, "Author ID")
+        if type(reaction_count) is not int or not 0 <= reaction_count <= 1000000:
+            raise ValueError("Invalid starboard reaction count.")
+        if starboard_message_id is not None:
+            starboard_message_id = self._validate_id(starboard_message_id, "Starboard message ID")
+        now = datetime.now(UTC)
+        dialect = self.session.get_bind().dialect.name
+        if dialect not in {"postgresql", "sqlite"}:
+            raise RuntimeError("Starboard projection upserts require PostgreSQL or SQLite.")
+        insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+        statement = insert_statement(StarboardEntry).values(
+            guild_id=guild_id, message_id=message_id, channel_id=channel_id,
+            author_id=author_id, reaction_count=reaction_count,
+            starboard_message_id=starboard_message_id, last_seen_at=now,
+        ).on_conflict_do_update(
+            index_elements=[StarboardEntry.guild_id, StarboardEntry.message_id],
+            set_={
+                "channel_id": channel_id,
+                "author_id": author_id,
+                "reaction_count": reaction_count,
+                "starboard_message_id": starboard_message_id,
+                "last_seen_at": now,
+            },
+        )
+        await self.session.execute(statement)
+        await self.session.commit()
         row = await self.get_starboard_entry(guild_id, message_id)
         if row is None:
-            row = StarboardEntry(guild_id=guild_id, message_id=message_id, channel_id=channel_id, author_id=author_id, reaction_count=reaction_count, starboard_message_id=starboard_message_id); self.session.add(row)
-        else:
-            row.channel_id = channel_id; row.author_id = author_id; row.reaction_count = reaction_count; row.starboard_message_id = starboard_message_id; row.last_seen_at = datetime.now(UTC)
-        await self.session.commit(); await self.session.refresh(row); return row
+            raise RuntimeError("Starboard projection upsert completed without a persisted row.")
+        await self.session.refresh(row)
+        return row
 
     async def remove_starboard_entry(self, guild_id: int, message_id: int) -> bool:
         guild_id = self._validate_id(guild_id, "Guild ID"); message_id = self._validate_id(message_id, "Message ID")
