@@ -470,11 +470,19 @@ def test_persistent_role_commands_have_prefix_slash_parity():
     from calypsa.command_parity import roles_group
     from calypsa.prefix_commands import PrefixCommands
 
-    prefix = {
+    prefix_persist = {
         command.qualified_name.rsplit(" ", 1)[-1]
         for command in PrefixCommands.__cog_commands__
         if command.qualified_name.startswith("roles persist ")
     }
-    slash_group = next(command for command in roles_group.commands if command.name == "persist")
-    slash = {command.name for command in slash_group.commands}
-    assert prefix == slash == {"status", "enable", "disable", "clear"}
+    prefix_snapshots = {
+        command.qualified_name.rsplit(" ", 1)[-1]
+        for command in PrefixCommands.__cog_commands__
+        if command.qualified_name.startswith("roles snapshots ")
+    }
+    slash_persist_group = next(command for command in roles_group.commands if command.name == "persist")
+    slash_snapshots_group = next(command for command in roles_group.commands if command.name == "snapshots")
+    slash_persist = {command.name for command in slash_persist_group.commands}
+    slash_snapshots = {command.name for command in slash_snapshots_group.commands}
+    assert prefix_persist == slash_persist == {"add", "remove", "list"}
+    assert prefix_snapshots == slash_snapshots == {"status", "enable", "disable", "clear"}
