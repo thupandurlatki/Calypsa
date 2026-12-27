@@ -55,14 +55,18 @@ def permission_autocomplete_matches(
     autocomplete response. Prefix, namespace, segment and substring searches
     make every key individually discoverable as the user types.
     """
+    if not isinstance(catalog, Sequence) or isinstance(catalog, (str, bytes, bytearray)):
+        raise ValueError("catalog must be a sequence of permission-key strings.")
+    if any(not isinstance(key, str) or not key or key != key.strip() for key in catalog):
+        raise ValueError("catalog entries must be non-empty, trimmed permission-key strings.")
     if not isinstance(current, str):
         raise ValueError("Autocomplete query must be a string.")
     if type(limit) is not int or not 1 <= limit <= 25:
         raise ValueError("Autocomplete limit must be an integer between 1 and 25.")
-    keys = tuple(dict.fromkeys(
-        key for key in catalog
-        if isinstance(key, str) and key and len(key) <= 100
-    ))
+    # Discord limits autocomplete values to 100 characters. Keep longer
+    # registered keys in the paginated catalog but do not emit invalid choices.
+    keys = tuple(dict.fromkeys(key for key in catalog if len(key) <= 100))
+    key_order = {key: index for index, key in enumerate(keys)}
     query = current.strip().casefold()
     if not query:
         return keys[:limit]
@@ -71,12 +75,12 @@ def permission_autocomplete_matches(
         folded = key.casefold()
         segments = folded.split(".")
         if folded == query:
-            return 0, keys.index(key)
+            return 0, key_order[key]
         if folded.startswith(query):
-            return 1, keys.index(key)
+            return 1, key_order[key]
         if any(segment.startswith(query) for segment in segments[1:]):
-            return 2, keys.index(key)
-        return 3, keys.index(key)
+            return 2, key_order[key]
+        return 3, key_order[key]
 
     matches = [key for key in keys if query in key.casefold()]
     return tuple(sorted(matches, key=rank)[:limit])
