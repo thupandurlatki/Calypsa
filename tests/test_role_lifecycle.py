@@ -1,18 +1,62 @@
 import pytest
-from calypsa.models import GuildAutoRole, ReactionRole, TemporaryDiscordRole
+from calypsa.models import GuildAutoRole, PersistedDiscordRole, ReactionRole, TemporaryDiscordRole
 from calypsa.role_lifecycle import RoleLifecycleService, RoleLifecycleError
 
 def test_role_lifecycle_models_are_registered():
     assert "guild_auto_roles" in GuildAutoRole.metadata.tables
     assert "reaction_roles" in ReactionRole.metadata.tables
     assert "temporary_discord_roles" in TemporaryDiscordRole.metadata.tables
+    assert "persisted_discord_roles" in PersistedDiscordRole.metadata.tables
 
 def test_role_lifecycle_service_exposes_core_operations():
     assert callable(RoleLifecycleService.set_autorole)
     assert callable(RoleLifecycleService.add_reaction_role)
     assert callable(RoleLifecycleService.grant_temporary_role)
+    assert callable(RoleLifecycleService.add_persisted_role)
+    assert callable(RoleLifecycleService.remove_persisted_role)
+    assert callable(RoleLifecycleService.list_persisted_roles)
     assert callable(RoleLifecycleService.due_temporary_roles)
     assert issubclass(RoleLifecycleError, ValueError)
+
+
+def test_persisted_role_service_rejects_invalid_identifiers_and_limits():
+    service = object.__new__(RoleLifecycleService)
+    with pytest.raises(RoleLifecycleError):
+        service._validate_id(False, "Member ID")
+    with pytest.raises(RoleLifecycleError):
+        service._validate_id(0, "Role ID")
+
+
+@pytest.mark.asyncio
+async def test_persisted_roles_round_trip_and_audit_without_duplicate_rows():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            first = await service.add_persisted_role(950, 5001, 8001, 9001)
+            duplicate = await service.add_persisted_role(950, 5001, 8001, 9001)
+            assert duplicate.id == first.id
+            assert len(await service.list_persisted_roles(950, 5001)) == 1
+            assert await service.remove_persisted_role(950, 5001, 8001, 9001)
+            assert not await service.list_persisted_roles(950, 5001)
+            events = list((await session.scalars(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 950,
+                    AuditLogEntry.event_type.in_({"persisted_role_configured", "persisted_role_removed"}),
+                ).order_by(AuditLogEntry.id)
+            )).all())
+            assert [event.event_type for event in events] == [
+                "persisted_role_configured", "persisted_role_removed",
+            ]
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.asyncio

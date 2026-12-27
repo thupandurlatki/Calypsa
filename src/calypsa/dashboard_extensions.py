@@ -29,6 +29,7 @@ from calypsa.models import (
     CommunitySuggestion,
     CommunityTicket,
     GuildAutoRole,
+    PersistedDiscordRole,
     GuildCommunitySettings,
     GuildMemberInviteAttribution,
     GuildQuarantineSettings,
@@ -173,6 +174,11 @@ class TemporaryRolePayload(_StrictPayload):
     user_id: StrictStr
     role_id: StrictStr
     duration_seconds: StrictInt
+
+
+class PersistedRolePayload(_StrictPayload):
+    user_id: StrictStr
+    role_id: StrictStr
 
 
 class RecoveryAuthorizationPayload(_StrictPayload):
@@ -1125,6 +1131,11 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     TemporaryDiscordRole.expires_at > datetime.now(UTC),
                 ).order_by(TemporaryDiscordRole.expires_at.asc(), TemporaryDiscordRole.id.asc()).limit(100)
             )).all())
+            persisted = list((await session.scalars(
+                select(PersistedDiscordRole).where(
+                    PersistedDiscordRole.guild_id == guild_id,
+                ).order_by(PersistedDiscordRole.user_id.asc(), PersistedDiscordRole.role_id.asc()).limit(100)
+            )).all())
         panel_map: dict[int, dict[str, Any]] = {}
         for row in panel_rows:
             panel_type = "reaction"
@@ -1216,6 +1227,11 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 "id": int(row.id), "user_id": str(row.user_id), "role_id": str(row.role_id),
                 "expires_at": _iso(row.expires_at), "granted_by": str(row.granted_by) if row.granted_by else None,
             } for row in temporary],
+            "persisted_roles": [{
+                "id": int(row.id), "user_id": str(row.user_id), "role_id": str(row.role_id),
+                "created_by": str(row.created_by) if row.created_by else None,
+                "created_at": _iso(row.created_at),
+            } for row in persisted],
         }
 
     @app.get("/api/v1/guilds/{guild_id}/roles/catalog", tags=["dashboard"])
@@ -1316,6 +1332,73 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             raise HTTPException(status_code=422, detail=str(exc)) from None
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Autorole could not be cleared.") from None
+
+
+    @app.post("/api/v1/guilds/{guild_id}/roles/persisted", status_code=201, tags=["dashboard"])
+    async def add_dashboard_persisted_role(
+        guild_id: int, payload: PersistedRolePayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        user_id = _snowflake(payload.user_id, "Persistent-role member")
+        role_id = _snowflake(payload.role_id, "Persistent-role")
+        assert user_id is not None and role_id is not None
+        target = guild.get_member(user_id)
+        role = guild.get_role(role_id)
+        if target is None:
+            try:
+                target = await guild.fetch_member(user_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                target = None
+        if target is None:
+            raise HTTPException(status_code=422, detail="Choose a member from this server.")
+        if role is None or role.is_default() or role.managed:
+            raise HTTPException(status_code=422, detail="Choose a normal, unmanaged role from this server.")
+        if guild.me is None or not guild.me.guild_permissions.manage_roles or role >= guild.me.top_role:
+            raise HTTPException(status_code=422, detail="The role must be below Calypsa's highest role and manageable by Discord.")
+        if actor_id != guild.owner_id:
+            actor = guild.get_member(actor_id)
+            if actor is None:
+                try:
+                    actor = await guild.fetch_member(actor_id)
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    actor = None
+            if actor is None:
+                raise HTTPException(status_code=403, detail="Calypsa could not verify your role hierarchy.")
+            if role >= actor.top_role:
+                raise HTTPException(status_code=422, detail="You cannot persist a role equal to or higher than your highest role.")
+        try:
+            async with db.session() as session:
+                item = await RoleLifecycleService(session).add_persisted_role(
+                    guild_id, user_id, role_id, actor_id,
+                )
+            return {"id": int(item.id), "user_id": str(item.user_id), "role_id": str(item.role_id)}
+        except (RoleLifecycleError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Persistent role could not be saved.") from None
+
+    @app.delete("/api/v1/guilds/{guild_id}/roles/persisted", tags=["dashboard"])
+    async def remove_dashboard_persisted_role(
+        guild_id: int, user_id: str, role_id: str, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("roles.manage",))
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        clean_user_id = _snowflake(user_id, "Persistent-role member")
+        clean_role_id = _snowflake(role_id, "Persistent-role")
+        assert clean_user_id is not None and clean_role_id is not None
+        try:
+            async with db.session() as session:
+                removed = await RoleLifecycleService(session).remove_persisted_role(
+                    guild_id, clean_user_id, clean_role_id, actor_id,
+                )
+            return {"cleared": removed}
+        except (RoleLifecycleError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Persistent role could not be removed.") from None
 
 
     @app.post("/api/v1/guilds/{guild_id}/roles/reaction-panels", status_code=201, tags=["dashboard"])

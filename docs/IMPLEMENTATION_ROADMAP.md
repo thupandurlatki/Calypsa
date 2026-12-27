@@ -6302,3 +6302,8 @@ Harden Parts 674–677 after independent review: use database-native atomic star
 ### Part 679 — read-only server information commands
 
 Expose `serverinfo`, `userinfo`, `roleinfo`, `channelinfo` and `membercount` as matching prefix and slash commands. Use shared embed builders, current guild metadata, clear timestamp formatting and safe guild scoping. Cached bot/human splits are only shown when the guild member cache is complete; otherwise show the authoritative Discord member total without guessing. These read-only public metadata commands do not need RBAC mutations, audit writes, database tables or Dashboard settings.
+
+
+### Part 680 — persistent member roles
+
+Add durable guild-scoped member/role mappings that are restored when a member rejoins. Prefix and slash commands expose `roles persist add|remove|list`, the Dashboard Extended Management surface can create/remove mappings, Discord permissions and bot/member role hierarchy are revalidated before any external role change, and configuration changes are audit-logged. Migration `0066_persisted_roles` adds the persistent mapping table with bounded lookup indexes and a unique guild/member/role key.

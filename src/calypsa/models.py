@@ -423,6 +423,20 @@ class TemporaryDiscordRole(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class PersistedDiscordRole(Base):
+    """Durable role assignment reapplied when a member rejoins a guild."""
+    __tablename__ = "persisted_discord_roles"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "user_id", "role_id", name="uq_persisted_discord_role"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class GuildCommunitySettings(Base):
     """Guild destinations and member-facing community greeting templates."""
     __tablename__ = "guild_community_settings"

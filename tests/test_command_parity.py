@@ -30,7 +30,7 @@ def _names(group):
 def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(quarantine_group) == {"setup", "release", "disable"}
     assert _names(security_group) == {"status", "raid", "nuke", "alert", "honeypot", "incidents", "allow", "recovery"}
-    assert _names(roles_group) == {"autorole", "reaction", "temp"}
+    assert _names(roles_group) == {"autorole", "persist", "reaction", "temp"}
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
     assert _names(ticket_group) == {"setup", "open", "close"}
@@ -48,9 +48,11 @@ def test_slash_parity_registers_community_standalone_commands():
 def test_nested_slash_groups_have_expected_subcommands():
     security_allow = next(command for command in security_group.commands if command.name == "allow")
     roles_reaction = next(command for command in roles_group.commands if command.name == "reaction")
+    roles_persist = next(command for command in roles_group.commands if command.name == "persist")
     community_config = next(command for command in community_group.commands if command.name == "config")
     assert _names(security_allow) == {"add", "remove"}
     assert _names(roles_reaction) == {"add", "remove"}
+    assert _names(roles_persist) == {"add", "remove", "list"}
     assert _names(community_config) == {"suggestions", "reports"}
 
 

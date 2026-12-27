@@ -8,6 +8,7 @@ from calypsa.dashboard_extensions import (
     ModStatsQueryPayload,
     ReactionPanelOptionPayload,
     ReactionPanelPayload,
+    PersistedRolePayload,
     ReactionRolePayload,
     RecoveryRestorePayload,
     TemporaryRolePayload,
@@ -41,6 +42,14 @@ def test_recovery_and_voice_payloads_forbid_untrusted_fields():
     with __import__("pytest").raises(ValidationError):
         VoiceTestPayload.model_validate({"channel_id": "123", "skip_permissions": True})
 
+
+def test_persisted_role_payload_requires_strict_snowflakes():
+    payload = PersistedRolePayload.model_validate({
+        "user_id": "123", "role_id": "456",
+    })
+    assert payload.user_id == "123"
+    with __import__("pytest").raises(ValidationError):
+        PersistedRolePayload.model_validate({"user_id": 123, "role_id": "456"})
 
 def test_temporary_role_payload_requires_bounded_integer():
     payload = TemporaryRolePayload.model_validate({
