@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 695 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 696 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2229,3 +2229,8 @@ The README now records Parts 691–693 instead of advancing only its status mark
 ### Part 695 — make dashboard rate-limit bucket eviction window-aware
 
 Fix a rate-limit capacity-cleanup edge case: the limiter previously evaluated every existing bucket with the incoming request's window, so a short-window request could evict a still-active bucket belonging to a longer-window route. Track each key's longest configured window and use that value during capacity cleanup, removing its metadata together with expired buckets. Add regression coverage for mixed windows and metadata cleanup. No endpoint policy, authentication, session, RBAC, audit, database schema or migration behavior changes.
+
+
+### Part 696 — synchronize default-branch AI review quota handling
+
+The owner-triggered /ai-review workflow runs from the repository's default branch, which had lagged behind the maintained development branch and still failed on exhausted free-model daily quota. Restore the explicit openrouter_free_tier_daily skip behavior on the default branch, keep unrelated HTTP errors failing, and document the workflow-source distinction. Extend the development CI contract to verify the quota branch is inside the HTTP 429 handler, exits before generic failures, and explicitly states that no paid credits were used. The default-branch workflow validation passed, and a live owner-triggered run confirmed the exhausted free quota is reported as skipped with a successful workflow exit. No application runtime or paid usage changes.
