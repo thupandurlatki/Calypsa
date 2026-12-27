@@ -1940,6 +1940,9 @@ class PrefixCommands(commands.Cog):
             f"Usage: {ctx.clean_prefix}roles autorole <role|off>, "
             f"{ctx.clean_prefix}roles reaction add <message_id> <emoji> <role>, "
             f"{ctx.clean_prefix}roles reaction remove <message_id> <emoji>, "
+            f"{ctx.clean_prefix}roles persist add <member> <role>, "
+            f"{ctx.clean_prefix}roles persist remove <member> <role>, "
+            f"{ctx.clean_prefix}roles persist list [member], "
             f"or {ctx.clean_prefix}roles temp <member> <role> <minutes>.",
             mention_author=False,
         )
@@ -1982,6 +1985,75 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.reply(f"New human members will receive {role.mention}.", mention_author=False)
 
+    @roles_prefix.group(name="persist", invoke_without_command=True)
+    async def roles_persist_prefix(self, ctx: commands.Context) -> None:
+        await ctx.reply(
+            f"Usage: {ctx.clean_prefix}roles persist add <member> <role>, "
+            f"{ctx.clean_prefix}roles persist remove <member> <role>, "
+            f"or {ctx.clean_prefix}roles persist list [member].",
+            mention_author=False,
+        )
+
+    @roles_persist_prefix.command(name="add")
+    async def roles_persist_add_prefix(
+        self, ctx: commands.Context, target: discord.Member, role: discord.Role,
+    ) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if target.guild.id != guild.id:
+            await ctx.reply("Choose a member from this server.", mention_author=False)
+            return
+        try:
+            self._validate_lifecycle_role(guild, role)
+            if actor.id != guild.owner_id and role >= actor.top_role:
+                await ctx.reply("You cannot persist a role equal to or higher than your highest role.", mention_author=False)
+                return
+            async with database.session() as session:
+                await RoleLifecycleService(session).add_persisted_role(guild.id, target.id, role.id, actor.id)
+            await ctx.reply(f"{role.mention} will be restored for {target.mention} when they rejoin this server.", mention_author=False)
+        except RoleLifecycleError as exc:
+            await ctx.reply(f"Persistent role configuration rejected: {exc}", mention_author=False)
+
+    @roles_persist_prefix.command(name="remove")
+    async def roles_persist_remove_prefix(
+        self, ctx: commands.Context, target: discord.Member, role: discord.Role,
+    ) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        if target.guild.id != guild.id:
+            await ctx.reply("Choose a member from this server.", mention_author=False)
+            return
+        try:
+            self._validate_lifecycle_role(guild, role)
+            async with database.session() as session:
+                removed = await RoleLifecycleService(session).remove_persisted_role(guild.id, target.id, role.id, actor.id)
+            await ctx.reply("Persistent role removed." if removed else "That persistent role mapping was not found.", mention_author=False)
+        except RoleLifecycleError as exc:
+            await ctx.reply(f"Persistent role removal rejected: {exc}", mention_author=False)
+
+    @roles_persist_prefix.command(name="list")
+    async def roles_persist_list_prefix(
+        self, ctx: commands.Context, target: discord.Member | None = None,
+    ) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, _actor = auth
+        target = target or ctx.author
+        if not isinstance(target, discord.Member) or target.guild.id != guild.id:
+            await ctx.reply("Choose a member from this server.", mention_author=False)
+            return
+        async with database.session() as session:
+            records = await RoleLifecycleService(session).list_persisted_roles(guild.id, target.id, limit=100)
+        if not records:
+            await ctx.reply(f"No persistent roles are configured for {target.mention}.", mention_author=False)
+            return
+        role_mentions = [guild.get_role(row.role_id).mention if guild.get_role(row.role_id) else f"Unknown role `{row.role_id}`" for row in records]
+        await ctx.reply(f"Persistent roles for {target.mention}: " + ", ".join(role_mentions), mention_author=False)
     @roles_prefix.group(name="reaction", invoke_without_command=True)
     async def roles_reaction_prefix(self, ctx: commands.Context) -> None:
         await ctx.reply(
