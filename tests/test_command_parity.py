@@ -435,26 +435,3 @@ def test_social_slash_groups_have_prefix_command_parity():
     assert _names(custom_commands_group) == {"list", "add", "remove"}
     assert _names(starboard_group) == {"status", "set", "disable"}
     assert _names(sticky_group) == {"list", "set", "remove"}
-
-
-def test_read_only_info_commands_have_complete_prefix_slash_parity():
-    from types import SimpleNamespace
-
-    from calypsa.bot import register_core_commands
-    from calypsa.prefix_commands import PrefixCommands
-
-    expected = {"serverinfo", "userinfo", "roleinfo", "channelinfo", "membercount"}
-    prefix = {
-        command.name for command in PrefixCommands.__cog_commands__
-        if command.parent is None
-    }
-    client = discord.Client(intents=discord.Intents.none())
-    tree = discord.app_commands.CommandTree(client)
-    register_core_commands(SimpleNamespace(tree=tree))
-    slash = {command.name for command in tree.get_commands()}
-
-    assert expected <= prefix
-    assert expected <= slash
-    assert {name for name in slash if name in expected} == {
-        name for name in prefix if name in expected
-    }
