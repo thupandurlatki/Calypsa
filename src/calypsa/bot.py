@@ -683,6 +683,7 @@ class CalypsaBot(commands.Bot):
 
         await self._security_raid_join(member)
         await self._apply_autorole(member)
+        await self._apply_persisted_roles(member)
         await self._send_community_greeting(member, "welcome")
 
     async def _send_community_greeting(self, member: discord.Member, kind: str) -> None:
