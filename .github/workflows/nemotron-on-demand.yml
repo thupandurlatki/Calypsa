@@ -279,6 +279,8 @@ jobs:
               if not match:
                   raise ValueError("Use /ai-review model=<allowed-free-model> task=<optional focus>.")
               selected_model = match.group(1).strip()
+              if not selected_model.endswith(":free"):
+                  raise ValueError("Only explicitly free model endpoints are accepted.")
               selected_task = (match.group(2) or "").replace("\r", " ").replace("\n", " ").strip()[:500]
               return selected_model, selected_task
 
@@ -288,11 +290,17 @@ jobs:
           if _probe_model != "nvidia/nemotron-3.5-lightning:free" or _probe_task != "Check RBAC and cancellation":
               raise RuntimeError("AI review comment command parser self-test failed.")
           try:
-              parse_ai_review_command("/ai-review model=not-a-free-model")
+              parse_ai_review_command("/ai-review model=nvidia/nemotron-3.5-lightning")
           except ValueError:
               pass
           else:
-              raise RuntimeError("AI review comment command parser accepted malformed input.")
+              raise RuntimeError("AI review command parser accepted a non-free model ID.")
+          try:
+              parse_ai_review_command("model=nvidia/nemotron-3.5-lightning:free")
+          except ValueError:
+              pass
+          else:
+              raise RuntimeError("AI review command parser accepted malformed input.")
 
           if event_name == "issue_comment":
               model, task_focus = parse_ai_review_command(os.environ.get("COMMENT_BODY", ""))

@@ -6384,3 +6384,8 @@ commands remain reserved for staff-managed per-member role mappings (Part 681).
 Guild-wide departure/rejoin snapshots use the separate `roles snapshots
 status|enable|disable|clear` group in both prefix and slash interfaces, so
 the two role lifecycle features do not register duplicate Discord commands.
+
+
+### Part 684 — fail closed on non-free AI review model IDs
+
+Harden the owner-only `/ai-review` comment parser so it rejects model IDs without the explicit `:free` suffix before returning a parsed request. Add a regression self-test for a well-formed but non-free model ID and retain a separate malformed-command test. Extend the repository test workflow to fail when the parser guard or its regression case is removed. Keep the runtime static model allowlist and second suffix check as independent controls. This remains an internal GitHub Actions engineering-review workflow: no runtime bot command, Dashboard UI, RBAC permission, audit event, or database migration is introduced.
