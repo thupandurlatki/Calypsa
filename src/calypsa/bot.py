@@ -2609,12 +2609,12 @@ async def lockdown_command(
             ]
             if not targets:
                 await interaction.followup.send(
-                    "No text channels are available for slowmode.", ephemeral=True
+                    "No message-capable channels are available for slowmode.", ephemeral=True
                 )
                 return
             semaphore = asyncio.Semaphore(5)
 
-            async def update_channel(channel: discord.TextChannel) -> tuple[bool, str | None]:
+            async def update_channel(channel: discord.abc.GuildChannel) -> tuple[bool, str | None]:
                 async with semaphore:
                     try:
                         async with client.database.session() as session:

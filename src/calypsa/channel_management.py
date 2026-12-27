@@ -378,16 +378,24 @@ class ChannelManagementService:
     ) -> None:
         if type(seconds) is not int or not 0 <= seconds <= 21600:
             raise ChannelManagementError("Slowmode must be an integer between 0 and 21600 seconds.")
-        if not is_slowmode_channel(channel):
+        # Preserve the long-standing authorization boundary before rejecting a
+        # real Discord channel type. Non-Discord adapters used by service tests
+        # remain duck-typed; real voice/stage/category channels fail closed.
+        if actor.guild.id != channel.guild.id:
+            raise ChannelManagementError("Actor and channel must belong to the same server.")
+        if isinstance(channel, discord.abc.GuildChannel) and not is_slowmode_channel(channel):
             raise ChannelManagementError(
                 "Slowmode is only supported in text, announcement, forum and media channels."
             )
         await self._authorize(
             channel, actor, "slowmode", "manage_channels", allow_lockdown=allow_lockdown,
         )
+        edit_values: dict[str, int] = {"slowmode_delay": seconds}
+        if isinstance(channel, discord.ForumChannel):
+            edit_values["default_thread_slowmode_delay"] = seconds
         try:
             await channel.edit(
-                slowmode_delay=seconds,
+                **edit_values,
                 reason=f"Slowmode changed by {actor} ({actor.id}) via Calypsa",
             )
         except discord.HTTPException as exc:

@@ -951,11 +951,11 @@ class PrefixCommands(commands.Cog):
                 if is_slowmode_channel(channel)
             ]
             if not targets:
-                await ctx.reply("No text channels are available for slowmode.", mention_author=False)
+                await ctx.reply("No message-capable channels are available for slowmode.", mention_author=False)
                 return
             semaphore = asyncio.Semaphore(5)
 
-            async def update_channel(channel: discord.TextChannel) -> tuple[bool, str | None]:
+            async def update_channel(channel: discord.abc.GuildChannel) -> tuple[bool, str | None]:
                 # Bound concurrent Discord API/database operations to reduce total
                 # execution time without creating an unbounded request burst.
                 async with semaphore:

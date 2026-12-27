@@ -676,6 +676,7 @@ def test_prefix_server_wide_lockdown_uses_its_own_permission_for_bulk_operations
     source = inspect.getsource(PrefixCommands._lockdown)
     assert "channels.lockdown" in source
     assert 'check(subject, "channels.lock")' not in source
-    assert "duration, allow_lockdown=True" in source
+    assert "lockdown_slowmode(" in source
+    assert "is_slowmode_channel(channel)" in source
     assert "unlock_all(" in source and "allow_lockdown=True" in source
-    assert "channel, actor, allow_lockdown=True" in source
+    assert "restore_lockdown_slowmodes(" in source
