@@ -1,6 +1,7 @@
 """Prefix command interface for common Calypsa operations."""
 from __future__ import annotations
 
+import re
 import asyncio
 import io
 import json
