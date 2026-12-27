@@ -40,6 +40,10 @@ async def test_social_service_counters_and_custom_commands_are_guild_scoped():
                 await service.upsert_custom_command(
                     GUILD_ID, ACTOR_ID, "bad trigger", "nope",
                 )
+            with pytest.raises(ValueError, match="reserved"):
+                await service.upsert_custom_command(
+                    GUILD_ID, ACTOR_ID, "help", "nope",
+                )
     finally:
         await engine.dispose()
 

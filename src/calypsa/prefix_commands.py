@@ -222,7 +222,7 @@ class PrefixCommands(commands.Cog):
         if allowed is None: return
         database, guild, actor = allowed
         try:
-            async with database.session() as session: row = await CommunityService(session).configure_sticky(guild.id, actor.id, channel.id, content)
+            async with database.session() as session: await CommunityService(session).configure_sticky(guild.id, actor.id, channel.id, content)
         except ValueError as exc: await ctx.reply(str(exc), mention_author=False); return
         await ctx.reply(f"Sticky message configured for {channel.mention}.", mention_author=False)
 

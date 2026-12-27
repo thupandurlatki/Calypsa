@@ -274,7 +274,7 @@ export default function DashboardExtensions({ guildId }: Props) {
         (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(requestBase + "/moderation/policies") : Promise.resolve(null),
         caps.allowlist ? request<AllowlistData>(requestBase + "/security/allowlist") : Promise.resolve(null),
         caps.voice ? request<VoiceRuntime>(requestBase + "/voice/runtime") : Promise.resolve(null),
-        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge || caps.channel_lockdown)
+        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge || caps.channel_lockdown || caps.community)
           ? request<ChannelCatalogData>(requestBase + "/channels/catalog").catch(() => ({channels:[]}))
           : Promise.resolve({channels:[]})
       );

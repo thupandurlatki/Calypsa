@@ -7,6 +7,18 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import AuditLogEntry, CommunityPoll, CommunityReport, CommunitySuggestion, GuildCommunitySettings, GuildInviteSnapshot, GuildMemberInviteAttribution, MemberAFK, GuildCounter, GuildCustomCommand, GuildStarboardSettings, StarboardEntry, GuildStickyMessage
 
+
+CUSTOM_COMMAND_RESERVED_TRIGGERS = {
+    "help", "ping", "status", "permissions", "permission-catalog",
+    "warn", "timeout", "mute", "kick", "ban", "softban", "massban",
+    "massban-cancel", "massban-requests", "massban-inspect", "massban-review",
+    "case", "case-note", "case-notes", "modstats", "purge", "lock", "unlock",
+    "unlock-all", "slowmode", "lockdown", "panic", "role", "audit", "automod",
+    "quarantine", "security", "schedule", "backup", "suggestion", "report",
+    "poll", "giveaway", "ticket", "blacklist", "mute-role", "reaction-role",
+    "welcome", "counter", "cc", "starboard", "sticky",
+}
+
 class CommunityService:
     MAX_BIGINT = 9_223_372_036_854_775_807
     MAX_INTEGER = 2_147_483_647
@@ -476,7 +488,10 @@ class CommunityService:
     async def upsert_custom_command(self, guild_id: int, actor_id: int, trigger: str, response: str, cooldown_seconds: int = 0) -> GuildCustomCommand:
         guild_id = self._validate_id(guild_id, "Guild ID"); actor_id = self._validate_id(actor_id, "Actor ID")
         trigger = self._validate_text(trigger.casefold().lstrip(";"), "Custom command trigger", maximum=64)
-        if " " in trigger or not trigger.replace("-", "").replace("_", "").isalnum(): raise ValueError("Custom command trigger may contain only letters, numbers, underscores and hyphens.")
+        if " " in trigger or not trigger.replace("-", "").replace("_", "").isalnum():
+            raise ValueError("Custom command trigger may contain only letters, numbers, underscores and hyphens.")
+        if trigger in CUSTOM_COMMAND_RESERVED_TRIGGERS:
+            raise ValueError(f"Custom command trigger '{trigger}' is reserved by a built-in Calypsa command.")
         response = self._validate_text(response, "Custom command response", maximum=2000)
         if type(cooldown_seconds) is not int or not 0 <= cooldown_seconds <= 3600: raise ValueError("Custom command cooldown must be between 0 and 3600 seconds.")
         row = await self.session.scalar(select(GuildCustomCommand).where(GuildCustomCommand.guild_id == guild_id, GuildCustomCommand.trigger == trigger))

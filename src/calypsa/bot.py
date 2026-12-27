@@ -82,9 +82,6 @@ class CalypsaBot(commands.Bot):
         self._social_worker_task: asyncio.Task | None = None
         self._custom_command_cooldowns: dict[tuple[int, int, str], float] = {}
         self._sticky_locks: dict[int, asyncio.Lock] = {}
-        self._social_worker_task: asyncio.Task | None = None
-        self._custom_command_cooldowns: dict[tuple[int, int, str], float] = {}
-        self._sticky_locks: dict[int, asyncio.Lock] = {}
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
         self._command_started_at: dict[int, float] = {}
@@ -261,8 +258,6 @@ class CalypsaBot(commands.Bot):
             self._role_expiry_task = asyncio.create_task(self._temporary_role_expiry_loop())
         if self._community_worker_task is None or self._community_worker_task.done():
             self._community_worker_task = asyncio.create_task(self._community_giveaway_loop())
-        if self._social_worker_task is None or self._social_worker_task.done():
-            self._social_worker_task = asyncio.create_task(self._social_worker_loop(), name="calypsa-social-worker")
         if self._social_worker_task is None or self._social_worker_task.done():
             self._social_worker_task = asyncio.create_task(self._social_worker_loop(), name="calypsa-social-worker")
         if self.database is not None and (
