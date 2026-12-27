@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_release_documentation_tracks_latest_roadmap_part() -> None:
+    roadmap = (ROOT / "docs" / "IMPLEMENTATION_ROADMAP.md").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    checklist = (ROOT / "docs" / "RELEASE_CHECKLIST.md").read_text(encoding="utf-8")
+
+    roadmap_parts = [
+        int(match)
+        for match in re.findall(r"^### Part (\d+) — ", roadmap, flags=re.MULTILINE)
+    ]
+    assert roadmap_parts, "The implementation roadmap must contain numbered parts."
+    latest_part = max(roadmap_parts)
+
+    status = re.search(
+        r"Phase 16 Release Verification through Part (\d+) implemented\.", readme,
+    )
+    assert status is not None, "README must expose the Phase 16 release-status marker."
+    assert int(status.group(1)) == latest_part, (
+        "README Phase 16 status must match the latest numbered roadmap part."
+    )
+    assert re.search(
+        rf"^## .*Part {latest_part}(?:\D|$)", checklist, flags=re.MULTILINE,
+    ), "Release checklist must include an entry for the latest roadmap part."
