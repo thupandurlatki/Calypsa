@@ -11,6 +11,8 @@ from fastapi import Request
 
 from calypsa.api import (
     DASHBOARD_GUILD_CACHE_TTL_SECONDS,
+    DASHBOARD_GUILD_RATE_LIMIT_MAX_ENTRIES,
+    _prune_dashboard_guild_state,
     MAX_DISCORD_GUILD_LIST_RESPONSE_BYTES,
     MAX_DISCORD_OAUTH_RESPONSE_BYTES,
     _dashboard_session_cleanup_loop,
@@ -5258,3 +5260,57 @@ async def test_discord_oauth_rejects_invalid_token_lifetime_before_session_creat
         assert callback.status_code == 303
         assert callback.headers["location"] == "/?auth_error=oauth_failed"
         assert app.state.dashboard_session_store.rows == {}
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_guild_state_prunes_expired_entries_and_preserves_active_locks():
+    now = 1_000.0
+    active_lock = asyncio.Lock()
+    await active_lock.acquire()
+    cache = {
+        "stale": (now - 121.0, []),
+        "fresh": (now, []),
+    }
+    locks = {
+        "stale": asyncio.Lock(),
+        "orphan": asyncio.Lock(),
+        "fresh": asyncio.Lock(),
+        "active": active_lock,
+    }
+    rate_limits = {
+        "expired": now - 1.0,
+        "cooling-down": now + 15.0,
+    }
+
+    _prune_dashboard_guild_state(
+        guild_cache=cache,
+        guild_cache_locks=locks,
+        guild_rate_limits=rate_limits,
+        now=now,
+    )
+
+    assert set(cache) == {"fresh"}
+    assert set(rate_limits) == {"cooling-down"}
+    assert "stale" not in locks and "orphan" not in locks
+    assert "fresh" in locks and "active" in locks
+    active_lock.release()
+
+
+def test_dashboard_guild_rate_limit_metadata_is_bounded():
+    now = 500.0
+    rate_limits = {
+        f"session-{index}": now + index + 1.0
+        for index in range(DASHBOARD_GUILD_RATE_LIMIT_MAX_ENTRIES + 1)
+    }
+
+    _prune_dashboard_guild_state(
+        guild_cache={},
+        guild_cache_locks={},
+        guild_rate_limits=rate_limits,
+        now=now,
+    )
+
+    assert len(rate_limits) == DASHBOARD_GUILD_RATE_LIMIT_MAX_ENTRIES
+    assert "session-0" not in rate_limits
+    assert "session-1" in rate_limits
