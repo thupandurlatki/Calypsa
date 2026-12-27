@@ -6428,4 +6428,9 @@ Strengthen the release-documentation regression guard so numbered roadmap parts 
 
 ### Part 692 — validate permission autocomplete catalogs consistently
 
-Harden the shared RBAC permission autocomplete helper to reject malformed catalog inputs using the same contract as paginated catalog rendering. Keep Discord's 100-character choice-value limit explicit, while retaining longer keys in the full paginated catalog, and replace repeated linear index lookups during ranking with a stable precomputed order map. Add regression tests for string/bytes catalogs, malformed entries, oversized choices and stable ranking. The helper is shared by prefix/slash permission management, so both interfaces retain the same matching behavior. No database schema, migration, RBAC policy, audit event or deployment variable changes.
+Harden the shared RBAC permission autocomplete helper to reject malformed catalog inputs using the same contract as paginated catalog rendering. Keep Discord's 100-character choice-value limit explicit, while retaining longer keys in the full paginated catalog, and replace repeated linear index lookups during ranking with a stable precomputed order map. Add regression tests for string/bytes catalogs, malformed entries, oversized choices and stable ranking. The helper serves slash-command role-permission autocomplete. Prefix and slash permission-catalog commands both use the same canonical catalog and paginated formatter; prefix commands do not expose Discord autocomplete. No database schema, migration, RBAC policy, audit event or deployment variable changes.
+
+
+### Part 693 — clarify permission-command compatibility scope
+
+Correct the Part 692 integration wording to distinguish slash-command autocomplete from prefix-command parsing. The slash `/role permission` autocomplete uses the hardened shared matching helper; prefix and slash permission-catalog commands share the canonical permission catalog and pagination formatter, but prefix commands do not provide Discord autocomplete. This keeps release verification precise without changing runtime behavior.

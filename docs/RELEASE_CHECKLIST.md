@@ -1216,8 +1216,16 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 692 — permission autocomplete input contract
 
-- [ ] Verify prefix and slash permission autocomplete use the shared catalog helper.
+- [ ] Verify slash `/role permission` autocomplete uses the shared catalog helper.
+- [ ] Verify prefix and slash permission-catalog commands expose the same canonical catalog and pagination.
 - [ ] Verify malformed catalog inputs fail closed with a clear validation error.
 - [ ] Verify Discord choice values remain within the 100-character limit and 25-choice cap.
 - [ ] Verify stable matching order and all registered permission keys remain discoverable.
 - [ ] Verify RBAC grants, permission checks, audit behavior and database schema are unchanged.
+
+
+## Part 693 — permission-command parity wording
+
+- [ ] Confirm slash role-permission autocomplete is tested independently from prefix parsing.
+- [ ] Confirm prefix and slash permission-catalog views use the same canonical catalog and pagination formatter.
+- [ ] Do not describe prefix commands as having Discord autocomplete.
