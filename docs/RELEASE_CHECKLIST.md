@@ -1204,3 +1204,11 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Confirm Part 688 is explicitly recorded in README, roadmap and checklist.
 - [ ] Confirm the README Phase 16 marker advances through Part 690 and the Part 689 consistency guard remains active.
+
+
+## Part 691 — roadmap numbering integrity
+
+- [ ] Verify numbered roadmap part headings are unique.
+- [ ] Verify numbered roadmap part headings are strictly increasing in document order.
+- [ ] Verify the README marker and release checklist still match the latest roadmap part.
+- [ ] Verify the guard runs in the standard Python test matrix without external services.
