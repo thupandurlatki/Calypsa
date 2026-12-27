@@ -177,3 +177,42 @@ def test_permission_catalog_appears_in_role_permission_help_category():
     ]
     assert slash_fields
     assert "`/permission-catalog`" in slash_fields[0].value
+
+def test_invite_tracker_commands_are_discoverable_in_community_help():
+    from types import SimpleNamespace
+
+    from calypsa.command_parity import invite_leaderboard_command, invite_stats_command
+    from calypsa.help_ui import CATEGORY_LABELS, prefix_help_pages, slash_help_pages
+    from calypsa.prefix_commands import PrefixCommands
+
+    assert CATEGORY_LABELS["invites"] == "Community"
+    assert CATEGORY_LABELS["invite-leaderboard"] == "Community"
+
+    names = {"invites", "invite-leaderboard"}
+    prefix_commands = [
+        command for command in PrefixCommands.__cog_commands__
+        if command.name in names
+    ]
+    prefix_pages = prefix_help_pages(SimpleNamespace(commands=prefix_commands), ";")
+    prefix_fields = [
+        field for page in prefix_pages for field in page.fields
+        if field.name == "Community"
+    ]
+    assert prefix_fields
+    prefix_rendered = "\\n".join(field.value for field in prefix_fields)
+    assert "`;invites" in prefix_rendered
+    assert "`;invite-leaderboard" in prefix_rendered
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    tree.add_command(invite_stats_command)
+    tree.add_command(invite_leaderboard_command)
+    slash_pages = slash_help_pages(tree, ";")
+    slash_fields = [
+        field for page in slash_pages for field in page.fields
+        if field.name == "Community"
+    ]
+    assert slash_fields
+    slash_rendered = "\\n".join(field.value for field in slash_fields)
+    assert "`/invites" in slash_rendered
+    assert "`/invite-leaderboard" in slash_rendered

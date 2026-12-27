@@ -1038,3 +1038,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify ties remain deterministic and the leaderboard is capped at ten in both command surfaces.
 - [ ] Verify automatic help includes both commands and the complete prefix/slash inventory parity test passes.
 - [ ] Run community service tests, command parity tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks before rollout.
+
+## Invite Tracker help metadata (Part 673)
+
+- [ ] Verify prefix dynamic help lists both invite commands under Community.
+- [ ] Verify slash dynamic help lists both invite commands under Community.
+- [ ] Verify `;help invites` resolves the command and shows its usage.
+- [ ] Run help UI tests and full prefix/slash command parity tests.
