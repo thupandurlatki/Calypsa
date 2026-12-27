@@ -88,7 +88,11 @@ class PrefixCommands(commands.Cog):
         target = target or actor
         async with database.session() as session:
             if target.id != actor.id and not await self._allowed(session, guild, actor, "community.manage"):
-                await ctx.reply("Missing Calypsa permission: community.manage to view another member's invite statistics.", mention_author=False)
+                await ctx.reply(
+                    "Missing Calypsa permission: community.manage to view another "
+                    "member's invite statistics.",
+                    mention_author=False,
+                )
                 return
             confirmed_count, recent = await CommunityService(session).invite_stats_for_inviter(
                 guild.id, target.id, recent_limit=5,
@@ -109,7 +113,12 @@ class PrefixCommands(commands.Cog):
             description=description,
             color=discord.Color.blurple(),
         )
-        embed.set_footer(text="Only confirmed single-use increases count. Ambiguous/unknown joins are excluded; tracking starts when Calypsa is enabled.")
+        embed.set_footer(
+            text=(
+                "Only confirmed single-use increases count. Ambiguous/unknown joins are excluded; "
+                "tracking starts when Calypsa is enabled."
+            ),
+        )
         await ctx.reply(embed=embed, mention_author=False)
 
     @commands.command(name="invite-leaderboard", aliases=["invites-top"])
@@ -124,7 +133,10 @@ class PrefixCommands(commands.Cog):
         ]
         description = "\n".join(lines) if lines else "No confirmed invite attributions have been recorded yet."
         embed = discord.Embed(title="Invite leaderboard", description=description, color=discord.Color.gold())
-        embed.set_footer(text="Only confirmed single-use invite increases are counted. Ambiguous/unknown joins are excluded.")
+        embed.set_footer(
+            text="Only confirmed single-use invite increases are counted. "
+            "Ambiguous/unknown joins are excluded.",
+        )
         await ctx.reply(embed=embed, mention_author=False)
 
     @commands.command(name="ping")

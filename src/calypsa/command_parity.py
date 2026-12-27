@@ -567,11 +567,19 @@ async def invite_stats_command(
         description=description,
         color=discord.Color.blurple(),
     )
-    embed.set_footer(text="Only confirmed single-use increases count. Ambiguous/unknown joins are excluded; tracking starts when Calypsa is enabled.")
+    embed.set_footer(
+        text=(
+            "Only confirmed single-use increases count. Ambiguous/unknown joins are excluded; "
+            "tracking starts when Calypsa is enabled."
+        ),
+    )
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
-@app_commands.command(name="invite-leaderboard", description="Show the top ten inviters using confirmed invite tracking.")
+@app_commands.command(
+    name="invite-leaderboard",
+    description="Show the top ten inviters using confirmed invite tracking.",
+)
 @app_commands.guild_only()
 async def invite_leaderboard_command(interaction: discord.Interaction) -> None:
     ctx = await _context(interaction)
@@ -586,7 +594,10 @@ async def invite_leaderboard_command(interaction: discord.Interaction) -> None:
     ]
     description = "\n".join(lines) if lines else "No confirmed invite attributions have been recorded yet."
     embed = discord.Embed(title="Invite leaderboard", description=description, color=discord.Color.gold())
-    embed.set_footer(text="Only confirmed single-use invite increases are counted. Ambiguous/unknown joins are excluded.")
+    embed.set_footer(
+        text="Only confirmed single-use invite increases are counted. "
+        "Ambiguous/unknown joins are excluded.",
+    )
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
@@ -1511,5 +1522,8 @@ def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
     for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, mute_role_group, schedule_group, backup_group):
         tree.add_command(group)
-    for command in (invite_stats_command, invite_leaderboard_command, suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
+    for command in (
+        invite_stats_command, invite_leaderboard_command, suggest_command, report_command,
+        poll_command, poll_results_command, afk_command, case_note_command, case_notes_command,
+    ):
         tree.add_command(command)
