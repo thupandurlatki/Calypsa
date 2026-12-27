@@ -6424,3 +6424,8 @@ Record Part 688 explicitly in all release-tracking documents and advance the Pha
 ### Part 691 — enforce roadmap part ordering and uniqueness
 
 Strengthen the release-documentation regression guard so numbered roadmap parts must be unique and strictly increasing, not merely have a maximum that matches the README. The guard exposed a historical ordering defect where Part 628 preceded Part 627; reorder those two existing entries and preserve their original descriptions. This prevents duplicate headings and out-of-order history from passing CI while the latest marker appears correct. The change is test/documentation-only; no bot runtime, Dashboard/API, RBAC, audit, schema, migration or Railway configuration behavior changes.
+
+
+### Part 692 — validate permission autocomplete catalogs consistently
+
+Harden the shared RBAC permission autocomplete helper to reject malformed catalog inputs using the same contract as paginated catalog rendering. Keep Discord's 100-character choice-value limit explicit, while retaining longer keys in the full paginated catalog, and replace repeated linear index lookups during ranking with a stable precomputed order map. Add regression tests for string/bytes catalogs, malformed entries, oversized choices and stable ranking. The helper is shared by prefix/slash permission management, so both interfaces retain the same matching behavior. No database schema, migration, RBAC policy, audit event or deployment variable changes.
