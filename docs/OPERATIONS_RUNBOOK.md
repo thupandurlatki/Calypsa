@@ -2303,3 +2303,9 @@ inconsistent timestamps are reported as unavailable.
 - invite-leaderboard (or /invite-leaderboard) shows the top ten inviters for the current guild.
 - Only confirmed single-use invite increments count. Ambiguous and unavailable invite reads are deliberately excluded; the command does not reconstruct historical counts from Discord.
 - Invite counts begin when Calypsa's durable invite tracker is enabled and a valid baseline exists. A zero count does not imply that a member has never invited anyone before tracking started.
+
+## Invite Tracker help discovery (Part 673)
+
+- `;help` lists `;invites` and `;invite-leaderboard` under Community.
+- `;help invites` shows the invite statistics usage and description; `;invite-stats` remains an alias for the stats command.
+- Slash help lists `/invites` and `/invite-leaderboard` under Community.

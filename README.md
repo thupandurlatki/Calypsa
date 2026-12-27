@@ -2155,3 +2155,5 @@ from Extended Management.
 - **Part 671:** Invite activity highlights accounts created fewer than seven full days before joining; the signal is informational only and does not auto-punish or label an account as fake.
 
 - Part 672 — Invite Tracker command parity: add invites / slash invites for personal confirmed invite stats (staff may inspect another member with community.manage) and invite-leaderboard / slash invite-leaderboard for the top ten. Both views count only confirmed single-use invite attribution; ambiguous and unknown joins are never credited.
+
+- Part 673 — Dynamic Help categorization: place `invites` and `invite-leaderboard` in the existing Community section for both prefix and slash help, and add regression coverage that verifies both command surfaces render the commands in that section.

@@ -24,6 +24,7 @@ CATEGORY_LABELS = {
     "audit": "Audit Logging", "automod": "Auto Moderation",
     "quarantine": "Member Security", "security": "Server Security",
     "community": "Community", "suggest": "Community", "report": "Community",
+    "invites": "Community", "invite-leaderboard": "Community",
     "poll": "Community", "poll-results": "Community", "afk": "Community",
     "giveaway": "Giveaways & Tickets", "ticket": "Giveaways & Tickets",
 }

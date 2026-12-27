@@ -6267,3 +6267,12 @@ The compatibility pass keeps automatic help discovery and the full prefix /
 slash command inventory parity test authoritative. Dashboard Invite Tracker
 history and its leaderboard remain available to community.manage users; this
 part adds a command surface rather than duplicating Dashboard controls.
+
+### Part 673 — Invite Tracker dynamic Help integration
+
+The new invite commands are automatically discovered by the existing Help
+builders, but the two command roots also need explicit Community category
+metadata. Add both names to `CATEGORY_LABELS` and verify the generated prefix
+and slash help pages show the commands under the Community section. This is a
+compatibility/documentation fix only: aliases, command permissions, query
+semantics and the Dashboard API are unchanged.
