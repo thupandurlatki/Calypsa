@@ -52,6 +52,7 @@ type RoleData = {
     legacy_role_id:string; panel_role_id:string;
   }[];
   temporary_roles: { id:number; user_id:string; role_id:string; expires_at:string|null }[];
+  persisted_roles: { id:number; user_id:string; role_id:string; created_by:string|null; created_at:string|null }[];
 };
 
 type RecoveryData = {
@@ -208,6 +209,8 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [tempUser, setTempUser] = useState("");
   const [tempRole, setTempRole] = useState("");
   const [tempDuration, setTempDuration] = useState("3600");
+  const [persistUser, setPersistUser] = useState("");
+  const [persistRole, setPersistRole] = useState("");
 
   const [recoveryPreview, setRecoveryPreview] = useState<Record<string, unknown> | null>(null);
   const [recoveryToken, setRecoveryToken] = useState("");
@@ -403,6 +406,8 @@ export default function DashboardExtensions({ guildId }: Props) {
     setTempUser("");
     setTempRole("");
     setTempDuration("3600");
+    setPersistUser("");
+    setPersistRole("");
     setRecoveryPreview(null);
     setRecoveryToken("");
     setRecoveryReason("Dashboard structure recovery");
@@ -958,6 +963,28 @@ export default function DashboardExtensions({ guildId }: Props) {
                   }, "Reaction mapping removed.")}>Remove mapping</button>
                 </li>)}
               </ul>}
+              <form className="operations-form" aria-label="Persist a member role" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/roles/persisted", {
+                    method:"POST", headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({user_id:persistUser.trim(),role_id:persistRole.trim()})
+                  });
+                }, "Persistent role saved.");
+              }}>
+                <label><span>Member ID</span><input inputMode="numeric" value={persistUser} onChange={event => setPersistUser(event.target.value)} placeholder="Member ID" required /></label>
+                <label><span>Role ID</span><input inputMode="numeric" value={persistRole} onChange={event => setPersistRole(event.target.value)} placeholder="Role ID" required /></label>
+                <button type="submit" className="secondary-button" disabled={busy || !persistUser.trim() || !persistRole.trim()}>Persist role</button>
+              </form>
+              {roles.persisted_roles.length > 0 ? <ul className="operations-list" aria-label="Persisted role mappings">
+                {roles.persisted_roles.map(item => <li key={item.id}><div>
+                  <strong>Member {item.user_id} → {roleCatalog.find(role => role.id === item.role_id)?.name ?? item.role_id}</strong>
+                  <span>Role {item.role_id}{item.created_at ? " · " + date(item.created_at) : ""}</span>
+                </div>
+                <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => {
+                  await request(base + "/roles/persisted?user_id=" + encodeURIComponent(item.user_id) + "&role_id=" + encodeURIComponent(item.role_id), {method:"DELETE"});
+                }, "Persistent role removed.")}>Remove</button></li>)}
+              </ul> : <p className="empty-state">No persisted role mappings yet.</p>}
               <form className="operations-form" onSubmit={event => {
                 event.preventDefault();
                 void mutate(async () => {
@@ -972,7 +999,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <label><span>Duration seconds</span><input type="number" min="60" max="2592000" value={tempDuration} onChange={event => setTempDuration(event.target.value)} required /></label>
                 <button type="submit" className="secondary-button" disabled={busy}>Grant temporary role</button>
               </form>
-              <div className="operations-health"><span>{roles.temporary_roles.length} active temporary roles</span><span>Autorole: {roles.autorole ?? "not configured"}</span></div>
+              <div className="operations-health"><span>{roles.temporary_roles.length} active temporary roles</span><span>{roles.persisted_roles.length} persisted role mappings</span><span>Autorole: {roles.autorole ?? "not configured"}</span></div>
             </section>
           )}
 
