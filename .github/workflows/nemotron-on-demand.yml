@@ -70,6 +70,7 @@ jobs:
           script = step.fetch("run")
           match = script.match(/python - <<.PY.\n(.*?)\nPY/m)
           abort "Embedded Python heredoc is missing" unless match
+          abort "AI review script contains an invalid backtick escape" if match[1].include?(92.chr + "`")
           File.write("/tmp/calypsa_ai_review.py", match[1])
           abort "OpenRouter environment lookup is missing" unless script.include?("OPENROUTER_API_KEY") && script.include?("os.environ.get")
           abort "Allowed model validation is missing" unless script.include?("if model not in allowed_models")
@@ -100,7 +101,7 @@ jobs:
           abort "PR comment command is not documented" unless File.read("AI_REVIEW_MODELS.md").include?("/ai-review model=<free-model-id> task=<optional focus>")
           puts "Workflow YAML, model allowlist, free-only IDs, documentation table, and embedded Python validated."
           '
-          python -m py_compile /tmp/calypsa_ai_preflight.py /tmp/calypsa_ai_review.py
+          python -W error::SyntaxWarning -m py_compile /tmp/calypsa_ai_preflight.py /tmp/calypsa_ai_review.py
           python /tmp/calypsa_ai_redactor.py
 
   review:
