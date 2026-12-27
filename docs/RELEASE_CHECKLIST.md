@@ -1181,6 +1181,11 @@ Use this checklist for every production release. CI success and production appro
 
 ## Release documentation consistency (Part 687)
 
+## Part 688 — release-documentation alignment
+
+- [ ] Confirm the README, roadmap and checklist consistently record the Part 687 documentation correction.
+- [ ] Confirm no runtime or Dashboard behavior is attributed to this documentation-only part.
+
 - [ ] Confirm the README phase-status marker reflects the latest completed release-verification part.
 - [ ] Confirm the roadmap and release checklist describe the documentation-only change without implying runtime functionality or a Dashboard behavior change.
 
@@ -1192,11 +1197,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the release checklist contains an entry for the same latest part.
 - [ ] Verify the test fails when any of the three documents is intentionally made stale.
 
-
-## Part 688 — release-documentation alignment
-
-- [ ] Confirm the README, roadmap and checklist consistently record the Part 687 documentation correction.
-- [ ] Confirm no runtime or Dashboard behavior is attributed to this documentation-only part.
 
 ## Part 690 — release-history numbering gap
 
