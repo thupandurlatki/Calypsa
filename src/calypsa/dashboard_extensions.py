@@ -73,6 +73,29 @@ class CommunitySettingsPayload(_StrictPayload):
     boost_channel_id: StrictStr | None = None
     boost_message: StrictStr | None = Field(default=None, max_length=1500)
 
+class CounterPayload(_StrictPayload):
+    channel_id: StrictStr
+    metric: StrictStr
+    label_format: StrictStr
+
+
+class CustomCommandPayload(_StrictPayload):
+    trigger: StrictStr
+    response: StrictStr
+    cooldown_seconds: StrictInt = 0
+
+
+class StarboardPayload(_StrictPayload):
+    enabled: StrictBool = True
+    channel_id: StrictStr | None = None
+    emoji: StrictStr = "⭐"
+    threshold: StrictInt = 3
+
+
+class StickyPayload(_StrictPayload):
+    channel_id: StrictStr
+    content: StrictStr
+
 class PollCreatePayload(_StrictPayload):
     channel_id: StrictStr
     question: StrictStr
@@ -678,6 +701,128 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Channel action could not be queued.") from None
 
+
+
+    @app.get("/api/v1/guilds/{guild_id}/social", tags=["dashboard"])
+    async def dashboard_social(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        async with db.session() as session:
+            service = CommunityService(session)
+            counters = await service.list_counters(guild_id)
+            custom = await service.list_custom_commands(guild_id)
+            starboard = await service.get_starboard_settings(guild_id)
+            sticky = await service.list_sticky(guild_id)
+        return {
+            "counters": [{
+                "id": int(row.id), "channel_id": str(row.channel_id), "metric": row.metric,
+                "label_format": row.label_format, "enabled": bool(row.enabled),
+            } for row in counters],
+            "custom_commands": [{
+                "id": int(row.id), "trigger": row.trigger, "response": row.response,
+                "cooldown_seconds": int(row.cooldown_seconds), "enabled": bool(row.enabled),
+            } for row in custom],
+            "starboard": None if starboard is None else {
+                "enabled": bool(starboard.enabled), "channel_id": str(starboard.channel_id) if starboard.channel_id else None,
+                "emoji": starboard.emoji, "threshold": int(starboard.threshold),
+            },
+            "sticky": [{
+                "id": int(row.id), "channel_id": str(row.channel_id), "content": row.content,
+                "message_id": str(row.message_id) if row.message_id else None, "enabled": bool(row.enabled),
+            } for row in sticky],
+        }
+
+    @app.post("/api/v1/guilds/{guild_id}/social/counters", status_code=201, tags=["dashboard"])
+    async def dashboard_social_counter(guild_id: int, payload: CounterPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        channel_id = _snowflake(payload.channel_id, "Counter channel")
+        assert channel_id is not None
+        try:
+            async with db.session() as session:
+                row = await CommunityService(session).upsert_counter(guild_id, actor_id, channel_id, payload.metric, payload.label_format)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return {"id": int(row.id), "channel_id": str(row.channel_id), "metric": row.metric, "label_format": row.label_format}
+
+    @app.delete("/api/v1/guilds/{guild_id}/social/counters/{counter_id}", tags=["dashboard"])
+    async def dashboard_social_counter_delete(guild_id: int, counter_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        async with db.session() as session:
+            removed = await CommunityService(session).remove_counter(guild_id, counter_id)
+        if not removed:
+            raise HTTPException(status_code=404, detail="Counter not found.")
+        return {"removed": True}
+
+    @app.post("/api/v1/guilds/{guild_id}/social/custom-commands", status_code=201, tags=["dashboard"])
+    async def dashboard_social_custom(guild_id: int, payload: CustomCommandPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        try:
+            async with db.session() as session:
+                row = await CommunityService(session).upsert_custom_command(
+                    guild_id, actor_id, payload.trigger, payload.response, payload.cooldown_seconds,
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return {"id": int(row.id), "trigger": row.trigger, "response": row.response, "cooldown_seconds": int(row.cooldown_seconds)}
+
+    @app.delete("/api/v1/guilds/{guild_id}/social/custom-commands/{trigger}", tags=["dashboard"])
+    async def dashboard_social_custom_delete(guild_id: int, trigger: str, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        async with db.session() as session:
+            removed = await CommunityService(session).remove_custom_command(guild_id, trigger)
+        if not removed:
+            raise HTTPException(status_code=404, detail="Custom command not found.")
+        return {"removed": True}
+
+    @app.put("/api/v1/guilds/{guild_id}/social/starboard", tags=["dashboard"])
+    async def dashboard_social_starboard(guild_id: int, payload: StarboardPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        channel_id = _snowflake(payload.channel_id, "Starboard channel") if payload.channel_id else None
+        try:
+            async with db.session() as session:
+                row = await CommunityService(session).configure_starboard(
+                    guild_id, actor_id, enabled=payload.enabled, channel_id=channel_id,
+                    emoji=payload.emoji, threshold=payload.threshold,
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return {"enabled": bool(row.enabled), "channel_id": str(row.channel_id) if row.channel_id else None, "emoji": row.emoji, "threshold": int(row.threshold)}
+
+    @app.post("/api/v1/guilds/{guild_id}/social/sticky", status_code=201, tags=["dashboard"])
+    async def dashboard_social_sticky(guild_id: int, payload: StickyPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        channel_id = _snowflake(payload.channel_id, "Sticky channel")
+        assert channel_id is not None
+        try:
+            async with db.session() as session:
+                row = await CommunityService(session).configure_sticky(guild_id, actor_id, channel_id, payload.content)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return {"id": int(row.id), "channel_id": str(row.channel_id), "content": row.content, "message_id": str(row.message_id) if row.message_id else None}
+
+    @app.delete("/api/v1/guilds/{guild_id}/social/sticky/{channel_id}", tags=["dashboard"])
+    async def dashboard_social_sticky_delete(guild_id: int, channel_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        async with db.session() as session:
+            removed = await CommunityService(session).remove_sticky(guild_id, channel_id)
+        if not removed:
+            raise HTTPException(status_code=404, detail="Sticky message not found.")
+        return {"removed": True}
 
     @app.get("/api/v1/guilds/{guild_id}/community", tags=["dashboard"])
     async def dashboard_community(guild_id: int, request: Request) -> dict[str, object]:

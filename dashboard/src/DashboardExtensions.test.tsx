@@ -53,6 +53,12 @@ describe("DashboardExtensions guild isolation", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/social")) return jsonResponse({
+        counters: [], custom_commands: [],
+        starboard: { enabled: false, channel_id: null, emoji: "⭐", threshold: 3 },
+        sticky: [],
+      });
+      if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
       if (url.endsWith("/community")) return jsonResponse({
         settings: communitySettings, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
         invites: [{

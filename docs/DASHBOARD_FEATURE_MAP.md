@@ -187,3 +187,8 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - Part 672 — Invite Tracker command parity: the bot exposes the same confirmed-attribution metrics through invites and invite-leaderboard on prefix and slash surfaces. Dashboard recent-join history and top-ten leaderboard stay guild-scoped and permission-gated through community.manage; no duplicate Dashboard form or new API route is needed.
 
 - Part 673 — Help metadata now classifies `invites` and `invite-leaderboard` as Community commands in the dynamically generated prefix and slash help pages. No Dashboard route or UI change is required.
+
+- **Part 674:** Extended Management configures live channel counters with bounded metric templates.
+- **Part 675:** Extended Management manages safe literal-only custom commands and cooldowns.
+- **Part 676:** Extended Management configures starboard destination, emoji and threshold; the bot maintains durable source projections.
+- **Part 677:** Extended Management manages persistent sticky messages with per-channel debounce and safe replacement.

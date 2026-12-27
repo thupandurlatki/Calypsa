@@ -6276,3 +6276,20 @@ metadata. Add both names to `CATEGORY_LABELS` and verify the generated prefix
 and slash help pages show the commands under the Community section. This is a
 compatibility/documentation fix only: aliases, command permissions, query
 semantics and the Dashboard API are unchanged.
+
+
+### Part 674 — ServerStats-style live channel counters
+
+Add guild-scoped channel counters for members, humans, bots, boosts, channels, roles and online members. Managers configure bounded channel-name templates through prefix, slash and Extended Management. A supervised worker updates only changed channel names and isolates Discord failures per guild.
+
+### Part 675 — safe custom commands and autoresponders
+
+Add bounded per-guild custom commands with canonicalized ASCII triggers, literal-only responses and per-user/per-trigger cooldowns. Built-in command names cannot be shadowed; supported placeholders are substituted without evaluating expressions or code. Prefix, slash and Dashboard management share one service validation boundary.
+
+### Part 676 — threshold-based starboard
+
+Add durable per-guild starboard settings and source-message projections. Reaction add/remove events update or remove the projection idempotently when the threshold changes; source deletion cleans the projection. Exclude starboard destination messages to prevent feedback loops.
+
+### Part 677 — per-channel sticky messages
+
+Add one durable sticky message per guild/channel with bounded content, serialized refresh and debounce. The bot safely replaces the prior sticky post and isolates missing-message/permission failures without disrupting normal message processing.

@@ -28,6 +28,13 @@ type CommunityData = {
   invite_leaderboard?: { inviter_id:string; invite_count:number }[];
 };
 
+type SocialData = {
+  counters:{id:number; channel_id:string; metric:string; label_format:string; enabled:boolean}[];
+  custom_commands:{id:number; trigger:string; response:string; cooldown_seconds:number; enabled:boolean}[];
+  starboard:{enabled:boolean; channel_id:string|null; emoji:string; threshold:number}|null;
+  sticky:{id:number; channel_id:string; content:string; message_id:string|null; enabled:boolean}[];
+};
+
 type ChannelCatalogData = { channels:{id:string; name:string; type:number; parent_id:string|null; position:number}[] };
 type RoleCatalogData = { roles:{id:string; name:string; position:number; color:number}[] };
 type RoleChannelData = { channels:{id:string; name:string; type:number; parent_id:string|null; position:number}[] };
@@ -148,6 +155,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [community, setCommunity] = useState<CommunityData | null>(null);
+  const [social, setSocial] = useState<SocialData | null>(null);
   const [modStats, setModStats] = useState<ModStats | null>(null);
   const [jobs, setJobs] = useState<{id:number; job_type:string; status:string; run_at:string|null; last_error:string|null; attempts:number; max_attempts:number}[]>([]);
   const [roles, setRoles] = useState<RoleData | null>(null);
@@ -221,6 +229,18 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [ticketCategory, setTicketCategory] = useState("");
   const [ticketStaffRole, setTicketStaffRole] = useState("");
   const [ticketTranscriptChannel, setTicketTranscriptChannel] = useState("");
+  const [socialCounterChannel, setSocialCounterChannel] = useState("");
+  const [socialCounterMetric, setSocialCounterMetric] = useState("members");
+  const [socialCounterLabel, setSocialCounterLabel] = useState("{metric}: {value}");
+  const [socialCustomTrigger, setSocialCustomTrigger] = useState("");
+  const [socialCustomResponse, setSocialCustomResponse] = useState("");
+  const [socialCustomCooldown, setSocialCustomCooldown] = useState("0");
+  const [starboardEnabled, setStarboardEnabled] = useState(false);
+  const [starboardChannel, setStarboardChannel] = useState("");
+  const [starboardThreshold, setStarboardThreshold] = useState("3");
+  const [starboardEmoji, setStarboardEmoji] = useState("⭐");
+  const [stickyChannel, setStickyChannel] = useState("");
+  const [stickyContent, setStickyContent] = useState("");
 
   const base = "/api/v1/guilds/" + encodeURIComponent(guildId);
 
@@ -242,6 +262,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       const requests: Promise<unknown>[] = [];
       requests.push(
         caps.community ? request<CommunityData>(base + "/community") : Promise.resolve(null),
+        caps.community ? request<SocialData>(requestBase + "/social") : Promise.resolve(null),
         request<ModStats>(requestBase + "/moderation/stats").catch(() => ({rows: []})),
         request<{jobs: typeof jobs}>(requestBase + "/dashboard-extensions/jobs").catch(() => ({jobs: []})),
         caps.roles ? request<RoleData>(requestBase + "/roles/lifecycle") : Promise.resolve(null),
@@ -253,15 +274,25 @@ export default function DashboardExtensions({ guildId }: Props) {
         (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(requestBase + "/moderation/policies") : Promise.resolve(null),
         caps.allowlist ? request<AllowlistData>(requestBase + "/security/allowlist") : Promise.resolve(null),
         caps.voice ? request<VoiceRuntime>(requestBase + "/voice/runtime") : Promise.resolve(null),
-        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge || caps.channel_lockdown)
+        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge || caps.channel_lockdown || caps.community)
           ? request<ChannelCatalogData>(requestBase + "/channels/catalog").catch(() => ({channels:[]}))
           : Promise.resolve({channels:[]})
       );
-      const [communityData, statsData, jobsData, rolesData, roleCatalogData, roleChannelData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime, channelData] = await Promise.all(requests);
+      const [communityData, socialData, statsData, jobsData, rolesData, roleCatalogData, roleChannelData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime, channelData] = await Promise.all(requests);
       if (!isCurrentRequest()) return;
       setCapabilities(caps);
       setLoadedGuildId(requestedGuildId);
       setCommunity(communityData as CommunityData | null);
+      const socialValue = socialData as SocialData | null;
+      setSocial(socialValue);
+      setSocialCounterChannel(socialValue?.counters[0]?.channel_id ?? "");
+      setSocialCounterMetric(socialValue?.counters[0]?.metric ?? "members");
+      setSocialCounterLabel(socialValue?.counters[0]?.label_format ?? "{metric}: {value}");
+      setStarboardEnabled(socialValue?.starboard?.enabled ?? false);
+      setStarboardChannel(socialValue?.starboard?.channel_id ?? "");
+      setStarboardThreshold(String(socialValue?.starboard?.threshold ?? 3));
+      setStarboardEmoji(socialValue?.starboard?.emoji ?? "⭐");
+      setStickyChannel(socialValue?.sticky[0]?.channel_id ?? "");
       setModStats(statsData as ModStats);
       setJobs((jobsData as {jobs: typeof jobs}).jobs ?? []);
       setRoles(rolesData as RoleData | null);
@@ -321,6 +352,7 @@ export default function DashboardExtensions({ guildId }: Props) {
     setError("");
     setNotice("");
     setCommunity(null);
+    setSocial(null);
     setModStats(null);
     setJobs([]);
     setRoles(null);
@@ -391,6 +423,18 @@ export default function DashboardExtensions({ guildId }: Props) {
     setTicketCategory("");
     setTicketStaffRole("");
     setTicketTranscriptChannel("");
+    setSocialCounterChannel("");
+    setSocialCounterMetric("members");
+    setSocialCounterLabel("{metric}: {value}");
+    setSocialCustomTrigger("");
+    setSocialCustomResponse("");
+    setSocialCustomCooldown("0");
+    setStarboardEnabled(false);
+    setStarboardChannel("");
+    setStarboardThreshold("3");
+    setStarboardEmoji("⭐");
+    setStickyChannel("");
+    setStickyContent("");
   }, [guildId]);
 
   useEffect(() => {
@@ -582,6 +626,61 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
+          {isLoadedForCurrentGuild && social && capabilities?.community && (
+            <section className="operations-subpanel" aria-label="Community social tooling">
+              <div className="operations-subheading"><div><h3>Community social tooling</h3><p>ServerStats-style counters, safe custom commands, starboard and sticky messages.</p></div></div>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/social/counters", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({channel_id:socialCounterChannel,metric:socialCounterMetric,label_format:socialCounterLabel})});
+                }, "Counter saved.");
+              }}>
+                <label><span>Counter channel</span><select value={socialCounterChannel} onChange={event=>setSocialCounterChannel(event.target.value)} required><option value="">Choose channel</option>{managementChannels.map(channel=><option key={channel.id} value={channel.id}>{channel.name}</option>)}</select></label>
+                <label><span>Metric</span><select value={socialCounterMetric} onChange={event=>setSocialCounterMetric(event.target.value)}>{["members","humans","bots","boosts","channels","roles","online"].map(metric=><option key={metric} value={metric}>{metric}</option>)}</select></label>
+                <label><span>Label format</span><input maxLength={90} value={socialCounterLabel} onChange={event=>setSocialCounterLabel(event.target.value)} placeholder="{metric}: {value}" /></label>
+                <button type="submit" className="secondary-button" disabled={busy || !socialCounterChannel || !socialCounterLabel.includes("{value}")}>Save counter</button>
+                <div className="operations-wide">{social.counters.length ? social.counters.map(row=><div key={row.id}>#{row.id} · {row.metric} · <code>{row.label_format}</code> <button type="button" className="danger-button" onClick={()=>void mutate(async()=>{await request(base+"/social/counters/"+row.id,{method:"DELETE"});},"Counter removed.")}>Remove</button></div>) : <span className="muted">No counters configured.</span>}</div>
+              </form>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/social/custom-commands", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({trigger:socialCustomTrigger,response:socialCustomResponse,cooldown_seconds:Number(socialCustomCooldown)})});
+                  setSocialCustomTrigger(""); setSocialCustomResponse("");
+                }, "Custom command saved.");
+              }}>
+                <label><span>Trigger</span><input maxLength={64} value={socialCustomTrigger} onChange={event=>setSocialCustomTrigger(event.target.value)} placeholder="rules" required /></label>
+                <label><span>Cooldown (seconds)</span><input type="number" min="0" max="3600" value={socialCustomCooldown} onChange={event=>setSocialCustomCooldown(event.target.value)} /></label>
+                <label className="operations-wide"><span>Response</span><textarea maxLength={2000} value={socialCustomResponse} onChange={event=>setSocialCustomResponse(event.target.value)} required /></label>
+                <p className="muted operations-wide">Placeholders: {`{user}`}, {`{mention}`}, {`{username}`}, {`{display_name}`}, {`{server}`}, {`{server_id}`}, {`{member_count}`}, {`{user_id}`}, {`{channel}`}.</p>
+                <button type="submit" className="secondary-button" disabled={busy || !socialCustomTrigger.trim() || !socialCustomResponse.trim()}>Save custom command</button>
+                <div className="operations-wide">{social.custom_commands.length ? social.custom_commands.map(row=><div key={row.id}><strong>{row.trigger}</strong> · {row.cooldown_seconds}s · {row.response.slice(0,120)} <button type="button" className="danger-button" onClick={()=>void mutate(async()=>{await request(base+"/social/custom-commands/"+encodeURIComponent(row.trigger),{method:"DELETE"});},"Custom command removed.")}>Remove</button></div>) : <span className="muted">No custom commands configured.</span>}</div>
+              </form>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/social/starboard", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({enabled:starboardEnabled,channel_id:starboardChannel||null,emoji:starboardEmoji,threshold:Number(starboardThreshold)})});
+                }, "Starboard settings saved.");
+              }}>
+                <label><span>Starboard enabled</span><input type="checkbox" checked={starboardEnabled} onChange={event=>setStarboardEnabled(event.target.checked)} /></label>
+                <label><span>Starboard channel</span><select value={starboardChannel} onChange={event=>setStarboardChannel(event.target.value)}><option value="">Choose channel</option>{managementChannels.filter(channel=>channel.type===0 || channel.type===5).map(channel=><option key={channel.id} value={channel.id}>#{channel.name}</option>)}</select></label>
+                <label><span>Threshold</span><input type="number" min="1" max="100" value={starboardThreshold} onChange={event=>setStarboardThreshold(event.target.value)} /></label>
+                <label><span>Emoji</span><input maxLength={16} value={starboardEmoji} onChange={event=>setStarboardEmoji(event.target.value)} /></label>
+                <button type="submit" className="secondary-button" disabled={busy || (starboardEnabled && !starboardChannel)}>Save starboard</button>
+              </form>
+              <form className="operations-form" onSubmit={event => {
+                event.preventDefault();
+                void mutate(async () => {
+                  await request(base + "/social/sticky", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({channel_id:stickyChannel,content:stickyContent})});
+                  setStickyContent("");
+                }, "Sticky message configured.");
+              }}>
+                <label><span>Sticky channel</span><select value={stickyChannel} onChange={event=>setStickyChannel(event.target.value)} required><option value="">Choose channel</option>{managementChannels.filter(channel=>channel.type===0 || channel.type===5).map(channel=><option key={channel.id} value={channel.id}>#{channel.name}</option>)}</select></label>
+                <label className="operations-wide"><span>Sticky content</span><textarea maxLength={2000} value={stickyContent} onChange={event=>setStickyContent(event.target.value)} required /></label>
+                <button type="submit" className="secondary-button" disabled={busy || !stickyChannel || !stickyContent.trim()}>Set sticky message</button>
+                <div className="operations-wide">{social.sticky.length ? social.sticky.map(row=><div key={row.id}><span>#{row.channel_id} · {row.content.slice(0,120)}</span> <button type="button" className="danger-button" onClick={()=>void mutate(async()=>{await request(base+"/social/sticky/"+row.channel_id,{method:"DELETE"});},"Sticky message removed.")}>Remove</button></div>) : <span className="muted">No sticky messages configured.</span>}</div>
+              </form>
+            </section>
+          )}
           {isLoadedForCurrentGuild && community && capabilities?.community && (
             <section className="operations-subpanel" aria-label="Community management">
               <div className="operations-subheading"><div><h3>Community management</h3><p>Review suggestions and reports, inspect giveaways/tickets, and configure destinations.</p></div></div>
