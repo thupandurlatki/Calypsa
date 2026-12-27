@@ -144,8 +144,6 @@ describe("Dashboard channel management", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply global slowmode" }));
     expect(await screen.findByText("Server-wide slowmode queued to Calypsa.")).toBeInTheDocument();
 
-    const reloadControls = await screen.findByRole("button", { name: "Load extended controls" });
-    fireEvent.click(reloadControls);
     expect(await screen.findByRole("button", { name: "Disable server-wide lockdown" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Type LOCKDOWN DISABLE")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Disable server-wide lockdown" }));
