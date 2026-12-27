@@ -6459,3 +6459,21 @@ The default-branch quota-skip handler added in Part 696 emitted Python SyntaxWar
 ### Part 698 — require latest release checklist completion
 
 The release-documentation guard previously checked that the latest roadmap part appeared in the checklist, but it did not ensure that all tasks in that latest checklist section were complete. Extend the test to extract the latest numbered checklist section and reject any unchecked task in that section. Mark Part 697's default-branch workflow validation and full development CI verification complete based on the successful validation and CI runs. This closes the gap between a part's README/roadmap status and its release checklist. Documentation/test-only; no bot runtime, Dashboard/API, RBAC, audit, schema, migration or Railway configuration changes.
+
+
+
+### Part 699 — bound Dashboard guild rate-limit session state
+
+The Dashboard API previously pruned guild cache and lock state mainly after a
+successful Discord refresh. Repeated rate-limit responses from distinct
+sessions could therefore leave expired cooldown metadata and orphaned locks
+resident longer than necessary. Prune stale cache entries, expired cooldowns
+and orphaned unlocked locks on every guild-list lookup, including rate-limit
+paths. Bound cooldown metadata to 1,000 entries; when capacity is exceeded,
+retain the cooldowns with the most time remaining and discard soonest-expiring
+entries first. Keep active locks and their queued waiters intact. Add
+regressions for expiry, lock safety and the metadata cap. Full Python, Dashboard,
+PostgreSQL, security-quality and container CI passed; Bot, API and Dashboard
+deployments succeeded. This is an API memory-retention correction: no command
+surface, RBAC policy, audit event, frontend behavior, database schema or
+migration changes.
