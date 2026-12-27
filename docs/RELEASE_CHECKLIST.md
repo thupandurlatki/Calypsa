@@ -1099,7 +1099,8 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify successful restoration emits a guild-scoped audit event with the member and role IDs.
 - [ ] Verify older Dashboard role-lifecycle payloads without newly introduced arrays still render safely.
 - [ ] Verify Dashboard extension routes import and handle Discord NotFound, Forbidden and HTTPException errors.
-- [ ] Verify migration 0066 creates and removes the guild lookup index and passes PostgreSQL Alembic upgrade/current/check.
+- [ ] Verify migration 0066 remains unchanged and migration 0067 creates/removes the guild lookup index; pass PostgreSQL Alembic upgrade/current/check on both fresh and already-upgraded databases.
 - [ ] Run Python 3.11/3.12/3.13, Ruff/security quality, Dashboard tests/build, PostgreSQL restore integration and container builds before rollout.
 
 - [ ] Verify Dashboard tests expand Extended Management before asserting controls hidden behind the collapsed panel.
+- [ ] Verify no already-deployed Alembic revision is edited in place; schema corrections use a new successor migration.
