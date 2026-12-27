@@ -258,6 +258,42 @@ async def test_quarantine_disable_enforces_rbac_inside_service_before_database(m
 
 
 @pytest.mark.asyncio
+async def test_quarantine_disable_serializes_before_reading_configuration(monkeypatch):
+    from calypsa.security import RBACService
+
+    events = []
+    settings = SimpleNamespace(enabled=True, updated_by=None)
+    session = Mock()
+    async def get(model, guild_id):
+        events.append("read")
+        assert model is GuildQuarantineSettings
+        assert guild_id == 100
+        return settings
+    session.get = AsyncMock(side_effect=get)
+    session.add = Mock()
+    session.commit = AsyncMock()
+    monkeypatch.setattr(
+        RBACService, "check",
+        AsyncMock(return_value=SimpleNamespace(allowed=True)),
+    )
+    guild, actor, _ = _quarantine_fixture()
+    service = QuarantineService(session)
+
+    async def serialize(guild_id):
+        events.append("lock")
+        assert guild_id == guild.id
+    service._serialize_quarantine_settings_configuration = AsyncMock(side_effect=serialize)
+
+    await service.disable(guild, actor)
+
+    assert events == ["lock", "read"]
+    service._serialize_quarantine_settings_configuration.assert_awaited_once_with(guild.id)
+    assert settings.enabled is False
+    assert settings.updated_by == actor.id
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_quarantine_disable_preserves_guild_owner_rbac_bypass(monkeypatch):
     from calypsa.security import RBACService
 
