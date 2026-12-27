@@ -296,11 +296,11 @@ async def test_dashboard_global_lockdown_modes_require_exact_confirmation_and_qu
             )
             slow = await client.post(
                 f"/api/v1/guilds/{GUILD_ID}/channels/actions",
-                json={"action": "lockdown_slow", "slowmode_seconds": 120, "confirmation": "LOCKDOWN SLOW 120"},
+                json={"action": "lockdown_slow", "slowmode_seconds": 120},
             )
             disable = await client.post(
                 f"/api/v1/guilds/{GUILD_ID}/channels/actions",
-                json={"action": "lockdown_disable", "confirmation": "LOCKDOWN DISABLE"},
+                json={"action": "lockdown_disable"},
             )
         assert invalid.status_code == 422
         assert full.status_code == slow.status_code == disable.status_code == 202

@@ -659,19 +659,17 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             if payload.action == "lockdown_slow":
                 if type(payload.slowmode_seconds) is not int or not 0 <= payload.slowmode_seconds <= 21_600:
                     raise HTTPException(status_code=422, detail="Global slowmode must be between 0 and 21600 seconds.")
-                expected_confirmation = f"LOCKDOWN SLOW {payload.slowmode_seconds}"
                 job_payload["slowmode_seconds"] = payload.slowmode_seconds
             else:
                 if payload.slowmode_seconds is not None:
                     raise HTTPException(status_code=422, detail="slowmode_seconds is only valid for global slowmode.")
-                expected_confirmation = (
-                    "LOCKDOWN FULL" if payload.action == "lockdown_full" else "LOCKDOWN DISABLE"
-                )
-            if payload.confirmation != expected_confirmation:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Type {expected_confirmation} exactly to confirm this server-wide action.",
-                )
+                if payload.action == "lockdown_full" and payload.confirmation != "LOCKDOWN FULL":
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Type LOCKDOWN FULL exactly to confirm this server-wide action.",
+                    )
+            # Global slowmode and disable are intentionally immediate. Ignore
+            # optional legacy confirmation strings from previously cached dashboards.
         else:
             channel_id = _snowflake(payload.channel_id, "Channel")
             assert channel_id is not None
