@@ -52,7 +52,7 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/community")) return jsonResponse({ settings: null, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [], invites: [], invite_leaderboard: [] });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
-      if (url.endsWith("/roles/persisted") && init?.method === "POST") return jsonResponse({ id: 2, user_id: "701", role_id: "800" }, { status: 201 } as ResponseInit);
+      if (url.endsWith("/roles/persisted") && init?.method === "POST") return jsonResponse({ id: 2, user_id: "701", role_id: "800" });
       if (url.includes("/roles/persisted?user_id=700&role_id=800") && init?.method === "DELETE") return jsonResponse({ cleared: true });
       return jsonResponse({});
     });
