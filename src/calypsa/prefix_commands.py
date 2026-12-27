@@ -3235,4 +3235,3 @@ class PrefixCommands(commands.Cog):
         database, guild, _ = allowed
         async with database.session() as session: removed = await CommunityService(session).remove_sticky(guild.id, channel.id)
         await ctx.reply("Sticky message removed." if removed else "Sticky message not found.", mention_author=False)
-    @commands.command(name="warn")
