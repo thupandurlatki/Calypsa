@@ -1964,6 +1964,22 @@ class PrefixCommands(commands.Cog):
             mention_author=False,
         )
 
+    @roles_persist_prefix.command(name="status")
+    async def roles_persist_status_prefix(self, ctx: commands.Context) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, _actor = auth
+        async with database.session() as session:
+            service = RoleLifecycleService(session)
+            settings = await service.get_persistent_role_settings(guild.id)
+            count = await service.persistent_role_snapshot_count(guild.id)
+        enabled = bool(settings and settings.enabled)
+        await ctx.reply(
+            f"Persistent roles are {'enabled' if enabled else 'disabled'}. Stored member snapshots: {count}.",
+            mention_author=False,
+        )
+
     @roles_persist_prefix.command(name="enable")
     async def roles_persist_enable_prefix(self, ctx: commands.Context) -> None:
         auth = await self._role_lifecycle_auth(ctx)
