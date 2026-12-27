@@ -24,6 +24,7 @@ class FakeRole:
 
 class FakeMember:
     def __init__(self, guild, *, existing_roles=None):
+        self.id = 5001
         self.guild = guild
         self.roles = list(existing_roles or [])
         self.added_roles = []
@@ -68,8 +69,6 @@ async def test_apply_persisted_roles_reapplies_only_manageable_missing_roles(mon
         ),
     )
     guild.get_role = roles.get
-    member = FakeMember(guild)
-
     async def persisted_rows(_self, guild_id: int, user_id: int, *, limit: int = 100):
         assert (guild_id, user_id, limit) == (950, 5001, 100)
         return [
@@ -87,15 +86,10 @@ async def test_apply_persisted_roles_reapplies_only_manageable_missing_roles(mon
     monkeypatch.setattr(RoleLifecycleService, "list_persisted_roles", persisted_rows)
     bot._audit_event = audit_event
 
-    await bot._apply_persisted_roles(
-        FakeMember(guild)
-    )
+    member = FakeMember(guild)
+    await bot._apply_persisted_roles(member)
 
-    assert member.added_roles == []
-    # The join member passed above is distinct; exercise the actual member separately.
-    actual = FakeMember(guild)
-    await bot._apply_persisted_roles(actual)
-    assert actual.added_roles == [
+    assert member.added_roles == [
         (8001, "Calypsa persisted role reapplication"),
     ]
     assert audited == [
