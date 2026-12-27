@@ -6439,3 +6439,8 @@ Correct the Part 692 integration wording to distinguish slash-command autocomple
 ### Part 694 — synchronize README release history with the roadmap
 
 The README previously advertised the Part 693 release marker while its numbered release history stopped at Part 690. Add the missing Parts 691–693 summaries and extend the release-documentation regression test to require the latest numbered roadmap part to appear in the README as well as the existing marker/checklist checks. Keep the three release-tracking documents synchronized; no runtime, Dashboard, API, RBAC, audit, schema or migration behavior changes.
+
+
+### Part 695 — make dashboard rate-limit bucket eviction window-aware
+
+The bounded per-process Dashboard rate limiter previously used the current request's `window_seconds` to decide whether every other key's bucket was expired. If the key cap was reached, a request using a short window could therefore evict an active bucket belonging to a route with a longer window, allowing that route's limit to be bypassed. Store the longest configured window for each key, use the corresponding window during capacity cleanup, and remove the metadata when its bucket is evicted. Add regression tests for mixed-window eviction and metadata cleanup. The change preserves existing endpoint limits and request semantics; no auth/session, RBAC, audit, schema, migration or environment-variable changes.
