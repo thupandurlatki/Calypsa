@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 689 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 690 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2193,6 +2193,17 @@ The on-demand OpenRouter reviewer now recognizes the provider's explicit `openro
 Correct the README phase-status marker to reflect the completed Part 686 release verification work. No application code, Dashboard behavior, API contract, database schema, or runtime configuration changes are included.
 
 
+### Part 688 — complete Part 687 release-documentation alignment
+
+Synchronize the README release marker, implementation roadmap and release checklist so the Part 687 documentation correction is recorded consistently. This part is documentation-only and does not change application behavior.
+
+
+
 ### Part 689 — automated release-documentation consistency guard
 
 Add a regression test that compares the newest numbered Phase 16 roadmap entry with the README release-status marker and requires the release checklist to include that same part. This prevents the three release-tracking documents from silently drifting apart. No runtime behavior, Dashboard/API contract, RBAC, audit behavior, schema, or migration changes are introduced.
+
+
+### Part 690 — close release-history numbering gap
+
+Record Part 688 explicitly in all release-tracking documents and advance the Phase 16 status marker through Part 690. Retain the automated consistency guard from Part 689 so future numbered parts cannot silently leave the README and release checklist behind the roadmap.
