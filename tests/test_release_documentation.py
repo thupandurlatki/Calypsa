@@ -18,6 +18,9 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
     ]
     assert roadmap_parts, "The implementation roadmap must contain numbered parts."
     latest_part = max(roadmap_parts)
+    assert roadmap_parts == sorted(set(roadmap_parts)), (
+        "Roadmap part headings must be unique and strictly increasing."
+    )
 
     status = re.search(
         r"Phase 16 Release Verification through Part (\d+) implemented\.", readme,

@@ -5556,6 +5556,19 @@ cleanup; if cleanup itself fails, no mapping exists, so the leftover message is
 inert. No schema change, migration, new dependency or Railway variable is required.
 
 
+### Part 627 — clean up role panels when API activation is cancelled
+
+Part 626 rolls back the database transaction and removes the placeholder/activated
+Discord message when ordinary exceptions occur during message patching or reaction
+seeding. Python task cancellation raises `BaseException` rather than `Exception`, so
+a cancelled API request could previously bypass that cleanup after Discord controls
+had been activated. The panel-creation compensation now also runs for cancellation,
+then re-raises the original cancellation. The transaction context rolls back the
+uncommitted mappings, and the cleanup request removes the Discord message; if
+Discord cleanup itself fails, the message is still inert because the mappings were
+never committed. A regression guard ensures cancellation is covered by the same
+cleanup path. No migration, dependency or Railway configuration change is needed.
+
 ### Part 628 — verify advisory-lock conflicts across independent PostgreSQL sessions
 
 The Part 625 cross-service lock helper had unit coverage for SQL generation and
@@ -5570,20 +5583,6 @@ release. This validates the cross-process coordination primitive against the rea
 PostgreSQL engine used in production. The test skips locally without
 `TEST_DATABASE_URL`; the dedicated PostgreSQL CI job executes it. No runtime code,
 schema, migration, dependency or Railway variable changes are required.
-
-
-### Part 627 — clean up role panels when API activation is cancelled
-
-Part 626 rolls back the database transaction and removes the placeholder/activated
-Discord message when ordinary exceptions occur during message patching or reaction
-seeding. Python task cancellation raises `BaseException` rather than `Exception`, so
-a cancelled API request could previously bypass that cleanup after Discord controls
-had been activated. The panel-creation compensation now also runs for cancellation,
-then re-raises the original cancellation. The transaction context rolls back the
-uncommitted mappings, and the cleanup request removes the Discord message; if
-Discord cleanup itself fails, the message is still inert because the mappings were
-never committed. A regression guard ensures cancellation is covered by the same
-cleanup path. No migration, dependency or Railway configuration change is needed.
 
 
 ### Part 629 — behavior-test role-panel cancellation compensation
@@ -6420,3 +6419,8 @@ Add a CI-discovered regression test that parses the latest numbered roadmap part
 ### Part 690 — close release-history numbering gap
 
 Record Part 688 explicitly in all release-tracking documents and advance the Phase 16 status marker through Part 690. Retain the automated consistency guard from Part 689 so future numbered parts cannot silently leave the README and release checklist behind the roadmap.
+
+
+### Part 691 — enforce roadmap part ordering and uniqueness
+
+Strengthen the release-documentation regression guard so numbered roadmap parts must be unique and strictly increasing, not merely have a maximum that matches the README. The guard exposed a historical ordering defect where Part 628 preceded Part 627; reorder those two existing entries and preserve their original descriptions. This prevents duplicate headings and out-of-order history from passing CI while the latest marker appears correct. The change is test/documentation-only; no bot runtime, Dashboard/API, RBAC, audit, schema, migration or Railway configuration behavior changes.
