@@ -112,6 +112,10 @@ class QuarantineService:
         )
         if not (await RBACService(self.session).check(subject, "automod.manage")).allowed:
             raise QuarantineError("Missing Calypsa permission: automod.manage.")
+        # Use the same guild-scoped transaction lock as configure() so
+        # concurrent enable/disable operations observe and update one ordered
+        # configuration state, including first-time setup races.
+        await self._serialize_quarantine_settings_configuration(guild.id)
         settings = await self.session.get(GuildQuarantineSettings, guild.id)
         if settings is None:
             raise QuarantineError("Quarantine screening has not been configured.")

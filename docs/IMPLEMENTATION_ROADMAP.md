@@ -6501,3 +6501,14 @@ may capture the temporary lockdown state. Process ordinary channels first and
 categories last in both prefix and scheduled/Dashboard execution paths. Add a
 shared ordering helper and regression coverage. No database schema or migration
 change.
+
+### Part 702 — serialize quarantine disable with configuration updates
+
+A concurrency audit found that quarantine `configure()` acquired the
+guild-scoped configuration advisory lock, but `disable()` did not. A disable
+could therefore race first-time configuration or another settings mutation
+without participating in the documented serialization boundary. Make disable
+acquire the same transaction-scoped lock before reading the settings row and
+add a regression test that verifies lock-before-read ordering. Existing
+quarantine RBAC checks, audit events, member-level locks and database schema
+remain unchanged. Required CI and production verification are pending.
