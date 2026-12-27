@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 687 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 689 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2191,3 +2191,8 @@ The on-demand OpenRouter reviewer now recognizes the provider's explicit `openro
 ### Part 687 — release documentation status correction
 
 Correct the README phase-status marker to reflect the completed Part 686 release verification work. No application code, Dashboard behavior, API contract, database schema, or runtime configuration changes are included.
+
+
+### Part 689 — automated release-documentation consistency guard
+
+Add a regression test that compares the newest numbered Phase 16 roadmap entry with the README release-status marker and requires the release checklist to include that same part. This prevents the three release-tracking documents from silently drifting apart. No runtime behavior, Dashboard/API contract, RBAC, audit behavior, schema, or migration changes are introduced.
