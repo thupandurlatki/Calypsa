@@ -139,6 +139,21 @@ class ChannelLockState(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class ChannelLockdownSlowmodeState(Base):
+    """Original slowmode values saved by a server-wide emergency slowmode operation."""
+    __tablename__ = "channel_lockdown_slowmode_states"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "channel_id", name="uq_channel_lockdown_slowmode_guild_channel"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    original_slowmode_delay: Mapped[int] = mapped_column(Integer, nullable=False)
+    original_default_thread_slowmode_delay: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    locked_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class GuildAuditSettings(Base):
     """Per-guild destination for optional Discord audit notifications."""
     __tablename__ = "guild_audit_settings"

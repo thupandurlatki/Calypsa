@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from calypsa.models import AuditLogEntry, ChannelLockState
+from calypsa.models import AuditLogEntry, ChannelLockState, ChannelLockdownSlowmodeState
 from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
@@ -21,6 +21,15 @@ def _discord_outcome_is_ambiguous(error: discord.HTTPException) -> bool:
     """Treat timeouts/server errors as ambiguous external side-effect outcomes."""
     status = getattr(error, "status", None)
     return type(status) is not int or status == 408 or status >= 500
+
+
+def is_slowmode_channel(channel: object) -> bool:
+    """Return whether a guild channel exposes Discord's channel slowmode controls.
+
+    MediaChannel subclasses ForumChannel in discord.py, so it is covered by
+    the same type check without relying on a version-specific exported symbol.
+    """
+    return isinstance(channel, (discord.TextChannel, discord.ForumChannel))
 
 
 class ChannelManagementService:
@@ -364,11 +373,15 @@ class ChannelManagementService:
         return restored, failures
 
     async def slowmode(
-        self, channel: discord.TextChannel, actor: discord.Member, seconds: int, *,
+        self, channel: discord.abc.GuildChannel, actor: discord.Member, seconds: int, *,
         allow_lockdown: bool = False,
     ) -> None:
         if type(seconds) is not int or not 0 <= seconds <= 21600:
             raise ChannelManagementError("Slowmode must be an integer between 0 and 21600 seconds.")
+        if not is_slowmode_channel(channel):
+            raise ChannelManagementError(
+                "Slowmode is only supported in text, announcement, forum and media channels."
+            )
         await self._authorize(
             channel, actor, "slowmode", "manage_channels", allow_lockdown=allow_lockdown,
         )
@@ -423,4 +436,221 @@ class ChannelManagementService:
             details={"slowmode_seconds": seconds},
         ))
         await self.session.commit()
+
+    async def _serialize_lockdown_slowmode_state(self, guild_id: int, channel_id: int) -> None:
+        """Serialize emergency slowmode backup/apply/restore transitions across workers."""
+        if self.session.get_bind().dialect.name != "postgresql":
+            return
+        lock_name = f"calypsa:lockdown-slowmode:{guild_id}:{channel_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
+    async def lockdown_slowmode(
+        self, channel: discord.abc.GuildChannel, actor: discord.Member, seconds: int,
+    ) -> None:
+        """Apply server-wide slowmode while preserving each channel's original values."""
+        if type(seconds) is not int or not 0 <= seconds <= 21600:
+            raise ChannelManagementError("Slowmode must be an integer between 0 and 21600 seconds.")
+        if not is_slowmode_channel(channel):
+            raise ChannelManagementError(
+                "Global slowmode only supports text, announcement, forum and media channels."
+            )
+        await self._authorize(channel, actor, "slowmode", "manage_channels", allow_lockdown=True)
+        await self._serialize_lockdown_slowmode_state(channel.guild.id, channel.id)
+        state = await self.session.scalar(
+            select(ChannelLockdownSlowmodeState).where(
+                ChannelLockdownSlowmodeState.guild_id == channel.guild.id,
+                ChannelLockdownSlowmodeState.channel_id == channel.id,
+            ).with_for_update()
+        )
+        created_state = False
+        if state is None and seconds > 0:
+            state = ChannelLockdownSlowmodeState(
+                guild_id=channel.guild.id,
+                channel_id=channel.id,
+                original_slowmode_delay=int(getattr(channel, "slowmode_delay", 0) or 0),
+                original_default_thread_slowmode_delay=(
+                    int(getattr(channel, "default_thread_slowmode_delay", 0) or 0)
+                    if isinstance(channel, discord.ForumChannel) else None
+                ),
+                locked_by=actor.id,
+            )
+            self.session.add(state)
+            # Persist the recovery point before the external Discord mutation.
+            await self.session.commit()
+            created_state = True
+
+        edit_values: dict[str, int] = {"slowmode_delay": seconds}
+        if isinstance(channel, discord.ForumChannel):
+            # Forum/media channels expose both post creation slowmode and the
+            # default slowmode assigned to newly-created threads.
+            edit_values["default_thread_slowmode_delay"] = seconds
+        try:
+            await channel.edit(
+                **edit_values,
+                reason=f"Server-wide slowmode changed by {actor} ({actor.id}) via Calypsa",
+            )
+        except discord.HTTPException as exc:
+            if _discord_outcome_is_ambiguous(exc):
+                self.session.add(AuditLogEntry(
+                    guild_id=channel.guild.id,
+                    event_type="channel_lockdown_slowmode_outcome_unknown",
+                    resource_type="discord_channel",
+                    resource_id=channel.id,
+                    actor_id=actor.id,
+                    channel_id=channel.id,
+                    details={"discord_status": getattr(exc, "status", None), "slowmode_seconds": seconds},
+                ))
+                await self.session.commit()
+                raise ChannelManagementError(
+                    "Server-wide slowmode outcome is unknown; the original values were retained. Inspect before retrying."
+                ) from exc
+            if created_state and state is not None:
+                await self.session.delete(state)
+                await self.session.commit()
+            raise ChannelManagementError(
+                "Discord rejected the server-wide slowmode update; original values were preserved."
+            ) from exc
+        except Exception as exc:
+            log.exception("Server-wide slowmode outcome is unknown for channel %s.", channel.id)
+            self.session.add(AuditLogEntry(
+                guild_id=channel.guild.id,
+                event_type="channel_lockdown_slowmode_outcome_unknown",
+                resource_type="discord_channel",
+                resource_id=channel.id,
+                actor_id=actor.id,
+                channel_id=channel.id,
+                details={"discord_status": None, "slowmode_seconds": seconds, "error_type": type(exc).__name__[:100]},
+            ))
+            await self.session.commit()
+            raise ChannelManagementError(
+                "Server-wide slowmode outcome is unknown; the original values were retained. Inspect before retrying."
+            ) from exc
+        self.session.add(AuditLogEntry(
+            guild_id=channel.guild.id,
+            event_type="channel_lockdown_slowmode",
+            resource_type="discord_channel",
+            resource_id=channel.id,
+            actor_id=actor.id,
+            channel_id=channel.id,
+            details={"slowmode_seconds": seconds, "original_values_saved": state is not None},
+        ))
+        await self.session.commit()
+
+    async def restore_lockdown_slowmode(
+        self, channel: discord.abc.GuildChannel, actor: discord.Member, *,
+        allow_lockdown: bool = True,
+    ) -> bool:
+        """Restore one channel's pre-lockdown slowmode values, retaining state on failure."""
+        if not is_slowmode_channel(channel):
+            raise ChannelManagementError(
+                "Saved slowmode restoration requires a text, announcement, forum or media channel."
+            )
+        await self._authorize(channel, actor, "slowmode", "manage_channels", allow_lockdown=allow_lockdown)
+        await self._serialize_lockdown_slowmode_state(channel.guild.id, channel.id)
+        state = await self.session.scalar(
+            select(ChannelLockdownSlowmodeState).where(
+                ChannelLockdownSlowmodeState.guild_id == channel.guild.id,
+                ChannelLockdownSlowmodeState.channel_id == channel.id,
+            ).with_for_update()
+        )
+        if state is None:
+            return False
+        if type(state.original_slowmode_delay) is not int or not 0 <= state.original_slowmode_delay <= 21600:
+            raise ChannelManagementError(
+                "Saved slowmode state is malformed; it was retained for manual inspection."
+            )
+        edit_values: dict[str, int] = {"slowmode_delay": state.original_slowmode_delay}
+        if isinstance(channel, discord.ForumChannel):
+            original_default = state.original_default_thread_slowmode_delay
+            if type(original_default) is not int or not 0 <= original_default <= 21600:
+                raise ChannelManagementError(
+                    "Saved forum thread slowmode state is malformed; it was retained."
+                )
+            edit_values["default_thread_slowmode_delay"] = original_default
+        try:
+            await channel.edit(
+                **edit_values,
+                reason=f"Server-wide slowmode restoration by {actor} ({actor.id}) via Calypsa",
+            )
+        except discord.HTTPException as exc:
+            if _discord_outcome_is_ambiguous(exc):
+                self.session.add(AuditLogEntry(
+                    guild_id=channel.guild.id,
+                    event_type="channel_lockdown_slowmode_restore_unknown",
+                    resource_type="discord_channel",
+                    resource_id=channel.id,
+                    actor_id=actor.id,
+                    channel_id=channel.id,
+                    details={"discord_status": getattr(exc, "status", None)},
+                ))
+                await self.session.commit()
+                raise ChannelManagementError(
+                    "Slowmode restoration outcome is unknown; the saved values were retained."
+                ) from exc
+            raise ChannelManagementError(
+                "Discord rejected slowmode restoration; saved values were retained."
+            ) from exc
+        except Exception as exc:
+            log.exception("Slowmode restoration outcome is unknown for channel %s.", channel.id)
+            self.session.add(AuditLogEntry(
+                guild_id=channel.guild.id,
+                event_type="channel_lockdown_slowmode_restore_unknown",
+                resource_type="discord_channel",
+                resource_id=channel.id,
+                actor_id=actor.id,
+                channel_id=channel.id,
+                details={"discord_status": None, "error_type": type(exc).__name__[:100]},
+            ))
+            await self.session.commit()
+            raise ChannelManagementError(
+                "Slowmode restoration outcome is unknown; the saved values were retained."
+            ) from exc
+        await self.session.delete(state)
+        self.session.add(AuditLogEntry(
+            guild_id=channel.guild.id,
+            event_type="channel_lockdown_slowmode_restored",
+            resource_type="discord_channel",
+            resource_id=channel.id,
+            actor_id=actor.id,
+            channel_id=channel.id,
+            details={
+                "restored_slowmode_seconds": edit_values["slowmode_delay"],
+                "restored_thread_slowmode_seconds": edit_values.get("default_thread_slowmode_delay"),
+            },
+        ))
+        await self.session.commit()
+        return True
+
+    async def restore_lockdown_slowmodes(
+        self, guild: discord.Guild, actor: discord.Member, *,
+        allow_lockdown: bool = True,
+    ) -> tuple[int, list[str]]:
+        """Restore all saved emergency slowmode values in one guild."""
+        channel_ids = list((await self.session.scalars(
+            select(ChannelLockdownSlowmodeState.channel_id).where(
+                ChannelLockdownSlowmodeState.guild_id == guild.id,
+            ).order_by(ChannelLockdownSlowmodeState.id)
+        )).all())
+        restored = 0
+        failures: list[str] = []
+        for channel_id in channel_ids:
+            channel = guild.get_channel(channel_id)
+            if channel is None:
+                failures.append(
+                    f"Channel ID {channel_id}: channel no longer exists; slowmode backup retained."
+                )
+                continue
+            try:
+                if await self.restore_lockdown_slowmode(channel, actor, allow_lockdown=allow_lockdown):
+                    restored += 1
+            except ChannelManagementError as exc:
+                failures.append(f"{getattr(channel, 'name', channel_id)}: {exc}")
+            except Exception:
+                log.exception("Could not restore lockdown slowmode for channel %s.", channel_id)
+                failures.append(
+                    f"{getattr(channel, 'name', channel_id)}: unexpected error; backup retained."
+                )
+        return restored, failures
 

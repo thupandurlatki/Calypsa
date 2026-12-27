@@ -528,13 +528,14 @@ def _validate_channel_management_target(channel: Any, guild_id: int, action: str
         channel_type = int(channel.get("type", -1))
     except (TypeError, ValueError):
         channel_type = -1
-    if action in {"slowmode", "purge"}:
+    if action == "slowmode":
+        # Discord type 15 is forum and 16 is media; both expose channel and
+        # default-thread slowmode controls in current discord.py versions.
+        allowed_types = {0, 5, 15, 16}
+        message = "Slowmode is only available for text, announcement, forum or media channels."
+    elif action == "purge":
         allowed_types = {0, 5}
-        message = (
-            "Slowmode is only available for text or announcement channels."
-            if action == "slowmode"
-            else "Purge is only available for text or announcement channels."
-        )
+        message = "Purge is only available for text or announcement channels."
     else:
         allowed_types = {0, 2, 4, 5, 13, 15, 16}
         message = "Choose a supported guild channel, category, forum or voice channel."

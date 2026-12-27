@@ -20,7 +20,7 @@ import discord
 
 from sqlalchemy import select
 
-from calypsa.channel_management import ChannelManagementError, ChannelManagementService
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService, is_slowmode_channel
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
@@ -241,19 +241,30 @@ class ScheduledJobWorker:
                         raise SchedulerError("Purge is only supported in text channels.")
                     await service.purge(channel, actor, amount)
                 else:
-                    if not isinstance(channel, discord.TextChannel):
-                        raise SchedulerError("Slowmode is only supported in text channels.")
+                    if not is_slowmode_channel(channel):
+                        raise SchedulerError("Slowmode is only supported in text, announcement, forum or media channels.")
                     await service.slowmode(channel, actor, slowmode_seconds)
             return channel_id
         if action == "lockdown_disable":
             async with self.database.session() as session:
-                _restored, failures = await ChannelManagementService(session).unlock_all(
+                service = ChannelManagementService(session)
+                _restored, lock_failures = await service.unlock_all(
                     guild, actor, allow_lockdown=True,
                 )
+                _slowmode_restored, slowmode_failures = await service.restore_lockdown_slowmodes(
+                    guild, actor, allow_lockdown=True,
+                )
+            failures = [*lock_failures, *slowmode_failures]
             if failures:
-                raise ChannelManagementError("Disable lockdown partially completed; inspect affected channels before retrying.")
+                raise ChannelManagementError(
+                    "Disable lockdown partially completed; inspect affected channel locks and slowmode backups before retrying."
+                )
             return guild_id
-        channels = list(guild.channels) if action == "lockdown_full" else [c for c in guild.text_channels if isinstance(c, discord.TextChannel)]
+        channels = (
+            list(guild.channels)
+            if action == "lockdown_full"
+            else [channel for channel in guild.channels if is_slowmode_channel(channel)]
+        )
         if not channels:
             raise SchedulerError("No channels are available for this lockdown action.")
         failures: list[str] = []
@@ -272,8 +283,8 @@ class ScheduledJobWorker:
                                 channel, actor, allow_lockdown=True,
                             )
                         else:
-                            await ChannelManagementService(session).slowmode(
-                                channel, actor, slowmode_seconds, allow_lockdown=True,
+                            await ChannelManagementService(session).lockdown_slowmode(
+                                channel, actor, slowmode_seconds,
                             )
                 except Exception as exc:
                     failures.append(f"{channel.id}: {str(exc)[:180]}")

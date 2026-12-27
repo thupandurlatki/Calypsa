@@ -325,8 +325,9 @@ export default function DashboardExtensions({ guildId }: Props) {
         setChannelTarget(channelRows[0]?.id ?? "");
       }
       const textRows = channelRows.filter(channel => channel.type === 0 || channel.type === 5);
-      if (!textRows.some(channel => channel.id === slowmodeTarget)) {
-        setSlowmodeTarget(textRows[0]?.id ?? "");
+      const slowmodeRows = channelRows.filter(channel => [0, 5, 15, 16].includes(channel.type));
+      if (!slowmodeRows.some(channel => channel.id === slowmodeTarget)) {
+        setSlowmodeTarget(slowmodeRows[0]?.id ?? "");
       }
       if (!textRows.some(channel => channel.id === purgeTarget)) {
         setPurgeTarget(textRows[0]?.id ?? "");
@@ -533,9 +534,9 @@ export default function DashboardExtensions({ guildId }: Props) {
                   });
                 }, "Slowmode update queued to Calypsa.");
               }}>
-                <label><span>Text channel</span><select value={slowmodeTarget} onChange={event => setSlowmodeTarget(event.target.value)} required>
+                <label><span>Text, announcement, forum or media channel</span><select value={slowmodeTarget} onChange={event => setSlowmodeTarget(event.target.value)} required>
                   <option value="">Choose a text channel</option>
-                  {managementChannels.filter(channel => channel.type === 0 || channel.type === 5).map(channel => (
+                  {managementChannels.filter(channel => [0, 5, 15, 16].includes(channel.type)).map(channel => (
                     <option key={channel.id} value={channel.id}>#{channel.name}</option>
                   ))}
                 </select></label>
@@ -574,7 +575,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 </button>
               </form>}
               {capabilities.channel_lockdown && <div className="operations-subpanel" aria-label="Server-wide lockdown">
-                <div className="operations-subheading"><div><h4>Server-wide lockdown</h4><p>These actions affect the whole server and require an exact confirmation phrase.</p></div></div>
+                <div className="operations-subheading"><div><h4>Server-wide lockdown</h4><p>These actions affect the whole server. Disabling lockdown restores saved channel locks and each channel's pre-lockdown slowmode settings; actions require an exact confirmation phrase.</p></div></div>
                 <form className="operations-form" aria-label="Full server lockdown" onSubmit={event => {
                   event.preventDefault();
                   if (lockdownFullConfirmation.trim() !== "LOCKDOWN FULL") return;
