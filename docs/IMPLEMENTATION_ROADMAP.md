@@ -6399,3 +6399,8 @@ The staff-managed per-member persisted-role restore path now acquires the same d
 ### Part 686 — handle exhausted free AI-review quota without failing CI
 
 The on-demand OpenRouter reviewer now recognizes the provider's explicit `openrouter_free_tier_daily` quota response, posts a clearly labeled skipped-review status to the PR, and exits successfully without retrying an exhausted daily quota or purchasing credits. Other HTTP errors continue to fail normally. A repository CI static contract protects the quota branch and its no-paid-credits status text. This changes only the optional internal reviewer workflow; it does not weaken required application tests or release gates.
+
+
+### Part 687 — release documentation status correction
+
+The README phase-status marker now reflects the completed Part 686 release verification work. This is a documentation-only consistency correction; no application code, Dashboard behavior, API contract, database schema, or runtime configuration changes are included.

@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 686 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 687 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2186,3 +2186,8 @@ The staff-managed per-member persisted-role restore path now acquires the same d
 ### Part 686 — handle exhausted free AI-review quota without failing CI
 
 The on-demand OpenRouter reviewer now recognizes the provider's explicit `openrouter_free_tier_daily` quota response, posts a clearly labeled skipped-review status to the PR, and exits successfully without retrying an exhausted daily quota or purchasing credits. Other HTTP errors continue to fail normally. A repository CI static contract protects the quota branch and its no-paid-credits status text. This changes only the optional internal reviewer workflow; it does not weaken required application tests or release gates.
+
+
+### Part 687 — release documentation status correction
+
+Correct the README phase-status marker to reflect the completed Part 686 release verification work. No application code, Dashboard behavior, API contract, database schema, or runtime configuration changes are included.
