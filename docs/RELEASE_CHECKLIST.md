@@ -1273,3 +1273,16 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify CI rejects any unchecked task in the latest checklist section.
 - [x] Close Part 697's remaining verification task after successful default-branch validation and full development CI.
 - [x] Keep README marker, README history, roadmap and release checklist synchronized through Part 698.
+
+
+
+## Part 699 — bound Dashboard guild rate-limit session state
+
+- [x] Prune stale guild-cache entries and expired Discord cooldown metadata on every guild-list lookup, including error and rate-limit paths.
+- [x] Bound per-session rate-limit metadata to 1,000 entries and retain the longest remaining cooldowns when capacity is exceeded.
+- [x] Remove only orphaned unlocked cache locks; preserve active locks and queued waiters.
+- [x] Add regression tests for expiry, active-lock safety, and rate-limit metadata capacity.
+- [x] Run the Python test matrix on Python 3.11, 3.12 and 3.13.
+- [x] Pass PostgreSQL restore/concurrency integration, Dashboard tests/build, security-quality checks and container builds.
+- [x] Verify prefix/slash command coverage, RBAC, audit behavior, Dashboard frontend contract and database schema remain unchanged.
+- [x] Verify Railway Bot, Dashboard and API deployments succeeded and all four services are online without warnings or critical issues.
