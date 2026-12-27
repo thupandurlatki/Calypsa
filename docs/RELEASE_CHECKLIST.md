@@ -1256,3 +1256,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify the skip message states no review was generated and no paid credits were used.
 - [x] Run the default-branch validation workflow and a live owner-triggered quota-exhaustion test.
 - [x] Update AI review documentation and development CI guards.
+
+
+## Part 697 — AI review status-comment formatting
+
+- [x] Remove unnecessary backslashes before Markdown backticks in the default-branch quota status comment.
+- [x] Add validation rejecting escaped Markdown backticks in the embedded Python script.
+- [x] Compile embedded AI-review Python with SyntaxWarning treated as an error.
+- [x] Mirror the validation in the development branch CI contract.
+- [ ] Run default-branch workflow validation and full development CI.

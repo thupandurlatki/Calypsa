@@ -88,3 +88,8 @@ The on-demand reviewer recognizes OpenRouter's explicit `openrouter_free_tier_da
 ## Default-branch workflow source
 
 Owner-triggered /ai-review comments execute the workflow definition from the repository's default branch, not the development branch that contains the application code. Keep both copies synchronized. The default-branch workflow now handles only the explicit openrouter_free_tier_daily response as a successful skipped review, posts a no-paid-credits status, and preserves failure behavior for unrelated provider errors. Its pull-request validation checks the embedded script and quota guard; the main development CI additionally verifies the guard's ordering inside the HTTP 429 handler.
+
+
+## Quota status formatting
+
+The free-quota status comment uses literal Markdown backticks around the model identifier. The workflow validation rejects unnecessary backslash-backtick escapes, and embedded Python compilation treats SyntaxWarning as an error so formatting regressions are caught before merge.
