@@ -53,6 +53,8 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("guild_id"),
     )
 
+    op.create_index("ix_guild_starboard_settings_channel_id", "guild_starboard_settings", ["channel_id"])
+
     op.create_table(
         "starboard_entries",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
@@ -94,6 +96,7 @@ def downgrade() -> None:
     op.drop_index("ix_starboard_entries_guild_channel", table_name="starboard_entries")
     op.drop_index("ix_starboard_entries_guild_id", table_name="starboard_entries")
     op.drop_table("starboard_entries")
+    op.drop_index("ix_guild_starboard_settings_channel_id", table_name="guild_starboard_settings")
     op.drop_table("guild_starboard_settings")
     op.drop_index("ix_guild_custom_commands_guild_enabled", table_name="guild_custom_commands")
     op.drop_index("ix_guild_custom_commands_guild_id", table_name="guild_custom_commands")

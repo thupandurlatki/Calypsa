@@ -2,6 +2,7 @@
 from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import case, delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -697,7 +698,21 @@ class CommunityService:
             row = StarboardEntry(guild_id=guild_id, message_id=message_id, channel_id=channel_id, author_id=author_id, reaction_count=reaction_count, starboard_message_id=starboard_message_id); self.session.add(row)
         else:
             row.channel_id = channel_id; row.author_id = author_id; row.reaction_count = reaction_count; row.starboard_message_id = starboard_message_id; row.last_seen_at = datetime.now(UTC)
-        await self.session.commit(); await self.session.refresh(row); return row
+        try:
+            await self.session.commit()
+        except IntegrityError:
+            await self.session.rollback()
+            row = await self.get_starboard_entry(guild_id, message_id)
+            if row is None:
+                raise
+            row.channel_id = channel_id
+            row.author_id = author_id
+            row.reaction_count = reaction_count
+            row.starboard_message_id = starboard_message_id
+            row.last_seen_at = datetime.now(UTC)
+            await self.session.commit()
+        await self.session.refresh(row)
+        return row
 
     async def remove_starboard_entry(self, guild_id: int, message_id: int) -> bool:
         guild_id = self._validate_id(guild_id, "Guild ID"); message_id = self._validate_id(message_id, "Message ID")

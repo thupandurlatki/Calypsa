@@ -1063,3 +1063,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify one sticky row per guild/channel, debounce, serialized replacement and idempotent removal.
 - [ ] Verify Discord failures do not interrupt normal command processing.
 - [ ] Run Python matrix, PostgreSQL integration, Dashboard tests/build, container and security checks.
+
+## Community social hardening (Part 678)
+
+- [ ] Run community social regression tests, including the starboard race recovery test.
+- [ ] Verify prefix counter removal rejects invalid IDs cleanly.
+- [ ] Verify Alembic 0064 upgrade/downgrade includes the starboard settings channel index.
+- [ ] Re-run full CI and AI advisory review before merge/deploy.

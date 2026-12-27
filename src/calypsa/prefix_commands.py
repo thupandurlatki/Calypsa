@@ -3114,11 +3114,20 @@ class PrefixCommands(commands.Cog):
 
     @counter_prefix.command(name="remove")
 
-    async def counter_remove_prefix(self, ctx: commands.Context, counter_id: int) -> None:
+    async def counter_remove_prefix(self, ctx: commands.Context, counter_id: str) -> None:
         allowed = await self._social_manage_allowed(ctx)
         if allowed is None: return
+        try:
+            counter_id_int = int(counter_id)
+        except ValueError:
+            await ctx.reply("Counter ID must be numeric.", mention_author=False)
+            return
+        if counter_id_int <= 0:
+            await ctx.reply("Counter ID must be a positive integer.", mention_author=False)
+            return
         database, guild, _ = allowed
-        async with database.session() as session: removed = await CommunityService(session).remove_counter(guild.id, counter_id)
+        async with database.session() as session:
+            removed = await CommunityService(session).remove_counter(guild.id, counter_id_int)
         await ctx.reply("Counter removed." if removed else "Counter not found.", mention_author=False)
 
     @commands.group(name="cc", invoke_without_command=True)
