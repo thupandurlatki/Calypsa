@@ -3,7 +3,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0069_persistent_member_role_snapshots"
+revision = "0069_member_role_snapshots"
 down_revision = "0068_lockdown_slowmode_backups"
 branch_labels = None
 depends_on = None

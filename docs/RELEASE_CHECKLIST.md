@@ -1152,5 +1152,5 @@ Use this checklist for every production release. CI success and production appro
 
 ## Persistent member-role snapshot migration (Part 683)
 
-- [ ] Verify Alembic revision `0069_persistent_member_role_snapshots` follows production revision `0068_lockdown_slowmode_backups`, with no reused revision IDs.
+- [ ] Verify Alembic revision `0069_member_role_snapshots` follows production revision `0068_lockdown_slowmode_backups`, with no reused revision IDs.
 - [ ] Verify the persistent-role settings and snapshot tables are created/dropped without modifying existing Discord role mappings or quarantine records.
