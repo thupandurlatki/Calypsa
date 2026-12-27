@@ -83,3 +83,8 @@ Never send credentials, private user data, tokens, private messages, or confiden
 ## Daily free quota exhaustion
 
 The on-demand reviewer recognizes OpenRouter's explicit `openrouter_free_tier_daily` response. It posts a clearly labeled **review skipped** status to the PR and exits successfully without producing a review, retrying an exhausted daily quota, or purchasing credits. Other HTTP errors still fail the workflow normally. This skip is not a review, approval, or release signal; required application tests and build checks remain independent.
+
+
+## Default-branch workflow source
+
+Owner-triggered /ai-review comments execute the workflow definition from the repository's default branch, not the development branch that contains the application code. Keep both copies synchronized. The default-branch workflow now handles only the explicit openrouter_free_tier_daily response as a successful skipped review, posts a no-paid-credits status, and preserves failure behavior for unrelated provider errors. Its pull-request validation checks the embedded script and quota guard; the main development CI additionally verifies the guard's ordering inside the HTTP 429 handler.
