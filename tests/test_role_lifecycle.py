@@ -618,3 +618,49 @@ async def test_persistent_role_snapshot_capture_is_disabled_until_explicitly_ena
             assert await service.persistent_role_snapshot_count(981) == 0
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_persistent_excluded_roles_include_temporary_and_historical_quarantine_roles_per_member():
+    from datetime import UTC, datetime, timedelta
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.models import (
+        Base, GuildQuarantineSettings, QuarantineRecord, TemporaryDiscordRole,
+    )
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add_all([
+                GuildQuarantineSettings(
+                    guild_id=982, quarantine_role_id=8010,
+                    min_account_age_days=7, enabled=True,
+                ),
+                QuarantineRecord(
+                    guild_id=982, user_id=5010, role_id=8011, status="released",
+                ),
+                QuarantineRecord(
+                    guild_id=982, user_id=5011, role_id=8012, status="released",
+                ),
+                TemporaryDiscordRole(
+                    guild_id=982, user_id=5010, role_id=8013, granted_by=9001,
+                    expires_at=datetime.now(UTC) + timedelta(hours=1),
+                ),
+            ])
+            await session.commit()
+
+            service = RoleLifecycleService(session)
+            assert await service.persistent_excluded_role_ids(982, 5010) == {
+                8010, 8011, 8013,
+            }
+            assert await service.persistent_excluded_role_ids(982, 5011) == {
+                8010, 8012,
+            }
+            assert await service.persistent_excluded_role_ids(983, 5010) == set()
+    finally:
+        await engine.dispose()

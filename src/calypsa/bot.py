@@ -775,7 +775,7 @@ class CalypsaBot(commands.Bot):
                 snapshot = await service.get_persistent_member_roles(member.guild.id, member.id)
                 if snapshot is None:
                     return
-                temporary_ids = await service.persistent_temporary_role_ids(member.guild.id, member.id)
+                excluded_role_ids = await service.persistent_excluded_role_ids(member.guild.id, member.id)
                 stored_role_ids = list(snapshot.role_ids or [])
             me = member.guild.me
             if me is None or not me.guild_permissions.manage_roles:
@@ -790,7 +790,7 @@ class CalypsaBot(commands.Bot):
                 if (role := member.guild.get_role(role_id)) is not None
             ]
             restorable_ids = safe_persistent_role_ids(
-                candidates, bot_top_role=me.top_role, excluded_role_ids=temporary_ids,
+                candidates, bot_top_role=me.top_role, excluded_role_ids=excluded_role_ids,
             )
             restorable_roles = [
                 role for role in candidates
@@ -838,7 +838,7 @@ class CalypsaBot(commands.Bot):
                 settings = await service.get_persistent_role_settings(member.guild.id)
                 if settings is None or not settings.enabled:
                     return
-                temporary_ids = await service.persistent_temporary_role_ids(member.guild.id, member.id)
+                excluded_role_ids = await service.persistent_excluded_role_ids(member.guild.id, member.id)
                 me = member.guild.me
                 if me is None or not me.guild_permissions.manage_roles:
                     log.warning(
@@ -849,7 +849,7 @@ class CalypsaBot(commands.Bot):
                 safe_ids = safe_persistent_role_ids(
                     member.roles,
                     bot_top_role=me.top_role,
-                    excluded_role_ids=temporary_ids,
+                    excluded_role_ids=excluded_role_ids,
                 )
                 excluded_count = max(0, len(member.roles) - len(safe_ids))
                 await service.capture_persistent_member_roles(

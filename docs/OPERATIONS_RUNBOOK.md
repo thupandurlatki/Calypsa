@@ -2337,3 +2337,6 @@ inconsistent timestamps are reported as unavailable.
 - Members with an active quarantine decision, or whose quarantine lookup failed, do not receive their historical roles. Blacklisted members are still handled by the existing blacklist enforcement path before role restoration.
 - Audit events: `persistent_roles_enabled`, `persistent_roles_disabled`, `persistent_member_roles_captured`, `persistent_member_roles_restored`, `persistent_member_roles_cleared`.
 - Migration `0066_persistent_roles` creates only the setting and snapshot tables. It does not modify existing role, moderation or community data.
+
+
+- Persistent member-role snapshots exclude the configured quarantine role and the member's historical quarantine role, even if the quarantine record has been released. Temporary role assignments remain excluded from capture and restoration too.

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from calypsa.models import (
     AuditLogEntry, GuildAutoRole, ReactionRole, TemporaryDiscordRole,
     GuildPersistentRoleSettings, PersistentDiscordRoleSnapshot,
+    GuildQuarantineSettings, QuarantineRecord,
 )
 
 @asynccontextmanager
@@ -480,6 +481,31 @@ class RoleLifecycleService:
             )
         )
         return {int(value) for value in values.all()}
+
+    async def persistent_excluded_role_ids(self, guild_id: int, user_id: int) -> set[int]:
+        """Return temporary and quarantine roles that must never be persisted for a member."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        excluded = await self.persistent_temporary_role_ids(guild_id, user_id)
+
+        # Exclude the currently configured quarantine role even if this member
+        # no longer has an active quarantine record.
+        settings = await self.session.get(GuildQuarantineSettings, guild_id)
+        configured_role_id = getattr(settings, "quarantine_role_id", None)
+        if type(configured_role_id) is int and configured_role_id > 0:
+            excluded.add(configured_role_id)
+
+        # A released record still identifies the role used for this member's
+        # previous quarantine. It must not be restored as an ordinary role.
+        historical_role_id = await self.session.scalar(
+            select(QuarantineRecord.role_id).where(
+                QuarantineRecord.guild_id == guild_id,
+                QuarantineRecord.user_id == user_id,
+            )
+        )
+        if type(historical_role_id) is int and historical_role_id > 0:
+            excluded.add(historical_role_id)
+        return excluded
 
     async def capture_persistent_member_roles(
         self, guild_id: int, user_id: int, role_ids: object, *, excluded_count: int = 0,

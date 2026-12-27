@@ -1093,3 +1093,6 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify capture upserts exactly one latest snapshot per guild/member and clear is guild-scoped.
 - [ ] Verify Alembic 0066 upgrade/downgrade and PostgreSQL metadata checks.
 - [ ] Run Python matrix, PostgreSQL integration, Dashboard tests/build, container and security checks.
+
+
+- [ ] Verify the configured quarantine role and each member's historical quarantine role are excluded from both snapshot capture and rejoin restoration, including after the quarantine record is released.
