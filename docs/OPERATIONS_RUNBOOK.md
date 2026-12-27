@@ -2309,3 +2309,9 @@ inconsistent timestamps are reported as unavailable.
 - `;help` lists `;invites` and `;invite-leaderboard` under Community.
 - `;help invites` shows the invite statistics usage and description; `;invite-stats` remains an alias for the stats command.
 - Slash help lists `/invites` and `/invite-leaderboard` under Community.
+
+## Community social hardening (Part 678)
+
+- Starboard reaction processing uses a database-native atomic upsert for the guild/message key, avoiding broad IntegrityError recovery and lost insert races.
+- Prefix `;counter remove <id>` rejects non-numeric and non-positive IDs cleanly.
+- Starboard settings has a dedicated channel lookup index added by migration `0065_starboard_channel_index`.

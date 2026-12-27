@@ -515,7 +515,7 @@ class GuildStarboardSettings(Base):
     """Guild-scoped starboard configuration."""
     __tablename__ = "guild_starboard_settings"
     guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
     emoji: Mapped[str] = mapped_column(String(16), nullable=False, default="⭐")
     threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

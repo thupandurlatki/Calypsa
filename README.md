@@ -2162,3 +2162,5 @@ from Extended Management.
 ### Parts 674–677 — community/social tooling
 
 Calypsa adds ServerStats-style live channel counters, safe custom commands/autoresponders, a threshold-based starboard, and persistent sticky messages. These features use the existing community.manage permission, supervised Discord workers, bounded literal-only templates, matching prefix/slash command groups, and Extended Management controls.
+
+- Part 678 — Community social hardening: starboard projections use atomic PostgreSQL/SQLite conflict updates, prefix counter removal validates IDs explicitly, and the additive Alembic 0065 migration adds a starboard settings channel lookup index.

@@ -6293,3 +6293,7 @@ Add durable per-guild starboard settings and source-message projections. Reactio
 ### Part 677 — per-channel sticky messages
 
 Add one durable sticky message per guild/channel with bounded content, serialized refresh and debounce. The bot safely replaces the prior sticky post and isolates missing-message/permission failures without disrupting normal message processing.
+
+### Part 678 — Community social hardening
+
+Harden Parts 674–677 after independent review: use database-native atomic starboard projection upserts when concurrent reaction events target the guild/message unique key; make prefix counter removal return clean validation like the slash surface; and add a starboard settings channel lookup index in a new migration (0065), preserving the already-released 0064 migration.
