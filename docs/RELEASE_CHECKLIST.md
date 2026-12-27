@@ -1212,3 +1212,12 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify numbered roadmap part headings are strictly increasing in document order, including Part 627 before Part 628.
 - [ ] Verify the README marker and release checklist still match the latest roadmap part.
 - [ ] Verify the guard runs in the standard Python test matrix without external services.
+
+
+## Part 692 — permission autocomplete input contract
+
+- [ ] Verify prefix and slash permission autocomplete use the shared catalog helper.
+- [ ] Verify malformed catalog inputs fail closed with a clear validation error.
+- [ ] Verify Discord choice values remain within the 100-character limit and 25-choice cap.
+- [ ] Verify stable matching order and all registered permission keys remain discoverable.
+- [ ] Verify RBAC grants, permission checks, audit behavior and database schema are unchanged.

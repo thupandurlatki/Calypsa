@@ -141,3 +141,20 @@ def test_catalog_navigation_rejects_invalid_page_bounds_and_command_prefix(page,
 
     with pytest.raises(ValueError):
         format_permission_catalog_navigation(page, total, command_prefix=command_prefix)
+
+
+@pytest.mark.parametrize("catalog", ["moderation.warn", b"logs.view", bytearray(b"logs.view"), None, [None], [""], [" logs.view"], [1]])
+def test_permission_autocomplete_rejects_malformed_catalog_sequences(catalog):
+    with pytest.raises(ValueError, match="catalog"):
+        permission_autocomplete_matches(catalog, "")
+
+
+def test_permission_autocomplete_skips_values_discord_cannot_represent():
+    too_long = "moderation." + ("x" * 100)
+    matches = permission_autocomplete_matches(("logs.view", too_long), "")
+    assert matches == ("logs.view",)
+
+
+def test_permission_autocomplete_ranking_uses_stable_catalog_order_for_ties():
+    catalog = ("moderation.timeout", "moderation.warn", "moderation.ban")
+    assert permission_autocomplete_matches(catalog, "moderation") == catalog
