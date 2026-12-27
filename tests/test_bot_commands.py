@@ -2829,9 +2829,16 @@ def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_ope
     source = inspect.getsource(bot_module.lockdown_command.callback)
     assert '"channels.lockdown"' in source
     assert 'for permission in ("channels.lockdown", "channels.lock")' not in source
-    assert ".slowmode(" in source and "allow_lockdown=True" in source
+    assert ".lockdown_slowmode(" in source
+    assert "is_slowmode_channel" in source
     assert "unlock_all(" in source and "interaction.guild, actor" in source
-    assert "channel, actor, allow_lockdown=True" in source
+    assert "restore_lockdown_slowmodes(" in source
+    prefix_source = inspect.getsource(bot_module.PrefixCommands._lockdown)
+    worker_source = inspect.getsource(bot_module.ScheduledJobWorker._execute_channel_action)
+    assert ".lockdown_slowmode(" in prefix_source
+    assert "restore_lockdown_slowmodes(" in prefix_source
+    assert ".lockdown_slowmode(" in worker_source
+    assert "restore_lockdown_slowmodes(" in worker_source
 
 @pytest.mark.parametrize(
     ("outcome_type", "expected_phrase"),

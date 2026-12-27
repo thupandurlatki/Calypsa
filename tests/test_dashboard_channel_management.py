@@ -345,3 +345,47 @@ async def test_dashboard_global_lockdown_rejects_missing_permission():
             assert await session.scalar(select(ScheduledJob)) is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.parametrize("channel_type", [15, 16])
+@pytest.mark.asyncio
+async def test_dashboard_slowmode_accepts_forum_and_media_channels(monkeypatch, channel_type):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    db = _Database(sessions)
+    calls = []
+
+    async def dashboard_access(_request, _guild_id, required):
+        assert required == ("channels.slowmode",)
+        return db, ACTOR_ID, {}, {"channels.slowmode": True}
+
+    async def discord_request(method, path, **_kwargs):
+        calls.append((method, path))
+        return {"id": str(CHANNEL_ID), "guild_id": str(GUILD_ID), "type": channel_type}
+
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+    app = FastAPI()
+    register_dashboard_extension_routes(app, dashboard_access)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.post(
+                f"/api/v1/guilds/{GUILD_ID}/channels/actions",
+                json={"action": "slowmode", "channel_id": str(CHANNEL_ID), "slowmode_seconds": 90},
+            )
+        assert response.status_code == 202
+        assert response.json()["action"] == "slowmode"
+        assert calls == [("GET", f"/channels/{CHANNEL_ID}")]
+        async with sessions() as session:
+            job = await session.scalar(select(ScheduledJob))
+            assert job is not None
+            assert job.payload == {
+                "actor_id": ACTOR_ID,
+                "action": "slowmode",
+                "channel_id": CHANNEL_ID,
+                "slowmode_seconds": 90,
+            }
+    finally:
+        await engine.dispose()

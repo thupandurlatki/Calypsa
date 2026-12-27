@@ -6324,3 +6324,18 @@ documentation in the same verification pass.
 Part 681 follow-up: the persisted-role Dashboard test now opens the collapsible
 Extended Management panel before asserting the role mapping, matching the
 actual interaction contract instead of querying controls while the panel is closed.
+
+
+### Part 682 — reversible server-wide slowmode across message-capable channels
+
+Extend global lockdown slowmode to Discord text, announcement, forum and media
+channels. A dedicated guild/channel backup stores the original channel slowmode
+and (for forum/media channels) the default slowmode applied to newly-created
+threads. Repeated global slowmode changes never overwrite the first backup;
+the existing per-channel slowmode command remains an independent, non-global
+operation. The scheduled Dashboard action, prefix command and slash command use
+the same lifecycle service and permission checks. Disabling lockdown restores
+both saved channel permission locks and saved global slowmode values. Missing
+channels and ambiguous Discord responses retain their backups for inspection;
+successful restorations are audit-logged and delete only the restored record.
+A new additive migration follows 0067; no released migration is rewritten.

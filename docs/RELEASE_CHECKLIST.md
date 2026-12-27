@@ -1104,3 +1104,16 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify Dashboard tests expand Extended Management before asserting controls hidden behind the collapsed panel.
 - [ ] Verify no already-deployed Alembic revision is edited in place; schema corrections use a new successor migration.
+
+
+## Reversible global slowmode for text, forum and media channels (Part 682)
+
+- [ ] Verify global slowmode targets text, announcement, forum and media channels, but not voice, stage or category channels.
+- [ ] Verify forum/media global slowmode updates both channel post slowmode and the default delay for newly-created threads.
+- [ ] Verify the first pre-lockdown values are saved exactly once and repeated global slowmode changes never overwrite the original backup.
+- [ ] Verify disabling lockdown restores the saved @everyone lock overwrites and saved channel/forum slowmode values independently.
+- [ ] Verify ordinary per-channel slowmode does not create or modify global-lockdown backup records.
+- [ ] Verify missing channels, ambiguous Discord outcomes and definite failures retain recovery state; only confirmed successful restores delete backups.
+- [ ] Verify text/forum/media slowmode support is consistent through scheduler, Dashboard API, prefix, slash and Dashboard selectors; purge remains text/announcement-only.
+- [ ] Verify migration 0068 is a linear successor of 0067 and passes PostgreSQL upgrade/current/downgrade checks.
+- [ ] Run channel service/scheduler/API tests, prefix/slash parity checks, Dashboard component tests/build, Python 3.11/3.12/3.13, PostgreSQL restore, container and security-quality jobs.
