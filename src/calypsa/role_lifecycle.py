@@ -7,7 +7,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from calypsa.models import AuditLogEntry, GuildAutoRole, ReactionRole, TemporaryDiscordRole
+from calypsa.models import AuditLogEntry, GuildAutoRole, PersistedDiscordRole, ReactionRole, TemporaryDiscordRole
 
 @asynccontextmanager
 async def reaction_role_panel_access_lock(
@@ -124,6 +124,71 @@ class RoleLifecycleService:
         await self.session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
         )
+
+    async def add_persisted_role(self, guild_id: int, user_id: int, role_id: int, actor_id: int) -> PersistedDiscordRole:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        role_id = self._validate_id(role_id, "Role ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        existing = await self.session.scalar(
+            select(PersistedDiscordRole).where(
+                PersistedDiscordRole.guild_id == guild_id,
+                PersistedDiscordRole.user_id == user_id,
+                PersistedDiscordRole.role_id == role_id,
+            )
+        )
+        if existing is not None:
+            return existing
+        item = PersistedDiscordRole(
+            guild_id=guild_id, user_id=user_id, role_id=role_id, created_by=actor_id,
+        )
+        self.session.add(item)
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="persisted_role_configured", actor_id=actor_id,
+            target_id=user_id, resource_type="discord_role", resource_id=role_id,
+            details={"role_id": role_id},
+        ))
+        await self.session.commit()
+        return item
+
+    async def remove_persisted_role(
+        self, guild_id: int, user_id: int, role_id: int, actor_id: int | None = None,
+    ) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        role_id = self._validate_id(role_id, "Role ID")
+        actor_id = self._validate_optional_id(actor_id, "Actor ID")
+        item = await self.session.scalar(
+            select(PersistedDiscordRole).where(
+                PersistedDiscordRole.guild_id == guild_id,
+                PersistedDiscordRole.user_id == user_id,
+                PersistedDiscordRole.role_id == role_id,
+            )
+        )
+        if item is None:
+            return False
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="persisted_role_removed", actor_id=actor_id,
+            target_id=user_id, resource_type="discord_role", resource_id=role_id,
+            details={"role_id": role_id},
+        ))
+        await self.session.delete(item)
+        await self.session.commit()
+        return True
+
+    async def list_persisted_roles(
+        self, guild_id: int, user_id: int | None = None, *, limit: int = 100,
+    ) -> list[PersistedDiscordRole]:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise RoleLifecycleError("Persisted role list limit must be between 1 and 500.")
+        statement = select(PersistedDiscordRole).where(PersistedDiscordRole.guild_id == guild_id)
+        if user_id is not None:
+            statement = statement.where(PersistedDiscordRole.user_id == self._validate_id(user_id, "Member ID"))
+        rows = await self.session.scalars(
+            statement.order_by(PersistedDiscordRole.user_id, PersistedDiscordRole.role_id).limit(limit)
+        )
+        return list(rows.all())
 
     async def set_autorole(self, guild_id: int, role_id: int, actor_id: int) -> GuildAutoRole:
         guild_id = self._validate_id(guild_id, "Guild ID")
