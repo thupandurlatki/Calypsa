@@ -2314,4 +2314,4 @@ inconsistent timestamps are reported as unavailable.
 
 - Starboard reaction processing tolerates a concurrent insert race and updates the winning projection instead of leaking an IntegrityError.
 - Prefix `;counter remove <id>` rejects non-numeric and non-positive IDs cleanly.
-- Starboard settings has a dedicated channel lookup index.
+- Starboard settings has a dedicated channel lookup index added by migration `0065_starboard_channel_index`.

@@ -1068,5 +1068,5 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Run community social regression tests, including the starboard race recovery test.
 - [ ] Verify prefix counter removal rejects invalid IDs cleanly.
-- [ ] Verify Alembic 0064 upgrade/downgrade includes the starboard settings channel index.
+- [ ] Verify Alembic 0065 upgrade/downgrade adds and removes the starboard settings channel index without rewriting the already-released 0064 migration.
 - [ ] Re-run full CI and AI advisory review before merge/deploy.
