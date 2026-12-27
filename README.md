@@ -2171,3 +2171,8 @@ Calypsa adds ServerStats-style live channel counters, safe custom commands/autor
 
 
 - Part 683 — Persistent member roles: opt-in, guild-scoped snapshots retain safe assignable roles across departures and restore them on rejoin. Temporary, managed and privileged moderation/administration roles are excluded; settings are controlled by `roles.manage`, audited, and available in Extended Management.
+
+
+### Part 684 — reject non-free AI review model IDs at the parser boundary
+
+The owner-only `/ai-review` comment parser now rejects a model identifier that does not end in `:free` before returning a parsed request. A dedicated self-test covers a syntactically valid non-free identifier, while the existing runtime static allowlist and suffix check remain in place. The GitHub Actions test workflow guards both the parser rule and its regression case. This is an internal engineering-review workflow only; it adds no Calypsa bot command, Dashboard control, RBAC permission, or database migration.

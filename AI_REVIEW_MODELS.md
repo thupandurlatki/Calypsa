@@ -72,7 +72,7 @@ Never send credentials, private user data, tokens, private messages, or confiden
 ## Current limitations
 
 - The on-demand workflow file is on the PR branch. GitHub's manual `workflow_dispatch` control is available only when the workflow file is present on the repository's default branch. The file must reach `main` before it can be launched from the Actions UI.
-- The on-demand workflow enforces a static allowlist and a runtime `:free` suffix check; paid OpenRouter model IDs are rejected even if accidentally added to the dropdown.
+- The owner-comment parser rejects any model ID that does not end in `:free` before returning a parsed request. The runtime review step independently checks the static allowlist and repeats the `:free` suffix check, so paid IDs and unknown free-looking IDs are rejected at separate boundaries.
 - The on-demand workflow currently submits PR diffs as text. It does not attach screenshots or other images to Super VL, Nano Omni, Gemma 4, or Particle-1 even though some of these models accept multimodal inputs.
 - Decision/scoring-only models (for example Perplexity Decider), tool-call-only models (for example ScaleDown Toolcall), and trajectory graders (for example LangChain Raven) are intentionally not offered in the text-review selector because they do not return a normal prose code review through this chat workflow.
 - PR diffs are capped at 120,000 characters and truncated at the last complete line before the limit where possible. If one line alone exceeds the cap, that line is cut with an explicit `[TRUNCATED]` marker. Review comments link to the full PR diff so omitted changes can be inspected.

@@ -1154,3 +1154,11 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Verify Alembic revision `0069_member_role_snapshots` follows production revision `0068_lockdown_slowmode_backups`, with no reused revision IDs.
 - [ ] Verify the persistent-role settings and snapshot tables are created/dropped without modifying existing Discord role mappings or quarantine records.
+
+
+## AI review parser free-endpoint validation (Part 684)
+
+- [ ] Verify `parse_ai_review_command` rejects a syntactically valid model ID without the `:free` suffix before returning it.
+- [ ] Verify the parser self-test accepts a known free model, rejects a non-free model ID, and separately rejects malformed command syntax.
+- [ ] Verify the GitHub Actions test workflow fails if the parser guard or non-free regression case is removed; this validation must not call OpenRouter or consume model quota.
+- [ ] Verify the runtime static allowlist and second `:free` suffix check remain in place, with owner-only same-repository PR access and advisory-only review permissions unchanged.
