@@ -1300,6 +1300,15 @@ Verification tasks will be finalized after the required CI and production checks
 
 ## Part 702 — serialize quarantine disable with configuration updates
 
-Verification tasks will be finalized after the required CI, PostgreSQL
-concurrency and production checks complete; no verification is claimed in this
-implementation change.
+- [x] Verify disable acquires the same guild-scoped transaction advisory lock as configuration before reading settings.
+- [x] Verify the regression test covers lock-before-read ordering.
+- [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container builds.
+- [x] Verify Bot, API readiness/database connectivity and Dashboard homepage on Railway; all production services online.
+
+## Part 703 — serialize persisted role assignment mutations
+
+- [ ] Verify add and remove use the same guild/member/role transaction advisory-lock key before querying or mutating the row.
+- [ ] Verify concurrent add/remove operations cannot cross the row's read/write boundary.
+- [ ] Verify persisted-role audit events and prefix/slash command behavior remain unchanged.
+- [ ] Run Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container builds.
+- [ ] Verify Bot, API, Dashboard and PostgreSQL remain healthy after deployment.
