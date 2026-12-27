@@ -962,9 +962,11 @@ class PrefixCommands(commands.Cog):
                 async with semaphore:
                     try:
                         async with database.session() as session:
-                            await ChannelManagementService(session).lockdown_slowmode(
+                            changed = await ChannelManagementService(session).lockdown_slowmode(
                                 channel, actor, duration,
                             )
+                        if duration == 0 and not changed:
+                            return False, f"#{channel.name}: no saved global slowmode backup; channel left unchanged"
                         return True, None
                     except ChannelManagementError as exc:
                         return False, f"#{channel.name}: {exc}"
@@ -981,11 +983,11 @@ class PrefixCommands(commands.Cog):
                 )
             updated = sum(1 for success, _ in outcomes if success)
             failures = [failure for _, failure in outcomes if failure is not None]
-            action = "disabled" if duration == 0 else f"set to {duration}s"
+            action = "restored pre-lockdown values" if duration == 0 else f"set to {duration}s"
             result = (
                 f"Server-wide slowmode {action}.\n"
                 f"Updated: {updated}/{len(targets)} message-capable channels.\n"
-                f"Failed: {len(failures)}"
+                f"Failed/skipped: {len(failures)}"
             )
             if failures:
                 result += "\n" + "\n".join(failures[:10])

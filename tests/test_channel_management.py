@@ -1184,6 +1184,30 @@ async def test_lockdown_slowmode_ambiguous_discord_failure_keeps_original_backup
 
 
 @pytest.mark.asyncio
+async def test_global_slowmode_zero_without_backup_is_a_reportable_noop():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=7160, owner_id=7161, me=SimpleNamespace(id=7162))
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        channel = Mock(spec=discord.TextChannel)
+        channel.id = 7163
+        channel.guild = guild
+        channel.slowmode_delay = 17
+        channel.edit = AsyncMock()
+
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            assert await service.lockdown_slowmode(channel, actor, 0) is False
+            channel.edit.assert_not_awaited()
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_restore_refuses_while_global_slowmode_apply_is_in_flight(tmp_path):
     from calypsa.models import ChannelLockdownSlowmodeState
 
@@ -1342,7 +1366,7 @@ async def test_global_slowmode_zero_restores_original_values_instead_of_wiping_t
             service._authorize = AsyncMock(return_value=guild.me)
             await service.lockdown_slowmode(channel, actor, 90)
             channel.slowmode_delay = 90
-            await service.lockdown_slowmode(channel, actor, 0)
+            assert await service.lockdown_slowmode(channel, actor, 0) is True
             assert channel.edit.await_args.kwargs["slowmode_delay"] == 11
             assert await session.scalar(select(ChannelLockdownSlowmodeState)) is None
             assert await session.scalar(select(AuditLogEntry).where(

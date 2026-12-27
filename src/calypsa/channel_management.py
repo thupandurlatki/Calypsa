@@ -462,8 +462,8 @@ class ChannelManagementService:
 
     async def lockdown_slowmode(
         self, channel: discord.abc.GuildChannel, actor: discord.Member, seconds: int,
-    ) -> None:
-        """Apply server-wide slowmode while preserving each channel's original values."""
+    ) -> bool:
+        """Apply server-wide slowmode; return False when zero has no saved state to restore."""
         if type(seconds) is not int or not 0 <= seconds <= 21600:
             raise ChannelManagementError("Slowmode must be an integer between 0 and 21600 seconds.")
         if not is_slowmode_channel(channel):
@@ -473,8 +473,7 @@ class ChannelManagementService:
         if seconds == 0:
             # End the global override by restoring saved values; do not wipe a
             # pre-existing channel slowmode that was present before lockdown.
-            await self.restore_lockdown_slowmode(channel, actor, allow_lockdown=True)
-            return
+            return await self.restore_lockdown_slowmode(channel, actor, allow_lockdown=True)
         await self._authorize(channel, actor, "slowmode", "manage_channels", allow_lockdown=True)
         await self._serialize_lockdown_slowmode_state(channel.guild.id, channel.id)
         state = await self.session.scalar(
@@ -588,6 +587,7 @@ class ChannelManagementService:
             details={"slowmode_seconds": seconds, "original_values_saved": state is not None},
         ))
         await self.session.commit()
+        return True
 
     async def restore_lockdown_slowmode(
         self, channel: discord.abc.GuildChannel, actor: discord.Member, *,
