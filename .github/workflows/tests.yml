@@ -106,6 +106,12 @@ jobs:
           abort "AI review parser does not enforce free-only IDs" unless on_demand.include?('if not selected_model.endswith(":free"):') && on_demand.include?("Only explicitly free model endpoints are accepted.") && on_demand.include?("AI review command parser accepted a non-free model ID.")
           abort "AI review task limit is missing" unless on_demand.include?("strip()[:500]")
           abort "Daily free-model quota is not handled gracefully" unless on_demand.include?('metadata.get("limit_source") == "openrouter_free_tier_daily"') && on_demand.include?("OpenRouter's shared free-model daily quota is exhausted.") && on_demand.include?("raise SystemExit(0)")
+          quota_handler_index = on_demand.index("if exc.code == 429:")
+          quota_source_index = on_demand.index('metadata.get("limit_source") == "openrouter_free_tier_daily"', quota_handler_index || 0)
+          quota_skip_index = on_demand.index("raise SystemExit(0)", quota_source_index || 0)
+          quota_fallback_index = on_demand.index("raise RuntimeError(", quota_skip_index || 0)
+          abort "Free-quota skip must be inside the 429 handler before generic failures" unless quota_handler_index && quota_source_index && quota_skip_index && quota_fallback_index && quota_handler_index < quota_source_index && quota_source_index < quota_skip_index && quota_skip_index < quota_fallback_index
+          abort "Quota skip must explicitly confirm that no paid credits were used" unless on_demand.include?("No review was generated and no paid credits were used.")
           abort "Internal AI delegation is undocumented" unless File.read("AI_REVIEW_MODELS.md").include?("/ai-review model=<free-model-id> task=<optional focus>")
           abort "No embedded AI-review Python scripts found" if python_files.empty?
           abort "No secret-redactor helpers found" if redactor_files.empty?
