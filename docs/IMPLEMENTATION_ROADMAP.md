@@ -6403,12 +6403,13 @@ The on-demand OpenRouter reviewer now recognizes the provider's explicit `openro
 
 ### Part 687 — release documentation status correction
 
+The README phase-status marker now reflects the completed Part 686 release verification work. This is a documentation-only consistency correction; no application code, Dashboard behavior, API contract, database schema, or runtime configuration changes are included.
+
+
 ### Part 688 — complete Part 687 release-documentation alignment
 
 Synchronize the README release marker, implementation roadmap and release checklist so the Part 687 documentation correction is recorded consistently. This part is documentation-only and does not change application behavior.
 
-
-The README phase-status marker now reflects the completed Part 686 release verification work. This is a documentation-only consistency correction; no application code, Dashboard behavior, API contract, database schema, or runtime configuration changes are included.
 
 
 ### Part 689 — automated release-documentation consistency guard
