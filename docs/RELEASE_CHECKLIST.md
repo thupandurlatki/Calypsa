@@ -1291,3 +1291,9 @@ Use this checklist for every production release. CI success and production appro
 ## Part 700 — preserve Dashboard guild locks with queued waiters
 
 Verification tasks will be finalized after the required CI and production checks complete; no verification is claimed in this implementation change.
+
+
+
+## Part 701 — preserve synced child-channel overwrites during full lockdown
+
+Verification tasks will be finalized after the required CI and production checks complete; no verification is claimed in this implementation change.

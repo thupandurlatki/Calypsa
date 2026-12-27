@@ -20,7 +20,7 @@ import discord
 
 from sqlalchemy import select
 
-from calypsa.channel_management import ChannelManagementError, ChannelManagementService, is_slowmode_channel
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService, is_slowmode_channel, lockdown_channel_order
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
@@ -261,7 +261,7 @@ class ScheduledJobWorker:
                 )
             return guild_id
         channels = (
-            list(guild.channels)
+            lockdown_channel_order(guild.channels)
             if action == "lockdown_full"
             else [channel for channel in guild.channels if is_slowmode_channel(channel)]
         )
@@ -288,7 +288,21 @@ class ScheduledJobWorker:
                             )
                 except Exception as exc:
                     failures.append(f"{channel.id}: {str(exc)[:180]}")
-        await asyncio.gather(*(one(ch) for ch in channels))
+        if action == "lockdown_full":
+            # Complete every child-channel snapshot before changing category
+            # overwrites; sorting alone is insufficient with concurrent tasks.
+            ordinary_channels = [
+                channel for channel in channels
+                if not isinstance(channel, discord.CategoryChannel)
+            ]
+            category_channels = [
+                channel for channel in channels
+                if isinstance(channel, discord.CategoryChannel)
+            ]
+            await asyncio.gather(*(one(ch) for ch in ordinary_channels))
+            await asyncio.gather(*(one(ch) for ch in category_channels))
+        else:
+            await asyncio.gather(*(one(ch) for ch in channels))
         if failures:
             raise ChannelManagementError("Lockdown partially completed; one or more channels need inspection.")
         return guild_id

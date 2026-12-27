@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 700 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 701 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2266,3 +2266,14 @@ from the registry and allow a second lock to be created for the same session.
 Retain lock objects while their waiter queue is non-empty and add a regression
 test for the wake-up scheduling window. No command, RBAC, audit, frontend,
 schema or migration behavior changes.
+
+
+
+### Part 701 — preserve synced child-channel overwrites during full lockdown
+
+Process regular channels before category channels in both prefix lockdown and
+Dashboard/scheduled lockdown execution. Discord propagates category permission
+overwrites to synchronized children; locking a category first could cause a
+child's recovery snapshot to capture the temporary lockdown overwrite instead
+of its original permissions. Add a shared ordering helper and regression test.
+No database migration or schema change.

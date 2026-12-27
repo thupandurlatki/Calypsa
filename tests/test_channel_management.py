@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from unittest.mock import AsyncMock, Mock
 from types import SimpleNamespace
 
-from calypsa.channel_management import ChannelManagementError, ChannelManagementService
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService, lockdown_channel_order
 from calypsa.models import AuditLogEntry, Base, ChannelLockState
 
 
@@ -1375,3 +1375,15 @@ async def test_global_slowmode_zero_restores_original_values_instead_of_wiping_t
             )) is not None
     finally:
         await engine.dispose()
+
+
+
+def test_full_lockdown_processes_child_channels_before_categories():
+    """Category overwrites must not contaminate synced child recovery snapshots."""
+    category = Mock(spec=discord.CategoryChannel)
+    text = Mock(spec=discord.TextChannel)
+    voice = Mock(spec=discord.VoiceChannel)
+
+    ordered = lockdown_channel_order([category, text, voice])
+
+    assert ordered == [text, voice, category]
