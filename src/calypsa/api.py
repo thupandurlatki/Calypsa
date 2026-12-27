@@ -121,6 +121,40 @@ DASHBOARD_GUILD_CACHE_TTL_SECONDS = 60.0
 DASHBOARD_GUILD_CACHE_STALE_SECONDS = 120.0
 DASHBOARD_GUILD_CACHE_MAX_ENTRIES = 1000
 
+DASHBOARD_GUILD_RATE_LIMIT_MAX_ENTRIES = DASHBOARD_GUILD_CACHE_MAX_ENTRIES
+
+
+def _prune_dashboard_guild_state(
+    *,
+    guild_cache: dict[str, tuple[float, Any]],
+    guild_cache_locks: dict[str, asyncio.Lock],
+    guild_rate_limits: dict[str, float],
+    now: float,
+) -> None:
+    """Prune expired per-session guild state and bound rate-limit metadata."""
+    stale_before = now - DASHBOARD_GUILD_CACHE_STALE_SECONDS
+    for key, (entry_time, _entry) in list(guild_cache.items()):
+        if entry_time < stale_before:
+            guild_cache.pop(key, None)
+
+    for key, retry_deadline in list(guild_rate_limits.items()):
+        if retry_deadline <= now:
+            guild_rate_limits.pop(key, None)
+
+    # When many distinct sessions are simultaneously rate-limited, retain the
+    # cooldowns with the most time remaining and discard the soonest-expiring
+    # entries first. Discord remains the authoritative rate-limit enforcer.
+    excess = len(guild_rate_limits) - DASHBOARD_GUILD_RATE_LIMIT_MAX_ENTRIES
+    if excess > 0:
+        earliest = sorted(guild_rate_limits, key=guild_rate_limits.__getitem__)[:excess]
+        for key in earliest:
+            guild_rate_limits.pop(key, None)
+
+    for key, lock in list(guild_cache_locks.items()):
+        if key not in guild_cache and key not in guild_rate_limits and not lock.locked():
+            guild_cache_locks.pop(key, None)
+
+
 
 async def _read_bounded_discord_json(
     response: httpx.Response,
@@ -1906,6 +1940,12 @@ def create_app(
         guild_cache_locks = app.state.dashboard_guild_cache_locks
         guild_rate_limits = app.state.dashboard_guild_rate_limits
         loop = asyncio.get_running_loop()
+        _prune_dashboard_guild_state(
+            guild_cache=guild_cache,
+            guild_cache_locks=guild_cache_locks,
+            guild_rate_limits=guild_rate_limits,
+            now=loop.time(),
+        )
         cache_lock = guild_cache_locks.setdefault(cache_key, asyncio.Lock())
 
         async with cache_lock:
@@ -1954,6 +1994,12 @@ def create_app(
                                 or exc.response.headers.get("X-RateLimit-Reset-After")
                             )
                             guild_rate_limits[cache_key] = loop.time() + int(retry_after)
+                            _prune_dashboard_guild_state(
+                                guild_cache=guild_cache,
+                                guild_cache_locks=guild_cache_locks,
+                                guild_rate_limits=guild_rate_limits,
+                                now=loop.time(),
+                            )
                             if cached is not None:
                                 diagnostic_log.warning(
                                     "Discord dashboard guild list was rate limited; serving a recent cached result."
