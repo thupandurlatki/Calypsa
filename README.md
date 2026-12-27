@@ -2157,3 +2157,8 @@ from Extended Management.
 - Part 672 — Invite Tracker command parity: add invites / slash invites for personal confirmed invite stats (staff may inspect another member with community.manage) and invite-leaderboard / slash invite-leaderboard for the top ten. Both views count only confirmed single-use invite attribution; ambiguous and unknown joins are never credited.
 
 - Part 673 — Dynamic Help categorization: place `invites` and `invite-leaderboard` in the existing Community section for both prefix and slash help, and add regression coverage that verifies both command surfaces render the commands in that section.
+
+
+### Parts 674–677 — community/social tooling
+
+Calypsa adds ServerStats-style live channel counters, safe custom commands/autoresponders, a threshold-based starboard, and persistent sticky messages. These features use the existing community.manage permission, supervised Discord workers, bounded literal-only templates, matching prefix/slash command groups, and Extended Management controls.

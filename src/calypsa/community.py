@@ -5,7 +5,19 @@ from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from calypsa.models import AuditLogEntry, CommunityPoll, CommunityReport, CommunitySuggestion, GuildCommunitySettings, GuildInviteSnapshot, GuildMemberInviteAttribution, MemberAFK
+from calypsa.models import AuditLogEntry, CommunityPoll, CommunityReport, CommunitySuggestion, GuildCommunitySettings, GuildInviteSnapshot, GuildMemberInviteAttribution, MemberAFK, GuildCounter, GuildCustomCommand, GuildStarboardSettings, StarboardEntry, GuildStickyMessage
+
+
+CUSTOM_COMMAND_RESERVED_TRIGGERS = {
+    "help", "ping", "status", "permissions", "permission-catalog",
+    "warn", "timeout", "mute", "kick", "ban", "softban", "massban",
+    "massban-cancel", "massban-requests", "massban-inspect", "massban-review",
+    "case", "case-note", "case-notes", "modstats", "purge", "lock", "unlock",
+    "unlock-all", "slowmode", "lockdown", "panic", "role", "audit", "automod",
+    "quarantine", "security", "schedule", "backup", "suggestion", "report",
+    "poll", "giveaway", "ticket", "blacklist", "mute-role", "reaction-role",
+    "welcome", "counter", "cc", "starboard", "sticky",
+}
 
 class CommunityService:
     MAX_BIGINT = 9_223_372_036_854_775_807
@@ -383,30 +395,6 @@ class CommunityService:
             if row.inviter_id is not None
         ]
 
-    async def invite_stats_for_inviter(
-        self, guild_id: int, inviter_id: int, *, recent_limit: int = 5,
-    ) -> tuple[int, list[GuildMemberInviteAttribution]]:
-        """Return confirmed invite count and recent attributed joins for one inviter."""
-        guild_id = self._validate_id(guild_id, "Guild ID")
-        inviter_id = self._validate_id(inviter_id, "Inviter ID")
-        if type(recent_limit) is not int or not 1 <= recent_limit <= 10:
-            raise ValueError("Recent invite limit must be between 1 and 10.")
-        filters = (
-            GuildMemberInviteAttribution.guild_id == guild_id,
-            GuildMemberInviteAttribution.inviter_id == inviter_id,
-            GuildMemberInviteAttribution.source == "invite",
-        )
-        confirmed_count = await self.session.scalar(
-            select(func.count(GuildMemberInviteAttribution.id)).where(*filters)
-        )
-        recent = list((await self.session.scalars(
-            select(GuildMemberInviteAttribution).where(*filters).order_by(
-                GuildMemberInviteAttribution.joined_at.desc(),
-                GuildMemberInviteAttribution.id.desc(),
-            ).limit(recent_limit)
-        )).all())
-        return int(confirmed_count or 0), recent
-
     async def remove_invite_snapshot(self, guild_id: int, code: str) -> bool:
         guild_id = self._validate_id(guild_id, "Guild ID")
         if not isinstance(code, str) or not code.isascii() or not 1 <= len(code) <= 32:
@@ -433,6 +421,151 @@ class CommunityService:
         )
         return list(result.all())
 
+    @staticmethod
+    def render_template(
+        template: str,
+        author: object,
+        guild: object,
+        channel: object,
+    ) -> str:
+        """Render bounded, non-executable community placeholders."""
+        clean = CommunityService._validate_text(template, "Template", maximum=2000)
+        member_count = getattr(guild, "member_count", None) or 0
+        author_id = getattr(author, "id", 0)
+        mention = getattr(author, "mention", f"<@{author_id}>")
+        username = str(getattr(author, "name", author_id))
+        display_name = str(getattr(author, "display_name", username))
+        server_name = str(getattr(guild, "name", "server"))
+        server_id = str(getattr(guild, "id", ""))
+        channel_name = str(getattr(channel, "name", "channel"))
+        values = {
+            "{user}": username,
+            "{mention}": mention,
+            "{username}": username,
+            "{display_name}": display_name,
+            "{server}": server_name,
+            "{server_id}": server_id,
+            "{member_count}": str(member_count),
+            "{user_id}": str(author_id),
+            "{channel}": channel_name,
+        }
+        rendered = clean
+        for key, value in values.items():
+            rendered = rendered.replace(key, value)
+        return rendered[:2000]
+
+    async def list_counters(self, guild_id: int) -> list[GuildCounter]:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        result = await self.session.scalars(select(GuildCounter).where(GuildCounter.guild_id == guild_id).order_by(GuildCounter.id.asc()).limit(100))
+        return list(result.all())
+
+    async def upsert_counter(self, guild_id: int, actor_id: int, channel_id: int, metric: str, label_format: str) -> GuildCounter:
+        guild_id = self._validate_id(guild_id, "Guild ID"); actor_id = self._validate_id(actor_id, "Actor ID"); channel_id = self._validate_id(channel_id, "Counter channel ID")
+        if metric not in {"members", "humans", "bots", "boosts", "channels", "roles", "online"}: raise ValueError("Unsupported counter metric.")
+        clean_label = self._validate_text(label_format, "Counter label", maximum=90)
+        if "{value}" not in clean_label: raise ValueError("Counter label must contain the {value} placeholder.")
+        row = await self.session.scalar(select(GuildCounter).where(GuildCounter.guild_id == guild_id, GuildCounter.channel_id == channel_id, GuildCounter.metric == metric))
+        if row is None:
+            row = GuildCounter(guild_id=guild_id, channel_id=channel_id, metric=metric, label_format=clean_label, enabled=True, updated_by=actor_id); self.session.add(row)
+        else:
+            row.label_format = clean_label; row.enabled = True; row.updated_by = actor_id
+        await self.session.commit(); await self.session.refresh(row); return row
+
+    async def remove_counter(self, guild_id: int, counter_id: int) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID"); counter_id = self._validate_id(counter_id, "Counter ID", maximum=self.MAX_INTEGER)
+        result = await self.session.execute(delete(GuildCounter).where(GuildCounter.guild_id == guild_id, GuildCounter.id == counter_id))
+        await self.session.commit(); return bool(result.rowcount)
+
+    async def list_custom_commands(self, guild_id: int) -> list[GuildCustomCommand]:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        result = await self.session.scalars(select(GuildCustomCommand).where(GuildCustomCommand.guild_id == guild_id, GuildCustomCommand.enabled.is_(True)).order_by(GuildCustomCommand.trigger.asc()).limit(100))
+        return list(result.all())
+
+    async def get_custom_command(self, guild_id: int, trigger: str) -> GuildCustomCommand | None:
+        guild_id = self._validate_id(guild_id, "Guild ID"); trigger = self._validate_text(trigger.casefold().lstrip(";"), "Custom command trigger", maximum=64)
+        return await self.session.scalar(select(GuildCustomCommand).where(GuildCustomCommand.guild_id == guild_id, GuildCustomCommand.trigger == trigger, GuildCustomCommand.enabled.is_(True)))
+
+    async def upsert_custom_command(self, guild_id: int, actor_id: int, trigger: str, response: str, cooldown_seconds: int = 0) -> GuildCustomCommand:
+        guild_id = self._validate_id(guild_id, "Guild ID"); actor_id = self._validate_id(actor_id, "Actor ID")
+        trigger = self._validate_text(trigger.casefold().lstrip(";"), "Custom command trigger", maximum=64)
+        if (
+            " " in trigger
+            or not trigger.isascii()
+            or not trigger.replace("-", "").replace("_", "").isalnum()
+        ):
+            raise ValueError("Custom command trigger may contain only ASCII letters, numbers, underscores and hyphens.")
+        if trigger in CUSTOM_COMMAND_RESERVED_TRIGGERS:
+            raise ValueError(f"Custom command trigger '{trigger}' is reserved by a built-in Calypsa command.")
+        response = self._validate_text(response, "Custom command response", maximum=2000)
+        if type(cooldown_seconds) is not int or not 0 <= cooldown_seconds <= 3600: raise ValueError("Custom command cooldown must be between 0 and 3600 seconds.")
+        row = await self.session.scalar(select(GuildCustomCommand).where(GuildCustomCommand.guild_id == guild_id, GuildCustomCommand.trigger == trigger))
+        if row is None:
+            row = GuildCustomCommand(guild_id=guild_id, trigger=trigger, response=response, cooldown_seconds=cooldown_seconds, enabled=True, created_by=actor_id); self.session.add(row)
+        else:
+            row.response = response; row.cooldown_seconds = cooldown_seconds; row.enabled = True
+        await self.session.commit(); await self.session.refresh(row); return row
+
+    async def remove_custom_command(self, guild_id: int, trigger: str) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID"); trigger = self._validate_text(trigger.casefold().lstrip(";"), "Custom command trigger", maximum=64)
+        result = await self.session.execute(delete(GuildCustomCommand).where(GuildCustomCommand.guild_id == guild_id, GuildCustomCommand.trigger == trigger))
+        await self.session.commit(); return bool(result.rowcount)
+
+    async def get_starboard_settings(self, guild_id: int) -> GuildStarboardSettings | None:
+        guild_id = self._validate_id(guild_id, "Guild ID"); return await self.session.get(GuildStarboardSettings, guild_id)
+
+    async def configure_starboard(self, guild_id: int, actor_id: int, *, enabled: bool, channel_id: int | None, emoji: str, threshold: int) -> GuildStarboardSettings:
+        guild_id = self._validate_id(guild_id, "Guild ID"); actor_id = self._validate_id(actor_id, "Actor ID")
+        if type(enabled) is not bool or not isinstance(emoji, str) or not 1 <= len(emoji.strip()) <= 16: raise ValueError("Starboard configuration is invalid.")
+        if channel_id is not None: channel_id = self._validate_id(channel_id, "Starboard channel ID")
+        if type(threshold) is not int or not 1 <= threshold <= 100: raise ValueError("Starboard threshold must be between 1 and 100.")
+        row = await self.session.get(GuildStarboardSettings, guild_id)
+        if row is None: row = GuildStarboardSettings(guild_id=guild_id); self.session.add(row)
+        row.enabled = enabled; row.channel_id = channel_id; row.emoji = emoji.strip(); row.threshold = threshold; row.updated_by = actor_id
+        await self.session.commit(); await self.session.refresh(row); return row
+
+    async def get_starboard_entry(self, guild_id: int, message_id: int) -> StarboardEntry | None:
+        guild_id = self._validate_id(guild_id, "Guild ID"); message_id = self._validate_id(message_id, "Message ID")
+        return await self.session.scalar(select(StarboardEntry).where(StarboardEntry.guild_id == guild_id, StarboardEntry.message_id == message_id))
+
+    async def upsert_starboard_entry(self, guild_id: int, message_id: int, channel_id: int, author_id: int, reaction_count: int, starboard_message_id: int | None) -> StarboardEntry:
+        guild_id = self._validate_id(guild_id, "Guild ID"); message_id = self._validate_id(message_id, "Message ID"); channel_id = self._validate_id(channel_id, "Channel ID"); author_id = self._validate_id(author_id, "Author ID")
+        if type(reaction_count) is not int or not 0 <= reaction_count <= 1000000: raise ValueError("Invalid starboard reaction count.")
+        if starboard_message_id is not None: starboard_message_id = self._validate_id(starboard_message_id, "Starboard message ID")
+        row = await self.get_starboard_entry(guild_id, message_id)
+        if row is None:
+            row = StarboardEntry(guild_id=guild_id, message_id=message_id, channel_id=channel_id, author_id=author_id, reaction_count=reaction_count, starboard_message_id=starboard_message_id); self.session.add(row)
+        else:
+            row.channel_id = channel_id; row.author_id = author_id; row.reaction_count = reaction_count; row.starboard_message_id = starboard_message_id; row.last_seen_at = datetime.now(UTC)
+        await self.session.commit(); await self.session.refresh(row); return row
+
+    async def remove_starboard_entry(self, guild_id: int, message_id: int) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID"); message_id = self._validate_id(message_id, "Message ID")
+        result = await self.session.execute(delete(StarboardEntry).where(StarboardEntry.guild_id == guild_id, StarboardEntry.message_id == message_id))
+        await self.session.commit(); return bool(result.rowcount)
+
+    async def get_sticky(self, guild_id: int, channel_id: int) -> GuildStickyMessage | None:
+        guild_id = self._validate_id(guild_id, "Guild ID"); channel_id = self._validate_id(channel_id, "Sticky channel ID")
+        return await self.session.scalar(select(GuildStickyMessage).where(GuildStickyMessage.guild_id == guild_id, GuildStickyMessage.channel_id == channel_id))
+
+    async def list_sticky(self, guild_id: int) -> list[GuildStickyMessage]:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        result = await self.session.scalars(select(GuildStickyMessage).where(GuildStickyMessage.guild_id == guild_id).order_by(GuildStickyMessage.channel_id.asc()).limit(100))
+        return list(result.all())
+
+    async def configure_sticky(self, guild_id: int, actor_id: int, channel_id: int, content: str) -> GuildStickyMessage:
+        guild_id = self._validate_id(guild_id, "Guild ID"); actor_id = self._validate_id(actor_id, "Actor ID"); channel_id = self._validate_id(channel_id, "Sticky channel ID")
+        content = self._validate_text(content, "Sticky message", maximum=2000)
+        row = await self.get_sticky(guild_id, channel_id)
+        if row is None: row = GuildStickyMessage(guild_id=guild_id, channel_id=channel_id, content=content, enabled=True); self.session.add(row)
+        else: row.content = content; row.enabled = True
+        row.updated_by = actor_id
+        await self.session.commit(); await self.session.refresh(row); return row
+
+    async def remove_sticky(self, guild_id: int, channel_id: int) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID"); channel_id = self._validate_id(channel_id, "Sticky channel ID")
+        row = await self.get_sticky(guild_id, channel_id)
+        if row is None: return False
+        await self.session.delete(row); await self.session.commit(); return True
     async def create_poll(self, guild_id: int, channel_id: int, message_id: int, creator_id: int,
                           question: str, options: list[str], duration: timedelta) -> CommunityPoll:
         guild_id = self._validate_id(guild_id, "Guild ID")

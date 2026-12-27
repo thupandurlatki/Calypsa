@@ -5,6 +5,7 @@ import asyncio
 import io
 import json
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 import discord
@@ -81,64 +82,6 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.reply(result, mention_author=False)
 
-    @commands.command(name="invites", aliases=["invite-stats"])
-    async def invites_prefix(self, ctx: commands.Context, target: discord.Member | None = None) -> None:
-        """Show confirmed invite attribution for yourself or a member (staff-only for others)."""
-        database, guild, actor = self._database(ctx)
-        target = target or actor
-        async with database.session() as session:
-            if target.id != actor.id and not await self._allowed(session, guild, actor, "community.manage"):
-                await ctx.reply(
-                    "Missing Calypsa permission: community.manage to view another "
-                    "member's invite statistics.",
-                    mention_author=False,
-                )
-                return
-            confirmed_count, recent = await CommunityService(session).invite_stats_for_inviter(
-                guild.id, target.id, recent_limit=5,
-            )
-        lines = []
-        for item in recent:
-            joined_at = item.joined_at
-            if joined_at.tzinfo is None:
-                joined_at = joined_at.replace(tzinfo=UTC)
-            lines.append(f"• <@{item.member_id}> — {discord.utils.format_dt(joined_at, style='R')}")
-        description = f"**Confirmed invites:** {confirmed_count}"
-        if lines:
-            description += "\n\n**Recent confirmed joins**\n" + "\n".join(lines)
-        else:
-            description += "\n\nNo confirmed invite attributions have been recorded for this member yet."
-        embed = discord.Embed(
-            title=f"Invite stats · {discord.utils.escape_markdown(target.display_name)}",
-            description=description,
-            color=discord.Color.blurple(),
-        )
-        embed.set_footer(
-            text=(
-                "Only confirmed single-use increases count. Ambiguous/unknown joins are excluded; "
-                "tracking starts when Calypsa is enabled."
-            ),
-        )
-        await ctx.reply(embed=embed, mention_author=False)
-
-    @commands.command(name="invite-leaderboard", aliases=["invites-top"])
-    async def invite_leaderboard_prefix(self, ctx: commands.Context) -> None:
-        """Show the top ten inviters using confirmed attribution only."""
-        database, guild, _actor = self._database(ctx)
-        async with database.session() as session:
-            leaderboard = await CommunityService(session).top_invite_leaderboard(guild.id, limit=10)
-        lines = [
-            f"**{position}.** <@{row['inviter_id']}> — **{row['invite_count']}** confirmed"
-            for position, row in enumerate(leaderboard, start=1)
-        ]
-        description = "\n".join(lines) if lines else "No confirmed invite attributions have been recorded yet."
-        embed = discord.Embed(title="Invite leaderboard", description=description, color=discord.Color.gold())
-        embed.set_footer(
-            text="Only confirmed single-use invite increases are counted. "
-            "Ambiguous/unknown joins are excluded.",
-        )
-        await ctx.reply(embed=embed, mention_author=False)
-
     @commands.command(name="ping")
     async def ping_prefix(self, ctx: commands.Context) -> None:
         await ctx.reply(f"Pong! Gateway latency: **{round(self.bot.latency * 1000)} ms**", mention_author=False)
@@ -159,6 +102,149 @@ class PrefixCommands(commands.Cog):
         )
         await ctx.reply(embed=embed, mention_author=False)
 
+    async def _social_manage_allowed(self, ctx: commands.Context):
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return None
+        return database, guild, actor
+
+    @commands.group(name="counter", invoke_without_command=True)
+    async def counter_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}counter add <channel_id> <metric> <label> | remove <id> | list")
+
+    @counter_prefix.command(name="list")
+    async def counter_list_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: rows = await CommunityService(session).list_counters(guild.id)
+        await ctx.reply("\n".join(f"#{row.id} <#{row.channel_id}> {row.metric} → {row.label_format}" for row in rows) or "No counters configured.", mention_author=False)
+
+    @counter_prefix.command(name="add")
+    async def counter_add_prefix(self, ctx: commands.Context, channel_id: str, metric: str, *, label: str) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        try: channel_id_int = int(channel_id)
+        except ValueError: await ctx.reply("Channel ID must be numeric.", mention_author=False); return
+        database, guild, actor = allowed
+        try:
+            async with database.session() as session: row = await CommunityService(session).upsert_counter(guild.id, actor.id, channel_id_int, metric, label)
+        except ValueError as exc: await ctx.reply(str(exc), mention_author=False); return
+        await ctx.reply(f"Counter #{row.id} configured.", mention_author=False)
+
+    @counter_prefix.command(name="remove")
+    async def counter_remove_prefix(self, ctx: commands.Context, counter_id: int) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: removed = await CommunityService(session).remove_counter(guild.id, counter_id)
+        await ctx.reply("Counter removed." if removed else "Counter not found.", mention_author=False)
+
+    @commands.group(name="cc", invoke_without_command=True)
+    async def custom_command_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}cc add <trigger> <response> [cooldown] | remove <trigger> | list")
+
+    @custom_command_prefix.command(name="list")
+    async def custom_command_list_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: rows = await CommunityService(session).list_custom_commands(guild.id)
+        await ctx.reply("\n".join(f"**{ctx.clean_prefix}{row.trigger}** · {row.cooldown_seconds}s · {row.response[:120]}" for row in rows) or "No custom commands configured.", mention_author=False)
+
+    @custom_command_prefix.command(name="add")
+    async def custom_command_add_prefix(self, ctx: commands.Context, trigger: str, *, response: str) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        payload = response.strip()
+        cooldown_seconds = 0
+        match = re.search(r"\s--cooldown(?:=|\s+)(\d+)\s*$", payload, flags=re.IGNORECASE)
+        if match:
+            cooldown_seconds = int(match.group(1))
+            payload = payload[:match.start()].rstrip()
+        database, guild, actor = allowed
+        try:
+            async with database.session() as session:
+                row = await CommunityService(session).upsert_custom_command(
+                    guild.id, actor.id, trigger, payload, cooldown_seconds,
+                )
+        except ValueError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        await ctx.reply(f"Custom command {ctx.clean_prefix}{row.trigger} saved with {row.cooldown_seconds}s cooldown.", mention_author=False)
+
+    @custom_command_prefix.command(name="remove")
+    async def custom_command_remove_prefix(self, ctx: commands.Context, trigger: str) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: removed = await CommunityService(session).remove_custom_command(guild.id, trigger)
+        await ctx.reply("Custom command removed." if removed else "Custom command not found.", mention_author=False)
+
+    @commands.group(name="starboard", invoke_without_command=True)
+    async def starboard_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}starboard status | set <channel> [threshold] [emoji] | disable")
+
+    @starboard_prefix.command(name="status")
+    async def starboard_status_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: row = await CommunityService(session).get_starboard_settings(guild.id)
+        if row is None: await ctx.reply("Starboard is not configured.", mention_author=False); return
+        await ctx.reply(f"Enabled: **{row.enabled}** · channel <#{row.channel_id}> · threshold {row.threshold} · emoji {row.emoji}", mention_author=False)
+
+    @starboard_prefix.command(name="set")
+    async def starboard_set_prefix(self, ctx: commands.Context, channel: discord.TextChannel, threshold: int = 3, emoji: str = "⭐") -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, actor = allowed
+        try:
+            async with database.session() as session: row = await CommunityService(session).configure_starboard(guild.id, actor.id, enabled=True, channel_id=channel.id, emoji=emoji, threshold=threshold)
+        except ValueError as exc: await ctx.reply(str(exc), mention_author=False); return
+        await ctx.reply(f"Starboard enabled in {channel.mention} at {row.threshold} {row.emoji}.", mention_author=False)
+
+    @starboard_prefix.command(name="disable")
+    async def starboard_disable_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, actor = allowed
+        async with database.session() as session:
+            current = await CommunityService(session).get_starboard_settings(guild.id)
+            if current is not None: await CommunityService(session).configure_starboard(guild.id, actor.id, enabled=False, channel_id=current.channel_id, emoji=current.emoji, threshold=current.threshold)
+        await ctx.reply("Starboard disabled.", mention_author=False)
+
+    @commands.group(name="sticky", invoke_without_command=True)
+    async def sticky_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}sticky set <channel> <message> | list | remove <channel>")
+
+    @sticky_prefix.command(name="list")
+    async def sticky_list_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: rows = await CommunityService(session).list_sticky(guild.id)
+        await ctx.reply("\n".join(f"<#{row.channel_id}> → {row.content[:120]}" for row in rows) or "No sticky messages configured.", mention_author=False)
+
+    @sticky_prefix.command(name="set")
+    async def sticky_set_prefix(self, ctx: commands.Context, channel: discord.TextChannel, *, content: str) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, actor = allowed
+        try:
+            async with database.session() as session: await CommunityService(session).configure_sticky(guild.id, actor.id, channel.id, content)
+        except ValueError as exc: await ctx.reply(str(exc), mention_author=False); return
+        await ctx.reply(f"Sticky message configured for {channel.mention}.", mention_author=False)
+
+    @sticky_prefix.command(name="remove")
+    async def sticky_remove_prefix(self, ctx: commands.Context, channel: discord.TextChannel) -> None:
+        allowed = await self._social_manage_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: removed = await CommunityService(session).remove_sticky(guild.id, channel.id)
+        await ctx.reply("Sticky message removed." if removed else "Sticky message not found.", mention_author=False)
     @commands.command(name="warn")
     async def warn_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str) -> None:
         database, guild, actor = self._database(ctx)

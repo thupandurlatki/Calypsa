@@ -1045,3 +1045,21 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify slash dynamic help lists both invite commands under Community.
 - [ ] Verify `;help invites` resolves the command and shows its usage.
 - [ ] Run help UI tests and full prefix/slash command parity tests.
+
+
+## Community social tooling — Parts 674–677
+
+### Part 674
+- [ ] Verify counters are guild-scoped, metric-validated, label-bounded, and update only changed channel names.
+- [ ] Verify prefix, slash and Dashboard counter management use identical validation.
+### Part 675
+- [ ] Verify custom-command triggers cannot shadow registered prefix commands.
+- [ ] Verify responses are literal-only, bounded and cooldown-scoped per guild/member/trigger.
+- [ ] Verify prefix, slash and Dashboard custom-command management parity.
+### Part 676
+- [ ] Verify starboard reaction add/remove transitions are idempotent and serialized per source message.
+- [ ] Verify source deletion cleans the projection and starboard messages never trigger their own reactions.
+### Part 677
+- [ ] Verify one sticky row per guild/channel, debounce, serialized replacement and idempotent removal.
+- [ ] Verify Discord failures do not interrupt normal command processing.
+- [ ] Run Python matrix, PostgreSQL integration, Dashboard tests/build, container and security checks.

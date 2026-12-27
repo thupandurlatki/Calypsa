@@ -477,6 +477,87 @@ class GuildMemberInviteAttribution(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class GuildCounter(Base):
+    """ServerStats-style live channel counter configuration."""
+    __tablename__ = "guild_counters"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "channel_id", "metric", name="uq_guild_counters_guild_channel_metric"),
+        Index("ix_guild_counters_guild_enabled", "guild_id", "enabled"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    metric: Mapped[str] = mapped_column(String(32), nullable=False)
+    label_format: Mapped[str] = mapped_column(String(90), nullable=False, default="{metric}: {value}")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class GuildCustomCommand(Base):
+    """Safe per-guild autoresponder/custom-command definition."""
+    __tablename__ = "guild_custom_commands"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "trigger", name="uq_guild_custom_commands_guild_trigger"),
+        Index("ix_guild_custom_commands_guild_enabled", "guild_id", "enabled"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    trigger: Mapped[str] = mapped_column(String(64), nullable=False)
+    response: Mapped[str] = mapped_column(String(2000), nullable=False)
+    cooldown_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class GuildStarboardSettings(Base):
+    """Guild-scoped starboard configuration."""
+    __tablename__ = "guild_starboard_settings"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    emoji: Mapped[str] = mapped_column(String(16), nullable=False, default="⭐")
+    threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class StarboardEntry(Base):
+    """Current starboard projection for one source message."""
+    __tablename__ = "starboard_entries"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "message_id", name="uq_starboard_entries_guild_message"),
+        Index("ix_starboard_entries_guild_channel", "guild_id", "channel_id"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    author_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    starboard_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    reaction_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class GuildStickyMessage(Base):
+    """One persistent sticky message per guild channel."""
+    __tablename__ = "guild_sticky_messages"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "channel_id", name="uq_guild_sticky_messages_guild_channel"),
+        Index("ix_guild_sticky_messages_guild_enabled", "guild_id", "enabled"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    content: Mapped[str] = mapped_column(String(2000), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    last_posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
 class CommunityPoll(Base):
     """Persistent poll metadata; option labels are stored without message content."""
     __tablename__ = "community_polls"

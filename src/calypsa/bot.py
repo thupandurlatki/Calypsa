@@ -79,6 +79,9 @@ class CalypsaBot(commands.Bot):
         self._reaction_role_locks: dict[tuple[int, int, int], asyncio.Lock] = {}
         self._reaction_role_lock_users: dict[tuple[int, int, int], int] = {}
         self._community_worker_task: asyncio.Task | None = None
+        self._social_worker_task: asyncio.Task | None = None
+        self._custom_command_cooldowns: dict[tuple[int, int, str], float] = {}
+        self._sticky_locks: dict[int, asyncio.Lock] = {}
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
         self._command_started_at: dict[int, float] = {}
@@ -255,6 +258,8 @@ class CalypsaBot(commands.Bot):
             self._role_expiry_task = asyncio.create_task(self._temporary_role_expiry_loop())
         if self._community_worker_task is None or self._community_worker_task.done():
             self._community_worker_task = asyncio.create_task(self._community_giveaway_loop())
+        if self._social_worker_task is None or self._social_worker_task.done():
+            self._social_worker_task = asyncio.create_task(self._social_worker_loop(), name="calypsa-social-worker")
         if self.database is not None and (
             self._scheduled_worker_task is None or self._scheduled_worker_task.done()
         ):
@@ -538,11 +543,16 @@ class CalypsaBot(commands.Bot):
                 blocked = await self._automod_message(message)
         if not blocked:
             await self._handle_afk_message(message)
-            await self.process_commands(message)
+            if await self._handle_custom_command(message):
+                blocked = True
+            else:
+                asyncio.create_task(self._handle_sticky_message(message), name=f"sticky-{message.id}")
+                await self.process_commands(message)
 
     async def on_message_delete(self, message: discord.Message) -> None:
         if message.guild is None or (message.author and message.author.bot):
             return
+        await self._handle_starboard_message_delete(message.guild, message.id)
         await self._audit_event(
             message.guild, "message_delete", actor_id=None,
             target_id=message.author.id if message.author else None,
@@ -751,6 +761,174 @@ class CalypsaBot(commands.Bot):
         except Exception:
             log.exception("Autorole processing failed for member %s.", member.id)
 
+    @staticmethod
+    def _social_counter_value(guild: discord.Guild, metric: str) -> int:
+        members = guild.members
+        if metric == "members": return int(guild.member_count or len(members))
+        if metric == "humans": return sum(1 for member in members if not member.bot)
+        if metric == "bots": return sum(1 for member in members if member.bot)
+        if metric == "boosts": return int(guild.premium_subscription_count or 0)
+        if metric == "channels": return len(guild.channels)
+        if metric == "roles": return max(0, len(guild.roles) - 1)
+        if metric == "online": return sum(1 for member in members if str(member.status) in {"online", "idle", "dnd"})
+        return 0
+
+    async def _refresh_social_counters_once(self) -> None:
+        if self.database is None: return
+        for guild in list(self.guilds):
+            try:
+                async with self.database.session() as session:
+                    counters = await CommunityService(session).list_counters(guild.id)
+                for counter in counters:
+                    if not counter.enabled: continue
+                    channel = guild.get_channel(counter.channel_id)
+                    if channel is None or not hasattr(channel, "edit"): continue
+                    channel_name = counter.label_format.replace("{metric}", counter.metric).replace("{value}", str(self._social_counter_value(guild, counter.metric)))[:100]
+                    if getattr(channel, "name", None) != channel_name:
+                        await channel.edit(name=channel_name, reason="Calypsa server statistics counter")
+            except (discord.Forbidden, discord.HTTPException):
+                log.warning("Could not refresh social counters in guild %s.", guild.id)
+            except Exception:
+                log.exception("Social counter refresh failed in guild %s.", guild.id)
+
+    async def _social_worker_loop(self) -> None:
+        await self.wait_until_ready()
+        while not self.is_closed():
+            try:
+                await self._refresh_social_counters_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("Social worker iteration failed.")
+            await asyncio.sleep(60)
+
+    async def _handle_custom_command(self, message: discord.Message) -> bool:
+        if self.database is None or message.guild is None or message.author.bot: return False
+        content = message.content.strip()
+        prefix = self.settings.command_prefix
+        if not content.startswith(prefix): return False
+        trigger = content[len(prefix):].strip().split(" ", 1)[0].casefold()
+        if not trigger or trigger in self.all_commands: return False
+        try:
+            async with self.database.session() as session:
+                command = await CommunityService(session).get_custom_command(message.guild.id, trigger)
+            if command is None: return False
+            now = time.monotonic(); key = (message.guild.id, message.author.id, command.trigger)
+            previous = self._custom_command_cooldowns.get(key, 0.0)
+            if command.cooldown_seconds and now - previous < command.cooldown_seconds: return True
+            self._custom_command_cooldowns[key] = now
+            rendered = CommunityService.render_template(command.response, message.author, message.guild, message.channel)
+            await message.channel.send(rendered, allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False, replied_user=False))
+            return True
+        except (discord.Forbidden, discord.HTTPException):
+            return True
+        except Exception:
+            log.exception("Custom command processing failed in guild %s.", message.guild.id)
+            return False
+
+    async def _handle_sticky_message(self, message: discord.Message) -> None:
+        if self.database is None or message.guild is None or message.author.bot: return
+        lock = self._sticky_locks.setdefault(message.channel.id, asyncio.Lock())
+        async with lock:
+            try:
+                async with self.database.session() as session:
+                    sticky = await CommunityService(session).get_sticky(message.guild.id, message.channel.id)
+                if sticky is None or not sticky.enabled or sticky.message_id == message.id: return
+                now = datetime.now(UTC)
+                if sticky.last_posted_at is not None and (now - sticky.last_posted_at).total_seconds() < 10:
+                    return
+                if sticky.message_id:
+                    try:
+                        old = await message.channel.fetch_message(sticky.message_id)
+                        await old.delete(reason="Calypsa sticky message refresh")
+                    except discord.NotFound:
+                        pass
+                sent = await message.channel.send(sticky.content, allowed_mentions=discord.AllowedMentions.none())
+                async with self.database.session() as session:
+                    current = await CommunityService(session).get_sticky(message.guild.id, message.channel.id)
+                    if current is not None:
+                        current.message_id = sent.id
+                        current.last_posted_at = now
+                        await session.commit()
+            except (discord.Forbidden, discord.HTTPException):
+                log.warning("Sticky message refresh failed in channel %s.", message.channel.id)
+            except Exception:
+                log.exception("Sticky message processing failed in channel %s.", message.channel.id)
+
+    async def _handle_starboard_reaction(self, payload: discord.RawReactionActionEvent) -> None:
+        if self.database is None or payload.guild_id is None or (self.user and payload.user_id == self.user.id): return
+        guild = self.get_guild(payload.guild_id)
+        if guild is None: return
+        try:
+            async with self.database.session() as session:
+                settings = await CommunityService(session).get_starboard_settings(guild.id)
+            if settings is None or not settings.enabled or settings.channel_id is None or str(payload.emoji) != settings.emoji:
+                return
+            if payload.channel_id == settings.channel_id: return
+            channel = guild.get_channel(payload.channel_id)
+            if channel is None or not hasattr(channel, "fetch_message"): return
+            source = await channel.fetch_message(payload.message_id)
+            if source.author.bot or source.channel.id == settings.channel_id: return
+            reaction = next((item for item in source.reactions if str(item.emoji) == settings.emoji), None)
+            count = int(reaction.count if reaction is not None else 0)
+            async with self.database.session() as session:
+                service = CommunityService(session)
+                entry = await service.get_starboard_entry(guild.id, source.id)
+            if count < settings.threshold:
+                if entry is not None and entry.starboard_message_id:
+                    star_channel = guild.get_channel(settings.channel_id)
+                    if star_channel is not None:
+                        try:
+                            old = await star_channel.fetch_message(entry.starboard_message_id)
+                            await old.delete(reason="Calypsa starboard threshold no longer met")
+                        except discord.NotFound: pass
+                if entry is not None:
+                    async with self.database.session() as session:
+                        await CommunityService(session).remove_starboard_entry(guild.id, source.id)
+                return
+            star_channel = guild.get_channel(settings.channel_id)
+            if star_channel is None or not hasattr(star_channel, "send"): return
+            embed = discord.Embed(description=(source.content[:1900] or "*No text content*"), color=discord.Color.gold(), timestamp=source.created_at)
+            embed.set_author(name=str(source.author), icon_url=source.author.display_avatar.url)
+            embed.add_field(name="Source", value=f"[Jump to message]({source.jump_url}) · {count} {settings.emoji}", inline=False)
+            embed.set_footer(text=f"Starboard · {source.channel.name}")
+            if entry is not None and entry.starboard_message_id:
+                try:
+                    star_message = await star_channel.fetch_message(entry.starboard_message_id)
+                    await star_message.edit(embed=embed)
+                    starboard_id = star_message.id
+                except discord.NotFound:
+                    star_message = await star_channel.send(embed=embed)
+                    starboard_id = star_message.id
+            else:
+                star_message = await star_channel.send(embed=embed)
+                starboard_id = star_message.id
+            async with self.database.session() as session:
+                await CommunityService(session).upsert_starboard_entry(guild.id, source.id, source.channel.id, source.author.id, count, starboard_id)
+        except (discord.Forbidden, discord.HTTPException):
+            log.warning("Starboard update failed for message %s.", payload.message_id)
+        except Exception:
+            log.exception("Starboard processing failed for message %s.", payload.message_id)
+
+    async def _handle_starboard_message_delete(self, guild: discord.Guild, message_id: int) -> None:
+        if self.database is None: return
+        try:
+            async with self.database.session() as session:
+                entry = await CommunityService(session).get_starboard_entry(guild.id, message_id)
+            if entry is None: return
+            channel = guild.get_channel((await self._starboard_channel_id(guild.id)) or 0)
+            if channel is not None and entry.starboard_message_id:
+                try: await channel.fetch_message(entry.starboard_message_id).delete(reason="Calypsa source message deleted")
+                except discord.NotFound: pass
+            async with self.database.session() as session:
+                await CommunityService(session).remove_starboard_entry(guild.id, message_id)
+        except Exception: log.exception("Starboard source deletion cleanup failed for message %s.", message_id)
+
+    async def _starboard_channel_id(self, guild_id: int) -> int | None:
+        if self.database is None: return None
+        async with self.database.session() as session:
+            settings = await CommunityService(session).get_starboard_settings(guild_id)
+        return settings.channel_id if settings and settings.enabled else None
     async def _temporary_role_expiry_loop(self) -> None:
         await self.wait_until_ready()
         while not self.is_closed():
@@ -1207,9 +1385,11 @@ class CalypsaBot(commands.Bot):
 
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
         await self._handle_reaction_role(payload, add=True)
+        await self._handle_starboard_reaction(payload)
 
     async def on_raw_reaction_remove(self, payload: discord.RawReactionActionEvent) -> None:
         await self._handle_reaction_role(payload, add=False)
+        await self._handle_starboard_reaction(payload)
 
     async def _handle_reaction_role(self, payload: discord.RawReactionActionEvent, *, add: bool) -> None:
         if self.database is None or payload.guild_id is None or (self.user and payload.user_id == self.user.id):
@@ -1604,7 +1784,7 @@ class CalypsaBot(commands.Bot):
             self._audit_reliability_alert_task = None
         # Stop Discord-facing background workers before disposing their shared
         # database engine; otherwise shutdown can leave tasks using a closed pool.
-        for attribute in ("_role_expiry_task", "_community_worker_task"):
+        for attribute in ("_role_expiry_task", "_community_worker_task", "_social_worker_task"):
             task = getattr(self, attribute, None)
             if task is not None:
                 task.cancel()
