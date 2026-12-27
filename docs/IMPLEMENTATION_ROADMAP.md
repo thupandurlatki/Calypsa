@@ -6339,3 +6339,10 @@ both saved channel permission locks and saved global slowmode values. Missing
 channels and ambiguous Discord responses retain their backups for inspection;
 successful restorations are audit-logged and delete only the restored record.
 A new additive migration follows 0067; no released migration is rewritten.
+
+
+Part 682 review follow-up: an existing per-channel emergency slowmode backup
+now blocks a second non-zero override. Use global slowmode zero or lockdown
+disable to restore the initial saved values before applying a new override.
+Global slowmode zero restores saved settings rather than wiping a channel's
+pre-existing slowmode value.

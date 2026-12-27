@@ -1117,3 +1117,4 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify text/forum/media slowmode support is consistent through scheduler, Dashboard API, prefix, slash and Dashboard selectors; purge remains text/announcement-only.
 - [ ] Verify migration 0068 is a linear successor of 0067 and passes PostgreSQL upgrade/current/downgrade checks.
 - [ ] Run channel service/scheduler/API tests, prefix/slash parity checks, Dashboard component tests/build, Python 3.11/3.12/3.13, PostgreSQL restore, container and security-quality jobs.
+- [ ] Verify a repeated non-zero global override is rejected while a backup exists and global slowmode zero restores original channel/forum values.

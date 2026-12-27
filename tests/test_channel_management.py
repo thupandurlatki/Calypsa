@@ -1108,11 +1108,13 @@ async def test_lockdown_slowmode_saves_original_values_once_and_restores_them(ch
             assert saved.original_slowmode_delay == 7
             assert saved.original_default_thread_slowmode_delay == (13 if is_forum else None)
 
-            # Reapplying lockdown slowmode must not replace the first backup.
+            # A second non-zero override must be rejected rather than racing
+            # the first external edit or changing the saved recovery point.
             channel.slowmode_delay = 60
             if is_forum:
                 channel.default_thread_slowmode_delay = 60
-            await service.lockdown_slowmode(channel, actor, 120)
+            with pytest.raises(ChannelManagementError, match="backup already exists"):
+                await service.lockdown_slowmode(channel, actor, 120)
             saved = await session.scalar(select(ChannelLockdownSlowmodeState).where(
                 ChannelLockdownSlowmodeState.guild_id == guild.id,
                 ChannelLockdownSlowmodeState.channel_id == channel.id,
@@ -1120,10 +1122,8 @@ async def test_lockdown_slowmode_saves_original_values_once_and_restores_them(ch
             assert saved is not None
             assert saved.original_slowmode_delay == 7
             assert saved.original_default_thread_slowmode_delay == (13 if is_forum else None)
+            assert channel.edit.await_count == 1
 
-            channel.slowmode_delay = 120
-            if is_forum:
-                channel.default_thread_slowmode_delay = 120
             assert await service.restore_lockdown_slowmode(channel, actor) is True
             assert await session.scalar(select(ChannelLockdownSlowmodeState)) is None
 
@@ -1204,5 +1204,39 @@ async def test_restore_lockdown_slowmodes_keeps_backup_when_channel_has_disappea
             assert restored == 0
             assert failures and "backup retained" in failures[0]
             assert await session.scalar(select(ChannelLockdownSlowmodeState)) is not None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_global_slowmode_zero_restores_original_values_instead_of_wiping_them():
+    from calypsa.models import ChannelLockdownSlowmodeState
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        guild = SimpleNamespace(id=7130, owner_id=7131, me=SimpleNamespace(id=7132))
+        actor = SimpleNamespace(id=guild.owner_id, guild=guild)
+        channel = Mock(spec=discord.TextChannel)
+        channel.id = 7133
+        channel.name = "general"
+        channel.guild = guild
+        channel.slowmode_delay = 11
+        channel.edit = AsyncMock()
+
+        async with sessions() as session:
+            service = ChannelManagementService(session)
+            service._authorize = AsyncMock(return_value=guild.me)
+            await service.lockdown_slowmode(channel, actor, 90)
+            channel.slowmode_delay = 90
+            await service.lockdown_slowmode(channel, actor, 0)
+            assert channel.edit.await_args.kwargs["slowmode_delay"] == 11
+            assert await session.scalar(select(ChannelLockdownSlowmodeState)) is None
+            assert await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.event_type == "channel_lockdown_slowmode_restored",
+                AuditLogEntry.resource_id == channel.id,
+            )) is not None
     finally:
         await engine.dispose()
