@@ -1297,3 +1297,9 @@ Verification tasks will be finalized after the required CI and production checks
 ## Part 701 — preserve synced child-channel overwrites during full lockdown
 
 Verification tasks will be finalized after the required CI and production checks complete; no verification is claimed in this implementation change.
+
+## Part 702 — serialize quarantine disable with configuration updates
+
+Verification tasks will be finalized after the required CI, PostgreSQL
+concurrency and production checks complete; no verification is claimed in this
+implementation change.
