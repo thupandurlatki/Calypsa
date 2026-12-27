@@ -383,11 +383,8 @@ async def security_recovery_request(interaction: discord.Interaction, snapshot_i
 # Discord role lifecycle
 roles_group = app_commands.Group(name="roles", description="Configure autoroles, reaction roles, temporary roles and persistent member-role snapshots.")
 roles_reaction_group = app_commands.Group(name="reaction", description="Manage reaction-role mappings.")
-roles_persist_group = app_commands.Group(name="persist", description="Remember a role for a member after they rejoin.")
-roles_group.add_command(roles_reaction_group)
-roles_group.add_command(roles_persist_group)
-
 roles_persist_group = app_commands.Group(name="persist", description="Enable safe member role snapshots across departures.")
+roles_group.add_command(roles_reaction_group)
 roles_group.add_command(roles_persist_group)
 
 async def _persistent_roles_context(interaction: discord.Interaction):
