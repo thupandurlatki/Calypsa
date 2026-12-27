@@ -1,6 +1,6 @@
 # Calypsa Dashboard Feature Map
 
-Updated: 2026-12-26
+Updated: 2026-12-27
 
 This document records the user-visible scope of the deployed Dashboard frontend, its API-backed operations, and the remaining bot-only execution boundaries. A feature is listed as available only when the deployed UI and a server-authorized API path exist.
 
@@ -27,7 +27,7 @@ The signed-in dashboard currently provides:
 After selecting a server, an operator can open **More server controls** to access the following permission-gated controls. The panel loads data for the selected server and discards late responses from a previously selected server.
 
 - **Community management:** configure suggestion/report destinations, welcome/leave/boost announcements and optional welcome DMs; edit supported welcome placeholders; configure ticket category/staff/transcript settings; queue polls and giveaways; review suggestions; update report statuses; inspect tickets, polls, giveaways and AFK records; queue closure for an open ticket. Greeting settings are audit-logged without copying template bodies into audit details. The live bot delivers announcements on member join/leave and first server-boost transitions. This is the staff management surface, not a replacement for member-facing bot commands.
-- **Role management:** configure/clear autorole, grant temporary roles, inspect existing temporary roles and legacy reaction mappings, and publish/delete reaction, button and dropdown role panels. The role/channel pickers use the API's current server role hierarchy and assignability checks, and the API revalidates the selected channel type so direct callers cannot target voice, category, forum or thread channels; the bot repeats the privileged-permission check at every member interaction so later role edits cannot turn a panel into an elevated self-assignment path.
+- **Role management:** configure/clear autorole, manage persistent member-role mappings that survive leave/rejoin, grant temporary roles, inspect existing temporary roles and legacy reaction mappings, and publish/delete reaction, button and dropdown role panels. The role/channel pickers use the API's current server role hierarchy and assignability checks, and the API revalidates the selected channel type so direct callers cannot target voice, category, forum or thread channels; the bot repeats the privileged-permission check at every member interaction so later role edits cannot turn a panel into an elevated self-assignment path.
 - **Structure recovery:** inspect deleted channel/role snapshots, generate a read-only preview, obtain a short-lived actor-bound authorization and queue an additive restore after a typed confirmation. The live bot performs the Discord resource operation and records the result.
 - **New-member quarantine:** inspect quarantine policy/records, queue configuration or disable actions, and queue release of an active record.
 - **Audit notification operations:** inspect delivery statistics and failed notifications, configure the audit channel/notification state/history retention, and explicitly retry a failed notification. Reliability alert state is displayed, but the extended panel does not currently expose all reliability-alert tuning fields.
