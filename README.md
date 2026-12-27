@@ -2190,6 +2190,11 @@ The on-demand OpenRouter reviewer now recognizes the provider's explicit `openro
 
 ### Part 687 — release documentation status correction
 
+### Part 688 — complete Part 687 release-documentation alignment
+
+Synchronize the README release marker, implementation roadmap and release checklist so the Part 687 documentation correction is recorded consistently. This part is documentation-only and does not change application behavior.
+
+
 Correct the README phase-status marker to reflect the completed Part 686 release verification work. No application code, Dashboard behavior, API contract, database schema, or runtime configuration changes are included.
 
 
@@ -2197,10 +2202,6 @@ Correct the README phase-status marker to reflect the completed Part 686 release
 
 Add a regression test that compares the newest numbered Phase 16 roadmap entry with the README release-status marker and requires the release checklist to include that same part. This prevents the three release-tracking documents from silently drifting apart. No runtime behavior, Dashboard/API contract, RBAC, audit behavior, schema, or migration changes are introduced.
 
-
-### Part 688 — complete Part 687 release-documentation alignment
-
-Synchronize the README release marker, implementation roadmap and release checklist so the Part 687 documentation correction is recorded consistently. This part is documentation-only and does not change application behavior.
 
 ### Part 690 — close release-history numbering gap
 
