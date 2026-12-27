@@ -6359,19 +6359,19 @@ the unused backup. Regression tests cover both the live race and stale-state
 recovery.
 
 
-### Part 680 — persistent member roles
+### Part 683 — persistent member role snapshots
 
 Add an opt-in per-guild persistent-role policy. When enabled, capture a member's currently assignable, non-temporary roles at departure and restore them on rejoin. Exclude @everyone, integration-managed roles, temporary role assignments, roles at or above Calypsa's top role, and roles with administrative/moderation-sensitive permissions. Do not restore roles while a member is quarantined or while the quarantine decision cannot be verified. Persist snapshots in a guild/member-scoped table, keep one latest snapshot per member, provide a staff clear operation, and record capture/restore/configuration/clear audit events. Expose enable/disable/status/clear through prefix and slash commands plus the Dashboard role lifecycle controls. Reuse `roles.manage` and Discord Manage Roles; no broader RBAC grant is introduced.
 
 
-Part 680 safety follow-up: persistent member-role snapshots now exclude both
+Part 683 safety follow-up: persistent member-role snapshots now exclude both
 the guild's configured quarantine role and the member's historical quarantine
 role, including records already marked released. The same exclusion set also
 contains temporary-role assignments and is used for both snapshot capture and
 rejoin restoration.
 
 
-Part 680 concurrency follow-up: the rejoin restore path now takes the same
+Part 683 concurrency follow-up: the rejoin restore path now takes the same
 PostgreSQL per-member quarantine advisory lock used by QuarantineService,
 rechecks the persisted quarantine status, and holds that transaction through
 the Discord role edit. Active, pending, unknown, or malformed states fail
@@ -6379,7 +6379,7 @@ closed. This closes the gap between the initial join-screening check and the
 later role reapplication.
 
 
-Part 680 command compatibility follow-up: the existing `roles persist add|remove|list`
+Part 683 command compatibility follow-up: the existing `roles persist add|remove|list`
 commands remain reserved for staff-managed per-member role mappings (Part 681).
 Guild-wide departure/rejoin snapshots use the separate `roles snapshots
 status|enable|disable|clear` group in both prefix and slash interfaces, so

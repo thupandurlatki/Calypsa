@@ -2170,4 +2170,4 @@ Calypsa adds ServerStats-style live channel counters, safe custom commands/autor
 - Part 679 — Read-only server information commands: add `serverinfo`, `userinfo`, `roleinfo`, `channelinfo` and `membercount` on both prefix and slash surfaces. Shared embeds use current Discord metadata, keep cached member splits explicitly labelled, and are discoverable under Info & Statistics help.
 
 
-- Part 680 — Persistent member roles: opt-in, guild-scoped snapshots retain safe assignable roles across departures and restore them on rejoin. Temporary, managed and privileged moderation/administration roles are excluded; settings are controlled by `roles.manage`, audited, and available in Extended Management.
+- Part 683 — Persistent member roles: opt-in, guild-scoped snapshots retain safe assignable roles across departures and restore them on rejoin. Temporary, managed and privileged moderation/administration roles are excluded; settings are controlled by `roles.manage`, audited, and available in Extended Management.

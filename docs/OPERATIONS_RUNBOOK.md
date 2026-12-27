@@ -2343,7 +2343,7 @@ Persistent mappings are configuration, not a live role-grant bypass. Calypsa rec
 - Only normal roles below Calypsa's highest role are eligible. @everyone, managed/integration roles, temporary roles, and roles carrying administrative or moderation-sensitive permissions are never restored.
 - Members with an active quarantine decision, or whose quarantine lookup failed, do not receive their historical roles. Blacklisted members are still handled by the existing blacklist enforcement path before role restoration.
 - Audit events: `persistent_roles_enabled`, `persistent_roles_disabled`, `persistent_member_roles_captured`, `persistent_member_roles_restored`, `persistent_member_roles_cleared`.
-- Migration `0066_persistent_roles` creates only the setting and snapshot tables. It does not modify existing role, moderation or community data.
+- Migration `0069_persistent_member_role_snapshots` (down-revision `0068_lockdown_slowmode_backups`) creates only the setting and snapshot tables. It does not modify existing role, moderation or community data.
 
 
 - Persistent member-role snapshots exclude the configured quarantine role and the member's historical quarantine role, even if the quarantine record has been released. Temporary role assignments remain excluded from capture and restoration too.
