@@ -1290,9 +1290,4 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 700 — preserve Dashboard guild locks with queued waiters
 
-- [ ] Verify pruning retains an unlocked asyncio lock while a waiter is queued.
-- [ ] Verify the queued waiter acquires the same lock object after release.
-- [ ] Run focused Dashboard API tests and the full required CI matrix.
-- [ ] Verify Part 699 cache expiry, cooldown capacity and lock cleanup regressions still pass.
-- [ ] Verify prefix/slash commands, RBAC, audit events, Dashboard contracts and database schema remain unchanged.
-- [ ] Verify Bot, API and Dashboard production deployments succeed and all services remain healthy.
+Verification tasks will be finalized after the required CI and production checks complete; no verification is claimed in this implementation change.
