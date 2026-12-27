@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 701 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 702 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2277,3 +2277,12 @@ overwrites to synchronized children; locking a category first could cause a
 child's recovery snapshot to capture the temporary lockdown overwrite instead
 of its original permissions. Add a shared ordering helper and regression test.
 No database migration or schema change.
+
+### Part 702 — serialize quarantine disable with configuration updates
+
+Quarantine configuration and disable operations now acquire the same
+guild-scoped PostgreSQL transaction advisory lock before reading or changing
+settings. This prevents a disable operation from racing first-time setup or
+overlapping configuration updates. A regression test verifies the lock is
+acquired before the settings read. No command syntax, RBAC policy, audit
+semantics, schema or migration changes.
