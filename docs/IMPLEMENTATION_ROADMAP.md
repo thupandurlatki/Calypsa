@@ -6307,3 +6307,16 @@ Expose `serverinfo`, `userinfo`, `roleinfo`, `channelinfo` and `membercount` as 
 ### Part 680 — persistent member roles
 
 Add durable guild-scoped member/role mappings that are restored when a member rejoins. Prefix and slash commands expose `roles persist add|remove|list`, the Dashboard Extended Management surface can create/remove mappings, Discord permissions and bot/member role hierarchy are revalidated before any external role change, and configuration changes are audit-logged. Migration `0066_persisted_roles` adds the persistent mapping table with bounded lookup indexes and a unique guild/member/role key.
+
+
+### Part 681 — persistent-role lifecycle and release-gate repair
+
+Close the Part 680 integration gaps discovered by the full CI matrix. Restore saved
+roles on member rejoin only when the bot has Manage Roles and the target role still
+exists, is not managed/default, is not already assigned, and remains below the bot's
+current top role. Audit each successful restoration. Normalize older Dashboard role
+lifecycle responses so newly added arrays remain backward-compatible, import the
+Discord exception types used by the persisted-role API, and align migration 0066's
+guild lookup index with SQLAlchemy metadata. Keep prefix/slash parity, Dashboard
+management, audit semantics, lifecycle safety, migration checks and release
+documentation in the same verification pass.

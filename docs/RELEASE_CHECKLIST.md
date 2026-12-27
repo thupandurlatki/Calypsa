@@ -1090,3 +1090,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the Dashboard can create/remove persistent role mappings and displays current mappings.
 - [ ] Verify migration `0066_persisted_roles` is the single successor of `0065_starboard_channel_index` and passes Alembic upgrade/current/check.
 - [ ] Run Python unit tests, PostgreSQL integration, Dashboard tests and security-quality checks before merge/deploy.
+
+
+## Persistent-role lifecycle and CI regression repair (Part 681)
+
+- [ ] Verify member rejoin restores only existing, non-default, unmanaged roles below Calypsa's current top role.
+- [ ] Verify missing Manage Roles, already-assigned roles, missing roles and Discord API failures do not create duplicate or unsafe assignments.
+- [ ] Verify successful restoration emits a guild-scoped audit event with the member and role IDs.
+- [ ] Verify older Dashboard role-lifecycle payloads without newly introduced arrays still render safely.
+- [ ] Verify Dashboard extension routes import and handle Discord NotFound, Forbidden and HTTPException errors.
+- [ ] Verify migration 0066 creates and removes the guild lookup index and passes PostgreSQL Alembic upgrade/current/check.
+- [ ] Run Python 3.11/3.12/3.13, Ruff/security quality, Dashboard tests/build, PostgreSQL restore integration and container builds before rollout.

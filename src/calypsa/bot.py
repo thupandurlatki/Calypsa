@@ -764,6 +764,55 @@ class CalypsaBot(commands.Bot):
         except Exception:
             log.exception("Autorole processing failed for member %s.", member.id)
 
+    async def _apply_persisted_roles(self, member: discord.Member) -> None:
+        """Restore saved guild roles after a member rejoins, within Discord's live hierarchy."""
+        if self.database is None:
+            return
+        me = member.guild.me
+        if me is None or not me.guild_permissions.manage_roles:
+            return
+        try:
+            async with self.database.session() as session:
+                assignments = await RoleLifecycleService(session).list_persisted_roles(
+                    member.guild.id, member.id, limit=100,
+                )
+            current_role_ids = {role.id for role in member.roles}
+            for assignment in assignments:
+                role = member.guild.get_role(assignment.role_id)
+                if (
+                    role is None
+                    or role.id in current_role_ids
+                    or role.is_default()
+                    or role.managed
+                    or role >= me.top_role
+                ):
+                    continue
+                try:
+                    await member.add_roles(
+                        role,
+                        reason="Calypsa persisted role reapplication",
+                    )
+                except (discord.Forbidden, discord.HTTPException):
+                    log.warning(
+                        "Could not restore persisted role %s for member %s in guild %s.",
+                        assignment.role_id, member.id, member.guild.id,
+                    )
+                    continue
+                current_role_ids.add(role.id)
+                await self._audit_event(
+                    member.guild,
+                    "persisted_role_reapplied",
+                    target_id=member.id,
+                    resource_type="discord_role",
+                    resource_id=role.id,
+                    details={"role_id": role.id},
+                )
+        except Exception:
+            log.exception(
+                "Persisted-role restoration failed for member %s in guild %s.",
+                member.id, member.guild.id,
+            )
+
     @staticmethod
     def _social_counter_value(guild: discord.Guild, metric: str) -> int:
         members = guild.members

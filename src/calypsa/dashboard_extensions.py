@@ -11,6 +11,7 @@ from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
+import discord
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr

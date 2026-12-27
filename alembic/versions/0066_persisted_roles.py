@@ -20,7 +20,14 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("guild_id", "user_id", "role_id", name="uq_persisted_discord_role"),
     )
+    op.create_index(
+        "ix_persisted_discord_roles_guild_id",
+        "persisted_discord_roles",
+        ["guild_id"],
+        unique=False,
+    )
 
 
 def downgrade() -> None:
+    op.drop_index("ix_persisted_discord_roles_guild_id", table_name="persisted_discord_roles")
     op.drop_table("persisted_discord_roles")

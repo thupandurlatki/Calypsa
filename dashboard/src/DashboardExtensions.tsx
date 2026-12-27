@@ -298,10 +298,21 @@ export default function DashboardExtensions({ guildId }: Props) {
       setStickyChannel(socialValue?.sticky[0]?.channel_id ?? "");
       setModStats(statsData as ModStats);
       setJobs((jobsData as {jobs: typeof jobs}).jobs ?? []);
-      setRoles(rolesData as RoleData | null);
+      const rawRolesData = rolesData as RoleData | null;
+      const normalizedRolesData: RoleData | null = rawRolesData ? {
+        ...rawRolesData,
+        reaction_roles: Array.isArray(rawRolesData.reaction_roles) ? rawRolesData.reaction_roles : [],
+        reaction_panels: Array.isArray(rawRolesData.reaction_panels) ? rawRolesData.reaction_panels : [],
+        reaction_role_conflicts: Array.isArray(rawRolesData.reaction_role_conflicts)
+          ? rawRolesData.reaction_role_conflicts
+          : [],
+        temporary_roles: Array.isArray(rawRolesData.temporary_roles) ? rawRolesData.temporary_roles : [],
+        persisted_roles: Array.isArray(rawRolesData.persisted_roles) ? rawRolesData.persisted_roles : [],
+      } : null;
+      setRoles(normalizedRolesData);
       setRoleCatalog((roleCatalogData as RoleCatalogData).roles ?? []);
       setRoleChannels((roleChannelData as RoleChannelData).channels ?? []);
-      setAutoroleRole((rolesData as RoleData | null)?.autorole ?? "");
+      setAutoroleRole(normalizedRolesData?.autorole ?? "");
       setRecovery(recoveryData as RecoveryData | null);
       setAudit(auditData as AuditData | null);
       setQuarantine(quarantineData as QuarantineData | null);

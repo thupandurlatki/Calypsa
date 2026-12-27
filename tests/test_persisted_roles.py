@@ -93,7 +93,12 @@ async def test_apply_persisted_roles_reapplies_only_manageable_missing_roles(mon
         (8001, "Calypsa persisted role reapplication"),
     ]
     assert audited == [
-        ("persisted_role_reapplied", {"role_id": 8001}),
+        ("persisted_role_reapplied", {
+            "target_id": 5001,
+            "resource_type": "discord_role",
+            "resource_id": 8001,
+            "details": {"role_id": 8001},
+        }),
     ]
 
 
