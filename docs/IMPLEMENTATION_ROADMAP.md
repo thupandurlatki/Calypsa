@@ -6252,3 +6252,18 @@ unavailable for missing or future timestamps. The classification does not
 assert that an account is fake, change invite attribution, or automatically
 punish a member. No new schema, permission, command, or configuration value is
 required.
+
+### Part 672 — Invite Tracker prefix/slash command access
+
+Expose the durable invite data already collected by Parts 668–671 through
+matching prefix and slash commands. invites reports the caller's confirmed
+invite total and up to five recent joins; inspecting another member requires
+the existing community.manage permission. invite-leaderboard shows the top ten
+inviters, using the existing guild-scoped confirmed-attribution query. Both
+commands exclude ambiguous and unknown records and clearly label the tracking
+boundary. No new permission, table, migration, or Railway variable is introduced.
+
+The compatibility pass keeps automatic help discovery and the full prefix /
+slash command inventory parity test authoritative. Dashboard Invite Tracker
+history and its leaderboard remain available to community.manage users; this
+part adds a command surface rather than duplicating Dashboard controls.

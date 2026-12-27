@@ -1028,3 +1028,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify missing timestamps and future account-creation timestamps show unavailable and do not trigger the signal.
 - [ ] Verify the Dashboard signal is informational and does not automatically punish or modify member state.
 - [ ] Run serializer/API and Dashboard component tests, Python matrix, PostgreSQL, Dashboard build, containers and security checks.
+
+## Invite Tracker command parity (Part 672)
+
+- [ ] Verify prefix and slash invites show the same guild-scoped confirmed count and recent join rows.
+- [ ] Verify a member can inspect their own statistics without a new RBAC grant.
+- [ ] Verify inspecting another member is denied without community.manage and allowed with it.
+- [ ] Verify invite-leaderboard ranks only source=invite rows with non-null inviter IDs; ambiguous/unknown rows are excluded.
+- [ ] Verify ties remain deterministic and the leaderboard is capped at ten in both command surfaces.
+- [ ] Verify automatic help includes both commands and the complete prefix/slash inventory parity test passes.
+- [ ] Run community service tests, command parity tests, Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, container builds and security checks before rollout.

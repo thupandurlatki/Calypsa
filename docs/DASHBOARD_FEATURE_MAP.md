@@ -183,3 +183,5 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - **Part 669:** Extended Management adds a top-inviter leaderboard. Only confirmed single-invite-use increases contribute; ambiguous/unknown joins are excluded, and ties are ordered deterministically.
 
 - **Part 671:** Recent invite activity reports account age at join and highlights accounts younger than seven full days. Unknown/future creation timestamps are shown as unavailable, and no automated moderation action is taken.
+
+- Part 672 — Invite Tracker command parity: the bot exposes the same confirmed-attribution metrics through invites and invite-leaderboard on prefix and slash surfaces. Dashboard recent-join history and top-ten leaderboard stay guild-scoped and permission-gated through community.manage; no duplicate Dashboard form or new API route is needed.

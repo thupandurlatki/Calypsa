@@ -383,6 +383,30 @@ class CommunityService:
             if row.inviter_id is not None
         ]
 
+    async def invite_stats_for_inviter(
+        self, guild_id: int, inviter_id: int, *, recent_limit: int = 5,
+    ) -> tuple[int, list[GuildMemberInviteAttribution]]:
+        """Return confirmed invite count and recent attributed joins for one inviter."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        inviter_id = self._validate_id(inviter_id, "Inviter ID")
+        if type(recent_limit) is not int or not 1 <= recent_limit <= 10:
+            raise ValueError("Recent invite limit must be between 1 and 10.")
+        filters = (
+            GuildMemberInviteAttribution.guild_id == guild_id,
+            GuildMemberInviteAttribution.inviter_id == inviter_id,
+            GuildMemberInviteAttribution.source == "invite",
+        )
+        confirmed_count = await self.session.scalar(
+            select(func.count(GuildMemberInviteAttribution.id)).where(*filters)
+        )
+        recent = list((await self.session.scalars(
+            select(GuildMemberInviteAttribution).where(*filters).order_by(
+                GuildMemberInviteAttribution.joined_at.desc(),
+                GuildMemberInviteAttribution.id.desc(),
+            ).limit(recent_limit)
+        )).all())
+        return int(confirmed_count or 0), recent
+
     async def remove_invite_snapshot(self, guild_id: int, code: str) -> bool:
         guild_id = self._validate_id(guild_id, "Guild ID")
         if not isinstance(code, str) or not code.isascii() or not 1 <= len(code) <= 32:

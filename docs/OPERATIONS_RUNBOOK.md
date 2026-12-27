@@ -2295,3 +2295,11 @@ The Invite activity list also flags accounts created fewer than seven full
 days before joining. This is an informational review signal, not proof that an
 account is fake; it never triggers automatic moderation. Missing or
 inconsistent timestamps are reported as unavailable.
+
+## Invite Tracker command behavior (Part 672)
+
+- invites (or /invites) shows the caller's confirmed invite count and up to five recent joins.
+- Supplying another member is restricted to users with community.manage.
+- invite-leaderboard (or /invite-leaderboard) shows the top ten inviters for the current guild.
+- Only confirmed single-use invite increments count. Ambiguous and unavailable invite reads are deliberately excluded; the command does not reconstruct historical counts from Discord.
+- Invite counts begin when Calypsa's durable invite tracker is enabled and a valid baseline exists. A zero count does not imply that a member has never invited anyone before tracking started.

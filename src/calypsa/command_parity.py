@@ -525,6 +525,71 @@ async def community_review(interaction: discord.Interaction, suggestion_id: int,
     await interaction.response.send_message(f"Suggestion **#{item.id}** marked **{status.value}**.", ephemeral=True)
 
 
+@app_commands.command(name="invites", description="View confirmed invite stats for yourself or a member.")
+@app_commands.guild_only()
+@app_commands.describe(member="Another member (requires community.manage); leave empty to view your own stats")
+async def invite_stats_command(
+    interaction: discord.Interaction, member: discord.Member | None = None,
+) -> None:
+    ctx = await _context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    target = member or actor
+    async with db.session() as session:
+        if target.id != actor.id:
+            subject = Subject(
+                guild_id=guild.id, user_id=actor.id,
+                is_guild_owner=(actor.id == guild.owner_id),
+            )
+            if not (await RBACService(session).check(subject, "community.manage")).allowed:
+                await interaction.response.send_message(
+                    "Missing Calypsa permission: community.manage to view another member's invite statistics.",
+                    ephemeral=True,
+                )
+                return
+        confirmed_count, recent = await CommunityService(session).invite_stats_for_inviter(
+            guild.id, target.id, recent_limit=5,
+        )
+    lines = []
+    for item in recent:
+        joined_at = item.joined_at
+        if joined_at.tzinfo is None:
+            joined_at = joined_at.replace(tzinfo=UTC)
+        lines.append(f"• <@{item.member_id}> — {discord.utils.format_dt(joined_at, style='R')}")
+    description = f"**Confirmed invites:** {confirmed_count}"
+    if lines:
+        description += "\n\n**Recent confirmed joins**\n" + "\n".join(lines)
+    else:
+        description += "\n\nNo confirmed invite attributions have been recorded for this member yet."
+    embed = discord.Embed(
+        title=f"Invite stats · {discord.utils.escape_markdown(target.display_name)}",
+        description=description,
+        color=discord.Color.blurple(),
+    )
+    embed.set_footer(text="Only confirmed single-use increases count. Ambiguous/unknown joins are excluded; tracking starts when Calypsa is enabled.")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+@app_commands.command(name="invite-leaderboard", description="Show the top ten inviters using confirmed invite tracking.")
+@app_commands.guild_only()
+async def invite_leaderboard_command(interaction: discord.Interaction) -> None:
+    ctx = await _context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, _actor = ctx
+    async with db.session() as session:
+        leaderboard = await CommunityService(session).top_invite_leaderboard(guild.id, limit=10)
+    lines = [
+        f"**{position}.** <@{row['inviter_id']}> — **{row['invite_count']}** confirmed"
+        for position, row in enumerate(leaderboard, start=1)
+    ]
+    description = "\n".join(lines) if lines else "No confirmed invite attributions have been recorded yet."
+    embed = discord.Embed(title="Invite leaderboard", description=description, color=discord.Color.gold())
+    embed.set_footer(text="Only confirmed single-use invite increases are counted. Ambiguous/unknown joins are excluded.")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
 @app_commands.command(name="suggest", description="Submit a community suggestion.")
 async def suggest_command(interaction: discord.Interaction, content: str):
     ctx = await _context(interaction, "community.suggest")
@@ -1446,5 +1511,5 @@ def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
     for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, mute_role_group, schedule_group, backup_group):
         tree.add_command(group)
-    for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
+    for command in (invite_stats_command, invite_leaderboard_command, suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
         tree.add_command(command)

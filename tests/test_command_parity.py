@@ -427,3 +427,15 @@ def test_lockdown_slash_command_matches_prefix_modes():
     assert slash._params["seconds"].max_value == 21600
     assert slash._params["seconds"].required is False
     assert panic_command.name == "panic"
+
+def test_invite_tracker_command_surface_has_prefix_and_slash_parity():
+    from calypsa.command_parity import invite_leaderboard_command, invite_stats_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix_names = {command.name for command in PrefixCommands.__cog_commands__}
+    assert {"invites", "invite-leaderboard"} <= prefix_names
+    assert {invite_stats_command.name, invite_leaderboard_command.name} == {
+        "invites", "invite-leaderboard",
+    }
+    assert invite_stats_command.guild_only
+    assert invite_leaderboard_command.guild_only
