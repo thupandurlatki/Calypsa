@@ -216,3 +216,36 @@ def test_invite_tracker_commands_are_discoverable_in_community_help():
     slash_rendered = "\\n".join(field.value for field in slash_fields)
     assert "`/invites" in slash_rendered
     assert "`/invite-leaderboard" in slash_rendered
+
+
+def test_info_commands_are_discoverable_in_prefix_and_slash_help():
+    from types import SimpleNamespace
+
+    from calypsa.command_parity import register_parity_commands
+    from calypsa.help_ui import CATEGORY_LABELS, prefix_help_pages, slash_help_pages
+    from calypsa.prefix_commands import PrefixCommands
+
+    names = {"serverinfo", "userinfo", "roleinfo", "channelinfo", "membercount"}
+    assert all(CATEGORY_LABELS[name] == "Info & Statistics" for name in names)
+    prefix_commands = [
+        command for command in PrefixCommands.__cog_commands__
+        if command.name in names
+    ]
+    prefix_pages = prefix_help_pages(SimpleNamespace(commands=prefix_commands), ";")
+    prefix_text = "\n".join(
+        f"{field.name}\n{field.value}"
+        for page in prefix_pages for field in page.fields
+    )
+    for name in names:
+        assert f"`;{name}" in prefix_text
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_parity_commands(tree)
+    slash_pages = slash_help_pages(tree, ";")
+    slash_text = "\n".join(
+        f"{field.name}\n{field.value}"
+        for page in slash_pages for field in page.fields
+    )
+    for name in names:
+        assert f"`/{name}" in slash_text

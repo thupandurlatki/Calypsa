@@ -31,6 +31,10 @@ from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 from calypsa.help_ui import HelpPaginator, prefix_help_pages
+from calypsa.info_commands import (
+    channel_info_embed, member_count_embed, role_info_embed,
+    server_info_embed, user_info_embed,
+)
 from calypsa.health import collect_health_snapshot, health_summary
 from calypsa.voice_support import run_voice_loopback_test
 
@@ -3245,3 +3249,53 @@ class PrefixCommands(commands.Cog):
         database, guild, _ = allowed
         async with database.session() as session: removed = await CommunityService(session).remove_sticky(guild.id, channel.id)
         await ctx.reply("Sticky message removed." if removed else "Sticky message not found.", mention_author=False)
+
+    @commands.command(name="serverinfo")
+    async def server_info_prefix(self, ctx: commands.Context) -> None:
+        """Show read-only server information."""
+        if ctx.guild is None:
+            await ctx.reply("This command can only be used in a server.", mention_author=False)
+            return
+        await ctx.reply(embed=server_info_embed(ctx.guild), mention_author=False)
+
+    @commands.command(name="userinfo")
+    async def user_info_prefix(self, ctx: commands.Context, member: discord.Member | None = None) -> None:
+        """Show public account and server-membership information for a member."""
+        if ctx.guild is None:
+            await ctx.reply("This command can only be used in a server.", mention_author=False)
+            return
+        target = member or ctx.author
+        if not isinstance(target, discord.Member) or target.guild.id != ctx.guild.id:
+            await ctx.reply("Choose a member from this server.", mention_author=False)
+            return
+        await ctx.reply(embed=user_info_embed(target), mention_author=False)
+
+    @commands.command(name="roleinfo")
+    async def role_info_prefix(self, ctx: commands.Context, role: discord.Role) -> None:
+        """Show public details and permissions for a server role."""
+        if ctx.guild is None:
+            await ctx.reply("This command can only be used in a server.", mention_author=False)
+            return
+        if role.guild.id != ctx.guild.id:
+            await ctx.reply("Choose a role from this server.", mention_author=False)
+            return
+        await ctx.reply(embed=role_info_embed(role), mention_author=False)
+
+    @commands.command(name="channelinfo")
+    async def channel_info_prefix(self, ctx: commands.Context, channel: discord.abc.GuildChannel) -> None:
+        """Show public details for a server channel."""
+        if ctx.guild is None:
+            await ctx.reply("This command can only be used in a server.", mention_author=False)
+            return
+        if channel.guild.id != ctx.guild.id:
+            await ctx.reply("Choose a channel from this server.", mention_author=False)
+            return
+        await ctx.reply(embed=channel_info_embed(channel), mention_author=False)
+
+    @commands.command(name="membercount")
+    async def member_count_prefix(self, ctx: commands.Context) -> None:
+        """Show the current server member total."""
+        if ctx.guild is None:
+            await ctx.reply("This command can only be used in a server.", mention_author=False)
+            return
+        await ctx.reply(embed=member_count_embed(ctx.guild), mention_author=False)

@@ -19,6 +19,10 @@ from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
+from calypsa.info_commands import (
+    channel_info_embed, member_count_embed, role_info_embed,
+    server_info_embed, user_info_embed,
+)
 
 log = logging.getLogger(__name__)
 
@@ -1641,6 +1645,68 @@ async def sticky_remove(interaction: discord.Interaction, channel: discord.TextC
     async with db.session() as session: removed = await CommunityService(session).remove_sticky(guild.id, channel.id)
     await interaction.response.send_message("Sticky message removed." if removed else "Sticky message not found.", ephemeral=True)
 
+
+# Read-only server information commands
+@app_commands.command(name="serverinfo", description="Show server ownership, membership, channels and settings.")
+@app_commands.guild_only()
+async def server_info_command(interaction: discord.Interaction) -> None:
+    guild = interaction.guild
+    if guild is None:
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    await interaction.response.send_message(embed=server_info_embed(guild))
+
+
+@app_commands.command(name="userinfo", description="Show public account and server-membership information for a member.")
+@app_commands.guild_only()
+async def user_info_command(interaction: discord.Interaction, member: discord.Member | None = None) -> None:
+    guild = interaction.guild
+    if guild is None:
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    target = member or interaction.user
+    if not isinstance(target, discord.Member) or target.guild.id != guild.id:
+        await interaction.response.send_message("Choose a member from this server.", ephemeral=True)
+        return
+    await interaction.response.send_message(embed=user_info_embed(target))
+
+
+@app_commands.command(name="roleinfo", description="Show details and enabled permissions for a server role.")
+@app_commands.guild_only()
+async def role_info_command(interaction: discord.Interaction, role: discord.Role) -> None:
+    guild = interaction.guild
+    if guild is None:
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    if role.guild.id != guild.id:
+        await interaction.response.send_message("Choose a role from this server.", ephemeral=True)
+        return
+    await interaction.response.send_message(embed=role_info_embed(role))
+
+
+@app_commands.command(name="channelinfo", description="Show details for a text, voice, stage, forum or category channel.")
+@app_commands.guild_only()
+async def channel_info_command(interaction: discord.Interaction, channel: discord.abc.GuildChannel) -> None:
+    guild = interaction.guild
+    if guild is None:
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    if channel.guild.id != guild.id:
+        await interaction.response.send_message("Choose a channel from this server.", ephemeral=True)
+        return
+    await interaction.response.send_message(embed=channel_info_embed(channel))
+
+
+@app_commands.command(name="membercount", description="Show the current server member total.")
+@app_commands.guild_only()
+async def member_count_command(interaction: discord.Interaction) -> None:
+    guild = interaction.guild
+    if guild is None:
+        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        return
+    await interaction.response.send_message(embed=member_count_embed(guild))
+
+
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
     for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, mute_role_group, schedule_group, backup_group, counter_group, custom_commands_group, starboard_group, sticky_group):
@@ -1648,5 +1714,7 @@ def register_parity_commands(tree: app_commands.CommandTree) -> None:
     for command in (
         invite_stats_command, invite_leaderboard_command, suggest_command, report_command,
         poll_command, poll_results_command, afk_command, case_note_command, case_notes_command,
+        server_info_command, user_info_command, role_info_command, channel_info_command,
+        member_count_command,
     ):
         tree.add_command(command)
