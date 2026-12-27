@@ -151,6 +151,7 @@ class ChannelLockdownSlowmodeState(Base):
     original_slowmode_delay: Mapped[int] = mapped_column(Integer, nullable=False)
     original_default_thread_slowmode_delay: Mapped[int | None] = mapped_column(Integer, nullable=True)
     locked_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 

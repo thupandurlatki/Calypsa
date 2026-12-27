@@ -1119,3 +1119,10 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Run channel service/scheduler/API tests, prefix/slash parity checks, Dashboard component tests/build, Python 3.11/3.12/3.13, PostgreSQL restore, container and security-quality jobs.
 - [ ] Verify a repeated non-zero global override is rejected while a backup exists and global slowmode zero restores original channel/forum values.
 - [ ] Verify the scheduled Dashboard lockdown worker executes global slowmode for forum/media channels and excludes voice channels.
+
+
+## Global lockdown slowmode concurrency checks (Part 682)
+
+- [ ] Verify a concurrent `lockdown disable` cannot overtake a non-zero slowmode API edit after the durable backup is written.
+- [ ] Verify an interrupted apply remains fail-closed during its five-minute recovery window and can restore the original text/forum/media values after that window.
+- [ ] Verify success, ambiguous API outcomes and definite rejections transition or retain the backup state correctly, with audit evidence preserved.

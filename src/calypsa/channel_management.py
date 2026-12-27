@@ -1,6 +1,8 @@
 """Permission-checked channel management with reversible permission locks."""
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import discord
 import logging
 from sqlalchemy import func, select
@@ -497,6 +499,7 @@ class ChannelManagementService:
                     if isinstance(channel, discord.ForumChannel) else None
                 ),
                 locked_by=actor.id,
+                status="applying",
             )
             self.session.add(state)
             # Persist the recovery point before the external Discord mutation.
@@ -535,6 +538,8 @@ class ChannelManagementService:
             )
         except discord.HTTPException as exc:
             if _discord_outcome_is_ambiguous(exc):
+                if state is not None:
+                    state.status = "active"
                 self.session.add(AuditLogEntry(
                     guild_id=channel.guild.id,
                     event_type="channel_lockdown_slowmode_outcome_unknown",
@@ -556,6 +561,8 @@ class ChannelManagementService:
             ) from exc
         except Exception as exc:
             log.exception("Server-wide slowmode outcome is unknown for channel %s.", channel.id)
+            if state is not None:
+                state.status = "active"
             self.session.add(AuditLogEntry(
                 guild_id=channel.guild.id,
                 event_type="channel_lockdown_slowmode_outcome_unknown",
@@ -569,6 +576,8 @@ class ChannelManagementService:
             raise ChannelManagementError(
                 "Server-wide slowmode outcome is unknown; the original values were retained. Inspect before retrying."
             ) from exc
+        if state is not None:
+            state.status = "active"
         self.session.add(AuditLogEntry(
             guild_id=channel.guild.id,
             event_type="channel_lockdown_slowmode",
@@ -599,6 +608,26 @@ class ChannelManagementService:
         )
         if state is None:
             return False
+        if state.status == "applying":
+            started_at = state.created_at
+            if started_at is None or not isinstance(started_at, datetime):
+                raise ChannelManagementError(
+                    "A global slowmode update is still pending; its start time is unavailable, so the backup was retained."
+                )
+            if started_at.tzinfo is None:
+                started_at = started_at.replace(tzinfo=UTC)
+            if datetime.now(UTC) - started_at < timedelta(minutes=5):
+                raise ChannelManagementError(
+                    "A global slowmode update is still in progress. Retry lockdown disable after it completes; "
+                    "if the bot stopped during the update, retry after five minutes for safe recovery."
+                )
+            # The original apply did not finish its state transition. After the
+            # bounded recovery window it is no longer treated as an active call.
+            state.status = "active"
+        elif state.status != "active":
+            raise ChannelManagementError(
+                "Saved global slowmode state has an unsupported status; the backup was retained for inspection."
+            )
         if type(state.original_slowmode_delay) is not int or not 0 <= state.original_slowmode_delay <= 21600:
             raise ChannelManagementError(
                 "Saved slowmode state is malformed; it was retained for manual inspection."

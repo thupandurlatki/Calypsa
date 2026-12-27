@@ -6346,3 +6346,14 @@ now blocks a second non-zero override. Use global slowmode zero or lockdown
 disable to restore the initial saved values before applying a new override.
 Global slowmode zero restores saved settings rather than wiping a channel's
 pre-existing slowmode value.
+
+
+Part 682 concurrency follow-up: saved global slowmode backups now carry an
+explicit `applying` state until the Discord edit has returned. A concurrent
+`lockdown disable` cannot restore and delete the recovery point while that
+edit is still in flight. A process interrupted during the external call leaves
+the backup fail-closed; after five minutes, a later restore can recover the
+saved original values. Completed and ambiguous responses transition the
+backup out of the in-flight state, while definite Discord rejection removes
+the unused backup. Regression tests cover both the live race and stale-state
+recovery.

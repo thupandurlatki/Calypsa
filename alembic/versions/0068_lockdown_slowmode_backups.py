@@ -17,6 +17,7 @@ def upgrade() -> None:
         sa.Column("original_slowmode_delay", sa.Integer(), nullable=False),
         sa.Column("original_default_thread_slowmode_delay", sa.Integer(), nullable=True),
         sa.Column("locked_by", sa.BigInteger(), nullable=False),
+        sa.Column("status", sa.String(length=16), server_default="active", nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint(
