@@ -1162,3 +1162,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the parser self-test accepts a known free model, rejects a non-free model ID, and separately rejects malformed command syntax.
 - [ ] Verify the GitHub Actions test workflow fails if the parser guard or non-free regression case is removed; this validation must not call OpenRouter or consume model quota.
 - [ ] Verify the runtime static allowlist and second `:free` suffix check remain in place, with owner-only same-repository PR access and advisory-only review permissions unchanged.
+
+
+## Quarantine-gated staff-managed persisted roles (Part 685)
+
+- [ ] Verify staff-managed persisted role restoration acquires the same per-member quarantine advisory lock used by quarantine assignment and snapshot restoration.
+- [ ] Verify active, pending, unknown, and malformed quarantine states fail closed before staff mappings are loaded or applied.
+- [ ] Verify the lock/transaction remains open through Discord role edits, preventing a concurrent quarantine assignment race.
+- [ ] Verify ordinary eligible members still receive only missing, manageable, non-managed roles and audit events remain intact.

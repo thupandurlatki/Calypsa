@@ -2176,3 +2176,8 @@ Calypsa adds ServerStats-style live channel counters, safe custom commands/autor
 ### Part 684 — reject non-free AI review model IDs at the parser boundary
 
 The owner-only `/ai-review` comment parser now rejects a model identifier that does not end in `:free` before returning a parsed request. A dedicated self-test covers a syntactically valid non-free identifier, while the existing runtime static allowlist and suffix check remain in place. The GitHub Actions test workflow guards both the parser rule and its regression case. This is an internal engineering-review workflow only; it adds no Calypsa bot command, Dashboard control, RBAC permission, or database migration.
+
+
+### Part 685 — quarantine-gate staff-managed persisted role reapplication
+
+The staff-managed per-member persisted-role restore path now acquires the same durable per-member quarantine lock used by quarantine assignment and departure-snapshot restoration. Active, pending, unknown, or malformed quarantine states fail closed before staff mappings are read or applied. The transaction remains open through Discord role edits to prevent a concurrent quarantine race. Regression coverage verifies the lock is acquired for normal restoration and that a denied/quarantined member never loads or receives staff-managed role mappings. Prefix/slash commands, help, RBAC, dashboard controls, and schema are unchanged; this is a lifecycle safety correction to an existing feature.

@@ -83,12 +83,20 @@ async def test_apply_persisted_roles_reapplies_only_manageable_missing_roles(mon
     async def audit_event(_guild, event_type: str, **details):
         audited.append((event_type, details))
 
+    lock_calls = []
+
+    async def allow_restore(_self, guild_id: int, user_id: int) -> bool:
+        lock_calls.append((guild_id, user_id))
+        return True
+
+    monkeypatch.setattr(RoleLifecycleService, "lock_persistent_role_restore", allow_restore)
     monkeypatch.setattr(RoleLifecycleService, "list_persisted_roles", persisted_rows)
     bot._audit_event = audit_event
 
     member = FakeMember(guild)
     await bot._apply_persisted_roles(member)
 
+    assert lock_calls == [(950, 5001)]
     assert member.added_roles == [
         (8001, "Calypsa persisted role reapplication"),
     ]
@@ -100,6 +108,36 @@ async def test_apply_persisted_roles_reapplies_only_manageable_missing_roles(mon
             "details": {"role_id": 8001},
         }),
     ]
+
+
+@pytest.mark.asyncio
+async def test_apply_persisted_roles_fails_closed_for_quarantined_members(monkeypatch):
+    bot = object.__new__(CalypsaBot)
+    bot.database = FakeDatabase()
+    role = FakeRole(8001, 1)
+    guild = SimpleNamespace(
+        id=950,
+        me=SimpleNamespace(
+            guild_permissions=SimpleNamespace(manage_roles=True),
+            top_role=FakeRole(9000, 5),
+        ),
+    )
+    guild.get_role = {8001: role}.get
+    member = FakeMember(guild)
+
+    async def deny_restore(_self, guild_id: int, user_id: int) -> bool:
+        assert (guild_id, user_id) == (950, 5001)
+        return False
+
+    async def persisted_rows(_self, guild_id: int, user_id: int, *, limit: int = 100):
+        pytest.fail("Persisted role mappings must not be loaded for quarantined members.")
+
+    monkeypatch.setattr(RoleLifecycleService, "lock_persistent_role_restore", deny_restore)
+    monkeypatch.setattr(RoleLifecycleService, "list_persisted_roles", persisted_rows)
+
+    await bot._apply_persisted_roles(member)
+
+    assert member.added_roles == []
 
 
 @pytest.mark.asyncio
