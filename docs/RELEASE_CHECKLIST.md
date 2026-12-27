@@ -1183,3 +1183,11 @@ Use this checklist for every production release. CI success and production appro
 
 - [ ] Confirm the README phase-status marker reflects the latest completed release-verification part.
 - [ ] Confirm the roadmap and release checklist describe the documentation-only change without implying runtime functionality or a Dashboard behavior change.
+
+
+## Automated release-documentation consistency guard (Part 689)
+
+- [ ] Verify the CI regression test discovers the latest numbered Phase 16 roadmap part.
+- [ ] Verify the README Phase 16 status marker equals that latest part number.
+- [ ] Verify the release checklist contains an entry for the same latest part.
+- [ ] Verify the test fails when any of the three documents is intentionally made stale.
