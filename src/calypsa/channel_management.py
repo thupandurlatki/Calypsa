@@ -499,7 +499,27 @@ class ChannelManagementService:
             )
             self.session.add(state)
             # Persist the recovery point before the external Discord mutation.
-            await self.session.commit()
+            # The PostgreSQL advisory lock serializes normal production writes;
+            # the unique constraint remains the final guard for concurrent
+            # SQLite/test or future supported-dialect calls.
+            try:
+                await self.session.commit()
+            except IntegrityError as exc:
+                await self.session.rollback()
+                existing = await self.session.scalar(
+                    select(ChannelLockdownSlowmodeState).where(
+                        ChannelLockdownSlowmodeState.guild_id == channel.guild.id,
+                        ChannelLockdownSlowmodeState.channel_id == channel.id,
+                    )
+                )
+                if existing is not None:
+                    raise ChannelManagementError(
+                        "A global slowmode backup already exists for this channel. "
+                        "Restore it before applying another global value."
+                    ) from exc
+                raise ChannelManagementError(
+                    "Could not safely persist the global slowmode recovery point; Discord was not changed."
+                ) from exc
             created_state = True
 
         edit_values: dict[str, int] = {"slowmode_delay": seconds}
