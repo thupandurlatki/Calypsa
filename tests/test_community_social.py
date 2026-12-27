@@ -143,11 +143,11 @@ def test_custom_command_cooldown_cache_prunes_expired_and_caps_growth():
 
 
 @pytest.mark.asyncio
-async def test_starboard_upsert_recovers_from_concurrent_insert_conflict():
-    from sqlalchemy.exc import IntegrityError
-
+async def test_starboard_upsert_atomically_updates_conflicting_projection():
+    # Use SQLAlchemy's default expire_on_commit=True to exercise the same
+    # identity-map behavior as production sessions.
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    sessions = async_sessionmaker(engine)
     try:
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
@@ -156,22 +156,15 @@ async def test_starboard_upsert_recovers_from_concurrent_insert_conflict():
             first = await service.upsert_starboard_entry(
                 GUILD_ID, GUILD_ID + 500, GUILD_ID + 200, ACTOR_ID, 3, GUILD_ID + 600,
             )
-            original_commit = session.commit
-            state = {"raised": False}
-
-            async def commit_with_one_conflict():
-                if not state["raised"]:
-                    state["raised"] = True
-                    await session.rollback()
-                    raise IntegrityError("forced race", {}, Exception("unique"))
-                await original_commit()
-
-            session.commit = commit_with_one_conflict  # type: ignore[method-assign]
-            recovered = await service.upsert_starboard_entry(
-                GUILD_ID, GUILD_ID + 500, GUILD_ID + 200, ACTOR_ID, 7, GUILD_ID + 601,
+            updated = await service.upsert_starboard_entry(
+                GUILD_ID, GUILD_ID + 500, GUILD_ID + 201, ACTOR_ID + 1, 7, GUILD_ID + 601,
             )
-            assert recovered.id == first.id
-            assert recovered.reaction_count == 7
-            assert recovered.starboard_message_id == GUILD_ID + 601
+            assert updated.id == first.id
+            assert updated.guild_id == GUILD_ID
+            assert updated.message_id == GUILD_ID + 500
+            assert updated.channel_id == GUILD_ID + 201
+            assert updated.author_id == ACTOR_ID + 1
+            assert updated.reaction_count == 7
+            assert updated.starboard_message_id == GUILD_ID + 601
     finally:
         await engine.dispose()

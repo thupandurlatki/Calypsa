@@ -2312,6 +2312,6 @@ inconsistent timestamps are reported as unavailable.
 
 ## Community social hardening (Part 678)
 
-- Starboard reaction processing tolerates a concurrent insert race and updates the winning projection instead of leaking an IntegrityError.
+- Starboard reaction processing uses a database-native atomic upsert for the guild/message key, avoiding broad IntegrityError recovery and lost insert races.
 - Prefix `;counter remove <id>` rejects non-numeric and non-positive IDs cleanly.
 - Starboard settings has a dedicated channel lookup index added by migration `0065_starboard_channel_index`.
