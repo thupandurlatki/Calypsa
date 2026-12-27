@@ -78,9 +78,13 @@ No credit purchase is required for the free endpoints. Do not buy credits just t
 - The on-demand workflow enforces a static allowlist and a runtime `:free` suffix check; paid OpenRouter model IDs are rejected even if accidentally added to the dropdown.
 - The workflow currently sends a text diff only. It does not attach screenshots, image files, audio, or video to multimodal models.
 - PR diffs are capped at 120,000 characters and truncated at the last complete line before the limit where possible. If one line alone exceeds the cap, that line is cut with an explicit `[TRUNCATED]` marker. Review comments link to the full PR diff so omitted changes can be inspected.
-- Empty, malformed, unavailable, or rate-limited model responses are treated as failed reviews, not as successful approvals.
+- Empty, malformed, or unavailable model responses fail the review. The provider's explicit `openrouter_free_tier_daily` quota response is handled as a clearly labeled skipped review: the workflow posts a status comment and exits successfully without using paid credits. Other HTTP errors, including unrelated rate limits, still fail normally.
 - AI findings can be wrong. Verify each finding against the actual code and tests before changing anything.
 
 ## Validation
 
 Pull requests that modify this workflow or this document run a validation-only job. It checks the workflow YAML, compiles the embedded Python review script, and executes the secret-redaction self-tests. It does not call an AI model or consume OpenRouter quota.
+
+## Default-branch workflow behavior
+
+Owner-triggered `/ai-review` comments execute the workflow definition from the repository's default branch, not from the pull request's source branch. Keep the default-branch workflow's free-quota handling and validation guard synchronized with the maintained `feat/core-foundation` workflow. When the explicit free daily quota is exhausted, the result is a skip—not a review, approval, or release signal—and required CI remains independent.
