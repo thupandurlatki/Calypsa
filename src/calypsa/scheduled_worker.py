@@ -288,7 +288,21 @@ class ScheduledJobWorker:
                             )
                 except Exception as exc:
                     failures.append(f"{channel.id}: {str(exc)[:180]}")
-        await asyncio.gather(*(one(ch) for ch in channels))
+        if action == "lockdown_full":
+            # Complete every child-channel snapshot before changing category
+            # overwrites; sorting alone is insufficient with concurrent tasks.
+            ordinary_channels = [
+                channel for channel in channels
+                if not isinstance(channel, discord.CategoryChannel)
+            ]
+            category_channels = [
+                channel for channel in channels
+                if isinstance(channel, discord.CategoryChannel)
+            ]
+            await asyncio.gather(*(one(ch) for ch in ordinary_channels))
+            await asyncio.gather(*(one(ch) for ch in category_channels))
+        else:
+            await asyncio.gather(*(one(ch) for ch in channels))
         if failures:
             raise ChannelManagementError("Lockdown partially completed; one or more channels need inspection.")
         return guild_id
