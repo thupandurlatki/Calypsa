@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 698 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 699 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2244,3 +2244,14 @@ Fix the default-branch AI review workflow's quota-status message, which used unn
 ### Part 698 — require latest release checklist completion
 
 Strengthen the release-documentation regression test so the newest numbered roadmap part cannot be treated as implemented while its own release checklist still contains unchecked tasks. Close the remaining Part 697 verification item after confirming default-branch workflow validation and the full development CI matrix passed. This prevents the README/roadmap status from advancing ahead of final verification. No runtime, Dashboard/API, RBAC, audit, database or deployment behavior changes.
+
+
+
+### Part 699 — bound Dashboard guild rate-limit session state
+
+Prune stale per-session guild cache and expired Discord cooldown entries on every
+Dashboard guild-list lookup, including error paths. Bound rate-limit metadata
+to 1,000 entries by dropping the soonest-expiring cooldowns first when capacity
+is exceeded, while preserving active locks and removing orphaned unlocked
+locks. Regression tests cover expiry, lock safety and capacity. No Dashboard
+frontend, command, RBAC, audit, database schema or migration changes.
