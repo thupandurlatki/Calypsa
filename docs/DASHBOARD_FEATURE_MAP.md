@@ -175,3 +175,8 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - **Part 665:** Historical reaction-role conflict resolution now indexes normalized `(message, channel, emoji)` identities once and resolves candidate legacy rows with keyed lookups. Multiple older conflicting mappings remain individually removable without an O(legacy rows × panel options) scan; the API contract, permissions and existing Dashboard controls are unchanged.
 
 - **Part 666:** Added a regression for a historical legacy row whose message ID and emoji match a published panel but whose stored channel ID differs. The Dashboard conflict index correctly keeps it out of the conflict/remediation list; message/channel identity isolation and existing API fields remain unchanged.
+
+- **Part 667:** Extended Management now configures welcome, leave and boost messages with safe placeholders and per-event channels.
+- **Part 668:** Extended Management exposes invite-tracking settings plus join/fake/leave/retained analytics and top-inviter results.
+- **Part 669:** Extended Management can create/remove live ServerStats-style channel counters for members, humans, bots, boosts, channels, roles and online members.
+- **Part 670:** Extended Management can create/list/remove safe autoresponder-style custom commands; responses are stored per guild and rendered with bounded placeholders. Prefix and slash management surfaces are kept in parity.

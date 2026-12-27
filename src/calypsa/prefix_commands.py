@@ -26,6 +26,7 @@ from calypsa.structure_recovery import StructureRecoveryError, StructureRecovery
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.engagement import EngagementError, EngagementService, ALLOWED_COUNTER_METRICS
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
@@ -101,6 +102,139 @@ class PrefixCommands(commands.Cog):
         )
         await ctx.reply(embed=embed, mention_author=False)
 
+    @commands.group(name="welcome", invoke_without_command=True)
+    async def welcome_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}welcome status | join <channel> <message> | leave <channel> <message> | boost <channel> <message> | disable")
+
+    async def _engagement_allowed(self, ctx: commands.Context):
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return None
+        return database, guild, actor
+
+    @welcome_prefix.command(name="status")
+    async def welcome_status_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: settings = await EngagementService(session).get_welcome(guild.id)
+        if settings is None:
+            await ctx.reply("Welcome messaging is not configured.", mention_author=False); return
+        await ctx.reply(f"Enabled: **{settings.enabled}** | join: <#{settings.join_channel_id}> | leave: <#{settings.leave_channel_id}> | boost: <#{settings.boost_channel_id}>", mention_author=False)
+
+    async def _welcome_set_prefix(self, ctx: commands.Context, event: str, channel: discord.TextChannel, message: str) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, actor = allowed
+        values = {"enabled": True, "join_channel_id": None, "join_message": None, "leave_channel_id": None, "leave_message": None, "boost_channel_id": None, "boost_message": None}
+        async with database.session() as session:
+            current = await EngagementService(session).get_welcome(guild.id)
+            if current is not None:
+                values.update({"join_channel_id": current.join_channel_id, "join_message": current.join_message, "leave_channel_id": current.leave_channel_id, "leave_message": current.leave_message, "boost_channel_id": current.boost_channel_id, "boost_message": current.boost_message, "enabled": current.enabled})
+            values[f"{event}_channel_id"] = channel.id
+            values[f"{event}_message"] = message
+            await EngagementService(session).configure_welcome(guild.id, actor.id, **values)
+        await ctx.reply(f"{event.title()} message configured.", mention_author=False)
+
+    @welcome_prefix.command(name="join")
+    async def welcome_join_prefix(self, ctx: commands.Context, channel: discord.TextChannel, *, message: str) -> None:
+        await self._welcome_set_prefix(ctx, "join", channel, message)
+
+    @welcome_prefix.command(name="leave")
+    async def welcome_leave_prefix(self, ctx: commands.Context, channel: discord.TextChannel, *, message: str) -> None:
+        await self._welcome_set_prefix(ctx, "leave", channel, message)
+
+    @welcome_prefix.command(name="boost")
+    async def welcome_boost_prefix(self, ctx: commands.Context, channel: discord.TextChannel, *, message: str) -> None:
+        await self._welcome_set_prefix(ctx, "boost", channel, message)
+
+    @welcome_prefix.command(name="disable")
+    async def welcome_disable_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, actor = allowed
+        async with database.session() as session:
+            current = await EngagementService(session).get_welcome(guild.id)
+            await EngagementService(session).configure_welcome(guild.id, actor.id, enabled=False,
+                join_channel_id=current.join_channel_id if current else None, join_message=current.join_message if current else None,
+                leave_channel_id=current.leave_channel_id if current else None, leave_message=current.leave_message if current else None,
+                boost_channel_id=current.boost_channel_id if current else None, boost_message=current.boost_message if current else None)
+        await ctx.reply("Welcome/leave/boost messages disabled.", mention_author=False)
+
+    @commands.group(name="counter", invoke_without_command=True)
+    async def counter_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}counter add <channel_id> <metric> <label> | remove <id> | list")
+
+    @counter_prefix.command(name="list")
+    async def counter_list_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: rows = await EngagementService(session).list_counters(guild.id)
+        if not rows: await ctx.reply("No counters are configured.", mention_author=False); return
+        await ctx.reply("\n".join(f"#{row.id} <#{row.channel_id}> **{row.metric}** → {row.label_format}" for row in rows), mention_author=False)
+
+    @counter_prefix.command(name="add")
+    async def counter_add_prefix(self, ctx: commands.Context, channel_id: str, metric: str, *, label: str) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        try: parsed = int(channel_id)
+        except ValueError: await ctx.reply("Channel ID must be numeric.", mention_author=False); return
+        database, guild, actor = allowed
+        try:
+            async with database.session() as session: row = await EngagementService(session).upsert_counter(guild.id, actor.id, parsed, metric, label)
+            await ctx.reply(f"Counter #{row.id} configured.", mention_author=False)
+        except EngagementError as exc: await ctx.reply(str(exc), mention_author=False)
+
+    @counter_prefix.command(name="remove")
+    async def counter_remove_prefix(self, ctx: commands.Context, counter_id: int) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: removed = await EngagementService(session).delete_counter(guild.id, counter_id)
+        await ctx.reply("Counter removed." if removed else "Counter not found.", mention_author=False)
+
+    @commands.group(name="cc", invoke_without_command=True)
+    async def custom_command_prefix(self, ctx: commands.Context) -> None:
+        await ctx.send(f"Usage: {ctx.clean_prefix}cc add <trigger> <response> | remove <trigger> | list")
+
+    @custom_command_prefix.command(name="list")
+    async def custom_command_list_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: rows = await EngagementService(session).list_custom_commands(guild.id)
+        if not rows: await ctx.reply("No custom commands are configured.", mention_author=False); return
+        await ctx.reply("\n".join(f"**{ctx.clean_prefix}{row.trigger}** → {row.response[:120]}" for row in rows), mention_author=False)
+
+    @custom_command_prefix.command(name="add")
+    async def custom_command_add_prefix(self, ctx: commands.Context, trigger: str, *, response: str) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, actor = allowed
+        try:
+            async with database.session() as session: row = await EngagementService(session).upsert_custom_command(guild.id, actor.id, trigger, response)
+            await ctx.reply(f"Custom command {ctx.clean_prefix}{row.trigger} saved.", mention_author=False)
+        except EngagementError as exc: await ctx.reply(str(exc), mention_author=False)
+
+    @custom_command_prefix.command(name="remove")
+    async def custom_command_remove_prefix(self, ctx: commands.Context, trigger: str) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: removed = await EngagementService(session).delete_custom_command(guild.id, trigger)
+        await ctx.reply("Custom command removed." if removed else "Custom command not found.", mention_author=False)
+
+    @commands.command(name="invite-stats")
+    async def invite_stats_prefix(self, ctx: commands.Context) -> None:
+        allowed = await self._engagement_allowed(ctx)
+        if allowed is None: return
+        database, guild, _ = allowed
+        async with database.session() as session: stats = await EngagementService(session).invite_stats(guild.id)
+        leaders = ", ".join(f"<@{row['user_id']}>: {row['joins']}" for row in stats["top_inviters"][:5]) or "No attributed joins yet."
+        await ctx.reply(f"**Invite stats**\nJoins: {stats['total_joins']} · Fake: {stats['fake_joins']} · Left: {stats['left_members']} · Retained: {stats['retained_joins']}\nTop inviters: {leaders}", mention_author=False, allowed_mentions=discord.AllowedMentions.none())
     @commands.command(name="warn")
     async def warn_prefix(self, ctx: commands.Context, target: discord.Member, *, reason: str) -> None:
         database, guild, actor = self._database(ctx)

@@ -6170,3 +6170,46 @@ while the final indexed identity lookup rejects it because the channel differs.
 Keep it out of the conflict list and the appended remediation rows. No runtime
 code, schema, migration, RBAC, API contract, Dashboard control, command, or
 Railway variable changes are required.
+
+
+### Part 667 — welcome, leave and boost engagement messaging
+
+Add guild-scoped onboarding messages inspired by Arcane, Carl-bot, Dyno, MEE6, Sapphire,
+Snowstorm and Invite Tracker. Managers with `community.manage` can configure separate
+join, leave and boost destinations/messages, enable or disable the feature, and use
+bounded placeholders `{user}`, `{user_id}`, `{guild}`, `{member_count}` and
+`{channel}`. Discord mentions remain explicitly scoped to the member only; no
+everyone/role mentions are emitted automatically. Add prefix, slash and Dashboard
+management plus lifecycle integration on member join/leave/boost. No existing
+moderation, AutoMod, audit or RBAC contract is changed.
+
+### Part 668 — invite attribution, fake-account and retention analytics
+
+Add durable invite snapshots and member join attribution inspired by Invite Tracker.
+When enabled, Calypsa snapshots invite use counts, identifies the invite whose usage
+increased on a join, records inviter/invite code/join type/fake status, and closes the
+join event on member leave. Configure a fake-account age threshold and whether rejoins
+count as new joins. Expose guild-scoped top-inviter, total/fake/left/retained analytics
+through prefix `invite-stats`, slash `/invite-stats`, and Dashboard. Tracking remains
+best-effort when Discord invite inspection is unavailable; it never blocks moderation,
+quarantine or member-join processing.
+
+### Part 669 — ServerStats-style channel counters
+
+Add durable guild counter definitions inspired by ServerStats and Arcane. Supported
+metrics are members, humans, bots, boosts, channels, roles and online members. A
+supervised worker refreshes configured channel names every 60 seconds, while keeping
+the existing event-loop and Discord worker lifecycle isolated. Managers create or
+remove counters through prefix `counter`, slash `/counter`, and Dashboard. Labels
+are bounded to 90 characters and must contain `{value}` so channel names remain
+predictable and safe.
+
+### Part 670 — safe custom-command/autoresponder layer
+
+Add a bounded per-guild custom-command store inspired by Carl-bot, Dyno, Mimu and MEE6.
+Triggers are canonicalized, limited to letters/numbers/`_`/`-`, and cannot shadow a
+guild's stored row more than once. Responses are bounded to 2000 characters and may use
+the same safe placeholders as onboarding messages. Optional per-user/per-trigger
+cooldowns prevent response floods. Prefix `cc`, slash `/custom-command`, and Dashboard
+provide create/list/remove management. The dispatcher only runs after the configured
+prefix is present and never evaluates arbitrary code or templates.

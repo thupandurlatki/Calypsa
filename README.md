@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 666 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 670 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -35,6 +35,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, moderation, channel changes, community announcements and ticket closure, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–657)
 - Dashboard Extended Management: permission-gated per-channel lock/unlock/slowmode, safe purge, and typed-confirmation server-wide lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review and action-specific unknown-outcome recovery and partial-action reconciliation (Parts 642–657).
 - Reaction-role conflict diagnostics keep older collisions discoverable outside the 100-row preview, filter candidates in SQL, index normalized identities once per response, and isolate conflicts by both message and channel (Parts 663–666).
+- Community engagement now includes configurable welcome/leave/boost messages, invite attribution and retention analytics, ServerStats-style channel counters, and safe per-guild custom-command autoresponders with prefix/slash/Dashboard management (Parts 667–670).
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
 Prefix commands use `COMMAND_PREFIX` (default `;`; for example `;help`).
@@ -2147,3 +2148,5 @@ published panel messages independently of the normal 100-row legacy preview.
 It appends only older conflicting mappings to the API response, preserving
 the bounded list while ensuring every detected collision remains removable
 from Extended Management.
+
+- **Parts 667–670:** Added the next community-engagement layer inspired by mature Discord bots: welcome/leave/boost messaging and placeholders; invite tracking with fake/rejoin policy and retention/top-inviter analytics; live channel counters for member/bot/boost/channel/role/online metrics; and safe custom-command/autoresponder entries. These features are guild-scoped, permission-gated by `community.manage`, audited at the Dashboard configuration boundary, and backed by migration `0062_community_engagement`.

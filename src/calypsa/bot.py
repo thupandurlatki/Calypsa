@@ -34,6 +34,7 @@ from calypsa.role_lifecycle import RoleLifecycleService, reaction_role_panel_acc
 from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.engagement import EngagementService
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
 from calypsa.scheduled_worker import ScheduledJobWorker
@@ -77,6 +78,9 @@ class CalypsaBot(commands.Bot):
         self._reaction_role_locks: dict[tuple[int, int, int], asyncio.Lock] = {}
         self._reaction_role_lock_users: dict[tuple[int, int, int], int] = {}
         self._community_worker_task: asyncio.Task | None = None
+        self._engagement_worker_task: asyncio.Task | None = None
+        self._invite_cache: dict[int, dict[str, int]] = {}
+        self._custom_command_cooldowns: dict[tuple[int, int, str], float] = {}
         self._scheduled_worker: ScheduledJobWorker | None = None
         self._scheduled_worker_task: asyncio.Task | None = None
         self._command_started_at: dict[int, float] = {}
@@ -253,6 +257,8 @@ class CalypsaBot(commands.Bot):
             self._role_expiry_task = asyncio.create_task(self._temporary_role_expiry_loop())
         if self._community_worker_task is None or self._community_worker_task.done():
             self._community_worker_task = asyncio.create_task(self._community_giveaway_loop())
+        if self._engagement_worker_task is None or self._engagement_worker_task.done():
+            self._engagement_worker_task = asyncio.create_task(self._engagement_worker_loop(), name="calypsa-engagement-worker")
         if self.database is not None and (
             self._scheduled_worker_task is None or self._scheduled_worker_task.done()
         ):
@@ -536,7 +542,9 @@ class CalypsaBot(commands.Bot):
                 blocked = await self._automod_message(message)
         if not blocked:
             await self._handle_afk_message(message)
-            await self.process_commands(message)
+            blocked = await self._handle_custom_command(message)
+            if not blocked:
+                await self.process_commands(message)
 
     async def on_message_delete(self, message: discord.Message) -> None:
         if message.guild is None or (message.author and message.author.bot):
@@ -610,6 +618,8 @@ class CalypsaBot(commands.Bot):
 
         await self._security_raid_join(member)
         await self._apply_autorole(member)
+        await self._track_member_join(member)
+        await self._handle_welcome_event(member, "join")
 
 
     async def _apply_autorole(self, member: discord.Member) -> None:
@@ -697,6 +707,124 @@ class CalypsaBot(commands.Bot):
             await asyncio.sleep(30)
 
 
+    async def _prime_invite_cache(self, guild: discord.Guild) -> None:
+        if self.database is None: return
+        try:
+            async with self.database.session() as session:
+                settings = await EngagementService(session).get_invite_settings(guild.id)
+            if settings is None or not settings.enabled: return
+            invites = await guild.invites()
+            snapshot: dict[str, int] = {}
+            async with self.database.session() as session:
+                service = EngagementService(session)
+                for invite in invites:
+                    uses = int(invite.uses or 0); snapshot[invite.code] = uses
+                    await service.upsert_invite_snapshot(guild.id, {"code": invite.code, "inviter_id": invite.inviter.id if invite.inviter else None, "channel_id": invite.channel.id if invite.channel else None, "uses": uses, "max_uses": invite.max_uses, "max_age": invite.max_age, "temporary": invite.temporary})
+            self._invite_cache[guild.id] = snapshot
+        except (discord.Forbidden, discord.HTTPException): log.warning("Invite tracking could not prime guild %s.", guild.id)
+        except Exception: log.exception("Invite cache priming failed for guild %s.", guild.id)
+
+    async def _track_member_join(self, member: discord.Member) -> None:
+        if self.database is None or member.bot: return
+        try:
+            async with self.database.session() as session:
+                settings = await EngagementService(session).get_invite_settings(member.guild.id)
+            if settings is None or not settings.enabled: return
+            before = self._invite_cache.get(member.guild.id, {})
+            invites = await member.guild.invites(); best = None; best_delta = 0; current: dict[str, int] = {}
+            async with self.database.session() as snapshot_session:
+                service = EngagementService(snapshot_session)
+                for invite in invites:
+                    uses = int(invite.uses or 0); current[invite.code] = uses
+                    delta = uses - before.get(invite.code, uses)
+                    if delta > best_delta: best, best_delta = invite, delta
+                    await service.upsert_invite_snapshot(member.guild.id, {"code": invite.code, "inviter_id": invite.inviter.id if invite.inviter else None, "channel_id": invite.channel.id if invite.channel else None, "uses": uses, "max_uses": invite.max_uses, "max_age": invite.max_age, "temporary": invite.temporary})
+            self._invite_cache[member.guild.id] = current
+            inviter_id = best.inviter.id if best and best.inviter else None
+            invite_code = best.code if best and best_delta > 0 else None
+            fake = (datetime.now(UTC) - member.created_at) < timedelta(days=settings.fake_delay_days)
+            join_type = "invite" if invite_code else ("vanity" if member.guild.vanity_url_code else "unknown")
+            if inviter_id == member.id: fake = True; join_type = "self"
+            async with self.database.session() as session:
+                await EngagementService(session).record_join(member.guild.id, member.id, inviter_id=inviter_id, invite_code=invite_code, join_type=join_type, fake=fake)
+        except (discord.Forbidden, discord.HTTPException): log.warning("Invite tracking could not attribute member %s in guild %s.", member.id, member.guild.id)
+        except Exception: log.exception("Invite tracking failed for member %s in guild %s.", member.id, member.guild.id)
+
+    async def _send_engagement_message(self, member: discord.Member, template: str | None, channel_id: int | None) -> None:
+        if not template or channel_id is None: return
+        channel = member.guild.get_channel(channel_id)
+        if channel is None or not hasattr(channel, "send"): return
+        content = EngagementService.render_message(template, user_mention=member.mention, user_id=member.id, guild_name=member.guild.name, member_count=member.guild.member_count or len(member.guild.members), channel_name=getattr(channel, "name", None))
+        await channel.send(content, allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False, replied_user=False))
+
+    async def _handle_welcome_event(self, member: discord.Member, event: str) -> None:
+        if self.database is None: return
+        try:
+            async with self.database.session() as session: settings = await EngagementService(session).get_welcome(member.guild.id)
+            if settings is None or not settings.enabled: return
+            if event == "join": await self._send_engagement_message(member, settings.join_message, settings.join_channel_id)
+            elif event == "leave": await self._send_engagement_message(member, settings.leave_message, settings.leave_channel_id)
+            elif event == "boost": await self._send_engagement_message(member, settings.boost_message, settings.boost_channel_id)
+        except (discord.Forbidden, discord.HTTPException): log.warning("Welcome/leave/boost message could not be delivered in guild %s.", member.guild.id)
+        except Exception: log.exception("Welcome/leave/boost processing failed in guild %s.", member.guild.id)
+
+    @staticmethod
+    def _counter_value(guild: discord.Guild, metric: str) -> int:
+        members = guild.members
+        if metric == "members": return int(guild.member_count or len(members))
+        if metric == "humans": return sum(1 for m in members if not m.bot)
+        if metric == "bots": return sum(1 for m in members if m.bot)
+        if metric == "boosts": return int(guild.premium_subscription_count or 0)
+        if metric == "channels": return len(guild.channels)
+        if metric == "roles": return max(0, len(guild.roles) - 1)
+        if metric == "online": return sum(1 for m in members if str(m.status) in {"online", "idle", "dnd"})
+        return 0
+
+    async def _refresh_counters_once(self) -> None:
+        if self.database is None: return
+        configs: list[tuple[int,int,str,str]] = []
+        for guild in list(self.guilds):
+            try:
+                async with self.database.session() as session: rows = await EngagementService(session).list_counters(guild.id, enabled_only=True)
+                configs.extend((guild.id, row.channel_id, row.metric, row.label_format) for row in rows)
+            except Exception: log.exception("Could not load counters for guild %s.", guild.id)
+        for guild_id, channel_id, metric, label_format in configs:
+            guild = self.get_guild(guild_id); channel = guild.get_channel(channel_id) if guild else None
+            if channel is None or not hasattr(channel, "edit"): continue
+            try:
+                name = label_format.replace("{value}", str(self._counter_value(guild, metric)))[:100]
+                if getattr(channel, "name", None) != name: await channel.edit(name=name, reason="Calypsa server statistics counter")
+            except (discord.Forbidden, discord.HTTPException): log.warning("Could not update counter channel %s in guild %s.", channel_id, guild_id)
+            except Exception: log.exception("Counter update failed for channel %s.", channel_id)
+
+    async def _engagement_worker_loop(self) -> None:
+        await self.wait_until_ready()
+        for guild in list(self.guilds): await self._prime_invite_cache(guild)
+        while not self.is_closed():
+            try: await self._refresh_counters_once()
+            except asyncio.CancelledError: raise
+            except Exception: log.exception("Engagement worker iteration failed.")
+            await asyncio.sleep(60)
+
+    async def _handle_custom_command(self, message: discord.Message) -> bool:
+        if self.database is None or message.guild is None or message.author.bot: return False
+        content = message.content.strip()
+        prefix = self.settings.command_prefix
+        if not content.startswith(prefix): return False
+        trigger = content[len(prefix):].strip().split(" ", 1)[0].casefold()
+        if not trigger or trigger in self.all_commands:
+            return False
+        try:
+            async with self.database.session() as session: command = await EngagementService(session).get_custom_command(message.guild.id, trigger)
+            if command is None: return False
+            key = (message.guild.id, message.author.id, command.trigger); now = time.monotonic(); previous = self._custom_command_cooldowns.get(key, 0.0)
+            if command.cooldown_seconds and now - previous < command.cooldown_seconds: return True
+            self._custom_command_cooldowns[key] = now
+            rendered = EngagementService.render_message(command.response, user_mention=message.author.mention, user_id=message.author.id, guild_name=message.guild.name, member_count=message.guild.member_count or len(message.guild.members), channel_name=getattr(message.channel, "name", None))
+            await message.channel.send(rendered, allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False, replied_user=False))
+            return True
+        except (discord.Forbidden, discord.HTTPException): return True
+        except Exception: log.exception("Custom command processing failed in guild %s.", message.guild.id); return False
     async def _community_giveaway_loop(self) -> None:
         """Draw expired giveaways and retry their durable original-message announcement."""
         await self.wait_until_ready()
@@ -1229,6 +1357,13 @@ class CalypsaBot(commands.Bot):
     async def on_member_remove(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_leave", target_id=member.id,
                                 details={"username": str(member)})
+        if self.database is not None:
+            try:
+                async with self.database.session() as session:
+                    await EngagementService(session).record_leave(member.guild.id, member.id)
+            except Exception:
+                log.exception("Invite leave tracking failed for member %s in guild %s.", member.id, member.guild.id)
+        await self._handle_welcome_event(member, "leave")
 
     async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:
         old_roles = {role.id for role in before.roles}
@@ -1241,6 +1376,8 @@ class CalypsaBot(commands.Bot):
             details["roles_removed"] = sorted(old_roles - new_roles)
         if details:
             await self._audit_event(after.guild, "member_update", target_id=after.id, details=details)
+        if before.premium_since is None and after.premium_since is not None:
+            await self._handle_welcome_event(after, "boost")
 
     async def on_voice_state_update(
         self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState
@@ -1378,6 +1515,19 @@ class CalypsaBot(commands.Bot):
             details={"code": invite.code, "max_age": invite.max_age, "max_uses": invite.max_uses,
                      "temporary": invite.temporary},
         )
+        self._invite_cache.setdefault(invite.guild.id, {})[invite.code] = int(invite.uses or 0)
+        if self.database is not None:
+            try:
+                async with self.database.session() as session:
+                    await EngagementService(session).upsert_invite_snapshot(invite.guild.id, {
+                        "code": invite.code,
+                        "inviter_id": invite.inviter.id if invite.inviter else None,
+                        "channel_id": invite.channel.id if invite.channel else None,
+                        "uses": int(invite.uses or 0), "max_uses": invite.max_uses,
+                        "max_age": invite.max_age, "temporary": invite.temporary,
+                    })
+            except Exception:
+                log.exception("Invite create snapshot update failed for guild %s.", invite.guild.id)
 
     async def on_invite_delete(self, invite: discord.Invite) -> None:
         if invite.guild is None:
@@ -1386,6 +1536,13 @@ class CalypsaBot(commands.Bot):
             invite.guild, "invite_delete", channel_id=invite.channel.id if invite.channel else None,
             details={"code": invite.code},
         )
+        self._invite_cache.setdefault(invite.guild.id, {}).pop(invite.code, None)
+        if self.database is not None:
+            try:
+                async with self.database.session() as session:
+                    await EngagementService(session).mark_invite_deleted(invite.guild.id, invite.code)
+            except Exception:
+                log.exception("Invite deletion snapshot update failed for guild %s.", invite.guild.id)
 
     async def on_command_error(self, ctx: commands.Context[commands.Bot], error: commands.CommandError) -> None:
         record_command_outcome(self, False)
@@ -1476,7 +1633,7 @@ class CalypsaBot(commands.Bot):
             self._audit_reliability_alert_task = None
         # Stop Discord-facing background workers before disposing their shared
         # database engine; otherwise shutdown can leave tasks using a closed pool.
-        for attribute in ("_role_expiry_task", "_community_worker_task"):
+        for attribute in ("_role_expiry_task", "_community_worker_task", "_engagement_worker_task"):
             task = getattr(self, attribute, None)
             if task is not None:
                 task.cancel()
@@ -3670,6 +3827,140 @@ async def permission_catalog_command(
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
+
+engagement_welcome_group = app_commands.Group(name="welcome", description="Configure join, leave and boost messages.")
+engagement_counter_group = app_commands.Group(name="counter", description="Configure live server statistic counters.")
+engagement_custom_group = app_commands.Group(name="custom-command", description="Manage safe autoresponder-style commands.")
+
+async def _engagement_context(interaction: discord.Interaction) -> tuple[CalypsaBot, discord.Member, Subject] | None:
+    if interaction.guild is None or not isinstance(interaction.user, discord.Member): return None
+    client = interaction.client
+    if not isinstance(client, CalypsaBot) or client.database is None: return None
+    actor = interaction.user
+    return client, actor, Subject(guild_id=interaction.guild.id, user_id=actor.id, is_guild_owner=actor.id == interaction.guild.owner_id)
+
+async def _engagement_manage_allowed(interaction: discord.Interaction, client: CalypsaBot, subject: Subject) -> bool:
+    if not interaction.response.is_done(): await interaction.response.defer(ephemeral=True)
+    async with client.database.session() as session: allowed = (await RBACService(session).check(subject, "community.manage")).allowed
+    if not allowed: await interaction.followup.send("Missing Calypsa permission: community.manage.", ephemeral=True)
+    return allowed
+
+@engagement_welcome_group.command(name="status", description="Show welcome, leave and boost message settings.")
+@app_commands.guild_only()
+async def engagement_welcome_status(interaction: discord.Interaction) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, _, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session: item = await EngagementService(session).get_welcome(interaction.guild.id)
+    if item is None: await interaction.followup.send("Welcome messaging is not configured.", ephemeral=True); return
+    await interaction.followup.send(f"Enabled: **{item.enabled}** · join <#{item.join_channel_id}> · leave <#{item.leave_channel_id}> · boost <#{item.boost_channel_id}>", ephemeral=True)
+
+@engagement_welcome_group.command(name="set", description="Set one welcome, leave or boost message.")
+@app_commands.guild_only()
+@app_commands.choices(kind=[app_commands.Choice(name="join", value="join"), app_commands.Choice(name="leave", value="leave"), app_commands.Choice(name="boost", value="boost")])
+async def engagement_welcome_set(interaction: discord.Interaction, kind: app_commands.Choice[str], channel: discord.TextChannel, message: str) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, actor, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session:
+        current = await EngagementService(session).get_welcome(interaction.guild.id)
+        values = {"enabled": True, "join_channel_id": current.join_channel_id if current else None, "join_message": current.join_message if current else None, "leave_channel_id": current.leave_channel_id if current else None, "leave_message": current.leave_message if current else None, "boost_channel_id": current.boost_channel_id if current else None, "boost_message": current.boost_message if current else None}
+        values[f"{kind.value}_channel_id"] = channel.id; values[f"{kind.value}_message"] = message
+        try: await EngagementService(session).configure_welcome(interaction.guild.id, actor.id, **values)
+        except EngagementError as exc: await interaction.followup.send(str(exc), ephemeral=True); return
+    await interaction.followup.send(f"{kind.value.title()} message saved.", ephemeral=True)
+
+@engagement_welcome_group.command(name="disable", description="Disable welcome, leave and boost messages.")
+@app_commands.guild_only()
+async def engagement_welcome_disable(interaction: discord.Interaction) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, actor, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session:
+        current = await EngagementService(session).get_welcome(interaction.guild.id)
+        await EngagementService(session).configure_welcome(interaction.guild.id, actor.id, enabled=False, join_channel_id=current.join_channel_id if current else None, join_message=current.join_message if current else None, leave_channel_id=current.leave_channel_id if current else None, leave_message=current.leave_message if current else None, boost_channel_id=current.boost_channel_id if current else None, boost_message=current.boost_message if current else None)
+    await interaction.followup.send("Welcome/leave/boost messages disabled.", ephemeral=True)
+
+@engagement_counter_group.command(name="list", description="List configured server counters.")
+@app_commands.guild_only()
+async def engagement_counter_list(interaction: discord.Interaction) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, _, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session: rows = await EngagementService(session).list_counters(interaction.guild.id)
+    await interaction.followup.send("\n".join(f"#{row.id} <#{row.channel_id}> {row.metric} → {row.label_format}" for row in rows) or "No counters configured.", ephemeral=True)
+
+@engagement_counter_group.command(name="add", description="Create or update a server counter.")
+@app_commands.guild_only()
+async def engagement_counter_add(interaction: discord.Interaction, channel_id: str, metric: str, label_format: str) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, actor, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    try: parsed = int(channel_id)
+    except ValueError: await interaction.followup.send("Channel ID must be numeric.", ephemeral=True); return
+    async with client.database.session() as session:
+        try: row = await EngagementService(session).upsert_counter(interaction.guild.id, actor.id, parsed, metric, label_format)
+        except EngagementError as exc: await interaction.followup.send(str(exc), ephemeral=True); return
+    await interaction.followup.send(f"Counter #{row.id} saved.", ephemeral=True)
+
+@engagement_counter_group.command(name="remove", description="Remove a configured counter.")
+@app_commands.guild_only()
+async def engagement_counter_remove(interaction: discord.Interaction, counter_id: int) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, _, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session: removed = await EngagementService(session).delete_counter(interaction.guild.id, counter_id)
+    await interaction.followup.send("Counter removed." if removed else "Counter not found.", ephemeral=True)
+
+@engagement_custom_group.command(name="list", description="List custom commands.")
+@app_commands.guild_only()
+async def engagement_custom_list(interaction: discord.Interaction) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, _, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session: rows = await EngagementService(session).list_custom_commands(interaction.guild.id)
+    await interaction.followup.send("\n".join(f"{row.trigger} → {row.response[:100]}" for row in rows) or "No custom commands configured.", ephemeral=True)
+
+@engagement_custom_group.command(name="add", description="Create or update a safe autoresponder.")
+@app_commands.guild_only()
+async def engagement_custom_add(interaction: discord.Interaction, trigger: str, response: str) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, actor, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session:
+        try: row = await EngagementService(session).upsert_custom_command(interaction.guild.id, actor.id, trigger, response)
+        except EngagementError as exc: await interaction.followup.send(str(exc), ephemeral=True); return
+    await interaction.followup.send(f"Custom command {client.settings.command_prefix}{row.trigger} saved.", ephemeral=True)
+
+@engagement_custom_group.command(name="remove", description="Remove a custom autoresponder.")
+@app_commands.guild_only()
+async def engagement_custom_remove(interaction: discord.Interaction, trigger: str) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, _, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session: removed = await EngagementService(session).delete_custom_command(interaction.guild.id, trigger)
+    await interaction.followup.send("Custom command removed." if removed else "Custom command not found.", ephemeral=True)
+
+@app_commands.command(name="invite-stats", description="Show invite growth, fake joins and top inviters.")
+@app_commands.guild_only()
+async def invite_stats_command(interaction: discord.Interaction) -> None:
+    context = await _engagement_context(interaction)
+    if context is None: await interaction.response.send_message("Server database unavailable.", ephemeral=True); return
+    client, _, subject = context
+    if not await _engagement_manage_allowed(interaction, client, subject): return
+    async with client.database.session() as session: stats = await EngagementService(session).invite_stats(interaction.guild.id)
+    leaders = ", ".join(f"<@{row['user_id']}>: {row['joins']}" for row in stats["top_inviters"][:5]) or "No attributed joins yet."
+    summary_text = f"Joins: **{stats['total_joins']}** · Fake: **{stats['fake_joins']}** · Left: **{stats['left_members']}** · Retained: **{stats['retained_joins']}**"
+    await interaction.followup.send(summary_text + "\nTop inviters: " + leaders, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 def register_core_commands(bot: CalypsaBot) -> None:
     for command in (
         ping, status_command, help_command, permissions_command,
@@ -3680,6 +3971,10 @@ def register_core_commands(bot: CalypsaBot) -> None:
     ):
         bot.tree.add_command(command)
     bot.tree.add_command(role_group)
+    bot.tree.add_command(engagement_welcome_group)
+    bot.tree.add_command(engagement_counter_group)
+    bot.tree.add_command(engagement_custom_group)
+    bot.tree.add_command(invite_stats_command)
     bot.tree.add_command(audit_group)
     bot.tree.add_command(automod_group)
     register_parity_commands(bot.tree)

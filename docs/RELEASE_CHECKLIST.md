@@ -976,3 +976,29 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cross-message candidates remain isolated and button/select panels do not produce reaction conflicts.
 - [ ] Verify correctly scoped historical conflicts remain individually removable and the 100-row preview remains bounded.
 - [ ] Run role-lifecycle API tests, Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, container builds and security checks.
+
+
+## Community engagement — Parts 667–670
+
+### Part 667
+- [ ] Verify join, leave and boost message configuration is guild-scoped and gated by `community.manage`.
+- [ ] Verify placeholders render safely and only user mentions are allowed.
+- [ ] Verify member join/leave/boost lifecycle events do not block moderation, quarantine, AutoMod or normal command dispatch.
+- [ ] Verify prefix, slash and Dashboard configuration surfaces use the same service contract.
+
+### Part 668
+- [ ] Verify invite snapshots and join attribution are isolated per guild.
+- [ ] Verify fake-account age threshold, rejoin policy and leave retention analytics.
+- [ ] Verify Invite Tracker-style invite inspection failures remain best-effort and never block member joins.
+- [ ] Verify `invite-stats` output does not grant mentionable role/everyone mentions.
+
+### Part 669
+- [ ] Verify supported counter metrics and bounded `{value}` labels.
+- [ ] Verify the supervised counter worker can update multiple guilds and stops cleanly during shutdown.
+- [ ] Verify stale counters do not continue to update after removal.
+
+### Part 670
+- [ ] Verify trigger validation, response bounds and optional cooldown behavior.
+- [ ] Verify custom responses render only documented placeholders and never execute code.
+- [ ] Verify the custom dispatcher runs before normal prefix dispatch only when an exact configured trigger matches.
+- [ ] Run engagement tests, all Python versions, PostgreSQL restore integration, Dashboard build, container builds and security checks.

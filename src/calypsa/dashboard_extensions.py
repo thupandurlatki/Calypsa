@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from calypsa.audit_logging import AuditLogService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.engagement import EngagementError, EngagementService
 from calypsa.moderation import ModerationService
 from calypsa.models import (
     AuditLogEntry,
@@ -77,6 +78,35 @@ class GiveawayCreatePayload(_StrictPayload):
     winner_count: StrictInt
     duration_seconds: StrictInt
 
+
+
+
+class EngagementWelcomePayload(_StrictPayload):
+    enabled: StrictBool = True
+    join_channel_id: StrictStr | None = None
+    join_message: StrictStr | None = None
+    leave_channel_id: StrictStr | None = None
+    leave_message: StrictStr | None = None
+    boost_channel_id: StrictStr | None = None
+    boost_message: StrictStr | None = None
+
+
+class EngagementInvitePayload(_StrictPayload):
+    enabled: StrictBool = False
+    fake_delay_days: StrictInt = 7
+    count_rejoins: StrictBool = False
+
+
+class EngagementCounterPayload(_StrictPayload):
+    channel_id: StrictStr
+    metric: StrictStr
+    label_format: StrictStr
+
+
+class EngagementCustomCommandPayload(_StrictPayload):
+    trigger: StrictStr
+    response: StrictStr
+    cooldown_seconds: StrictInt = 0
 
 class TicketSettingsPayload(_StrictPayload):
     category_id: StrictStr | None = None
@@ -522,11 +552,11 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
     async def dashboard_channel_catalog(guild_id: int, request: Request) -> dict[str, object]:
         requested = (
             "channels.lock", "channels.unlock", "channels.slowmode", "channels.purge",
-            "channels.lockdown",
+            "channels.lockdown", "community.manage",
         )
         _db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
         if not any(permissions.get(key, False) for key in requested):
-            raise HTTPException(status_code=403, detail="Missing Calypsa channel-management permission.")
+            raise HTTPException(status_code=403, detail="Missing Calypsa channel-management or community permission.")
         channels = await _discord_api_request("GET", f"/guilds/{guild_id}/channels")
         rows = [
             {
@@ -616,6 +646,143 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Channel action could not be queued.") from None
 
+
+
+    @app.get("/api/v1/guilds/{guild_id}/engagement", tags=["dashboard"])
+    async def dashboard_engagement(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        async with db.session() as session:
+            service = EngagementService(session)
+            welcome = await service.get_welcome(guild_id)
+            invites = await service.get_invite_settings(guild_id)
+            invite_stats = await service.invite_stats(guild_id)
+            counters = await service.list_counters(guild_id)
+            custom_commands = await service.list_custom_commands(guild_id)
+        return {
+            "welcome": {
+                "enabled": bool(welcome.enabled) if welcome else False,
+                "join_channel_id": str(welcome.join_channel_id) if welcome and welcome.join_channel_id else None,
+                "join_message": welcome.join_message if welcome else None,
+                "leave_channel_id": str(welcome.leave_channel_id) if welcome and welcome.leave_channel_id else None,
+                "leave_message": welcome.leave_message if welcome else None,
+                "boost_channel_id": str(welcome.boost_channel_id) if welcome and welcome.boost_channel_id else None,
+                "boost_message": welcome.boost_message if welcome else None,
+            },
+            "invites": {
+                "enabled": bool(invites.enabled) if invites else False,
+                "fake_delay_days": int(invites.fake_delay_days) if invites else 7,
+                "count_rejoins": bool(invites.count_rejoins) if invites else False,
+                "stats": invite_stats,
+            },
+            "counters": [{
+                "id": int(row.id), "channel_id": str(row.channel_id), "metric": row.metric,
+                "label_format": row.label_format, "enabled": bool(row.enabled),
+            } for row in counters],
+            "custom_commands": [{
+                "id": int(row.id), "trigger": row.trigger, "response": row.response,
+                "cooldown_seconds": int(row.cooldown_seconds), "enabled": bool(row.enabled),
+            } for row in custom_commands],
+        }
+
+    @app.put("/api/v1/guilds/{guild_id}/engagement/welcome", tags=["dashboard"])
+    async def dashboard_engagement_welcome(guild_id: int, payload: EngagementWelcomePayload, request: Request) -> dict[str, object]:
+        db, actor_id, guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        try:
+            values = {
+                "join_channel_id": _snowflake(payload.join_channel_id, "Join channel"),
+                "leave_channel_id": _snowflake(payload.leave_channel_id, "Leave channel"),
+                "boost_channel_id": _snowflake(payload.boost_channel_id, "Boost channel"),
+            }
+            async with db.session() as session:
+                item = await EngagementService(session).configure_welcome(
+                    guild_id, actor_id, enabled=payload.enabled,
+                    join_channel_id=values["join_channel_id"], join_message=payload.join_message,
+                    leave_channel_id=values["leave_channel_id"], leave_message=payload.leave_message,
+                    boost_channel_id=values["boost_channel_id"], boost_message=payload.boost_message,
+                )
+                await AuditLogService(session).emit(
+                    guild, "engagement_welcome_configured", actor_id=actor_id,
+                    details={"enabled": bool(item.enabled)}, commit=True,
+                )
+            return {"enabled": bool(item.enabled)}
+        except (ValueError, EngagementError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.put("/api/v1/guilds/{guild_id}/engagement/invites", tags=["dashboard"])
+    async def dashboard_engagement_invites(guild_id: int, payload: EngagementInvitePayload, request: Request) -> dict[str, object]:
+        db, actor_id, guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        try:
+            async with db.session() as session:
+                item = await EngagementService(session).configure_invite_tracking(
+                    guild_id, actor_id, enabled=payload.enabled,
+                    fake_delay_days=payload.fake_delay_days, count_rejoins=payload.count_rejoins,
+                )
+                await AuditLogService(session).emit(
+                    guild, "engagement_invite_tracking_configured", actor_id=actor_id,
+                    details={"enabled": bool(item.enabled), "fake_delay_days": int(item.fake_delay_days), "count_rejoins": bool(item.count_rejoins)},
+                    commit=True,
+                )
+            return {"enabled": bool(item.enabled), "fake_delay_days": int(item.fake_delay_days), "count_rejoins": bool(item.count_rejoins)}
+        except EngagementError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.post("/api/v1/guilds/{guild_id}/engagement/counters", status_code=201, tags=["dashboard"])
+    async def dashboard_engagement_counter(guild_id: int, payload: EngagementCounterPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        channel_id = _snowflake(payload.channel_id, "Counter channel")
+        assert channel_id is not None
+        try:
+            async with db.session() as session:
+                row = await EngagementService(session).upsert_counter(
+                    guild_id, actor_id, channel_id, payload.metric, payload.label_format,
+                )
+            return {"id": int(row.id), "channel_id": str(row.channel_id), "metric": row.metric, "label_format": row.label_format}
+        except EngagementError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.delete("/api/v1/guilds/{guild_id}/engagement/counters/{counter_id}", tags=["dashboard"])
+    async def dashboard_engagement_counter_delete(guild_id: int, counter_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        async with db.session() as session:
+            removed = await EngagementService(session).delete_counter(guild_id, counter_id)
+        if not removed:
+            raise HTTPException(status_code=404, detail="Counter not found.")
+        return {"removed": True}
+
+    @app.post("/api/v1/guilds/{guild_id}/engagement/custom-commands", status_code=201, tags=["dashboard"])
+    async def dashboard_engagement_custom_command(guild_id: int, payload: EngagementCustomCommandPayload, request: Request) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        try:
+            async with db.session() as session:
+                row = await EngagementService(session).upsert_custom_command(
+                    guild_id, actor_id, payload.trigger, payload.response, payload.cooldown_seconds,
+                )
+            return {"id": int(row.id), "trigger": row.trigger, "response": row.response, "cooldown_seconds": int(row.cooldown_seconds)}
+        except EngagementError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.delete("/api/v1/guilds/{guild_id}/engagement/custom-commands/{trigger}", tags=["dashboard"])
+    async def dashboard_engagement_custom_command_delete(guild_id: int, trigger: str, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("community.manage",))
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        async with db.session() as session:
+            removed = await EngagementService(session).delete_custom_command(guild_id, trigger)
+        if not removed:
+            raise HTTPException(status_code=404, detail="Custom command not found.")
+        return {"removed": True}
 
     @app.get("/api/v1/guilds/{guild_id}/community", tags=["dashboard"])
     async def dashboard_community(guild_id: int, request: Request) -> dict[str, object]:

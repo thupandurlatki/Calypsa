@@ -21,6 +21,13 @@ type CommunityData = {
   afk: { user_id:string; reason:string; since:string|null }[];
 };
 
+type EngagementData = {
+  welcome:{enabled:boolean; join_channel_id:string|null; join_message:string|null; leave_channel_id:string|null; leave_message:string|null; boost_channel_id:string|null; boost_message:string|null};
+  invites:{enabled:boolean; fake_delay_days:number; count_rejoins:boolean; stats:{total_joins:number; fake_joins:number; left_members:number; retained_joins:number; top_inviters:{user_id:string; joins:number}[]}};
+  counters:{id:number; channel_id:string; metric:string; label_format:string; enabled:boolean}[];
+  custom_commands:{id:number; trigger:string; response:string; cooldown_seconds:number; enabled:boolean}[];
+};
+
 type ChannelCatalogData = { channels:{id:string; name:string; type:number; parent_id:string|null; position:number}[] };
 type RoleCatalogData = { roles:{id:string; name:string; position:number; color:number}[] };
 type RoleChannelData = { channels:{id:string; name:string; type:number; parent_id:string|null; position:number}[] };
@@ -141,6 +148,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [community, setCommunity] = useState<CommunityData | null>(null);
+  const [engagement, setEngagement] = useState<EngagementData | null>(null);
   const [modStats, setModStats] = useState<ModStats | null>(null);
   const [jobs, setJobs] = useState<{id:number; job_type:string; status:string; run_at:string|null; last_error:string|null; attempts:number; max_attempts:number}[]>([]);
   const [roles, setRoles] = useState<RoleData | null>(null);
@@ -206,6 +214,21 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [ticketCategory, setTicketCategory] = useState("");
   const [ticketStaffRole, setTicketStaffRole] = useState("");
   const [ticketTranscriptChannel, setTicketTranscriptChannel] = useState("");
+  const [welcomeEnabled, setWelcomeEnabled] = useState(true);
+  const [welcomeJoinChannel, setWelcomeJoinChannel] = useState("");
+  const [welcomeJoinMessage, setWelcomeJoinMessage] = useState("Welcome {user} to {guild}! You are member #{member_count}.");
+  const [welcomeLeaveChannel, setWelcomeLeaveChannel] = useState("");
+  const [welcomeLeaveMessage, setWelcomeLeaveMessage] = useState("Goodbye {user}! You will be missed.");
+  const [welcomeBoostChannel, setWelcomeBoostChannel] = useState("");
+  const [welcomeBoostMessage, setWelcomeBoostMessage] = useState("Thank you {user} for boosting {guild}! 💖");
+  const [inviteEnabled, setInviteEnabled] = useState(false);
+  const [inviteFakeDelay, setInviteFakeDelay] = useState("7");
+  const [inviteRejoins, setInviteRejoins] = useState(false);
+  const [counterChannel, setCounterChannel] = useState("");
+  const [counterMetric, setCounterMetric] = useState("members");
+  const [counterLabel, setCounterLabel] = useState("Members: {value}");
+  const [customTrigger, setCustomTrigger] = useState("");
+  const [customResponse, setCustomResponse] = useState("");
 
   const base = "/api/v1/guilds/" + encodeURIComponent(guildId);
 
@@ -227,6 +250,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       const requests: Promise<unknown>[] = [];
       requests.push(
         caps.community ? request<CommunityData>(base + "/community") : Promise.resolve(null),
+        caps.community ? request<EngagementData>(requestBase + "/engagement") : Promise.resolve(null),
         request<ModStats>(requestBase + "/moderation/stats").catch(() => ({rows: []})),
         request<{jobs: typeof jobs}>(requestBase + "/dashboard-extensions/jobs").catch(() => ({jobs: []})),
         caps.roles ? request<RoleData>(requestBase + "/roles/lifecycle") : Promise.resolve(null),
@@ -238,15 +262,30 @@ export default function DashboardExtensions({ guildId }: Props) {
         (caps.warning_policy || caps.mute_role || caps.blacklist) ? request<ModerationPolicies>(requestBase + "/moderation/policies") : Promise.resolve(null),
         caps.allowlist ? request<AllowlistData>(requestBase + "/security/allowlist") : Promise.resolve(null),
         caps.voice ? request<VoiceRuntime>(requestBase + "/voice/runtime") : Promise.resolve(null),
-        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge || caps.channel_lockdown)
+        (caps.channel_lock || caps.channel_unlock || caps.channel_slowmode || caps.channel_purge || caps.channel_lockdown || caps.community)
           ? request<ChannelCatalogData>(requestBase + "/channels/catalog").catch(() => ({channels:[]}))
           : Promise.resolve({channels:[]})
       );
-      const [communityData, statsData, jobsData, rolesData, roleCatalogData, roleChannelData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime, channelData] = await Promise.all(requests);
+      const [communityData, engagementData, statsData, jobsData, rolesData, roleCatalogData, roleChannelData, recoveryData, auditData, quarantineData, moderationData, allowlistData, runtime, channelData] = await Promise.all(requests);
       if (!isCurrentRequest()) return;
       setCapabilities(caps);
       setLoadedGuildId(requestedGuildId);
       setCommunity(communityData as CommunityData | null);
+      const engagementValue = engagementData as EngagementData | null;
+      setEngagement(engagementValue);
+      setWelcomeEnabled(engagementValue?.welcome.enabled ?? true);
+      setWelcomeJoinChannel(engagementValue?.welcome.join_channel_id ?? "");
+      setWelcomeJoinMessage(engagementValue?.welcome.join_message ?? "Welcome {user} to {guild}! You are member #{member_count}.");
+      setWelcomeLeaveChannel(engagementValue?.welcome.leave_channel_id ?? "");
+      setWelcomeLeaveMessage(engagementValue?.welcome.leave_message ?? "Goodbye {user}! You will be missed.");
+      setWelcomeBoostChannel(engagementValue?.welcome.boost_channel_id ?? "");
+      setWelcomeBoostMessage(engagementValue?.welcome.boost_message ?? "Thank you {user} for boosting {guild}! 💖");
+      setInviteEnabled(engagementValue?.invites.enabled ?? false);
+      setInviteFakeDelay(String(engagementValue?.invites.fake_delay_days ?? 7));
+      setInviteRejoins(engagementValue?.invites.count_rejoins ?? false);
+      setCounterChannel(engagementValue?.counters[0]?.channel_id ?? "");
+      setCounterMetric(engagementValue?.counters[0]?.metric ?? "members");
+      setCounterLabel(engagementValue?.counters[0]?.label_format ?? "Members: {value}");
       setModStats(statsData as ModStats);
       setJobs((jobsData as {jobs: typeof jobs}).jobs ?? []);
       setRoles(rolesData as RoleData | null);
@@ -301,6 +340,22 @@ export default function DashboardExtensions({ guildId }: Props) {
     setModStats(null);
     setJobs([]);
     setRoles(null);
+    setEngagement(null);
+    setWelcomeEnabled(true);
+    setWelcomeJoinChannel("");
+    setWelcomeJoinMessage("Welcome {user} to {guild}! You are member #{member_count}.");
+    setWelcomeLeaveChannel("");
+    setWelcomeLeaveMessage("Goodbye {user}! You will be missed.");
+    setWelcomeBoostChannel("");
+    setWelcomeBoostMessage("Thank you {user} for boosting {guild}! 💖");
+    setInviteEnabled(false);
+    setInviteFakeDelay("7");
+    setInviteRejoins(false);
+    setCounterChannel("");
+    setCounterMetric("members");
+    setCounterLabel("Members: {value}");
+    setCustomTrigger("");
+    setCustomResponse("");
     setRoleCatalog([]);
     setRoleChannels([]);
     setManagementChannels([]);
@@ -651,6 +706,42 @@ export default function DashboardExtensions({ guildId }: Props) {
             </section>
           )}
 
+          {isLoadedForCurrentGuild && engagement && capabilities?.community && (
+            <section className="operations-subpanel" aria-label="Community engagement">
+              <div className="operations-subheading"><div><h3>Community engagement</h3><p>Welcome/leave/boost messages, invite analytics, live counters and safe custom-command autoresponders.</p></div></div>
+              <form className="operations-form" onSubmit={event => { event.preventDefault(); void mutate(async () => { await request(base + "/engagement/welcome", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({enabled:welcomeEnabled,join_channel_id:welcomeJoinChannel || null,join_message:welcomeJoinMessage || null,leave_channel_id:welcomeLeaveChannel || null,leave_message:welcomeLeaveMessage || null,boost_channel_id:welcomeBoostChannel || null,boost_message:welcomeBoostMessage || null})}); }, "Welcome, leave and boost messages saved."); }}>
+                <label><span>Messages enabled</span><input type="checkbox" checked={welcomeEnabled} onChange={event => setWelcomeEnabled(event.target.checked)} /></label>
+                <label><span>Join channel</span><select value={welcomeJoinChannel} onChange={event => setWelcomeJoinChannel(event.target.value)}><option value="">Disabled</option>{managementChannels.filter(item => item.type === 0 || item.type === 5).map(item => <option key={item.id} value={item.id}>#{item.name}</option>)}</select></label>
+                <label><span>Join message</span><input maxLength={1000} value={welcomeJoinMessage} onChange={event => setWelcomeJoinMessage(event.target.value)} /></label>
+                <label><span>Leave channel</span><select value={welcomeLeaveChannel} onChange={event => setWelcomeLeaveChannel(event.target.value)}><option value="">Disabled</option>{managementChannels.filter(item => item.type === 0 || item.type === 5).map(item => <option key={item.id} value={item.id}>#{item.name}</option>)}</select></label>
+                <label><span>Leave message</span><input maxLength={1000} value={welcomeLeaveMessage} onChange={event => setWelcomeLeaveMessage(event.target.value)} /></label>
+                <label><span>Boost channel</span><select value={welcomeBoostChannel} onChange={event => setWelcomeBoostChannel(event.target.value)}><option value="">Disabled</option>{managementChannels.filter(item => item.type === 0 || item.type === 5).map(item => <option key={item.id} value={item.id}>#{item.name}</option>)}</select></label>
+                <label><span>Boost message</span><input maxLength={1000} value={welcomeBoostMessage} onChange={event => setWelcomeBoostMessage(event.target.value)} /></label>
+                <p className="muted operations-wide">Placeholders: &#123;user&#125;, &#123;user_id&#125;, &#123;guild&#125;, &#123;member_count&#125;, &#123;channel&#125;.</p>
+                <button type="submit" className="secondary-button" disabled={busy}>Save engagement messages</button>
+              </form>
+              <form className="operations-form" onSubmit={event => { event.preventDefault(); void mutate(async () => { await request(base + "/engagement/invites", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({enabled:inviteEnabled,fake_delay_days:Number(inviteFakeDelay),count_rejoins:inviteRejoins})}); }, "Invite tracking settings saved."); }}>
+                <label><span>Invite tracking enabled</span><input type="checkbox" checked={inviteEnabled} onChange={event => setInviteEnabled(event.target.checked)} /></label>
+                <label><span>Fake-account delay (days)</span><input type="number" min="0" max="3650" value={inviteFakeDelay} onChange={event => setInviteFakeDelay(event.target.value)} /></label>
+                <label><span>Count rejoins</span><input type="checkbox" checked={inviteRejoins} onChange={event => setInviteRejoins(event.target.checked)} /></label>
+                <button type="submit" className="secondary-button" disabled={busy}>Save invite tracking</button>
+                <div className="operations-wide"><strong>Invite analytics:</strong> {engagement.invites.stats.total_joins} joins · {engagement.invites.stats.fake_joins} fake · {engagement.invites.stats.left_members} left · {engagement.invites.stats.retained_joins} retained.</div>
+              </form>
+              <form className="operations-form" onSubmit={event => { event.preventDefault(); void mutate(async () => { await request(base + "/engagement/counters", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({channel_id:counterChannel,metric:counterMetric,label_format:counterLabel})}); }, "Server counter configured."); }}>
+                <label><span>Counter channel</span><select value={counterChannel} onChange={event => setCounterChannel(event.target.value)} required><option value="">Choose a channel</option>{managementChannels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label><span>Metric</span><select value={counterMetric} onChange={event => setCounterMetric(event.target.value)}>{["members","humans","bots","boosts","channels","roles","online"].map(metric => <option key={metric} value={metric}>{metric}</option>)}</select></label>
+                <label><span>Channel name format</span><input maxLength={90} value={counterLabel} onChange={event => setCounterLabel(event.target.value)} /></label>
+                <button type="submit" className="secondary-button" disabled={busy || !counterChannel || !counterLabel.includes("{value}")}>Add/update counter</button>
+                <div className="operations-wide">{engagement.counters.length ? engagement.counters.map(row => <div key={row.id}>#{row.id} · {row.metric} · <code>{row.label_format}</code> <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => { await request(base + "/engagement/counters/" + row.id,{method:"DELETE"}); }, "Counter removed.")}>Remove</button></div>) : <span className="muted">No counters configured.</span>}</div>
+              </form>
+              <form className="operations-form" onSubmit={event => { event.preventDefault(); void mutate(async () => { await request(base + "/engagement/custom-commands", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({trigger:customTrigger,response:customResponse,cooldown_seconds:0})}); setCustomTrigger(""); setCustomResponse(""); }, "Custom command saved."); }}>
+                <label><span>Custom command trigger</span><input value={customTrigger} onChange={event => setCustomTrigger(event.target.value)} placeholder="rules" required /></label>
+                <label><span>Response</span><textarea value={customResponse} onChange={event => setCustomResponse(event.target.value)} maxLength={2000} required /></label>
+                <button type="submit" className="secondary-button" disabled={busy || !customTrigger.trim() || !customResponse.trim()}>Save custom command</button>
+                <div className="operations-wide">{engagement.custom_commands.length ? engagement.custom_commands.map(row => <div key={row.id}><strong>{row.trigger}</strong> → {row.response.slice(0,120)} <button type="button" className="danger-button" disabled={busy} onClick={() => void mutate(async () => { await request(base + "/engagement/custom-commands/" + encodeURIComponent(row.trigger),{method:"DELETE"}); }, "Custom command removed.")}>Remove</button></div>) : <span className="muted">No custom commands configured.</span>}</div>
+              </form>
+            </section>
+          )}
           {isLoadedForCurrentGuild && roles && capabilities?.roles && (
             <section className="operations-subpanel" aria-label="Role lifecycle">
               <div className="operations-subheading"><div><h3>Role management</h3><p>Configure autoroles and temporary roles, or publish self-service role panels with reactions, buttons and dropdowns.</p></div></div>
