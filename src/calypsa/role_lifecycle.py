@@ -7,7 +7,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from calypsa.models import AuditLogEntry, GuildAutoRole, ReactionRole, TemporaryDiscordRole
+from calypsa.models import (
+    AuditLogEntry, GuildAutoRole, ReactionRole, TemporaryDiscordRole,
+    GuildPersistentRoleSettings, PersistentDiscordRoleSnapshot,
+)
 
 @asynccontextmanager
 async def reaction_role_panel_access_lock(
@@ -41,6 +44,52 @@ async def reaction_role_panel_access_lock(
 
 class RoleLifecycleError(ValueError):
     """Invalid role lifecycle configuration or operation."""
+
+
+
+PERSISTENT_ROLE_BLOCKED_PERMISSION_FLAGS = (
+    "administrator", "manage_guild", "manage_roles", "manage_channels",
+    "manage_webhooks", "ban_members", "kick_members", "moderate_members",
+    "manage_messages", "manage_nicknames", "manage_events", "manage_threads",
+    "manage_permissions", "manage_emojis_and_stickers", "mention_everyone",
+)
+
+
+def safe_persistent_role_ids(
+    roles: object,
+    *,
+    bot_top_role: object | None,
+    excluded_role_ids: set[int] | frozenset[int] = frozenset(),
+) -> list[int]:
+    """Return roles Calypsa can safely re-apply, excluding temporary and privileged roles."""
+    if not isinstance(roles, (list, tuple, set, frozenset)):
+        raise RoleLifecycleError("Persistent role input must be a collection of Discord roles.")
+    if not isinstance(excluded_role_ids, (set, frozenset)):
+        raise RoleLifecycleError("Excluded persistent role IDs must be a set.")
+    safe: set[int] = set()
+    for role in roles:
+        role_id = RoleLifecycleService._validate_id(
+            getattr(role, "id", None), "Persistent role ID",
+        )
+        if role_id in excluded_role_ids:
+            continue
+        if getattr(role, "managed", True) or getattr(role, "is_default", lambda: True)():
+            continue
+        if bot_top_role is None:
+            continue
+        try:
+            if role >= bot_top_role:
+                continue
+        except TypeError:
+            continue
+        permissions = getattr(role, "permissions", None)
+        if permissions is None or any(
+            bool(getattr(permissions, flag, False))
+            for flag in PERSISTENT_ROLE_BLOCKED_PERMISSION_FLAGS
+        ):
+            continue
+        safe.add(role_id)
+    return sorted(safe)
 
 
 class RoleLifecycleService:
@@ -381,3 +430,182 @@ class RoleLifecycleService:
         ))
         await self.session.commit()
         return True
+
+
+    async def get_persistent_role_settings(
+        self, guild_id: int,
+    ) -> GuildPersistentRoleSettings | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        return await self.session.get(GuildPersistentRoleSettings, guild_id)
+
+    async def configure_persistent_roles(
+        self, guild_id: int, actor_id: int, *, enabled: bool,
+    ) -> GuildPersistentRoleSettings:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        if type(enabled) is not bool:
+            raise RoleLifecycleError("Persistent roles enabled must be a boolean.")
+        dialect = self.session.get_bind().dialect.name
+        if dialect not in {"postgresql", "sqlite"}:
+            raise RoleLifecycleError("Persistent roles require PostgreSQL or SQLite upsert support.")
+        insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+        now = datetime.now(UTC)
+        statement = insert_statement(GuildPersistentRoleSettings).values(
+            guild_id=guild_id, enabled=enabled, updated_by=actor_id, updated_at=now,
+        ).on_conflict_do_update(
+            index_elements=[GuildPersistentRoleSettings.guild_id],
+            set_={"enabled": enabled, "updated_by": actor_id, "updated_at": now},
+        )
+        await self.session.execute(statement)
+        item = await self.session.get(GuildPersistentRoleSettings, guild_id)
+        if item is None:
+            raise RoleLifecycleError("Persistent role settings could not be loaded after saving.")
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="persistent_roles_enabled" if enabled else "persistent_roles_disabled",
+            actor_id=actor_id, resource_type="guild", resource_id=guild_id,
+            details={"enabled": enabled},
+        ))
+        await self.session.commit()
+        await self.session.refresh(item)
+        return item
+
+    async def persistent_temporary_role_ids(self, guild_id: int, user_id: int) -> set[int]:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        values = await self.session.scalars(
+            select(TemporaryDiscordRole.role_id).where(
+                TemporaryDiscordRole.guild_id == guild_id,
+                TemporaryDiscordRole.user_id == user_id,
+            )
+        )
+        return {int(value) for value in values.all()}
+
+    async def capture_persistent_member_roles(
+        self, guild_id: int, user_id: int, role_ids: object, *, excluded_count: int = 0,
+    ) -> PersistentDiscordRoleSnapshot | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        if not isinstance(role_ids, (list, tuple, set, frozenset)) or len(role_ids) > 250:
+            raise RoleLifecycleError("Persistent role snapshot must contain at most 250 role IDs.")
+        if type(excluded_count) is not int or not 0 <= excluded_count <= 250:
+            raise RoleLifecycleError("Excluded role count must be an integer between 0 and 250.")
+        normalized = sorted({self._validate_id(value, "Role ID") for value in role_ids})
+        settings = await self.get_persistent_role_settings(guild_id)
+        if settings is None or not settings.enabled:
+            return None
+        if not normalized:
+            await self.session.execute(delete(PersistentDiscordRoleSnapshot).where(
+                PersistentDiscordRoleSnapshot.guild_id == guild_id,
+                PersistentDiscordRoleSnapshot.user_id == user_id,
+            ))
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id, event_type="persistent_member_roles_captured",
+                target_id=user_id, resource_type="discord_member", resource_id=user_id,
+                details={"role_count": 0, "excluded_count": excluded_count},
+            ))
+            await self.session.commit()
+            return None
+        dialect = self.session.get_bind().dialect.name
+        if dialect not in {"postgresql", "sqlite"}:
+            raise RoleLifecycleError("Persistent role snapshots require PostgreSQL or SQLite upsert support.")
+        insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+        now = datetime.now(UTC)
+        statement = insert_statement(PersistentDiscordRoleSnapshot).values(
+            guild_id=guild_id, user_id=user_id, role_ids=normalized,
+            captured_at=now, restored_at=None,
+        ).on_conflict_do_update(
+            index_elements=[
+                PersistentDiscordRoleSnapshot.guild_id,
+                PersistentDiscordRoleSnapshot.user_id,
+            ],
+            set_={"role_ids": normalized, "captured_at": now, "restored_at": None},
+        )
+        await self.session.execute(statement)
+        item = await self.session.scalar(
+            select(PersistentDiscordRoleSnapshot).where(
+                PersistentDiscordRoleSnapshot.guild_id == guild_id,
+                PersistentDiscordRoleSnapshot.user_id == user_id,
+            ).execution_options(populate_existing=True)
+        )
+        if item is None:
+            raise RoleLifecycleError("Persistent role snapshot could not be loaded after saving.")
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="persistent_member_roles_captured",
+            target_id=user_id, resource_type="discord_member", resource_id=user_id,
+            details={
+                "role_count": len(normalized), "role_ids": normalized,
+                "excluded_count": excluded_count,
+            },
+        ))
+        await self.session.commit()
+        await self.session.refresh(item)
+        return item
+
+    async def get_persistent_member_roles(
+        self, guild_id: int, user_id: int,
+    ) -> PersistentDiscordRoleSnapshot | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        return await self.session.scalar(
+            select(PersistentDiscordRoleSnapshot).where(
+                PersistentDiscordRoleSnapshot.guild_id == guild_id,
+                PersistentDiscordRoleSnapshot.user_id == user_id,
+            )
+        )
+
+    async def mark_persistent_member_roles_restored(
+        self, guild_id: int, user_id: int, *,
+        restored_role_ids: object, skipped_role_ids: object = (),
+    ) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        if not isinstance(restored_role_ids, (list, tuple, set, frozenset)):
+            raise RoleLifecycleError("Restored role IDs must be a collection.")
+        if not isinstance(skipped_role_ids, (list, tuple, set, frozenset)):
+            raise RoleLifecycleError("Skipped role IDs must be a collection.")
+        restored = sorted({self._validate_id(v, "Restored role ID") for v in restored_role_ids})
+        skipped = sorted({self._validate_id(v, "Skipped role ID") for v in skipped_role_ids})
+        if len(restored) > 250 or len(skipped) > 250:
+            raise RoleLifecycleError("Persistent role restore result cannot exceed 250 role IDs.")
+        item = await self.get_persistent_member_roles(guild_id, user_id)
+        if item is None:
+            return False
+        item.restored_at = datetime.now(UTC)
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="persistent_member_roles_restored",
+            target_id=user_id, resource_type="discord_member", resource_id=user_id,
+            details={"restored_role_ids": restored, "skipped_role_ids": skipped},
+        ))
+        await self.session.commit()
+        return True
+
+    async def clear_persistent_member_roles(
+        self, guild_id: int, user_id: int, actor_id: int,
+    ) -> bool:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        item = await self.get_persistent_member_roles(guild_id, user_id)
+        if item is None:
+            return False
+        await self.session.execute(delete(PersistentDiscordRoleSnapshot).where(
+            PersistentDiscordRoleSnapshot.guild_id == guild_id,
+            PersistentDiscordRoleSnapshot.user_id == user_id,
+        ))
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id, event_type="persistent_member_roles_cleared",
+            actor_id=actor_id, target_id=user_id, resource_type="discord_member",
+            resource_id=user_id, details={"role_count": len(item.role_ids)},
+        ))
+        await self.session.commit()
+        return True
+
+    async def persistent_role_snapshot_count(self, guild_id: int) -> int:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        count = await self.session.scalar(
+            select(func.count(PersistentDiscordRoleSnapshot.id)).where(
+                PersistentDiscordRoleSnapshot.guild_id == guild_id,
+            )
+        )
+        return int(count or 0)

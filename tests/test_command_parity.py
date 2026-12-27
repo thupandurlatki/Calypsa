@@ -458,3 +458,17 @@ def test_read_only_info_commands_have_complete_prefix_slash_parity():
     assert {name for name in slash if name in expected} == {
         name for name in prefix if name in expected
     }
+
+
+def test_persistent_role_commands_have_prefix_slash_parity():
+    from calypsa.command_parity import roles_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = {
+        command.qualified_name.rsplit(" ", 1)[-1]
+        for command in PrefixCommands.__cog_commands__
+        if command.qualified_name.startswith("roles persist ")
+    }
+    slash_group = next(command for command in roles_group.commands if command.name == "persist")
+    slash = {command.name for command in slash_group.commands}
+    assert prefix == slash == {"status", "enable", "disable", "clear"}

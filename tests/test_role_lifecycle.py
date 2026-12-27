@@ -489,3 +489,132 @@ async def test_legacy_reaction_mapping_uses_the_same_postgres_panel_advisory_loc
     assert compiled.params["hashtextextended_1"] == (
         "calypsa:reaction-role-panel:guild:123:message:456"
     )
+
+
+def test_persistent_role_models_and_helpers_are_registered():
+    from calypsa.models import GuildPersistentRoleSettings, PersistentDiscordRoleSnapshot
+    from calypsa.role_lifecycle import safe_persistent_role_ids
+
+    assert "guild_persistent_role_settings" in GuildPersistentRoleSettings.metadata.tables
+    assert "persistent_discord_role_snapshots" in PersistentDiscordRoleSnapshot.metadata.tables
+    assert callable(safe_persistent_role_ids)
+    assert callable(RoleLifecycleService.configure_persistent_roles)
+    assert callable(RoleLifecycleService.capture_persistent_member_roles)
+    assert callable(RoleLifecycleService.clear_persistent_member_roles)
+
+
+def test_safe_persistent_role_filter_excludes_privileged_managed_temporary_and_unmanageable_roles():
+    import discord
+
+    from calypsa.role_lifecycle import safe_persistent_role_ids
+
+    class FakeRole:
+        def __init__(self, role_id, position, *, permissions=None, managed=False, default=False):
+            self.id = role_id
+            self.position = position
+            self.permissions = permissions or discord.Permissions.none()
+            self.managed = managed
+            self._default = default
+
+        def is_default(self):
+            return self._default
+
+        def __ge__(self, other):
+            return self.position >= other.position
+
+    top = FakeRole(999, 10)
+    roles = [
+        FakeRole(1, 0, default=True),
+        FakeRole(2, 1),
+        FakeRole(3, 2, permissions=discord.Permissions(administrator=True)),
+        FakeRole(4, 3, managed=True),
+        FakeRole(5, 4),
+        FakeRole(6, 10),
+    ]
+    assert safe_persistent_role_ids(
+        roles, bot_top_role=top, excluded_role_ids={5},
+    ) == [2]
+
+
+@pytest.mark.asyncio
+async def test_persistent_role_snapshots_upsert_restore_clear_and_audit():
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.models import AuditLogEntry, Base, PersistentDiscordRoleSnapshot
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            await service.configure_persistent_roles(980, 9001, enabled=True)
+
+            first = await service.capture_persistent_member_roles(
+                980, 5001, [8003, 8001, 8003],
+            )
+            assert first is not None
+            assert first.role_ids == [8001, 8003]
+            assert await service.persistent_role_snapshot_count(980) == 1
+
+            assert await service.mark_persistent_member_roles_restored(
+                980, 5001, restored_role_ids=[8001], skipped_role_ids=[8003],
+            )
+            restored = await service.get_persistent_member_roles(980, 5001)
+            assert restored is not None and restored.restored_at is not None
+
+            updated = await service.capture_persistent_member_roles(
+                980, 5001, [8004],
+            )
+            assert updated is not None
+            assert updated.role_ids == [8004]
+            assert updated.restored_at is None
+            assert await service.persistent_role_snapshot_count(980) == 1
+
+            assert await service.clear_persistent_member_roles(980, 5001, 9001)
+            assert await service.get_persistent_member_roles(980, 5001) is None
+            assert await service.persistent_role_snapshot_count(980) == 0
+
+            events = list((await session.scalars(
+                select(AuditLogEntry.event_type).where(
+                    AuditLogEntry.guild_id == 980,
+                ).order_by(AuditLogEntry.id)
+            )).all())
+            assert events == [
+                "persistent_roles_enabled",
+                "persistent_member_roles_captured",
+                "persistent_member_roles_restored",
+                "persistent_member_roles_captured",
+                "persistent_member_roles_cleared",
+            ]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_persistent_role_snapshot_capture_is_disabled_until_explicitly_enabled():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.models import Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            snapshot = await service.capture_persistent_member_roles(
+                981, 5002, [8001],
+            )
+            assert snapshot is None
+            assert await service.persistent_role_snapshot_count(981) == 0
+            await service.configure_persistent_roles(981, 9002, enabled=False)
+            assert await service.capture_persistent_member_roles(
+                981, 5002, [8001],
+            ) is None
+            assert await service.persistent_role_snapshot_count(981) == 0
+    finally:
+        await engine.dispose()

@@ -22,7 +22,7 @@ from calypsa.database import Database
 from calypsa.command_sync import CommandSyncService, command_tree_fingerprint
 from calypsa.moderation import ModerationError, ModerationService, format_moderation_failure, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
-from calypsa.models import AutoModRule, ReactionRole
+from calypsa.models import AutoModRule, QuarantineRecord, ReactionRole
 from calypsa.prefix_commands import PrefixCommands
 from calypsa.security import QuarantineService
 from calypsa.structure_recovery import StructureSnapshotService
@@ -30,7 +30,9 @@ from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.security_monitor import SECURITY_TRACKER, SecurityService, send_security_alert
 from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page, permission_autocomplete_matches
 from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
-from calypsa.role_lifecycle import RoleLifecycleService, reaction_role_panel_access_lock
+from calypsa.role_lifecycle import (
+    RoleLifecycleService, reaction_role_panel_access_lock, safe_persistent_role_ids,
+)
 from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.community import CommunityService
 from calypsa.community_greetings import render_greeting_template
@@ -670,18 +672,35 @@ class CalypsaBot(commands.Bot):
                 return
             except Exception:
                 log.exception("Blacklist lookup failed for member %s in guild %s.", member.id, member.guild.id)
+        quarantined = False
+        quarantine_check_failed = False
         if self.database is not None:
             try:
                 async with self.database.session() as session:
                     quarantined = await QuarantineService(session).quarantine_if_new(member)
+                    quarantine_status = await session.scalar(
+                        select(QuarantineRecord.status).where(
+                            QuarantineRecord.guild_id == member.guild.id,
+                            QuarantineRecord.user_id == member.id,
+                        )
+                    )
+                    # Existing active/pending/unknown records are just as
+                    # important as a newly-applied quarantine. Never restore
+                    # historical roles while any of these states is present.
+                    quarantined = quarantined or quarantine_status in {"active", "pending", "unknown"}
                 if quarantined:
                     log.info("New member %s was quarantined by account-age policy in guild %s.",
                              member.id, member.guild.id)
             except Exception:
+                quarantine_check_failed = True
                 log.exception("Account-age screening failed for member %s in guild %s.",
                               member.id, member.guild.id)
 
         await self._security_raid_join(member)
+        # Never re-apply historical roles while a quarantine decision is active
+        # or its database check failed closed.
+        if not quarantined and not quarantine_check_failed:
+            await self._restore_persistent_roles(member)
         await self._apply_autorole(member)
         await self._send_community_greeting(member, "welcome")
 
@@ -740,6 +759,106 @@ class CalypsaBot(commands.Bot):
             log.exception(
                 "Community %s greeting processing failed for member %s in guild %s.",
                 kind, member.id, member.guild.id,
+            )
+
+
+    async def _restore_persistent_roles(self, member: discord.Member) -> None:
+        """Restore only safe, currently manageable roles from the member's last leave snapshot."""
+        if self.database is None or member.bot or member.id == member.guild.owner_id:
+            return
+        try:
+            async with self.database.session() as session:
+                service = RoleLifecycleService(session)
+                settings = await service.get_persistent_role_settings(member.guild.id)
+                if settings is None or not settings.enabled:
+                    return
+                snapshot = await service.get_persistent_member_roles(member.guild.id, member.id)
+                if snapshot is None:
+                    return
+                temporary_ids = await service.persistent_temporary_role_ids(member.guild.id, member.id)
+                stored_role_ids = list(snapshot.role_ids or [])
+            me = member.guild.me
+            if me is None or not me.guild_permissions.manage_roles:
+                log.warning(
+                    "Persistent roles could not be restored for member %s in guild %s: Manage Roles is unavailable.",
+                    member.id, member.guild.id,
+                )
+                return
+            existing_ids = {role.id for role in member.roles}
+            candidates = [
+                role for role_id in stored_role_ids
+                if (role := member.guild.get_role(role_id)) is not None
+            ]
+            restorable_ids = safe_persistent_role_ids(
+                candidates, bot_top_role=me.top_role, excluded_role_ids=temporary_ids,
+            )
+            restorable_roles = [
+                role for role in candidates
+                if role.id in restorable_ids and role.id not in existing_ids
+            ]
+            try:
+                if restorable_roles:
+                    await member.add_roles(
+                        *restorable_roles,
+                        reason="Calypsa persistent member roles",
+                        atomic=True,
+                    )
+            except (discord.Forbidden, discord.HTTPException):
+                log.exception(
+                    "Discord rejected persistent role restoration for member %s in guild %s.",
+                    member.id, member.guild.id,
+                )
+                return
+            restored_ids = sorted(set(restorable_ids))
+            skipped_ids = sorted(set(stored_role_ids) - set(restorable_ids))
+            async with self.database.session() as session:
+                await RoleLifecycleService(session).mark_persistent_member_roles_restored(
+                    member.guild.id, member.id,
+                    restored_role_ids=restored_ids,
+                    skipped_role_ids=skipped_ids,
+                )
+            if restored_ids or skipped_ids:
+                log.info(
+                    "Persistent roles processed for member %s in guild %s: restored=%d skipped=%d.",
+                    member.id, member.guild.id, len(restored_ids), len(skipped_ids),
+                )
+        except Exception:
+            log.exception(
+                "Persistent role restoration failed for member %s in guild %s.",
+                member.id, member.guild.id,
+            )
+
+    async def _capture_persistent_roles(self, member: discord.Member) -> None:
+        """Snapshot safe, non-temporary roles as a member leaves an opted-in guild."""
+        if self.database is None or member.bot or member.id == member.guild.owner_id:
+            return
+        try:
+            async with self.database.session() as session:
+                service = RoleLifecycleService(session)
+                settings = await service.get_persistent_role_settings(member.guild.id)
+                if settings is None or not settings.enabled:
+                    return
+                temporary_ids = await service.persistent_temporary_role_ids(member.guild.id, member.id)
+                me = member.guild.me
+                if me is None or not me.guild_permissions.manage_roles:
+                    log.warning(
+                        "Persistent roles were not captured for departing member %s in guild %s: Manage Roles is unavailable.",
+                        member.id, member.guild.id,
+                    )
+                    return
+                safe_ids = safe_persistent_role_ids(
+                    member.roles,
+                    bot_top_role=me.top_role,
+                    excluded_role_ids=temporary_ids,
+                )
+                excluded_count = max(0, len(member.roles) - len(safe_ids))
+                await service.capture_persistent_member_roles(
+                    member.guild.id, member.id, safe_ids, excluded_count=excluded_count,
+                )
+        except Exception:
+            log.exception(
+                "Persistent role snapshot failed for departing member %s in guild %s.",
+                member.id, member.guild.id,
             )
 
     async def _apply_autorole(self, member: discord.Member) -> None:
@@ -1556,6 +1675,7 @@ class CalypsaBot(commands.Bot):
     async def on_member_remove(self, member: discord.Member) -> None:
         await self._audit_event(member.guild, "member_leave", target_id=member.id,
                                 details={"username": str(member)})
+        await self._capture_persistent_roles(member)
         await self._send_community_greeting(member, "leave")
 
     async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:

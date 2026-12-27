@@ -2325,3 +2325,15 @@ inconsistent timestamps are reported as unavailable.
 - `;channelinfo <channel>` / `/channelinfo <channel>` shows channel type, category, creation time and applicable channel settings.
 - `;membercount` / `/membercount` shows Discord's current guild member total. Human/bot splits are displayed only when the gateway member cache is fully chunked.
 - These commands are read-only, guild-scoped and do not expose private account information or require Dashboard configuration.
+
+
+## Persistent member roles (Part 680)
+
+- This opt-in feature is disabled by default. Enable it with `;roles persist enable`, `/roles persist enable`, or Extended Management → Role management → Persistent member roles.
+- Check configuration and stored snapshot count with `;roles persist status` or `/roles persist status`.
+- Disable capture/restoration with `;roles persist disable` or `/roles persist disable`. Disabling retains existing snapshots; it does not delete member data.
+- Remove one stored member snapshot with `;roles persist clear <member_id>` or `/roles persist clear <member_id>`.
+- Only normal roles below Calypsa's highest role are eligible. @everyone, managed/integration roles, temporary roles, and roles carrying administrative or moderation-sensitive permissions are never restored.
+- Members with an active quarantine decision, or whose quarantine lookup failed, do not receive their historical roles. Blacklisted members are still handled by the existing blacklist enforcement path before role restoration.
+- Audit events: `persistent_roles_enabled`, `persistent_roles_disabled`, `persistent_member_roles_captured`, `persistent_member_roles_restored`, `persistent_member_roles_cleared`.
+- Migration `0066_persistent_roles` creates only the setting and snapshot tables. It does not modify existing role, moderation or community data.

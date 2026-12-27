@@ -423,6 +423,31 @@ class TemporaryDiscordRole(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class GuildPersistentRoleSettings(Base):
+    """Per-guild opt-in for safe role snapshots across member departures."""
+    __tablename__ = "guild_persistent_role_settings"
+    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+class PersistentDiscordRoleSnapshot(Base):
+    """The last safe, restorable Discord role set for one member in one guild."""
+    __tablename__ = "persistent_discord_role_snapshots"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "user_id", name="uq_persistent_discord_role_snapshot_guild_user"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    role_ids: Mapped[list[int]] = mapped_column(JSON, nullable=False, default=list)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    restored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class GuildCommunitySettings(Base):
     """Guild destinations and member-facing community greeting templates."""
     __tablename__ = "guild_community_settings"

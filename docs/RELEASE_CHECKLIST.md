@@ -1080,3 +1080,16 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cached human/bot counts are omitted unless the guild member cache is complete.
 - [ ] Verify embeds respect Discord field limits and handle missing owner/join timestamps.
 - [ ] Run the Python version matrix, Dashboard build, PostgreSQL integration, container and security-quality checks.
+
+
+## Persistent member roles (Part 680)
+
+- [ ] Verify the setting is disabled by default and isolated by guild.
+- [ ] Verify safe role capture excludes @everyone, managed roles, temporary role records, roles at/above Calypsa's top role and sensitive permission flags.
+- [ ] Verify rejoin restoration is skipped for bots, the server owner, blacklisted members, quarantined members and failed quarantine lookups.
+- [ ] Verify missing/deleted roles and roles Calypsa cannot manage are skipped without aborting the join flow.
+- [ ] Verify prefix/slash parity for `roles persist status|enable|disable|clear` and the existing `roles.manage` + Discord Manage Roles checks.
+- [ ] Verify Dashboard setting, guild isolation, snapshot count and audit events.
+- [ ] Verify capture upserts exactly one latest snapshot per guild/member and clear is guild-scoped.
+- [ ] Verify Alembic 0066 upgrade/downgrade and PostgreSQL metadata checks.
+- [ ] Run Python matrix, PostgreSQL integration, Dashboard tests/build, container and security checks.

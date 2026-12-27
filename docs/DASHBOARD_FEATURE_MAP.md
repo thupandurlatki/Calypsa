@@ -199,3 +199,11 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - `serverinfo`, `userinfo`, `roleinfo`, `channelinfo` and `membercount` are Discord-side read-only commands available through both prefix and slash interfaces.
 - They read public guild/member/role/channel metadata directly from Discord and do not create or mutate persistent configuration. There are intentionally no Dashboard forms or API write routes for these operations.
 - Member totals use Discord's guild count; human/bot splits are shown only when the guild member cache is complete.
+
+
+## Persistent member roles (Part 680)
+
+- Extended Management → Role management exposes the per-guild persistent-role toggle and the count of stored member snapshots.
+- The setting is opt-in and uses the existing `roles.manage` permission. Changes are stored through the authenticated Dashboard API and recorded in the audit history.
+- Role snapshots are automatic on member departure and restore on rejoin. The Dashboard does not expose raw member role IDs or bulk export of the stored snapshot data.
+- @everyone, managed roles, active temporary roles, roles at/above Calypsa's top role, and roles with sensitive administration/moderation permissions are excluded. Quarantined members are not given historical roles.
