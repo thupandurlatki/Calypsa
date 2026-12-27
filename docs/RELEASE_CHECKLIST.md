@@ -1244,5 +1244,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify capacity cleanup evaluates each bucket against its own retained window.
 - [x] Verify a short-window request cannot evict a still-active long-window bucket.
 - [x] Verify expired bucket metadata is removed together with the bucket.
-- [ ] Run focused rate-limiter tests and the full required CI matrix.
-- [ ] Confirm Dashboard/API/Bot compatibility and production deployment health.
+- [x] Run focused rate-limiter tests and the full required CI matrix.
+- [x] Confirm Dashboard/API/Bot compatibility and production deployment health.
+
+
+## Part 696 — default-branch AI review quota synchronization
+
+- [x] Confirm the owner-triggered workflow source on the default branch handles explicit free daily quota exhaustion.
+- [x] Keep unrelated HTTP/provider failures as failures.
+- [x] Verify the quota skip is inside the HTTP 429 handler and exits before generic error handling.
+- [x] Verify the skip message states no review was generated and no paid credits were used.
+- [x] Run the default-branch validation workflow and a live owner-triggered quota-exhaustion test.
+- [x] Update AI review documentation and development CI guards.
