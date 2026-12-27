@@ -2564,7 +2564,7 @@ async def panic_command(interaction: discord.Interaction) -> None:
 )
 @app_commands.guild_only()
 @app_commands.describe(
-    mode="full locks all channels, slow applies global slowmode, disable restores saved lockdown overwrites",
+    mode="full locks all channels; slow applies global slowmode; disable restores saved locks and slowmode.",
     seconds="Slowmode seconds (0 restores pre-lockdown values); defaults to 5 when mode is slow",
 )
 async def lockdown_command(

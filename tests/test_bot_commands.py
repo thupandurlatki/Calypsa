@@ -2563,6 +2563,8 @@ def test_slash_lockdown_exposes_global_modes_without_confirmation():
     assert [parameter.name for parameter in lockdown_command.parameters] == ["mode", "seconds"]
     assert lockdown_command._params["mode"].default == "full"
     assert "no confirmation prompt" in lockdown_command.description.casefold()
+    mode_description = lockdown_command._params["mode"].description.casefold()
+    assert "restores saved locks and slowmode" in mode_description
     source = inspect.getsource(lockdown_command.callback)
     assert 'if mode == "slow":' in source
     assert 'if mode == "disable":' in source
