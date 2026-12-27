@@ -249,3 +249,17 @@ def test_info_commands_are_discoverable_in_prefix_and_slash_help():
     )
     for name in names:
         assert f"`/{name}" in slash_text
+
+
+def test_persistent_role_management_is_discoverable_through_roles_help():
+    from calypsa.command_parity import roles_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix_group = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "roles" and command.parent is None
+    )
+    prefix_persist = next(command for command in prefix_group.commands if command.name == "persist")
+    slash_persist = next(command for command in roles_group.commands if command.name == "persist")
+    assert {command.name for command in prefix_persist.commands} == {"status", "enable", "disable", "clear"}
+    assert {command.name for command in slash_persist.commands} == {"status", "enable", "disable", "clear"}

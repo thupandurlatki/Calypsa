@@ -381,11 +381,93 @@ async def security_recovery_request(interaction: discord.Interaction, snapshot_i
 
 
 # Discord role lifecycle
-roles_group = app_commands.Group(name="roles", description="Configure autoroles, reaction roles, persistent roles and temporary roles.")
+roles_group = app_commands.Group(name="roles", description="Configure autoroles, reaction roles, temporary roles and persistent member-role snapshots.")
 roles_reaction_group = app_commands.Group(name="reaction", description="Manage reaction-role mappings.")
 roles_persist_group = app_commands.Group(name="persist", description="Remember a role for a member after they rejoin.")
 roles_group.add_command(roles_reaction_group)
 roles_group.add_command(roles_persist_group)
+
+roles_persist_group = app_commands.Group(name="persist", description="Enable safe member role snapshots across departures.")
+roles_group.add_command(roles_persist_group)
+
+async def _persistent_roles_context(interaction: discord.Interaction):
+    ctx = await _context(interaction, "roles.manage")
+    if ctx is None:
+        return None
+    _, _, guild, _ = ctx
+    me = guild.me
+    if me is None or not me.guild_permissions.manage_roles:
+        await interaction.response.send_message("Calypsa needs the Manage Roles permission.", ephemeral=True)
+        return None
+    return ctx
+
+
+@roles_persist_group.command(name="status", description="Show persistent-role settings and stored snapshot count.")
+async def roles_persist_status(interaction: discord.Interaction):
+    ctx = await _persistent_roles_context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        service = RoleLifecycleService(session)
+        settings = await service.get_persistent_role_settings(guild.id)
+        count = await service.persistent_role_snapshot_count(guild.id)
+    enabled = bool(settings and settings.enabled)
+    await interaction.response.send_message(
+        f"Persistent roles are {'enabled' if enabled else 'disabled'}. Stored member snapshots: {count}.",
+        ephemeral=True,
+    )
+
+
+@roles_persist_group.command(name="enable", description="Capture safe member roles on departure and restore them on rejoin.")
+async def roles_persist_enable(interaction: discord.Interaction):
+    ctx = await _persistent_roles_context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        await RoleLifecycleService(session).configure_persistent_roles(guild.id, actor.id, enabled=True)
+    await interaction.response.send_message(
+        "Persistent roles enabled. Safe member roles will be captured on departure and restored on rejoin.",
+        ephemeral=True,
+    )
+
+
+@roles_persist_group.command(name="disable", description="Stop capturing and restoring persistent member roles.")
+async def roles_persist_disable(interaction: discord.Interaction):
+    ctx = await _persistent_roles_context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        await RoleLifecycleService(session).configure_persistent_roles(guild.id, actor.id, enabled=False)
+    await interaction.response.send_message(
+        "Persistent roles disabled. Existing snapshots are retained until restored or explicitly cleared.",
+        ephemeral=True,
+    )
+
+
+@roles_persist_group.command(name="clear", description="Clear one member's stored persistent-role snapshot.")
+async def roles_persist_clear(interaction: discord.Interaction, member_id: str):
+    ctx = await _persistent_roles_context(interaction)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    try:
+        target_id = int(member_id)
+        async with db.session() as session:
+            removed = await RoleLifecycleService(session).clear_persistent_member_roles(
+                guild.id, target_id, actor.id,
+            )
+    except (ValueError, RoleLifecycleError):
+        await interaction.response.send_message("Member ID must be a positive numeric Discord ID.", ephemeral=True)
+        return
+    await interaction.response.send_message(
+        "Persistent role snapshot cleared." if removed else "No persistent role snapshot was found for that member.",
+        ephemeral=True,
+    )
+
+
 
 
 @roles_group.command(name="autorole", description="Set or disable the automatic role for new members.")

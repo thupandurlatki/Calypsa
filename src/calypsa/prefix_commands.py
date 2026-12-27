@@ -1952,7 +1952,93 @@ class PrefixCommands(commands.Cog):
             f"{ctx.clean_prefix}roles persist add <member> <role>, "
             f"{ctx.clean_prefix}roles persist remove <member> <role>, "
             f"{ctx.clean_prefix}roles persist list [member], "
-            f"or {ctx.clean_prefix}roles temp <member> <role> <minutes>.",
+            f"{ctx.clean_prefix}roles temp <member> <role> <minutes>, "
+            f"or {ctx.clean_prefix}roles persist <enable|disable|status|clear <member_id>>.",
+            mention_author=False,
+        )
+
+
+    @roles_prefix.group(name="persist", invoke_without_command=True)
+    async def roles_persist_prefix(self, ctx: commands.Context) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, _actor = auth
+        async with database.session() as session:
+            service = RoleLifecycleService(session)
+            settings = await service.get_persistent_role_settings(guild.id)
+            count = await service.persistent_role_snapshot_count(guild.id)
+        enabled = bool(settings and settings.enabled)
+        await ctx.reply(
+            f"Persistent roles are {'enabled' if enabled else 'disabled'}. "
+            f"Stored member snapshots: {count}. "
+            f"Use {ctx.clean_prefix}roles persist enable or disable to change the setting.",
+            mention_author=False,
+        )
+
+    @roles_persist_prefix.command(name="status")
+    async def roles_persist_status_prefix(self, ctx: commands.Context) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, _actor = auth
+        async with database.session() as session:
+            service = RoleLifecycleService(session)
+            settings = await service.get_persistent_role_settings(guild.id)
+            count = await service.persistent_role_snapshot_count(guild.id)
+        enabled = bool(settings and settings.enabled)
+        await ctx.reply(
+            f"Persistent roles are {'enabled' if enabled else 'disabled'}. Stored member snapshots: {count}.",
+            mention_author=False,
+        )
+
+    @roles_persist_prefix.command(name="enable")
+    async def roles_persist_enable_prefix(self, ctx: commands.Context) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        async with database.session() as session:
+            await RoleLifecycleService(session).configure_persistent_roles(
+                guild.id, actor.id, enabled=True,
+            )
+        await ctx.reply(
+            "Persistent roles enabled. Safe member roles will be captured when members leave and restored when they rejoin.",
+            mention_author=False,
+        )
+
+    @roles_persist_prefix.command(name="disable")
+    async def roles_persist_disable_prefix(self, ctx: commands.Context) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        async with database.session() as session:
+            await RoleLifecycleService(session).configure_persistent_roles(
+                guild.id, actor.id, enabled=False,
+            )
+        await ctx.reply(
+            "Persistent roles disabled. Existing snapshots are retained until restored or explicitly cleared.",
+            mention_author=False,
+        )
+
+    @roles_persist_prefix.command(name="clear")
+    async def roles_persist_clear_prefix(self, ctx: commands.Context, member_id: str) -> None:
+        auth = await self._role_lifecycle_auth(ctx)
+        if auth is None:
+            return
+        database, guild, actor = auth
+        try:
+            target_id = int(member_id)
+            async with database.session() as session:
+                removed = await RoleLifecycleService(session).clear_persistent_member_roles(
+                    guild.id, target_id, actor.id,
+                )
+        except (ValueError, RoleLifecycleError):
+            await ctx.reply("Member ID must be a positive numeric Discord ID.", mention_author=False)
+            return
+        await ctx.reply(
+            "Persistent role snapshot cleared." if removed else "No persistent role snapshot was found for that member.",
             mention_author=False,
         )
 
