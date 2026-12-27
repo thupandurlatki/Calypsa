@@ -1286,3 +1286,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Pass PostgreSQL restore/concurrency integration, Dashboard tests/build, security-quality checks and container builds.
 - [x] Verify prefix/slash command coverage, RBAC, audit behavior, Dashboard frontend contract and database schema remain unchanged.
 - [x] Verify Railway Bot, Dashboard and API deployments succeeded and all four services are online without warnings or critical issues.
+
+
+## Part 700 — preserve Dashboard guild locks with queued waiters
+
+- [ ] Verify pruning retains an unlocked asyncio lock while a waiter is queued.
+- [ ] Verify the queued waiter acquires the same lock object after release.
+- [ ] Run focused Dashboard API tests and the full required CI matrix.
+- [ ] Verify Part 699 cache expiry, cooldown capacity and lock cleanup regressions still pass.
+- [ ] Verify prefix/slash commands, RBAC, audit events, Dashboard contracts and database schema remain unchanged.
+- [ ] Verify Bot, API and Dashboard production deployments succeed and all services remain healthy.
