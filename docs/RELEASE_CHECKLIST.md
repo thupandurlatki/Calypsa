@@ -1080,3 +1080,13 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify cached human/bot counts are omitted unless the guild member cache is complete.
 - [ ] Verify embeds respect Discord field limits and handle missing owner/join timestamps.
 - [ ] Run the Python version matrix, Dashboard build, PostgreSQL integration, container and security-quality checks.
+
+
+## Persistent member roles (Part 680)
+
+- [ ] Verify `roles persist add`, `roles persist remove` and `roles persist list` are available on prefix and slash surfaces.
+- [ ] Verify a persisted mapping is guild-scoped, unique and audit-logged.
+- [ ] Verify member rejoin reapplies only manageable, non-managed roles below Calypsa's highest role.
+- [ ] Verify the Dashboard can create/remove persistent role mappings and displays current mappings.
+- [ ] Verify migration `0066_persisted_roles` is the single successor of `0065_starboard_channel_index` and passes Alembic upgrade/current/check.
+- [ ] Run Python unit tests, PostgreSQL integration, Dashboard tests and security-quality checks before merge/deploy.
