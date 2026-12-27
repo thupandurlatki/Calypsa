@@ -541,7 +541,7 @@ async def test_persistent_role_snapshots_upsert_restore_clear_and_audit():
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from calypsa.models import AuditLogEntry, Base, PersistentDiscordRoleSnapshot
+    from calypsa.models import AuditLogEntry, Base
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
