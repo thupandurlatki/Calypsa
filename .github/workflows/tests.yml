@@ -106,6 +106,7 @@ jobs:
           abort "AI review parser does not enforce free-only IDs" unless on_demand.include?('if not selected_model.endswith(":free"):') && on_demand.include?("Only explicitly free model endpoints are accepted.") && on_demand.include?("AI review command parser accepted a non-free model ID.")
           abort "AI review task limit is missing" unless on_demand.include?("strip()[:500]")
           abort "Daily free-model quota is not handled gracefully" unless on_demand.include?('metadata.get("limit_source") == "openrouter_free_tier_daily"') && on_demand.include?("OpenRouter's shared free-model daily quota is exhausted.") && on_demand.include?("raise SystemExit(0)")
+          abort "AI review workflow contains an invalid escaped Markdown backtick" if on_demand.include?(92.chr + "`")
           quota_handler_index = on_demand.index("if exc.code == 429:")
           quota_source_index = on_demand.index('metadata.get("limit_source") == "openrouter_free_tier_daily"', quota_handler_index || 0)
           quota_skip_index = on_demand.index("raise SystemExit(0)", quota_source_index || 0)
@@ -121,7 +122,7 @@ jobs:
           RUBY
 
           while IFS= read -r script; do
-            python -m py_compile "$script"
+            python -W error::SyntaxWarning -m py_compile "$script"
           done < /tmp/calypsa_ai_python_files.txt
 
           while IFS= read -r redactor; do
