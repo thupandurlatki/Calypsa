@@ -74,7 +74,7 @@ describe("Dashboard channel management", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<DashboardExtensions guildId="100" />);
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
-    fireEvent.change(await screen.findByLabelText("Text channel"), { target: { value: "101" } });
+    fireEvent.change(await screen.findByLabelText("Text, announcement, forum or media channel"), { target: { value: "101" } });
     fireEvent.change(screen.getByLabelText("Slowmode seconds (0 disables)"), { target: { value: "120" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply slowmode" }));
     expect(await screen.findByText("Slowmode update queued to Calypsa.")).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe("Dashboard channel management", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<DashboardExtensions guildId="100" />);
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
-    expect(await screen.findByLabelText("Text channel")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Text, announcement, forum or media channel")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Lock channel" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unlock channel" })).not.toBeInTheDocument();
   });
