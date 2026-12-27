@@ -2207,3 +2207,20 @@ Add a regression test that compares the newest numbered Phase 16 roadmap entry w
 ### Part 690 — close release-history numbering gap
 
 Record Part 688 explicitly in all release-tracking documents and advance the Phase 16 status marker through Part 690. Retain the automated consistency guard from Part 689 so future numbered parts cannot silently leave the README and release checklist behind the roadmap.
+
+
+### Part 691 — enforce roadmap part ordering and uniqueness
+
+The release-documentation test now rejects duplicate or out-of-order numbered roadmap headings, and the historical Part 627/628 entries are kept in ascending order.
+
+### Part 692 — validate permission autocomplete catalogs consistently
+
+The shared slash-command permission autocomplete helper now rejects malformed catalogs, filters values that exceed Discord's 100-character choice limit, and preserves stable ranking. Prefix and slash catalog commands continue to share the canonical catalog and pagination formatter.
+
+### Part 693 — clarify permission-command compatibility scope
+
+The release notes now distinguish Discord slash-command autocomplete from prefix parsing: only slash `/role permission` exposes autocomplete, while both command surfaces share the permission catalog and pagination formatter.
+
+### Part 694 — synchronize README release history with the roadmap
+
+The README now records Parts 691–693 instead of advancing only its status marker. The release-documentation regression test also verifies that the latest roadmap part has a corresponding README entry.
