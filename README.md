@@ -2286,3 +2286,12 @@ settings. This prevents a disable operation from racing first-time setup or
 overlapping configuration updates. A regression test verifies the lock is
 acquired before the settings read. No command syntax, RBAC policy, audit
 semantics, schema or migration changes.
+
+### Part 703 — serialize persisted role assignment mutations
+
+Persisted-role add and remove operations now acquire the same PostgreSQL
+transaction-scoped advisory lock for a guild/member/role tuple before accessing
+the row. This prevents concurrent add/remove requests from crossing their
+read/write boundary and producing an outcome inconsistent with their lock
+order. A regression test verifies both paths acquire the lock before querying.
+No command syntax, RBAC policy, audit semantics, schema or migration changes.
