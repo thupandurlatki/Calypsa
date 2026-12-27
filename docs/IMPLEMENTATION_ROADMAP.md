@@ -6320,3 +6320,7 @@ Discord exception types used by the persisted-role API, and align migration 0066
 guild lookup index with SQLAlchemy metadata. Keep prefix/slash parity, Dashboard
 management, audit semantics, lifecycle safety, migration checks and release
 documentation in the same verification pass.
+
+Part 681 follow-up: the persisted-role Dashboard test now opens the collapsible
+Extended Management panel before asserting the role mapping, matching the
+actual interaction contract instead of querying controls while the panel is closed.

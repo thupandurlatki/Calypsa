@@ -58,6 +58,7 @@ describe("DashboardExtensions guild isolation", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<DashboardExtensions guildId="123" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
     expect(await screen.findByText("Member 700 → Member")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(

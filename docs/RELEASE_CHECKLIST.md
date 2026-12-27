@@ -1101,3 +1101,5 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify Dashboard extension routes import and handle Discord NotFound, Forbidden and HTTPException errors.
 - [ ] Verify migration 0066 creates and removes the guild lookup index and passes PostgreSQL Alembic upgrade/current/check.
 - [ ] Run Python 3.11/3.12/3.13, Ruff/security quality, Dashboard tests/build, PostgreSQL restore integration and container builds before rollout.
+
+- [ ] Verify Dashboard tests expand Extended Management before asserting controls hidden behind the collapsed panel.
