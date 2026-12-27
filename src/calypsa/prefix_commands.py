@@ -16,7 +16,7 @@ from discord.ext import commands
 from calypsa.automod import AutoModService
 from calypsa.audit_logging import AuditLogService
 from calypsa.models import AutoModRule
-from calypsa.channel_management import ChannelManagementError, ChannelManagementService
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService, is_slowmode_channel
 from calypsa.moderation import ModerationError, ModerationService, format_moderation_failure, parse_massban_member_ids
 from calypsa.massban_approvals import MassbanApprovalError, MassbanApprovalService, execute_approved_massban, execute_massban_without_approval
 from calypsa.permission_catalog import format_permission_catalog_navigation, format_permission_catalog_page
@@ -905,6 +905,7 @@ class PrefixCommands(commands.Cog):
         """Modes: full, slow [seconds], disable (no confirmation prompt); global slowmode requires channels.lockdown.
 
         Use `;lockdown full`, `;lockdown slow [seconds]`, or `;lockdown disable`.
+        Use `;lockdown slow 0` to restore pre-lockdown slowmode values.
         Global slowmode requires channels.lockdown.
         """
 
@@ -947,23 +948,25 @@ class PrefixCommands(commands.Cog):
                     await ctx.reply("Use `;lockdown slow [seconds]` or `;lockdown slow disable`.", mention_author=False)
                     return
             targets = [
-                channel for channel in guild.text_channels
-                if isinstance(channel, discord.TextChannel)
+                channel for channel in guild.channels
+                if is_slowmode_channel(channel)
             ]
             if not targets:
-                await ctx.reply("No text channels are available for slowmode.", mention_author=False)
+                await ctx.reply("No message-capable channels are available for slowmode.", mention_author=False)
                 return
             semaphore = asyncio.Semaphore(5)
 
-            async def update_channel(channel: discord.TextChannel) -> tuple[bool, str | None]:
+            async def update_channel(channel: discord.abc.GuildChannel) -> tuple[bool, str | None]:
                 # Bound concurrent Discord API/database operations to reduce total
                 # execution time without creating an unbounded request burst.
                 async with semaphore:
                     try:
                         async with database.session() as session:
-                            await ChannelManagementService(session).slowmode(
-                                channel, actor, duration, allow_lockdown=True,
+                            changed = await ChannelManagementService(session).lockdown_slowmode(
+                                channel, actor, duration,
                             )
+                        if duration == 0 and not changed:
+                            return False, f"#{channel.name}: no saved global slowmode backup; channel left unchanged"
                         return True, None
                     except ChannelManagementError as exc:
                         return False, f"#{channel.name}: {exc}"
@@ -980,11 +983,11 @@ class PrefixCommands(commands.Cog):
                 )
             updated = sum(1 for success, _ in outcomes if success)
             failures = [failure for _, failure in outcomes if failure is not None]
-            action = "disabled" if duration == 0 else f"set to {duration}s"
+            action = "restored pre-lockdown values" if duration == 0 else f"set to {duration}s"
             result = (
                 f"Server-wide slowmode {action}.\n"
-                f"Updated: {updated}/{len(targets)} text channels.\n"
-                f"Failed: {len(failures)}"
+                f"Updated: {updated}/{len(targets)} message-capable channels.\n"
+                f"Failed/skipped: {len(failures)}"
             )
             if failures:
                 result += "\n" + "\n".join(failures[:10])
@@ -998,12 +1001,18 @@ class PrefixCommands(commands.Cog):
                 if not (await RBACService(session).check(subject, "channels.lockdown")).allowed:
                     await ctx.reply("Missing Calypsa permission: channels.lockdown.", mention_author=False)
                     return
-                restored, failures = await ChannelManagementService(session).unlock_all(
+                service = ChannelManagementService(session)
+                restored, lock_failures = await service.unlock_all(
                     guild, actor, allow_lockdown=True,
                 )
+                slowmode_restored, slowmode_failures = await service.restore_lockdown_slowmodes(
+                    guild, actor, allow_lockdown=True,
+                )
+            failures = [*lock_failures, *slowmode_failures]
             summary = (
                 f"✅ **Full-server lockdown successfully disabled.**\n"
-                f"Channels restored: {restored}\n"
+                f"Channel locks restored: {restored}\n"
+                f"Slowmode settings restored: {slowmode_restored}\n"
                 f"Failed/skipped: {len(failures)}"
             )
             if failures:

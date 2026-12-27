@@ -243,14 +243,16 @@ def test_lockdown_internal_helper_uses_mode_not_confirmation_parameter():
     assert parameters["seconds"].default is None
 
 
-def test_lockdown_slowmode_targets_all_guild_text_channels():
+def test_lockdown_slowmode_targets_all_supported_message_channels():
     from pathlib import Path
 
     source = Path("src/calypsa/prefix_commands.py").read_text()
     start = source.index('        if mode == "slow":')
     end = source.index('        if mode in {"disable", "off", "restore"}:', start)
     slowmode_branch = source[start:end]
-    assert "guild.text_channels" in slowmode_branch
+    assert "guild.channels" in slowmode_branch
+    assert "is_slowmode_channel(channel)" in slowmode_branch
+    assert "lockdown_slowmode(" in slowmode_branch
     assert "ctx.channel" not in slowmode_branch
     assert 'in {"disable", "off", "0"}' in slowmode_branch
 

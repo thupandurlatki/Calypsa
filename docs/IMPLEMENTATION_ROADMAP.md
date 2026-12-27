@@ -6324,3 +6324,36 @@ documentation in the same verification pass.
 Part 681 follow-up: the persisted-role Dashboard test now opens the collapsible
 Extended Management panel before asserting the role mapping, matching the
 actual interaction contract instead of querying controls while the panel is closed.
+
+
+### Part 682 — reversible server-wide slowmode across message-capable channels
+
+Extend global lockdown slowmode to Discord text, announcement, forum and media
+channels. A dedicated guild/channel backup stores the original channel slowmode
+and (for forum/media channels) the default slowmode applied to newly-created
+threads. Repeated global slowmode changes never overwrite the first backup;
+the existing per-channel slowmode command remains an independent, non-global
+operation. The scheduled Dashboard action, prefix command and slash command use
+the same lifecycle service and permission checks. Disabling lockdown restores
+both saved channel permission locks and saved global slowmode values. Missing
+channels and ambiguous Discord responses retain their backups for inspection;
+successful restorations are audit-logged and delete only the restored record.
+A new additive migration follows 0067; no released migration is rewritten.
+
+
+Part 682 review follow-up: an existing per-channel emergency slowmode backup
+now blocks a second non-zero override. Use global slowmode zero or lockdown
+disable to restore the initial saved values before applying a new override.
+Global slowmode zero restores saved settings rather than wiping a channel's
+pre-existing slowmode value.
+
+
+Part 682 concurrency follow-up: saved global slowmode backups now carry an
+explicit `applying` state until the Discord edit has returned. A concurrent
+`lockdown disable` cannot restore and delete the recovery point while that
+edit is still in flight. A process interrupted during the external call leaves
+the backup fail-closed; after five minutes, a later restore can recover the
+saved original values. Completed and ambiguous responses transition the
+backup out of the in-flight state, while definite Discord rejection removes
+the unused backup. Regression tests cover both the live race and stale-state
+recovery.

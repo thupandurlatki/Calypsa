@@ -171,8 +171,6 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [purgeConfirmation, setPurgeConfirmation] = useState("");
   const [lockdownSlowSeconds, setLockdownSlowSeconds] = useState("5");
   const [lockdownFullConfirmation, setLockdownFullConfirmation] = useState("");
-  const [lockdownSlowConfirmation, setLockdownSlowConfirmation] = useState("");
-  const [lockdownDisableConfirmation, setLockdownDisableConfirmation] = useState("");
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
   const [audit, setAudit] = useState<AuditData | null>(null);
   const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
@@ -325,8 +323,9 @@ export default function DashboardExtensions({ guildId }: Props) {
         setChannelTarget(channelRows[0]?.id ?? "");
       }
       const textRows = channelRows.filter(channel => channel.type === 0 || channel.type === 5);
-      if (!textRows.some(channel => channel.id === slowmodeTarget)) {
-        setSlowmodeTarget(textRows[0]?.id ?? "");
+      const slowmodeRows = channelRows.filter(channel => [0, 5, 15, 16].includes(channel.type));
+      if (!slowmodeRows.some(channel => channel.id === slowmodeTarget)) {
+        setSlowmodeTarget(slowmodeRows[0]?.id ?? "");
       }
       if (!textRows.some(channel => channel.id === purgeTarget)) {
         setPurgeTarget(textRows[0]?.id ?? "");
@@ -381,8 +380,6 @@ export default function DashboardExtensions({ guildId }: Props) {
     setPurgeConfirmation("");
     setLockdownSlowSeconds("5");
     setLockdownFullConfirmation("");
-    setLockdownSlowConfirmation("");
-    setLockdownDisableConfirmation("");
     setRecovery(null);
     setAudit(null);
     setQuarantine(null);
@@ -533,9 +530,9 @@ export default function DashboardExtensions({ guildId }: Props) {
                   });
                 }, "Slowmode update queued to Calypsa.");
               }}>
-                <label><span>Text channel</span><select value={slowmodeTarget} onChange={event => setSlowmodeTarget(event.target.value)} required>
+                <label><span>Text, announcement, forum or media channel</span><select value={slowmodeTarget} onChange={event => setSlowmodeTarget(event.target.value)} required>
                   <option value="">Choose a text channel</option>
-                  {managementChannels.filter(channel => channel.type === 0 || channel.type === 5).map(channel => (
+                  {managementChannels.filter(channel => [0, 5, 15, 16].includes(channel.type)).map(channel => (
                     <option key={channel.id} value={channel.id}>#{channel.name}</option>
                   ))}
                 </select></label>
@@ -574,7 +571,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 </button>
               </form>}
               {capabilities.channel_lockdown && <div className="operations-subpanel" aria-label="Server-wide lockdown">
-                <div className="operations-subheading"><div><h4>Server-wide lockdown</h4><p>These actions affect the whole server and require an exact confirmation phrase.</p></div></div>
+                <div className="operations-subheading"><div><h4>Server-wide lockdown</h4><p>These actions affect the whole server. Disabling lockdown restores saved channel locks and each channel's pre-lockdown slowmode settings; actions require an exact confirmation phrase.</p></div></div>
                 <form className="operations-form" aria-label="Full server lockdown" onSubmit={event => {
                   event.preventDefault();
                   if (lockdownFullConfirmation.trim() !== "LOCKDOWN FULL") return;
@@ -594,46 +591,34 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <form className="operations-form" aria-label="Global slowmode" onSubmit={event => {
                   event.preventDefault();
                   const seconds = Number(lockdownSlowSeconds);
-                  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 21600
-                    || lockdownSlowConfirmation.trim() !== `LOCKDOWN SLOW ${seconds}`) return;
+                  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 21600) return;
                   void mutate(async () => {
                     await request(base + "/channels/actions", {
                       method:"POST", headers:{"Content-Type":"application/json"},
                       body:JSON.stringify({
                         action:"lockdown_slow",slowmode_seconds:seconds,
-                        confirmation:lockdownSlowConfirmation.trim()
                       })
                     });
-                    setLockdownSlowConfirmation("");
                   }, "Server-wide slowmode queued to Calypsa.");
                 }}>
-                  <label><span>Global slowmode seconds (0 disables)</span><input type="number" min="0" max="21600" value={lockdownSlowSeconds}
-                    onChange={event => { setLockdownSlowSeconds(event.target.value); setLockdownSlowConfirmation(""); }} required /></label>
-                  <label><span>Type LOCKDOWN SLOW {Number(lockdownSlowSeconds)}</span><input value={lockdownSlowConfirmation}
-                    onChange={event => setLockdownSlowConfirmation(event.target.value)}
-                    placeholder={`LOCKDOWN SLOW ${Number(lockdownSlowSeconds)}`} autoComplete="off" required /></label>
+                  <label><span>Global slowmode seconds (0 restores saved settings)</span><input type="number" min="0" max="21600" value={lockdownSlowSeconds}
+                    onChange={event => setLockdownSlowSeconds(event.target.value)} required /></label>
                   <button type="submit" className="danger-button"
                     disabled={busy || !Number.isInteger(Number(lockdownSlowSeconds)) || Number(lockdownSlowSeconds) < 0
-                      || Number(lockdownSlowSeconds) > 21600
-                      || lockdownSlowConfirmation.trim() !== `LOCKDOWN SLOW ${Number(lockdownSlowSeconds)}`}>
+                      || Number(lockdownSlowSeconds) > 21600}>
                     Apply global slowmode
                   </button>
                 </form>
                 <form className="operations-form" aria-label="Disable server-wide lockdown" onSubmit={event => {
                   event.preventDefault();
-                  if (lockdownDisableConfirmation.trim() !== "LOCKDOWN DISABLE") return;
                   void mutate(async () => {
                     await request(base + "/channels/actions", {
                       method:"POST", headers:{"Content-Type":"application/json"},
-                      body:JSON.stringify({action:"lockdown_disable",confirmation:lockdownDisableConfirmation.trim()})
+                      body:JSON.stringify({action:"lockdown_disable"})
                     });
-                    setLockdownDisableConfirmation("");
                   }, "Disable server-wide lockdown queued to Calypsa.");
                 }}>
-                  <label className="operations-wide"><span>Type LOCKDOWN DISABLE</span><input value={lockdownDisableConfirmation}
-                    onChange={event => setLockdownDisableConfirmation(event.target.value)}
-                    placeholder="LOCKDOWN DISABLE" autoComplete="off" required /></label>
-                  <button type="submit" className="secondary-button" disabled={busy || lockdownDisableConfirmation.trim() !== "LOCKDOWN DISABLE"}>
+                  <button type="submit" className="secondary-button" disabled={busy}>
                     Disable server-wide lockdown
                   </button>
                 </form>

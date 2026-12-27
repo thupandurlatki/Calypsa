@@ -2563,6 +2563,8 @@ def test_slash_lockdown_exposes_global_modes_without_confirmation():
     assert [parameter.name for parameter in lockdown_command.parameters] == ["mode", "seconds"]
     assert lockdown_command._params["mode"].default == "full"
     assert "no confirmation prompt" in lockdown_command.description.casefold()
+    mode_description = str(lockdown_command._params["mode"].description).casefold()
+    assert "restores saved locks and slowmode" in mode_description
     source = inspect.getsource(lockdown_command.callback)
     assert 'if mode == "slow":' in source
     assert 'if mode == "disable":' in source
@@ -2577,16 +2579,17 @@ def test_slash_lockdown_uses_per_channel_permission_checks_like_prefix():
     assert "actor.guild_permissions.manage_channels" not in source
     assert "bot_member.guild_permissions.manage_channels" not in source
     assert "ChannelManagementService(session).lock" in source
-    assert "ChannelManagementService(session).slowmode" in source
-    assert "ChannelManagementService(session).unlock_all" in source
+    assert "ChannelManagementService(session).lockdown_slowmode" in source
+    assert "service.unlock_all(" in source
+    assert "restore_lockdown_slowmodes(" in source
 
     # Prefix and slash both leave Discord permission checks to the shared
     # channel-management service for each affected channel.
     prefix_source = inspect.getsource(PrefixCommands._lockdown)
     assert "guild_permissions.manage_channels" not in prefix_source
     assert "ChannelManagementService(session).lock" in prefix_source
-    assert "ChannelManagementService(session).slowmode" in prefix_source
-    assert "ChannelManagementService(session).unlock_all" in prefix_source
+    assert "ChannelManagementService(session).lockdown_slowmode" in prefix_source
+    assert "service.unlock_all(" in prefix_source
 
 
 def test_unlock_all_uses_shared_per_channel_discord_permission_checks():
@@ -2829,9 +2832,17 @@ def test_server_wide_lockdown_uses_its_own_permission_for_underlying_channel_ope
     source = inspect.getsource(bot_module.lockdown_command.callback)
     assert '"channels.lockdown"' in source
     assert 'for permission in ("channels.lockdown", "channels.lock")' not in source
-    assert ".slowmode(" in source and "allow_lockdown=True" in source
+    assert ".lockdown_slowmode(" in source
+    assert "is_slowmode_channel" in source
     assert "unlock_all(" in source and "interaction.guild, actor" in source
-    assert "channel, actor, allow_lockdown=True" in source
+    assert "restore_lockdown_slowmodes(" in source
+    assert "0 restores pre-lockdown values" in source
+    prefix_source = inspect.getsource(bot_module.PrefixCommands._lockdown)
+    worker_source = inspect.getsource(bot_module.ScheduledJobWorker._execute_channel_action)
+    assert ".lockdown_slowmode(" in prefix_source
+    assert "restore_lockdown_slowmodes(" in prefix_source
+    assert ".lockdown_slowmode(" in worker_source
+    assert "restore_lockdown_slowmodes(" in worker_source
 
 @pytest.mark.parametrize(
     ("outcome_type", "expected_phrase"),
