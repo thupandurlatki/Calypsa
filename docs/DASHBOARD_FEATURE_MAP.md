@@ -192,3 +192,10 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - **Part 675:** Extended Management manages safe literal-only custom commands and cooldowns.
 - **Part 676:** Extended Management configures starboard destination, emoji and threshold; the bot maintains durable source projections.
 - **Part 677:** Extended Management manages persistent sticky messages with per-channel debounce and safe replacement.
+
+
+## Read-only information commands (Part 679)
+
+- `serverinfo`, `userinfo`, `roleinfo`, `channelinfo` and `membercount` are Discord-side read-only commands available through both prefix and slash interfaces.
+- They read public guild/member/role/channel metadata directly from Discord and do not create or mutate persistent configuration. There are intentionally no Dashboard forms or API write routes for these operations.
+- Member totals use Discord's guild count; human/bot splits are shown only when the guild member cache is complete.
