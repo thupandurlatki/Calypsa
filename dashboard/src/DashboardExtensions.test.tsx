@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import DashboardExtensions from "./DashboardExtensions";
 
 afterEach(() => {
@@ -60,7 +60,8 @@ describe("DashboardExtensions guild isolation", () => {
     render(<DashboardExtensions guildId="123" />);
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
     expect(await screen.findByText("Member 700 → Member")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    const persistedList = screen.getByRole("list", { name: "Persisted role mappings" });
+    fireEvent.click(within(persistedList).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/roles/persisted?user_id=700&role_id=800"),
       expect.objectContaining({ method: "DELETE" }),
