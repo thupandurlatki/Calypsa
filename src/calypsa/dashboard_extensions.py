@@ -1359,7 +1359,14 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             raise HTTPException(status_code=422, detail="The role must be below Calypsa's highest role and manageable by Discord.")
         if actor_id != guild.owner_id:
             actor = guild.get_member(actor_id)
-            if actor is not None and role >= actor.top_role:
+            if actor is None:
+                try:
+                    actor = await guild.fetch_member(actor_id)
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    actor = None
+            if actor is None:
+                raise HTTPException(status_code=403, detail="Calypsa could not verify your role hierarchy.")
+            if role >= actor.top_role:
                 raise HTTPException(status_code=422, detail="You cannot persist a role equal to or higher than your highest role.")
         try:
             async with db.session() as session:
