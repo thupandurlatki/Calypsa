@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 697 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 698 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2239,3 +2239,8 @@ The owner-triggered /ai-review workflow runs from the repository's default branc
 ### Part 697 — remove invalid escapes from AI quota status formatting
 
 Fix the default-branch AI review workflow's quota-status message, which used unnecessary backslashes before Markdown backticks. Python emitted SyntaxWarning and retained the slashes in the comment text. Remove the invalid escapes, add an explicit validation guard, and compile embedded review scripts with SyntaxWarning treated as an error. Synchronize the same guard and strict compilation in the maintained development workflow and CI. No model selection, quota policy, paid usage, application runtime, Dashboard/API, database or Railway configuration changes.
+
+
+### Part 698 — require latest release checklist completion
+
+Strengthen the release-documentation regression test so the newest numbered roadmap part cannot be treated as implemented while its own release checklist still contains unchecked tasks. Close the remaining Part 697 verification item after confirming default-branch workflow validation and the full development CI matrix passed. This prevents the README/roadmap status from advancing ahead of final verification. No runtime, Dashboard/API, RBAC, audit, database or deployment behavior changes.

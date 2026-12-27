@@ -1264,4 +1264,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add validation rejecting escaped Markdown backticks in the embedded Python script.
 - [x] Compile embedded AI-review Python with SyntaxWarning treated as an error.
 - [x] Mirror the validation in the development branch CI contract.
-- [ ] Run default-branch workflow validation and full development CI.
+- [x] Run default-branch workflow validation and full development CI.
+
+
+## Part 698 — latest release checklist completion guard
+
+- [x] Verify the release-documentation test extracts the latest roadmap part's checklist section.
+- [x] Verify CI rejects any unchecked task in the latest checklist section.
+- [x] Close Part 697's remaining verification task after successful default-branch validation and full development CI.
+- [x] Keep README marker, README history, roadmap and release checklist synchronized through Part 698.

@@ -6454,3 +6454,8 @@ The owner-triggered /ai-review workflow executes the definition on the repositor
 ### Part 697 — remove invalid escapes from AI quota status formatting
 
 The default-branch quota-skip handler added in Part 696 emitted Python SyntaxWarning because Markdown backticks were unnecessarily escaped inside a Python string. The backslashes could also appear literally in the posted GitHub status comment. Remove the invalid escapes, add a workflow-validation assertion that rejects backslash-backtick sequences, and compile embedded Python with SyntaxWarning treated as an error. Mirror the guard in development CI so both workflow copies stay safe. The quota decision remains unchanged: only the explicit free daily quota is skipped; unrelated errors still fail, and no paid credits are used. No bot runtime, Dashboard/API, RBAC, audit, database schema or migration behavior changes.
+
+
+### Part 698 — require latest release checklist completion
+
+The release-documentation guard previously checked that the latest roadmap part appeared in the checklist, but it did not ensure that all tasks in that latest checklist section were complete. Extend the test to extract the latest numbered checklist section and reject any unchecked task in that section. Mark Part 697's default-branch workflow validation and full development CI verification complete based on the successful validation and CI runs. This closes the gap between a part's README/roadmap status and its release checklist. Documentation/test-only; no bot runtime, Dashboard/API, RBAC, audit, schema, migration or Railway configuration changes.
