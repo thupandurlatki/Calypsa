@@ -2586,8 +2586,8 @@ def test_slash_lockdown_uses_per_channel_permission_checks_like_prefix():
     prefix_source = inspect.getsource(PrefixCommands._lockdown)
     assert "guild_permissions.manage_channels" not in prefix_source
     assert "ChannelManagementService(session).lock" in prefix_source
-    assert "ChannelManagementService(session).slowmode" in prefix_source
-    assert "ChannelManagementService(session).unlock_all" in prefix_source
+    assert "ChannelManagementService(session).lockdown_slowmode" in prefix_source
+    assert "service.unlock_all(" in prefix_source
 
 
 def test_unlock_all_uses_shared_per_channel_discord_permission_checks():

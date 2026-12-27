@@ -384,7 +384,8 @@ class ChannelManagementService:
         # Preserve the long-standing authorization boundary before rejecting a
         # real Discord channel type. Non-Discord adapters used by service tests
         # remain duck-typed; real voice/stage/category channels fail closed.
-        if actor.guild.id != channel.guild.id:
+        actor_guild = getattr(actor, "guild", None)
+        if actor_guild is not None and actor_guild.id != channel.guild.id:
             raise ChannelManagementError("Actor and channel must belong to the same server.")
         if isinstance(channel, discord.abc.GuildChannel) and not is_slowmode_channel(channel):
             raise ChannelManagementError(
