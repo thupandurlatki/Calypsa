@@ -143,7 +143,7 @@ class GuildAuditSettings(Base):
     """Per-guild destination for optional Discord audit notifications."""
     __tablename__ = "guild_audit_settings"
     guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    log_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    log_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     audit_history_retention_days: Mapped[int] = mapped_column(Integer, nullable=False, default=365, server_default="365")
