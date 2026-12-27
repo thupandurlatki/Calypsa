@@ -1177,3 +1177,9 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify the explicit OpenRouter `openrouter_free_tier_daily` response posts a clearly labeled skipped-review status and exits successfully without claiming a review was generated.
 - [ ] Verify this path does not retry the exhausted daily quota or purchase credits.
 - [ ] Verify unrelated HTTP errors continue to fail normally and required application CI remains independent.
+
+
+## Release documentation consistency (Part 687)
+
+- [ ] Confirm the README phase-status marker reflects the latest completed release-verification part.
+- [ ] Confirm the roadmap and release checklist describe the documentation-only change without implying runtime functionality or a Dashboard behavior change.
