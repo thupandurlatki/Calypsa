@@ -2158,3 +2158,5 @@ from Extended Management.
 ### Parts 672–675 — community/social tooling
 
 Calypsa now extends the community layer with ServerStats-style channel counters, safe custom commands/autoresponders, a threshold-based starboard, and persistent sticky messages. These features reuse the existing `community.manage` boundary, run in supervised Discord lifecycle workers, and keep all user-entered templates bounded/non-executable. Prefix and slash command management plus Extended Management Dashboard controls are provided without adding new RBAC keys or AI runtime features.
+
+- Parts 672–675 intentionally reuse the existing `community.manage` permission rather than adding four new RBAC keys; custom-command cooldowns are per process/member/trigger and reset after a bot restart.

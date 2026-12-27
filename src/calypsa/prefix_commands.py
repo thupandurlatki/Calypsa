@@ -5,6 +5,7 @@ import asyncio
 import io
 import json
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 import discord
@@ -157,11 +158,22 @@ class PrefixCommands(commands.Cog):
     async def custom_command_add_prefix(self, ctx: commands.Context, trigger: str, *, response: str) -> None:
         allowed = await self._social_manage_allowed(ctx)
         if allowed is None: return
+        payload = response.strip()
+        cooldown_seconds = 0
+        match = re.search(r"\s--cooldown(?:=|\s+)(\d+)\s*$", payload, flags=re.IGNORECASE)
+        if match:
+            cooldown_seconds = int(match.group(1))
+            payload = payload[:match.start()].rstrip()
         database, guild, actor = allowed
         try:
-            async with database.session() as session: row = await CommunityService(session).upsert_custom_command(guild.id, actor.id, trigger, response, 0)
-        except ValueError as exc: await ctx.reply(str(exc), mention_author=False); return
-        await ctx.reply(f"Custom command {ctx.clean_prefix}{row.trigger} saved.", mention_author=False)
+            async with database.session() as session:
+                row = await CommunityService(session).upsert_custom_command(
+                    guild.id, actor.id, trigger, payload, cooldown_seconds,
+                )
+        except ValueError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        await ctx.reply(f"Custom command {ctx.clean_prefix}{row.trigger} saved with {row.cooldown_seconds}s cooldown.", mention_author=False)
 
     @custom_command_prefix.command(name="remove")
     async def custom_command_remove_prefix(self, ctx: commands.Context, trigger: str) -> None:

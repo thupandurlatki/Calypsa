@@ -488,8 +488,12 @@ class CommunityService:
     async def upsert_custom_command(self, guild_id: int, actor_id: int, trigger: str, response: str, cooldown_seconds: int = 0) -> GuildCustomCommand:
         guild_id = self._validate_id(guild_id, "Guild ID"); actor_id = self._validate_id(actor_id, "Actor ID")
         trigger = self._validate_text(trigger.casefold().lstrip(";"), "Custom command trigger", maximum=64)
-        if " " in trigger or not trigger.replace("-", "").replace("_", "").isalnum():
-            raise ValueError("Custom command trigger may contain only letters, numbers, underscores and hyphens.")
+        if (
+            " " in trigger
+            or not trigger.isascii()
+            or not trigger.replace("-", "").replace("_", "").isalnum()
+        ):
+            raise ValueError("Custom command trigger may contain only ASCII letters, numbers, underscores and hyphens.")
         if trigger in CUSTOM_COMMAND_RESERVED_TRIGGERS:
             raise ValueError(f"Custom command trigger '{trigger}' is reserved by a built-in Calypsa command.")
         response = self._validate_text(response, "Custom command response", maximum=2000)

@@ -6269,3 +6269,6 @@ Add a durable per-guild starboard destination, emoji and threshold with source m
 ### Part 675 — persistent sticky messages
 
 Add one sticky message configuration per guild/channel. On new messages in a configured channel, Calypsa deletes the previous sticky post (when present) and posts the configured content again, with a short per-channel debounce to avoid rapid churn. Sticky management is exposed through prefix sticky, slash /sticky, and Extended Management. The sticky worker is independently cancellable during bot shutdown.
+
+
+Part 673 follow-up: prefix custom-command creation now accepts an optional `--cooldown <seconds>` suffix, matching slash and Dashboard cooldown configuration. Trigger validation is ASCII-only and rejects built-in Calypsa prefix command names at the service boundary; the runtime dispatcher also checks its live command registry.
