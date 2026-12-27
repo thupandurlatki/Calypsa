@@ -34,9 +34,38 @@ const roleLifecycle = (autorole: string | null) => ({
   reaction_panels: [],
   reaction_role_conflicts: [],
   temporary_roles: [],
+  persisted_roles: [],
 });
 
 describe("DashboardExtensions guild isolation", () => {
+  it("renders persisted role mappings and removes them", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: false });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse({
+        ...roleLifecycle(null),
+        persisted_roles: [{ id: 1, user_id: "700", role_id: "800", created_by: "900", created_at: "2026-12-27T04:00:00Z" }],
+      });
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [{ id: "800", name: "Member", position: 1, color: 0 }] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/community")) return jsonResponse({ settings: null, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [], invites: [], invite_leaderboard: [] });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/persisted") && init?.method === "POST") return jsonResponse({ id: 2, user_id: "701", role_id: "800" }, { status: 201 } as ResponseInit);
+      if (url.includes("/roles/persisted?user_id=700&role_id=800") && init?.method === "DELETE") return jsonResponse({ cleared: true });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="123" />);
+    expect(await screen.findByText("Member 700 → Member")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/roles/persisted?user_id=700&role_id=800"),
+      expect.objectContaining({ method: "DELETE" }),
+    ));
+  });
+
   it("loads and saves welcome, leave and boost settings for the selected server", async () => {
     const communitySettings = {
       suggestion_channel_id: null,
