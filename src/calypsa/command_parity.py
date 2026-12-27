@@ -1533,7 +1533,7 @@ async def counter_list(interaction: discord.Interaction):
     if ctx is None: return
     _, db, guild, _ = ctx
     async with db.session() as session: rows = await CommunityService(session).list_counters(guild.id)
-    body = "\\n".join(f"#{row.id} <#{row.channel_id}> · {row.metric} · {row.label_format}" for row in rows)
+    body = "\n".join(f"#{row.id} <#{row.channel_id}> · {row.metric} · {row.label_format}" for row in rows)
     await interaction.response.send_message(body or "No counters configured.", ephemeral=True)
 
 @counter_group.command(name="add", description="Create or update a channel counter.")
@@ -1561,7 +1561,7 @@ async def custom_commands_list(interaction: discord.Interaction):
     if ctx is None: return
     _, db, guild, _ = ctx
     async with db.session() as session: rows = await CommunityService(session).list_custom_commands(guild.id)
-    body = "\\n".join(f"{row.trigger} · {row.cooldown_seconds}s · {row.response[:120]}" for row in rows)
+    body = "\n".join(f"{row.trigger} · {row.cooldown_seconds}s · {row.response[:120]}" for row in rows)
     await interaction.response.send_message(body or "No custom commands configured.", ephemeral=True)
 
 @custom_commands_group.command(name="add", description="Create a literal-only custom command.")
@@ -1619,7 +1619,7 @@ async def sticky_list(interaction: discord.Interaction):
     if ctx is None: return
     _, db, guild, _ = ctx
     async with db.session() as session: rows = await CommunityService(session).list_sticky(guild.id)
-    body = "\\n".join(f"<#{row.channel_id}> · {row.content[:120]}" for row in rows)
+    body = "\n".join(f"<#{row.channel_id}> · {row.content[:120]}" for row in rows)
     await interaction.response.send_message(body or "No sticky messages configured.", ephemeral=True)
 
 @sticky_group.command(name="set", description="Set a channel sticky message.")
