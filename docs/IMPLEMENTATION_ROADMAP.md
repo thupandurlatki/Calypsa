@@ -6420,3 +6420,8 @@ Add a CI-discovered regression test that parses the latest numbered roadmap part
 ### Part 690 — close release-history numbering gap
 
 Record Part 688 explicitly in all release-tracking documents and advance the Phase 16 status marker through Part 690. Retain the automated consistency guard from Part 689 so future numbered parts cannot silently leave the README and release checklist behind the roadmap.
+
+
+### Part 691 — enforce roadmap part ordering and uniqueness
+
+Strengthen the release-documentation regression guard so numbered roadmap parts must be unique and strictly increasing, not merely have a maximum that matches the README. This prevents duplicate headings and out-of-order history from passing CI while the latest marker appears correct. The change is test/documentation-only; no bot runtime, Dashboard/API, RBAC, audit, schema, migration or Railway configuration behavior changes.
