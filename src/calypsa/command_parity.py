@@ -1442,9 +1442,132 @@ async def backup_restore_confirm(interaction: discord.Interaction, request_id: s
         )
 
 
+# Community social tooling slash parity
+counter_group = app_commands.Group(name="counter", description="Manage live server-stat channel counters.")
+custom_commands_group = app_commands.Group(name="cc", description="Manage safe custom commands and autoresponders.")
+starboard_group = app_commands.Group(name="starboard", description="Configure the server starboard.")
+sticky_group = app_commands.Group(name="sticky", description="Manage persistent channel sticky messages.")
+
+async def _social_context(interaction: discord.Interaction):
+    return await _context(interaction, "community.manage")
+
+@counter_group.command(name="list", description="List live channel counters.")
+async def counter_list(interaction: discord.Interaction):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session: rows = await CommunityService(session).list_counters(guild.id)
+    body = "\\n".join(f"#{row.id} <#{row.channel_id}> · {row.metric} · {row.label_format}" for row in rows)
+    await interaction.response.send_message(body or "No counters configured.", ephemeral=True)
+
+@counter_group.command(name="add", description="Create or update a channel counter.")
+async def counter_add(interaction: discord.Interaction, channel: discord.abc.GuildChannel, metric: str, label: str):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session: row = await CommunityService(session).upsert_counter(guild.id, actor.id, channel.id, metric, label)
+    except ValueError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True); return
+    await interaction.response.send_message(f"Counter #{row.id} configured for {channel.mention}.", ephemeral=True)
+
+@counter_group.command(name="remove", description="Remove a channel counter.")
+async def counter_remove(interaction: discord.Interaction, counter_id: app_commands.Range[int, 1, 2147483647]):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session: removed = await CommunityService(session).remove_counter(guild.id, counter_id)
+    await interaction.response.send_message("Counter removed." if removed else "Counter not found.", ephemeral=True)
+
+@custom_commands_group.command(name="list", description="List custom commands.")
+async def custom_commands_list(interaction: discord.Interaction):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session: rows = await CommunityService(session).list_custom_commands(guild.id)
+    body = "\\n".join(f"{row.trigger} · {row.cooldown_seconds}s · {row.response[:120]}" for row in rows)
+    await interaction.response.send_message(body or "No custom commands configured.", ephemeral=True)
+
+@custom_commands_group.command(name="add", description="Create a literal-only custom command.")
+async def custom_commands_add(interaction: discord.Interaction, trigger: str, response: str, cooldown_seconds: app_commands.Range[int, 0, 86400] = 0):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session: row = await CommunityService(session).upsert_custom_command(guild.id, actor.id, trigger, response, cooldown_seconds)
+    except ValueError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True); return
+    await interaction.response.send_message("Custom command " + row.trigger + " saved.", ephemeral=True)
+
+@custom_commands_group.command(name="remove", description="Remove a custom command.")
+async def custom_commands_remove(interaction: discord.Interaction, trigger: str):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session: removed = await CommunityService(session).remove_custom_command(guild.id, trigger)
+    await interaction.response.send_message("Custom command removed." if removed else "Custom command not found.", ephemeral=True)
+
+@starboard_group.command(name="status", description="Show starboard configuration.")
+async def starboard_status(interaction: discord.Interaction):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session: row = await CommunityService(session).get_starboard_settings(guild.id)
+    if row is None: await interaction.response.send_message("Starboard is not configured.", ephemeral=True); return
+    await interaction.response.send_message(f"Enabled: {row.enabled} · <#{row.channel_id}> · threshold {row.threshold} · {row.emoji}", ephemeral=True)
+
+@starboard_group.command(name="set", description="Enable or update the starboard.")
+async def starboard_set(interaction: discord.Interaction, channel: discord.TextChannel, threshold: app_commands.Range[int, 1, 100] = 3, emoji: str = "⭐"):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session: row = await CommunityService(session).configure_starboard(guild.id, actor.id, enabled=True, channel_id=channel.id, emoji=emoji, threshold=threshold)
+    except ValueError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True); return
+    await interaction.response.send_message(f"Starboard enabled in {channel.mention} at {row.threshold} {row.emoji}.", ephemeral=True)
+
+@starboard_group.command(name="disable", description="Disable the starboard.")
+async def starboard_disable(interaction: discord.Interaction):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        current = await CommunityService(session).get_starboard_settings(guild.id)
+        if current is not None: await CommunityService(session).configure_starboard(guild.id, actor.id, enabled=False, channel_id=current.channel_id, emoji=current.emoji, threshold=current.threshold)
+    await interaction.response.send_message("Starboard disabled.", ephemeral=True)
+
+@sticky_group.command(name="list", description="List sticky messages.")
+async def sticky_list(interaction: discord.Interaction):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session: rows = await CommunityService(session).list_sticky(guild.id)
+    body = "\\n".join(f"<#{row.channel_id}> · {row.content[:120]}" for row in rows)
+    await interaction.response.send_message(body or "No sticky messages configured.", ephemeral=True)
+
+@sticky_group.command(name="set", description="Set a channel sticky message.")
+async def sticky_set(interaction: discord.Interaction, channel: discord.TextChannel, content: str):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session: await CommunityService(session).configure_sticky(guild.id, actor.id, channel.id, content)
+    except ValueError as exc:
+        await interaction.response.send_message(str(exc), ephemeral=True); return
+    await interaction.response.send_message(f"Sticky message configured for {channel.mention}.", ephemeral=True)
+
+@sticky_group.command(name="remove", description="Remove a channel sticky message.")
+async def sticky_remove(interaction: discord.Interaction, channel: discord.TextChannel):
+    ctx = await _social_context(interaction)
+    if ctx is None: return
+    _, db, guild, _ = ctx
+    async with db.session() as session: removed = await CommunityService(session).remove_sticky(guild.id, channel.id)
+    await interaction.response.send_message("Sticky message removed." if removed else "Sticky message not found.", ephemeral=True)
+
 def register_parity_commands(tree: app_commands.CommandTree) -> None:
     """Register slash counterparts for all prefix-only feature families."""
-    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, mute_role_group, schedule_group, backup_group):
+    for group in (quarantine_group, security_group, roles_group, community_group, giveaway_group, ticket_group, blacklist_group, warnings_group, mute_role_group, schedule_group, backup_group, counter_group, custom_commands_group, starboard_group, sticky_group):
         tree.add_command(group)
     for command in (suggest_command, report_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command):
         tree.add_command(command)

@@ -427,3 +427,11 @@ def test_lockdown_slash_command_matches_prefix_modes():
     assert slash._params["seconds"].max_value == 21600
     assert slash._params["seconds"].required is False
     assert panic_command.name == "panic"
+
+
+def test_social_slash_groups_have_prefix_command_parity():
+    from calypsa.command_parity import counter_group, custom_commands_group, starboard_group, sticky_group
+    assert _names(counter_group) == {"list", "add", "remove"}
+    assert _names(custom_commands_group) == {"list", "add", "remove"}
+    assert _names(starboard_group) == {"status", "set", "disable"}
+    assert _names(sticky_group) == {"list", "set", "remove"}
