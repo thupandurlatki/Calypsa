@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 696 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 697 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2234,3 +2234,8 @@ Fix a rate-limit capacity-cleanup edge case: the limiter previously evaluated ev
 ### Part 696 — synchronize default-branch AI review quota handling
 
 The owner-triggered /ai-review workflow runs from the repository's default branch, which had lagged behind the maintained development branch and still failed on exhausted free-model daily quota. Restore the explicit openrouter_free_tier_daily skip behavior on the default branch, keep unrelated HTTP errors failing, and document the workflow-source distinction. Extend the development CI contract to verify the quota branch is inside the HTTP 429 handler, exits before generic failures, and explicitly states that no paid credits were used. The default-branch workflow validation passed, and a live owner-triggered run confirmed the exhausted free quota is reported as skipped with a successful workflow exit. No application runtime or paid usage changes.
+
+
+### Part 697 — remove invalid escapes from AI quota status formatting
+
+Fix the default-branch AI review workflow's quota-status message, which used unnecessary backslashes before Markdown backticks. Python emitted SyntaxWarning and retained the slashes in the comment text. Remove the invalid escapes, add an explicit validation guard, and compile embedded review scripts with SyntaxWarning treated as an error. Synchronize the same guard and strict compilation in the maintained development workflow and CI. No model selection, quota policy, paid usage, application runtime, Dashboard/API, database or Railway configuration changes.
