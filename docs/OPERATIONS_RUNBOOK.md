@@ -2325,3 +2325,10 @@ inconsistent timestamps are reported as unavailable.
 - `;channelinfo <channel>` / `/channelinfo <channel>` shows channel type, category, creation time and applicable channel settings.
 - `;membercount` / `/membercount` shows Discord's current guild member total. Human/bot splits are displayed only when the gateway member cache is fully chunked.
 - These commands are read-only, guild-scoped and do not expose private account information or require Dashboard configuration.
+
+
+### Persistent member roles (Part 680)
+
+Use `;roles persist add @member @role` to remember a member/role assignment across a leave and later rejoin. Use `;roles persist remove @member @role` to stop restoring it and `;roles persist list [@member]` to inspect the current mappings; the slash equivalents are under `/roles persist`.
+
+Persistent mappings are configuration, not a live role-grant bypass. Calypsa rechecks the target guild, Manage Roles, bot hierarchy and the actor's role hierarchy when configuring a mapping, and rechecks the bot hierarchy again when restoring a role after a rejoin. Deleted or unmanageable roles are retained as mappings but skipped during reapplication so the record remains auditable and can be repaired later.
