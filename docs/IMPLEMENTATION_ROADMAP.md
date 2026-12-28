@@ -6637,3 +6637,6 @@ Part 719 closeout: code PR #212 merged as `fa038307f9a0732fc4c07bbecdf5807da57c9
 ### Part 720 — align slash quarantine-disable error handling with prefix
 
 After Part 719 corrected the slash adapter's Guild/Member arguments, a second compatibility gap remained: `QuarantineError` was not caught in the slash callback. The prefix command and slash setup/release adapters translate this domain error into actionable user feedback. Catch `QuarantineError` and send the same `Action denied: ...` response ephemerally, preserving the existing success response and all service-side `automod.manage`, audit, transaction-lock and persistence behavior. No schema/migration/API/Dashboard/lifecycle changes.
+
+
+Part 720 closeout: PR #214 merged as `b401b67b32f78e9cfc028a3b2173b8af31a43c29`; PR CI #52328360880 passed all seven jobs, and Gemini review reported no actionable findings. Railway Bot `1b08d622-34ec-4857-8c47-7af12fb54456`, API `67e0b5b0-5166-4c05-a554-7080354115ff`, Dashboard `ee556a95-889b-412b-9eea-d822add78c93`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all reached SUCCESS; 4/4 services online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
