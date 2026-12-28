@@ -1500,8 +1500,9 @@ Use this checklist for every production release. CI success and production appro
 - [x] Pass `actor.id` from slash context; preserve `security.manage` authorization and service audit attribution.
 - [x] Add regression coverage preventing the two-argument call from returning.
 - [x] Compatibility review: prefix/slash command coverage, usage, RBAC, audit, DB schema, API/Dashboard and lifecycle contracts unchanged beyond the argument repair.
-- [ ] Pass PR CI and independent review.
-- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #215.
+- [x] Pass PR CI #52329566279 (7/7) and Gemini review with no actionable findings.
+- [x] Merge as `70d55290ddbd799cccff9b5327d5c93b6e97b7eb`; post-merge CI #52330062665 passed 7/7; deploy and verify production services SUCCESS.
+- [x] Close issue #215 after verification.
 
 
 ## Part 722 — ambiguous slash structure-recovery outcome safety
@@ -1511,5 +1512,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Preserve recovering state and give explicit no-retry guidance for ambiguous outcomes; return only definite rejections to available.
 - [x] Add regression coverage for slash classifier parity and no-retry response.
 - [x] Compatibility review: command/help/RBAC/audit/DB schema/API/Dashboard/lifecycle contracts unchanged; existing recovery reconciler remains authoritative.
-- [ ] Pass PR CI and independent review.
-- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #219.
+- [x] Pass PR CI #52330253898 (7/7) and Gemini review with no actionable findings.
+- [x] Merge as `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`; post-merge CI #52330736006 passed 7/7.
+- [x] Deploy Bot `881da08f-5d46-4cc4-bf5f-0d869f860558`, API `3619618b-0041-4677-b070-854c0a79400c`, Dashboard `d29df9fa-7ef2-47e0-b332-456ad17adc8e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
+- [x] Close issue #219 after verification.
