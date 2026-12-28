@@ -236,3 +236,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52334102682 and post-merge CI #52334626598 passed all 7 jobs; Gemini review found no actionable issues.
 - Railway Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - No schema/migration/API/Dashboard changes. Issue #226 completed.
+
+
+## Part 726 in progress (2026-12-28)
+
+- Tracking issue #217; branch `fix/part-726-shared-ticket-transcript-audit`; prior unfinished PR #218 is being reconciled.
+- Port shared `build_ticket_transcript()` into both prefix and slash ticket-close adapters; add helper tests for escaped mentions, attachment metadata/URLs, embed payloads and long content.
+- Add slash `ticket_channel_delete_failed` audit parity. Preserve Part 725 archive-before-close, idempotency and archive-failure protection.
+- CI/review/deployment pending. No schema/migration/RBAC/API/Dashboard/lifecycle redesign.
