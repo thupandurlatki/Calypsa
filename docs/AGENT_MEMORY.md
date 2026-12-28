@@ -208,25 +208,31 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No schema/migration/RBAC/audit/API/Dashboard/lifecycle changes. Issue #219 completed; no data/backups/branches/services deleted.
 
 
-## Part 723 in progress (2026-12-28)
+## Part 723 completed (2026-12-28)
 
-- Tracking issue #222; branch `fix/part-723-role-lifecycle-actor-attribution`.
-- Finding: slash autorole-disable and reaction-role-remove adapters discarded the invoking actor ID while prefix adapters pass it. Optional service actor IDs caused audit events to be persisted with actor_id=None.
+- Tracking issue #222; PR #223 merged as `01e384440d1b67a570df19a323ec33e29de80e01`.
+- Finding: slash autorole-disable and reaction-role-remove adapters discarded the invoking actor ID while prefix adapters pass it, causing audit events to persist with actor_id=None.
 - Fix: pass actor.id in both slash calls and add regression coverage. Preserve `roles.manage`, guild-scoped serialization, audit event types and persistence.
-- No schema/migration/API/Dashboard/lifecycle changes. CI/review/deployment pending.
+- PR CI #52331627170 and post-merge CI #52332247193 passed all 7 jobs; Gemini review found no actionable issues.
+- Included in verified combined production deployment Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; 4/4 online, zero warnings/criticals/recent failures.
+- No schema/migration/API/Dashboard/lifecycle changes. Issue #222 completed.
 
 
-## Part 724 in progress (2026-12-28)
+## Part 724 completed (2026-12-28)
 
-- Tracking issue #224; branch `fix/part-724-ticket-slash-cleanup-audit`.
-- Finding: slash ticket-open created a Discord channel before DB persistence but did not clean it up on failure, did not distinguish duplicate-open IntegrityError races, and omitted ticket_opened / ticket_channel_cleanup_failed audit events that the prefix adapter emits.
-- Fix: defer interaction, clean up only the invocation-created channel, report race conditions, audit failed cleanup with channel ID, and emit actor-attributed ticket_opened after persistence. Add regression coverage.
-- Preserve ticket permissions, ownership, DB constraints and privacy. No schema/API/Dashboard change; CI/review/deployment pending.
+- Tracking issue #224; PR #225 merged as `6b84ebe2efe32851a50ad1a28d08d680807d9cb0`.
+- Finding: slash ticket-open left newly created channels orphaned after message/DB failures, did not handle duplicate-open IntegrityError races, and omitted ticket_opened / ticket_channel_cleanup_failed audit events.
+- Fix: defer interaction, clean up only the invocation-created channel, report races, audit failed cleanup with channel ID, and emit actor-attributed ticket_opened after persistence. Regression coverage added.
+- PR CI #52333098634 and post-merge CI #52333604364 passed all 7 jobs; Gemini review found no actionable issues.
+- Included in verified combined production deployment Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; 4/4 online, zero warnings/criticals/recent failures.
+- Preserve ticket permissions/ownership and DB constraints; no schema/API/Dashboard changes. Issue #224 completed.
 
 
-## Part 725 in progress (2026-12-28)
+## Part 725 completed (2026-12-28)
 
-- Tracking issue #226; branch `fix/part-725-ticket-close-transcript-safety`.
-- Finding: slash ticket-close archived only text excerpt, omitted attachments/embeds, skipped unavailable archive destination, closed DB ticket regardless of archival success and deleted the channel. Prefix adapter already guarantees archive-before-close and preserves open ticket on archive failure.
+- Tracking issue #226; PR #227 merged as `189d535d4040238fb976401f67d3deb564acff75`.
+- Finding: slash ticket-close omitted attachments/embeds, skipped unavailable archive destinations, closed the DB ticket despite archive failure and deleted the source channel. Prefix adapter already enforced archive-before-close.
 - Fix: complete transcript serialization, idempotent transcript file, destination validation, archive-before-close, actor-attributed ticket_closed audit, then channel deletion; report deletion failure with channel ID.
-- No schema/migration/API/Dashboard changes. CI/review/deployment pending.
+- PR CI #52334102682 and post-merge CI #52334626598 passed all 7 jobs; Gemini review found no actionable issues.
+- Railway Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- No schema/migration/API/Dashboard changes. Issue #226 completed.
