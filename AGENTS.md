@@ -11,7 +11,7 @@ This file is the shared operating contract for ChatGPT, Railway Agents, and huma
 
 ## Development rules
 - Keep user-facing bot text in English.
-- Default prefix is `;\` unless the configured `COMMAND_PREFIX` says otherwise. Preserve prefix/slash parity for supported commands.
+- Default prefix is `;` unless the configured `COMMAND_PREFIX` says otherwise. Preserve prefix/slash parity for supported commands.
 - After every new feature or meaningful behavior change, perform an integration pass across affected command surfaces, dynamic help/usage, RBAC, audit logging, tests, documentation/roadmap, and service/lifecycle hooks.
 - Do not mark a phase or part complete until relevant checks pass and documentation is synchronized.
 - Read files before editing. Prefer small, reviewable changes. Do not delete or rewrite unrelated context.
