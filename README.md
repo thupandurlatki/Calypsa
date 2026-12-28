@@ -2410,3 +2410,8 @@ The `/quarantine disable` slash adapter now catches `QuarantineError` and return
 ### Part 721 — repair slash security allowlist removal actor attribution
 
 The `/security allow remove` slash adapter now passes the invoking actor ID to `SecurityService.remove_allowlist()`, matching the prefix command and service signature. This prevents a missing-argument `TypeError` and preserves actor validation, guild-scoped serialization and audit attribution. No permission policy, database schema, API/Dashboard contract or lifecycle behavior changed.
+
+
+### Part 722 — quarantine ambiguous slash structure-recovery outcomes
+
+The slash structure-recovery confirmation now uses the same conservative Discord/transport ambiguity classifier as the prefix command. Ambiguous outcomes keep the snapshot in the recovering/quarantined state and tell operators not to retry; only definite Discord rejections return it to available. This prevents duplicate server resources when Discord may have completed creation but its response was lost. Existing reconciler/state-machine behavior is preserved.
