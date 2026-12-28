@@ -200,3 +200,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Fix: restore the verified Part 705 audit record in chronological order and add a Part 718 closeout entry.
 - Scope: documentation only. No application code, database data, secrets, Railway configuration, deployments or infrastructure resources changed.
 - Tracking issue #206.
+
+
+### 2026-12-28 — Part 718 slash quarantine-disable contract repair
+
+- Owner: ChatGPT implementation.
+- Status: implementation in progress on rebased branch `fix/part-718-quarantine-disable-rebased`.
+- Finding: the slash adapter passed raw IDs to an object-based service API, so `/quarantine disable` could fail before reaching the intended RBAC/configuration logic.
+- Fix: pass `guild, actor` objects and add a regression guard; preserve the service's existing `automod.manage` check, audit event and transaction lock.
+- Scope: no destructive database operation; no command semantics, RBAC policy, audit schema, API/Dashboard contract or lifecycle redesign.
