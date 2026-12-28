@@ -238,9 +238,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No schema/migration/API/Dashboard changes. Issue #226 completed.
 
 
-## Part 726 in progress (2026-12-28)
+## Part 726 completed (2026-12-28)
 
-- Tracking issue #217; branch `fix/part-726-shared-ticket-transcript-audit`; prior unfinished PR #218 is being reconciled.
-- Port shared `build_ticket_transcript()` into both prefix and slash ticket-close adapters; add helper tests for escaped mentions, attachment metadata/URLs, embed payloads and long content.
-- Add slash `ticket_channel_delete_failed` audit parity. Preserve Part 725 archive-before-close, idempotency and archive-failure protection.
-- CI/review/deployment pending. No schema/migration/RBAC/API/Dashboard/lifecycle redesign.
+- Tracking issue #217; PR #228 merged as `26a313b3525a5696206e702f4e4ae6cac546d46a`.
+- Ported shared `build_ticket_transcript()` into both prefix and slash ticket-close adapters; added helper tests for escaped @everyone/@here mentions, attachment metadata/URLs, embed payloads and long content.
+- Added slash `ticket_channel_delete_failed` audit parity. Preserved Part 725 archive-before-close, marker idempotency and archive-failure protection. Also corrected ticket-open/ticket-close newline escaping.
+- PR CI #52336180248 and post-merge CI #52336694292 passed all 7 jobs; Gemini review no actionable findings.
+- Railway Bot `69a54902-28e7-45ad-a8ff-e9ca1074298c`, API `244bdfc0-2f8c-4003-8611-67811eead9c3`, Dashboard `53c391b3-e3b8-4ebd-9509-04207737cb87`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
+- PR #218 closed as superseded without deleting its branch; issue #217 completed. No schema/migration/RBAC/API/Dashboard/lifecycle redesign.
