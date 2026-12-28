@@ -1445,5 +1445,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Preserve independent event-window LRU behavior and bounded tracker memory.
 - [x] Verify anti-raid, anti-nuke and honeypot call sites treat a suppressed alert as no-send; honeypot still deletes offending messages.
 - [x] Add regression tests for active cooldown preservation, fail-closed capacity and expired-entry reclamation.
-- [ ] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI.
-- [ ] Complete compatibility review and verify Bot/API/Dashboard/PostgreSQL production health.
+- [x] Pass PR CI run #52322498184 and post-merge CI run #52322925133; all seven jobs passed on both runs.
+- [x] Gemini and Nemotron reviews completed successfully with no actionable findings.
+- [x] Complete compatibility review: no command/prefix/slash/help, RBAC, audit schema, database migration, API/Dashboard contract or lifecycle changes; all three bot call sites suppress only alert delivery, while honeypot still deletes the offending message.
+- [x] Deploy Bot, API and Dashboard from merged main; verify Bot/API/Dashboard/PostgreSQL all SUCCESS and environment health 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
