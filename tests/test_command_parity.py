@@ -494,6 +494,6 @@ def test_quarantine_disable_slash_passes_domain_objects_to_service():
     import inspect
     from calypsa.command_parity import quarantine_disable
 
-    source = inspect.getsource(quarantine_disable)
+    source = inspect.getsource(quarantine_disable.callback)
     assert "QuarantineService(session).disable(guild, actor)" in source
     assert "QuarantineService(session).disable(guild.id, actor.id)" not in source
