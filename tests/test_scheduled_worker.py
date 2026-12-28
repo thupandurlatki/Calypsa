@@ -1,0 +1,693 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import discord
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from calypsa.channel_management import ChannelManagementError
+from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.models import AuditLogEntry, Base, ScheduledJob
+from calypsa.moderation import ModerationOutcomeUnknown, ModerationPartialOutcome
+from calypsa.scheduler import SchedulerError, SchedulerService
+from calypsa.scheduled_worker import ScheduledJobWorker
+
+
+class _TestDatabase:
+    def __init__(self, sessions):
+        self.sessions = sessions
+
+    @asynccontextmanager
+    async def session(self):
+        async with self.sessions() as session:
+            yield session
+
+
+class FakeTicketChannel:
+    def __init__(self, guild, channel_id, *, delete_before_failure=False):
+        self.guild = guild
+        self.id = channel_id
+        self.delete_calls = 0
+        self.fail_first_delete = True
+        self.delete_before_failure = delete_before_failure
+
+    async def history(self, *, limit, oldest_first=False):
+        if False:
+            yield None
+
+    async def delete(self, *, delay=10):
+        self.delete_calls += 1
+        if self.fail_first_delete:
+            self.fail_first_delete = False
+            if self.delete_before_failure:
+                self.guild.channels.pop(self.id, None)
+            raise RuntimeError("Discord channel deletion response was lost.")
+        self.guild.channels.pop(self.id, None)
+
+
+
+class FakeChannel:
+    def __init__(self, guild):
+        self.guild = guild
+        self.sent = []
+        self.next_message_id = 7001
+        self.error = None
+
+    async def send(self, content, *, allowed_mentions):
+        if self.error is not None:
+            raise self.error
+        self.sent.append((content, allowed_mentions))
+        message = SimpleNamespace(id=self.next_message_id)
+        self.next_message_id += 1
+        return message
+
+
+@pytest.mark.asyncio
+async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+
+    guild = SimpleNamespace(id=900, get_channel=lambda channel_id: channel if channel_id == 901 else None)
+    channel = FakeChannel(guild)
+    bot = SimpleNamespace(
+        get_guild=lambda guild_id: guild if guild_id == guild.id else None,
+        wait_until_ready=lambda: _ready(),
+        is_closed=lambda: False,
+    )
+
+    try:
+        async with sessions() as session:
+            service = SchedulerService(session)
+            message_job = await service.enqueue(
+                guild_id=900,
+                job_type="send_message",
+                payload={"channel_id": 901, "content": "Scheduled announcement"},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+            )
+            unknown_job = await service.enqueue(
+                guild_id=900,
+                job_type="untrusted_handler",
+                payload={"module": "os", "call": "system"},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+            )
+            await session.commit()
+
+        worker = ScheduledJobWorker(bot, database)
+        assert await worker.run_once() == 2
+        assert [item[0] for item in channel.sent] == ["Scheduled announcement"]
+        assert channel.sent[0][1].to_dict()["parse"] == []
+
+        async with sessions() as session:
+            stored_message = await session.get(ScheduledJob, message_job.id)
+            stored_unknown = await session.get(ScheduledJob, unknown_job.id)
+            assert stored_message.status == "succeeded"
+            assert stored_message.delivered_message_id == 7001
+            assert stored_message.delivered_at is not None
+            delivery_event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.event_type == "scheduled_job_delivered",
+                AuditLogEntry.details["job_id"].as_integer() == message_job.id,
+            ))
+            assert delivery_event is not None
+            assert delivery_event.details["message_id"] == 7001
+            assert stored_unknown.status == "queued"
+            assert stored_unknown.attempts == 1
+            assert stored_unknown.last_error == "No handler is registered for this job type."
+    finally:
+        await engine.dispose()
+
+
+async def _ready():
+    return None
+
+
+@pytest.mark.asyncio
+async def test_worker_message_handler_rejects_cross_guild_and_mention_payloads():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    other_guild = SimpleNamespace(id=999)
+    channel = FakeChannel(other_guild)
+    guild = SimpleNamespace(id=900, get_channel=lambda channel_id: channel)
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild)
+    worker = ScheduledJobWorker(bot, database)
+
+    try:
+        with pytest.raises(SchedulerError, match="does not belong"):
+            await worker._send_message(900, {"channel_id": 901, "content": "@everyone"}, 1)
+        channel.guild = guild
+        await worker._send_message(900, {"channel_id": 901, "content": "@everyone"}, 1)
+        assert channel.sent[0][1].to_dict()["parse"] == []
+        with pytest.raises(SchedulerError, match="1–2000"):
+            await worker._send_message(900, {"channel_id": 901, "content": " "}, 1)
+        assert len(channel.sent) == 1
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_expired_started_message_delivery_becomes_unknown_not_retried():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    try:
+        async with sessions() as session:
+            service = SchedulerService(session)
+            job = await service.enqueue(
+                guild_id=900, job_type="send_message",
+                payload={"channel_id": 901, "content": "Potentially delivered"},
+                run_at=now - timedelta(seconds=1),
+            )
+            await session.commit()
+            async with session.begin():
+                claimed = (await service.claim_due(now=now, lease_seconds=30))[0]
+                assert await service.mark_delivery_started(
+                    job_id=job.id, lease_token=claimed.lease_token, now=now,
+                )
+            async with session.begin():
+                assert await service.claim_due(now=now + timedelta(seconds=31)) == []
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.lease_token is None
+            assert "outcome is unknown" in stored.last_error
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+            ))).all())
+            assert len(events) == 1
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_discord_send_error_is_not_automatically_retried():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    guild = SimpleNamespace(id=900, get_channel=lambda channel_id: channel)
+    channel = FakeChannel(guild)
+    channel.error = TimeoutError("request timed out after send attempt")
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild)
+    worker = ScheduledJobWorker(bot, database)
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="send_message",
+                payload={"channel_id": 901, "content": "Do not duplicate"},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+            )
+            await session.commit()
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+    finally:
+        await engine.dispose()
+
+@pytest.mark.asyncio
+async def test_custom_non_message_handler_result_is_not_stored_as_discord_message_id():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    bot = SimpleNamespace(get_guild=lambda guild_id: None)
+    worker = ScheduledJobWorker(bot, database)
+    worker.register("custom_task", _return_custom_reference)
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="custom_task", payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+            )
+            await session.commit()
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "succeeded"
+            assert stored.delivered_message_id is None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_channel_action_fetches_actor_when_member_cache_misses(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    actor = SimpleNamespace(id=902)
+    fetched = []
+
+    async def fetch_member(user_id):
+        fetched.append(user_id)
+        return actor
+
+    guild = SimpleNamespace(
+        id=900, owner_id=actor.id, get_member=lambda _user_id: None,
+        fetch_member=fetch_member,
+        get_channel=lambda channel_id: channel if channel_id == 901 else None,
+    )
+    channel = SimpleNamespace(id=901, guild=guild)
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None)
+    worker = ScheduledJobWorker(bot, database)
+    mutations = []
+
+    async def fake_lock(_service, target, member):
+        mutations.append((target.id, member.id))
+
+    monkeypatch.setattr("calypsa.scheduled_worker.ChannelManagementService.lock", fake_lock)
+    try:
+        result = await worker._execute_channel_action(
+            900, {"actor_id": actor.id, "action": "lock", "channel_id": 901}, 77,
+        )
+        assert result == 901
+        assert fetched == [actor.id]
+        assert mutations == [(901, actor.id)]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_dashboard_purge_is_marked_delivery_unknown_not_retried():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    bot = SimpleNamespace(get_guild=lambda _guild_id: None)
+    worker = ScheduledJobWorker(bot, database)
+    calls = []
+
+    async def ambiguous_purge(_guild_id, _payload, _job_id):
+        calls.append("purge")
+        raise ChannelManagementError("Purge outcome is unknown; Discord may have deleted some messages.")
+
+    worker.handlers["channel_action"] = ambiguous_purge
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="channel_action",
+                payload={"actor_id": 902, "action": "purge", "channel_id": 901, "amount": 10},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=1,
+            )
+            await session.commit()
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert "outcome is unknown" in stored.last_error.casefold()
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["purge"]
+    finally:
+        await engine.dispose()
+
+
+async def _return_custom_reference(guild_id: int, payload: dict[str, object], job_id: int) -> int:
+    return 777
+
+
+
+@pytest.mark.parametrize(
+    ("action", "error_message"),
+    [
+        ("lock", "Discord lock outcome is unknown; saved overwrite state was retained."),
+        ("unlock", "Discord unlock outcome is unknown; saved state was retained."),
+        ("slowmode", "Discord slowmode outcome is unknown; inspect the channel before retrying."),
+        ("lockdown_full", "Full-server lockdown partially completed; inspect affected channels."),
+        ("lockdown_slow", "Global slowmode partially completed; inspect affected channels."),
+        ("lockdown_disable", "Disable lockdown partially completed; inspect affected channels."),
+    ],
+)
+@pytest.mark.asyncio
+async def test_ambiguous_channel_mutation_outcomes_are_not_retried(action, error_message):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def ambiguous_action(_guild_id, _payload, _job_id):
+        calls.append(action)
+        raise ChannelManagementError(error_message)
+
+    worker.handlers["channel_action"] = ambiguous_action
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900,
+                job_type="channel_action",
+                payload={"actor_id": 902, "action": action, "channel_id": 901},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+                max_attempts=1,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert "outcome is unknown" in stored.last_error.casefold() or "partially completed" in stored.last_error.casefold()
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == [action]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_unexpected_channel_action_error_is_delivery_unknown():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def transport_failure(_guild_id, _payload, _job_id):
+        calls.append("called")
+        raise TimeoutError("connection dropped after Discord request")
+
+    worker.handlers["channel_action"] = transport_failure
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900,
+                job_type="channel_action",
+                payload={"actor_id": 902, "action": "purge", "channel_id": 901, "amount": 10},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+                max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert "connection dropped" in stored.last_error
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["called"]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_definite_channel_action_rejection_remains_terminal_failure():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+
+    async def rejected_action(_guild_id, _payload, _job_id):
+        raise ChannelManagementError("Discord rejected the slowmode update.")
+
+    worker.handlers["channel_action"] = rejected_action
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900,
+                job_type="channel_action",
+                payload={"actor_id": 902, "action": "slowmode", "channel_id": 901, "slowmode_seconds": 30},
+                run_at=datetime.now(UTC) - timedelta(seconds=1),
+                max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "failed"
+            assert stored.attempts == 1
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+    finally:
+        await engine.dispose()
+
+@pytest.mark.parametrize("job_type", ["community_poll_create", "community_giveaway_create"])
+@pytest.mark.asyncio
+async def test_ambiguous_community_creation_is_not_automatically_retried(job_type):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def publish_then_fail(_guild_id, _payload, _job_id):
+        calls.append("published")
+        raise RuntimeError("database persistence failed after the Discord announcement")
+
+    worker.handlers[job_type] = publish_then_fail
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type=job_type, payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert stored.delivery_started_at is not None
+            events = (await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 900,
+                AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+            ))).all()
+            assert len(events) == 1
+            assert events[0].details["job_id"] == job.id
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["published"]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.parametrize("job_type", ["community_poll_create", "community_giveaway_create"])
+@pytest.mark.asyncio
+async def test_community_creation_preflight_scheduler_error_is_terminal(job_type):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+
+    async def reject_before_discord(_guild_id, _payload, _job_id):
+        raise SchedulerError("Target channel is unavailable.")
+
+    worker.handlers[job_type] = reject_before_discord
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type=job_type, payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "failed"
+            assert stored.attempts == 1
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+    finally:
+        await engine.dispose()
+
+@pytest.mark.parametrize("delete_before_failure", [False, True])
+@pytest.mark.asyncio
+async def test_ticket_close_unknown_outcome_can_resume_or_reconcile(monkeypatch, delete_before_failure):
+    monkeypatch.setattr(discord, "TextChannel", FakeTicketChannel)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    actor = SimpleNamespace(id=902, roles=[])
+    channels = {}
+    guild = SimpleNamespace(
+        id=900, owner_id=900, channels=channels,
+        get_member=lambda user_id: actor if user_id == actor.id else None,
+        get_channel=lambda channel_id: channels.get(channel_id),
+        get_role=lambda _role_id: None,
+    )
+    channel = FakeTicketChannel(guild, 901, delete_before_failure=delete_before_failure)
+    channels[901] = channel
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None, user=None)
+    worker = ScheduledJobWorker(bot, database)
+    try:
+        async with sessions() as session:
+            await CommunityWorkflowService(session).create_ticket(900, 901, 902)
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="ticket_close",
+                payload={"actor_id": 902, "channel_id": 901},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            ticket = await CommunityWorkflowService(session).ticket_for_close(901)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert ticket is not None and ticket.status == "closed"
+
+        action = "applied" if delete_before_failure else "not_applied"
+        confirmation = "I_VERIFIED_ACTION_APPLIED" if delete_before_failure else "I_VERIFIED_ACTION_NOT_APPLIED"
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).resolve_delivery_unknown(
+                    guild_id=900, job_id=job.id, actor_id=902,
+                    action=action, confirmation=confirmation,
+                )
+
+        if not delete_before_failure:
+            assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            ticket = await CommunityWorkflowService(session).ticket_for_close(901)
+            assert stored.status == "succeeded"
+            assert ticket is not None and ticket.status == "closed"
+        assert 901 not in channels
+        assert channel.delete_calls == (1 if delete_before_failure else 2)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "outcome_type",
+    [ModerationOutcomeUnknown, ModerationPartialOutcome],
+)
+@pytest.mark.asyncio
+async def test_moderation_review_required_outcomes_are_quarantined_not_marked_failed(outcome_type):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def ambiguous_moderation(_guild_id, _payload, _job_id):
+        calls.append("moderation")
+        raise outcome_type(
+            "Discord may have applied or partially applied the moderation action; inspect the moderation case."
+        )
+
+    worker.handlers["moderation_action"] = ambiguous_moderation
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="moderation_action", payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == "delivery_unknown"
+            assert stored.attempts == 1
+            assert stored.delivery_started_at is not None
+            events = (await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 900,
+                AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+            ))).all()
+            assert len(events) == 1
+            assert events[0].details["job_id"] == job.id
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["moderation"]
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.parametrize("message_channel_type", [discord.TextChannel, discord.ForumChannel])
+@pytest.mark.asyncio
+async def test_dashboard_global_slowmode_worker_includes_forum_and_media_channels(
+    monkeypatch, message_channel_type,
+):
+    from unittest.mock import Mock
+    from calypsa.channel_management import ChannelManagementService
+    from calypsa.rbac import RBACService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+
+    guild = SimpleNamespace(id=900, owner_id=902)
+    actor = SimpleNamespace(id=902)
+    guild.get_member = lambda member_id: actor if member_id == actor.id else None
+    message_channel = Mock(spec=message_channel_type)
+    message_channel.id = 901
+    message_channel.name = "message-channel"
+    message_channel.guild = guild
+    voice_channel = Mock(spec=discord.VoiceChannel)
+    voice_channel.id = 903
+    voice_channel.guild = guild
+    guild.channels = [message_channel, voice_channel]
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None)
+    worker = ScheduledJobWorker(bot, database)
+    applied = []
+
+    async def allow_lockdown(_self, subject, permission):
+        assert subject.guild_id == guild.id
+        assert permission == "channels.lockdown"
+        return SimpleNamespace(allowed=True)
+
+    async def fake_lockdown_slowmode(_self, channel, member, seconds):
+        applied.append((channel.id, member.id, seconds))
+
+    monkeypatch.setattr(RBACService, "check", allow_lockdown)
+    monkeypatch.setattr(ChannelManagementService, "lockdown_slowmode", fake_lockdown_slowmode)
+
+    try:
+        result = await worker._execute_channel_action(
+            guild.id,
+            {"actor_id": actor.id, "action": "lockdown_slow", "slowmode_seconds": 90},
+            78,
+        )
+        assert result == guild.id
+        assert applied == [(message_channel.id, actor.id, 90)]
+    finally:
+        await engine.dispose()

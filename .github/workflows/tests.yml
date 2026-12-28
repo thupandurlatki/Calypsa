@@ -1,0 +1,365 @@
+name: Tests
+
+# Keep only the newest validation run for a branch/PR. Older commits are
+# superseded; cancelling them prevents stale matrix jobs from starving HEAD CI.
+concurrency:
+  group: calypsa-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      # Production/base branches run on every push. Feature and fix branches
+      # are validated by their pull_request event, avoiding duplicate matrices.
+      - main
+      - feat/core-foundation
+      - integration/reconcile-main-core-foundation-2026-12-28
+  pull_request:
+    branches:
+      - main
+      - feat/core-foundation
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
+      - name: Validate AI review workflow YAML
+        run: |
+          ruby -ryaml -e '
+          ARGV.each do |path|
+            YAML.parse_file(path)
+            puts "Validated #{path}"
+          end
+          ' .github/workflows/gemini-review.yml .github/workflows/nemotron-on-demand.yml
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Compile AI review scripts and run secret-redaction self-tests
+        run: |
+          ruby -ryaml - <<'RUBY'
+          workflows = [
+            ".github/workflows/gemini-review.yml",
+            ".github/workflows/nemotron-on-demand.yml"
+          ]
+          python_files = []
+          redactor_files = []
+          review_prompt_count = 0
+
+          workflows.each do |path|
+            parsed = YAML.load_file(path)
+            parsed.fetch("jobs").each do |job_name, job|
+              (job["steps"] || []).each_with_index do |step, index|
+                run_script = step["run"]
+                next unless run_script
+
+                if run_script.include?("system_prompt = (")
+                  boundary_markers = [
+                    "The AI agents are internal development reviewers only",
+                    "do not propose user-facing AI commands",
+                    "Review existing Dashboard compatibility only when the diff changes it"
+                  ]
+                  missing = boundary_markers.reject { |marker| run_script.include?(marker) }
+                  abort "AI reviewer prompt in #{path} / #{job_name} is missing its internal-only boundary: #{missing.join(", ")}" unless missing.empty?
+                  review_prompt_count += 1
+                end
+
+                heredoc = run_script.match(/python - <<.PY.\n(.*?)\nPY/m)
+                next unless heredoc
+
+                safe_job = job_name.to_s.gsub(/[^a-zA-Z0-9_-]/, "_")
+                prefix = File.basename(path).gsub(/[^a-zA-Z0-9_-]/, "_")
+                python_path = "/tmp/calypsa_ai_script_#{prefix}_#{safe_job}_#{index}.py"
+                File.write(python_path, heredoc[1])
+                python_files << python_path
+
+                helper_start = heredoc[1].index("SECRET_PATTERNS = [")
+                helper_end = heredoc[1].index("\napi_key = os.environ", helper_start || 0)
+                next unless helper_start && helper_end
+
+                helper_source = "import re\n\n" + heredoc[1][helper_start...helper_end]
+                helper_path = "/tmp/calypsa_ai_redactor_#{prefix}_#{safe_job}_#{index}.py"
+                File.write(helper_path, helper_source)
+                redactor_files << helper_path
+              end
+            end
+          end
+
+          abort "Expected at least four guarded AI reviewer prompts" if review_prompt_count < 4
+          on_demand = File.read(".github/workflows/nemotron-on-demand.yml")
+          abort "Internal AI comment trigger is missing" unless on_demand.include?("  issue_comment:\n    types: [created]")
+          abort "AI comment trigger is not restricted to repository owner" unless on_demand.include?("github.event.comment.user.login == github.repository_owner") && on_demand.include?("startsWith(github.event.comment.body, '/ai-review ')")
+          abort "AI review command parser or its self-test is missing" unless on_demand.include?("def parse_ai_review_command(body)") && on_demand.include?("AI review comment command parser self-test failed.")
+          abort "AI review parser does not enforce free-only IDs" unless on_demand.include?('if not selected_model.endswith(":free"):') && on_demand.include?("Only explicitly free model endpoints are accepted.") && on_demand.include?("AI review command parser accepted a non-free model ID.")
+          abort "AI review task limit is missing" unless on_demand.include?("strip()[:500]")
+          abort "Daily free-model quota is not handled gracefully" unless on_demand.include?('metadata.get("limit_source") == "openrouter_free_tier_daily"') && on_demand.include?("OpenRouter's shared free-model daily quota is exhausted.") && on_demand.include?("raise SystemExit(0)")
+          abort "AI review workflow contains an invalid escaped Markdown backtick" if on_demand.include?(92.chr + "`")
+          quota_handler_index = on_demand.index("if exc.code == 429:")
+          quota_source_index = on_demand.index('metadata.get("limit_source") == "openrouter_free_tier_daily"', quota_handler_index || 0)
+          quota_skip_index = on_demand.index("raise SystemExit(0)", quota_source_index || 0)
+          quota_fallback_index = on_demand.index("raise RuntimeError(", quota_skip_index || 0)
+          abort "Free-quota skip must be inside the 429 handler before generic failures" unless quota_handler_index && quota_source_index && quota_skip_index && quota_fallback_index && quota_handler_index < quota_source_index && quota_source_index < quota_skip_index && quota_skip_index < quota_fallback_index
+          abort "Quota skip must explicitly confirm that no paid credits were used" unless on_demand.include?("No review was generated and no paid credits were used.")
+          abort "Internal AI delegation is undocumented" unless File.read("AI_REVIEW_MODELS.md").include?("/ai-review model=<free-model-id> task=<optional focus>")
+          abort "No embedded AI-review Python scripts found" if python_files.empty?
+          abort "No secret-redactor helpers found" if redactor_files.empty?
+          File.write("/tmp/calypsa_ai_python_files.txt", python_files.join("\n"))
+          File.write("/tmp/calypsa_ai_redactor_files.txt", redactor_files.join("\n"))
+          puts "Extracted #{python_files.length} embedded Python scripts and #{redactor_files.length} redactor self-tests."
+          RUBY
+
+          while IFS= read -r script; do
+            python -W error::SyntaxWarning -m py_compile "$script"
+          done < /tmp/calypsa_ai_python_files.txt
+
+          while IFS= read -r redactor; do
+            python "$redactor"
+          done < /tmp/calypsa_ai_redactor_files.txt
+      - name: Install project and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Run unit tests
+        run: python -m pytest -q -ra --tb=short --durations=20 --junitxml=pytest-results.xml
+      - name: Summarize failed test cases
+        if: always()
+        run: |
+          python - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("pytest-results.xml")
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          if not report.is_file():
+              summary.write_text("## Python unit-test report\n\nNo JUnit report was produced. Check the preceding test step.\n", encoding="utf-8")
+              raise SystemExit(0)
+
+          root = ET.parse(report).getroot()
+          suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+          cases = [case for suite in suites for case in suite.findall("testcase")]
+          failures = []
+          for case in cases:
+              problem = case.find("failure")
+              if problem is None:
+                  problem = case.find("error")
+              if problem is not None:
+                  detail = (problem.get("message") or problem.text or "No failure detail").strip()
+                  failures.append((case.get("classname", ""), case.get("name", ""), detail))
+
+          totals = {
+              "tests": sum(int(suite.get("tests", "0")) for suite in suites),
+              "failures": sum(int(suite.get("failures", "0")) for suite in suites),
+              "errors": sum(int(suite.get("errors", "0")) for suite in suites),
+              "skipped": sum(int(suite.get("skipped", "0")) for suite in suites),
+          }
+          lines = [
+              "## Python unit-test report",
+              "",
+              f"- Tests: {totals['tests']}",
+              f"- Failures: {totals['failures']}",
+              f"- Errors: {totals['errors']}",
+              f"- Skipped: {totals['skipped']}",
+          ]
+          for classname, name, detail in failures[:20]:
+              lines.extend(["", f"### `{classname}::{name}`", "", detail[:1800]])
+          if len(failures) > 20:
+              lines.extend(["", f"...and {len(failures) - 20} more failing test cases (see the JUnit artifact)."])
+          summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+      - name: Upload Python unit-test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-unit-test-report-${{ matrix.python-version }}
+          path: pytest-results.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  postgres-restore-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: calypsa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d calypsa_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/calypsa_test
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/calypsa_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Apply and verify the full Alembic migration chain on PostgreSQL
+        run: |
+          alembic upgrade head
+          alembic current
+          alembic check
+      - name: Run backup restore integration tests on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_backup_restore_integration.py
+      - name: Verify Dashboard role-panel cancellation rollback on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_dashboard_reaction_panel_cancellation_postgres.py
+      - name: Verify Dashboard role-panel deletion cancellation on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_dashboard_reaction_panel_deletion_cancellation_postgres.py
+      - name: Verify concurrent massban request limits on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_massban_approval_concurrency.py
+      - name: Verify concurrent channel lock and unlock serialization on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_channel_management_concurrency.py
+      - name: Verify concurrent scheduled-job terminal transitions on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_scheduler_concurrency.py
+      - name: Verify concurrent quarantine join processing on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_quarantine_concurrency.py
+      - name: Verify concurrent quarantine settings updates on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_quarantine_concurrency.py -k configure_and_disable
+      - name: Verify concurrent warning escalation on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_moderation_warning_concurrency.py
+      - name: Verify concurrent warning policy configuration on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_warning_policy_concurrency.py
+      - name: Verify concurrent AutoMod configuration writes on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_automod_config_concurrency.py
+      - name: Verify concurrent managed-role permission grants on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_rbac_concurrency.py
+      - name: Verify concurrent security settings and allowlist updates on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_security_monitor_concurrency.py
+      - name: Verify concurrent role lifecycle configuration on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_role_lifecycle_concurrency.py
+      - name: Verify concurrent ticket settings and ticket creation on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_community_workflows.py -k "ticket_settings_parallel_first_updates or concurrent_open_ticket_creation"
+      - name: Verify concurrent moderation blacklist updates on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_moderation_blacklist.py -k concurrent_
+      - name: Verify concurrent giveaway creation on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_community_giveaways.py -k concurrent_
+      - name: Verify community settings and AFK first-write concurrency on PostgreSQL
+        run: python -m pytest -q -ra --tb=short --durations=20 tests/test_community_concurrency.py
+
+
+  security-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project and audit tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" pip-audit
+      - name: Remove the local editable project before third-party audit
+        run: python -m pip uninstall -y calypsa
+      - name: Audit Python dependencies for known vulnerabilities
+        run: pip-audit --strict
+      - name: Run Ruff correctness checks
+        run: ruff check --select F src tests
+
+  dashboard-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dashboard dependencies
+        run: npm install --no-audit --no-fund
+      - name: Audit resolved dashboard dependencies
+        run: npm audit --audit-level=high
+      - name: Run dashboard tests
+        run: npm test
+      - name: Build dashboard
+        run: npm run build
+
+
+  container-builds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # The test workflow executes code from PRs; do not leave the read-only token in .git/config.
+          persist-credentials: false
+      - name: Build standalone dashboard API image
+        run: docker build -f Dockerfile.api -t calypsa-api:test .
+      - name: Build dashboard frontend image
+        run: docker build -f dashboard/Dockerfile -t calypsa-dashboard:test dashboard/
+      # Regression guard: Railway's resolver may be an IPv6 literal.
+      - name: Verify IPv6 DNS resolver formatting
+        run: |
+          grep -Fq '*:*) dns_resolver="[$dns_resolver]" ;;' dashboard/docker-entrypoint.sh
+          grep -Fq 'NGINX_DNS_RESOLVER="$dns_resolver"' dashboard/docker-entrypoint.sh
+      - name: Validate rendered dashboard Nginx configuration and security policy
+        run: |
+          docker run -d --name calypsa-dashboard-config-test \
+            -e CALYPSA_API_UPSTREAM=http://127.0.0.1:8000 \
+            calypsa-dashboard:test
+          trap 'docker rm -f calypsa-dashboard-config-test >/dev/null 2>&1 || true' EXIT
+          docker exec calypsa-dashboard-config-test sh -ec 'set -eux
+            nginx -t
+            conf=/etc/nginx/conf.d/default.conf
+            grep -Fq "calypsa_api_upstream" "$conf"
+            grep -Fq "proxy_pass" "$conf"
+            grep -Fq "resolver " "$conf"
+            grep -Fq "log_format calypsa_safe" "$conf"
+            grep -Fq "\$request_method \$uri \$server_protocol" "$conf"
+            ! grep -Fq "\$request_uri" "$conf"
+            ! grep -Fq "\$request " "$conf"
+            grep -Fq "access_log /dev/stdout calypsa_safe;" "$conf"
+            grep -Fq "resolver_timeout 3s;" "$conf"
+            expected="proxy_set_header Host \$http_host;"
+            grep -Fq "$expected" "$conf"
+            grep -Fq "proxy_set_header X-Real-IP \$http_x_real_ip;" "$conf"
+            grep -Fq "client_max_body_size 64k;" "$conf"
+            grep -Fq "large_client_header_buffers 4 8k;" "$conf"
+            grep -Fq "client_header_buffer_size 8k;" "$conf"
+            grep -Fq "client_header_timeout 10s;" "$conf"
+            grep -Fq "client_body_timeout 15s;" "$conf"
+            grep -Fq "Content-Security-Policy" "$conf"
+            grep -Fq "Strict-Transport-Security" "$conf"
+            grep -Fq "X-Frame-Options" "$conf"
+            grep -Eq "Cache-Control.*no-store" "$conf"'

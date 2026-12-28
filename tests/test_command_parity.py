@@ -1,0 +1,488 @@
+import inspect
+
+import discord
+
+from calypsa.command_parity import (
+    blacklist_group,
+    community_group,
+    giveaway_group,
+    quarantine_group,
+    roles_group,
+    security_group,
+    suggest_command,
+    report_command,
+    poll_command,
+    poll_results_command,
+    afk_command,
+    ticket_group,
+    warnings_group,
+    mute_role_group,
+    schedule_group,
+    case_note_command,
+    case_notes_command,
+)
+
+
+def _names(group):
+    return {command.name for command in group.commands}
+
+
+def test_slash_parity_registers_all_prefix_only_feature_groups():
+    assert _names(quarantine_group) == {"setup", "release", "disable"}
+    assert _names(security_group) == {"status", "raid", "nuke", "alert", "honeypot", "incidents", "allow", "recovery"}
+    assert _names(roles_group) == {"autorole", "persist", "reaction", "snapshots", "temp"}
+    assert _names(community_group) == {"config", "review"}
+    assert _names(giveaway_group) == {"start", "reroll"}
+    assert _names(ticket_group) == {"setup", "open", "close"}
+    assert _names(blacklist_group) == {"add", "remove", "list"}
+    assert _names(warnings_group) == {"status", "configure", "disable"}
+    assert _names(mute_role_group) == {"setup", "apply", "remove"}
+
+
+def test_slash_parity_registers_community_standalone_commands():
+    assert {command.name for command in (
+        suggest_command, report_command, poll_command, poll_results_command, afk_command
+    )} == {"suggest", "report", "poll", "poll-results", "afk"}
+
+
+def test_nested_slash_groups_have_expected_subcommands():
+    security_allow = next(command for command in security_group.commands if command.name == "allow")
+    roles_reaction = next(command for command in roles_group.commands if command.name == "reaction")
+    roles_persist = next(command for command in roles_group.commands if command.name == "persist")
+    roles_snapshots = next(command for command in roles_group.commands if command.name == "snapshots")
+    community_config = next(command for command in community_group.commands if command.name == "config")
+    assert _names(security_allow) == {"add", "remove"}
+    assert _names(roles_reaction) == {"add", "remove"}
+    assert _names(roles_persist) == {"add", "remove", "list"}
+    assert _names(roles_snapshots) == {"status", "enable", "disable", "clear"}
+    assert _names(community_config) == {"suggestions", "reports"}
+
+
+
+def test_advanced_moderation_standalone_slash_commands_are_registered():
+    assert {case_note_command.name, case_notes_command.name} == {"case-note", "case-notes"}
+
+def test_backup_slash_group_exposes_safe_snapshot_operations():
+    from calypsa.command_parity import backup_group
+    assert _names(backup_group) == {"create", "list", "verify", "preview", "restore-request", "restore-confirm"}
+
+
+def test_scheduler_slash_group_exposes_all_operations_including_health():
+    assert _names(schedule_group) == {
+        "create", "list", "cancel", "health", "inspect", "resolve", "retry",
+        "requests", "approve", "reject",
+    }
+
+
+def test_scheduler_prefix_group_exposes_all_operations_including_health():
+    from calypsa.prefix_commands import PrefixCommands
+    assert {command.name for command in PrefixCommands.schedule_prefix.commands} == {
+        "create", "list", "cancel", "health", "inspect", "resolve", "retry",
+        "requests", "approve", "reject",
+    }
+
+
+def test_scheduler_group_is_registered_in_slash_command_tree():
+    from calypsa.command_parity import register_parity_commands
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_parity_commands(tree)
+
+    schedule = next(command for command in tree.get_commands() if command.name == "schedule")
+    assert _names(schedule) == {
+        "create", "list", "cancel", "health", "inspect", "resolve", "retry",
+        "requests", "approve", "reject",
+    }
+
+def test_role_permission_slash_command_has_permission_autocomplete_and_boolean_toggle():
+    from calypsa.bot import role_group as core_role_group
+
+    command = next(item for item in core_role_group.commands if item.name == "permission")
+    assert [parameter.name for parameter in command.parameters] == [
+        "role_id", "permission", "enabled",
+    ]
+    assert command.parameters[2].type is discord.AppCommandOptionType.boolean
+    assert callable(command._params["permission"].autocomplete)
+    description = str(command._params["permission"].description)
+    assert "25 suggestions max" in description
+    assert "/permission-catalog" in description
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_role_permission_autocomplete_filters_known_permissions_and_caps_at_25():
+    from calypsa.bot import role_permission_autocomplete
+
+    all_choices = await role_permission_autocomplete(None, "")
+    assert all(choice.value for choice in all_choices)
+    assert len(all_choices) == 25
+    filtered = await role_permission_autocomplete(None, "moderation.")
+    assert filtered
+    assert all(choice.value.startswith("moderation.") for choice in filtered)
+    massban = await role_permission_autocomplete(None, "moderation.massban")
+    assert {choice.value for choice in massban} == {
+        "moderation.massban", "moderation.massban.approve",
+        "moderation.massban.bypass_approval",
+    }
+    assert await role_permission_autocomplete(None, "not-a-permission") == []
+
+
+def test_permissions_inspection_command_is_registered_for_prefix_and_slash():
+    from calypsa.bot import permissions_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    assert permissions_command.name == "permissions"
+    assert hasattr(PrefixCommands, "permissions_prefix")
+
+def test_role_permission_group_is_registered_in_slash_command_tree():
+    from calypsa.command_parity import register_parity_commands
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    from calypsa.bot import role_group as core_role_group
+
+    tree.add_command(core_role_group)
+    register_parity_commands(tree)
+    role = next(command for command in tree.get_commands() if command.name == "role")
+    assert "permission" in _names(role)
+    assert {"list", "create", "delete", "assign", "revoke", "permission"} <= _names(role)
+
+
+
+def test_runtime_status_is_available_through_prefix_and_slash_interfaces():
+    from calypsa.bot import status_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    assert status_command.name == "status"
+    assert PrefixCommands.status_prefix.name == "status"
+
+    # Both command surfaces feed the same bounded health telemetry.
+    from calypsa.bot import CalypsaBot
+    from calypsa.health import command_latency_metrics, record_command_latency
+
+    assert hasattr(CalypsaBot, "on_command")
+    assert hasattr(CalypsaBot, "on_command_completion")
+    assert hasattr(CalypsaBot, "on_interaction")
+    assert hasattr(CalypsaBot, "on_app_command_completion")
+    assert hasattr(CalypsaBot, "on_app_command_error")
+    assert callable(command_latency_metrics)
+    assert callable(record_command_latency)
+
+
+def test_complete_registered_prefix_inventory_has_slash_counterparts():
+    """Guard the full command picker inventory, not only selected feature groups."""
+    from types import SimpleNamespace
+
+    from calypsa.bot import register_core_commands
+    from calypsa.prefix_commands import PrefixCommands
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_core_commands(SimpleNamespace(tree=tree))
+
+    prefix_roots = {
+        command.name
+        for command in PrefixCommands.__cog_commands__
+        if command.parent is None
+    }
+    slash_roots = {command.name for command in tree.get_commands()}
+
+    # "mute" is a deliberate slash alias for the prefix command's "timeout".
+    assert slash_roots == prefix_roots | {"mute", "unlock-all"}
+    assert "unlock-all" in slash_roots
+
+    def flatten(commands, parent=""):
+        result = set()
+        for command in commands:
+            qualified = f"{parent} {command.name}".strip()
+            result.add(qualified)
+            if isinstance(command, discord.app_commands.Group):
+                result.update(flatten(command.commands, qualified))
+        return result
+
+    # Cog metadata keeps nested commands as separate entries, so use their
+    # qualified names instead of relying on group child lists.
+    prefix_paths = {
+        command.qualified_name for command in PrefixCommands.__cog_commands__
+    }
+    slash_paths = flatten(tree.get_commands())
+    # Prefix timeout exposes mute as an alias, while slash publishes it explicitly.
+    assert slash_paths == prefix_paths | {"mute", "unlock-all"}
+
+
+
+def test_full_server_unlock_slash_command_is_registered():
+    from calypsa.bot import unlock_all_command
+
+    assert unlock_all_command.name == "unlock-all"
+
+
+
+def test_lockdown_prefix_exposes_slowmode_mode_and_optional_duration():
+    from calypsa.prefix_commands import PrefixCommands
+
+    command = next(item for item in PrefixCommands.__cog_commands__ if item.name == "lockdown")
+    assert command.signature == "<mode> [seconds]"
+
+
+
+def test_lockdown_prefix_accepts_text_duration_for_disable_alias():
+    from calypsa.prefix_commands import PrefixCommands
+
+    command = next(item for item in PrefixCommands.__cog_commands__ if item.name == "lockdown")
+    assert command.signature == "<mode> [seconds]"
+    assert command.params["seconds"].annotation == (str | None)
+
+
+def test_lockdown_internal_helper_uses_mode_not_confirmation_parameter():
+    from calypsa.prefix_commands import PrefixCommands
+
+    parameters = inspect.signature(PrefixCommands._lockdown).parameters
+    assert list(parameters) == ["self", "ctx", "mode", "seconds"]
+    assert parameters["seconds"].default is None
+
+
+def test_lockdown_slowmode_targets_all_supported_message_channels():
+    from pathlib import Path
+
+    source = Path("src/calypsa/prefix_commands.py").read_text()
+    start = source.index('        if mode == "slow":')
+    end = source.index('        if mode in {"disable", "off", "restore"}:', start)
+    slowmode_branch = source[start:end]
+    assert "guild.channels" in slowmode_branch
+    assert "is_slowmode_channel(channel)" in slowmode_branch
+    assert "lockdown_slowmode(" in slowmode_branch
+    assert "ctx.channel" not in slowmode_branch
+    assert 'in {"disable", "off", "0"}' in slowmode_branch
+
+
+def test_lockdown_slow_disable_and_full_modes_need_no_confirmation_prompt():
+    from pathlib import Path
+
+    source = Path("src/calypsa/prefix_commands.py").read_text()
+    start = source.index("    async def _lockdown(")
+    end = source.index("    # RBAC role commands", start)
+    handler = source[start:end]
+    assert 'if mode == "slow":' in handler
+    assert 'if mode in {"disable", "off", "restore"}:' in handler
+    assert 'if mode != "full":' in handler
+    assert "To confirm a full-server lockdown" not in handler
+    assert "Full-server lockdown successful." in handler
+    assert 'if mode != "full":' in handler
+    assert "Full-server lockdown successful." in handler
+
+
+def test_full_lockdown_commands_execute_without_confirmation_ui():
+    from pathlib import Path
+
+    prefix = Path("src/calypsa/prefix_commands.py").read_text()
+    bot = Path("src/calypsa/bot.py").read_text()
+    assert "To confirm a full-server lockdown" not in prefix
+    assert "ChannelLockdownConfirmView(client, interaction.guild, actor, channels)" not in bot
+    assert "Full-server lockdown successful." in prefix
+    assert "Full-server lockdown successful." in bot
+
+
+def test_full_lockdown_command_descriptions_match_immediate_slash_behavior():
+    from calypsa.bot import lockdown_command, panic_command
+
+    assert "immediately" in lockdown_command.description.casefold()
+    assert "immediately" in panic_command.description.casefold()
+    assert "confirm" not in panic_command.description.casefold()
+    assert "await lockdown_command.callback(interaction)" in inspect.getsource(
+        panic_command.callback
+    )
+
+
+
+
+
+def test_audit_prefix_and_slash_recovery_commands_have_parity():
+    from calypsa.bot import audit_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = {command.qualified_name.split(" ", 1)[1]
+              for command in PrefixCommands.__cog_commands__
+              if command.qualified_name.startswith("audit ")}
+    slash = {command.name for command in audit_group.commands}
+    assert prefix == slash
+    assert {"failed", "retry"} <= prefix
+
+
+
+def test_audit_prefix_and_slash_diagnostics_commands_have_parity():
+    from calypsa.bot import audit_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = {command.qualified_name.split(" ", 1)[1]
+              for command in PrefixCommands.__cog_commands__
+              if command.qualified_name.startswith("audit ")}
+    slash = {command.name for command in audit_group.commands}
+    assert prefix == slash
+    assert {"inspect", "stats", "alerts", "case", "resource", "export", "retention"} <= prefix
+    assert {"alerts", "case", "resource", "export", "retention"} <= slash
+
+
+def test_security_recovery_prefix_and_slash_commands_have_parity():
+    from calypsa.command_parity import security_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = {
+        command.qualified_name.rsplit(" ", 1)[-1]
+        for command in PrefixCommands.__cog_commands__
+        if command.qualified_name.startswith("security recovery ")
+    }
+    recovery = next(command for command in security_group.commands if command.name == "recovery")
+    slash = {command.name for command in recovery.commands}
+    assert prefix == slash == {"list", "preview", "request", "confirm", "resolve"}
+
+
+def test_voice_test_is_registered_with_prefix_slash_parity_and_admin_permission():
+    from calypsa.bot import voice_test_command
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.rbac import BUILTIN_ROLE_PERMISSIONS, RBAC_PERMISSION_CATALOG
+
+    assert voice_test_command.name == "voice-test"
+    assert PrefixCommands.voice_test_prefix.name == "voice-test"
+    assert "voice.test" in RBAC_PERMISSION_CATALOG
+    assert "*" in BUILTIN_ROLE_PERMISSIONS["Admin"]
+    assert voice_test_command.guild_only is True
+
+
+def test_voice_test_command_is_in_the_registered_slash_tree():
+    from calypsa.bot import register_core_commands
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_core_commands(type("BotStub", (), {"tree": tree})())
+    assert any(command.name == "voice-test" for command in tree.get_commands())
+
+
+def test_permission_catalog_has_prefix_and_slash_parity():
+    from calypsa.bot import permission_catalog_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "permission-catalog"
+    )
+    assert prefix.name == permission_catalog_command.name == "permission-catalog"
+
+
+def test_permission_catalog_prefix_exposes_page_argument():
+    from calypsa.prefix_commands import PrefixCommands
+
+    command = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "permission-catalog"
+    )
+    assert command.params["page"].default == 1
+
+
+def test_panic_prefix_is_immediate_and_argument_free():
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.bot import panic_command
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "panic"
+    )
+    assert not prefix.params
+    assert panic_command.name == "panic"
+
+
+def test_legacy_lockdown_confirmation_ui_and_mode_are_removed():
+    from pathlib import Path
+
+    bot_source = Path("src/calypsa/bot.py").read_text()
+    prefix_source = Path("src/calypsa/prefix_commands.py").read_text()
+
+    assert "class ChannelLockdownConfirmView" not in bot_source
+    assert "Confirm lockdown" not in bot_source
+    assert "Lockdown cancelled." not in bot_source
+    assert 'if mode != "full":' in prefix_source
+    assert '{"full", "confirm"}' not in prefix_source
+
+
+def test_lockdown_slash_command_matches_prefix_modes():
+    import discord
+    from calypsa.bot import lockdown_command, panic_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    slash = next(
+        command for command in (
+            lockdown_command,
+        )
+        if command.name == "lockdown"
+    )
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "lockdown"
+    )
+    assert slash.name == prefix.name == "lockdown"
+    assert [parameter.name for parameter in slash.parameters] == ["mode", "seconds"]
+    assert slash._params["mode"].default == "full"
+    assert slash._params["mode"].type is discord.AppCommandOptionType.string
+    assert {choice.value for choice in slash._params["mode"].choices} == {
+        "full", "slow", "disable",
+    }
+    assert slash._params["seconds"].min_value == 0
+    assert slash._params["seconds"].max_value == 21600
+    assert slash._params["seconds"].required is False
+    assert panic_command.name == "panic"
+
+
+def test_social_slash_groups_have_prefix_command_parity():
+    from calypsa.command_parity import counter_group, custom_commands_group, starboard_group, sticky_group
+    assert _names(counter_group) == {"list", "add", "remove"}
+    assert _names(custom_commands_group) == {"list", "add", "remove"}
+    assert _names(starboard_group) == {"status", "set", "disable"}
+    assert _names(sticky_group) == {"list", "set", "remove"}
+
+
+def test_read_only_info_commands_have_complete_prefix_slash_parity():
+    from types import SimpleNamespace
+
+    from calypsa.bot import register_core_commands
+    from calypsa.prefix_commands import PrefixCommands
+
+    expected = {"serverinfo", "userinfo", "roleinfo", "channelinfo", "membercount"}
+    prefix = {
+        command.name for command in PrefixCommands.__cog_commands__
+        if command.parent is None
+    }
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    register_core_commands(SimpleNamespace(tree=tree))
+    slash = {command.name for command in tree.get_commands()}
+
+    assert expected <= prefix
+    assert expected <= slash
+    assert {name for name in slash if name in expected} == {
+        name for name in prefix if name in expected
+    }
+
+
+def test_persistent_role_commands_have_prefix_slash_parity():
+    from calypsa.command_parity import roles_group
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix_persist = {
+        command.qualified_name.rsplit(" ", 1)[-1]
+        for command in PrefixCommands.__cog_commands__
+        if command.qualified_name.startswith("roles persist ")
+    }
+    prefix_snapshots = {
+        command.qualified_name.rsplit(" ", 1)[-1]
+        for command in PrefixCommands.__cog_commands__
+        if command.qualified_name.startswith("roles snapshots ")
+    }
+    slash_persist_group = next(command for command in roles_group.commands if command.name == "persist")
+    slash_snapshots_group = next(command for command in roles_group.commands if command.name == "snapshots")
+    slash_persist = {command.name for command in slash_persist_group.commands}
+    slash_snapshots = {command.name for command in slash_snapshots_group.commands}
+    assert prefix_persist == slash_persist == {"add", "remove", "list"}
+    assert prefix_snapshots == slash_snapshots == {"status", "enable", "disable", "clear"}

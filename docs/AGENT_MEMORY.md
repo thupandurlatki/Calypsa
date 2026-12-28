@@ -1,0 +1,44 @@
+# Calypsa Shared Agent Memory
+
+Last verified: 2026-12-28
+Primary development branch: `feat/core-foundation`
+Railway production environment: `production`
+
+## Project
+Calypsa is a modular multi-guild Discord management bot with a Python application, PostgreSQL persistence, a Discord bot worker, an API, and a web dashboard.
+
+## Verified repository status
+- The maintained development branch is `feat/core-foundation`.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 703.
+- The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
+- Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
+- Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
+- The repository README documents PostgreSQL, SQLAlchemy async sessions, Alembic migrations, RBAC, moderation, audit, AutoMod, quarantine, security monitoring, scheduled jobs, dashboard management, and extensive regression coverage.
+- Part 703 serializes persisted-role add/remove operations with a shared PostgreSQL transaction-scoped advisory lock keyed by guild/member/role. Both mutations use the same SQLAlchemy AsyncSession transaction through the mutation/audit commit; CI and production deployment verification passed on 2026-12-28.
+
+## Verified Railway layout
+Workspace: `thupandurlatki's Projects`
+Project: `resourceful-rejoicing`
+Environment: `production`
+Services: `Calypsa Dashboard`, `Calypsa API`, `Postgres`, `Calypsa`.
+A second project named `thorough-blessing` exists but currently has no services. Do not assume it is the production project.
+
+## Durable development requirements
+- Keep prefix and slash command behavior aligned wherever both interfaces are supported.
+- Update dynamic help and usage text when command behavior changes.
+- Review RBAC/permissions, audit events, tests, docs/roadmap, and service lifecycle integration for every affected feature.
+- Keep bot-facing text in English.
+- Inspect existing code and tests before changing anything; preserve unrelated work.
+- Do not perform destructive database operations.
+- Avoid paid Railway resources, paid model usage, recurring agent runs, or unnecessary compute. Check cost implications first.
+- Production deployment is allowed after appropriate checks, but verify deployment success and service health before reporting completion.
+- Never automatically retry ambiguous non-idempotent Discord actions.
+
+## Important implementation notes
+- The README documents massban as capped at five members, with independent staff approval by default and an explicit RBAC bypass permission.
+- The README documents server-wide lockdown modes `full`, `slow`, and `disable`, and per-channel lock/unlock/slowmode.
+- The README documents persistent audit history in PostgreSQL, with optional Discord channel notifications.
+- The README notes some anti-raid detection windows are process-local and multi-replica deployments need a shared event store before relying on cross-replica thresholds.
+
+## Context boundaries
+This file is a shared project memory, not a copy of any user's private ChatGPT Memory or full conversation history. Do not add secrets, account identifiers, private conversations, or sensitive personal details. When uncertain, verify against code, tests, Railway state, or linked GitHub issues.
