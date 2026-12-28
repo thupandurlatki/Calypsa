@@ -1,0 +1,446 @@
+import pytest
+from pydantic import ValidationError
+
+from calypsa.dashboard_extensions import (
+    AuditRetryPayload,
+    CommunitySettingsPayload,
+    TicketClosePayload,
+    ModStatsQueryPayload,
+    ReactionPanelOptionPayload,
+    ReactionPanelPayload,
+    PersistedRolePayload,
+    ReactionRolePayload,
+    RecoveryRestorePayload,
+    TemporaryRolePayload,
+    VoiceTestPayload,
+)
+
+
+def test_extension_snowflake_payloads_are_strict():
+    payload = CommunitySettingsPayload.model_validate({
+        "suggestion_channel_id": "123456789012345678",
+        "report_channel_id": None,
+    })
+    assert payload.suggestion_channel_id == "123456789012345678"
+    with __import__("pytest").raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"suggestion_channel_id": 123456789012345678})
+    with __import__("pytest").raises(ValidationError):
+        ReactionRolePayload.model_validate({
+            "channel_id": "123", "message_id": "456", "emoji": "✅",
+            "role_id": 789, "unexpected": True,
+        })
+
+
+def test_recovery_and_voice_payloads_forbid_untrusted_fields():
+    recovery = RecoveryRestorePayload.model_validate({
+        "token": "token", "reason": "Recover deleted channel",
+        "confirmation": "CONFIRM STRUCTURE RECOVERY",
+    })
+    assert recovery.reason == "Recover deleted channel"
+    voice = VoiceTestPayload.model_validate({"channel_id": "123456789012345678"})
+    assert voice.channel_id.isdecimal()
+    with __import__("pytest").raises(ValidationError):
+        VoiceTestPayload.model_validate({"channel_id": "123", "skip_permissions": True})
+
+
+def test_persisted_role_payload_requires_strict_snowflakes():
+    payload = PersistedRolePayload.model_validate({
+        "user_id": "123", "role_id": "456",
+    })
+    assert payload.user_id == "123"
+    with __import__("pytest").raises(ValidationError):
+        PersistedRolePayload.model_validate({"user_id": 123, "role_id": "456"})
+
+def test_temporary_role_payload_requires_bounded_integer():
+    payload = TemporaryRolePayload.model_validate({
+        "user_id": "123", "role_id": "456", "duration_seconds": 3600,
+    })
+    assert payload.duration_seconds == 3600
+    with __import__("pytest").raises(ValidationError):
+        TemporaryRolePayload.model_validate({
+            "user_id": "123", "role_id": "456", "duration_seconds": True,
+        })
+
+
+def test_audit_retry_payload_is_exact():
+    assert AuditRetryPayload.model_validate({
+        "confirmation": "I_CONFIRM_AUDIT_RETRY",
+    }).confirmation == "I_CONFIRM_AUDIT_RETRY"
+    with __import__("pytest").raises(ValidationError):
+        AuditRetryPayload.model_validate({
+            "confirmation": "I_CONFIRM_AUDIT_RETRY", "payload": {"raw": "x"},
+        })
+
+
+def test_ticket_close_and_stats_query_payloads_are_strict():
+    payload = TicketClosePayload.model_validate({"channel_id": "123456789012345678"})
+    assert payload.channel_id.isdecimal()
+    with __import__("pytest").raises(ValidationError):
+        TicketClosePayload.model_validate({
+            "channel_id": 123456789012345678,
+            "force": True,
+        })
+
+    stats = ModStatsQueryPayload.model_validate({"moderator_user_id": "123"})
+    assert stats.moderator_user_id == "123"
+
+
+
+def test_reaction_role_panel_payload_supports_all_modes_with_strict_option_shapes():
+    reaction = ReactionPanelPayload.model_validate({
+        "channel_id": "123456789012345678",
+        "title": "Choose games",
+        "description": "Pick all games you play.",
+        "panel_type": "reaction",
+        "selection_mode": "multi",
+        "options": [
+            {"emoji": "🎮", "label": "Genshin Impact", "role_id": "234567890123456789"},
+            {"emoji": "🚂", "label": "Honkai: Star Rail", "role_id": "345678901234567890"},
+        ],
+    })
+    assert reaction.panel_type == "reaction"
+    assert reaction.selection_mode == "multi"
+    assert len(reaction.options) == 2
+
+    buttons = ReactionPanelPayload.model_validate({
+        "channel_id": "123456789012345678",
+        "panel_type": "buttons",
+        "selection_mode": "unique",
+        "options": [{"label": "News", "role_id": "234567890123456789"}],
+    })
+    assert buttons.panel_type == "buttons"
+    assert buttons.selection_mode == "unique"
+    assert buttons.options[0].emoji == ""
+
+    dropdown = ReactionPanelPayload.model_validate({
+        "channel_id": "123456789012345678",
+        "panel_type": "select",
+        "selection_mode": "multi",
+        "options": [{"label": "Announcements", "role_id": "234567890123456789"}],
+    })
+    assert dropdown.panel_type == "select"
+
+
+def test_reaction_role_panel_payload_rejects_unknown_types_and_untrusted_option_fields():
+    with __import__("pytest").raises(ValidationError):
+        ReactionPanelPayload.model_validate({
+            "channel_id": "123456789012345678",
+            "panel_type": "modal",
+            "options": [{"label": "News", "role_id": "234567890123456789"}],
+        })
+    with __import__("pytest").raises(ValidationError):
+        ReactionPanelOptionPayload.model_validate({
+            "emoji": "✅", "label": "Verified", "role_id": "234567890123456789",
+            "administrator": True,
+        })
+
+
+def test_reaction_panel_channel_validation_allows_only_guild_text_channels():
+    from fastapi import HTTPException
+    from calypsa.dashboard_extensions import _validate_reaction_panel_channel
+
+    # Discord guild text and announcement channels are the only panel targets.
+    for channel_type in (0, 5):
+        _validate_reaction_panel_channel(
+            {"id": "234567890123456789", "guild_id": "123456789012345678", "type": channel_type},
+            123456789012345678,
+        )
+
+    for channel_type in (1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16):
+        with pytest.raises(HTTPException) as error:
+            _validate_reaction_panel_channel(
+                {
+                    "id": "234567890123456789",
+                    "guild_id": "123456789012345678",
+                    "type": channel_type,
+                },
+                123456789012345678,
+            )
+        assert error.value.status_code == 422
+        assert "text or announcement" in str(error.value.detail).lower()
+
+    with pytest.raises(HTTPException) as wrong_guild:
+        _validate_reaction_panel_channel(
+            {"id": "234567890123456789", "guild_id": "999999999999999999", "type": 0},
+            123456789012345678,
+        )
+    assert wrong_guild.value.status_code == 422
+    assert "does not belong" in str(wrong_guild.value.detail).lower()
+
+    with pytest.raises(HTTPException):
+        _validate_reaction_panel_channel(
+            {"id": "234567890123456789", "guild_id": "123456789012345678", "type": "invalid"},
+            123456789012345678,
+        )
+
+
+@pytest.mark.asyncio
+async def test_reaction_panel_rejects_unsupported_channel_before_role_or_message_calls(monkeypatch):
+    from fastapi import HTTPException
+    from calypsa.dashboard_extensions import _validate_reaction_panel_targets
+
+    calls = []
+
+    async def fake_discord_request(method, path, **kwargs):
+        calls.append((method, path))
+        return {
+            "id": "234567890123456789",
+            "guild_id": "123456789012345678",
+            "type": 2,
+        }
+
+    monkeypatch.setattr(
+        "calypsa.dashboard_extensions._discord_api_request",
+        fake_discord_request,
+    )
+    with pytest.raises(HTTPException) as error:
+        await _validate_reaction_panel_targets(
+            123456789012345678,
+            234567890123456789,
+            [345678901234567890],
+        )
+
+    assert error.value.status_code == 422
+    assert calls == [("GET", "/channels/234567890123456789")]
+
+
+
+def test_reaction_role_panel_emoji_identity_matches_dashboard_normalization():
+    from calypsa.dashboard_extensions import _reaction_panel_emoji_identity
+
+    # Variation selector and canonically equivalent Unicode spellings are the
+    # same identity, just as they are in the Dashboard validator.
+    assert _reaction_panel_emoji_identity("🎮") == _reaction_panel_emoji_identity("🎮\ufe0f")
+    assert _reaction_panel_emoji_identity("e\u0301") == _reaction_panel_emoji_identity("é")
+    assert _reaction_panel_emoji_identity("I") == _reaction_panel_emoji_identity("i")
+    assert _reaction_panel_emoji_identity("ß") != _reaction_panel_emoji_identity("ss")
+
+    # Discord's emoji ID is stable across changed names and animated markers.
+    assert _reaction_panel_emoji_identity(
+        "<:party:123456789012345678>"
+    ) == _reaction_panel_emoji_identity(
+        "<a:renamed:123456789012345678>"
+    )
+    assert _reaction_panel_emoji_identity(
+        "<:party:123456789012345678>"
+    ) != _reaction_panel_emoji_identity(
+        "<:party:123456789012345679>"
+    )
+
+
+def test_reaction_role_panel_discord_emoji_formatting():
+    from calypsa.dashboard_extensions import (
+        _panel_emoji_component, _panel_reaction_path_emoji, _reaction_panel_prefix,
+    )
+
+    assert _panel_emoji_component("🎮") == {"name": "🎮"}
+    assert _panel_emoji_component("<a:party:123456789012345678>") == {
+        "name": "party", "id": "123456789012345678", "animated": True,
+    }
+    assert _panel_reaction_path_emoji("<:party:123456789012345678>") == "party%3A123456789012345678"
+    assert _reaction_panel_prefix("buttons", "unique") == "__calypsa_buttons_unique__:"
+
+
+
+def test_reaction_role_panels_block_privileged_self_assignable_roles():
+    from calypsa.role_security import DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS
+
+    for permission_bit in (1, 2, 3, 4, 5, 7, 13, 27, 28, 29, 30, 33, 34, 40):
+        assert DISCORD_SELF_ASSIGN_BLOCKED_PERMISSIONS & (1 << permission_bit)
+
+
+def test_dashboard_panel_deletion_uses_exclusive_cross_service_lock():
+    import inspect
+    import calypsa.dashboard_extensions as dashboard_extensions
+
+    source = inspect.getsource(
+        dashboard_extensions.register_dashboard_extension_routes,
+    )
+    delete_route = source.index(
+        '@app.delete("/api/v1/guilds/{guild_id}/roles/reaction-panels/{message_id}"'
+    )
+    legacy_route = source.index(
+        '@app.post("/api/v1/guilds/{guild_id}/roles/reaction"',
+        delete_route,
+    )
+    handler = source[delete_route:legacy_route]
+
+    lock = handler.index("reaction_role_panel_access_lock(")
+    database_cleanup = handler.index("await session.delete(row)")
+    delete_path = handler.index('delete_path = f"/channels/{channel_id}/messages/{mid}"')
+    discord_delete = handler.index('"DELETE", delete_path', delete_path)
+    assert handler.index("shared=False", lock) < database_cleanup < delete_path < discord_delete
+
+
+def test_dashboard_role_panel_persists_mappings_before_activating_discord_message():
+    import inspect
+    import calypsa.dashboard_extensions as dashboard_extensions
+
+    source = inspect.getsource(
+        dashboard_extensions.register_dashboard_extension_routes,
+    )
+    create_route = source.index(
+        '@app.post("/api/v1/guilds/{guild_id}/roles/reaction-panels"'
+    )
+    delete_route = source.index(
+        '@app.delete("/api/v1/guilds/{guild_id}/roles/reaction-panels/',
+        create_route,
+    )
+    handler = source[create_route:delete_route]
+
+    placeholder = handler.index('"Preparing Calypsa role panel…"')
+    exclusive_lock = handler.index("reaction_role_panel_access_lock(")
+    mapping_insert = handler.index("session.add_all([", exclusive_lock)
+    flush = handler.index("await session.flush()", mapping_insert)
+    activation = handler.index('"PATCH",', flush)
+    activation_target = handler.index(
+        'f"/channels/{channel_id}/messages/{message_id}"',
+        activation,
+    )
+    reaction_seed = handler.index(
+        'f"/channels/{channel_id}/messages/{message_id}/reactions/',
+        activation_target,
+    )
+
+    assert placeholder < exclusive_lock < mapping_insert < flush < activation
+    assert activation < activation_target < reaction_seed
+    assert "shared=False" in handler[exclusive_lock:activation]
+
+
+def test_dashboard_role_panel_creation_cleans_up_uncommitted_placeholder():
+    import inspect
+    import calypsa.dashboard_extensions as dashboard_extensions
+
+    source = inspect.getsource(
+        dashboard_extensions.register_dashboard_extension_routes,
+    )
+    create_route = source.index(
+        '@app.post("/api/v1/guilds/{guild_id}/roles/reaction-panels"'
+    )
+    delete_route = source.index(
+        '@app.delete("/api/v1/guilds/{guild_id}/roles/reaction-panels/',
+        create_route,
+    )
+    handler = source[create_route:delete_route]
+
+    cleanup = handler.index('"DELETE", f"/channels/{channel_id}/messages/{message_id}"')
+    flush = handler.index("await session.flush()")
+    rollback_cleanup = handler.index("except BaseException", flush)
+    cleanup_handler = handler[rollback_cleanup:]
+    assert rollback_cleanup < cleanup
+    assert "original_error" in cleanup_handler
+    assert "asyncio.CancelledError" in cleanup_handler
+    assert "allow_not_found=True" in handler[cleanup:cleanup + 180]
+    assert handler.rfind("raise") > cleanup
+    assert "task cancellation" in handler[rollback_cleanup:cleanup].lower()
+
+
+def test_community_greeting_payload_and_channel_scope_are_strict():
+    from fastapi import HTTPException
+    from calypsa.dashboard_extensions import _validate_community_text_channel
+
+    payload = CommunitySettingsPayload.model_validate({
+        "welcome_channel_id": "123456789012345678",
+        "welcome_message": "Welcome {mention}",
+        "welcome_dm_message": None,
+        "welcome_include_bots": False,
+        "leave_channel_id": None,
+        "leave_message": None,
+        "boost_channel_id": "223456789012345678",
+        "boost_message": "Thanks!",
+    })
+    assert payload.welcome_channel_id == "123456789012345678"
+    assert payload.welcome_include_bots is False
+
+    with pytest.raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"welcome_channel_id": 123456789012345678})
+    with pytest.raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"welcome_include_bots": "false"})
+
+    _validate_community_text_channel(
+        {"guild_id": "123456789012345678", "type": 0},
+        123456789012345678,
+        "Welcome channel",
+    )
+    with pytest.raises(HTTPException) as wrong_guild:
+        _validate_community_text_channel(
+            {"guild_id": "999999999999999999", "type": 0},
+            123456789012345678,
+            "Welcome channel",
+        )
+    assert wrong_guild.value.status_code == 422
+    with pytest.raises(HTTPException):
+        _validate_community_text_channel(
+            {"guild_id": "123456789012345678", "type": 2},
+            123456789012345678,
+            "Welcome channel",
+        )
+
+
+def test_community_greeting_templates_have_api_length_limits():
+    with pytest.raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"welcome_message": "x" * 1501})
+    with pytest.raises(ValidationError):
+        CommunitySettingsPayload.model_validate({"boost_message": "x" * 1501})
+
+
+
+def test_community_serializer_includes_guild_invite_attributions():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from calypsa.dashboard_extensions import _serialize_community
+
+    attribution = SimpleNamespace(
+        member_id=100,
+        inviter_id=200,
+        invite_code="InviteCode",
+        source="invite",
+        joined_at=datetime(2026, 12, 26, tzinfo=UTC),
+        account_created_at=datetime(2024, 1, 1, tzinfo=UTC),
+    )
+    payload = _serialize_community(
+        None, [], [], [], [], [], [], [attribution],
+        [{"inviter_id": 200, "invite_count": 1}],
+    )
+    assert payload["invites"] == [{
+        "member_id": "100",
+        "inviter_id": "200",
+        "invite_code": "InviteCode",
+        "source": "invite",
+        "joined_at": "2026-12-26T00:00:00+00:00",
+        "account_created_at": "2024-01-01T00:00:00+00:00",
+        "account_age_days_at_join": 1090,
+        "new_account_at_join": False,
+    }]
+    assert payload["invite_leaderboard"] == [{"inviter_id": "200", "invite_count": 1}]
+    assert payload["invites"][0]["account_age_days_at_join"] == 1090
+    assert payload["invites"][0]["new_account_at_join"] is False
+
+
+
+def test_invite_account_age_signal_uses_join_time_and_exact_seven_day_boundary():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from calypsa.dashboard_extensions import _serialize_community
+
+    joined_at = datetime(2026, 12, 26, tzinfo=UTC)
+    rows = [
+        SimpleNamespace(member_id=101, inviter_id=None, invite_code=None, source="unknown",
+                        joined_at=joined_at, account_created_at=datetime(2026, 12, 20, tzinfo=UTC)),
+        SimpleNamespace(member_id=102, inviter_id=None, invite_code=None, source="unknown",
+                        joined_at=joined_at, account_created_at=datetime(2026, 12, 19, tzinfo=UTC)),
+        SimpleNamespace(member_id=103, inviter_id=None, invite_code=None, source="unknown",
+                        joined_at=joined_at, account_created_at=datetime(2026, 12, 27, tzinfo=UTC)),
+        SimpleNamespace(member_id=104, inviter_id=None, invite_code=None, source="unknown",
+                        joined_at=joined_at, account_created_at=None),
+    ]
+    payload = _serialize_community(None, [], [], [], [], [], [], rows)
+    invites = payload["invites"]
+    assert invites[0]["account_age_days_at_join"] == 6
+    assert invites[0]["new_account_at_join"] is True
+    assert invites[1]["account_age_days_at_join"] == 7
+    assert invites[1]["new_account_at_join"] is False
+    assert invites[2]["account_age_days_at_join"] is None
+    assert invites[2]["new_account_at_join"] is False
+    assert invites[3]["account_age_days_at_join"] is None
+    assert invites[3]["new_account_at_join"] is False

@@ -292,11 +292,23 @@ jobs:
           if _probe_model != "nvidia/nemotron-3.5-lightning:free" or _probe_task != "Check RBAC and cancellation":
               raise RuntimeError("AI review comment command parser self-test failed.")
           try:
+              parse_ai_review_command("/ai-review model=nvidia/nemotron-3.5-lightning")
+          except ValueError:
+              pass
+          else:
+              raise RuntimeError("AI review command parser accepted a non-free model ID.")
+          try:
               parse_ai_review_command("/ai-review model=not-a-free-model")
           except ValueError:
               pass
           else:
-              raise RuntimeError("AI review comment command parser accepted malformed input.")
+              raise RuntimeError("AI review command parser accepted a malformed model ID.")
+          try:
+              parse_ai_review_command("model=nvidia/nemotron-3.5-lightning:free")
+          except ValueError:
+              pass
+          else:
+              raise RuntimeError("AI review command parser accepted malformed input.")
 
           if event_name == "issue_comment":
               model, task_focus = parse_ai_review_command(os.environ.get("COMMENT_BODY", ""))

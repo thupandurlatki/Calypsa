@@ -1,0 +1,336 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import DashboardOperations from "./DashboardOperations";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const jsonResponse = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json" }
+  });
+
+const backup = {
+  backup_id: "f3b30c08-2f29-4fe2-a4a7-3b4c4a2ab111",
+  schema_version: 1,
+  created_at: "2026-12-24T10:00:00Z",
+  created_by: "123",
+  integrity_valid: true,
+  verification: "Backup integrity verified."
+};
+
+const jobResponse = {
+  jobs: [{
+    id: 42, job_type: "send_message", status: "queued",
+    run_at: "2026-12-25T10:00:00Z", created_at: "2026-12-24T10:00:00Z",
+    created_by: "123", reviewed_by: null, review_note: null,
+    attempts: 0, max_attempts: 5, last_error: null,
+    channel_id: "999", content_preview: "Scheduled announcement",
+    delivered_message_id: null, delivery_resolution: null
+  }],
+  health: { total: 1, status_counts: { queued: 1 }, due_queued: 0, expired_running: 0, delivery_unknown: 0 },
+  can_manage: true,
+  can_approve: false,
+  can_schedule: true,
+  can_request_schedule: false
+};
+
+const defaultProps = {
+  guildId: "123456",
+  canManageBackups: true,
+  canManageAutomation: true,
+  canSchedule: true,
+  canRequestSchedule: false,
+  canApproveSchedules: false,
+  canRequestMassban: false,
+  canReviewMassban: false,
+  canExecuteMassban: false,
+  canViewCaseNotes: false,
+  canAddCaseNotes: false
+};
+
+describe("DashboardOperations", () => {
+  it("loads backups and scheduled jobs only after the operator opens the panel", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ backups: [backup] }))
+      .mockResolvedValueOnce(jsonResponse(jobResponse));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardOperations {...defaultProps} />);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByText(/Backup f3b30c08/)).toBeTruthy();
+    expect(screen.getByText(/#42 · send message · queued/)).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("schedules a message through the guild-scoped API", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(jobResponse))
+      .mockResolvedValueOnce(jsonResponse({ job: jobResponse.jobs[0], requires_approval: false }, 201))
+      .mockResolvedValueOnce(jsonResponse(jobResponse));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardOperations {...defaultProps} canManageBackups={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    await screen.findByText(/#42 · send message · queued/);
+
+    fireEvent.change(screen.getByLabelText("Discord channel ID"), { target: { value: "999" } });
+    fireEvent.change(screen.getByLabelText("Send at"), { target: { value: "2026-12-25T10:00" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Scheduled announcement" } });
+    fireEvent.click(screen.getByRole("button", { name: "Schedule message" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/scheduled-jobs",
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringContaining('"content":"Scheduled announcement"')
+      })
+    ));
+  });
+
+  it("requires the explicit phrase before applying an additive backup restore", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ backups: [backup] }))
+      .mockResolvedValueOnce(jsonResponse({
+        backup_id: backup.backup_id,
+        mode: "additive_only",
+        tables: { guild_settings: { would_add: 1, unchanged: 0, conflict: 0 } },
+        totals: { would_add: 1, unchanged: 0, conflict: 0 }
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        request_id: "6b54b116-08c3-4d95-953d-4b6d39dfc148",
+        token: "one-time-secret-token",
+        backup_id: backup.backup_id,
+        expires_at: "2026-12-24T10:05:00Z",
+        confirmation_phrase: "RESTORE ADDITIVE CONFIGURATION"
+      }))
+      .mockResolvedValueOnce(jsonResponse({ added: 1, unchanged: 0, conflicts: 0 }))
+      .mockResolvedValueOnce(jsonResponse({ backups: [backup] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardOperations {...defaultProps} canManageAutomation={false} canSchedule={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare restore confirmation" }));
+
+    const apply = await screen.findByRole("button", { name: "Apply additive restore" });
+    expect((apply as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Type RESTORE ADDITIVE CONFIGURATION"), {
+      target: { value: "RESTORE ADDITIVE CONFIGURATION" }
+    });
+    expect((apply as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(apply);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/backups/restore",
+      expect.objectContaining({ method: "POST", body: expect.stringContaining("one-time-secret-token") })
+    ));
+  });
+  it("submits a massban request for independent review after the exact confirmation phrase", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ requests: [] }))
+      .mockResolvedValueOnce(jsonResponse({
+        request_id: 77,
+        message: "Request submitted. No bans have been executed."
+      }, 201))
+      .mockResolvedValueOnce(jsonResponse({ requests: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <DashboardOperations
+        {...defaultProps}
+        canManageBackups={false}
+        canManageAutomation={false}
+        canSchedule={false}
+        canRequestMassban
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    await screen.findByText("No massban requests are available to this account.");
+
+    fireEvent.change(screen.getByLabelText("Member IDs (comma-separated, 1–5)"), {
+      target: { value: "123456789012345678, 234567890123456789" }
+    });
+    fireEvent.change(screen.getByLabelText("Reason"), {
+      target: { value: "Coordinated raid accounts" }
+    });
+    const submit = screen.getByRole("button", { name: "Submit for independent approval" });
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Type REQUEST MASSBAN to submit"), {
+      target: { value: "REQUEST MASSBAN" }
+    });
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/massban-requests",
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringContaining('"confirmation":"REQUEST MASSBAN"')
+      })
+    ));
+  });
+
+  it("does not expose approval controls to the original massban requester", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
+      requests: [{
+        id: 88, requester_id: "123", target_user_ids: ["900"],
+        target_count: 1, reason: "Raid", status: "pending_approval",
+        created_at: null, expires_at: null, reviewer_id: null, reviewed_at: null,
+        review_note: null, results: [], can_review: false
+      }]
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <DashboardOperations
+        {...defaultProps}
+        canManageBackups={false}
+        canManageAutomation={false}
+        canSchedule={false}
+        canRequestMassban
+        canReviewMassban
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByText("Request #88 · pending approval")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve & execute" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+  });
+
+  it("loads private case notes using the selected case number", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
+      case_number: 42,
+      notes: [{
+        id: 7, author_user_id: "456",
+        note: "Verified the member's appeal details.",
+        created_at: "2026-12-24T11:00:00Z"
+      }]
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <DashboardOperations
+        {...defaultProps}
+        canManageBackups={false}
+        canManageAutomation={false}
+        canSchedule={false}
+        canViewCaseNotes
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    fireEvent.change(screen.getByLabelText("Case number"), { target: { value: "42" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load notes" }));
+
+    expect(await screen.findByText("Verified the member's appeal details.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/moderation/cases/42/notes",
+      expect.objectContaining({ credentials: "same-origin" })
+    );
+  });
+
+  it("adds a private case note through the RBAC-protected endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
+      id: 8,
+      case_number: 42,
+      author_user_id: "123",
+      note: "Reviewed appeal.",
+      created_at: "2026-12-24T11:00:00Z"
+    }, 201));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <DashboardOperations
+        {...defaultProps}
+        canManageBackups={false}
+        canManageAutomation={false}
+        canSchedule={false}
+        canAddCaseNotes
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    fireEvent.change(screen.getByLabelText("Case number"), { target: { value: "42" } });
+    fireEvent.change(screen.getByLabelText("New private note (1–1,000 characters)"), {
+      target: { value: "Reviewed appeal." }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add private note" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/moderation/cases/42/notes",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ note: "Reviewed appeal." })
+      })
+    ));
+  });
+
+
+  it("uses action-specific confirmations when resolving an ambiguous channel action", async () => {
+    const actionJobResponse = {
+      ...jobResponse,
+      jobs: [{
+        ...jobResponse.jobs[0],
+        job_type: "channel_action",
+        status: "delivery_unknown",
+        last_error: "Discord lock outcome is unknown."
+      }],
+      health: {
+        ...jobResponse.health,
+        status_counts: { delivery_unknown: 1 },
+        delivery_unknown: 1
+      }
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/scheduled-jobs/42/resolve")) {
+        return jsonResponse({ job_id: 42, status: "resolved" });
+      }
+      if (url.endsWith("/scheduled-jobs")) return jsonResponse(actionJobResponse);
+      if (url.endsWith("/backups")) return jsonResponse({ backups: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    render(<DashboardOperations {...defaultProps} canManageBackups={false} canSchedule={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByText(/#42 · channel action · delivery unknown/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark applied" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/scheduled-jobs/42/resolve",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          action: "applied",
+          confirmation: "I_VERIFIED_ACTION_APPLIED"
+        })
+      })
+    ));
+    expect(confirmSpy).toHaveBeenCalledWith(
+      "Confirm that you inspected the affected resource and verified the action was applied."
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry (verified not applied)" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/scheduled-jobs/42/resolve",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          action: "not_applied",
+          confirmation: "I_VERIFIED_ACTION_NOT_APPLIED"
+        })
+      })
+    ));
+    expect(confirmSpy).toHaveBeenCalledWith(
+      "Confirm that you inspected the affected resource and verified the action was not applied. This will queue the action again."
+    );
+  });
+
+});

@@ -1,0 +1,356 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import DashboardExtensions from "./DashboardExtensions";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const jsonResponse = (value: unknown): Response => new Response(JSON.stringify(value), {
+  status: 200,
+  headers: { "Content-Type": "application/json" },
+});
+
+const capabilities = {
+  community: false,
+  community_suggest: false,
+  community_report: false,
+  community_poll: false,
+  roles: true,
+  security: false,
+  audit_view: false,
+  audit_manage: false,
+  voice: false,
+  warning_policy: false,
+  mute_role: false,
+  blacklist: false,
+  allowlist: false,
+};
+
+const roleLifecycle = (autorole: string | null) => ({
+  autorole,
+  reaction_roles: [],
+  reaction_panels: [],
+  reaction_role_conflicts: [],
+  temporary_roles: [],
+  persisted_roles: [],
+});
+
+describe("DashboardExtensions guild isolation", () => {
+  it("renders persisted role mappings and removes them", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: false });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse({
+        ...roleLifecycle(null),
+        persisted_roles: [{ id: 1, user_id: "700", role_id: "800", created_by: "900", created_at: "2026-12-27T04:00:00Z" }],
+      });
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [{ id: "800", name: "Member", position: 1, color: 0 }] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/community")) return jsonResponse({ settings: null, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [], invites: [], invite_leaderboard: [] });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/persisted") && init?.method === "POST") return jsonResponse({ id: 2, user_id: "701", role_id: "800" });
+      if (url.includes("/roles/persisted?user_id=700&role_id=800") && init?.method === "DELETE") return jsonResponse({ cleared: true });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="123" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Member 700 → Member")).toBeInTheDocument();
+    const persistedList = screen.getByRole("list", { name: "Persisted role mappings" });
+    fireEvent.click(within(persistedList).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/roles/persisted?user_id=700&role_id=800"),
+      expect.objectContaining({ method: "DELETE" }),
+    ));
+  });
+
+  it("loads and saves welcome, leave and boost settings for the selected server", async () => {
+    const communitySettings = {
+      suggestion_channel_id: null,
+      report_channel_id: null,
+      welcome_channel_id: "300",
+      welcome_message: "Welcome {mention} to {server}",
+      welcome_dm_message: "Hello {user}",
+      welcome_include_bots: false,
+      leave_channel_id: "301",
+      leave_message: "{user} left {server}",
+      boost_channel_id: "302",
+      boost_message: "Thanks {mention} for boosting!",
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/social")) return jsonResponse({
+        counters: [], custom_commands: [],
+        starboard: { enabled: false, channel_id: null, emoji: "⭐", threshold: 3 },
+        sticky: [],
+      });
+      if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/community")) return jsonResponse({
+        settings: communitySettings, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        invites: [{
+          member_id: "400", inviter_id: "401", invite_code: "InviteCode1",
+          source: "invite", joined_at: "2026-12-26T12:00:00Z",
+          account_created_at: "2024-01-01T00:00:00Z",
+          account_age_days_at_join: 1090, new_account_at_join: false,
+        }, {
+          member_id: "402", inviter_id: null, invite_code: null,
+          source: "unknown", joined_at: "2026-12-26T12:00:00Z",
+          account_created_at: "2026-12-25T12:00:00Z",
+          account_age_days_at_join: 1, new_account_at_join: true,
+        }],
+        invite_leaderboard: [{ inviter_id: "401", invite_count: 1 }],
+      });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/community/settings") && init?.method === "PUT") return jsonResponse(communitySettings);
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByLabelText("Welcome channel ID")).toHaveValue("300");
+    expect(await screen.findByText("Member 400")).toBeInTheDocument();
+    expect(screen.getByText("Inviter 401 · Code InviteCode1 · invite")).toBeInTheDocument();
+    expect(await screen.findByText("#1 · Member 401")).toBeInTheDocument();
+    expect(screen.getByText("1 confirmed invite")).toBeInTheDocument();
+    expect(screen.getByText(/New account \(1 day old at join\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Welcome message")).toHaveValue("Welcome {mention} to {server}");
+    expect(screen.getByLabelText("Optional welcome DM")).toHaveValue("Hello {user}");
+    expect(screen.getByLabelText("Leave channel ID")).toHaveValue("301");
+    expect(screen.getByLabelText("Leave message")).toHaveValue("{user} left {server}");
+    expect(screen.getByLabelText("Boost channel ID")).toHaveValue("302");
+    expect(screen.getByLabelText("Boost message")).toHaveValue("Thanks {mention} for boosting!");
+
+    fireEvent.change(screen.getByLabelText("Welcome message"), { target: { value: "Hello {user}!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save community and greeting settings" }));
+    await waitFor(() => {
+      const saveCall = fetchMock.mock.calls.find(([input, init]) =>
+        String(input).endsWith("/community/settings") && init?.method === "PUT"
+      );
+      expect(saveCall).toBeDefined();
+      const body = JSON.parse(String(saveCall?.[1]?.body));
+      expect(body.welcome_message).toBe("Hello {user}!");
+      expect(body.welcome_channel_id).toBe("300");
+      expect(body.leave_message).toBe("{user} left {server}");
+      expect(body.boost_channel_id).toBe("302");
+    });
+  });
+
+  it("retries transient GET failures but never replays a role mutation", async () => {
+    let lifecycleAttempts = 0;
+    let mutationAttempts = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) {
+        lifecycleAttempts += 1;
+        if (lifecycleAttempts === 1) {
+          return new Response(JSON.stringify({ detail: "temporary upstream failure" }), {
+            status: 502,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return jsonResponse(roleLifecycle("role-after-retry"));
+      }
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/roles/autorole") && init?.method === "PUT") {
+        mutationAttempts += 1;
+        return new Response(JSON.stringify({ detail: "temporary upstream failure" }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByLabelText("Autorole role ID")).toHaveValue("role-after-retry");
+    expect(lifecycleAttempts).toBe(2);
+
+    fireEvent.change(screen.getByLabelText("Autorole role ID"), { target: { value: "role-to-assign" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set autorole" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("temporary upstream failure");
+    expect(mutationAttempts).toBe(1);
+  });
+
+
+  it("discards stale responses and reloads role controls when the selected server changes", async () => {
+    let resolveFirstGuildRoles!: (response: Response) => void;
+    const firstGuildRoles = new Promise<Response>((resolve) => {
+      resolveFirstGuildRoles = resolve;
+    });
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/100/dashboard-extensions") || url.endsWith("/200/dashboard-extensions")) {
+        return jsonResponse(capabilities);
+      }
+      if (url.endsWith("/100/moderation/stats") || url.endsWith("/200/moderation/stats")) {
+        return jsonResponse({ rows: [] });
+      }
+      if (url.endsWith("/100/dashboard-extensions/jobs") || url.endsWith("/200/dashboard-extensions/jobs")) {
+        return jsonResponse({ jobs: [] });
+      }
+      if (url.endsWith("/100/roles/lifecycle")) return firstGuildRoles;
+      if (url.endsWith("/200/roles/lifecycle")) return jsonResponse(roleLifecycle("role-from-server-200"));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const view = render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/100/roles/lifecycle"))).toBe(true);
+    });
+
+    // Switch while the first server's role catalogue is still in flight.
+    view.rerender(<DashboardExtensions guildId="200" />);
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/200/roles/lifecycle"))).toBe(true);
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText("Autorole role ID")).toHaveValue("role-from-server-200");
+    });
+
+    // A late response from server 100 must not overwrite server 200's state.
+    resolveFirstGuildRoles(jsonResponse(roleLifecycle("stale-role-from-server-100")));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Autorole role ID")).toHaveValue("role-from-server-200");
+    });
+    expect(screen.queryByDisplayValue("stale-role-from-server-100")).not.toBeInTheDocument();
+  });
+
+  it("warns managers when a legacy reaction mapping conflicts with a published role panel", async () => {
+    const roleData = {
+      ...roleLifecycle(null),
+      reaction_roles: [
+        ...Array.from({ length: 12 }, (_unused, index) => ({
+          id: index + 1,
+          channel_id: "223456789012345678",
+          message_id: String(523456789012345678 + index),
+          emoji: "🎮" + index,
+          role_id: String(623456789012345678 + index),
+        })),
+        {
+          id: 71,
+          channel_id: "223456789012345678",
+          message_id: "123456789012345678",
+          emoji: "✅",
+          role_id: "323456789012345678",
+        },
+      ],
+      reaction_panels: [{
+        message_id: "123456789012345678",
+        channel_id: "223456789012345678",
+        panel_type: "reaction" as const,
+        selection_mode: "multi" as const,
+        options: [{ emoji: "✅", role_id: "423456789012345678" }],
+        created_at: null,
+      }],
+      reaction_role_conflicts: [{
+        legacy_mapping_id: 71,
+        message_id: "123456789012345678",
+        channel_id: "223456789012345678",
+        emoji: "✅",
+        legacy_role_id: "323456789012345678",
+        panel_role_id: "423456789012345678",
+      }],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleData);
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent("Conflicting reaction-role mappings need attention");
+    expect(warning).toHaveTextContent("Calypsa now refuses the ambiguous reaction");
+    expect(warning).toHaveTextContent("legacy role 323456789012345678");
+    expect(warning).toHaveTextContent("panel role 423456789012345678");
+    // Conflicting rows remain removable even when they fall beyond the normal 12-row preview.
+    expect(screen.getAllByRole("button", { name: "Remove mapping" })).toHaveLength(13);
+    expect(screen.getByText("Message 123456789012345678 · Channel 223456789012345678")).toBeInTheDocument();
+  });
+
+
+  it("keeps a disabled role panel available for retry when Discord message deletion fails", async () => {
+    let deleteAttempts = 0;
+    const panelMessageId = "123456789012345678";
+    const roleData = {
+      autorole: null,
+      reaction_roles: [],
+      reaction_panels: [{
+        message_id: panelMessageId,
+        channel_id: "223456789012345678",
+        panel_type: "reaction" as const,
+        selection_mode: "multi" as const,
+        options: [{ emoji: "✅", role_id: "323456789012345678" }],
+        created_at: null,
+      }],
+      temporary_roles: [],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleData);
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/roles/reaction-panels/" + panelMessageId) && init?.method === "DELETE") {
+        deleteAttempts += 1;
+        if (deleteAttempts === 1) {
+          return new Response(JSON.stringify({
+            detail: "The role panel was disabled and its mappings were deleted, but Discord could not remove the message. Try Delete panel again; if Discord remains unavailable, delete that message manually.",
+          }), { status: 502, headers: { "Content-Type": "application/json" } });
+        }
+        return jsonResponse({ deleted: true, message_id: panelMessageId });
+      }
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Channel 223456789012345678 · Message " + panelMessageId + " · 1 options")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete panel" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try Delete panel again");
+    expect(screen.getByText("Channel 223456789012345678 · Message " + panelMessageId + " · 1 options")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete panel" }));
+    expect(await screen.findByText("Role panel deleted from Discord.")).toBeInTheDocument();
+    await waitFor(() => expect(deleteAttempts).toBe(2));
+    expect(fetchMock.mock.calls.filter(([input, init]) =>
+      String(input).endsWith("/roles/reaction-panels/" + panelMessageId) && init?.method === "DELETE"
+    )).toHaveLength(2);
+  });
+
+});

@@ -1,3 +1,5 @@
+> **Draft for internal review only.** These statements have not been verified against current operations or applicable law. Do not publish as final policies before review.
+
 CALYPSA — PRIVACY POLICY
 
 Effective Date: December 24, 2026

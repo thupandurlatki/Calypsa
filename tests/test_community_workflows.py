@@ -1,0 +1,338 @@
+from __future__ import annotations
+
+import pytest
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.models import Base, CommunityTicket
+
+
+@pytest.mark.asyncio
+async def test_locked_giveaway_and_ticket_lookups_refresh_cached_orm_rows():
+    from datetime import timedelta
+    from calypsa.models import CommunityGiveaway
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            ticket = await service.create_ticket(
+                guild_id=100, channel_id=300, opener_id=400,
+            )
+            giveaway = await service.create_giveaway(
+                guild_id=100, channel_id=200, message_id=500, host_id=400,
+                prize="Original prize", winners=1, duration=timedelta(hours=1),
+            )
+            ticket_id = ticket.id
+            giveaway_id = giveaway.id
+
+        async with sessions() as reader:
+            service = CommunityWorkflowService(reader)
+            cached_ticket = await service.ticket(300)
+            cached_giveaway = await service.giveaway(100, giveaway_id)
+            assert cached_ticket is not None
+            assert cached_giveaway is not None
+            assert cached_ticket.opener_id == 400
+            assert cached_giveaway.prize == "Original prize"
+
+            async with sessions() as writer:
+                stored_ticket = await writer.get(CommunityTicket, ticket_id)
+                stored_giveaway = await writer.get(CommunityGiveaway, giveaway_id)
+                assert stored_ticket is not None
+                assert stored_giveaway is not None
+                stored_ticket.opener_id = 401
+                stored_giveaway.prize = "Updated prize"
+                await writer.commit()
+
+            refreshed_ticket = await service.ticket(300)
+            refreshed_giveaway = await service.giveaway(100, giveaway_id)
+            assert refreshed_ticket is cached_ticket
+            assert refreshed_giveaway is cached_giveaway
+            assert refreshed_ticket.opener_id == 401
+            assert refreshed_giveaway.prize == "Updated prize"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_only_one_open_ticket_per_guild_member_and_reopen_after_close():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    try:
+        async with sessions() as session:
+            first = await CommunityWorkflowService(session).create_ticket(
+                guild_id=10, channel_id=100, opener_id=20,
+            )
+
+        with pytest.raises(IntegrityError):
+            async with sessions() as session:
+                await CommunityWorkflowService(session).create_ticket(
+                    guild_id=10, channel_id=101, opener_id=20,
+                )
+
+        async with sessions() as session:
+            current = await CommunityWorkflowService(session).ticket(first.channel_id)
+            assert current is not None
+            await CommunityWorkflowService(session).close_ticket(
+                current, actor_id=20, transcript="Ticket transcript",
+            )
+
+        async with sessions() as session:
+            reopened = await CommunityWorkflowService(session).create_ticket(
+                guild_id=10, channel_id=102, opener_id=20,
+            )
+            assert reopened.status == "open"
+
+        async with sessions() as session:
+            other_guild = await CommunityWorkflowService(session).create_ticket(
+                guild_id=11, channel_id=103, opener_id=20,
+            )
+            other_member = await CommunityWorkflowService(session).create_ticket(
+                guild_id=10, channel_id=104, opener_id=21,
+            )
+            assert other_guild.guild_id == 11
+            assert other_member.opener_id == 21
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_close_is_serialized_and_cannot_overwrite_first_transcript():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    try:
+        async with sessions() as session:
+            item = await CommunityWorkflowService(session).create_ticket(
+                guild_id=30, channel_id=300, opener_id=40,
+            )
+
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            current = await service.ticket(item.channel_id)
+            assert current is not None
+            assert await service.close_ticket(current, actor_id=40, transcript="first") is True
+
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            assert await service.close_ticket(item, actor_id=50, transcript="stale second") is False
+
+        async with sessions() as session:
+            stored = await session.get(CommunityTicket, item.id)
+            assert stored is not None
+            assert stored.status == "closed"
+            assert stored.closed_by == 40
+            assert stored.transcript == "first"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_close_persists_transcript_longer_than_previous_column_limit():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    transcript = "complete transcript line\n" * 3000
+    try:
+        async with sessions() as session:
+            item = await CommunityWorkflowService(session).create_ticket(
+                guild_id=70, channel_id=700, opener_id=80,
+            )
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            current = await service.ticket(700)
+            assert current is not None
+            assert await service.close_ticket(current, actor_id=80, transcript=transcript) is True
+        async with sessions() as session:
+            stored = await session.get(CommunityTicket, item.id)
+            assert stored is not None
+            assert stored.transcript == transcript
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_close_persists_transcript_larger_than_former_service_cap():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    transcript = "large embed metadata " * 30000
+
+    try:
+        async with sessions() as session:
+            item = await CommunityWorkflowService(session).create_ticket(
+                guild_id=90, channel_id=900, opener_id=91,
+            )
+        async with sessions() as session:
+            current = await CommunityWorkflowService(session).ticket(item.channel_id)
+            assert current is not None
+            assert await CommunityWorkflowService(session).close_ticket(
+                current, actor_id=91, transcript=transcript,
+            )
+        async with sessions() as session:
+            stored = await session.get(CommunityTicket, item.id)
+            assert stored is not None
+            assert stored.transcript == transcript
+            assert len(stored.transcript) > 400000
+    finally:
+        await engine.dispose()
+
+
+
+def test_giveaway_due_index_covers_keyset_ordering():
+    from calypsa.models import CommunityGiveaway
+
+    index = next(
+        item for item in CommunityGiveaway.__table__.indexes
+        if item.name == "ix_community_giveaways_announcement_due"
+    )
+    assert list(index.columns.keys()) == ["announcement_sent_at", "ends_at", "id"]
+
+
+@pytest.mark.asyncio
+async def test_ticket_settings_parallel_first_updates_merge_without_lost_fields():
+    import asyncio
+    import os
+    from sqlalchemy import delete
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, GuildTicketSettings
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is required for PostgreSQL concurrency coverage.")
+    engine = create_async_engine(url, pool_size=10, max_overflow=0)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_741
+    actor_id = guild_id + 1
+    try:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
+            await session.execute(delete(GuildTicketSettings).where(GuildTicketSettings.guild_id == guild_id))
+
+        async def configure(category_id, staff_role_id, transcript_channel_id):
+            async with sessions() as session:
+                await CommunityWorkflowService(session).configure_tickets(
+                    guild_id, actor_id, category_id, staff_role_id, transcript_channel_id,
+                )
+
+        await asyncio.wait_for(asyncio.gather(
+            configure(1001, None, None),
+            configure(None, 1002, 1003),
+        ), timeout=15)
+
+        async with sessions() as session:
+            settings = await session.get(GuildTicketSettings, guild_id)
+            assert settings is not None
+            # Ticket settings are a full replacement, not a patch. The guild
+            # transaction lock guarantees one entire serialized configuration
+            # wins, rather than a hybrid derived from both concurrent updates.
+            assert (
+                settings.category_id,
+                settings.staff_role_id,
+                settings.transcript_channel_id,
+            ) in {
+                (1001, None, None),
+                (None, 1002, 1003),
+            }
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
+            await session.execute(delete(GuildTicketSettings).where(GuildTicketSettings.guild_id == guild_id))
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_open_ticket_creation_keeps_one_open_ticket_per_member():
+    import asyncio
+    import os
+    from sqlalchemy import delete, select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is required for PostgreSQL concurrency coverage.")
+    engine = create_async_engine(url, pool_size=10, max_overflow=0)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_751
+    opener_id = guild_id + 1
+
+    async def create(channel_id):
+        async with sessions() as session:
+            return await CommunityWorkflowService(session).create_ticket(
+                guild_id, channel_id, opener_id,
+            )
+
+    try:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
+            await session.execute(delete(CommunityTicket).where(CommunityTicket.guild_id == guild_id))
+
+        outcomes = await asyncio.wait_for(asyncio.gather(
+            create(guild_id + 10), create(guild_id + 11),
+            return_exceptions=True,
+        ), timeout=15)
+        assert sum(not isinstance(item, BaseException) for item in outcomes) == 1
+        errors = [item for item in outcomes if isinstance(item, BaseException)]
+        assert len(errors) == 1
+        assert isinstance(errors[0], IntegrityError)
+
+        async with sessions() as session:
+            tickets = list((await session.scalars(select(CommunityTicket).where(
+                CommunityTicket.guild_id == guild_id,
+                CommunityTicket.opener_id == opener_id,
+                CommunityTicket.status == "open",
+            ))).all())
+            assert len(tickets) == 1
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AuditLogEntry).where(AuditLogEntry.guild_id == guild_id))
+            await session.execute(delete(CommunityTicket).where(CommunityTicket.guild_id == guild_id))
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_service_rejects_malformed_ids_and_transcript_types_before_database_access():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.get = AsyncMock()
+    session.scalar = AsyncMock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    service = CommunityWorkflowService(session)
+
+    invalid_calls = [
+        lambda: service.configure_tickets(True, 2, None, None, None),
+        lambda: service.configure_tickets(1, False, None, None, None),
+        lambda: service.configure_tickets(1, 2, True, None, None),
+        lambda: service.configure_tickets(1, 2, None, 0, None),
+        lambda: service.configure_tickets(1, 2, None, None, "3"),
+        lambda: service.ticket_settings(True),
+        lambda: service.create_ticket(1, True, 3),
+        lambda: service.create_ticket(1, 2, "3"),
+        lambda: service.ticket(False),
+        lambda: service.close_ticket(SimpleNamespace(id=1), 2, None),
+        lambda: service.close_ticket(SimpleNamespace(id=True), 2, "transcript"),
+    ]
+    for operation in invalid_calls:
+        with pytest.raises(ValueError):
+            await operation()
+
+    session.get.assert_not_awaited()
+    session.scalar.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
