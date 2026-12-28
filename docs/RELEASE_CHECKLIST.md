@@ -1430,7 +1430,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Deploy from main commit `3370c24cfa061e40e561697e3e12da2f901ca2a0`: Bot, API and Dashboard deployments succeeded; Bot connected to 2 guilds, scheduler started, encrypted backup uploaded, API healthcheck succeeded, Dashboard `/health/ready` returned HTTP 200.
 
 
-## Part 716 — synchronize Part 713 release documentation
+## Part 716 — synchronize release documentation
 
 - [x] Reconcile README, implementation roadmap, release checklist, shared agent memory and coordination log with the merged Part 713 state.
 - [x] Record PR #196 merge commit `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4` and successful merged-main CI run #52313943118.
