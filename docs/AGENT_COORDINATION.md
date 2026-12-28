@@ -253,3 +253,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Finding: slash adapters for autorole disable and reaction-role removal omitted optional actor IDs, unlike prefix adapters, so audit events lost moderator attribution.
 - Fix: pass `actor.id` to both service calls; add regression coverage. Preserve `roles.manage`, guild-scoped locks, audit semantics and persistence.
 - No destructive DB action, schema/migration, API/Dashboard or lifecycle redesign.
+
+
+### 2026-12-28 — Part 724 slash ticket creation cleanup and audit parity
+
+- Owner: ChatGPT implementation.
+- Status: in progress on `fix/part-724-ticket-slash-cleanup-audit`; tracking issue #224.
+- Finding: slash ticket creation could leave an orphan private channel after a DB/message failure and omitted prefix-equivalent ticket audit events.
+- Fix: defer interaction; distinguish IntegrityError races; delete only the channel created by this attempt; audit cleanup failures and successful ticket creation; expose channel ID for manual reconciliation if cleanup fails.
+- Preserve permission overwrites, opener ownership, DB constraints and privacy; no destructive DB operation, schema/migration or API/Dashboard redesign.
