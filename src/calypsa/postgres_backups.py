@@ -194,7 +194,7 @@ def _require_pg_dump_18_or_newer(pg_dump: str) -> str:
     version_text = (result.stdout or result.stderr).strip()
     import re
 
-    match = re.search(r"\\bpg_dump \\(PostgreSQL\\) (\\d+)(?:\\.|\\b)", version_text)
+    match = re.search(r"\bpg_dump \(PostgreSQL\) (\d+)(?:\.|\b)", version_text)
     if match is None:
         raise RuntimeError("pg_dump returned an unrecognized version string.")
     major = int(match.group(1))
