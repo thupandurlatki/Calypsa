@@ -6609,3 +6609,8 @@ Three prefix command responses used double-escaped `\\n` string literals, so Dis
 ### Part 716 — synchronize Part 713 release documentation
 
 Reconcile the Part 713 Dashboard server-selection race closeout across README, roadmap, release checklist and shared agent handoff files. PR #196 merged as `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4`; merged-main CI #52313943118 passed and Railway production currently reports all four services online with no warnings or recent failures. Documentation-only; no application code, database data, configuration or service resources changed.
+
+
+### Part 717 — fail closed when security alert cooldown capacity is exhausted
+
+A security review found that the bounded alert-cooldown map evicted its oldest entry when full. Under high-cardinality key churn, this could discard a still-active anti-raid, anti-nuke or honeypot cooldown and allow a duplicate alert before the configured expiry. Reclaim expired cooldown entries before admitting a new key; when every slot is still active, fail closed by suppressing the new alert rather than evicting active security state. Preserve independent event-window eviction and bounded memory. Regression coverage verifies active cooldowns survive capacity pressure, existing keys remain suppressed until expiry, and expired entries free capacity. The three bot call sites already treat False as suppression; honeypot message deletion remains enforced before alert delivery. No command, prefix/slash parity, help, RBAC, audit schema, database, API/Dashboard contract or service lifecycle change.

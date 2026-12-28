@@ -1436,3 +1436,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Record PR #196 merge commit `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4` and successful merged-main CI run #52313943118.
 - [x] Verify Railway production health snapshot: all four services online, one replica each, zero warnings/criticals and zero recent failures.
 - [x] Confirm documentation-only scope; no code, database, secrets, configuration, backups, branches or services were deleted or changed.
+
+
+## Part 717 — fail closed on security alert cooldown capacity
+
+- [x] Identify that active alert cooldowns were evicted by LRU admission when the bounded map reached capacity.
+- [x] Prune only expired cooldown entries before admitting a new key; suppress new alerts if all slots remain active.
+- [x] Preserve independent event-window LRU behavior and bounded tracker memory.
+- [x] Verify anti-raid, anti-nuke and honeypot call sites treat a suppressed alert as no-send; honeypot still deletes offending messages.
+- [x] Add regression tests for active cooldown preservation, fail-closed capacity and expired-entry reclamation.
+- [ ] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI.
+- [ ] Complete compatibility review and verify Bot/API/Dashboard/PostgreSQL production health.

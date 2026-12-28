@@ -178,3 +178,13 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Documentation PR #202 merged as `fcfaaa0c7157ca20e35a759c7cfce7f223a041e0`. PR CI #52318884182 and post-merge CI #52319336371 passed all 7 jobs; Gemini and Nemotron reviews succeeded.
 - Latest Railway deployments after the docs merge: Dashboard `f4e22407-e039-4f68-b9a9-e42034fca8ef`, Bot `f98679f4-df4a-4d3b-a317-d02e4f3a7dbd`, API `dd24ecc0-1773-414e-95f3-e31618c0c17d`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS and environment health 4/4 online with zero warnings/criticals or recent failures.
 - Scope: documentation only. No application code, database records, secrets, service configuration, deployment settings or Railway resources changed beyond normal source-triggered deployments.
+
+
+### 2026-12-28 — Part 717 security alert cooldown capacity
+
+- Owner: ChatGPT implementation.
+- Status: code and regression tests committed to fix/security-alert-cooldown-capacity; CI pending.
+- Finding: the alert cooldown map used LRU eviction at capacity. A stream of distinct keys could evict an active cooldown and permit duplicate security alerts before its expiry.
+- Fix: prune expired cooldowns before admitting a new key; if all slots remain active, fail closed and suppress the new alert. Event-window state remains independently bounded and evictable.
+- Integration: verified all three callers in bot.py. Anti-raid and anti-nuke return without sending; honeypot has already deleted/blocked the offending message before suppressing only the notification.
+- Tracking issue #203. No command/prefix/slash/help, RBAC, audit schema, database migration, Dashboard/API contract or lifecycle changes.
