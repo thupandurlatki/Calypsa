@@ -1502,3 +1502,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Compatibility review: prefix/slash command coverage, usage, RBAC, audit, DB schema, API/Dashboard and lifecycle contracts unchanged beyond the argument repair.
 - [ ] Pass PR CI and independent review.
 - [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #215.
+
+
+## Part 722 — ambiguous slash structure-recovery outcome safety
+
+- [x] Confirm prefix adapter quarantines ambiguous external outcomes while slash adapter previously made them retryable.
+- [x] Use the shared conservative ambiguity classifier and pass outcome_unknown to record_failure.
+- [x] Preserve recovering state and give explicit no-retry guidance for ambiguous outcomes; return only definite rejections to available.
+- [x] Add regression coverage for slash classifier parity and no-retry response.
+- [x] Compatibility review: command/help/RBAC/audit/DB schema/API/Dashboard/lifecycle contracts unchanged; existing recovery reconciler remains authoritative.
+- [ ] Pass PR CI and independent review.
+- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #219.

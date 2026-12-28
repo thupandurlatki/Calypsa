@@ -232,3 +232,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Finding: slash adapter passed only guild/member IDs to a service requiring guild, member and actor IDs; prefix command supplied all three. This made `/security allow remove` fail with `TypeError` and would omit actor attribution if it were accepted.
 - Fix: preserve the invoking actor and pass `actor.id`; add regression coverage. Keep `security.manage`, guild-scoped lock, audit and persistence unchanged.
 - No destructive DB action, schema/migration, API/Dashboard or lifecycle change.
+
+
+### 2026-12-28 — Part 722 ambiguous slash structure-recovery outcome safety
+
+- Owner: ChatGPT implementation.
+- Status: in progress on `fix/part-722-ambiguous-slash-recovery-outcome`; tracking issue #219.
+- Finding: slash recovery confirmation reset every external failure to available, unlike the prefix command's conservative ambiguity classifier. A lost Discord response after successful resource creation could allow a duplicate on retry.
+- Fix: use `recovery_outcome_is_ambiguous()`, pass `outcome_unknown` to record_failure, preserve the recovering lock for unknown outcomes and tell operators not to retry. Definite rejections remain retryable.
+- Preserve existing recovery reconciler and state machine; no destructive DB action, schema, RBAC, audit, API/Dashboard or lifecycle redesign.

@@ -521,3 +521,16 @@ def test_security_allow_remove_slash_passes_actor_for_audit_attribution():
     assert "_, db, guild, actor = ctx" in source
     assert "remove_allowlist(guild.id, member.id, actor.id)" in source
     assert "remove_allowlist(guild.id, member.id)" not in source
+
+
+
+def test_structure_recovery_confirm_slash_quarantines_ambiguous_outcomes():
+    """Slash recovery must preserve the prefix command's no-retry safety rule."""
+    import inspect
+    from calypsa.command_parity import security_recovery_confirm
+
+    source = inspect.getsource(security_recovery_confirm.callback)
+    assert "outcome_unknown = recovery_outcome_is_ambiguous(exc)" in source
+    assert "outcome_unknown=outcome_unknown" in source
+    assert "The snapshot remains locked for recovery; do not request it again." in source
+    assert "The snapshot is available for a new authorization request." in source
