@@ -1,6 +1,6 @@
 # Calypsa Shared Agent Memory
 
-Last verified: 2026-12-28
+Last verified: 2026-12-29
 Primary development and Railway production source branch: `main`
 Railway production environment: `production`
 
@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 719.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 726. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety. Part 727 shared-agent documentation reconciliation is in progress.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -34,14 +34,13 @@ A second project named `thorough-blessing` exists but currently has no services.
 - Production deployment is allowed after appropriate checks, but verify deployment success and service health before reporting completion.
 - Never automatically retry ambiguous non-idempotent Discord actions.
 
-## Railway Agent coordination status (2026-12-28)
-- Railway's model catalogue is readable and currently advertises GPT-6.3 Astra as its default model, alongside Claude Sonnet 5.6 and BYOK models. Model listing alone does not start a task or prove that a model is free.
-- The currently exposed Railway MCP tool set includes task listing, status, transcript, response and cancellation operations, but does not expose a task-launch/dispatch operation. No new Cloud Agent task was started in this audit.
-- Two historical diagnosis tasks are visible in the production environment; both are completed and are not evidence of live ChatGPT-to-Railway-Agent dispatch.
-- Keep GitHub issue #172 open until a real task can be launched, its agent reads `AGENTS.md`, `docs/AGENT_MEMORY.md` and `docs/AGENT_COORDINATION.md`, and a future task demonstrates adherence. Do not claim the acceptance criteria are met prematurely.
-- Latest observed Railway billing state during this audit: trial plan, current/projected bill $0, credits balance $3.95, agent usage $0, VM usage $0. Do not infer that advertised model availability is free; verify cost before any agent launch.
-- Railway support clarified on 2026-12-28 that `run-cloud-agent-task` is listed by its hosted MCP server and is the only tool that starts a new Cloud Agent; task creation is billable. Support could not identify why the tool is absent from this ChatGPT session and said the report is part of its tracking record. Railway CLI (`railway ca task run`) and the public API `cloudAgentTaskDispatch` mutation are alternative dispatch paths, but they also start billable tasks. Do not use either workaround silently or claim direct dispatch works. Preserve credits and wait for the missing MCP action unless the user explicitly approves a cost-checked paid dispatch.
-- Issue #172 remains open: the acceptance criteria requiring an actual new-agent read/adherence test are not yet met.
+## Railway Agent coordination status (verified 2026-12-29)
+- Railway project automation `Calypsa PR review and integration checks` (automation ID `575ada66-06ae-4a68-9d8c-37a3c46e10c4`) is disabled. The connected MCP exposes `run_automation`, but running it starts a billable Cloud Agent task.
+- The latest task records using Claude Sonnet 5.6 failed before useful agent execution with HTTP 402 `Agent usage limit reached`. The same limit is recorded on recent attempts; do not retry repeatedly or bypass it through Railway CLI/public API, create a paid VM, or change billing/plan settings.
+- The current production environment has 4/4 services online with no warnings, criticals, recent failures or pending work. The current PR-review automation remains disabled; no agent completion is implied by a healthy application deployment.
+- Keep GitHub issue #172 open until a real Cloud Agent task successfully starts, reads `AGENTS.md`, `docs/AGENT_MEMORY.md` and `docs/AGENT_COORDINATION.md` from `main`, and demonstrates the GitHub issue/PR handoff protocol. Do not mark the acceptance criteria met based on task records that failed with HTTP 402.
+- No billing/plan changes or CLI/API dispatch workaround were made during the 2026-12-29 reconciliation. Treat agent availability and cost as separate from the model catalogue; verify the actual task limit before any future run.
+- Issue #172 is the sole pre-existing open project issue and remains blocked on Railway's Agent usage limit / successful task dispatch; issue #229 tracks this Part 727 documentation reconciliation.
 
 ## Important implementation notes
 - The README documents massban as capped at five members, with independent staff approval by default and an explicit RBAC bypass permission.

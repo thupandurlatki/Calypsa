@@ -286,3 +286,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - PR #228 merged as `26a313b3525a5696206e702f4e4ae6cac546d46a`; PR CI #52336180248 and post-merge CI #52336694292 passed 7/7; Gemini review no actionable findings.
 - Railway Bot `69a54902-28e7-45ad-a8ff-e9ca1074298c`, API `244bdfc0-2f8c-4003-8611-67811eead9c3`, Dashboard `53c391b3-e3b8-4ebd-9509-04207737cb87`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - PR #218 closed as superseded, branch retained; issue #217 completed. No destructive DB operation, schema/migration, RBAC, API/Dashboard or lifecycle redesign.
+
+
+### 2026-12-29 — Part 727 shared agent memory and release-state reconciliation
+
+- Owner: ChatGPT implementation.
+- Status: in progress on `docs/part-727-agent-memory-reconciliation`; issue #229.
+- Reconciles the shared-memory counter with the README/roadmap/checklist after Parts 720–726 and replaces stale Railway Agent claims with the current evidence: the PR-review automation is disabled and recent Claude Sonnet 5.6 tasks failed with HTTP 402 `Agent usage limit reached`.
+- Issue #172 remains open: a successful Cloud Agent onboarding/handoff has not been demonstrated. No paid dispatch workaround, plan/billing change, destructive operation or deletion was performed.
+- CI, review, merge and production verification pending.

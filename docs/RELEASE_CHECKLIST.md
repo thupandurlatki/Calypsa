@@ -1569,3 +1569,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Merge PR #228 as `26a313b3525a5696206e702f4e4ae6cac546d46a`; port all useful unfinished work from PR #218: shared formatter in both adapters, helper-level transcript tests and slash deletion-failure audit.
 - [x] Close PR #218 as superseded while retaining its branch; close issue #217 after verification.
 - [x] Deploy Bot `69a54902-28e7-45ad-a8ff-e9ca1074298c`, API `244bdfc0-2f8c-4003-8611-67811eead9c3`, Dashboard `53c391b3-e3b8-4ebd-9509-04207737cb87`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+
+
+## Part 727 — shared agent memory and release-state reconciliation
+
+- [x] Keep README and shared-memory counters aligned through completed Part 726 while Part 727 remains in progress.
+- [x] Record the current Railway PR-review automation state and verified HTTP 402 Cloud Agent usage-limit failures.
+- [x] Keep issue #172 open with its actual remaining acceptance criteria; do not claim an unsuccessful task as an agent handoff.
+- [ ] Pass CI and independent review.
+- [ ] Merge and verify Railway Bot, API, Dashboard and PostgreSQL production health.
+- [ ] Close issue #229 only after all release checks pass.
