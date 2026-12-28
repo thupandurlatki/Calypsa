@@ -2390,3 +2390,8 @@ Preserve every active anti-raid, anti-nuke and honeypot alert cooldown when the 
 ### Part 718 — restore omitted release-history entry
 
 Restore the verified Part 705 shared-agent capability and production-state audit to the README, implementation roadmap and release checklist. The original documentation PR #181 merged as `f86613fb56aaaee29b8387af23c0cbfdcc09b4b4`; its details already existed in shared agent memory/coordination but were missing from the release-history sequence. Documentation-only; no runtime or production configuration changes.
+
+
+### Part 719 — repair the slash quarantine-disable service contract
+
+The `/quarantine disable` slash adapter passed raw guild/member IDs to `QuarantineService.disable()`, whose contract requires the `discord.Guild` and `discord.Member` objects. This could raise before RBAC/configuration logic ran. Pass `guild, actor`, matching the working prefix adapter, and add a regression guard. Existing `automod.manage` authorization, audit event, transaction lock, persistence behavior and user-facing semantics remain unchanged.
