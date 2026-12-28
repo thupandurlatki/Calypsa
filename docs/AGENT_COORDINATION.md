@@ -228,16 +228,19 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 ### 2026-12-28 — Part 721 slash security allowlist removal contract repair
 
 - Owner: ChatGPT implementation.
-- Status: in progress on `fix/part-721-security-allowlist-remove-actor`; tracking issue #215.
-- Finding: slash adapter passed only guild/member IDs to a service requiring guild, member and actor IDs; prefix command supplied all three. This made `/security allow remove` fail with `TypeError` and would omit actor attribution if it were accepted.
+- Status: completed, merged and deployed.
+- Finding: slash adapter passed only guild/member IDs to a service requiring guild, member and actor IDs; prefix command supplied all three. This made `/security allow remove` fail with `TypeError`.
 - Fix: preserve the invoking actor and pass `actor.id`; add regression coverage. Keep `security.manage`, guild-scoped lock, audit and persistence unchanged.
-- No destructive DB action, schema/migration, API/Dashboard or lifecycle change.
+- PR #216 merged as `70d55290ddbd799cccff9b5327d5c93b6e97b7eb`; PR CI #52329566279 and post-merge CI #52330062665 passed 7/7; Gemini review no actionable findings.
+- No destructive DB action, schema/migration, API/Dashboard or lifecycle change. Issue #215 completed.
 
 
 ### 2026-12-28 — Part 722 ambiguous slash structure-recovery outcome safety
 
 - Owner: ChatGPT implementation.
-- Status: in progress on `fix/part-722-ambiguous-slash-recovery-outcome`; tracking issue #219.
+- Status: completed, merged and deployed.
 - Finding: slash recovery confirmation reset every external failure to available, unlike the prefix command's conservative ambiguity classifier. A lost Discord response after successful resource creation could allow a duplicate on retry.
-- Fix: use `recovery_outcome_is_ambiguous()`, pass `outcome_unknown` to record_failure, preserve the recovering lock for unknown outcomes and tell operators not to retry. Definite rejections remain retryable.
-- Preserve existing recovery reconciler and state machine; no destructive DB action, schema, RBAC, audit, API/Dashboard or lifecycle redesign.
+- Fix: use `recovery_outcome_is_ambiguous()`, pass `outcome_unknown` to `record_failure()`, preserve the recovering lock for unknown outcomes and tell operators not to retry. Definite rejections remain retryable.
+- PR #220 merged as `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`; PR CI #52330253898 and post-merge CI #52330736006 passed 7/7; Gemini review no actionable findings.
+- Railway Bot `881da08f-5d46-4cc4-bf5f-0d869f860558`, API `3619618b-0041-4677-b070-854c0a79400c`, Dashboard `d29df9fa-7ef2-47e0-b332-456ad17adc8e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work.
+- Preserve existing recovery reconciler/state machine; no destructive DB action, schema, RBAC, audit, API/Dashboard or lifecycle redesign. Issue #219 completed.
