@@ -6679,3 +6679,12 @@ The previously interrupted ticket-close parity PR #218 contained useful integrat
 
 
 Part 726 closeout: PR #228 merged as `26a313b3525a5696206e702f4e4ae6cac546d46a`; PR CI #52336180248 and post-merge CI #52336694292 passed all seven jobs, with Gemini review reporting no actionable findings after the @everyone/@here escaping coverage was added. The useful unfinished changes from PR #218 / issue #217 were ported: shared transcript formatter used by both prefix and slash, helper-level tests for mention escaping/attachments/embeds/long content, and slash ticket_channel_delete_failed audit parity. PR #218 was closed as superseded without deleting its branch. Railway Bot `69a54902-28e7-45ad-a8ff-e9ca1074298c`, API `244bdfc0-2f8c-4003-8611-67811eead9c3`, Dashboard `53c391b3-e3b8-4ebd-9509-04207737cb87`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
+
+
+## Phase 16 — Release Verification (Part 727): Reconcile shared agent memory and release state
+
+- [x] Re-read repository instructions, shared memory, coordination log, README, roadmap and release checklist from `main` before editing.
+- [x] Reconcile the shared-memory release counter with the completed Parts 720–726 and current README state.
+- [x] Replace stale Railway Cloud Agent availability claims with verified automation/task evidence: automation disabled; Claude Sonnet 5.6 task attempts failed with HTTP 402 Agent usage limit reached.
+- [x] Preserve issue #172 as open and blocked until an actual Cloud Agent task completes the shared-memory onboarding acceptance test.
+- [ ] Pass CI and independent review, merge, then verify production health.
