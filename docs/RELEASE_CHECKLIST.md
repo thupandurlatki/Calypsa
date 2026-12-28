@@ -1573,7 +1573,7 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 727 — shared agent memory and release-state reconciliation
 
-- [x] Align README and shared-memory release counters through Part 727.
+- [x] Keep README and shared-memory counters aligned through completed Part 726 while Part 727 remains in progress.
 - [x] Record the current Railway PR-review automation state and verified HTTP 402 Cloud Agent usage-limit failures.
 - [x] Keep issue #172 open with its actual remaining acceptance criteria; do not claim an unsuccessful task as an agent handoff.
 - [ ] Pass CI and independent review.
