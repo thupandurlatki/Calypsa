@@ -161,8 +161,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Verified main CI #3049, four Railway production services healthy, trial current/projected bill $0, credits $3.95 and Agent/VM usage $0. The available MCP registry could inspect models/tasks but could not launch a task; issue #172 remained open.
 - The historical record was present in shared handoff notes but had been omitted from README, implementation roadmap and release checklist. Part 718 restores it; no runtime or infrastructure changes.
 
-## Part 718 in progress (2026-12-28)
+## Part 718 completed (2026-12-28)
 
-- Tracking issue #206; branch docs/restore-part-705-release-history.
-- Restore the Part 705 record between Parts 704 and 706 across README, roadmap and release checklist, preserving the original PR #181 evidence.
-- Add a documentation-consistency closeout and verify full CI and Railway production health before marking complete.
+- Tracking issue #206; docs PR #208 merged as `da482673663cf1810b6e54584edc6072037a55c9`.
+- Restored the verified Part 705 record between Parts 704 and 706 in README, implementation roadmap and release checklist. Original PR #181 merged as `f86613fb56aaaee29b8387af23c0cbfdcc09b4b4`; its capability/production audit details were already present in shared agent memory/coordination.
+- PR CI #52324662561 and post-merge CI #52325028758 passed all seven jobs. Gemini and Nemotron reviews succeeded.
+- Railway Bot `f093e420-ebe8-4e0b-89a6-f2a3be58f96c`, API `8bc43c4a-a19f-40f8-92d8-5cf85e8c4aff`, Dashboard `423f2517-4b59-4f1e-81a0-c215f6dd87fa`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; production health 4/4 online, one replica each, zero warnings/criticals and zero recent failures.
+- No runtime code, database, secrets, Railway configuration or service resources changed. Issue #172 remains open because direct Railway Cloud Agent dispatch and instruction-adherence verification are still blocked by the Agent usage limit/tooling boundary.
