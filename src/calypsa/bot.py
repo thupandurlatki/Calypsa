@@ -420,7 +420,7 @@ class CalypsaBot(commands.Bot):
                 if await service.is_allowlisted(message.guild.id, message.author.id):
                     return False
                 try:
-                    await message.delete(reason="Calypsa honeypot: non-allowlisted message")
+                    await message.delete()
                     action = "message_deleted"
                 except discord.NotFound:
                     action = "message_already_deleted"
@@ -1056,7 +1056,7 @@ class CalypsaBot(commands.Bot):
                 if sticky.message_id:
                     try:
                         old = await message.channel.fetch_message(sticky.message_id)
-                        await old.delete(reason="Calypsa sticky message refresh")
+                        await old.delete()
                     except discord.NotFound:
                         pass
                 sent = await message.channel.send(sticky.content, allowed_mentions=discord.AllowedMentions.none())
@@ -1103,7 +1103,7 @@ class CalypsaBot(commands.Bot):
                     if star_channel is not None:
                         try:
                             old = await star_channel.fetch_message(entry.starboard_message_id)
-                            await old.delete(reason="Calypsa starboard threshold no longer met")
+                            await old.delete()
                         except discord.NotFound: pass
                 if entry is not None:
                     async with self.database.session() as session:
@@ -1141,7 +1141,9 @@ class CalypsaBot(commands.Bot):
             if entry is None: return
             channel = guild.get_channel((await self._starboard_channel_id(guild.id)) or 0)
             if channel is not None and entry.starboard_message_id:
-                try: await channel.fetch_message(entry.starboard_message_id).delete(reason="Calypsa source message deleted")
+                try:
+                    source_message = await channel.fetch_message(entry.starboard_message_id)
+                    await source_message.delete()
                 except discord.NotFound: pass
             async with self.database.session() as session:
                 await CommunityService(session).remove_starboard_entry(guild.id, message_id)
