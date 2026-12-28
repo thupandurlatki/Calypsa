@@ -166,3 +166,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Tracking issue #206; branch docs/restore-part-705-release-history.
 - Restore the Part 705 record between Parts 704 and 706 across README, roadmap and release checklist, preserving the original PR #181 evidence.
 - Add a documentation-consistency closeout and verify full CI and Railway production health before marking complete.
+
+
+## Part 718 in progress (2026-12-28)
+
+- Tracking issue #205; rebased fix branch `fix/part-718-quarantine-disable-rebased`.
+- Finding: `/quarantine disable` passed raw `guild.id`/`actor.id` to `QuarantineService.disable()`, but the service requires `discord.Guild` and `discord.Member` objects. The prefix adapter already used the correct objects.
+- Fix: pass `guild, actor` from the slash adapter and add a regression guard. No permission, audit, database, API/Dashboard or lifecycle contract changes.
+- Validation and production deployment remain pending until PR CI and Railway verification complete.
