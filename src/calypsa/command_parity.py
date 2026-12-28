@@ -17,7 +17,7 @@ from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
-from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
+from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, recovery_outcome_is_ambiguous, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
 from calypsa.info_commands import (
     channel_info_embed, member_count_embed, role_info_embed,
@@ -332,12 +332,26 @@ async def security_recovery_confirm(interaction: discord.Interaction, token: str
     try:
         restored, restore_warnings = await restore_structure_snapshot(guild, snapshot, reason=reason)
     except Exception as exc:
+        outcome_unknown = recovery_outcome_is_ambiguous(exc)
         async with db.session() as session:
-            await StructureRecoveryService(session).record_failure(guild.id, snapshot.id, actor.id, str(exc))
-        await interaction.followup.send(
-            f"Discord rejected structure recovery; the snapshot remains available for a new request. {exc}",
-            ephemeral=True,
-        )
+            await StructureRecoveryService(session).record_failure(
+                guild.id, snapshot.id, actor.id, str(exc),
+                outcome_unknown=outcome_unknown,
+            )
+        if outcome_unknown:
+            await interaction.followup.send(
+                "Discord did not confirm whether the structure was recreated. "
+                "The snapshot remains locked for recovery; do not request it again. "
+                "An administrator must inspect the server and reconcile the snapshot. "
+                f"Diagnostic: {type(exc).__name__}.",
+                ephemeral=True,
+            )
+        else:
+            await interaction.followup.send(
+                "Discord rejected the recovery before creating the structure. "
+                "The snapshot is available for a new authorization request.",
+                ephemeral=True,
+            )
         return
     combined_warnings = warnings + restore_warnings
     try:
