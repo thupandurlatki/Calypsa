@@ -509,3 +509,20 @@ def test_quarantine_disable_slash_translates_domain_errors_like_prefix():
     assert "except QuarantineError as exc:" in source
     assert 'f"Action denied: {exc}"' in source
     assert 'ephemeral=True' in source
+
+
+
+def test_ticket_close_slash_preserves_prefix_archive_safety_contract():
+    import inspect
+    from calypsa.command_parity import ticket_close
+
+    source = inspect.getsource(ticket_close.callback)
+    assert "build_ticket_transcript(messages)" in source
+    assert 'marker = f"[Calypsa ticket transcript #{item.id}]"' in source
+    assert "already_archived" in source
+    assert source.index("await destination.send(") < source.index("await service.close_ticket(")
+    assert "The transcript archive channel is unavailable; this ticket remains open." in source
+    assert "The transcript could not be archived, so the ticket remains open." in source
+    assert "ticket_closed" in source
+    assert "ticket_channel_delete_failed" in source
+    assert "ticket-{item.id}-transcript.txt" in source
