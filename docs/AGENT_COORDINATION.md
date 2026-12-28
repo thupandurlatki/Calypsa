@@ -76,3 +76,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Agent tooling: model catalogue and historical task listing are available. The exposed MCP tool registry has task status/transcript/respond/cancel/list operations but no task-launch action, so no agent task was dispatched. Model catalogue presence is not proof of free model access or successful coordination. Issue #172 remains open pending a real launch/read/instruction-adherence test.
 - Cost: trial bill and projected bill $0; credits balance $3.95; agent and VM usage $0. No sandbox, VM, automation, paid model or new agent task was started.
 - Compatibility: no application code, database schema, migrations, command behavior, RBAC, audit semantics or Dashboard/API contracts changed in this documentation-only audit.
+
+### 2026-12-28 — Part 706 Railway support clarification on Cloud Agent dispatch
+- Owner: ChatGPT implementation
+- Status: Support clarification documented; Railway dispatch acceptance criteria remain open.
+- Railway support confirmed that `run-cloud-agent-task` is present on its hosted MCP server and is the only operation that creates a new Cloud Agent task. Starting a task is billable.
+- Support could not yet explain why the dispatch operation is absent from this ChatGPT session; the report is part of Railway's tracking record. This is not confirmation of a fix or an ETA.
+- Railway CLI `railway ca task run "<prompt>"` and the public API `cloudAgentTaskDispatch` mutation are alternative dispatch paths, but they also create billable tasks. Neither was used.
+- Decision: preserve the $3.95 credit balance; do not bypass the missing MCP action through CLI/API or start a paid agent without a separate explicit cost review and approval. Keep issue #172 open until direct dispatch is available and a real read/adherence test passes.
+- No Railway resources, agent tasks, VMs, sandboxes, automations, deployments, application code, database objects or data were changed by this clarification.
