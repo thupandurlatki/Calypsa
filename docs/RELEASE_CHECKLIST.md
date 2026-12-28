@@ -1347,3 +1347,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Run Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI.
 - [x] Compatibility pass: prefix/slash commands, dynamic help, RBAC, audit semantics, Dashboard/API contracts, schema/migrations and lifecycle hooks remain unchanged.
 - [x] Deploy Bot, API and Dashboard from the merged main commit; verify all production services and PostgreSQL remain healthy.
+
+
+## Part 708 — security audit actor attribution under burst load
+
+- [x] Confirm the old six-entry audit-log lookup could miss the matching actor during bursts.
+- [x] Increase the bounded lookup to 20 entries while retaining the 15-second recency guard.
+- [x] Add regression tests for entries beyond the old cap and stale matching entries.
+- [x] Verify existing permission checks, error handling and attribution-only security behavior remain intact.
+- [x] Compatibility pass: prefix/slash parity, dynamic help, RBAC, audit schema, database migrations, API/Dashboard contracts and lifecycle hooks unchanged.
+- [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI.
+- [x] Deploy Bot, API and Dashboard from main; verify Discord login, API readiness, Dashboard readiness and PostgreSQL health.
