@@ -30,7 +30,7 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
     checklist_sections = {
         int(match.group(1)): match.group(2)
         for match in re.finditer(
-            r"^## .*Part (\d+)(?:\D|$)(.*?)(?=^## |\Z)",
+            r"^## [^\n]*Part (\d+)(?:\D|$)(.*?)(?=^## |\Z)",
             checklist,
             flags=re.MULTILINE | re.DOTALL,
         )
