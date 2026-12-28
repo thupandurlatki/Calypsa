@@ -153,3 +153,16 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52322498184 and post-merge CI #52322925133 passed all 7 jobs. Gemini and Nemotron reviews succeeded.
 - Railway Bot `8655f939-6f95-496a-b597-097dc058c0c2`, API `013ff2c9-55b9-4758-84c9-1178fee53bac`, Dashboard `1bd74021-c7b3-421a-821e-b5f2c2aba94a`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
 - No command, RBAC, audit schema, database migration, API/Dashboard contract or lifecycle changes. No data, backups, branches or services were deleted.
+
+
+## Part 705 historical record restored (2026-12-28)
+
+- Original documentation PR #181, titled `docs: audit Railway Agent dispatch and production state (Part 705)`, merged as `f86613fb56aaaee29b8387af23c0cbfdcc09b4b4`.
+- Verified main CI #3049, four Railway production services healthy, trial current/projected bill $0, credits $3.95 and Agent/VM usage $0. The available MCP registry could inspect models/tasks but could not launch a task; issue #172 remained open.
+- The historical record was present in shared handoff notes but had been omitted from README, implementation roadmap and release checklist. Part 718 restores it; no runtime or infrastructure changes.
+
+## Part 718 in progress (2026-12-28)
+
+- Tracking issue #206; branch docs/restore-part-705-release-history.
+- Restore the Part 705 record between Parts 704 and 706 across README, roadmap and release checklist, preserving the original PR #181 evidence.
+- Add a documentation-consistency closeout and verify full CI and Railway production health before marking complete.
