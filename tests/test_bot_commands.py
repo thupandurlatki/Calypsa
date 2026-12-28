@@ -1576,8 +1576,12 @@ async def test_honeypot_failures_after_channel_match_still_block_command_dispatc
     monkeypatch.setattr("calypsa.bot.SECURITY_TRACKER", SecurityEventTracker())
     alert = AsyncMock(side_effect=send_alert)
     monkeypatch.setattr("calypsa.bot.send_security_alert", alert)
+    async def delete_message_contract(*, delay=None):
+        return None
+
     delete_message = AsyncMock(
-        side_effect=RuntimeError("delete failed") if failure_stage == "delete" else None
+        spec=delete_message_contract,
+        side_effect=RuntimeError("delete failed") if failure_stage == "delete" else None,
     )
     message = SimpleNamespace(
         id=99103,
@@ -1692,13 +1696,17 @@ async def test_honeypot_cooldown_deletes_every_message_but_records_one_incident(
 
     guild = SimpleNamespace(id=99201, owner_id=99200)
     bot = SimpleNamespace(database=Database())
+
+    async def delete_message_contract(*, delay=None):
+        return None
+
     messages = [
         SimpleNamespace(
             id=99203 + index,
             guild=guild,
             author=SimpleNamespace(id=99300 + index, bot=False),
             channel=SimpleNamespace(id=99202),
-            delete=AsyncMock(),
+            delete=AsyncMock(spec=delete_message_contract),
         )
         for index in range(2)
     ]
@@ -1710,7 +1718,7 @@ async def test_honeypot_cooldown_deletes_every_message_but_records_one_incident(
 
     assert results == [True, True]
     for message in messages:
-        message.delete.assert_awaited_once()
+        message.delete.assert_awaited_once_with()
     assert calls["incidents"] == 1
     send_alert.assert_awaited_once_with(guild, None, incident)
 
