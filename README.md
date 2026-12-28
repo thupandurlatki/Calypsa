@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 708 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 711 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2344,3 +2344,12 @@ Discord structure-event attribution now scans up to 20 recent audit-log entries 
 ### Part 709 — prevent replay of approved massban jobs after uncertain delivery
 
 Approved Dashboard massban execution is an external Discord side effect. Register `massban_execute` in the scheduler's external-effect job set so the worker persists its delivery-start marker before banning and moves an expired started lease to `delivery_unknown` rather than automatically replaying the batch. Extend the existing lease-expiry regression matrix to cover this handler. No command surface, prefix/slash parity, RBAC policy, approval workflow, audit schema, database migration, API/Dashboard contract, or service lifecycle changes.
+
+
+### Part 710 — quarantine uncertain approved massban execution outcomes
+
+A follow-up audit found that approved massban execution could throw after a target's ban had been accepted but before its per-target result was durably saved. The worker previously treated some such failures as ordinary terminal errors rather than ambiguous external delivery. Introduce `MassbanExecutionOutcomeUnknown` for post-claim execution/result-persistence failures, preserve it through the worker, and route it to `delivery_unknown`. Keep ordinary approval/preflight failures mapped to terminal `SchedulerError`. Add bidirectional registry parity and failure-state regression coverage. The two-person approval flow, RBAC, audit schema, database schema/migrations, commands, and API/Dashboard contracts remain unchanged.
+
+### Part 711 — preserve Dashboard audit-filter focus during requests
+
+Audit Apply/Clear/Refresh controls remain keyboard-focusable while requests are in flight, exposing `aria-disabled` and a matching visual busy state instead of disabling the focused button and dropping focus to the document body. Their handlers guard against overlapping requests, and regression coverage proves repeated activation does not issue duplicate fetches. No API, RBAC, audit data, database, or service lifecycle changes.
