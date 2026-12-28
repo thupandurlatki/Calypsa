@@ -32,13 +32,13 @@ the client-side encrypted backups unrecoverable.
 
 - One full PostgreSQL custom-format dump per 24 hours, starting when the bot
   process starts.
-- Uses the `pg_dump` runtime binary; Railpack installs `postgresql-client`.
+- Uses `pg_dump` major version 18 or newer. The worker checks the binary version before connecting and fails closed if it is older than the PostgreSQL 18 server. The current generic `postgresql-client` Railpack package has not yet been proven to supply version 18; do not enable backups until the deployed image is verified.
 - AES-256-GCM client-side encryption occurs before any upload.
 - The object metadata contains SHA-256 of the encrypted object. After upload,
   Calypsa downloads the object and compares the complete remote SHA-256.
 - Only a private bucket is accepted. Public ACL grants and enabled bucket
   versioning cause the backup to fail closed.
-- Retains the newest 14 objects under `postgresql/`.
+- Retains the newest 14 objects under `postgresql/`. If the 8 GiB safety cap would be exceeded, it prunes oldest objects first but always preserves at least one known-good backup; it refuses the upload if space cannot be made safely.
 - Refuses dumps larger than 256 MiB and refuses to upload when this bucket's
   backup prefix would exceed 8 GiB.
 - No database restore is ever run automatically. Restore must be performed
