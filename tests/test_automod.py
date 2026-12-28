@@ -531,6 +531,7 @@ async def test_automod_message_delete_ambiguous_outcome_is_recorded_without_fals
     service.get_action_policy = AsyncMock(return_value=None)
 
     await service.enforce_message(message)
+    message.delete.assert_awaited_once_with()
 
     records = [call.args[0] for call in session.add.call_args_list]
     incident = next(item for item in records if isinstance(item, AutoModIncident))
@@ -576,6 +577,7 @@ async def test_automod_message_delete_definitive_permission_rejection_stays_fail
     service.get_action_policy = AsyncMock(return_value=None)
 
     await service.enforce_message(message)
+    message.delete.assert_awaited_once_with()
 
     incident = next(
         call.args[0] for call in session.add.call_args_list
