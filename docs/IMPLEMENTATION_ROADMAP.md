@@ -6513,12 +6513,14 @@ add a regression test that verifies lock-before-read ordering. Existing
 quarantine RBAC checks, audit events, member-level locks and database schema
 remain unchanged. CI, PostgreSQL integration and production verification passed.
 
-### Part 703 — serialize persisted role assignment mutations
+### Part 703 — serialize persisted role assignment mutations (pending verification)
 
 A concurrency audit found that persisted-role add used an atomic upsert while
 remove queried and deleted the same guild/member/role tuple without sharing a
-serialization boundary. Concurrent add/remove requests could therefore cross
-their read/write steps. Both mutations now acquire the same PostgreSQL
-transaction-scoped advisory lock before accessing the row. A regression test
-asserts lock-before-query ordering for both paths. Existing audit events,
-command interfaces, RBAC and schema remain unchanged.
+serialization boundary. Both mutations now acquire the same PostgreSQL
+transaction-scoped advisory lock before accessing the row. This prevents
+concurrent add/remove requests from crossing their read/write steps. The
+implementation and regression coverage are prepared in the review branch;
+keep this part pending until the complete CI matrix and production deployment
+checks pass. Existing audit events, command interfaces, RBAC and schema remain
+unchanged.
