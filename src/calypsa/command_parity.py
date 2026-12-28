@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 import discord
 from discord import app_commands
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
@@ -930,7 +931,7 @@ async def ticket_setup(interaction: discord.Interaction, category: discord.Categ
 async def ticket_open(interaction: discord.Interaction, reason: str = "No details provided"):
     ctx = await _context(interaction)
     if ctx is None: return
-    _, db, guild, actor = ctx
+    bot, db, guild, actor = ctx
     async with db.session() as session:
         service = CommunityWorkflowService(session)
         settings = await service.ticket_settings(guild.id)
@@ -950,16 +951,97 @@ async def ticket_open(interaction: discord.Interaction, reason: str = "No detail
     }
     if guild.me:
         overwrites[guild.me] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, manage_channels=True)
+    await interaction.response.defer(ephemeral=True)
+    channel = None
     try:
-        channel = await guild.create_text_channel(name=f"ticket-{actor.name[:30]}".lower().replace(" ", "-"), category=category, overwrites=overwrites, topic=f"Calypsa ticket for user {actor.id}; reason: {reason[:300]}", reason=f"Ticket opened by {actor.id}")
+        channel = await guild.create_text_channel(
+            name=f"ticket-{actor.name[:30]}".lower().replace(" ", "-"),
+            category=category, overwrites=overwrites,
+            topic=f"Calypsa ticket for user {actor.id}; reason: {reason[:300]}",
+            reason=f"Ticket opened by {actor.id}",
+        )
+        await channel.send(
+            f"{actor.mention} {staff_role.mention} — your ticket is open.\\n**Reason:** {discord.utils.escape_mentions(reason[:500])}",
+            allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False),
+        )
         async with db.session() as session:
-            await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
-        await channel.send(f"{actor.mention} {staff_role.mention} — your ticket is open.\n**Reason:** {discord.utils.escape_mentions(reason[:500])}", allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False))
-        await interaction.response.send_message(f"Your ticket has been created: {channel.mention}.", ephemeral=True)
+            item = await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)
+    except IntegrityError:
+        cleanup_error = None
+        if channel is not None:
+            try:
+                await channel.delete(reason="Calypsa ticket creation lost an open-ticket race")
+            except discord.HTTPException as exc:
+                cleanup_error = exc
+                log.exception("Could not remove duplicate ticket channel %s.", channel.id)
+        if cleanup_error is not None and channel is not None:
+            audit_event = getattr(bot, "_audit_event", None)
+            if callable(audit_event):
+                try:
+                    await audit_event(
+                        guild, "ticket_channel_cleanup_failed", actor_id=actor.id,
+                        target_id=actor.id, channel_id=channel.id,
+                        resource_type="discord_channel", resource_id=channel.id,
+                        details={"cleanup_reason": "duplicate_open_race", "error_type": type(cleanup_error).__name__},
+                    )
+                except Exception:
+                    log.exception("Could not audit failed duplicate ticket cleanup for channel %s.", channel.id)
+            await interaction.followup.send(
+                f"An open ticket already exists, but I could not remove the extra channel (ID: {channel.id}). A staff member must delete it manually.",
+                ephemeral=True,
+            )
+        else:
+            await interaction.followup.send(
+                "You already have an open ticket. Use that ticket or close it before opening another.",
+                ephemeral=True,
+            )
+        return
     except Exception:
         log.exception("Ticket creation failed in guild %s.", guild.id)
-        await interaction.response.send_message("The ticket could not be created. Please try again later.", ephemeral=True)
-
+        cleanup_error = None
+        if channel is not None:
+            try:
+                await channel.delete(reason="Calypsa ticket creation failed before persistence")
+            except discord.HTTPException as cleanup_exc:
+                cleanup_error = cleanup_exc
+                log.exception("Could not clean up failed ticket channel %s.", channel.id)
+        if cleanup_error is not None and channel is not None:
+            audit_event = getattr(bot, "_audit_event", None)
+            if callable(audit_event):
+                try:
+                    await audit_event(
+                        guild, "ticket_channel_cleanup_failed", actor_id=actor.id,
+                        target_id=actor.id, channel_id=channel.id,
+                        resource_type="discord_channel", resource_id=channel.id,
+                        details={"cleanup_reason": "ticket_creation_failure", "error_type": type(cleanup_error).__name__},
+                    )
+                except Exception:
+                    log.exception("Could not audit failed ticket cleanup for channel %s.", channel.id)
+            await interaction.followup.send(
+                f"The ticket could not be created and its temporary channel (ID: {channel.id}) could not be removed. A staff member must delete it manually.",
+                ephemeral=True,
+            )
+        else:
+            await interaction.followup.send(
+                "The ticket could not be created. Please try again later.",
+                ephemeral=True,
+            )
+        return
+    audit_event = getattr(bot, "_audit_event", None)
+    if callable(audit_event):
+        try:
+            await audit_event(
+                guild, "ticket_opened", actor_id=actor.id, target_id=actor.id,
+                channel_id=channel.id, resource_type="community_ticket",
+                resource_id=item.id,
+                details={"ticket_id": item.id, "reason_length": len(reason)},
+            )
+        except Exception:
+            log.exception("Could not audit ticket creation for channel %s.", channel.id)
+    await interaction.followup.send(
+        f"Your ticket has been created: {channel.mention}.",
+        ephemeral=True,
+    )
 
 @ticket_group.command(name="close", description="Close the current ticket and save its transcript.")
 async def ticket_close(interaction: discord.Interaction):
