@@ -117,3 +117,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - The implementation tracks the latest selected guild and selection request generation; a refresh does not reload a stale selection, and still clears a currently selected guild if access has been revoked.
 - A deferred-response regression test covers selecting guild B while a refresh started on guild A is pending.
 - CI and production verification are pending; do not mark complete until Dashboard tests/build, full CI, compatibility review and Railway health checks pass.
+
+## Part 715 in progress (2026-12-28)
+
+- Finding: three existing prefix command callbacks contained double-escaped newline literals and displayed literal `\\n` in Discord responses: `case_notes_prefix`, `security_recovery_confirm_prefix`, and `schedule_requests_prefix`.
+- Fix branch: `fix/prefix-command-newline-escaping`.
+- The corresponding slash-command responses in `command_parity.py` already use actual newlines and are unchanged.
+- Added an AST regression test in `tests/test_bot_commands.py`; CI and production verification are pending.
