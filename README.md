@@ -2387,6 +2387,6 @@ Reconcile the Part 713 Dashboard server-selection race closeout across the READM
 Preserve every active anti-raid, anti-nuke and honeypot alert cooldown when the bounded tracker reaches capacity. Reclaim expired cooldowns first; if all slots remain active, suppress admission of a new alert instead of evicting an active cooldown and permitting duplicate notifications before expiry. Event-window LRU eviction remains independent. All three bot call sites already treat a suppressed alert as a no-send result (the honeypot still deletes/blocklists the offending message). Regression tests cover active-cooldown preservation, fail-closed capacity and expired-slot reclamation.
 
 
-### Part 718 — restore the missing Part 705 release-history record
+### Part 718 — restore omitted release-history entry
 
 Restore the verified Part 705 shared-agent capability and production-state audit to the README, implementation roadmap and release checklist. The original documentation PR #181 merged as `f86613fb56aaaee29b8387af23c0cbfdcc09b4b4`; its details already existed in shared agent memory/coordination but were missing from the release-history sequence. Documentation-only; no runtime or production configuration changes.
