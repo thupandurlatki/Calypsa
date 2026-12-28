@@ -2362,3 +2362,7 @@ Scheduled-job failure diagnostics now redact URI userinfo before persisting erro
 ### Part 713 — preserve Dashboard server selection during refresh
 
 Prevent a delayed server-list refresh from switching the dashboard back to a previously selected guild after the user has already selected another server. The refresh now checks the latest selection generation, retains current access revocation handling, and has a deferred-response regression test. PR #196 is open; CI and production verification are pending.
+
+### Part 714 — use the supported discord.py message deletion API
+
+Fix AutoMod and honeypot enforcement calling `discord.Message.delete(reason=...)`, an unsupported signature in discord.py 2.7.1 that prevented offending messages from being deleted. Use the supported message deletion method and add strict-signature regression tests while preserving incident/audit outcomes and honeypot fail-closed behavior. No command, RBAC, schema, API/Dashboard contract or lifecycle changes.
