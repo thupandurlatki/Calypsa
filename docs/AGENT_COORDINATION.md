@@ -85,3 +85,13 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Railway CLI `railway ca task run "<prompt>"` and the public API `cloudAgentTaskDispatch` mutation are alternative dispatch paths, but they also create billable tasks. Neither was used.
 - Decision: preserve the $3.95 credit balance; do not bypass the missing MCP action through CLI/API or start a paid agent without a separate explicit cost review and approval. Keep issue #172 open until direct dispatch is available and a real read/adherence test passes.
 - No Railway resources, agent tasks, VMs, sandboxes, automations, deployments, application code, database objects or data were changed by this clarification.
+
+
+### 2026-12-28 — Part 706 release closeout
+- Owner: ChatGPT implementation
+- Status: PR #182 merged; full pull-request CI and advisory review passed; Railway production Bot/API/Dashboard deployments for commit `7b62d1cd5bc6c16cfe865be62146bc76921e17c0` reached SUCCESS.
+- CI: Tests run #3053 passed all seven jobs (Python 3.11/3.12/3.13, PostgreSQL restore/concurrency integration, Dashboard build, security-quality and container builds). Gemini PR Review #218 passed; Nemotron review job passed. No inline review threads or requested changes remained.
+- Railway: Bot deployment `6e9e9581-215e-4aeb-a36b-7447e4783121`, API `723758d9-1360-4deb-bbca-ede5140e5f9b`, Dashboard `bb3200c4-817e-498f-9b85-933b730d4b9e` all reached SUCCESS. Bot logs show startup and backup scheduler initialization; API and Dashboard deployments succeeded. PostgreSQL remained online. Railway's status endpoint reported no staged changes.
+- Runtime note: Bot log stream shows Alembic INFO messages misclassified at Railway's error level; message text itself is informational (`Context impl PostgresqlImpl`, `Will assume transactional DDL`), not a migration failure. No actual application exception was established by this query.
+- Compatibility: documentation/coordination-only. No prefix/slash commands, help, RBAC, audit semantics, Dashboard UI/API contracts, schema, migrations or worker lifecycle code changed.
+- Cost/safety: no Cloud Agent, CLI/API task dispatch, VM, sandbox, Automation or paid model was launched. No database data, backups, branches or services were deleted. The issue #172 acceptance criteria remain open because dispatch/adherence have not been demonstrated.
