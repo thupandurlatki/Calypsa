@@ -1319,10 +1319,10 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 704 — Backblaze B2 version-aware PostgreSQL backup retention
 
-- [ ] Verify B2's always-versioned bucket contract is handled without rejecting every upload.
-- [ ] Verify storage-cap accounting includes noncurrent object versions.
-- [ ] Verify retention deletes exact key/VersionId pairs only after remote size and SHA-256 verification.
-- [ ] Verify storage-cap failure leaves all existing versions untouched and does not upload.
-- [ ] Run focused backup tests and the complete Python/PostgreSQL/Dashboard/security/container CI matrix.
-- [ ] Verify prefix/slash commands, dynamic help, RBAC, audit events, Dashboard/API contracts, migrations and backup scheduler lifecycle remain unchanged.
-- [ ] Deploy Bot, API and Dashboard as applicable; verify all production services and the first encrypted B2 backup before marking complete.
+- [x] Verify B2's always-versioned bucket contract is handled without rejecting every upload.
+- [x] Verify storage-cap accounting includes noncurrent object versions.
+- [x] Verify retention deletes exact key/VersionId pairs only after remote size and SHA-256 verification.
+- [x] Verify storage-cap failure leaves all existing versions untouched and does not upload.
+- [x] Run focused backup tests and the complete Python/PostgreSQL/Dashboard/security/container CI matrix.
+- [x] Verify prefix/slash commands, dynamic help, RBAC, audit events, Dashboard/API contracts, migrations and backup scheduler lifecycle remain unchanged.
+- [x] Deploy Bot, API and Dashboard as applicable; verify all production services and the first encrypted B2 backup before marking complete.
