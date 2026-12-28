@@ -666,7 +666,7 @@ class ScheduledJobWorker:
                     and recovery_outcome_is_ambiguous(exc)
                 )
                 ambiguous_external = (
-                    job.job_type in {"role_action", "security_action", "voice_test"}
+                    job.job_type in {"role_action", "security_action", "voice_test", "massban_execute"}
                     and not isinstance(exc, SchedulerError)
                 )
                 # Polls and giveaways publish to Discord before persisting their
@@ -686,7 +686,7 @@ class ScheduledJobWorker:
                 terminal_external_failure = (
                     job.job_type in {
                         "moderation_action", "channel_action", "role_action",
-                        "structure_restore", "security_action", "voice_test",
+                        "structure_restore", "security_action", "voice_test", "massban_execute",
                     }
                     and isinstance(exc, SchedulerError)
                 ) or (
