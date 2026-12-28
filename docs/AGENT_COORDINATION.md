@@ -118,8 +118,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Cost: current/projected bill $0; credits $3.95; agent/VM usage $0. No paid agent, VM, Automation or CLI/API dispatch. No database data, backups, branches or services deleted.
 
 
-### 2026-12-28 — Part 709 approved massban delivery safety (in progress)
-- Root cause confirmed on main: `massban_execute` had a registered handler in `ScheduledJobWorker` but was missing from `EXTERNAL_EFFECT_JOB_TYPES`, bypassing durable delivery-start and ambiguous-lease protection.
-- Proposed fix adds the job type to the external-effect set and expands the existing started-external-job lease-expiry regression matrix. The change does not alter the two-person approval workflow or permissions.
-- Compatibility review: no command/help/RBAC, audit schema, database migration, API/Dashboard contract or lifecycle changes expected. No database records, backups, branches or services are deleted.
-- Status: branch `fix/part-709-massban-delivery-guard`; CI/reviews/deployment pending.
+### 2026-12-28 — Parts 709–711 release closeout (completed)
+- Owner: ChatGPT implementation; PR #190 and PR #191 merged to main.
+- Part709 PR #190 merged as `72ec3c34846eb863529b3dc4d890ed312866616e`: add `massban_execute` to the scheduler external-effect registry and cover expired started-lease behavior. Two-person approval and reviewer RBAC unchanged.
+- Part710/711 PR #191 merged as `71c27350942129d9ce305701cf96434713b3ffab`: add typed `MassbanExecutionOutcomeUnknown` so execution-stage/result-persistence uncertainty becomes `delivery_unknown`, while ordinary approval/preflight errors remain terminal; add bidirectional worker-handler/external-effect registry tests; preserve Dashboard audit filter focus while retaining duplicate-request guards and matching busy styling.
+- CI: Part709 PR #52295315371 and post-merge #52297334969 passed 7/7. Part710/711 PR #52303868602 and post-merge #52304277842 passed 7/7. Gemini review for PR #191 completed with no actionable findings. Nemotron free-model quota was exhausted on the final follow-up; no paid fallback was used. Earlier Nemotron observations were checked against source and tests; the handler guard and single production caller were confirmed.
+- Railway: Bot `a37cffcc-a43f-4d83-8528-00bb8343f890`, API `a5a919db-fd1d-462d-91f6-82874d850b4d`, Dashboard `88b13ded-6bf7-4191-b4a5-0632a2bb9963` all SUCCESS; PostgreSQL remained SUCCESS. All four services online, one replica each, zero warnings/criticals and zero recent failures. Bot login as Calypsa#3430 and two-guild connection confirmed; scheduled worker started; API readiness healthcheck succeeded; Dashboard `/health/ready` returned HTTP 200.
+- Cost: current/projected bill $0, credits $3.95, agent/VM usage $0. No paid AI, Cloud Agent, VM, Automation or CLI/API dispatch was used.
+- Compatibility: command/prefix/slash, dynamic help, RBAC, approval policy, audit schema/semantics, database schema/migrations, API contract and service lifecycle remain unchanged except for the documented worker failure-state hardening and Dashboard focus behavior. No database data, backups, branches or services were deleted.
+- Operational note: Railway `pendingWork` still lists removal cleanup for three older deployments from the prior release; current active services are healthy and this is not a staged configuration change.
