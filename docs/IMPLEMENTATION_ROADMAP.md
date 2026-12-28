@@ -6658,3 +6658,8 @@ Part 721 closeout: PR #216 merged as `70d55290ddbd799cccff9b5327d5c93b6e97b7eb`;
 ### Part 723 — preserve actor attribution in slash role lifecycle removals
 
 A compatibility audit found two slash adapters discarding the actor even though their prefix counterparts pass it: disabling autorole called `clear_autorole(guild.id)` and removing a reaction-role mapping called `remove_reaction_role(guild.id, message_id, emoji)`. Both service methods accept optional actor IDs and persist audit events, so slash invocations were recorded with `actor_id=None`. Pass `actor.id` in both adapters and add regression guards. Preserve `roles.manage`, guild-scoped locks, audit event types, and persistence; no schema/migration, API/Dashboard or lifecycle redesign.
+
+
+### Part 724 — align slash ticket creation cleanup and audit with prefix
+
+A lifecycle-safety audit found that slash ticket creation created a Discord channel and then persisted the ticket, but its broad exception handler only logged and returned a generic error. Unlike the prefix adapter, it did not delete the newly created channel on DB/message failure, did not distinguish an open-ticket IntegrityError race, did not record cleanup-failure audit events, and did not emit the successful ticket_opened audit event. The slash adapter now defers the interaction, cleans up only the channel created by the failed invocation, reports duplicate-open races, records actor-attributed cleanup-failure and ticket-opened audit events, and provides the channel ID for manual reconciliation if cleanup fails. Preserve ticket permission overwrites, actor ownership and DB constraints. No schema/migration or Dashboard/API contract changes.
