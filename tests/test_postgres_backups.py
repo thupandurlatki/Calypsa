@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import base64
+from types import SimpleNamespace
 
 import pytest
 from cryptography.exceptions import InvalidTag
 
 from calypsa.postgres_backups import (
-    _decrypt_bytes,
-    _encrypt_file,
-    _sha256_file,
     _database_connection_env,
+    _decrypt_bytes,
     _encrypt_bytes,
+    _encrypt_file,
+    _require_pg_dump_18_or_newer,
+    _sha256_file,
     load_backup_config,
 )
 
@@ -81,3 +83,33 @@ def test_streamed_file_encryption_matches_checksum(tmp_path) -> None:
     payload = encrypted.read_bytes()
     assert _decrypt_bytes(payload, key) == source.read_bytes()
     assert _sha256_file(encrypted) == checksum
+
+
+def test_pg_dump_requires_postgresql_18_or_newer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "calypsa.postgres_backups.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="pg_dump (PostgreSQL) 18.1", stderr=""),
+    )
+    assert _require_pg_dump_18_or_newer("/usr/bin/pg_dump") == "pg_dump (PostgreSQL) 18.1"
+
+    monkeypatch.setattr(
+        "calypsa.postgres_backups.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="", stderr="pg_dump (PostgreSQL) 18.4-1.pgdg13+1"),
+    )
+    assert _require_pg_dump_18_or_newer("/usr/bin/pg_dump").startswith("pg_dump (PostgreSQL) 18.4")
+
+    monkeypatch.setattr(
+        "calypsa.postgres_backups.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="pg_dump (PostgreSQL) 17.9", stderr=""),
+    )
+    with pytest.raises(RuntimeError, match="older than the PostgreSQL 18 server"):
+        _require_pg_dump_18_or_newer("/usr/bin/pg_dump")
+
+
+def test_pg_dump_rejects_unrecognized_version(monkeypatch: pytest.Monkeypatch) -> None:
+    monkeypatch.setattr(
+        "calypsa.postgres_backups.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="not a pg_dump version", stderr=""),
+    )
+    with pytest.raises(RuntimeError, match="unrecognized version"):
+        _require_pg_dump_18_or_newer("/usr/bin/pg_dump")

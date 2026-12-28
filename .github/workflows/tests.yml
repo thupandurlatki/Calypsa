@@ -326,6 +326,10 @@ jobs:
           persist-credentials: false
       - name: Build standalone dashboard API image
         run: docker build -f Dockerfile.api -t calypsa-api:test .
+      - name: Build bot image with PostgreSQL 18 client
+        run: |
+          docker build -f Dockerfile.bot -t calypsa-bot:test .
+          docker run --rm --entrypoint pg_dump calypsa-bot:test --version | grep -Eq 'PostgreSQL\) 18([.]|$)'
       - name: Build dashboard frontend image
         run: docker build -f dashboard/Dockerfile -t calypsa-dashboard:test dashboard/
       # Regression guard: Railway's resolver may be an IPv6 literal.

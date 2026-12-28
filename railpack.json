@@ -1,9 +1,3 @@
 {
-  "$schema": "https://schema.railpack.com",
-  "deploy": {
-    "aptPackages": [
-      "...",
-      "postgresql-client"
-    ]
-  }
+  "$schema": "https://schema.railpack.com"
 }
