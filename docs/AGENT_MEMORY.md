@@ -9,12 +9,12 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 703.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 704.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
 - The repository README documents PostgreSQL, SQLAlchemy async sessions, Alembic migrations, RBAC, moderation, audit, AutoMod, quarantine, security monitoring, scheduled jobs, dashboard management, and extensive regression coverage.
-- Part 703 serializes persisted-role add/remove operations with a shared PostgreSQL transaction-scoped advisory lock keyed by guild/member/role. Both mutations use the same SQLAlchemy AsyncSession transaction through the mutation/audit commit; CI and production deployment verification passed on 2026-12-28. Part 704 corrects PostgreSQL backup retention for B2's always-versioned S3 API by listing all object versions, counting noncurrent data against the storage cap, and deleting exact VersionIds only after full remote checksum verification. It passed the full CI matrix and was deployed to production on 2026-12-28; the first encrypted backup uploaded successfully and its downloaded bytes matched the logged SHA-256.
+- Part 703 serializes persisted-role add/remove operations with a shared PostgreSQL transaction-scoped advisory lock keyed by guild/member/role. Both mutations use the same SQLAlchemy AsyncSession transaction through the mutation/audit commit; CI and production deployment verification passed on 2026-12-28. Part 704 corrects PostgreSQL backup retention for B2's always-versioned S3 API by listing all object versions, counting noncurrent data against the storage cap, and deleting exact VersionIds only after full remote checksum verification. It passed the full CI matrix and was deployed to production on 2026-12-28; encrypted B2 backup uploads passed full remote download/SHA-256 verification.
 
 ## Verified Railway layout
 Workspace: `thupandurlatki's Projects`
@@ -33,6 +33,13 @@ A second project named `thorough-blessing` exists but currently has no services.
 - Avoid paid Railway resources, paid model usage, recurring agent runs, or unnecessary compute. Check cost implications first.
 - Production deployment is allowed after appropriate checks, but verify deployment success and service health before reporting completion.
 - Never automatically retry ambiguous non-idempotent Discord actions.
+
+## Railway Agent coordination status (2026-12-28)
+- Railway's model catalogue is readable and currently advertises GPT-6.3 Astra as its default model, alongside Claude Sonnet 5.6 and BYOK models. Model listing alone does not start a task or prove that a model is free.
+- The currently exposed Railway MCP tool set includes task listing, status, transcript, response and cancellation operations, but does not expose a task-launch/dispatch operation. No new Cloud Agent task was started in this audit.
+- Two historical diagnosis tasks are visible in the production environment; both are completed and are not evidence of live ChatGPT-to-Railway-Agent dispatch.
+- Keep GitHub issue #172 open until a real task can be launched, its agent reads `AGENTS.md`, `docs/AGENT_MEMORY.md` and `docs/AGENT_COORDINATION.md`, and a future task demonstrates adherence. Do not claim the acceptance criteria are met prematurely.
+- Latest observed Railway billing state during this audit: trial plan, current/projected bill $0, credits balance $3.95, agent usage $0, VM usage $0. Do not infer that advertised model availability is free; verify cost before any agent launch.
 
 ## Important implementation notes
 - The README documents massban as capped at five members, with independent staff approval by default and an explicit RBAC bypass permission.

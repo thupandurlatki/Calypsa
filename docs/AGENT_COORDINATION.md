@@ -48,10 +48,7 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - No application runtime, database, Railway configuration, or production deployment changes.
 - Commits: `2b769c7` (Gemini redaction), `8ec3b11` (Nemotron redaction), `b2de367` (Dashboard Nginx security regression guard).
 
-
-
 ### 2026-12-28 — Production branch reconciliation and Part 704
-
 - Owner: ChatGPT implementation
 - Status: Branch graph and Railway source configuration audited; Part 704 implementation prepared on `fix/part-704-b2-version-aware-retention`.
 - Branch audit: `main` is the default branch and the configured source for Bot, API and Dashboard. `feat/core-foundation` is an ancestor of `main`; compare reports 23 commits ahead, 0 behind, with merge base equal to the former feature-branch tip. No branch switch, reset, force-push, deletion or destructive database operation was performed.
@@ -60,10 +57,7 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Compatibility: no command, RBAC, audit, migration, Dashboard/API contract or scheduler lifecycle changes.
 - Railway: no production changes have been applied by this entry; deployment remains gated on CI and PR review.
 
-
-
 ### 2026-12-28 — Part 704 production verification
-
 - Owner: ChatGPT implementation
 - Status: Completed, merged and deployed.
 - PR: #179, merged into `main` as `69b46150416d9f6595e3bd30a8e452634aac2210`.
@@ -72,3 +66,13 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Backup verification: Bot log at 2026-12-28 10:31:44 UTC reported encrypted object `postgresql/calypsa-postgres-20261228T103140Z-25590aa8.dump.aes`, 237,118 bytes, SHA-256 `814db924647e0a798d4d14e0e864227f7dbc105aa196d8c77d04a31fae9f5ef4`. The success log is emitted only after remote size/metadata checks and full download/SHA-256 comparison.
 - Compatibility: no command surfaces, prefix/slash parity, help text, RBAC, audit events, Dashboard/API contracts, database schema or migrations changed. No database data or existing backup objects were manually deleted.
 - Cost: Railway trial billing still reports $3.95 credits, $0 agent usage, $0 current/projected bill. No Railway Cloud Agent, VM or Automation was launched.
+
+### 2026-12-28 — Part 705 shared-agent capability and production-state audit
+- Owner: ChatGPT implementation
+- Status: Documentation synchronization prepared; Railway Agent dispatch acceptance criteria remain open.
+- Scope: Recheck repository default branch, open PRs, CI, Railway production services, billing and the currently exposed Railway Cloud Agent interface after Part 704.
+- Repository: `main` is still the default branch; no open PRs were present at audit start. Tests workflow run #3049 on the latest known main commit `917e195aacf56b64a291b4550d19c9134c8c6f94` completed successfully.
+- Railway: Bot, API, Dashboard and PostgreSQL all reported online; latest Bot/API/Dashboard deployments were SUCCESS; no pending environment work, recent failures, warnings or critical notifications were reported.
+- Agent tooling: model catalogue and historical task listing are available. The exposed MCP tool registry has task status/transcript/respond/cancel/list operations but no task-launch action, so no agent task was dispatched. Model catalogue presence is not proof of free model access or successful coordination. Issue #172 remains open pending a real launch/read/instruction-adherence test.
+- Cost: trial bill and projected bill $0; credits balance $3.95; agent and VM usage $0. No sandbox, VM, automation, paid model or new agent task was started.
+- Compatibility: no application code, database schema, migrations, command behavior, RBAC, audit semantics or Dashboard/API contracts changed in this documentation-only audit.
