@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 703 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 704 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2306,6 +2306,10 @@ policy, audit semantics, schema or migration changes.
 ### Part 704 — Backblaze B2 version-aware PostgreSQL backup retention
 
 Backblaze B2 buckets are always versioned, so the previous versioning guard
-prevented every backup upload. The backup worker now accounts for all object
-versions, includes hidden/noncurrent data in the storage cap, and prunes old
-backups by exact VersionId only after the replacement upload is fully verified.
+prevented every backup upload. The worker now accounts for all object versions,
+includes noncurrent data in the storage cap, and prunes old backups by exact
+VersionId only after the replacement upload is fully verified. Python 3.11,
+3.12 and 3.13 tests, PostgreSQL integration, Dashboard build/tests,
+security-quality checks and container builds passed. Production Bot, API and
+Dashboard deployments succeeded, and the first encrypted B2 backup was
+uploaded and verified by downloading it and matching its complete SHA-256.
