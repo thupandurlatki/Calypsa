@@ -228,16 +228,18 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 ### 2026-12-28 — Part 721 slash security allowlist removal contract repair
 
 - Owner: ChatGPT implementation.
-- Status: in progress on `fix/part-721-security-allowlist-remove-actor`; tracking issue #215.
-- Finding: slash adapter passed only guild/member IDs to a service requiring guild, member and actor IDs; prefix command supplied all three. This made `/security allow remove` fail with `TypeError` and would omit actor attribution if it were accepted.
-- Fix: preserve the invoking actor and pass `actor.id`; add regression coverage. Keep `security.manage`, guild-scoped lock, audit and persistence unchanged.
-- No destructive DB action, schema/migration, API/Dashboard or lifecycle change.
-
+- Status: completed, merged on main and deployed.
+- Finding: slash adapter passed only guild/member IDs to a service requiring guild, member and actor IDs; prefix command supplied all three.
+- Fix: preserve invoking actor and pass actor.id; keep security.manage, guild-scoped lock, audit and persistence unchanged.
+- Main commit `70d55290ddbd799cccff9b5327d5c93b6e97b7eb`; PR CI #52329566279 and post-merge CI #52330062665 passed all seven jobs; Gemini review #52329566286 succeeded.
+- Current combined production release on `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`: Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals and zero recent failures. Issue #215 completed.
 
 ### 2026-12-28 — Part 722 ambiguous slash structure-recovery outcome safety
 
 - Owner: ChatGPT implementation.
-- Status: in progress on `fix/part-722-ambiguous-slash-recovery-outcome`; tracking issue #219.
-- Finding: slash recovery confirmation reset every external failure to available, unlike the prefix command's conservative ambiguity classifier. A lost Discord response after successful resource creation could allow a duplicate on retry.
-- Fix: use `recovery_outcome_is_ambiguous()`, pass `outcome_unknown` to record_failure, preserve the recovering lock for unknown outcomes and tell operators not to retry. Definite rejections remain retryable.
+- Status: completed, merged on main and deployed.
+- Finding: slash recovery confirmation reset every external failure to available, unlike the prefix command's conservative ambiguity classifier. A lost Discord response after successful resource creation could allow a duplicate retry.
+- Fix: use recovery_outcome_is_ambiguous(), pass outcome_unknown to record_failure, preserve recovering lock for unknown outcomes and tell operators not to retry. Definite rejections remain retryable.
+- Main commit `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`; PR CI #52330253898 and post-merge CI #52330736006 passed all seven jobs; Gemini review #52330254256 succeeded.
+- Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, one replica each, zero warnings/criticals or recent failures. Issue #219 completed.
 - Preserve existing recovery reconciler and state machine; no destructive DB action, schema, RBAC, audit, API/Dashboard or lifecycle redesign.

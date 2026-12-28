@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 719.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 722.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -189,17 +189,17 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No schema/migration/API/Dashboard/lifecycle changes. Issue #213 completed; no data, backups, branches or services were deleted.
 
 
-## Part 721 in progress (2026-12-28)
+## Part 721 completed (2026-12-28)
 
-- Tracking issue #215; branch `fix/part-721-security-allowlist-remove-actor`.
-- Finding: `/security allow remove` discarded the invoking actor and called `SecurityService.remove_allowlist(guild.id, member.id)`, but the service requires `guild_id, user_id, actor_id`. The prefix adapter passes all three. The slash command therefore raised `TypeError` before completing the removal.
-- Fix: retain `actor` from `_context()` and pass `actor.id`; add regression coverage. Preserve `security.manage`, guild-scoped allowlist serialization, actor-attributed audit and persistence.
-- No schema/migration/API/Dashboard/lifecycle change; CI/review/production verification pending.
+- Finding: /security allow remove passed only guild/member IDs to a service requiring guild, member and actor IDs. Main commit `70d55290ddbd799cccff9b5327d5c93b6e97b7eb` now passes actor.id and preserves actor-attributed audit.
+- PR CI #52329566279, Gemini review #52329566286 and post-merge CI #52330062665 all succeeded; all seven CI jobs passed.
+- Deployed in the current combined main release `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`; Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online with zero warnings/criticals or recent failures.
+- Issue #215 completed. No schema/migration, permission policy, API/Dashboard or lifecycle change.
 
+## Part 722 completed (2026-12-28)
 
-## Part 722 in progress (2026-12-28)
-
-- Tracking issue #219; branch `fix/part-722-ambiguous-slash-recovery-outcome`.
-- Finding: slash structure-recovery confirmation passed default outcome_unknown=False to record_failure after any external exception, making ambiguous create outcomes retryable. The prefix adapter already uses recovery_outcome_is_ambiguous() and keeps uncertain snapshots in recovering state.
-- Fix: apply the shared classifier, pass outcome_unknown and provide no-retry guidance for ambiguous outcomes; definite rejections remain available. Add regression coverage.
-- Preserve existing recovery reconciler/state machine. No destructive DB operation or schema/RBAC/audit/API/Dashboard/lifecycle redesign. CI/review/deployment pending.
+- Finding: slash structure-recovery confirmation reset every external failure to available, unlike the prefix command's conservative ambiguity classifier; a lost Discord response after successful creation could allow a duplicate retry.
+- Main commit `e9e6cedc86d1e0c6853c3b570cef29ec8d932030` now uses recovery_outcome_is_ambiguous(), passes outcome_unknown, preserves the recovering lock for unknown outcomes and gives no-retry guidance; definite rejections remain retryable.
+- PR CI #52330253898, Gemini review #52330254256 and post-merge CI #52330736006 all succeeded; all seven CI jobs passed.
+- Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, one replica each, zero warnings/criticals or recent failures. Issue #219 completed.
+- Existing reconciler/state machine preserved; no destructive DB operation or schema/RBAC/audit/API/Dashboard/lifecycle redesign.

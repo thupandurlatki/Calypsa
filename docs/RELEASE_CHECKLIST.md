@@ -1500,8 +1500,10 @@ Use this checklist for every production release. CI success and production appro
 - [x] Pass `actor.id` from slash context; preserve `security.manage` authorization and service audit attribution.
 - [x] Add regression coverage preventing the two-argument call from returning.
 - [x] Compatibility review: prefix/slash command coverage, usage, RBAC, audit, DB schema, API/Dashboard and lifecycle contracts unchanged beyond the argument repair.
-- [ ] Pass PR CI and independent review.
-- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #215.
+- [x] PR CI #52329566279 and post-merge CI #52330062665 passed all seven jobs.
+- [x] Gemini review #52329566286 completed successfully.
+- [x] Main commit `70d55290ddbd799cccff9b5327d5c93b6e97b7eb` deployed; the current combined production release on `e9e6cedc86d1e0c6853c3b570cef29ec8d932030` has Bot/API/Dashboard/PostgreSQL all SUCCESS and 4/4 online with zero warnings/criticals or recent failures.
+- [x] Compatibility review confirms `security.manage`, actor-attributed audit, guild lock and persistence unchanged; no schema/migration/API/Dashboard/lifecycle changes.
 
 
 ## Part 722 — ambiguous slash structure-recovery outcome safety
@@ -1511,5 +1513,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Preserve recovering state and give explicit no-retry guidance for ambiguous outcomes; return only definite rejections to available.
 - [x] Add regression coverage for slash classifier parity and no-retry response.
 - [x] Compatibility review: command/help/RBAC/audit/DB schema/API/Dashboard/lifecycle contracts unchanged; existing recovery reconciler remains authoritative.
-- [ ] Pass PR CI and independent review.
-- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #219.
+- [x] PR CI #52330253898 and post-merge CI #52330736006 passed all seven jobs.
+- [x] Gemini review #52330254256 completed successfully.
+- [x] Main commit `e9e6cedc86d1e0c6853c3b570cef29ec8d932030` deployed; Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, one replica each, zero warnings/criticals and zero recent failures.
+- [x] Compatibility review confirms shared ambiguity classifier, outcome_unknown quarantine and no-retry guidance; existing reconciler/state machine preserved; no schema/migration/RBAC/audit/API/Dashboard/lifecycle redesign.
