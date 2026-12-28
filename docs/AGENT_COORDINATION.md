@@ -201,3 +201,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - PR #208 merged as `da482673663cf1810b6e54584edc6072037a55c9`. PR CI #52324662561 and post-merge CI #52325028758 passed all seven jobs; Gemini and Nemotron reviews succeeded.
 - Railway deployments from merged main: Bot `f093e420-ebe8-4e0b-89a6-f2a3be58f96c`, API `8bc43c4a-a19f-40f8-92d8-5cf85e8c4aff`, Dashboard `423f2517-4b59-4f1e-81a0-c215f6dd87fa`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, environment health 4/4 online with zero warnings/criticals or recent failures.
 - Scope: documentation only. No application code, database data, secrets, Railway configuration, deployments or infrastructure resources changed beyond normal source-triggered deploys.
+
+
+### 2026-12-28 — Part 719 slash quarantine-disable adapter repair
+
+- Owner: ChatGPT implementation.
+- Status: implementation in progress on branch `fix/part-719-quarantine-disable-slash-contract`.
+- Finding: the slash adapter passed raw IDs to an object-based service API, so the command could fail before its intended RBAC/configuration logic.
+- Fix: pass `guild, actor` and add regression coverage; preserve the service's existing permission check, audit event, transaction lock and persistence.
+- Scope: no destructive database operation; no command semantics, RBAC policy, audit schema, API/Dashboard contract or lifecycle redesign.
