@@ -973,7 +973,7 @@ async def test_scheduler_listing_health_and_retention_validate_inputs_before_dat
 @pytest.mark.parametrize(
     "job_type",
     [
-        "send_message", "moderation_action", "channel_action", "role_action",
+        "send_message", "moderation_action", "channel_action", "massban_execute", "role_action",
         "structure_restore", "security_action", "voice_test",
         "community_poll_create", "community_giveaway_create", "ticket_close",
     ],

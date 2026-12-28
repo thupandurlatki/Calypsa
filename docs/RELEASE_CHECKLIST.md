@@ -1358,3 +1358,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Compatibility pass: prefix/slash parity, dynamic help, RBAC, audit schema, database migrations, API/Dashboard contracts and lifecycle hooks unchanged.
 - [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI.
 - [x] Deploy Bot, API and Dashboard from main; verify Discord login, API readiness, Dashboard readiness and PostgreSQL health.
+
+
+## Part 709 — approved massban delivery safety
+
+- [ ] Confirm `massban_execute` is classified as an external-effect job.
+- [ ] Verify the worker persists the delivery-start marker before approved massban execution.
+- [ ] Verify expired started leases become `delivery_unknown` and cannot be automatically reclaimed.
+- [ ] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container CI.
+- [ ] Compatibility pass: prefix/slash parity, dynamic help, RBAC, audit semantics, approval policy, Dashboard/API contracts, schema/migrations and lifecycle hooks unchanged.
+- [ ] Deploy Bot, API and Dashboard from main and verify all production services.
