@@ -1389,3 +1389,16 @@ Use this checklist for every production release. CI success and production appro
 - [x] Pass Dashboard tests/build, Python 3.11/3.12/3.13, PostgreSQL integration, security-quality and container builds (PR #191 run #52303868602 and post-merge run #52304277842, both 7/7).
 - [x] Compatibility pass: audit API contract, RBAC, audit persistence, command surfaces, schema/migrations and service lifecycle remain unchanged.
 - [x] Deploy Dashboard from main; verify `/health/ready` returns HTTP 200 and all four Railway services remain healthy.
+
+
+## Part 712 — redact credentials embedded in scheduled-job diagnostic URLs
+
+- [x] Redact URI userinfo before persisting scheduled-job failure diagnostics, including percent-encoded PostgreSQL and Redis credentials.
+- [x] Preserve scheme, host, port and path to retain useful troubleshooting context.
+- [x] Extend scheduler failure-diagnostic regression coverage while preserving existing token/secret redaction assertions.
+- [x] Pass PR CI run #52306732995 across all seven jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds).
+- [x] Gemini advisory review found no actionable findings; Nemotron free-tier review was rate-limited (HTTP 429), with no paid fallback.
+- [x] Pass post-merge CI run #52307125888 across all seven jobs.
+- [x] Compatibility pass: no command/prefix/slash, dynamic help, RBAC, audit contract, schema/migrations, API/Dashboard contract or lifecycle changes.
+- [x] Deploy Bot, API and Dashboard from main; verify Bot login and two-guild connection, scheduler startup, API readiness, Dashboard /health/ready HTTP 200 and PostgreSQL health.
+- [x] Confirm Railway billing remains $0 with $3.95 credits and no paid Agent/VM usage.
