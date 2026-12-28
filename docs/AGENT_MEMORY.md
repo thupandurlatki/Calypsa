@@ -187,3 +187,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52328360880 passed all 7 jobs; Gemini review reported no actionable findings.
 - Railway Bot `1b08d622-34ec-4857-8c47-7af12fb54456`, API `67e0b5b0-5166-4c05-a554-7080354115ff`, Dashboard `ee556a95-889b-412b-9eea-d822add78c93`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - No schema/migration/API/Dashboard/lifecycle changes. Issue #213 completed; no data, backups, branches or services were deleted.
+
+
+## Part 721 in progress (2026-12-28)
+
+- Tracking issue #215; branch `fix/part-721-security-allowlist-remove-actor`.
+- Finding: `/security allow remove` discarded the invoking actor and called `SecurityService.remove_allowlist(guild.id, member.id)`, but the service requires `guild_id, user_id, actor_id`. The prefix adapter passes all three. The slash command therefore raised `TypeError` before completing the removal.
+- Fix: retain `actor` from `_context()` and pass `actor.id`; add regression coverage. Preserve `security.manage`, guild-scoped allowlist serialization, actor-attributed audit and persistence.
+- No schema/migration/API/Dashboard/lifecycle change; CI/review/production verification pending.
