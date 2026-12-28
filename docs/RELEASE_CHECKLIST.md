@@ -1538,3 +1538,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add regression coverage for cleanup, audit and response handling.
 - [ ] Pass PR CI and independent review.
 - [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #224.
+
+
+## Part 725 — slash ticket-close transcript safety
+
+- [x] Match prefix transcript contents: message text, attachment metadata and serialized embeds.
+- [x] Archive a transcript file with an idempotency marker before closing the DB ticket.
+- [x] Keep the ticket/channel open when a configured archive destination is unavailable or archival fails.
+- [x] Emit actor-attributed ticket_closed audit after successful DB closure.
+- [x] Delete the source channel only after successful archive and closure; report deletion failures with the channel ID.
+- [x] Add regression coverage for archive ordering, missing destination, attachments/embeds and audit/deletion sequencing.
+- [ ] Pass PR CI and independent review.
+- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #226.

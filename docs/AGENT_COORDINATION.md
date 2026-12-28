@@ -262,3 +262,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Finding: slash ticket creation could leave an orphan private channel after a DB/message failure and omitted prefix-equivalent ticket audit events.
 - Fix: defer interaction; distinguish IntegrityError races; delete only the channel created by this attempt; audit cleanup failures and successful ticket creation; expose channel ID for manual reconciliation if cleanup fails.
 - Preserve permission overwrites, opener ownership, DB constraints and privacy; no destructive DB operation, schema/migration or API/Dashboard redesign.
+
+
+### 2026-12-28 — Part 725 slash ticket-close transcript safety
+
+- Owner: ChatGPT implementation.
+- Status: in progress on `fix/part-725-ticket-close-transcript-safety`; tracking issue #226.
+- Finding: slash ticket-close could delete the source channel without a complete transcript archive and without confirming a configured archive channel was available.
+- Fix: include attachments/embeds, archive an idempotent transcript file before DB closure, keep ticket open on archive failure, emit ticket_closed audit and only then delete the channel. Report deletion failure for manual cleanup.
+- No destructive operation is executed by this development change; runtime channel deletion remains gated on successful archive and DB closure. No schema/API/Dashboard redesign.

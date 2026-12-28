@@ -222,3 +222,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Finding: slash ticket-open created a Discord channel before DB persistence but did not clean it up on failure, did not distinguish duplicate-open IntegrityError races, and omitted ticket_opened / ticket_channel_cleanup_failed audit events that the prefix adapter emits.
 - Fix: defer interaction, clean up only the invocation-created channel, report race conditions, audit failed cleanup with channel ID, and emit actor-attributed ticket_opened after persistence. Add regression coverage.
 - Preserve ticket permissions, ownership, DB constraints and privacy. No schema/API/Dashboard change; CI/review/deployment pending.
+
+
+## Part 725 in progress (2026-12-28)
+
+- Tracking issue #226; branch `fix/part-725-ticket-close-transcript-safety`.
+- Finding: slash ticket-close archived only text excerpt, omitted attachments/embeds, skipped unavailable archive destination, closed DB ticket regardless of archival success and deleted the channel. Prefix adapter already guarantees archive-before-close and preserves open ticket on archive failure.
+- Fix: complete transcript serialization, idempotent transcript file, destination validation, archive-before-close, actor-attributed ticket_closed audit, then channel deletion; report deletion failure with channel ID.
+- No schema/migration/API/Dashboard changes. CI/review/deployment pending.

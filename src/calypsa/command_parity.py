@@ -1,6 +1,8 @@
 """Slash-command parity for Calypsa features exposed through prefix commands."""
 from __future__ import annotations
 
+import io
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -1047,7 +1049,7 @@ async def ticket_open(interaction: discord.Interaction, reason: str = "No detail
 async def ticket_close(interaction: discord.Interaction):
     ctx = await _context(interaction)
     if ctx is None: return
-    _, db, guild, actor = ctx
+    bot, db, guild, actor = ctx
     if not isinstance(interaction.channel, discord.TextChannel):
         await interaction.response.send_message("Use this command inside a ticket channel.", ephemeral=True); return
     async with db.session() as session:
@@ -1060,20 +1062,85 @@ async def ticket_close(interaction: discord.Interaction):
     if actor.id != item.opener_id and (staff_role is None or staff_role not in actor.roles) and actor.id != guild.owner_id:
         await interaction.response.send_message("Only the ticket opener or configured staff can close this ticket.", ephemeral=True); return
     await interaction.response.defer(ephemeral=True)
-    messages = [m async for m in interaction.channel.history(limit=200, oldest_first=True)]
-    transcript = "\n".join(f"[{m.created_at.isoformat()}] {m.author} ({m.author.id}): {discord.utils.escape_mentions(m.content)[:1500]}" for m in messages)
-    async with db.session() as session:
-        item = await CommunityWorkflowService(session).ticket(interaction.channel.id)
-        if item is not None:
-            await CommunityWorkflowService(session).close_ticket(item, actor.id, transcript)
-    if settings and settings.transcript_channel_id:
-        dest = guild.get_channel(settings.transcript_channel_id)
-        if isinstance(dest, discord.TextChannel):
-            excerpt = (transcript[:1800] or "No messages recorded.").replace("```", "''")
-            await dest.send(f"**Ticket transcript · #{item.id}**\n```text\n{excerpt}\n```")
+    messages = [message async for message in interaction.channel.history(limit=200, oldest_first=False)]
+    messages.reverse()
+    transcript_entries: list[str] = []
+    for message in messages:
+        entry_lines = [
+            f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): "
+            f"{discord.utils.escape_mentions(message.content)}"
+        ]
+        for attachment in getattr(message, "attachments", ()):
+            entry_lines.append(
+                f"  Attachment: {attachment.filename} ({attachment.size} bytes) — {attachment.url}"
+            )
+        for embed in getattr(message, "embeds", ()):
+            entry_lines.append(
+                "  Embed: " + json.dumps(embed.to_dict(), ensure_ascii=False, sort_keys=True)
+            )
+        transcript_entries.append("\\n".join(entry_lines))
+    transcript = "\\n".join(transcript_entries)
+    try:
+        async with db.session() as session:
+            service = CommunityWorkflowService(session)
+            item = await service.ticket(interaction.channel.id)
+            if item is None:
+                await interaction.followup.send("This ticket has already been closed.", ephemeral=True)
+                return
+            if settings and settings.transcript_channel_id:
+                destination = guild.get_channel(settings.transcript_channel_id)
+                if not isinstance(destination, discord.TextChannel):
+                    await interaction.followup.send(
+                        "The transcript archive channel is unavailable; this ticket remains open.",
+                        ephemeral=True,
+                    )
+                    return
+                marker = f"[Calypsa ticket transcript #{item.id}]"
+                already_archived = False
+                async for archived in destination.history(limit=100):
+                    if bot.user is not None and archived.author.id == bot.user.id and marker in archived.content:
+                        already_archived = True
+                        break
+                if not already_archived:
+                    transcript_file = discord.File(
+                        io.BytesIO((transcript or "No messages recorded.").encode("utf-8")),
+                        filename=f"ticket-{item.id}-transcript.txt",
+                    )
+                    await destination.send(
+                        f"{marker}\\n**Ticket transcript · #{item.id}**",
+                        file=transcript_file,
+                    )
+            closed = await service.close_ticket(item, actor.id, transcript)
+    except (discord.Forbidden, discord.HTTPException):
+        log.exception("Ticket transcript archival failed for channel %s.", interaction.channel.id)
+        await interaction.followup.send(
+            "The transcript could not be archived, so the ticket remains open. Fix archive permissions and retry.",
+            ephemeral=True,
+        )
+        return
+    if not closed:
+        await interaction.followup.send("This ticket has already been closed.", ephemeral=True)
+        return
+    audit_event = getattr(bot, "_audit_event", None)
+    if callable(audit_event):
+        try:
+            await audit_event(
+                guild, "ticket_closed", actor_id=actor.id, target_id=item.opener_id,
+                channel_id=interaction.channel.id, resource_type="community_ticket",
+                resource_id=item.id,
+                details={"ticket_id": item.id, "transcript_characters": len(transcript)},
+            )
+        except Exception:
+            log.exception("Could not audit ticket closure for channel %s.", interaction.channel.id)
     await interaction.followup.send("Ticket closed. This channel will be removed in 10 seconds.", ephemeral=True)
-    await interaction.channel.delete(delay=10)
-
+    try:
+        await interaction.channel.delete(delay=10)
+    except (discord.Forbidden, discord.HTTPException):
+        log.exception("Closed ticket channel %s could not be deleted.", interaction.channel.id)
+        await interaction.followup.send(
+            f"The ticket is closed and its transcript is archived, but the channel could not be deleted (ID: {interaction.channel.id}). A staff member must remove it manually.",
+            ephemeral=True,
+        )
 
 # Server blacklist
 blacklist_group = app_commands.Group(name="blacklist", description="Manage the server-level automatic ban blacklist.")
