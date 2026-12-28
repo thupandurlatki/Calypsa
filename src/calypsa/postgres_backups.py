@@ -12,6 +12,7 @@ import base64
 import hashlib
 import logging
 import re
+import re
 import os
 import shutil
 import subprocess
@@ -192,10 +193,10 @@ def _require_pg_dump_18_or_newer(pg_dump: str) -> str:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError("Could not determine the installed pg_dump version.") from exc
-    version_text = (result.stdout or result.stderr).strip()
-    import re
-
-    match = re.search(r"\bpg_dump \(PostgreSQL\) (\d+)(?:\.|\b)", version_text)
+    version_text = "\n".join(
+        part.strip() for part in (result.stdout, result.stderr) if part and part.strip()
+    )
+    match = re.search(r"pg_dump\s+\(PostgreSQL\)\s+(\d+)(?=\.|\s|$)", version_text)
     if match is None:
         raise RuntimeError("pg_dump returned an unrecognized version string.")
     major = int(match.group(1))
