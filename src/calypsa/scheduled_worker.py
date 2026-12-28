@@ -24,7 +24,7 @@ from calypsa.channel_management import ChannelManagementError, ChannelManagement
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
-from calypsa.massban_approvals import execute_approved_massban
+from calypsa.massban_approvals import MassbanApprovalError, MassbanExecutionOutcomeUnknown, execute_approved_massban
 from calypsa.models import ChannelLockState
 from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 from calypsa.rbac import RBACService, Subject
@@ -147,13 +147,17 @@ class ScheduledJobWorker:
                 raise SchedulerError("The approving reviewer is no longer in the server.") from None
         if self.database is None:
             raise SchedulerError("Database is unavailable for massban execution.")
-        # The helper can raise after Discord accepted one or more bans but
-        # persisting the per-target result failed. Preserve the exception as an
-        # ambiguous external outcome; converting it to SchedulerError would
-        # incorrectly classify a potentially partial massban as a safe failure.
-        outcome = await execute_approved_massban(
-            self.database, guild=guild, reviewer=reviewer, request_id=request_id,
-        )
+        try:
+            outcome = await execute_approved_massban(
+                self.database, guild=guild, reviewer=reviewer, request_id=request_id,
+            )
+        except MassbanExecutionOutcomeUnknown:
+            # A target was started or Discord may have applied a ban before
+            # the per-target result could be persisted. Keep this distinct from
+            # a definite approval/preflight rejection.
+            raise
+        except MassbanApprovalError as exc:
+            raise SchedulerError(str(exc)) from None
         if outcome is None:
             raise SchedulerError(
                 "Approved massban could not be claimed; inspect its state and reviewer permissions."
