@@ -118,12 +118,14 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - A deferred-response regression test covers selecting guild B while a refresh started on guild A is pending.
 - CI and production verification are pending; do not mark complete until Dashboard tests/build, full CI, compatibility review and Railway health checks pass.
 
-## Part 714 in progress (2026-12-28)
+## Part 714 completed (2026-12-28)
 
-- Finding: AutoMod, honeypot, sticky refresh and starboard cleanup passed `reason=` to `discord.Message.delete()`, but discord.py 2.7.1 only accepts `delay`; starboard source cleanup also failed to await `fetch_message()` before deleting.
-- Fix branch: `fix/discord-message-delete-reason-compat`.
-- Regression coverage uses strict-signature AsyncMock assertions across all five paths and verifies starboard fetch-before-delete ordering.
-- No commands, RBAC policy, audit schema, API/Dashboard contract, database schema or lifecycle behavior changed. CI, PR and production verification are pending.
+- Finding: five message-deletion paths in AutoMod, honeypot, sticky refresh, starboard threshold cleanup and starboard source cleanup passed unsupported `reason=` to `discord.Message.delete()`; discord.py 2.7.1 accepts only `delay`. Starboard source cleanup also failed to await `fetch_message()` before deletion.
+- PR #199 merged as `772bed5222a88ca29226555f6736c7fe8b577c56`.
+- Added strict-signature regression coverage for all five paths and verified starboard fetch-before-delete ordering.
+- CI #52316541906 passed all 7 jobs; Gemini review #52316541896 found no actionable findings and Nemotron review completed successfully.
+- Production Bot/API/Dashboard deployments succeeded; Bot connected to 2 guilds, scheduler started, encrypted backup upload succeeded; API healthcheck succeeded; Dashboard `/health/ready` returned HTTP 200.
+- No commands, RBAC policy, audit schema, API/Dashboard contract, database schema or lifecycle behavior changed.
 
 ## Part 715 completed (2026-12-28)
 
