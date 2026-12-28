@@ -96,7 +96,7 @@ async def quarantine_disable(interaction: discord.Interaction):
     if ctx is None: return
     _, db, guild, actor = ctx
     async with db.session() as session:
-        await QuarantineService(session).disable(guild.id, actor.id)
+        await QuarantineService(session).disable(guild, actor)
     await interaction.response.send_message("Account-age screening disabled. Existing quarantined members remain quarantined.", ephemeral=True)
 
 
