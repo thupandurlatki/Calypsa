@@ -2420,3 +2420,8 @@ The slash structure-recovery confirmation now uses the same conservative Discord
 ### Part 723 — preserve actor attribution in slash role lifecycle removals
 
 The slash autorole-disable and reaction-role-remove adapters now pass the invoking actor ID to their service methods, matching the prefix commands. This keeps audit events attributed to the moderator instead of recording a null actor. Existing `roles.manage` RBAC, guild-scoped serialization, command results, database schema, API/Dashboard contracts and lifecycle behavior remain unchanged.
+
+
+### Part 724 — align slash ticket creation cleanup and audit with prefix
+
+The slash ticket-open adapter now defers the interaction, handles duplicate-open database races separately, deletes only the channel created by the failed invocation when persistence/message delivery fails, records a cleanup-failure audit event if Discord refuses cleanup, and emits the same ticket-opened audit event as the prefix command. This prevents orphaned private channels and restores actor-attributed workflow audit parity. Existing permission overwrites and ticket ownership rules remain unchanged.
