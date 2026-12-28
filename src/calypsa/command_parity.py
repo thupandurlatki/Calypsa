@@ -963,7 +963,7 @@ async def ticket_open(interaction: discord.Interaction, reason: str = "No detail
             reason=f"Ticket opened by {actor.id}",
         )
         await channel.send(
-            f"{actor.mention} {staff_role.mention} — your ticket is open.\\n**Reason:** {discord.utils.escape_mentions(reason[:500])}",
+            f"{actor.mention} {staff_role.mention} — your ticket is open.\n**Reason:** {discord.utils.escape_mentions(reason[:500])}",
             allowed_mentions=discord.AllowedMentions(users=True, roles=True, everyone=False),
         )
         async with db.session() as session:
