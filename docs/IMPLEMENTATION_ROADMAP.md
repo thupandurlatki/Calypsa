@@ -6596,3 +6596,7 @@ Harden the shared scheduler diagnostic sanitizer to remove URL userinfo (includi
 ### Part 713 — preserve the latest Dashboard server selection during list refresh
 
 A server-list refresh must not restore a guild ID captured by an older render after the user has selected another guild while the request is pending. Track the latest selection and request generation, reload the workspace only if selection is unchanged, and still clear access that the refreshed list revokes. Add a deferred-response regression test. No bot command, prefix/slash, help, RBAC, audit, API schema, database migration, or service lifecycle changes. PR #196 is open; validation and production closeout are pending.
+
+### Part 714 — use the supported discord.py message deletion API
+
+AutoMod and honeypot enforcement passed an unsupported `reason=` keyword to `discord.Message.delete()`. discord.py 2.7.1 accepts only `delay`, so these moderation paths raised `TypeError` instead of deleting the offending message. Call the supported no-argument method and add strict-signature regression coverage for both paths. Preserve existing failure classification, incident/audit persistence, honeypot fail-closed command blocking, and cooldown behavior. No commands, prefix/slash parity, help, RBAC policy, database schema, API/Dashboard contract, or lifecycle behavior changes; Discord's message-delete wrapper does not expose an audit-log reason parameter.
