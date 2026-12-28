@@ -81,3 +81,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI run #52288049403 and post-merge push run #52288470641 passed all seven jobs: Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini and Nemotron reviews found no actionable issues; no unresolved review threads.
 - Railway production deployments from main: Bot dd310517-6f32-4c1c-b8ce-b1a4b9cbce79 SUCCESS; API 6a30546a-5185-4395-9ae3-dd8ff21cac1d SUCCESS; Dashboard c96d4e46-020f-407d-9899-77849126a1fd SUCCESS; PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 SUCCESS. Environment status: all four services online, one replica each, zero warnings/criticals, zero recent failures and no pending work. Bot logs confirm Discord login as Calypsa#3430, connection to two guilds, scheduled worker startup and successful encrypted PostgreSQL backup upload.
 - Cost audit after deployment: current/projected bill $0, credits $3.95, agent and VM usage $0. No paid Cloud Agent, VM, Automation, or CLI/API dispatch was used. No database data, backups, branches or services were deleted.
+
+
+## Part 709 implementation handoff
+- Root cause: `massban_execute` was registered as a scheduled worker handler but omitted from `EXTERNAL_EFFECT_JOB_TYPES`. It could therefore miss the durable pre-side-effect marker and the expired-lease `delivery_unknown` guard used to prevent duplicate external actions.
+- Fix: classify approved massban execution as an external effect and add it to the existing lease-expiry regression matrix. This preserves the two-person approval gate and makes uncertain post-start execution fail closed for manual inspection.
+- Compatibility: no command/prefix/slash parity, help, RBAC, approval semantics, audit schema, database migration, API/Dashboard contract or lifecycle changes. No persisted requests or records were modified.
+- Validation/deployment: pending CI and production verification; do not mark complete until all checks pass.
