@@ -2442,6 +2442,6 @@ Finish the earlier ticket-transcript parity work by using one shared formatter i
 
 Reconcile the shared agent memory, release counters and Railway coordination records after Parts 720–726. The repository now records the actual production source branch, disabled Railway PR-review automation, and repeated Claude Sonnet 5.6 Cloud Agent task failures with HTTP 402 `Agent usage limit reached`; issue #172 remains open until a real agent successfully reads and follows the shared-memory handoff. PR #230 merged; PR and post-merge CI passed all seven jobs, Gemini review found no actionable findings, and Railway Bot/API/Dashboard/PostgreSQL deployments succeeded with 4/4 services online and zero warnings or recent failures.
 
-Part 728 — isolate invite-fetch failures from member lifecycle
+### Part 728 — isolate invite-fetch failures from member lifecycle
 
 Move invite snapshot fetches inside the existing best-effort exception boundaries for member attribution and guild snapshot synchronization. Unexpected invite-fetch errors no longer escape these helpers or interrupt the remainder of member-join processing. Added regression coverage for both helpers. PR #233 merged as `b92c9fc1df5cffdddfd1151d650972daaffbd652`; PR and post-merge CI passed all seven jobs; Gemini and Nemotron reviews completed without actionable findings. Bot/API/Dashboard/PostgreSQL deployments succeeded and production health verified 4/4 online.

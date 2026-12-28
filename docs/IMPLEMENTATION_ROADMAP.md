@@ -6689,7 +6689,7 @@ Part 726 closeout: PR #228 merged as `26a313b3525a5696206e702f4e4ae6cac546d46a`;
 - [x] Deploy and verify Bot `99fa75b1-b0a4-4612-b6a4-a28999618b5f`, API `109dc2fd-436c-46a9-9b98-3e67035fe2c6`, Dashboard `ea989713-778f-411d-8a0e-aaf9a25c676e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures, no pending work.
 
 
-## Phase 16 — Release Verification (Part 728): Invite-fetch failure isolation
+### Part 728 — Invite-fetch failure isolation
 
 - [x] Move Discord invite metadata fetches inside the best-effort exception boundaries for member attribution and guild snapshot synchronization.
 - [x] Ensure unexpected invite-fetch failures cannot abort the remaining member-join lifecycle.
