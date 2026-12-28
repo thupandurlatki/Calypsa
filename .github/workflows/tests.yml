@@ -13,6 +13,7 @@ on:
       # are validated by their pull_request event, avoiding duplicate matrices.
       - main
       - feat/core-foundation
+      - integration/reconcile-main-core-foundation-2026-12-28
   pull_request:
     branches:
       - main
