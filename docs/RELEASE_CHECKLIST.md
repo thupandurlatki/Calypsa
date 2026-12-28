@@ -1565,5 +1565,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add helper-level tests for message escaping, attachment/embed serialization and long content.
 - [x] Emit actor-attributed ticket_channel_delete_failed audit from slash when channel deletion fails.
 - [x] Preserve Part 725 archive-before-close, idempotency, archive failure protection and deletion ordering.
-- [ ] Pass PR CI and independent review.
-- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #217 and superseding PR #218.
+- [x] Pass PR CI #52336180248 and post-merge CI #52336694292; all 7 jobs passed on both, Gemini review no actionable findings.
+- [x] Merge PR #228 as `26a313b3525a5696206e702f4e4ae6cac546d46a`; port all useful unfinished work from PR #218: shared formatter in both adapters, helper-level transcript tests and slash deletion-failure audit.
+- [x] Close PR #218 as superseded while retaining its branch; close issue #217 after verification.
+- [x] Deploy Bot `69a54902-28e7-45ad-a8ff-e9ca1074298c`, API `244bdfc0-2f8c-4003-8611-67811eead9c3`, Dashboard `53c391b3-e3b8-4ebd-9509-04207737cb87`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
