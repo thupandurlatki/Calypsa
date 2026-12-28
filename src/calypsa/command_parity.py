@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import io
-import json
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -13,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import CommunityTicket
@@ -1064,22 +1064,7 @@ async def ticket_close(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
     messages = [message async for message in interaction.channel.history(limit=200, oldest_first=False)]
     messages.reverse()
-    transcript_entries: list[str] = []
-    for message in messages:
-        entry_lines = [
-            f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): "
-            f"{discord.utils.escape_mentions(message.content)}"
-        ]
-        for attachment in getattr(message, "attachments", ()):
-            entry_lines.append(
-                f"  Attachment: {attachment.filename} ({attachment.size} bytes) — {attachment.url}"
-            )
-        for embed in getattr(message, "embeds", ()):
-            entry_lines.append(
-                "  Embed: " + json.dumps(embed.to_dict(), ensure_ascii=False, sort_keys=True)
-            )
-        transcript_entries.append("\\n".join(entry_lines))
-    transcript = "\\n".join(transcript_entries)
+    transcript = build_ticket_transcript(messages)
     try:
         async with db.session() as session:
             service = CommunityWorkflowService(session)
@@ -1135,8 +1120,18 @@ async def ticket_close(interaction: discord.Interaction):
     await interaction.followup.send("Ticket closed. This channel will be removed in 10 seconds.", ephemeral=True)
     try:
         await interaction.channel.delete(delay=10)
-    except (discord.Forbidden, discord.HTTPException):
+    except (discord.Forbidden, discord.HTTPException) as exc:
         log.exception("Closed ticket channel %s could not be deleted.", interaction.channel.id)
+        if callable(audit_event):
+            try:
+                await audit_event(
+                    guild, "ticket_channel_delete_failed", actor_id=actor.id,
+                    target_id=item.opener_id, channel_id=interaction.channel.id,
+                    resource_type="community_ticket", resource_id=item.id,
+                    details={"error_type": type(exc).__name__},
+                )
+            except Exception:
+                log.exception("Could not audit ticket channel deletion failure for channel %s.", interaction.channel.id)
         await interaction.followup.send(
             f"The ticket is closed and its transcript is archived, but the channel could not be deleted (ID: {interaction.channel.id}). A staff member must remove it manually.",
             ephemeral=True,
