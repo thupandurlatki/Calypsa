@@ -94,6 +94,12 @@ def test_pg_dump_requires_postgresql_18_or_newer(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr(
         "calypsa.postgres_backups.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="", stderr="pg_dump (PostgreSQL) 18.4-1.pgdg13+1"),
+    )
+    assert _require_pg_dump_18_or_newer("/usr/bin/pg_dump").startswith("pg_dump (PostgreSQL) 18.4")
+
+    monkeypatch.setattr(
+        "calypsa.postgres_backups.subprocess.run",
         lambda *args, **kwargs: SimpleNamespace(stdout="pg_dump (PostgreSQL) 17.9", stderr=""),
     )
     with pytest.raises(RuntimeError, match="older than the PostgreSQL 18 server"):
