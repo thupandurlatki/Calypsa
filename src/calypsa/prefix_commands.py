@@ -1909,7 +1909,7 @@ class PrefixCommands(commands.Cog):
             return
         warning_text = "\n".join(f"• {item}" for item in combined_warnings) if combined_warnings else "All supported saved settings were restored."
         await ctx.reply(
-            f"Structure snapshot #{snapshot.id} restored successfully as {restored.mention}.\\n{warning_text}",
+            f"Structure snapshot #{snapshot.id} restored successfully as {restored.mention}.\n{warning_text}",
             mention_author=False,
         )
 
