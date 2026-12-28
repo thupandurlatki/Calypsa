@@ -459,7 +459,7 @@ class CalypsaBot(commands.Bot):
         if audit_action is None:
             return None
         try:
-            async for entry in guild.audit_logs(limit=6, action=audit_action):
+            async for entry in guild.audit_logs(limit=20, action=audit_action):
                 if getattr(entry.target, "id", None) == target_id:
                     age = (discord.utils.utcnow() - entry.created_at).total_seconds()
                     if 0 <= age <= 15:
