@@ -517,7 +517,10 @@ async def test_automod_message_delete_ambiguous_outcome_is_recorded_without_fals
         channel=SimpleNamespace(id=7004),
         attachments=[],
     )
-    message.delete = AsyncMock(side_effect=error)
+    async def delete_message_contract(*, delay=None):
+        return None
+
+    message.delete = AsyncMock(spec=delete_message_contract, side_effect=error)
     session = Mock()
     session.add = Mock()
     session.commit = AsyncMock()
@@ -556,7 +559,10 @@ async def test_automod_message_delete_definitive_permission_rejection_stays_fail
         channel=SimpleNamespace(id=7104),
         attachments=[],
     )
-    message.delete = AsyncMock(side_effect=discord.Forbidden(
+    async def delete_message_contract(*, delay=None):
+        return None
+
+    message.delete = AsyncMock(spec=delete_message_contract, side_effect=discord.Forbidden(
         SimpleNamespace(status=403, reason="Forbidden", headers={}),
         {"message": "Missing permission"},
     ))
