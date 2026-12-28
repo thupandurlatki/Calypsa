@@ -56,6 +56,14 @@ def _lease_inputs(
 def _safe_error(value: str) -> str:
     """Remove common credential formats before persisting worker diagnostics."""
     safe = str(value)
+    # Exception messages from database and HTTP clients can include complete
+    # connection URLs. Strip URL userinfo (including percent-encoded passwords)
+    # while retaining the scheme, host, port and database/path for diagnosis.
+    safe = re.sub(
+        r"(?i)\\b([a-z][a-z0-9+.-]*://)[^\\s/?#@]+@",
+        r"\\1[REDACTED]@",
+        safe,
+    )
     safe = re.sub(r"github_pat_[A-Za-z0-9_]+", "[REDACTED]", safe)
     safe = re.sub(r"gh[pousr]_[A-Za-z0-9]{20,}", "[REDACTED]", safe)
     safe = re.sub(r"[A-Za-z0-9_-]{24,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{20,}", "[REDACTED]", safe)
