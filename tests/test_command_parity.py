@@ -486,3 +486,14 @@ def test_persistent_role_commands_have_prefix_slash_parity():
     slash_snapshots = {command.name for command in slash_snapshots_group.commands}
     assert prefix_persist == slash_persist == {"add", "remove", "list"}
     assert prefix_snapshots == slash_snapshots == {"status", "enable", "disable", "clear"}
+
+
+
+def test_quarantine_disable_slash_passes_domain_objects_to_service():
+    """Guard the slash adapter against passing raw IDs to the object-based service API."""
+    import inspect
+    from calypsa.command_parity import quarantine_disable
+
+    source = inspect.getsource(quarantine_disable.callback)
+    assert "QuarantineService(session).disable(guild, actor)" in source
+    assert "QuarantineService(session).disable(guild.id, actor.id)" not in source
