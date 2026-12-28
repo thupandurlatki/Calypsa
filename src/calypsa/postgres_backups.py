@@ -47,7 +47,6 @@ def backup_configuration_ready() -> bool:
         "GOOGLE_DRIVE_CLIENT_ID",
         "GOOGLE_DRIVE_CLIENT_SECRET",
         "GOOGLE_DRIVE_REFRESH_TOKEN",
-        "GOOGLE_DRIVE_FOLDER_ID",
     )
     return (
         os.getenv(names[0], "").strip().lower() == "true"
