@@ -59,3 +59,16 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Scope: list all object versions, include hidden/noncurrent versions in the storage cap, and prune by exact VersionId only after full remote checksum verification. Add fake-client regression tests and synchronize backup docs, roadmap, checklist, README and shared memory.
 - Compatibility: no command, RBAC, audit, migration, Dashboard/API contract or scheduler lifecycle changes.
 - Railway: no production changes have been applied by this entry; deployment remains gated on CI and PR review.
+
+
+
+### 2026-12-28 — Part 704 production verification
+
+- Owner: ChatGPT implementation
+- Status: Completed, merged and deployed.
+- PR: #179, merged into `main` as `69b46150416d9f6595e3bd30a8e452634aac2210`.
+- CI: Tests workflow run #3045 passed all seven jobs: Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Both independent advisory review workflows completed; Gemini found no actionable findings. Nemotron's event-loop concern was a false positive because `create_postgres_backup` already invokes the synchronous S3 pipeline via `asyncio.to_thread`; its DeleteMarker concern does not represent stored backup payload bytes (B2's API returns delete markers separately from object versions).
+- Railway production: Bot deployment `c6a912e1-6569-4581-a4d6-0d7bbbf40055`, API deployment `0c92adc9-2a53-4cd0-a6b4-bf2289542019`, Dashboard deployment `d7d8df5d-f2fa-46aa-8e8c-c7fbacc21d68` all SUCCESS. Postgres remained online; all four services reported online with zero warnings, critical issues or recent failures.
+- Backup verification: Bot log at 2026-12-28 10:31:44 UTC reported encrypted object `postgresql/calypsa-postgres-20261228T103140Z-25590aa8.dump.aes`, 237,118 bytes, SHA-256 `814db924647e0a798d4d14e0e864227f7dbc105aa196d8c77d04a31fae9f5ef4`. The success log is emitted only after remote size/metadata checks and full download/SHA-256 comparison.
+- Compatibility: no command surfaces, prefix/slash parity, help text, RBAC, audit events, Dashboard/API contracts, database schema or migrations changed. No database data or existing backup objects were manually deleted.
+- Cost: Railway trial billing still reports $3.95 credits, $0 agent usage, $0 current/projected bill. No Railway Cloud Agent, VM or Automation was launched.
