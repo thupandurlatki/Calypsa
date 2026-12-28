@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 726. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety. Part 727 shared-agent documentation reconciliation is in progress.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 727. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -245,3 +245,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52336180248 and post-merge CI #52336694292 passed all 7 jobs; Gemini review no actionable findings.
 - Railway Bot `69a54902-28e7-45ad-a8ff-e9ca1074298c`, API `244bdfc0-2f8c-4003-8611-67811eead9c3`, Dashboard `53c391b3-e3b8-4ebd-9509-04207737cb87`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - PR #218 closed as superseded without deleting its branch; issue #217 completed. No schema/migration/RBAC/API/Dashboard/lifecycle redesign.
+
+
+## Part 727 completed (2026-12-29)
+
+- Tracking issue #229; PR #230 merged as `77e61834f2bc1702a071b21173db36c74fa8c3a6`.
+- Reconciled the README/roadmap/release-checklist counters and shared memory after Parts 720–726. Updated Railway Agent coordination notes to reflect the disabled PR-review automation and repeated Claude Sonnet 5.6 task failures with HTTP 402 `Agent usage limit reached`.
+- PR CI #52398156349 and post-merge push CI #52398491897 passed all seven jobs: Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini PR review completed successfully with no actionable findings. Nemotron's free-model review path was rate-limited (HTTP 429) and was not retried with paid credits.
+- Railway production deployments on the merged main commit: Bot `99fa75b1-b0a4-4612-b6a4-a28999618b5f`, API `109dc2fd-436c-46a9-9b98-3e67035fe2c6`, Dashboard `ea989713-778f-411d-8a0e-aaf9a25c676e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS. Environment health: 4/4 online, zero warnings/criticals/recent failures, no pending work.
+- Issue #172 remains open because no Cloud Agent task has successfully completed the shared-memory onboarding/handoff acceptance test. No paid dispatch workaround, plan/billing change, database mutation, data/backup deletion, branch deletion or service deletion was performed.
