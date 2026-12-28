@@ -140,3 +140,13 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Railway: Bot 89bf3cee-4e69-45bb-bd86-0c6c65e4390a, API d04647a2-692c-45ff-94d7-4a0b3ee5bd23, Dashboard 4f3dbd63-23ea-4435-882e-72ee7daa73bd all SUCCESS; PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 remained SUCCESS. Runtime checks confirmed Discord login/two guilds, scheduler startup, API readiness and Dashboard /health/ready HTTP 200. Backup upload also succeeded.
 - Cost: current/projected bill $0, credits $3.95, Agent/VM usage $0.
 - Compatibility: no command, prefix/slash, help, RBAC, audit, schema/migration, API/Dashboard contract or lifecycle changes. No user data, backups, branches or services deleted.
+
+### 2026-12-28 — Part 713 Dashboard server-selection race
+
+- Owner: ChatGPT implementation; Claude Sonnet 5.6 agents are auditing the broader bot and Dashboard/API surface in parallel.
+- Status: PR #196 open; CI and production verification pending.
+- Finding: a delayed server-list refresh used the guild ID captured when refresh began. If the user selected another guild before the response arrived, the old refresh could switch the UI back to the stale guild.
+- Fix: track the current selected guild and selection request generation. A refresh only reloads the workspace if the selection has not changed; if the current guild is absent from the refreshed list, clear it and invalidate pending workspace responses.
+- Regression: deferred refresh response after selecting another guild must preserve the newer selection and avoid an extra stale workspace request.
+- Compatibility: no command/prefix/slash/help, RBAC, audit persistence, API schema, database migration, or service lifecycle changes.
+- PR: #196 (`fix/dashboard-refresh-selection-race` → `main`).
