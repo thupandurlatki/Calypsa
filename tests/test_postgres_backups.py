@@ -247,3 +247,30 @@ def test_b2_storage_cap_counts_noncurrent_versions_before_upload(tmp_path) -> No
 
     assert client.uploaded is None
     assert client.deleted == []
+
+
+
+def test_b2_retention_keeps_versions_at_exact_storage_and_retention_limits(tmp_path) -> None:
+    now = datetime.now(UTC)
+    client = _FakeVersionedB2Client([
+        {
+            "Key": "postgresql/existing.dump.aes",
+            "VersionId": "version-existing",
+            "Size": 16,
+            "LastModified": now - timedelta(days=1),
+        }
+    ])
+    encrypted = tmp_path / "backup.dump.aes"
+    encrypted.write_bytes(b"new-backup-bytes")
+    checksum = hashlib.sha256(encrypted.read_bytes()).hexdigest()
+
+    _upload_and_prune(
+        client,
+        _backup_test_config(retention_count=2, max_bucket_bytes=32),
+        encrypted,
+        checksum,
+        "postgresql/newest.dump.aes",
+    )
+
+    assert len(client.versions) == 2
+    assert client.deleted == []
