@@ -40,6 +40,8 @@ A second project named `thorough-blessing` exists but currently has no services.
 - Two historical diagnosis tasks are visible in the production environment; both are completed and are not evidence of live ChatGPT-to-Railway-Agent dispatch.
 - Keep GitHub issue #172 open until a real task can be launched, its agent reads `AGENTS.md`, `docs/AGENT_MEMORY.md` and `docs/AGENT_COORDINATION.md`, and a future task demonstrates adherence. Do not claim the acceptance criteria are met prematurely.
 - Latest observed Railway billing state during this audit: trial plan, current/projected bill $0, credits balance $3.95, agent usage $0, VM usage $0. Do not infer that advertised model availability is free; verify cost before any agent launch.
+- Railway support clarified on 2026-12-28 that `run-cloud-agent-task` is listed by its hosted MCP server and is the only tool that starts a new Cloud Agent; task creation is billable. Support could not identify why the tool is absent from this ChatGPT session and said the report is part of its tracking record. Railway CLI (`railway ca task run`) and the public API `cloudAgentTaskDispatch` mutation are alternative dispatch paths, but they also start billable tasks. Do not use either workaround silently or claim direct dispatch works. Preserve credits and wait for the missing MCP action unless the user explicitly approves a cost-checked paid dispatch.
+- Issue #172 remains open: the acceptance criteria requiring an actual new-agent read/adherence test are not yet met.
 
 ## Important implementation notes
 - The README documents massban as capped at five members, with independent staff approval by default and an explicit RBAC bypass permission.
