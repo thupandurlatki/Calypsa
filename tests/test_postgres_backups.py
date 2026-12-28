@@ -13,7 +13,6 @@ def test_backup_is_disabled_by_default(monkeypatch):
         "CALYPSA_POSTGRES_BACKUP_ENABLED", "DATABASE_URL",
         "CALYPSA_BACKUP_FERNET_KEY", "GOOGLE_DRIVE_CLIENT_ID",
         "GOOGLE_DRIVE_CLIENT_SECRET", "GOOGLE_DRIVE_REFRESH_TOKEN",
-        "GOOGLE_DRIVE_FOLDER_ID",
     ):
         monkeypatch.delenv(name, raising=False)
     assert backups.backup_configuration_ready() is False
@@ -26,7 +25,6 @@ def test_backup_requires_explicit_enable_and_all_credentials(monkeypatch):
     monkeypatch.setenv("GOOGLE_DRIVE_CLIENT_ID", "client")
     monkeypatch.setenv("GOOGLE_DRIVE_CLIENT_SECRET", "secret")
     monkeypatch.setenv("GOOGLE_DRIVE_REFRESH_TOKEN", "refresh")
-    monkeypatch.setenv("GOOGLE_DRIVE_FOLDER_ID", "folder")
     assert backups.backup_configuration_ready() is True
     monkeypatch.setenv("CALYPSA_POSTGRES_BACKUP_ENABLED", "yes")
     assert backups.backup_configuration_ready() is False
