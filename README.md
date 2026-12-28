@@ -2301,8 +2301,16 @@ deployments succeeded; the bot logged in, the API started, Dashboard Nginx
 workers started, and PostgreSQL remained healthy. No command syntax, RBAC
 policy, audit semantics, schema or migration changes.
 
+### Part 704 — Backblaze B2 version-aware PostgreSQL backup retention
 
-
+Backblaze B2 buckets are always versioned, so the previous versioning guard
+prevented every backup upload. The worker now accounts for all object versions,
+includes noncurrent data in the storage cap, and prunes old backups by exact
+VersionId only after the replacement upload is fully verified. Python 3.11,
+3.12 and 3.13 tests, PostgreSQL integration, Dashboard build/tests,
+security-quality checks and container builds passed. Production Bot, API and
+Dashboard deployments succeeded, and the first encrypted B2 backup was
+uploaded and verified by downloading it and matching its complete SHA-256.
 
 
 ### Part 706 — Railway Cloud Agent dispatch support clarification
@@ -2315,13 +2323,3 @@ were preserved, and GitHub issue #172 remains open until direct dispatch and a
 real shared-instructions adherence test can be verified. This is a coordination
 and documentation-only change; no bot, API, Dashboard, database or command
 runtime behavior changed.
-### Part 704 — Backblaze B2 version-aware PostgreSQL backup retention
-
-Backblaze B2 buckets are always versioned, so the previous versioning guard
-prevented every backup upload. The worker now accounts for all object versions,
-includes noncurrent data in the storage cap, and prunes old backups by exact
-VersionId only after the replacement upload is fully verified. Python 3.11,
-3.12 and 3.13 tests, PostgreSQL integration, Dashboard build/tests,
-security-quality checks and container builds passed. Production Bot, API and
-Dashboard deployments succeeded, and the first encrypted B2 backup was
-uploaded and verified by downloading it and matching its complete SHA-256.
