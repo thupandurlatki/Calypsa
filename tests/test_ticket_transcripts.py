@@ -13,7 +13,7 @@ def test_ticket_transcript_includes_escaped_message_attachment_and_embed_metadat
     message = SimpleNamespace(
         created_at=datetime(2026, 12, 28, tzinfo=UTC),
         author=SimpleNamespace(id=123),
-        content="Please review @everyone and <@456>.",
+        content="Please review @everyone, @here and <@456>.",
         attachments=[SimpleNamespace(filename="evidence.png", size=2048, url="https://cdn.example/evidence.png")],
         embeds=[_FakeEmbed()],
     )
@@ -23,6 +23,7 @@ def test_ticket_transcript_includes_escaped_message_attachment_and_embed_metadat
     assert "2026-12-28T00:00:00+00:00" in transcript
     assert "123" in transcript
     assert "@\u200beveryone" in transcript
+    assert "@\u200bhere" in transcript
     assert "<@456>" in transcript
     assert "Attachment: evidence.png (2048 bytes) — https://cdn.example/evidence.png" in transcript
     assert '"title": "Staff update"' in transcript
