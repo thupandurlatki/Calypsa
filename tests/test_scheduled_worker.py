@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.channel_management import ChannelManagementError
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.massban_approvals import MassbanApprovalError
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
 from calypsa.moderation import ModerationOutcomeUnknown, ModerationPartialOutcome
 from calypsa.scheduler import EXTERNAL_EFFECT_JOB_TYPES, SchedulerError, SchedulerService
@@ -469,7 +470,8 @@ async def test_definite_channel_action_rejection_remains_terminal_failure():
     ("error", "expected_status"),
     [
         (RuntimeError("database persistence failed after a partial massban"), "delivery_unknown"),
-        (SchedulerError("Massban approval claim is no longer valid."), "failed"),
+        (MassbanApprovalError("Could not persist a started target result."), "delivery_unknown"),
+        (SchedulerError("Massban payload failed preflight validation."), "failed"),
     ],
 )
 @pytest.mark.asyncio
@@ -500,7 +502,10 @@ async def test_massban_worker_failure_is_quarantined_or_terminal(error, expected
             stored = await session.get(ScheduledJob, job.id)
             assert stored.status == expected_status
             assert stored.attempts == 1
-            assert stored.delivery_started_at is not None
+            if expected_status == "delivery_unknown":
+                assert stored.delivery_started_at is not None
+            else:
+                assert stored.delivery_started_at is None
             if expected_status == "delivery_unknown":
                 events = (await session.scalars(select(AuditLogEntry).where(
                     AuditLogEntry.guild_id == 900,
