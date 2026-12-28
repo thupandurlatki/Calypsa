@@ -142,8 +142,10 @@ async def _upload_encrypted_backup(
             f"{DRIVE_UPLOAD_API}/files",
             params={"uploadType": "multipart", "fields": "id,name,createdTime"},
             headers={"Authorization": f"Bearer {token}"},
-            data={"metadata": json.dumps(metadata, separators=(",", ":"))},
-            files={"file": (name, stream, "application/octet-stream")},
+            files={
+                "metadata": (None, json.dumps(metadata, separators=(",", ":")), "application/json"),
+                "file": (name, stream, "application/octet-stream"),
+            },
         )
     if response.status_code not in {200, 201}:
         raise PostgresBackupError(f"Google Drive upload failed (HTTP {response.status_code}).")
