@@ -393,6 +393,33 @@ describe("Calypsa dashboard", () => {
     expect(screen.getByRole("region", { name: "Servers you manage" })).toHaveAttribute("aria-busy", "false");
   });
 
+  it("keeps a newer server selection when a refresh started for the previous server resolves", async () => {
+    const secondGuild = { ...guild, id: "20", name: "Second Server" };
+    let resolveRefresh!: (response: Response) => void;
+    const pendingRefresh = new Promise<Response>((resolve) => {
+      resolveRefresh = resolve;
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild, secondGuild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockReturnValueOnce(pendingRefresh)
+      .mockResolvedValueOnce(jsonResponse(workspace({ guild: secondGuild })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const refreshButton = await screen.findByRole("button", { name: "Refresh servers" });
+    fireEvent.click(refreshButton);
+    fireEvent.click(await screen.findByRole("button", { name: /second server/i }));
+
+    expect(await screen.findByRole("heading", { name: "Second Server" })).toBeInTheDocument();
+    resolveRefresh(jsonResponse({ guilds: [guild, secondGuild] }));
+
+    await waitFor(() => expect(refreshButton).toBeEnabled());
+    expect(screen.getByRole("heading", { name: "Second Server" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
   it("clears a selected workspace when a refresh revokes server access", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))

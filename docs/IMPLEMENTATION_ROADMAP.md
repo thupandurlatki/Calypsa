@@ -6592,3 +6592,7 @@ Keep the audit Apply/Clear/Refresh controls focusable while loading by using `ar
 ### Part 712 — redact credentials embedded in scheduled-job diagnostic URLs
 
 Harden the shared scheduler diagnostic sanitizer to remove URL userinfo (including percent-encoded credentials) from database, Redis and HTTP-style connection strings before persistence. Preserve scheme, host, port and path for useful troubleshooting. Extend the existing failure-diagnostic persistence regression to cover PostgreSQL and Redis URLs while retaining token/secret redaction checks. No command, prefix/slash, help, RBAC, audit semantics, schema/migration, API/Dashboard contract or service lifecycle changes.
+
+### Part 713 — preserve the latest Dashboard server selection during list refresh
+
+A server-list refresh must not restore a guild ID captured by an older render after the user has selected another guild while the request is pending. Track the latest selection and request generation, reload the workspace only if selection is unchanged, and still clear access that the refreshed list revokes. Add a deferred-response regression test. No bot command, prefix/slash, help, RBAC, audit, API schema, database migration, or service lifecycle changes. PR #196 is open; validation and production closeout are pending.

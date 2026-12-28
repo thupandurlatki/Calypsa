@@ -110,3 +110,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway deployments triggered from main: Bot 89bf3cee-4e69-45bb-bd86-0c6c65e4390a SUCCESS; API d04647a2-692c-45ff-94d7-4a0b3ee5bd23 SUCCESS; Dashboard 4f3dbd63-23ea-4435-882e-72ee7daa73bd SUCCESS; PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 remained SUCCESS. Bot logs confirmed PostgreSQL connection, login as Calypsa#3430, two guilds, scheduler startup and a successful encrypted backup upload. API readiness succeeded; Dashboard /health/ready returned HTTP 200.
 - Railway billing after deployment: current/projected bill $0; credits $3.95; resource usage $0.18; projected usage $0.24; Agent/VM usage $0.
 - Compatibility: no commands, prefix/slash parity, help, RBAC, audit semantics, schema/migrations, API/Dashboard contracts or lifecycle hooks changed. No database data, backups, branches or services were deleted.
+
+## Part 713 in progress (2026-12-28)
+
+- PR #196 (`fix/dashboard-refresh-selection-race`) addresses a Dashboard race where a delayed guild-list refresh could override a newer user selection.
+- The implementation tracks the latest selected guild and selection request generation; a refresh does not reload a stale selection, and still clears a currently selected guild if access has been revoked.
+- A deferred-response regression test covers selecting guild B while a refresh started on guild A is pending.
+- CI and production verification are pending; do not mark complete until Dashboard tests/build, full CI, compatibility review and Railway health checks pass.

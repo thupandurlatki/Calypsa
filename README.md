@@ -2358,3 +2358,7 @@ Audit Apply/Clear/Refresh controls remain keyboard-focusable while requests are 
 ### Part 712 — redact credentials embedded in scheduled-job diagnostic URLs
 
 Scheduled-job failure diagnostics now redact URI userinfo before persisting errors, preventing database/Redis/HTTP connection-string usernames and percent-encoded passwords from appearing in stored job diagnostics. Scheme, host, port and path remain available for troubleshooting. Regression coverage verifies PostgreSQL and Redis URL credentials alongside existing token/secret redaction. No command, RBAC, audit contract, schema/migration, API/Dashboard contract or lifecycle changes.
+
+### Part 713 — preserve Dashboard server selection during refresh
+
+Prevent a delayed server-list refresh from switching the dashboard back to a previously selected guild after the user has already selected another server. The refresh now checks the latest selection generation, retains current access revocation handling, and has a deferred-response regression test. PR #196 is open; CI and production verification are pending.

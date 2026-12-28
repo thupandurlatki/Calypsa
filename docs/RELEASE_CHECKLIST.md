@@ -1402,3 +1402,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Compatibility pass: no command/prefix/slash, dynamic help, RBAC, audit contract, schema/migrations, API/Dashboard contract or lifecycle changes.
 - [x] Deploy Bot, API and Dashboard from main; verify Bot login and two-guild connection, scheduler startup, API readiness, Dashboard /health/ready HTTP 200 and PostgreSQL health.
 - [x] Confirm Railway billing remains $0 with $3.95 credits and no paid Agent/VM usage.
+
+## Part 713 — preserve the latest Dashboard server selection during list refresh
+
+- [x] Reproduce the race where a refresh started for guild A resolves after the user selects guild B.
+- [x] Track the latest selected guild and selection request generation; do not restore a stale selection after refresh.
+- [x] Keep revocation behavior: clear the current selection if the refreshed list no longer grants access.
+- [x] Add a deferred-response regression test asserting the newer guild remains selected and no stale workspace request is issued.
+- [ ] Pass Dashboard tests and production build, plus the full CI matrix.
+- [ ] Complete compatibility review and production deployment/health verification.
