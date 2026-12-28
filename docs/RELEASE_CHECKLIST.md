@@ -1469,3 +1469,11 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Pass release-documentation consistency and full CI checks.
 - [ ] Merge documentation PR and verify Bot/API/Dashboard/PostgreSQL production health.
 - [ ] Close tracking issue #206 only after merge, CI and deployment verification.
+
+
+## Part 718 — slash quarantine-disable contract repair
+
+- [x] Fix `/quarantine disable` to pass `guild, actor` objects to `QuarantineService.disable()`.
+- [x] Add regression coverage preventing the raw-ID call from returning.
+- [x] Compatibility review: prefix/slash parity remains aligned; `automod.manage` RBAC, audit event and persistence behavior remain in the service; no schema/migration/API/Dashboard/lifecycle changes.
+- [ ] PR CI, independent reviews, post-merge CI and Railway production verification.
