@@ -534,3 +534,23 @@ def test_structure_recovery_confirm_slash_quarantines_ambiguous_outcomes():
     assert "outcome_unknown=outcome_unknown" in source
     assert "The snapshot remains locked for recovery; do not request it again." in source
     assert "The snapshot is available for a new authorization request." in source
+
+
+
+def test_roles_autorole_disable_slash_preserves_actor_attribution():
+    import inspect
+    from calypsa.command_parity import roles_autorole
+
+    source = inspect.getsource(roles_autorole.callback)
+    assert "clear_autorole(guild.id, actor.id)" in source
+    assert "clear_autorole(guild.id)" not in source
+
+
+def test_roles_reaction_remove_slash_preserves_actor_attribution():
+    import inspect
+    from calypsa.command_parity import roles_reaction_remove
+
+    source = inspect.getsource(roles_reaction_remove.callback)
+    assert "_, db, guild, actor = ctx" in source
+    assert "remove_reaction_role(guild.id, mid, emoji, actor.id)" in source
+    assert "remove_reaction_role(guild.id, mid, emoji)" not in source
