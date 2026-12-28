@@ -211,6 +211,11 @@ def _list_backup_objects(client, config: BackupConfig) -> list[dict]:
 
 def _upload_and_prune(client, config: BackupConfig, encrypted_path: Path, checksum: str, object_key: str) -> None:
     client.head_bucket(Bucket=config.bucket)
+    acl = client.get_bucket_acl(Bucket=config.bucket)
+    for grant in acl.get("Grants", []):
+        grantee = grant.get("Grantee", {})
+        if grantee.get("URI", "").endswith(("/AllUsers", "/AuthenticatedUsers")):
+            raise RuntimeError("B2 bucket ACL is public; refusing to upload database backups.")
     versioning = client.get_bucket_versioning(Bucket=config.bucket)
     if versioning.get("Status") == "Enabled":
         raise RuntimeError("B2 bucket versioning is enabled; refusing uploads that could accumulate hidden old versions.")
@@ -236,6 +241,16 @@ def _upload_and_prune(client, config: BackupConfig, encrypted_path: Path, checks
     metadata = remote.get("Metadata", {})
     if int(remote.get("ContentLength", -1)) != encrypted_size or metadata.get("sha256") != checksum:
         raise RuntimeError("Uploaded backup failed remote size/checksum-metadata verification.")
+    downloaded = client.get_object(Bucket=config.bucket, Key=object_key)
+    remote_digest = hashlib.sha256()
+    body = downloaded["Body"]
+    try:
+        while chunk := body.read(_CHUNK_BYTES):
+            remote_digest.update(chunk)
+    finally:
+        body.close()
+    if remote_digest.hexdigest() != checksum:
+        raise RuntimeError("Uploaded backup failed full remote SHA-256 verification.")
 
     objects = _list_backup_objects(client, config)
     ordered = sorted(objects, key=lambda item: item.get("LastModified", datetime.min.replace(tzinfo=UTC)), reverse=True)
