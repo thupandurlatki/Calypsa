@@ -7,6 +7,7 @@ import sys
 
 from calypsa.bot import CalypsaBot
 from calypsa.config import Settings
+from calypsa.postgres_backups import run_backup_scheduler
 
 
 def configure_logging(level: str) -> None:
@@ -22,8 +23,16 @@ async def run() -> None:
     settings = Settings.from_env()
     configure_logging(settings.log_level)
     bot = CalypsaBot(settings)
-    async with bot:
-        await bot.start(settings.discord_token)
+    backup_task = asyncio.create_task(run_backup_scheduler(settings.database_url), name="calypsa-postgres-backups")
+    try:
+        async with bot:
+            await bot.start(settings.discord_token)
+    finally:
+        backup_task.cancel()
+        try:
+            await backup_task
+        except asyncio.CancelledError:
+            pass
 
 
 def main() -> None:
