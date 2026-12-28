@@ -2994,7 +2994,6 @@ def test_bot_enables_invite_gateway_intent():
 @pytest.mark.asyncio
 async def test_sticky_refresh_deletes_previous_message_with_supported_signature(monkeypatch):
     import asyncio
-    from collections import defaultdict
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
@@ -3043,7 +3042,7 @@ async def test_sticky_refresh_deletes_previous_message_with_supported_signature(
     )
     bot = SimpleNamespace(
         database=Database(),
-        _sticky_locks=defaultdict(asyncio.Lock),
+        _sticky_locks=tuple(asyncio.Lock() for _ in range(64)),
     )
 
     await CalypsaBot._handle_sticky_message(bot, message)
