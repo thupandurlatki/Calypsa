@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.channel_management import ChannelManagementError
 from calypsa.community_workflows import CommunityWorkflowService
-from calypsa.massban_approvals import MassbanApprovalError
+from calypsa.massban_approvals import MassbanApprovalError, MassbanExecutionOutcomeUnknown
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
 from calypsa.moderation import ModerationOutcomeUnknown, ModerationPartialOutcome
 from calypsa.scheduler import EXTERNAL_EFFECT_JOB_TYPES, SchedulerError, SchedulerService
@@ -134,13 +134,13 @@ async def test_massban_handler_preserves_ambiguous_approval_errors(monkeypatch):
     )
 
     async def fail_after_possible_side_effect(*_args, **_kwargs):
-        raise MassbanApprovalError("Could not persist a target result after execution started.")
+        raise MassbanExecutionOutcomeUnknown("Could not persist a target result after execution started.")
 
     monkeypatch.setattr(
         "calypsa.scheduled_worker.execute_approved_massban",
         fail_after_possible_side_effect,
     )
-    with pytest.raises(MassbanApprovalError, match="Could not persist"):
+    with pytest.raises(MassbanExecutionOutcomeUnknown, match="Could not persist"):
         await worker._execute_approved_massban(
             900, {"request_id": 123, "reviewer_id": reviewer.id}, 456,
         )
@@ -492,7 +492,7 @@ async def test_definite_channel_action_rejection_remains_terminal_failure():
     ("error", "expected_status"),
     [
         (RuntimeError("database persistence failed after a partial massban"), "delivery_unknown"),
-        (MassbanApprovalError("Could not persist a started target result."), "delivery_unknown"),
+        (MassbanExecutionOutcomeUnknown("Could not persist a started target result."), "delivery_unknown"),
         (SchedulerError("Massban payload failed preflight validation."), "failed"),
     ],
 )
