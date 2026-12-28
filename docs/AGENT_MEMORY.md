@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 704.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 711.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
