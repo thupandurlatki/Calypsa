@@ -554,3 +554,18 @@ def test_roles_reaction_remove_slash_preserves_actor_attribution():
     assert "_, db, guild, actor = ctx" in source
     assert "remove_reaction_role(guild.id, mid, emoji, actor.id)" in source
     assert "remove_reaction_role(guild.id, mid, emoji)" not in source
+
+
+
+def test_ticket_open_slash_cleans_up_partial_channel_and_audits_outcomes():
+    import inspect
+    from calypsa.command_parity import ticket_open
+
+    source = inspect.getsource(ticket_open.callback)
+    assert "except IntegrityError:" in source
+    assert "except Exception:" in source
+    assert "await channel.delete(reason=\"Calypsa ticket creation failed before persistence\")" in source
+    assert "ticket_channel_cleanup_failed" in source
+    assert '"ticket_opened"' in source
+    assert "item = await CommunityWorkflowService(session).create_ticket(guild.id, channel.id, actor.id)" in source
+    assert "await interaction.response.defer(ephemeral=True)" in source
