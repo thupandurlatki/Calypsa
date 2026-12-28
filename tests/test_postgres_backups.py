@@ -10,6 +10,7 @@ import pytest
 from cryptography.exceptions import InvalidTag
 
 from calypsa.postgres_backups import (
+    BackupConfig,
     _database_connection_env,
     _decrypt_bytes,
     _encrypt_bytes,
@@ -17,7 +18,6 @@ from calypsa.postgres_backups import (
     _require_pg_dump_18_or_newer,
     _sha256_file,
     _upload_and_prune,
-    BackupConfig,
     load_backup_config,
 )
 
