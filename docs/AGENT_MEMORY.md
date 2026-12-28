@@ -168,3 +168,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52324662561 and post-merge CI #52325028758 passed all seven jobs. Gemini and Nemotron reviews succeeded.
 - Railway Bot `f093e420-ebe8-4e0b-89a6-f2a3be58f96c`, API `8bc43c4a-a19f-40f8-92d8-5cf85e8c4aff`, Dashboard `423f2517-4b59-4f1e-81a0-c215f6dd87fa`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; production health 4/4 online, one replica each, zero warnings/criticals and zero recent failures.
 - No runtime code, database, secrets, Railway configuration or service resources changed. Issue #172 remains open because direct Railway Cloud Agent dispatch and instruction-adherence verification are still blocked by the Agent usage limit/tooling boundary.
+
+
+## Part 719 in progress (2026-12-28)
+
+- Tracking issue #205; branch `fix/part-719-quarantine-disable-slash-contract`.
+- Finding: `/quarantine disable` passed raw `guild.id`/`actor.id` to `QuarantineService.disable()`, which requires `discord.Guild` and `discord.Member` objects. The prefix adapter already passed the correct objects.
+- Fix: pass `guild, actor` and add regression coverage. Preserve `automod.manage` RBAC, audit event, guild-scoped transaction lock and database persistence behavior.
+- No destructive database operation. Production validation pending.
