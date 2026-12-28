@@ -144,10 +144,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway Cloud Agent attempts using `claude-sonnet-5-6` currently fail before agent work begins with HTTP 402 `Agent usage limit reached`. Do not repeatedly retry or raise usage limits without a separate cost review. The repository remains the shared durable project context.
 
 
-## Part 717 in progress (2026-12-28)
+## Part 717 completed (2026-12-28)
 
-- Tracking issue #203; branch fix/security-alert-cooldown-capacity.
-- Finding: SecurityEventTracker.alert_ready() previously evicted the oldest active cooldown when the bounded map was full. High-cardinality key churn could therefore reset a still-active anti-raid, anti-nuke or honeypot alert suppression window.
+- Tracking issue #203; code PR #204 merged as `0028b719d146945774a90cea05d0e0041e1780bf`.
+- Finding: SecurityEventTracker.alert_ready() previously evicted the oldest active cooldown when the bounded map was full. High-cardinality key churn could reset a still-active anti-raid, anti-nuke or honeypot alert suppression window.
 - Fix: reclaim expired entries only; if all slots remain active, return False and suppress the new alert. Existing active cooldowns remain intact. Event-window LRU eviction remains independent.
-- Caller audit: the three bot.py call sites treat False as no alert; honeypot message deletion occurs before the alert check and still returns True to block the offending message.
-- Regression test updates cover active cooldown preservation, fail-closed admission, and deterministic expiry reclamation. CI and production validation pending.
+- Caller audit: all three bot.py call sites treat False as no alert; honeypot message deletion occurs before the alert check and still returns True to block the offending message.
+- PR CI #52322498184 and post-merge CI #52322925133 passed all 7 jobs. Gemini and Nemotron reviews succeeded.
+- Railway Bot `8655f939-6f95-496a-b597-097dc058c0c2`, API `013ff2c9-55b9-4758-84c9-1178fee53bac`, Dashboard `1bd74021-c7b3-421a-821e-b5f2c2aba94a`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
+- No command, RBAC, audit schema, database migration, API/Dashboard contract or lifecycle changes. No data, backups, branches or services were deleted.
