@@ -116,3 +116,10 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - CI PR run #52288049403 and post-merge run #52288470641 passed all seven jobs: Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini and Nemotron reviews had no actionable findings.
 - Railway: Bot dd310517-6f32-4c1c-b8ce-b1a4b9cbce79, API 6a30546a-5185-4395-9ae3-dd8ff21cac1d, Dashboard c96d4e46-020f-407d-9899-77849126a1fd, PostgreSQL 6127b4c1-1a7b-48f5-beba-7d761bce03dc all SUCCESS. All four services online, no warnings/criticals, no recent failures, no pending work. Bot logged in as Calypsa#3430, connected to two guilds, scheduled worker started and encrypted PostgreSQL backup uploaded successfully.
 - Cost: current/projected bill $0; credits $3.95; agent/VM usage $0. No paid agent, VM, Automation or CLI/API dispatch. No database data, backups, branches or services deleted.
+
+
+### 2026-12-28 — Part 709 approved massban delivery safety (in progress)
+- Root cause confirmed on main: `massban_execute` had a registered handler in `ScheduledJobWorker` but was missing from `EXTERNAL_EFFECT_JOB_TYPES`, bypassing durable delivery-start and ambiguous-lease protection.
+- Proposed fix adds the job type to the external-effect set and expands the existing started-external-job lease-expiry regression matrix. The change does not alter the two-person approval workflow or permissions.
+- Compatibility review: no command/help/RBAC, audit schema, database migration, API/Dashboard contract or lifecycle changes expected. No database records, backups, branches or services are deleted.
+- Status: branch `fix/part-709-massban-delivery-guard`; CI/reviews/deployment pending.
