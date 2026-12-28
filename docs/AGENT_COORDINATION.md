@@ -162,7 +162,8 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 ### 2026-12-28 — Part 715 prefix response newline rendering
 
 - Owner: ChatGPT implementation; finding surfaced during Claude Sonnet 5.6 broad repository audit (Railway agent task ended after the account Agent usage limit returned HTTP 402).
-- Status: fix and regression test committed to `fix/prefix-command-newline-escaping`; PR/CI/deployment pending.
+- Status: completed and merged in PR #198 (`3370c24cfa061e40e561697e3e12da2f901ca2a0`).
 - Finding: case notes, structure-recovery warnings and pending schedule requests used double-escaped newline literals, so prefix output contained literal `\\n`; slash counterparts already formatted correctly.
 - Fix: use real newline escapes and add AST coverage for the three prefix callbacks.
+- Verification: CI #52315034808 passed all 7 jobs; Gemini review #52315034746 found no actionable findings. Production Bot/API/Dashboard deploys succeeded; Dashboard `/health/ready` returned 200, Bot connected to 2 guilds and uploaded an encrypted backup, API healthcheck succeeded.
 - Compatibility: no RBAC, audit persistence/schema, database, API/Dashboard contract or lifecycle changes.
