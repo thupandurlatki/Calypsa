@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 717 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 718 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2379,3 +2379,8 @@ Reconcile the Part 713 Dashboard server-selection race closeout across the READM
 ### Part 717 — fail closed when security alert cooldown capacity is exhausted
 
 Preserve every active anti-raid, anti-nuke and honeypot alert cooldown when the bounded tracker reaches capacity. Reclaim expired cooldowns first; if all slots remain active, suppress admission of a new alert instead of evicting an active cooldown and permitting duplicate notifications before expiry. Event-window LRU eviction remains independent. All three bot call sites already treat a suppressed alert as a no-send result (the honeypot still deletes/blocklists the offending message). Regression tests cover active-cooldown preservation, fail-closed capacity and expired-slot reclamation.
+
+
+### Part 718 — fix slash quarantine-disable service contract
+
+The `/quarantine disable` slash adapter now passes the `discord.Guild` and `discord.Member` objects required by `QuarantineService.disable()`, matching the working prefix command and the service's runtime contract. A regression guard prevents the raw-ID call from returning. No RBAC policy, audit schema, database migration, API contract, Dashboard UI or lifecycle behavior changed.
