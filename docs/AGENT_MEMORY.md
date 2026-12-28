@@ -14,7 +14,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
 - The repository README documents PostgreSQL, SQLAlchemy async sessions, Alembic migrations, RBAC, moderation, audit, AutoMod, quarantine, security monitoring, scheduled jobs, dashboard management, and extensive regression coverage.
-- Part 703 serializes persisted-role add/remove operations with a shared PostgreSQL transaction-scoped advisory lock keyed by guild/member/role. Both mutations use the same SQLAlchemy AsyncSession transaction through the mutation/audit commit; CI and production deployment verification passed on 2026-12-28. Part 704 corrects PostgreSQL backup retention for B2's always-versioned S3 API by listing and deleting exact object versions after checksum verification.
+- Part 703 serializes persisted-role add/remove operations with a shared PostgreSQL transaction-scoped advisory lock keyed by guild/member/role. Both mutations use the same SQLAlchemy AsyncSession transaction through the mutation/audit commit; CI and production deployment verification passed on 2026-12-28. Part 704 corrects PostgreSQL backup retention for B2's always-versioned S3 API by listing all object versions, counting noncurrent data against the storage cap, and deleting exact VersionIds only after full remote checksum verification. It passed the full CI matrix and was deployed to production on 2026-12-28; the first encrypted backup uploaded successfully and its downloaded bytes matched the logged SHA-256.
 
 ## Verified Railway layout
 Workspace: `thupandurlatki's Projects`
