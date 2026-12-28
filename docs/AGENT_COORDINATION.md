@@ -14,7 +14,7 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 
 ### 2026-12-28 — Shared context and coordination foundation
 - Owner: ChatGPT setup
-- Status: Initial shared-memory files being established on `feat/core-foundation`.
+- Status: Shared-memory files committed and verified on `feat/core-foundation`; Railway GitHub connector reports connected. Railway Agent's future adherence remains to be confirmed.
 - Scope: Add repository instructions, durable project memory, and a task handoff protocol so independent agents can reload the same verified context.
 - Constraint: No paid Railway agent, VM, or recurring automation is enabled as part of this setup.
 - Next: Verify files are committed and visible; establish task-level coordination through GitHub issues/PRs and Railway agent task facilities when available.
