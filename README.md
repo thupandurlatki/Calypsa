@@ -2425,3 +2425,8 @@ The slash autorole-disable and reaction-role-remove adapters now pass the invoki
 ### Part 724 — align slash ticket creation cleanup and audit with prefix
 
 The slash ticket-open adapter now defers the interaction, handles duplicate-open database races separately, deletes only the channel created by the failed invocation when persistence/message delivery fails, records a cleanup-failure audit event if Discord refuses cleanup, and emits the same ticket-opened audit event as the prefix command. This prevents orphaned private channels and restores actor-attributed workflow audit parity. Existing permission overwrites and ticket ownership rules remain unchanged.
+
+
+### Part 725 — make slash ticket closure transcript-safe
+
+The slash ticket-close adapter now matches the prefix safety contract: it captures message text, attachments and embeds; archives a transcript file with an idempotency marker before closing the database ticket; leaves the ticket/channel intact if the archive destination is missing or archival fails; records actor-attributed ticket_closed audit; and only deletes the channel after successful archive and DB closure. Failed channel deletion is reported with its ID for manual cleanup.
