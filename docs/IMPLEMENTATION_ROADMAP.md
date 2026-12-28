@@ -6513,14 +6513,15 @@ add a regression test that verifies lock-before-read ordering. Existing
 quarantine RBAC checks, audit events, member-level locks and database schema
 remain unchanged. CI, PostgreSQL integration and production verification passed.
 
-### Part 703 — serialize persisted role assignment mutations (pending verification)
+### Part 703 — serialize persisted role assignment mutations
 
 A concurrency audit found that persisted-role add used an atomic upsert while
 remove queried and deleted the same guild/member/role tuple without sharing a
 serialization boundary. Both mutations now acquire the same PostgreSQL
-transaction-scoped advisory lock before accessing the row. This prevents
-concurrent add/remove requests from crossing their read/write steps. The
-implementation and regression coverage are prepared in the review branch;
-keep this part pending until the complete CI matrix and production deployment
-checks pass. Existing audit events, command interfaces, RBAC and schema remain
-unchanged.
+transaction-scoped advisory lock before accessing the row. The lock remains
+held in the shared SQLAlchemy AsyncSession transaction until the mutation and
+audit write commit. Regression coverage verifies the deterministic lock key
+and lock-before-query ordering. Python 3.11/3.12/3.13, PostgreSQL integration,
+Dashboard tests/build, security-quality and container CI passed. Railway Bot,
+API and Dashboard deployments succeeded; bot and API startup were verified.
+Existing audit events, command interfaces, RBAC and schema remain unchanged.
