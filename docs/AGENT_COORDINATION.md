@@ -280,7 +280,9 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 ### 2026-12-28 — Part 726 shared ticket transcript and deletion-failure audit parity
 
 - Owner: ChatGPT implementation.
-- Status: in progress on `fix/part-726-shared-ticket-transcript-audit`; continuing useful work from unfinished PR #218 / issue #217.
-- Port one shared transcript formatter to both adapters; preserve escaped text, attachment metadata/URLs, embeds and untruncated content; add helper-level tests.
-- Mirror prefix `ticket_channel_delete_failed` audit in slash. Keep Part 725 archive-before-close, marker idempotency and archive failure protection.
-- No destructive DB operation, schema/migration, RBAC, API/Dashboard or lifecycle redesign.
+- Status: completed, merged and deployed.
+- Ported shared `build_ticket_transcript()` into both adapters; tests cover @everyone/@here escaping, attachments, embeds and long content.
+- Added slash `ticket_channel_delete_failed` audit parity; preserved Part 725 archive-before-close, idempotency and archive-failure protection. Corrected ticket-open/ticket-close newline escaping.
+- PR #228 merged as `26a313b3525a5696206e702f4e4ae6cac546d46a`; PR CI #52336180248 and post-merge CI #52336694292 passed 7/7; Gemini review no actionable findings.
+- Railway Bot `69a54902-28e7-45ad-a8ff-e9ca1074298c`, API `244bdfc0-2f8c-4003-8611-67811eead9c3`, Dashboard `53c391b3-e3b8-4ebd-9509-04207737cb87`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
+- PR #218 closed as superseded, branch retained; issue #217 completed. No destructive DB operation, schema/migration, RBAC, API/Dashboard or lifecycle redesign.
