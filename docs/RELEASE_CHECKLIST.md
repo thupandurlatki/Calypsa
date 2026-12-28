@@ -1411,3 +1411,11 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add a deferred-response regression test asserting the newer guild remains selected and no stale workspace request is issued.
 - [ ] Pass Dashboard tests and production build, plus the full CI matrix.
 - [ ] Complete compatibility review and production deployment/health verification.
+
+## Part 714 — use the supported discord.py message deletion API
+
+- [x] Verify discord.py 2.7.1 `Message.delete()` signature and identify unsupported `reason=` calls in AutoMod and honeypot enforcement.
+- [x] Replace both calls with the supported deletion method while preserving existing failure handling.
+- [x] Add strict-signature regression coverage for AutoMod and honeypot deletion paths.
+- [ ] Pass focused tests, full CI and compatibility review.
+- [ ] Deploy Bot/API/Dashboard from main as applicable and verify production health.
