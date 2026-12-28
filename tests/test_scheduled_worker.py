@@ -124,6 +124,28 @@ async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
         await engine.dispose()
 
 
+@pytest.mark.asyncio
+async def test_massban_handler_preserves_ambiguous_approval_errors(monkeypatch):
+    reviewer = SimpleNamespace(id=902)
+    guild = SimpleNamespace(id=900, get_member=lambda member_id: reviewer if member_id == 902 else None)
+    worker = ScheduledJobWorker(
+        SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == 900 else None),
+        database=object(),
+    )
+
+    async def fail_after_possible_side_effect(*_args, **_kwargs):
+        raise MassbanApprovalError("Could not persist a target result after execution started.")
+
+    monkeypatch.setattr(
+        "calypsa.scheduled_worker.execute_approved_massban",
+        fail_after_possible_side_effect,
+    )
+    with pytest.raises(MassbanApprovalError, match="Could not persist"):
+        await worker._execute_approved_massban(
+            900, {"request_id": 123, "reviewer_id": reviewer.id}, 456,
+        )
+
+
 def test_worker_handler_registry_matches_external_effect_safety_registry():
     worker = ScheduledJobWorker(
         SimpleNamespace(get_guild=lambda _guild_id: None),
