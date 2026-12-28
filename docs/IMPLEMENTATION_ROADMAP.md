@@ -6595,7 +6595,7 @@ Harden the shared scheduler diagnostic sanitizer to remove URL userinfo (includi
 
 ### Part 713 — preserve the latest Dashboard server selection during list refresh
 
-A server-list refresh must not restore a guild ID captured by an older render after the user has selected another guild while the request is pending. Track the latest selection and request generation, reload the workspace only if selection is unchanged, and still clear access that the refreshed list revokes. Add a deferred-response regression test. No bot command, prefix/slash, help, RBAC, audit, API schema, database migration, or service lifecycle changes. PR #196 is open; validation and production closeout are pending.
+A server-list refresh must not restore a guild ID captured by an older render after the user has selected another guild while the request is pending. Track the latest selection and request generation, reload the workspace only if selection is unchanged, and still clear access that the refreshed list revokes. Add a deferred-response regression test. No bot command, prefix/slash, help, RBAC, audit, API schema, database migration, or service lifecycle changes. PR #196 merged as `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4`; merged-main CI run #52313943118 passed. The fix is included in the current `main` production release. Railway production health currently reports Bot, API, Dashboard and PostgreSQL online (4/4 services, one running replica each, zero warnings/criticals and zero recent failures).
 
 ### Part 714 — use the supported discord.py message deletion API
 
@@ -6604,3 +6604,8 @@ AutoMod, honeypot, sticky refresh, starboard-threshold cleanup, and starboard so
 ### Part 715 — restore actual line breaks in prefix command responses
 
 Three prefix command responses used double-escaped `\\n` string literals, so Discord displayed literal backslash-n characters instead of line breaks: private moderation case notes, structure-recovery completion warnings, and pending schedule requests. Replace them with actual newline escapes and add an AST-based regression guard for those three command callbacks. The corresponding slash-command responses already used real newlines and remain unchanged. No permission, audit, database, API/Dashboard contract, or lifecycle behavior changes.
+
+
+### Part 716 — synchronize Part 713 release documentation
+
+Reconcile the Part 713 Dashboard server-selection race closeout across README, roadmap, release checklist and shared agent handoff files. PR #196 merged as `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4`; merged-main CI #52313943118 passed and Railway production currently reports all four services online with no warnings or recent failures. Documentation-only; no application code, database data, configuration or service resources changed.

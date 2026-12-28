@@ -1409,8 +1409,9 @@ Use this checklist for every production release. CI success and production appro
 - [x] Track the latest selected guild and selection request generation; do not restore a stale selection after refresh.
 - [x] Keep revocation behavior: clear the current selection if the refreshed list no longer grants access.
 - [x] Add a deferred-response regression test asserting the newer guild remains selected and no stale workspace request is issued.
-- [ ] Pass Dashboard tests and production build, plus the full CI matrix.
-- [ ] Complete compatibility review and production deployment/health verification.
+- [x] Pass merged-main CI run #52313943118; the run completed successfully.
+- [x] Complete compatibility review: Dashboard-only client race fix; no bot commands, prefix/slash parity, help, RBAC, audit persistence, API schema, database migration or service lifecycle changes.
+- [x] Verify current Railway production health: Bot, API, Dashboard and PostgreSQL online (4/4, one replica each), zero warnings/criticals and zero recent failures.
 
 ## Part 714 — use the supported discord.py message deletion API
 
@@ -1427,3 +1428,11 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add regression coverage for the three prefix callbacks and confirm slash counterparts already format correctly.
 - [x] Pass full CI: run #52315034808 completed all 7 jobs successfully; Gemini review run #52315034746 found no actionable findings.
 - [x] Deploy from main commit `3370c24cfa061e40e561697e3e12da2f901ca2a0`: Bot, API and Dashboard deployments succeeded; Bot connected to 2 guilds, scheduler started, encrypted backup uploaded, API healthcheck succeeded, Dashboard `/health/ready` returned HTTP 200.
+
+
+## Part 716 — synchronize release documentation
+
+- [x] Reconcile README, implementation roadmap, release checklist, shared agent memory and coordination log with the merged Part 713 state.
+- [x] Record PR #196 merge commit `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4` and successful merged-main CI run #52313943118.
+- [x] Verify Railway production health snapshot: all four services online, one replica each, zero warnings/criticals and zero recent failures.
+- [x] Confirm documentation-only scope; no code, database, secrets, configuration, backups, branches or services were deleted or changed.

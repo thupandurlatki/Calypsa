@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 715 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 716 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2361,7 +2361,7 @@ Scheduled-job failure diagnostics now redact URI userinfo before persisting erro
 
 ### Part 713 — preserve Dashboard server selection during refresh
 
-Prevent a delayed server-list refresh from switching the dashboard back to a previously selected guild after the user has already selected another server. The refresh now checks the latest selection generation, retains current access revocation handling, and has a deferred-response regression test. PR #196 is open; CI and production verification are pending.
+Prevent a delayed server-list refresh from switching the dashboard back to a previously selected guild after the user has already selected another server. The refresh now checks the latest selection generation, retains current access revocation handling, and has a deferred-response regression test. PR #196 merged as `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4`; merged-main CI run #52313943118 passed. The fix is included in the current `main` production release. Railway production health currently reports Bot, API, Dashboard and PostgreSQL online (4/4 services, one running replica each, zero warnings/criticals and zero recent failures).
 
 ### Part 714 — use the supported discord.py message deletion API
 
@@ -2370,3 +2370,7 @@ Fix five AutoMod, honeypot, sticky and starboard deletion paths that passed unsu
 ### Part 715 — restore actual line breaks in prefix command responses
 
 Fix three prefix command responses that displayed literal `\\n` text instead of line breaks: private moderation case notes, structure-recovery warnings, and pending schedule requests. Add an AST regression guard; slash-command counterparts already render proper newlines. No permission, audit, database, API/Dashboard or lifecycle changes.
+
+### Part 716 — synchronize Part 713 release documentation
+
+Reconcile the Part 713 Dashboard server-selection race closeout across the README, implementation roadmap, release checklist, shared agent memory and coordination log. PR #196 merged as `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4`; merged-main CI #52313943118 passed, and the current Railway production environment reports all four services online with no warnings or recent failures. Documentation-only; no application code, database data, configuration or service resources changed.
