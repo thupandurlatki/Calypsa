@@ -1470,3 +1470,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Gemini and Nemotron reviews completed successfully.
 - [x] Merge docs PR #208 as `da482673663cf1810b6e54584edc6072037a55c9` and verify Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals and zero recent failures.
 - [x] Confirm documentation-only scope; no runtime code, database, secrets, Railway configuration or service resources changed.
+
+
+## Part 719 — repair the slash quarantine-disable service contract
+
+- [x] Confirm the slash adapter passed raw IDs while QuarantineService.disable requires Guild/Member objects.
+- [x] Pass guild and actor objects from the slash adapter, matching the prefix adapter.
+- [x] Add regression coverage preventing the raw-ID service call from returning.
+- [x] Verify existing automod.manage RBAC, actor-attributed audit, transaction lock and persistence behavior remain in the service.
+- [ ] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI; complete AI review.
+- [ ] Merge and verify Bot/API/Dashboard/PostgreSQL production health before closing issue #205.
