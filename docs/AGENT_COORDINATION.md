@@ -168,3 +168,11 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Fix: use real newline escapes and add AST coverage for the three prefix callbacks.
 - Verification: CI #52315034808 passed all 7 jobs; Gemini review #52315034746 found no actionable findings. Production Bot/API/Dashboard deploys succeeded; Dashboard `/health/ready` returned 200, Bot connected to 2 guilds and uploaded an encrypted backup, API healthcheck succeeded.
 - Compatibility: no RBAC, audit persistence/schema, database, API/Dashboard contract or lifecycle changes.
+
+### 2026-12-28 — Part 716 Part 713 documentation reconciliation
+
+- Owner: ChatGPT implementation.
+- Status: documentation PR opened; validation pending.
+- Finding: PR #196 had already merged and the Dashboard fix was in the production branch, but README, roadmap, release checklist and shared memory still described Part 713 as open/in progress.
+- Fix: synchronize all five shared documents, record PR #196 merge commit `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4`, merged-main CI #52313943118, and the current 4/4 Railway production health snapshot.
+- Scope: documentation only. No application code, database records, secrets, service configuration, deployment settings or Railway resources changed.
