@@ -189,17 +189,20 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No schema/migration/API/Dashboard/lifecycle changes. Issue #213 completed; no data, backups, branches or services were deleted.
 
 
-## Part 721 in progress (2026-12-28)
+## Part 721 completed (2026-12-28)
 
-- Tracking issue #215; branch `fix/part-721-security-allowlist-remove-actor`.
-- Finding: `/security allow remove` discarded the invoking actor and called `SecurityService.remove_allowlist(guild.id, member.id)`, but the service requires `guild_id, user_id, actor_id`. The prefix adapter passes all three. The slash command therefore raised `TypeError` before completing the removal.
-- Fix: retain `actor` from `_context()` and pass `actor.id`; add regression coverage. Preserve `security.manage`, guild-scoped allowlist serialization, actor-attributed audit and persistence.
-- No schema/migration/API/Dashboard/lifecycle change; CI/review/production verification pending.
+- Tracking issue #215; PR #216 merged as `70d55290ddbd799cccff9b5327d5c93b6e97b7eb`.
+- Finding: `/security allow remove` discarded the invoking actor and called `SecurityService.remove_allowlist(guild.id, member.id)`, but the service requires `guild_id, user_id, actor_id`; this caused `TypeError`.
+- Fix: retain `actor` from `_context()` and pass `actor.id`; regression coverage added. Preserve `security.manage`, guild-scoped allowlist serialization, actor-attributed audit and persistence.
+- PR CI #52329566279 and post-merge CI #52330062665 passed all 7 jobs; Gemini review found no actionable issues.
+- No schema/migration/API/Dashboard/lifecycle changes. Issue #215 completed.
 
 
-## Part 722 in progress (2026-12-28)
+## Part 722 completed (2026-12-28)
 
-- Tracking issue #219; branch `fix/part-722-ambiguous-slash-recovery-outcome`.
-- Finding: slash structure-recovery confirmation passed default outcome_unknown=False to record_failure after any external exception, making ambiguous create outcomes retryable. The prefix adapter already uses recovery_outcome_is_ambiguous() and keeps uncertain snapshots in recovering state.
-- Fix: apply the shared classifier, pass outcome_unknown and provide no-retry guidance for ambiguous outcomes; definite rejections remain available. Add regression coverage.
-- Preserve existing recovery reconciler/state machine. No destructive DB operation or schema/RBAC/audit/API/Dashboard/lifecycle redesign. CI/review/deployment pending.
+- Tracking issue #219; PR #220 merged as `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`.
+- Finding: slash structure-recovery confirmation passed default `outcome_unknown=False` to `record_failure()` after external exceptions, making ambiguous create outcomes retryable. A lost Discord response could allow duplicate server resources.
+- Fix: apply `recovery_outcome_is_ambiguous()`, pass `outcome_unknown`, preserve the recovering lock for uncertain outcomes and tell operators not to retry. Definite rejections remain available. Existing recovery reconciler/state machine preserved.
+- PR CI #52330253898 and post-merge CI #52330736006 passed all 7 jobs; Gemini review found no actionable issues.
+- Railway Bot `881da08f-5d46-4cc4-bf5f-0d869f860558`, API `3619618b-0041-4677-b070-854c0a79400c`, Dashboard `d29df9fa-7ef2-47e0-b332-456ad17adc8e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- No schema/migration/RBAC/audit/API/Dashboard/lifecycle changes. Issue #219 completed; no data/backups/branches/services deleted.
