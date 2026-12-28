@@ -1414,8 +1414,8 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 714 — use the supported discord.py message deletion API
 
-- [x] Verify discord.py 2.7.1 `Message.delete()` signature and identify unsupported `reason=` calls in AutoMod and honeypot enforcement.
-- [x] Replace both calls with the supported deletion method while preserving existing failure handling.
-- [x] Add strict-signature regression coverage for AutoMod and honeypot deletion paths.
+- [x] Verify discord.py 2.7.1 `Message.delete()` signature and identify unsupported `reason=` calls in AutoMod, honeypot, sticky refresh, and both starboard cleanup paths.
+- [x] Replace all five unsupported delete calls and await the starboard source-message fetch before deleting its projection.
+- [x] Add strict-signature regression coverage for AutoMod, honeypot, sticky refresh, starboard threshold cleanup, and starboard source cleanup.
 - [ ] Pass focused tests, full CI and compatibility review.
 - [ ] Deploy Bot/API/Dashboard from main as applicable and verify production health.
