@@ -1328,6 +1328,17 @@ Use this checklist for every production release. CI success and production appro
 - [x] Deploy Bot, API and Dashboard as applicable; verify all production services and the first encrypted B2 backup before marking complete.
 
 
+
+
+## Part 705 — audit Railway Agent coordination and production state
+
+- [x] Confirm `main` remains the default branch and Railway production source; no open PRs existed at audit start.
+- [x] Verify Tests workflow run #3049 passed on main commit `917e195aacf56b64a291b4550d19c9134c8c6f94`.
+- [x] Verify Bot, API, Dashboard and PostgreSQL online; Bot/API/Dashboard deployments SUCCESS; no pending work, recent failures, warnings or critical notifications.
+- [x] Record trial current/projected bill $0, credits $3.95 and Agent/VM usage $0.
+- [x] Record that the exposed Railway MCP tool registry had model/task inspection but no launch action; no paid task dispatch was attempted and issue #172 remained open.
+- [x] Confirm documentation-only scope; no application, database, Railway configuration or deployment changes.
+
 ## Part 706 — Railway Cloud Agent dispatch support clarification
 
 - [x] Record Railway support's confirmation that the hosted MCP dispatch operation exists but is missing from this ChatGPT session.
@@ -1449,3 +1460,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Gemini and Nemotron reviews completed successfully with no actionable findings.
 - [x] Complete compatibility review: no command/prefix/slash/help, RBAC, audit schema, database migration, API/Dashboard contract or lifecycle changes; all three bot call sites suppress only alert delivery, while honeypot still deletes the offending message.
 - [x] Deploy Bot, API and Dashboard from merged main; verify Bot/API/Dashboard/PostgreSQL all SUCCESS and environment health 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
+
+
+## Part 718 — restore the missing Part 705 release-history record
+
+- [x] Verify the original Part 705 scope and evidence from PR #181 and its merged shared handoff files.
+- [x] Restore Part 705 in chronological order between Parts 704 and 706 in README, roadmap and release checklist.
+- [ ] Pass release-documentation consistency and full CI checks.
+- [ ] Merge documentation PR and verify Bot/API/Dashboard/PostgreSQL production health.
+- [ ] Close tracking issue #206 only after merge, CI and deployment verification.
