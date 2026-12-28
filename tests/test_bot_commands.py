@@ -1598,7 +1598,7 @@ async def test_honeypot_failures_after_channel_match_still_block_command_dispatc
     if failure_stage == "allowlist":
         delete_message.assert_not_awaited()
     else:
-        delete_message.assert_awaited_once()
+        delete_message.assert_awaited_once_with()
     if failure_stage == "alert":
         alert.assert_awaited_once_with(message.guild, None, incident)
     else:
