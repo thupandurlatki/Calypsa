@@ -126,6 +126,23 @@ class RoleLifecycleService:
             return None
         return RoleLifecycleService._validate_id(value, label)
 
+    async def _serialize_persisted_role_assignment(
+        self, guild_id: int, user_id: int, role_id: int,
+    ) -> None:
+        """Serialize add/remove operations for one persisted member-role pair."""
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            return
+        bind = get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = (
+            f"calypsa:persisted-role:guild:{guild_id}:user:{user_id}:role:{role_id}"
+        )
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
     async def _serialize_autorole_configuration(self, guild_id: int) -> None:
         """Serialize first-time autorole setup and clear/update operations on PostgreSQL."""
         get_bind = getattr(self.session, "get_bind", None)
@@ -179,6 +196,7 @@ class RoleLifecycleService:
         user_id = self._validate_id(user_id, "Member ID")
         role_id = self._validate_id(role_id, "Role ID")
         actor_id = self._validate_id(actor_id, "Actor ID")
+        await self._serialize_persisted_role_assignment(guild_id, user_id, role_id)
         values = {
             "guild_id": guild_id, "user_id": user_id, "role_id": role_id, "created_by": actor_id,
         }
@@ -226,6 +244,7 @@ class RoleLifecycleService:
         user_id = self._validate_id(user_id, "Member ID")
         role_id = self._validate_id(role_id, "Role ID")
         actor_id = self._validate_optional_id(actor_id, "Actor ID")
+        await self._serialize_persisted_role_assignment(guild_id, user_id, role_id)
         item = await self.session.scalar(
             select(PersistedDiscordRole).where(
                 PersistedDiscordRole.guild_id == guild_id,

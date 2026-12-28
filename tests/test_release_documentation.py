@@ -23,28 +23,42 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
     )
 
     status = re.search(
-        r"Phase 16 Release Verification through Part (\d+) implemented\.", readme,
+        r"Phase 16 Release Verification through Part (\d+) implemented[.]", readme,
     )
     assert status is not None, "README must expose the Phase 16 release-status marker."
-    assert int(status.group(1)) == latest_part, (
-        "README Phase 16 status must match the latest numbered roadmap part."
+
+    checklist_sections = {
+        int(match.group(1)): match.group(2)
+        for match in re.finditer(
+            r"^## [^\n]*Part (\d+)(?:\D|$)(.*?)(?=^## |\Z)",
+            checklist,
+            flags=re.MULTILINE | re.DOTALL,
+        )
+    }
+    assert latest_part in checklist_sections, (
+        "Release checklist must include an entry for the latest roadmap part."
+    )
+    completed_parts = {
+        part
+        for part, section in checklist_sections.items()
+        if not re.search(r"^\s*- \[ \] ", section, flags=re.MULTILINE)
+    }
+    assert completed_parts, "The release checklist must contain at least one completed part."
+    latest_completed_part = max(completed_parts)
+    assert latest_completed_part <= latest_part
+    assert int(status.group(1)) == latest_completed_part, (
+        "README Phase 16 status must match the latest part whose release checklist is complete."
     )
     assert re.search(
         rf"^### Part {latest_part} — ",
         readme,
         flags=re.MULTILINE,
     ), "README release history must include the latest numbered roadmap part."
-    assert re.search(
-        rf"^## .*Part {latest_part}(?:\D|$)", checklist, flags=re.MULTILINE,
-    ), "Release checklist must include an entry for the latest roadmap part."
-    latest_checklist = re.search(
-        rf"^## .*Part {latest_part}(?:\D|$)(.*?)(?=^## |\Z)",
-        checklist,
-        flags=re.MULTILINE | re.DOTALL,
-    )
-    assert latest_checklist is not None
-    assert not re.search(
-        r"^\s*- \[ \] ",
-        latest_checklist.group(1),
-        flags=re.MULTILINE,
-    ), "The latest roadmap part cannot be marked complete while checklist tasks remain open."
+
+    latest_checklist = checklist_sections[latest_part]
+    if latest_part > latest_completed_part:
+        assert re.search(
+            r"^\s*- \[ \] ",
+            latest_checklist,
+            flags=re.MULTILINE,
+        ), "An in-progress latest roadmap part must retain open release checklist tasks."

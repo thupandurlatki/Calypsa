@@ -2286,3 +2286,12 @@ settings. This prevents a disable operation from racing first-time setup or
 overlapping configuration updates. A regression test verifies the lock is
 acquired before the settings read. No command syntax, RBAC policy, audit
 semantics, schema or migration changes.
+
+### Part 703 — serialize persisted role assignment mutations (pending verification)
+
+The implementation and regression coverage are prepared in the review branch.
+Both persisted-role mutations acquire a shared PostgreSQL transaction-scoped
+advisory lock before accessing the guild/member/role row. This part remains
+pending until the full CI matrix and production deployment checks pass; the
+Phase 16 completed marker therefore remains at Part 702. No command syntax,
+RBAC policy, audit semantics, schema or migration changes are intended.
