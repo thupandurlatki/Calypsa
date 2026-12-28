@@ -13,7 +13,7 @@ from calypsa.channel_management import ChannelManagementError
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
 from calypsa.moderation import ModerationOutcomeUnknown, ModerationPartialOutcome
-from calypsa.scheduler import SchedulerError, SchedulerService
+from calypsa.scheduler import EXTERNAL_EFFECT_JOB_TYPES, SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
 
 
@@ -121,6 +121,18 @@ async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
             assert stored_unknown.last_error == "No handler is registered for this job type."
     finally:
         await engine.dispose()
+
+
+def test_worker_handler_registry_matches_external_effect_safety_registry():
+    worker = ScheduledJobWorker(
+        SimpleNamespace(get_guild=lambda _guild_id: None),
+        database=None,
+    )
+
+    # Every registered worker handler can trigger a Discord side effect and
+    # therefore must cross the durable delivery-start boundary. Keep both
+    # registries in sync so a future handler cannot silently bypass it.
+    assert set(worker.handlers) == EXTERNAL_EFFECT_JOB_TYPES
 
 
 async def _ready():
