@@ -748,17 +748,29 @@ async def test_persistent_excluded_roles_include_temporary_and_historical_quaran
 async def test_persisted_role_add_and_remove_share_a_transaction_advisory_lock():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, Mock
+
+    from sqlalchemy.dialects import postgresql
+
     from calypsa.role_lifecycle import RoleLifecycleService
 
     events = []
+    lock_keys = []
+    expected_lock_key = "calypsa:persisted-role:guild:950:user:5001:role:8001"
     item = SimpleNamespace(id=1, guild_id=950, user_id=5001, role_id=8001)
     session = Mock()
     session.get_bind.return_value = SimpleNamespace(
         dialect=SimpleNamespace(name="postgresql"),
     )
 
-    async def execute(_statement):
+    async def execute(statement):
         events.append("lock")
+        compiled = statement.compile(dialect=postgresql.dialect())
+        sql = str(compiled)
+        assert "pg_advisory_xact_lock" in sql
+        assert "hashtextextended" in sql
+        assert expected_lock_key in compiled.params.values()
+        assert 0 in compiled.params.values()
+        lock_keys.append(expected_lock_key)
 
     async def scalar(_statement):
         events.append("query")
@@ -777,4 +789,5 @@ async def test_persisted_role_add_and_remove_share_a_transaction_advisory_lock()
     assert await service.remove_persisted_role(950, 5001, 8001, 9001)
 
     assert events == ["lock", "query", "lock", "query"]
+    assert lock_keys == [expected_lock_key, expected_lock_key]
     assert session.execute.await_count == 2
