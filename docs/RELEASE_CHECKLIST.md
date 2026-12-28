@@ -1573,9 +1573,11 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 727 — shared agent memory and release-state reconciliation
 
-- [x] Keep README and shared-memory counters aligned through completed Part 726 while Part 727 remains in progress.
+- [x] Advance README and shared-memory release counters through completed Part 727.
 - [x] Record the current Railway PR-review automation state and verified HTTP 402 Cloud Agent usage-limit failures.
 - [x] Keep issue #172 open with its actual remaining acceptance criteria; do not claim an unsuccessful task as an agent handoff.
-- [ ] Pass CI and independent review.
-- [ ] Merge and verify Railway Bot, API, Dashboard and PostgreSQL production health.
-- [ ] Close issue #229 only after all release checks pass.
+- [x] Pass PR CI #52398156349 and post-merge CI #52398491897; all seven jobs passed on both runs.
+- [x] Complete Gemini review with no actionable findings; record Nemotron HTTP 429 free-model rate limit without purchasing credits.
+- [x] Merge PR #230 as `77e61834f2bc1702a071b21173db36c74fa8c3a6`.
+- [x] Deploy Bot `99fa75b1-b0a4-4612-b6a4-a28999618b5f`, API `109dc2fd-436c-46a9-9b98-3e67035fe2c6`, Dashboard `ea989713-778f-411d-8a0e-aaf9a25c676e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work.
+- [x] Close issue #229 after all release checks passed; keep issue #172 open.
