@@ -550,7 +550,7 @@ class PrefixCommands(commands.Cog):
             for item in notes[-15:]
         ]
         try:
-            await actor.send(f"Staff notes for case #{case_number}\\n" + "\\n\\n".join(lines))
+            await actor.send(f"Staff notes for case #{case_number}\n" + "\n\n".join(lines))
         except discord.Forbidden:
             await ctx.reply(
                 "I could not send you the private case notes. Enable server-member DMs and try again, or use the /case-notes slash command for an ephemeral response.",
@@ -1907,9 +1907,9 @@ class PrefixCommands(commands.Cog):
                 mention_author=False,
             )
             return
-        warning_text = "\\n".join(f"• {item}" for item in combined_warnings) if combined_warnings else "All supported saved settings were restored."
+        warning_text = "\n".join(f"• {item}" for item in combined_warnings) if combined_warnings else "All supported saved settings were restored."
         await ctx.reply(
-            f"Structure snapshot #{snapshot.id} restored successfully as {restored.mention}.\\n{warning_text}",
+            f"Structure snapshot #{snapshot.id} restored successfully as {restored.mention}.\n{warning_text}",
             mention_author=False,
         )
 
@@ -3083,7 +3083,7 @@ class PrefixCommands(commands.Cog):
             await ctx.reply("There are no schedule requests awaiting approval.", mention_author=False)
             return
         lines = [f"**#{job.id}** · requested by <@{job.created_by}> · {discord.utils.format_dt(job.run_at, style='R')} · Channel ID {job.payload.get('channel_id', 'N/A')}" for job in jobs]
-        await ctx.reply("**Pending schedule requests**\\n" + "\\n".join(lines), mention_author=False)
+        await ctx.reply("**Pending schedule requests**\n" + "\n".join(lines), mention_author=False)
 
     @schedule_prefix.command(name="approve")
     async def schedule_approve_prefix(self, ctx: commands.Context, job_id: int, *, note: str = "") -> None:

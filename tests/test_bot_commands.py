@@ -2982,3 +2982,32 @@ def test_bot_enables_invite_gateway_intent():
     assert bot.intents.guilds is True
     assert bot.intents.members is True
     assert bot.intents.invites is True
+
+
+def test_prefix_case_notes_recovery_and_schedule_responses_use_real_newlines():
+    import ast
+    from pathlib import Path
+
+    source = (Path(__file__).parents[1] / "src/calypsa/prefix_commands.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    target_names = {
+        "case_notes_prefix",
+        "security_recovery_confirm_prefix",
+        "schedule_requests_prefix",
+    }
+    functions = {
+        node.name: node
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in target_names
+    }
+    assert functions.keys() == target_names
+
+    for name, function in functions.items():
+        escaped_newlines = [
+            node.value
+            for node in ast.walk(function)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and "\\n" in node.value
+        ]
+        assert not escaped_newlines, f"{name} contains literal backslash-n output: {escaped_newlines!r}"

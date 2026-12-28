@@ -150,3 +150,11 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Regression: deferred refresh response after selecting another guild must preserve the newer selection and avoid an extra stale workspace request.
 - Compatibility: no command/prefix/slash/help, RBAC, audit persistence, API schema, database migration, or service lifecycle changes.
 - PR: #196 (`fix/dashboard-refresh-selection-race` → `main`).
+
+### 2026-12-28 — Part 715 prefix response newline rendering
+
+- Owner: ChatGPT implementation; finding surfaced during Claude Sonnet 5.6 broad repository audit (Railway agent task ended after the account Agent usage limit returned HTTP 402).
+- Status: fix and regression test committed to `fix/prefix-command-newline-escaping`; PR/CI/deployment pending.
+- Finding: case notes, structure-recovery warnings and pending schedule requests used double-escaped newline literals, so prefix output contained literal `\\n`; slash counterparts already formatted correctly.
+- Fix: use real newline escapes and add AST coverage for the three prefix callbacks.
+- Compatibility: no RBAC, audit persistence/schema, database, API/Dashboard contract or lifecycle changes.

@@ -1411,3 +1411,11 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add a deferred-response regression test asserting the newer guild remains selected and no stale workspace request is issued.
 - [ ] Pass Dashboard tests and production build, plus the full CI matrix.
 - [ ] Complete compatibility review and production deployment/health verification.
+
+## Part 715 — restore actual line breaks in prefix command responses
+
+- [x] Identify double-escaped newline literals in `case_notes_prefix`, `security_recovery_confirm_prefix`, and `schedule_requests_prefix`.
+- [x] Replace literal backslash-n output with real line breaks.
+- [x] Add regression coverage for the three prefix callbacks and confirm slash counterparts already format correctly.
+- [ ] Pass focused tests, full CI and compatibility review.
+- [ ] Deploy from main and verify production health after merge.
