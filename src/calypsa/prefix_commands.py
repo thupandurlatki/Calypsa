@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 import asyncio
 import io
-import json
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -27,6 +26,7 @@ from calypsa.structure_recovery import StructureRecoveryError, StructureRecovery
 from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
 from calypsa.scheduler import SchedulerError, SchedulerService, parse_schedule_time
@@ -2694,22 +2694,7 @@ class PrefixCommands(commands.Cog):
             return
         messages = [message async for message in ctx.channel.history(limit=200, oldest_first=False)]
         messages.reverse()
-        transcript_entries: list[str] = []
-        for message in messages:
-            entry_lines = [
-                f"[{message.created_at.isoformat()}] {message.author} ({message.author.id}): "
-                f"{discord.utils.escape_mentions(message.content)}"
-            ]
-            for attachment in getattr(message, "attachments", ()):
-                entry_lines.append(
-                    f"  Attachment: {attachment.filename} ({attachment.size} bytes) — {attachment.url}"
-                )
-            for embed in getattr(message, "embeds", ()):
-                entry_lines.append(
-                    "  Embed: " + json.dumps(embed.to_dict(), ensure_ascii=False, sort_keys=True)
-                )
-            transcript_entries.append("\n".join(entry_lines))
-        transcript = "\n".join(transcript_entries)
+        transcript = build_ticket_transcript(messages)
         try:
             async with database.session() as session:
                 service = CommunityWorkflowService(session)
