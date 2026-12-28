@@ -420,7 +420,7 @@ class CalypsaBot(commands.Bot):
                 if await service.is_allowlisted(message.guild.id, message.author.id):
                     return False
                 try:
-                    await message.delete(reason="Calypsa honeypot: non-allowlisted message")
+                    await message.delete()
                     action = "message_deleted"
                 except discord.NotFound:
                     action = "message_already_deleted"
