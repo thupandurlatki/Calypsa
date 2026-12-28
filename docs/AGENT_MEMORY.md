@@ -214,3 +214,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Finding: slash autorole-disable and reaction-role-remove adapters discarded the invoking actor ID while prefix adapters pass it. Optional service actor IDs caused audit events to be persisted with actor_id=None.
 - Fix: pass actor.id in both slash calls and add regression coverage. Preserve `roles.manage`, guild-scoped serialization, audit event types and persistence.
 - No schema/migration/API/Dashboard/lifecycle changes. CI/review/deployment pending.
+
+
+## Part 724 in progress (2026-12-28)
+
+- Tracking issue #224; branch `fix/part-724-ticket-slash-cleanup-audit`.
+- Finding: slash ticket-open created a Discord channel before DB persistence but did not clean it up on failure, did not distinguish duplicate-open IntegrityError races, and omitted ticket_opened / ticket_channel_cleanup_failed audit events that the prefix adapter emits.
+- Fix: defer interaction, clean up only the invocation-created channel, report race conditions, audit failed cleanup with channel ID, and emit actor-attributed ticket_opened after persistence. Add regression coverage.
+- Preserve ticket permissions, ownership, DB constraints and privacy. No schema/API/Dashboard change; CI/review/deployment pending.
