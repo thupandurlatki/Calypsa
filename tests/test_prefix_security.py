@@ -328,17 +328,13 @@ def test_security_alert_cooldown_refresh_never_evicts_active_entries_at_capacity
     assert tracker.alert_ready(refreshed, cooldown=1, now=2)
     assert list(tracker._alert_expiry) == [older, refreshed]
 
-    # Capacity pressure cannot evict the older still-active cooldown, even
-    # after the refreshed key moves to the newest LRU position.
-    assert tracker.alert_ready(newcomer, cooldown=60, now=3) is False
-    assert list(tracker._alert_expiry) == [older, refreshed]
-    assert tracker.alert_ready(older, cooldown=60, now=3) is False
-
-    # Expired entries are reclaimed before admitting the new key.
-    assert tracker.alert_ready(newcomer, cooldown=60, now=60) is True
-    assert older not in tracker._alert_expiry
+    # Capacity pressure reclaims the refreshed key because its one-second
+    # cooldown expired, but never evicts the older still-active cooldown.
+    assert tracker.alert_ready(newcomer, cooldown=60, now=3) is True
+    assert older in tracker._alert_expiry
     assert refreshed not in tracker._alert_expiry
     assert newcomer in tracker._alert_expiry
+    assert tracker.alert_ready(older, cooldown=60, now=3) is False
 
 
 @pytest.mark.asyncio
