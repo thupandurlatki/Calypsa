@@ -234,6 +234,15 @@ def _list_backup_objects(client, config: BackupConfig) -> list[dict]:
     return objects
 
 
+def _list_backup_versions(client, config: BackupConfig) -> list[dict]:
+    """List every stored backup version, including noncurrent versions."""
+    versions: list[dict] = []
+    paginator = client.get_paginator("list_object_versions")
+    for page in paginator.paginate(Bucket=config.bucket, Prefix=config.prefix):
+        versions.extend(page.get("Versions", []))
+    return versions
+
+
 def _upload_and_prune(client, config: BackupConfig, encrypted_path: Path, checksum: str, object_key: str) -> None:
     client.head_bucket(Bucket=config.bucket)
     acl = client.get_bucket_acl(Bucket=config.bucket)
@@ -241,24 +250,24 @@ def _upload_and_prune(client, config: BackupConfig, encrypted_path: Path, checks
         grantee = grant.get("Grantee", {})
         if grantee.get("URI", "").endswith(("/AllUsers", "/AuthenticatedUsers")):
             raise RuntimeError("B2 bucket ACL is public; refusing to upload database backups.")
-    versioning = client.get_bucket_versioning(Bucket=config.bucket)
-    if versioning.get("Status") == "Enabled":
-        raise RuntimeError("B2 bucket versioning is enabled; refusing uploads that could accumulate hidden old versions.")
 
-    current = _list_backup_objects(client, config)
+    # Backblaze B2 buckets are always versioned. Retention must enumerate and
+    # delete exact VersionIds; deleting by key alone only creates hide markers.
+    versioning = client.get_bucket_versioning(Bucket=config.bucket)
+    if versioning.get("Status") != "Enabled":
+        raise RuntimeError("B2 did not report its required versioned-bucket state; refusing backup upload.")
+    current = _list_backup_versions(client, config)
+    if any(not item.get("Key") or not item.get("VersionId") for item in current):
+        raise RuntimeError("B2 returned an incomplete object-version record; refusing backup upload.")
+
     encrypted_size = encrypted_path.stat().st_size
-    ordered = sorted(
-        current,
-        key=lambda item: item.get("LastModified", datetime.min.replace(tzinfo=UTC)),
-    )
     total_bytes = sum(int(item.get("Size", 0)) for item in current)
 
-    # Fail closed rather than deleting an existing recovery point before the
-    # replacement backup has been uploaded and fully verified. The normal
-    # retention pass below runs only after the new backup is known-good.
+    # Count noncurrent versions too: ListObjectsV2 omits hidden versions and
+    # would understate real storage use in a versioned B2 bucket.
     if total_bytes + encrypted_size > config.max_bucket_bytes:
         raise RuntimeError(
-            "Backup refused by storage safety cap; existing backups were left untouched."
+            "Backup refused by storage safety cap; existing backup versions were left untouched."
         )
 
     client.upload_file(
@@ -285,18 +294,33 @@ def _upload_and_prune(client, config: BackupConfig, encrypted_path: Path, checks
     if remote_digest.hexdigest() != checksum:
         raise RuntimeError("Uploaded backup failed full remote SHA-256 verification.")
 
-    objects = _list_backup_objects(client, config)
-    ordered = sorted(objects, key=lambda item: item.get("LastModified", datetime.min.replace(tzinfo=UTC)), reverse=True)
-    expired = [item["Key"] for item in ordered[config.retention_count:] if item.get("Key") != object_key]
+    versions = _list_backup_versions(client, config)
+    if any(not item.get("Key") or not item.get("VersionId") for item in versions):
+        raise RuntimeError("B2 returned an incomplete object-version record after upload; retention was skipped.")
+    ordered = sorted(
+        versions,
+        key=lambda item: (
+            item.get("Key") == object_key,
+            item.get("LastModified", datetime.min.replace(tzinfo=UTC)),
+        ),
+        reverse=True,
+    )
+    expired = ordered[config.retention_count:]
     for start in range(0, len(expired), 1000):
         batch = expired[start:start + 1000]
         if batch:
             result = client.delete_objects(
                 Bucket=config.bucket,
-                Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True},
+                Delete={
+                    "Objects": [
+                        {"Key": item["Key"], "VersionId": item["VersionId"]}
+                        for item in batch
+                    ],
+                    "Quiet": True,
+                },
             )
             if result.get("Errors"):
-                raise RuntimeError("One or more expired backup objects could not be pruned.")
+                raise RuntimeError("One or more expired backup object versions could not be pruned.")
 
 
 async def create_postgres_backup(database_url: str, config: BackupConfig) -> dict[str, object]:
