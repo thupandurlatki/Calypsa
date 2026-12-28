@@ -127,3 +127,16 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Cost: current/projected bill $0, credits $3.95, agent/VM usage $0. No paid AI, Cloud Agent, VM, Automation or CLI/API dispatch was used.
 - Compatibility: command/prefix/slash, dynamic help, RBAC, approval policy, audit schema/semantics, database schema/migrations, API contract and service lifecycle remain unchanged except for the documented worker failure-state hardening and Dashboard focus behavior. No database data, backups, branches or services were deleted.
 - Operational note: Railway `pendingWork` still lists removal cleanup for three older deployments from the prior release; current active services are healthy and this is not a staged configuration change.
+
+
+### 2026-12-28 — Part 712 scheduled-job diagnostic URL credential redaction
+
+- Owner: ChatGPT implementation
+- Status: Completed, merged and deployed.
+- Finding: SchedulerService.fail() and mark_delivery_unknown() shared _safe_error(), which redacted common token formats and key/value secrets but did not redact URI userinfo. Database/Redis/HTTP client exceptions can include credential-bearing connection URLs that are persisted to scheduled-job diagnostics.
+- Fix: redact URL userinfo, including percent-encoded credentials, while preserving scheme/host/port/path; extend the existing scheduler persistence test for PostgreSQL and Redis URLs.
+- Code PR: #194, merged as 7620a16a6cc305e2cccaa87c48ac37de20b26d03. Tracking issue: #193.
+- Verification: PR CI #52306732995 and post-merge CI #52307125888 passed all seven jobs. Gemini advisory review found no actionable findings. Nemotron free-model review was rate-limited with HTTP 429; no paid fallback was used.
+- Railway: Bot 89bf3cee-4e69-45bb-bd86-0c6c65e4390a, API d04647a2-692c-45ff-94d7-4a0b3ee5bd23, Dashboard 4f3dbd63-23ea-4435-882e-72ee7daa73bd all SUCCESS; PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 remained SUCCESS. Runtime checks confirmed Discord login/two guilds, scheduler startup, API readiness and Dashboard /health/ready HTTP 200. Backup upload also succeeded.
+- Cost: current/projected bill $0, credits $3.95, Agent/VM usage $0.
+- Compatibility: no command, prefix/slash, help, RBAC, audit, schema/migration, API/Dashboard contract or lifecycle changes. No user data, backups, branches or services deleted.

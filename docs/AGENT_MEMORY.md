@@ -99,3 +99,14 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway cost after deployment: current/projected bill $0, credits $3.95, resource usage $0.18, projected usage $0.24, agent/VM usage $0. No paid Cloud Agent, model, VM, Automation or CLI/API dispatch was used.
 - Railway still reports removal cleanup for three older deployments from the previous release in `pendingWork`; the new active deployments are SUCCESS. These are platform cleanup operations, not changes to live configuration.
 - Compatibility: no command/prefix/slash, help, RBAC, approval workflow, audit semantics/schema, database schema/migrations, API contract or service lifecycle changes. No database records, backups, branches or services were deleted.
+
+
+## Part 712 production closeout (2026-12-28)
+
+- PR #194 merged into main as 7620a16a6cc305e2cccaa87c48ac37de20b26d03; issue #193 tracks the finding and closeout.
+- Root cause: scheduler failure diagnostics sanitized token-like strings and key/value secrets, but left credentials embedded in URI userinfo untouched. Those diagnostics are persisted to scheduled-job state and can be surfaced to operators.
+- Fix: _safe_error() now redacts URI userinfo, including percent-encoded passwords, while preserving scheme, host, port and path. Tests cover PostgreSQL and Redis URLs and retain existing token/secret assertions.
+- PR CI run #52306732995 passed all seven jobs; post-merge run #52307125888 passed all seven jobs. Gemini advisory review found no actionable findings. Nemotron's free-model review returned HTTP 429 due to the free daily quota; no paid fallback was used.
+- Railway deployments triggered from main: Bot 89bf3cee-4e69-45bb-bd86-0c6c65e4390a SUCCESS; API d04647a2-692c-45ff-94d7-4a0b3ee5bd23 SUCCESS; Dashboard 4f3dbd63-23ea-4435-882e-72ee7daa73bd SUCCESS; PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 remained SUCCESS. Bot logs confirmed PostgreSQL connection, login as Calypsa#3430, two guilds, scheduler startup and a successful encrypted backup upload. API readiness succeeded; Dashboard /health/ready returned HTTP 200.
+- Railway billing after deployment: current/projected bill $0; credits $3.95; resource usage $0.18; projected usage $0.24; Agent/VM usage $0.
+- Compatibility: no commands, prefix/slash parity, help, RBAC, audit semantics, schema/migrations, API/Dashboard contracts or lifecycle hooks changed. No database data, backups, branches or services were deleted.
