@@ -151,6 +151,14 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Compatibility: no command/prefix/slash/help, RBAC, audit persistence, API schema, database migration, or service lifecycle changes.
 - PR: #196 (`fix/dashboard-refresh-selection-race` → `main`).
 
+### 2026-12-28 — Part 714 discord.py message-delete compatibility
+
+- Owner: ChatGPT implementation; finding surfaced during Claude Sonnet 5.6 repository audit (the Railway agent task later stopped because the Railway Agent usage limit returned HTTP 402).
+- Status: implementation and strict-signature tests committed to `fix/discord-message-delete-reason-compat`; PR/CI/deployment pending.
+- Finding: AutoMod, honeypot, sticky refresh and starboard cleanup used `Message.delete(reason=...)`, but discord.py 2.7.1 accepts only `delay`; starboard source cleanup also called `.delete()` on an un-awaited `fetch_message()` coroutine.
+- Fix: remove unsupported delete kwargs across all five paths and await starboard message retrieval before deleting. Preserve incident/audit classification, honeypot command-blocking/cooldown behavior, and starboard projection cleanup.
+- Compatibility: no command/prefix/slash/help, RBAC, audit schema, database, API/Dashboard contract or lifecycle changes. No data, backups, branches or services deleted.
+
 ### 2026-12-28 — Part 715 prefix response newline rendering
 
 - Owner: ChatGPT implementation; finding surfaced during Claude Sonnet 5.6 broad repository audit (Railway agent task ended after the account Agent usage limit returned HTTP 402).
