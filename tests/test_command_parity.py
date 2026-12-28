@@ -497,3 +497,15 @@ def test_quarantine_disable_slash_passes_domain_objects_to_service():
     source = inspect.getsource(quarantine_disable.callback)
     assert "QuarantineService(session).disable(guild, actor)" in source
     assert "QuarantineService(session).disable(guild.id, actor.id)" not in source
+
+
+
+def test_quarantine_disable_slash_translates_domain_errors_like_prefix():
+    """The slash command must return actionable service errors, not fail the interaction."""
+    import inspect
+    from calypsa.command_parity import quarantine_disable
+
+    source = inspect.getsource(quarantine_disable.callback)
+    assert "except QuarantineError as exc:" in source
+    assert 'f"Action denied: {exc}"' in source
+    assert 'ephemeral=True' in source

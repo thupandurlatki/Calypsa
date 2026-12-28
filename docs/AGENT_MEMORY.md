@@ -177,3 +177,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Fix: pass `guild, actor` from the slash adapter and add a regression guard. Preserve `automod.manage` RBAC, actor-attributed audit event, guild-scoped transaction lock, persistence and the existing response.
 - Post-merge CI #52326944159 passed all 7 jobs; Gemini review succeeded. Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, one replica each, zero warnings/criticals and zero recent failures.
 - No schema/migration/API/Dashboard/lifecycle changes. Issue #205 completed; no data, backups, branches or services were deleted.
+
+
+## Part 720 in progress (2026-12-28)
+
+- Tracking issue #213; branch fix/part-720-quarantine-disable-error-parity.
+- Finding: after Part 719 fixed the slash adapter's Guild/Member arguments, the slash callback still allowed QuarantineError to escape, unlike the prefix adapter and slash setup/release.
+- Fix: catch QuarantineError and send the same Action denied response ephemerally. Preserve success response and service-side automod.manage RBAC, audit, transaction lock and persistence.
+- CI, independent review and production verification pending.

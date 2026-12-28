@@ -95,9 +95,12 @@ async def quarantine_disable(interaction: discord.Interaction):
     ctx = await _context(interaction, "automod.manage")
     if ctx is None: return
     _, db, guild, actor = ctx
-    async with db.session() as session:
-        await QuarantineService(session).disable(guild, actor)
-    await interaction.response.send_message("Account-age screening disabled. Existing quarantined members remain quarantined.", ephemeral=True)
+    try:
+        async with db.session() as session:
+            await QuarantineService(session).disable(guild, actor)
+        await interaction.response.send_message("Account-age screening disabled. Existing quarantined members remain quarantined.", ephemeral=True)
+    except QuarantineError as exc:
+        await interaction.response.send_message(f"Action denied: {exc}", ephemeral=True)
 
 
 # Security monitoring

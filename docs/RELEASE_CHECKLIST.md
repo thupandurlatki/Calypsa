@@ -1481,3 +1481,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI; all seven jobs passed in post-merge CI #52326944159 and Gemini review succeeded.
 - [x] Verify main commit `fa038307f9a0732fc4c07bbecdf5807da57c9ef3` is deployed: Bot `ed79939b-ae9c-4d52-8267-4a6a51ed85f6`, API `61b69d89-3877-4cce-ad72-be66509ac23c`, Dashboard `fe08a374-2098-41ab-9383-3b0ca4c06ee5`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals and zero recent failures.
 - [x] Close issue #205 after CI and production verification. No data, backups, branches or services were deleted.
+
+
+## Part 720 — align slash quarantine-disable error handling with prefix
+
+- [x] Confirm the prefix adapter and slash setup/release translate QuarantineError, while slash disable allowed it to escape.
+- [x] Catch QuarantineError in slash disable and return the same actionable Action denied response ephemerally.
+- [x] Add regression coverage for error translation and ephemeral response behavior.
+- [x] Preserve success text, RBAC, audit event, transaction lock, persistence and prefix/slash command semantics.
+- [ ] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI; complete Gemini/Nemotron review.
+- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #213.
