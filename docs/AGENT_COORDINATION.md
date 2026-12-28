@@ -96,11 +96,14 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Compatibility: documentation/coordination-only. No prefix/slash commands, help, RBAC, audit semantics, Dashboard UI/API contracts, schema, migrations or worker lifecycle code changed.
 - Cost/safety: no Cloud Agent, CLI/API task dispatch, VM, sandbox, Automation or paid model was launched. No database data, backups, branches or services were deleted. The issue #172 acceptance criteria remain open because dispatch/adherence have not been demonstrated.
 
-### 2026-12-28 — Part 707 security alert cooldown eviction fix (in progress)
+### 2026-12-28 — Part 707 security alert cooldown eviction fix (completed)
 - Owner: ChatGPT implementation
-- Issue: #185; PR: #186; branch: fix/part-707-security-alert-cooldown-eviction.
+- Issue #185 closed; PR #186 merged to main as 6d2ae8fa9892775504488c6e4b7e9dd16705ad17.
 - Root cause: bounded event-window eviction also deleted the corresponding alert cooldown, allowing duplicate anti-raid/anti-nuke alerts before the configured cooldown expired under key pressure.
-- Change: event-window eviction now leaves the independently bounded alert-cooldown LRU untouched. Updated the prior regression test to assert cooldown preservation and added direct tracker coverage for eviction, bounds, exact expiry, clear and invalid inputs.
-- Compatibility: no prefix/slash command, help, RBAC, audit semantics, Dashboard/API contract, schema/migration, dependency or lifecycle changes. Security actions remain alert-only.
-- Initial CI runs correctly exposed the existing test that asserted the old cooldown-clearing behavior; it was updated on the PR branch. Final CI/review/deployment are pending.
-- No production deployment, database mutation, deletion or paid agent task has been performed for Part 707.
+- Change: event-window eviction now leaves the independently bounded alert-cooldown LRU untouched. Updated the prior prefix-security regression and added direct tracker tests for eviction, independent capacity bounds, exact expiry, clear and invalid inputs.
+- CI: PR run #52283149784 and post-merge push run #52283560933 passed all seven jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds). Gemini review run #52283149768 completed successfully; Gemini and Nemotron advisory review comments found no actionable issues. The Nemotron bounded-memory concern was checked against the existing independent alert_ready() LRU capacity guard, and an explicit third-key capacity regression was added.
+- Railway: Bot deployment c71fc094-4949-49a4-b7b9-9548f6325d98 SUCCESS; Discord login confirmed at 11:17:15 UTC. API deployment 54b35646-2814-4fa8-a474-3b92b0e00922 SUCCESS and readiness healthcheck passed. Dashboard deployment 7750f91b-da02-45b6-b07f-e3d0fc01bd61 SUCCESS and /health/ready returned HTTP 200. PostgreSQL deployment 6127b4c1-1a7b-48f5-beba-7d761bce03dc remained SUCCESS. Environment health: all four services online, one replica each, zero warnings/criticals and zero recent failed deployments.
+- Railway still listed old deployment-removal cleanup operations from earlier releases in pendingWork; current active services are healthy. Recheck during the next operational audit.
+- Cost: current/projected bill $0; credits $3.95; agent and VM usage $0. No Cloud Agent, paid model, VM, Automation or CLI/API dispatch workaround was used.
+- Compatibility: no prefix/slash command, help, RBAC, audit semantics, Dashboard/API contract, database schema/migration, dependency or lifecycle changes. Anti-raid and anti-nuke remain alert-only.
+- Safety: no database data, backups, branches or services were deleted.
