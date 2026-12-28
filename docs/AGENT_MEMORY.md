@@ -179,9 +179,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No schema/migration/API/Dashboard/lifecycle changes. Issue #205 completed; no data, backups, branches or services were deleted.
 
 
-## Part 720 in progress (2026-12-28)
+## Part 720 completed (2026-12-28)
 
-- Tracking issue #213; branch fix/part-720-quarantine-disable-error-parity.
-- Finding: after Part 719 fixed the slash adapter's Guild/Member arguments, the slash callback still allowed QuarantineError to escape, unlike the prefix adapter and slash setup/release.
-- Fix: catch QuarantineError and send the same Action denied response ephemerally. Preserve success response and service-side automod.manage RBAC, audit, transaction lock and persistence.
-- CI, independent review and production verification pending.
+- Tracking issue #213; PR #214 merged as `b401b67b32f78e9cfc028a3b2173b8af31a43c29`.
+- Finding: after Part 719 fixed slash adapter Guild/Member arguments, the slash callback still let `QuarantineError` escape unlike the prefix command and slash setup/release.
+- Fix: catch `QuarantineError` and send the same actionable `Action denied: ...` response ephemerally. Preserve success response and service-side `automod.manage` RBAC, audit, transaction lock and persistence.
+- PR CI #52328360880 passed all 7 jobs; Gemini review reported no actionable findings.
+- Railway Bot `1b08d622-34ec-4857-8c47-7af12fb54456`, API `67e0b5b0-5166-4c05-a554-7080354115ff`, Dashboard `ee556a95-889b-412b-9eea-d822add78c93`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
+- No schema/migration/API/Dashboard/lifecycle changes. Issue #213 completed; no data, backups, branches or services were deleted.
