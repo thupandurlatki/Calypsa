@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 711.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 717.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -142,3 +142,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Documentation-only reconciliation of the Part 713 closeout after discovering stale pending status in README, roadmap, release checklist and shared handoff files.
 - Tracking issue #201; this PR synchronizes the merge SHA, merged-main CI run and current Railway production health. No application code, database data, service configuration or Railway resources changed.
 - Railway Cloud Agent attempts using `claude-sonnet-5-6` currently fail before agent work begins with HTTP 402 `Agent usage limit reached`. Do not repeatedly retry or raise usage limits without a separate cost review. The repository remains the shared durable project context.
+
+
+## Part 717 in progress (2026-12-28)
+
+- Tracking issue #203; branch fix/security-alert-cooldown-capacity.
+- Finding: SecurityEventTracker.alert_ready() previously evicted the oldest active cooldown when the bounded map was full. High-cardinality key churn could therefore reset a still-active anti-raid, anti-nuke or honeypot alert suppression window.
+- Fix: reclaim expired entries only; if all slots remain active, return False and suppress the new alert. Existing active cooldowns remain intact. Event-window LRU eviction remains independent.
+- Caller audit: the three bot.py call sites treat False as no alert; honeypot message deletion occurs before the alert check and still returns True to block the offending message.
+- Regression test updates cover active cooldown preservation, fail-closed admission, and deterministic expiry reclamation. CI and production validation pending.
