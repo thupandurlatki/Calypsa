@@ -150,3 +150,11 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Regression: deferred refresh response after selecting another guild must preserve the newer selection and avoid an extra stale workspace request.
 - Compatibility: no command/prefix/slash/help, RBAC, audit persistence, API schema, database migration, or service lifecycle changes.
 - PR: #196 (`fix/dashboard-refresh-selection-race` → `main`).
+
+### 2026-12-28 — Part 714 discord.py message-delete compatibility
+
+- Owner: ChatGPT implementation; finding surfaced during Claude Sonnet 5.6 repository audit (the Railway agent task later stopped because the Railway Agent usage limit returned HTTP 402).
+- Status: implementation and strict-signature tests committed to `fix/discord-message-delete-reason-compat`; PR/CI/deployment pending.
+- Finding: AutoMod and honeypot used `Message.delete(reason=...)`, but discord.py 2.7.1 accepts only `delay`; this raised `TypeError` and blocked actual message deletion.
+- Fix: call `message.delete()` without unsupported kwargs; preserve existing incident/audit classification and honeypot command-blocking/cooldown behavior.
+- Compatibility: no command/prefix/slash/help, RBAC, audit schema, database, API/Dashboard contract or lifecycle changes. No data, backups, branches or services deleted.
