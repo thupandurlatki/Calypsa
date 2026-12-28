@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 702 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 703 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2287,11 +2287,15 @@ overlapping configuration updates. A regression test verifies the lock is
 acquired before the settings read. No command syntax, RBAC policy, audit
 semantics, schema or migration changes.
 
-### Part 703 — serialize persisted role assignment mutations (pending verification)
+### Part 703 — serialize persisted role assignment mutations
 
-The implementation and regression coverage are prepared in the review branch.
-Both persisted-role mutations acquire a shared PostgreSQL transaction-scoped
-advisory lock before accessing the guild/member/role row. This part remains
-pending until the full CI matrix and production deployment checks pass; the
-Phase 16 completed marker therefore remains at Part 702. No command syntax,
-RBAC policy, audit semantics, schema or migration changes are intended.
+Persisted-role add and remove operations now acquire the same PostgreSQL
+transaction-scoped advisory lock for a guild/member/role tuple before accessing
+the row. The lock and mutation share the SQLAlchemy AsyncSession transaction,
+which remains open until the mutation and its audit write commit. Regression
+coverage verifies the deterministic lock key and lock-before-query ordering.
+Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build,
+security-quality and container CI passed. Railway Bot, API and Dashboard
+deployments succeeded; the bot logged in, the API started, Dashboard Nginx
+workers started, and PostgreSQL remained healthy. No command syntax, RBAC
+policy, audit semantics, schema or migration changes.
