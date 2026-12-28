@@ -1524,8 +1524,10 @@ Use this checklist for every production release. CI success and production appro
 - [x] Pass actor.id to clear_autorole and remove_reaction_role.
 - [x] Add regression coverage for both actor-attributed service calls.
 - [x] Compatibility review: roles.manage RBAC, service locks, audit event types/persistence, command usage, schema/API/Dashboard/lifecycle unchanged.
-- [ ] Pass PR CI and independent review.
-- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #222.
+- [x] Pass PR CI #52331627170 (7/7) and Gemini review with no actionable findings.
+- [x] Merge as `01e384440d1b67a570df19a323ec33e29de80e01`; post-merge CI #52332247193 passed 7/7.
+- [x] Verify combined production release on main `189d535d4040238fb976401f67d3deb564acff75`: Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures, no pending work.
+- [x] Close issue #222.
 
 
 ## Part 724 — slash ticket creation cleanup and audit parity
@@ -1536,8 +1538,10 @@ Use this checklist for every production release. CI success and production appro
 - [x] On other failures, remove only the channel created by this invocation; if deletion fails, emit ticket_channel_cleanup_failed and expose its ID for manual reconciliation.
 - [x] Emit actor-attributed ticket_opened after successful persistence; preserve existing channel permission overwrites and ticket constraints.
 - [x] Add regression coverage for cleanup, audit and response handling.
-- [ ] Pass PR CI and independent review.
-- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #224.
+- [x] Pass PR CI #52333098634 (7/7) and Gemini review with no actionable findings.
+- [x] Merge as `6b84ebe2efe32851a50ad1a28d08d680807d9cb0`; post-merge CI #52333604364 passed 7/7.
+- [x] Verify combined production release: Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures, no pending work.
+- [x] Close issue #224.
 
 
 ## Part 725 — slash ticket-close transcript safety
@@ -1548,5 +1552,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Emit actor-attributed ticket_closed audit after successful DB closure.
 - [x] Delete the source channel only after successful archive and closure; report deletion failures with the channel ID.
 - [x] Add regression coverage for archive ordering, missing destination, attachments/embeds and audit/deletion sequencing.
-- [ ] Pass PR CI and independent review.
-- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #226.
+- [x] Pass PR CI #52334102682 (7/7) and Gemini review with no actionable findings.
+- [x] Merge as `189d535d4040238fb976401f67d3deb564acff75`; post-merge CI #52334626598 passed 7/7.
+- [x] Deploy and verify Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- [x] Close issue #226.
