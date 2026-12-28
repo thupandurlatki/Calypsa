@@ -11,9 +11,8 @@ import asyncio
 import base64
 import hashlib
 import logging
-import re
-import re
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -254,29 +253,13 @@ def _upload_and_prune(client, config: BackupConfig, encrypted_path: Path, checks
     )
     total_bytes = sum(int(item.get("Size", 0)) for item in current)
 
-    # If the hard cap would be exceeded, prune oldest objects first while
-    # retaining at least one known-good backup. This avoids a permanently
-    # stuck scheduler without ever deleting the final recovery point.
-    prune_for_capacity: list[str] = []
-    remaining = len(ordered)
-    for item in ordered:
-        if total_bytes + encrypted_size <= config.max_bucket_bytes:
-            break
-        if remaining <= 1:
-            raise RuntimeError(
-                "Backup refused by storage safety cap; cannot make room without deleting the last known-good backup."
-            )
-        prune_for_capacity.append(item["Key"])
-        total_bytes -= int(item.get("Size", 0))
-        remaining -= 1
-    for start in range(0, len(prune_for_capacity), 1000):
-        batch = prune_for_capacity[start:start + 1000]
-        result = client.delete_objects(
-            Bucket=config.bucket,
-            Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True},
+    # Fail closed rather than deleting an existing recovery point before the
+    # replacement backup has been uploaded and fully verified. The normal
+    # retention pass below runs only after the new backup is known-good.
+    if total_bytes + encrypted_size > config.max_bucket_bytes:
+        raise RuntimeError(
+            "Backup refused by storage safety cap; existing backups were left untouched."
         )
-        if result.get("Errors"):
-            raise RuntimeError("Could not free enough space by pruning old backup objects.")
 
     client.upload_file(
         str(encrypted_path),
