@@ -69,10 +69,10 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 
 ### 2026-12-28 — Part 705 shared-agent capability and production-state audit
 - Owner: ChatGPT implementation
-- Status: Documentation synchronization prepared; Railway Agent dispatch acceptance criteria remain open.
+- Status: Documentation audit completed, merged and deployed; Railway Agent dispatch acceptance criteria remain open.
 - Scope: Recheck repository default branch, open PRs, CI, Railway production services, billing and the currently exposed Railway Cloud Agent interface after Part 704.
-- Repository: `main` is still the default branch; no open PRs were present at audit start. Tests workflow run #3049 on the latest known main commit `917e195aacf56b64a291b4550d19c9134c8c6f94` completed successfully.
-- Railway: Bot, API, Dashboard and PostgreSQL all reported online; latest Bot/API/Dashboard deployments were SUCCESS; no pending environment work, recent failures, warnings or critical notifications were reported.
+- Repository: `main` is still the default branch. No open PRs were present at audit start. Tests workflow run #3049 on the pre-audit main commit `917e195aacf56b64a291b4550d19c9134c8c6f94` completed successfully. Documentation PR #181 was squash-merged as `f86613fb56aaaee29b8387af23c0cbfdcc09b4b4`.
+- Railway: Part 705 main-commit deployments succeeded for Bot (`064b4257-9c99-42e4-8b73-50ff4eadde6a`), API (`01a43634-8b0c-4e70-b1d0-15e7799bd96c`) and Dashboard (`968ee7a5-96e7-439b-9391-f6e194fe739b`). API and Dashboard healthchecks passed; all four services including PostgreSQL reported online with zero warnings, critical notifications or recent failures.
 - Agent tooling: model catalogue and historical task listing are available. The exposed MCP tool registry has task status/transcript/respond/cancel/list operations but no task-launch action, so no agent task was dispatched. Model catalogue presence is not proof of free model access or successful coordination. Issue #172 remains open pending a real launch/read/instruction-adherence test.
 - Cost: trial bill and projected bill $0; credits balance $3.95; agent and VM usage $0. No sandbox, VM, automation, paid model or new agent task was started.
 - Compatibility: no application code, database schema, migrations, command behavior, RBAC, audit semantics or Dashboard/API contracts changed in this documentation-only audit.
