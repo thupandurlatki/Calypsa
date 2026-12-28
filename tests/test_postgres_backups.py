@@ -7,12 +7,12 @@ import pytest
 from cryptography.exceptions import InvalidTag
 
 from calypsa.postgres_backups import (
-    _decrypt_bytes,
-    _encrypt_file,
-    _sha256_file,
-    _require_pg_dump_18_or_newer,
     _database_connection_env,
+    _decrypt_bytes,
     _encrypt_bytes,
+    _encrypt_file,
+    _require_pg_dump_18_or_newer,
+    _sha256_file,
     load_backup_config,
 )
 
@@ -100,7 +100,7 @@ def test_pg_dump_requires_postgresql_18_or_newer(monkeypatch: pytest.MonkeyPatch
         _require_pg_dump_18_or_newer("/usr/bin/pg_dump")
 
 
-def test_pg_dump_rejects_unrecognized_version(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pg_dump_rejects_unrecognized_version(monkeypatch: pytest.Monkeypatch) -> None:
     monkeypatch.setattr(
         "calypsa.postgres_backups.subprocess.run",
         lambda *args, **kwargs: SimpleNamespace(stdout="not a pg_dump version", stderr=""),
