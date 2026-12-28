@@ -13,6 +13,7 @@ import hashlib
 import logging
 import os
 import shutil
+import subprocess
 import tempfile
 import uuid
 from dataclasses import dataclass
@@ -182,6 +183,29 @@ def _encrypt_file(source: Path, destination: Path, key: bytes) -> str:
     return digest.hexdigest()
 
 
+def _require_pg_dump_18_or_newer(pg_dump: str) -> str:
+    """Reject clients older than the PostgreSQL 18 production server."""
+    try:
+        result = subprocess.run(
+            [pg_dump, "--version"], capture_output=True, text=True, check=True, timeout=10
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError("Could not determine the installed pg_dump version.") from exc
+    version_text = (result.stdout or result.stderr).strip()
+    import re
+
+    match = re.search(r"\\bpg_dump \\(PostgreSQL\\) (\\d+)(?:\\.|\\b)", version_text)
+    if match is None:
+        raise RuntimeError("pg_dump returned an unrecognized version string.")
+    major = int(match.group(1))
+    if major < 18:
+        raise RuntimeError(
+            f"pg_dump major version {major} is older than the PostgreSQL 18 server; "
+            "install PostgreSQL client 18 or newer before enabling backups."
+        )
+    return version_text
+
+
 def _sha256_file(path: Path) -> str:
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
@@ -221,12 +245,36 @@ def _upload_and_prune(client, config: BackupConfig, encrypted_path: Path, checks
         raise RuntimeError("B2 bucket versioning is enabled; refusing uploads that could accumulate hidden old versions.")
 
     current = _list_backup_objects(client, config)
-    total_bytes = sum(int(item.get("Size", 0)) for item in current)
     encrypted_size = encrypted_path.stat().st_size
-    if total_bytes + encrypted_size > config.max_bucket_bytes:
-        raise RuntimeError(
-            f"Backup refused by storage safety cap ({total_bytes + encrypted_size} > {config.max_bucket_bytes} bytes)."
+    ordered = sorted(
+        current,
+        key=lambda item: item.get("LastModified", datetime.min.replace(tzinfo=UTC)),
+    )
+    total_bytes = sum(int(item.get("Size", 0)) for item in current)
+
+    # If the hard cap would be exceeded, prune oldest objects first while
+    # retaining at least one known-good backup. This avoids a permanently
+    # stuck scheduler without ever deleting the final recovery point.
+    prune_for_capacity: list[str] = []
+    remaining = len(ordered)
+    for item in ordered:
+        if total_bytes + encrypted_size <= config.max_bucket_bytes:
+            break
+        if remaining <= 1:
+            raise RuntimeError(
+                "Backup refused by storage safety cap; cannot make room without deleting the last known-good backup."
+            )
+        prune_for_capacity.append(item["Key"])
+        total_bytes -= int(item.get("Size", 0))
+        remaining -= 1
+    for start in range(0, len(prune_for_capacity), 1000):
+        batch = prune_for_capacity[start:start + 1000]
+        result = client.delete_objects(
+            Bucket=config.bucket,
+            Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True},
         )
+        if result.get("Errors"):
+            raise RuntimeError("Could not free enough space by pruning old backup objects.")
 
     client.upload_file(
         str(encrypted_path),
@@ -270,6 +318,8 @@ async def create_postgres_backup(database_url: str, config: BackupConfig) -> dic
     pg_dump = shutil.which("pg_dump")
     if pg_dump is None:
         raise RuntimeError("pg_dump is not installed in the Calypsa runtime image.")
+    version_text = await asyncio.to_thread(_require_pg_dump_18_or_newer, pg_dump)
+    log.info("PostgreSQL backup client verified: %s", version_text)
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     object_key = f"{config.prefix}calypsa-postgres-{timestamp}-{uuid.uuid4().hex[:8]}.dump.aes"
     with tempfile.TemporaryDirectory(prefix="calypsa-pg-backup-") as directory:
