@@ -6542,3 +6542,18 @@ regression coverage for version-aware retention and hidden-version capacity.
 Compatibility pass: no command/prefix/slash, help, RBAC, audit, Dashboard/API
 contract, database schema, migration or service-lifecycle changes; the existing
 single-flight bot backup scheduler remains the only caller.
+
+
+### Part 706 — document Railway Cloud Agent dispatch support clarification
+
+Railway support confirmed that `run-cloud-agent-task` exists on its hosted MCP
+server and is the only operation that starts a new Cloud Agent, but it is absent
+from this ChatGPT session. Task creation is billable; Railway CLI and public API
+dispatch alternatives are billable as well. Do not use those alternatives as a
+silent workaround. Preserve credits and keep issue #172 open until direct MCP
+dispatch is available and a real agent task demonstrates that the repository
+instructions and shared GitHub handoff process are followed. This is a
+coordination/documentation part only; no bot runtime, commands, permissions,
+audit behavior, database schema/data, Dashboard UI/API or Railway resources
+were changed. The support clarification, CI/review evidence and production
+verification are recorded in the shared agent memory and coordination log.
