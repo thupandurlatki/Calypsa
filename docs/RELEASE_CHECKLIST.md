@@ -1412,6 +1412,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Pass Dashboard tests and production build, plus the full CI matrix.
 - [ ] Complete compatibility review and production deployment/health verification.
 
+## Part 714 — use the supported discord.py message deletion API
+
+- [x] Verify discord.py 2.7.1 `Message.delete()` signature and identify unsupported `reason=` calls in AutoMod, honeypot, sticky refresh, and both starboard cleanup paths.
+- [x] Replace all five unsupported delete calls and await the starboard source-message fetch before deleting its projection.
+- [x] Add strict-signature regression coverage for AutoMod, honeypot, sticky refresh, starboard threshold cleanup, and starboard source cleanup.
+- [ ] Pass focused tests, full CI and compatibility review.
+- [ ] Deploy Bot/API/Dashboard from main as applicable and verify production health.
+
 ## Part 715 — restore actual line breaks in prefix command responses
 
 - [x] Identify double-escaped newline literals in `case_notes_prefix`, `security_recovery_confirm_prefix`, and `schedule_requests_prefix`.
