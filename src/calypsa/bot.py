@@ -613,10 +613,10 @@ class CalypsaBot(commands.Bot):
     async def _sync_guild_invite_snapshots(self, guild: discord.Guild) -> None:
         if self.database is None:
             return
-        records = await self._invite_records(guild)
-        if records is None:
-            return
         try:
+            records = await self._invite_records(guild)
+            if records is None:
+                return
             async with self.database.session() as session:
                 await CommunityService(session).sync_invite_snapshots(guild.id, records)
         except Exception:
@@ -625,8 +625,8 @@ class CalypsaBot(commands.Bot):
     async def _record_member_invite(self, member: discord.Member) -> None:
         if self.database is None:
             return
-        records = await self._invite_records(member.guild)
         try:
+            records = await self._invite_records(member.guild)
             async with self.database.session() as session:
                 attribution = await CommunityService(session).record_member_invite(
                     member.guild.id, member.id, records,
