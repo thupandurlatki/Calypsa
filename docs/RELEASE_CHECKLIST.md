@@ -1470,3 +1470,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Gemini and Nemotron reviews completed successfully.
 - [x] Merge docs PR #208 as `da482673663cf1810b6e54584edc6072037a55c9` and verify Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals and zero recent failures.
 - [x] Confirm documentation-only scope; no runtime code, database, secrets, Railway configuration or service resources changed.
+
+
+## Part 719 — slash quarantine-disable adapter repair
+
+- [x] Pass `guild, actor` objects to `QuarantineService.disable()` from the slash adapter.
+- [x] Add regression coverage preventing the raw-ID call from returning.
+- [x] Compatibility pass: prefix/slash parity aligned; `automod.manage`, audit event and transaction-lock behavior remain in the service; no schema/migration/API/Dashboard/lifecycle changes.
+- [ ] Pass PR CI and independent review.
+- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health.
