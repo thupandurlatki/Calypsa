@@ -95,3 +95,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Runtime note: Bot log stream shows Alembic INFO messages misclassified at Railway's error level; message text itself is informational (`Context impl PostgresqlImpl`, `Will assume transactional DDL`), not a migration failure. No actual application exception was established by this query.
 - Compatibility: documentation/coordination-only. No prefix/slash commands, help, RBAC, audit semantics, Dashboard UI/API contracts, schema, migrations or worker lifecycle code changed.
 - Cost/safety: no Cloud Agent, CLI/API task dispatch, VM, sandbox, Automation or paid model was launched. No database data, backups, branches or services were deleted. The issue #172 acceptance criteria remain open because dispatch/adherence have not been demonstrated.
+
+### 2026-12-28 — Part 707 security alert cooldown eviction fix (in progress)
+- Owner: ChatGPT implementation
+- Issue: #185; PR: #186; branch: fix/part-707-security-alert-cooldown-eviction.
+- Root cause: bounded event-window eviction also deleted the corresponding alert cooldown, allowing duplicate anti-raid/anti-nuke alerts before the configured cooldown expired under key pressure.
+- Change: event-window eviction now leaves the independently bounded alert-cooldown LRU untouched. Updated the prior regression test to assert cooldown preservation and added direct tracker coverage for eviction, bounds, exact expiry, clear and invalid inputs.
+- Compatibility: no prefix/slash command, help, RBAC, audit semantics, Dashboard/API contract, schema/migration, dependency or lifecycle changes. Security actions remain alert-only.
+- Initial CI runs correctly exposed the existing test that asserted the old cooldown-clearing behavior; it was updated on the PR branch. Final CI/review/deployment are pending.
+- No production deployment, database mutation, deletion or paid agent task has been performed for Part 707.

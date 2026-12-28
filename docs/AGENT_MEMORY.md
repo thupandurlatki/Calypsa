@@ -58,3 +58,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway deployments for that commit: Bot `6e9e9581-215e-4aeb-a36b-7447e4783121`, API `723758d9-1360-4deb-bbca-ede5140e5f9b`, Dashboard `bb3200c4-817e-498f-9b85-933b730d4b9e`; all SUCCESS. PostgreSQL remained online.
 - Bot startup logs show PostgreSQL backup scheduler initialization. Alembic informational lines appeared tagged as error in Railway's log metadata, but their message text was informational; no migration failure was observed.
 - Part 706 is documentation-only. No runtime behavior, database state, or Railway resources were changed beyond normal GitHub-triggered app deployments. Issue #172 remains open pending real direct dispatch/adherence proof.
+
+## Part 707 implementation handoff (2026-12-28)
+- Issue #185 / PR #186: fix independent security alert cooldown preservation under event-window key eviction.
+- Root cause: SecurityEventTracker.hit() evicted the least-recent event-window key and also removed the same key from _alert_expiry, prematurely resetting a still-active cooldown under key pressure.
+- Implementation on branch fix/part-707-security-alert-cooldown-eviction: event-window eviction now mutates only _events; _alert_expiry retains its independent bounded-LRU lifecycle. Updated the existing prefix-security regression that encoded the old coupling and added focused tracker tests.
+- No command, help, RBAC, audit semantics, Dashboard/API contract, schema, migration, dependency or service lifecycle changes. Anti-raid and anti-nuke remain alert-only.
+- CI initially exposed the expected obsolete assertion in the existing prefix-security suite; that regression was corrected on the same PR branch. Final CI and production verification remain pending.

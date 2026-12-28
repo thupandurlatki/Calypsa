@@ -293,7 +293,7 @@ def test_security_alert_cooldown_rejects_negative_values():
         tracker.alert_ready(("nuke", 1), cooldown=-1, now=0)
 
 
-def test_security_event_tracker_bounds_keys_and_clears_evicted_cooldowns() -> None:
+def test_security_event_tracker_bounds_keys_and_preserves_evicted_cooldowns() -> None:
     tracker = SecurityEventTracker(max_keys=2)
     first = ("nuke", 1, 10, "role_delete")
     second = ("nuke", 1, 11, "role_delete")
@@ -306,7 +306,8 @@ def test_security_event_tracker_bounds_keys_and_clears_evicted_cooldowns() -> No
 
     assert len(tracker._events) == 2
     assert first not in tracker._events
-    assert first not in tracker._alert_expiry
+    assert first in tracker._alert_expiry
+    assert not tracker.alert_ready(first, cooldown=60, now=3)
     assert list(tracker._events) == [second, third]
 
 

@@ -1337,3 +1337,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container CI on the documentation PR.
 - [x] Verify the documentation commit deploys to Bot, API and Dashboard without changing runtime code or database state.
 - [x] Confirm no Cloud Agent, VM, Automation, paid model, database mutation or destructive infrastructure operation was initiated.
+
+## Part 707 — preserve security alert cooldowns during event-window eviction
+
+- [ ] Verify event-window LRU eviction never clears a still-active alert cooldown.
+- [ ] Verify event-window and alert-cooldown maps remain independently bounded by max_keys.
+- [ ] Verify exact cooldown expiry, explicit tracker clear, and invalid-input behavior.
+- [ ] Verify the previous prefix-security eviction regression now asserts cooldown preservation.
+- [ ] Run Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI.
+- [ ] Compatibility pass: prefix/slash commands, dynamic help, RBAC, audit semantics, Dashboard/API contracts, schema/migrations and lifecycle hooks remain unchanged.
+- [ ] Deploy Bot, API and Dashboard from the merged main commit; verify all production services and PostgreSQL remain healthy.
