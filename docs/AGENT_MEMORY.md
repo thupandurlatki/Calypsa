@@ -111,12 +111,14 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway billing after deployment: current/projected bill $0; credits $3.95; resource usage $0.18; projected usage $0.24; Agent/VM usage $0.
 - Compatibility: no commands, prefix/slash parity, help, RBAC, audit semantics, schema/migrations, API/Dashboard contracts or lifecycle hooks changed. No database data, backups, branches or services were deleted.
 
-## Part 713 in progress (2026-12-28)
+## Part 713 completed (2026-12-28)
 
-- PR #196 (`fix/dashboard-refresh-selection-race`) addresses a Dashboard race where a delayed guild-list refresh could override a newer user selection.
-- The implementation tracks the latest selected guild and selection request generation; a refresh does not reload a stale selection, and still clears a currently selected guild if access has been revoked.
-- A deferred-response regression test covers selecting guild B while a refresh started on guild A is pending.
-- CI and production verification are pending; do not mark complete until Dashboard tests/build, full CI, compatibility review and Railway health checks pass.
+- Finding: a delayed Dashboard guild-list refresh could override a newer server selection made while the request was pending.
+- PR #196 merged as `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4`.
+- Fix tracks the latest selected guild and selection request generation, avoids reloading stale selection, and still clears selection when refreshed access is revoked.
+- Deferred-response regression test covers selecting guild B while refresh for guild A is pending.
+- Merged-main CI run #52313943118 passed. Current Railway production health reports Bot, API, Dashboard and PostgreSQL online (4/4, one replica each), zero warnings/criticals and zero recent failures.
+- No command/prefix/slash/help, RBAC, audit persistence, API schema, database migration or service lifecycle changes.
 
 ## Part 714 completed (2026-12-28)
 
@@ -134,3 +136,9 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - The corresponding slash-command responses in `command_parity.py` already used actual newlines and were unchanged; AST regression coverage was added in `tests/test_bot_commands.py`.
 - CI run #52315034808 passed all 7 jobs; Gemini review run #52315034746 reported no actionable findings.
 - Production Bot/API/Dashboard deployments from `3370c24` succeeded. Bot connected to 2 guilds, scheduler started, encrypted backup upload succeeded; API healthcheck passed; Dashboard `/health/ready` returned HTTP 200.
+
+## Part 716 completed (2026-12-28)
+
+- Documentation-only reconciliation of the Part 713 closeout after discovering stale pending status in README, roadmap, release checklist and shared handoff files.
+- Tracking issue #201; this PR synchronizes the merge SHA, merged-main CI run and current Railway production health. No application code, database data, service configuration or Railway resources changed.
+- Railway Cloud Agent attempts using `claude-sonnet-5-6` currently fail before agent work begins with HTTP 402 `Agent usage limit reached`. Do not repeatedly retry or raise usage limits without a separate cost review. The repository remains the shared durable project context.
