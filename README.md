@@ -2365,4 +2365,4 @@ Prevent a delayed server-list refresh from switching the dashboard back to a pre
 
 ### Part 714 — use the supported discord.py message deletion API
 
-Fix AutoMod and honeypot enforcement calling `discord.Message.delete(reason=...)`, an unsupported signature in discord.py 2.7.1 that prevented offending messages from being deleted. Use the supported message deletion method and add strict-signature regression tests while preserving incident/audit outcomes and honeypot fail-closed behavior. No command, RBAC, schema, API/Dashboard contract or lifecycle changes.
+Fix five AutoMod, honeypot, sticky and starboard deletion paths that passed unsupported `reason=` to `discord.Message.delete()`; also await the starboard source-message fetch before deleting its projection. Add strict-signature regression tests while preserving incident/audit outcomes and honeypot fail-closed behavior. No command, RBAC, schema, API/Dashboard contract or lifecycle changes.
