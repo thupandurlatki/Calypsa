@@ -51,3 +51,10 @@ A second project named `thorough-blessing` exists but currently has no services.
 
 ## Context boundaries
 This file is a shared project memory, not a copy of any user's private ChatGPT Memory or full conversation history. Do not add secrets, account identifiers, private conversations, or sensitive personal details. When uncertain, verify against code, tests, Railway state, or linked GitHub issues.
+
+
+## Part 706 production closeout (2026-12-28)
+- PR #182 merged as `7b62d1cd5bc6c16cfe865be62146bc76921e17c0` after all seven required CI jobs passed and Gemini/Nemotron advisory review completed successfully.
+- Railway deployments for that commit: Bot `6e9e9581-215e-4aeb-a36b-7447e4783121`, API `723758d9-1360-4deb-bbca-ede5140e5f9b`, Dashboard `bb3200c4-817e-498f-9b85-933b730d4b9e`; all SUCCESS. PostgreSQL remained online.
+- Bot startup logs show PostgreSQL backup scheduler initialization. Alembic informational lines appeared tagged as error in Railway's log metadata, but their message text was informational; no migration failure was observed.
+- Part 706 is documentation-only. No runtime behavior, database state, or Railway resources were changed beyond normal GitHub-triggered app deployments. Issue #172 remains open pending real direct dispatch/adherence proof.
