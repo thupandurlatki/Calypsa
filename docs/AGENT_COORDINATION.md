@@ -19,6 +19,15 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Constraint: No paid Railway agent, VM, or recurring automation is enabled as part of this setup.
 - Next: Verify files are committed and visible; establish task-level coordination through GitHub issues/PRs and Railway agent task facilities when available.
 
+### 2026-12-28 — Main/core-foundation reconciliation
+- Owner: ChatGPT + Codex integration
+- Status: Draft PR #175 opened from `integration/reconcile-main-core-foundation-2026-12-28` into `main`; Railway production remains on `feat/core-foundation`.
+- Scope: Preserve the complete production app while reconciling the divergent default branch, AI review workflows/docs, and Discord Developer Portal Terms of Service/Privacy Policy documents. The policy documents are included for bot verification and were not rewritten in this integration.
+- Verification: Integration push CI run #3013 passed all 7 jobs. PR-triggered Tests, Gemini review, and on-demand AI review are queued/running; final PR checks are still pending.
+- Follow-up: Corrected the stale default-prefix typo in `AGENTS.md` from `;\\` to `;` on the PR branch.
+- Coordination: Issue #172 remains open. The shared files are present on `feat/core-foundation` and included in PR #175, but Railway Agent's actual use/adherence has not yet been demonstrated. No paid agent, VM, or automation was enabled.
+- PR: https://github.com/thupandurlatki/Calypsa/pull/175
+
 ### 2026-12-28 — Part 703 persisted-role mutation serialization
 - Owner: ChatGPT implementation
 - Status: Completed, merged, and deployed to Railway production.
