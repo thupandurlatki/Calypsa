@@ -2313,6 +2313,12 @@ Dashboard deployments succeeded, and the first encrypted B2 backup was
 uploaded and verified by downloading it and matching its complete SHA-256.
 
 
+
+
+### Part 705 — audit Railway Agent coordination and production state
+
+Audit the shared ChatGPT/Railway Agent handoff and production state after Part 704. Confirm `main` is the Railway source branch, CI run #3049 passed, Bot/API/Dashboard/PostgreSQL were online with successful deployments and no pending work or recent failures, and the Railway trial bill/projected bill were $0 with $3.95 credits and $0 Agent/VM usage. The exposed MCP tools could inspect models and historical tasks but could not launch a new Cloud Agent, so issue #172 remained open. Documentation-only; no application, database, configuration or deployment changes.
+
 ### Part 706 — Railway Cloud Agent dispatch support clarification
 
 Railway support confirmed that its hosted MCP server exposes `run-cloud-agent-task`,
@@ -2379,3 +2385,8 @@ Reconcile the Part 713 Dashboard server-selection race closeout across the READM
 ### Part 717 — fail closed when security alert cooldown capacity is exhausted
 
 Preserve every active anti-raid, anti-nuke and honeypot alert cooldown when the bounded tracker reaches capacity. Reclaim expired cooldowns first; if all slots remain active, suppress admission of a new alert instead of evicting an active cooldown and permitting duplicate notifications before expiry. Event-window LRU eviction remains independent. All three bot call sites already treat a suppressed alert as a no-send result (the honeypot still deletes/blocklists the offending message). Regression tests cover active-cooldown preservation, fail-closed capacity and expired-slot reclamation.
+
+
+### Part 718 — restore omitted release-history entry
+
+Restore the verified Part 705 shared-agent capability and production-state audit to the README, implementation roadmap and release checklist. The original documentation PR #181 merged as `f86613fb56aaaee29b8387af23c0cbfdcc09b4b4`; its details already existed in shared agent memory/coordination but were missing from the release-history sequence. Documentation-only; no runtime or production configuration changes.

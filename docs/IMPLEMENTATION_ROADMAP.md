@@ -6544,6 +6544,12 @@ contract, database schema, migration or service-lifecycle changes; the existing
 single-flight bot backup scheduler remains the only caller.
 
 
+
+
+### Part 705 — audit Railway Agent coordination and production state
+
+After Part 704, recheck the repository default/production branch, open pull requests, CI, Railway production health, billing and the currently exposed Railway Agent MCP surface. `main` remained the production source; no open PRs were present at audit start; Tests workflow run #3049 on commit `917e195aacf56b64a291b4550d19c9134c8c6f94` passed. Bot, API, Dashboard and PostgreSQL were online; Bot/API/Dashboard deployments were SUCCESS; no pending work, recent failures, warnings or critical notifications were reported. Trial current/projected bill was $0, credits were $3.95, and Agent/VM usage was $0. Model listing and historical task inspection were available, but no task-launch operation was exposed; no task was dispatched and issue #172 remained open pending a real dispatch/instruction-adherence test. Documentation-only; no runtime, DB, migration, command, RBAC, audit or Dashboard/API contract changes.
+
 ### Part 706 — document Railway Cloud Agent dispatch support clarification
 
 Railway support confirmed that `run-cloud-agent-task` exists on its hosted MCP
@@ -6614,3 +6620,8 @@ Reconcile the Part 713 Dashboard server-selection race closeout across README, r
 ### Part 717 — fail closed when security alert cooldown capacity is exhausted
 
 A security review found that the bounded alert-cooldown map evicted its oldest entry when full. Under high-cardinality key churn, this could discard a still-active anti-raid, anti-nuke or honeypot cooldown and allow a duplicate alert before the configured expiry. Reclaim expired cooldown entries before admitting a new key; when every slot is still active, fail closed by suppressing the new alert rather than evicting active security state. Preserve independent event-window eviction and bounded memory. Regression coverage verifies active cooldowns survive capacity pressure, existing keys remain suppressed until expiry, and expired entries free capacity. The three bot call sites already treat False as suppression; honeypot message deletion remains enforced before alert delivery. No command, prefix/slash parity, help, RBAC, audit schema, database, API/Dashboard contract or service lifecycle change. PR #204 merged as `0028b719d146945774a90cea05d0e0041e1780bf`; PR CI run #52322498184 and post-merge CI run #52322925133 both passed all 7 jobs, including Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container builds. Gemini and Nemotron reviews succeeded. Railway Bot `8655f939-6f95-496a-b597-097dc058c0c2`, API `013ff2c9-55b9-4758-84c9-1178fee53bac`, and Dashboard `1bd74021-c7b3-421a-821e-b5f2c2aba94a` all reached SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` remains SUCCESS. Environment health: 4/4 services online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
+
+
+### Part 718 — restore omitted release-history entry
+
+A release-history audit found that Part 705 had been completed in documentation PR #181 (`f86613fb56aaaee29b8387af23c0cbfdcc09b4b4`) and remained recorded in shared agent memory/coordination, but was absent from the README, implementation roadmap and release checklist. Restore its verified production/Agent coordination audit record in chronological order and add this documentation-consistency guard closeout. No runtime code, database, secrets, Railway configuration or service changes.
