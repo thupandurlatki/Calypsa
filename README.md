@@ -2435,3 +2435,8 @@ The slash ticket-close adapter now matches the prefix safety contract: it captur
 ### Part 726 — complete shared ticket transcript and deletion-failure audit parity
 
 Finish the earlier ticket-transcript parity work by using one shared formatter in both prefix and slash ticket-close commands. The formatter preserves complete escaped message content, attachment metadata/URLs and embed payloads without truncation. Slash channel deletion failures now emit the same actor-attributed `ticket_channel_delete_failed` audit event as prefix. Part 725's archive-before-close, idempotency and archive-failure protection remain intact.
+
+
+### Part 727 — reconcile shared agent memory and release state
+
+Reconcile the shared agent memory, release counters and Railway coordination records after Parts 720–726. The repository now records the actual production source branch, disabled Railway PR-review automation, and repeated Claude Sonnet 5.6 Cloud Agent task failures with HTTP 402 `Agent usage limit reached`; issue #172 remains open until a real agent successfully reads and follows the shared-memory handoff. PR #230 merged; PR and post-merge CI passed all seven jobs, Gemini review found no actionable findings, and Railway Bot/API/Dashboard/PostgreSQL deployments succeeded with 4/4 services online and zero warnings or recent failures.
