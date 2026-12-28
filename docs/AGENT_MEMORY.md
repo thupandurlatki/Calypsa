@@ -153,3 +153,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52322498184 and post-merge CI #52322925133 passed all 7 jobs. Gemini and Nemotron reviews succeeded.
 - Railway Bot `8655f939-6f95-496a-b597-097dc058c0c2`, API `013ff2c9-55b9-4758-84c9-1178fee53bac`, Dashboard `1bd74021-c7b3-421a-821e-b5f2c2aba94a`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
 - No command, RBAC, audit schema, database migration, API/Dashboard contract or lifecycle changes. No data, backups, branches or services were deleted.
+
+
+## Part 718 in progress (2026-12-28)
+
+- Tracking issue #205; fix branch `fix/quarantine-disable-slash-contract`.
+- Finding: `/quarantine disable` passed raw `guild.id`/`actor.id` to `QuarantineService.disable()`, but the service requires `discord.Guild` and `discord.Member` objects and immediately dereferences `.id`/`.guild`. The prefix adapter already used the correct objects.
+- Fix: pass `guild, actor` from the slash adapter and add a regression guard. No permission, audit, database, API/Dashboard or lifecycle contract changes.
+- Validation and production deployment remain pending until PR CI and Railway verification complete.
