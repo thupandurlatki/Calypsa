@@ -217,7 +217,9 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 ### 2026-12-28 — Part 720 quarantine-disable error-response parity
 
 - Owner: ChatGPT implementation.
-- Status: implementation prepared on fix/part-720-quarantine-disable-error-parity; CI pending.
-- Finding: the slash disable adapter let QuarantineError escape while the prefix adapter and slash setup/release translated it into actionable feedback.
-- Fix: catch QuarantineError and send the same Action denied message ephemerally; preserve success and service-side permission/audit/transaction/persistence behavior.
-- Tracking issue #213. No destructive database action or schema/API/Dashboard/lifecycle change.
+- Status: completed, merged and deployed.
+- Finding: the slash disable adapter let `QuarantineError` escape while the prefix adapter and slash setup/release translated it into actionable feedback.
+- Fix: catch `QuarantineError` and send the same `Action denied: ...` message ephemerally; preserve success and service-side permission/audit/transaction/persistence behavior.
+- PR #214 merged as `b401b67b32f78e9cfc028a3b2173b8af31a43c29`; CI #52328360880 passed all 7 jobs; Gemini review had no actionable findings.
+- Railway Bot `1b08d622-34ec-4857-8c47-7af12fb54456`, API `67e0b5b0-5166-4c05-a554-7080354115ff`, Dashboard `ee556a95-889b-412b-9eea-d822add78c93`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
+- No destructive database action or schema/API/Dashboard/lifecycle change. Issue #213 completed.
