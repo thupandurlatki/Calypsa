@@ -3000,7 +3000,12 @@ async def test_invite_fetch_failure_does_not_escape_member_attribution_or_snapsh
     from calypsa.config import Settings
 
     bot = CalypsaBot(Settings(discord_token="test-token"))
-    bot.database = object()
+
+    class Database:
+        async def dispose(self):
+            return None
+
+    bot.database = Database()
 
     async def fail_invite_fetch(guild):
         raise RuntimeError("transient invite fetch failure")
@@ -3017,7 +3022,6 @@ async def test_invite_fetch_failure_does_not_escape_member_attribution_or_snapsh
     # remaining member-join lifecycle or guild-availability processing.
     await bot._record_member_invite(member)
     await bot._sync_guild_invite_snapshots(guild)
-    await bot.close()
 
 
 def test_prefix_case_notes_recovery_and_schedule_responses_use_real_newlines():
