@@ -14,7 +14,7 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
 
     roadmap_parts = [
         int(match)
-        for match in re.findall(r"^### Part (\\d+) — ", roadmap, flags=re.MULTILINE)
+        for match in re.findall(r"^### Part (\d+) — ", roadmap, flags=re.MULTILINE)
     ]
     assert roadmap_parts, "The implementation roadmap must contain numbered parts."
     latest_part = max(roadmap_parts)
@@ -23,14 +23,14 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
     )
 
     status = re.search(
-        r"Phase 16 Release Verification through Part (\\d+) implemented\\.", readme,
+        r"Phase 16 Release Verification through Part (\d+) implemented[.]", readme,
     )
     assert status is not None, "README must expose the Phase 16 release-status marker."
 
     checklist_sections = {
         int(match.group(1)): match.group(2)
         for match in re.finditer(
-            r"^## .*Part (\\d+)(?:\\D|$)(.*?)(?=^## |\\Z)",
+            r"^## .*Part (\d+)(?:\D|$)(.*?)(?=^## |\Z)",
             checklist,
             flags=re.MULTILINE | re.DOTALL,
         )
@@ -41,7 +41,7 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
     completed_parts = {
         part
         for part, section in checklist_sections.items()
-        if not re.search(r"^\\s*- \\[ \\] ", section, flags=re.MULTILINE)
+        if not re.search(r"^\s*- \[ \] ", section, flags=re.MULTILINE)
     }
     assert completed_parts, "The release checklist must contain at least one completed part."
     latest_completed_part = max(completed_parts)
@@ -58,7 +58,7 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
     latest_checklist = checklist_sections[latest_part]
     if latest_part > latest_completed_part:
         assert re.search(
-            r"^\\s*- \\[ \\] ",
+            r"^\s*- \[ \] ",
             latest_checklist,
             flags=re.MULTILINE,
         ), "An in-progress latest roadmap part must retain open release checklist tasks."
