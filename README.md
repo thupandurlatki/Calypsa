@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 722 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 725 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2402,7 +2402,7 @@ The `/quarantine disable` slash adapter passed raw guild/member IDs to `Quaranti
 The `/quarantine disable` slash adapter now translates `QuarantineError` into the same actionable `Action denied: ...` response as the prefix command, delivered ephemerally. Missing `automod.manage` permission or an unconfigured screening state no longer escapes as a generic interaction failure. Success text and service-side authorization, audit, transaction locking and persistence are unchanged.
 
 
-### Part 720 — slash quarantine-disable error feedback parity
+### Part 720 closeout — slash quarantine-disable error feedback parity
 
 The `/quarantine disable` slash adapter now catches `QuarantineError` and returns the same actionable `Action denied: ...` feedback as the prefix command, ephemerally. This prevents missing `automod.manage` permission or an unconfigured screening state from becoming a generic interaction failure. Existing success text and service-side authorization, audit, guild-scoped transaction lock and persistence remain unchanged.
 
