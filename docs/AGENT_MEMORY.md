@@ -1,6 +1,6 @@
 # Calypsa Shared Agent Memory
 
-Last verified: 2026-12-28
+Last verified: 2026-12-29
 Primary development and Railway production source branch: `main`
 Railway production environment: `production`
 
