@@ -23,7 +23,7 @@ def test_ticket_transcript_includes_escaped_message_attachment_and_embed_metadat
     assert "2026-12-28T00:00:00+00:00" in transcript
     assert "123" in transcript
     assert "@\u200beveryone" in transcript
-    assert "<@\u200b456>" in transcript
+    assert "<@456>" in transcript  # discord.py escapes @everyone/@here, not explicit user mentions
     assert "Attachment: evidence.png (2048 bytes) — https://cdn.example/evidence.png" in transcript
     assert '"title": "Staff update"' in transcript
     assert "A complete embed payload" in transcript
