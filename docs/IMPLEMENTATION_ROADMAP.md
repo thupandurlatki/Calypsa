@@ -6577,7 +6577,7 @@ Increase the bounded Discord audit-log lookup from six to twenty recent entries 
 
 ### Part 709 — prevent replay of approved massban jobs after uncertain delivery
 
-Approved Dashboard massban execution is an external Discord side effect. Register `massban_execute` in the scheduler's external-effect job set so the worker persists its delivery-start marker before banning and moves an expired started lease to `delivery_unknown` rather than automatically replaying the batch. Extend the existing lease-expiry regression matrix to cover this handler. No command surface, prefix/slash parity, RBAC policy, approval workflow, audit schema, database migration, API/Dashboard contract, or service lifecycle changes.
+Approved Dashboard massban execution is an external Discord side effect. Register `massban_execute` in the scheduler's external-effect job set so the worker persists its delivery-start marker before banning and moves an expired started lease to `delivery_unknown` rather than automatically replaying the batch. Extend the existing lease-expiry regression matrix to cover this handler. PR #190 and post-merge CI passed all seven jobs; production Bot, API and Dashboard deployments reached SUCCESS. No command surface, prefix/slash parity, RBAC policy, approval workflow, audit schema, database migration, API/Dashboard contract, or service lifecycle changes.
 
 
 ### Part 710 — quarantine uncertain approved massban execution outcomes
