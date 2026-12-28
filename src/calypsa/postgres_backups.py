@@ -270,13 +270,13 @@ async def create_postgres_backup(database_url: str, config: BackupConfig) -> dic
     pg_dump = shutil.which("pg_dump")
     if pg_dump is None:
         raise RuntimeError("pg_dump is not installed in the Calypsa runtime image.")
-    from datetime import datetime
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     object_key = f"{config.prefix}calypsa-postgres-{timestamp}-{uuid.uuid4().hex[:8]}.dump.aes"
     with tempfile.TemporaryDirectory(prefix="calypsa-pg-backup-") as directory:
         dump_path = Path(directory) / "database.dump"
         encrypted_path = Path(directory) / "database.dump.aes"
         env = os.environ.copy()
+        env.pop("PGPASSWORD", None)
         env.update(_database_connection_env(database_url))
         process = await asyncio.create_subprocess_exec(
             pg_dump,
@@ -332,5 +332,7 @@ async def run_backup_scheduler(database_url: str | None) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:
-            log.exception("PostgreSQL backup attempt failed; the next scheduled attempt will retry.")
-        await asyncio.sleep(config.interval_seconds)
+            log.exception("PostgreSQL backup attempt failed; retrying in one hour.")
+            await asyncio.sleep(min(config.interval_seconds, 3600))
+        else:
+            await asyncio.sleep(config.interval_seconds)
