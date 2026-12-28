@@ -2365,7 +2365,7 @@ Prevent a delayed server-list refresh from switching the dashboard back to a pre
 
 ### Part 714 — use the supported discord.py message deletion API
 
-Fix five AutoMod, honeypot, sticky and starboard deletion paths that passed unsupported `reason=` to `discord.Message.delete()`; also await the starboard source-message fetch before deleting its projection. Add strict-signature regression tests while preserving incident/audit outcomes and honeypot fail-closed behavior. No command, RBAC, schema, API/Dashboard contract or lifecycle changes.
+Fix five AutoMod, honeypot, sticky and starboard deletion paths that passed unsupported `reason=` to `discord.Message.delete()`; also await the starboard source-message fetch before deleting its projection. Add strict-signature regression tests while preserving incident/audit outcomes and honeypot fail-closed behavior. PR #199 merged as `772bed5222a88ca29226555f6736c7fe8b577c56`; CI #52316541906 passed all 7 jobs and review found no actionable issues. Production Bot/API/Dashboard deployments succeeded, with Bot connected to 2 guilds, scheduler and encrypted backup active, API healthcheck successful, and Dashboard `/health/ready` returning HTTP 200. No command, RBAC, schema, API/Dashboard contract or lifecycle changes.
 
 ### Part 715 — restore actual line breaks in prefix command responses
 
