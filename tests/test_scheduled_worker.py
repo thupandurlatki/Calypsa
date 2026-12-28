@@ -11,9 +11,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.channel_management import ChannelManagementError
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.massban_approvals import MassbanApprovalError, MassbanExecutionOutcomeUnknown
 from calypsa.models import AuditLogEntry, Base, ScheduledJob
 from calypsa.moderation import ModerationOutcomeUnknown, ModerationPartialOutcome
-from calypsa.scheduler import SchedulerError, SchedulerService
+from calypsa.scheduler import EXTERNAL_EFFECT_JOB_TYPES, SchedulerError, SchedulerService
 from calypsa.scheduled_worker import ScheduledJobWorker
 
 
@@ -121,6 +122,66 @@ async def test_worker_dispatches_allowlisted_message_and_rejects_unknown_type():
             assert stored_unknown.last_error == "No handler is registered for this job type."
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_massban_handler_preserves_ambiguous_approval_errors(monkeypatch):
+    reviewer = SimpleNamespace(id=902)
+    guild = SimpleNamespace(id=900, get_member=lambda member_id: reviewer if member_id == 902 else None)
+    worker = ScheduledJobWorker(
+        SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == 900 else None),
+        database=object(),
+    )
+
+    async def fail_after_possible_side_effect(*_args, **_kwargs):
+        raise MassbanExecutionOutcomeUnknown("Could not persist a target result after execution started.")
+
+    monkeypatch.setattr(
+        "calypsa.scheduled_worker.execute_approved_massban",
+        fail_after_possible_side_effect,
+    )
+    with pytest.raises(MassbanExecutionOutcomeUnknown, match="Could not persist"):
+        await worker._execute_approved_massban(
+            900, {"request_id": 123, "reviewer_id": reviewer.id}, 456,
+        )
+
+
+@pytest.mark.asyncio
+async def test_massban_handler_maps_preflight_approval_errors_to_terminal_scheduler_errors(monkeypatch):
+    reviewer = SimpleNamespace(id=902)
+    guild = SimpleNamespace(id=900, get_member=lambda member_id: reviewer if member_id == 902 else None)
+    worker = ScheduledJobWorker(
+        SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == 900 else None),
+        database=object(),
+    )
+
+    async def reject_preflight(*_args, **_kwargs):
+        raise MassbanApprovalError("Reviewer is no longer authorized to execute this request.")
+
+    monkeypatch.setattr(
+        "calypsa.scheduled_worker.execute_approved_massban",
+        reject_preflight,
+    )
+    with pytest.raises(SchedulerError, match="no longer authorized"):
+        await worker._execute_approved_massban(
+            900, {"request_id": 123, "reviewer_id": reviewer.id}, 456,
+        )
+
+
+def test_worker_handler_registry_matches_external_effect_safety_registry():
+    worker = ScheduledJobWorker(
+        SimpleNamespace(get_guild=lambda _guild_id: None),
+        database=None,
+    )
+
+    # Every registered worker handler can trigger a Discord side effect and
+    # therefore must cross the durable delivery-start boundary. Conversely,
+    # every external-effect job type must have a trusted handler; otherwise
+    # it can be claimed by the scheduler but never safely dispatched. Enforce
+    # both directions explicitly so future additions update both registries.
+    handler_types = set(worker.handlers)
+    assert handler_types.issubset(EXTERNAL_EFFECT_JOB_TYPES)
+    assert EXTERNAL_EFFECT_JOB_TYPES.issubset(handler_types)
 
 
 async def _ready():
@@ -452,6 +513,61 @@ async def test_definite_channel_action_rejection_remains_terminal_failure():
                 assert await SchedulerService(session).claim_due() == []
     finally:
         await engine.dispose()
+
+@pytest.mark.parametrize(
+    ("error", "expected_status"),
+    [
+        (RuntimeError("database persistence failed after a partial massban"), "delivery_unknown"),
+        (MassbanExecutionOutcomeUnknown("Could not persist a started target result."), "delivery_unknown"),
+        (SchedulerError("Massban payload failed preflight validation."), "failed"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_massban_worker_failure_is_quarantined_or_terminal(error, expected_status):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def fail_massban(_guild_id, _payload, _job_id):
+        calls.append("massban")
+        raise error
+
+    worker.handlers["massban_execute"] = fail_massban
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="massban_execute", payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == expected_status
+            assert stored.attempts == 1
+            if expected_status == "delivery_unknown":
+                assert stored.delivery_started_at is not None
+            else:
+                assert stored.delivery_started_at is None
+            if expected_status == "delivery_unknown":
+                events = (await session.scalars(select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 900,
+                    AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+                ))).all()
+                assert len(events) == 1
+                assert events[0].details["job_id"] == job.id
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["massban"]
+    finally:
+        await engine.dispose()
+
 
 @pytest.mark.parametrize("job_type", ["community_poll_create", "community_giveaway_create"])
 @pytest.mark.asyncio

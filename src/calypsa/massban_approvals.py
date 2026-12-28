@@ -86,6 +86,10 @@ class MassbanApprovalError(ValueError):
     """Raised when a massban approval transition is invalid."""
 
 
+class MassbanExecutionOutcomeUnknown(MassbanApprovalError):
+    """Raised when an execution-stage result may not have been durably recorded."""
+
+
 def _positive_integer(value: object, field: str, *, maximum: int) -> int:
     if type(value) is not int or not 1 <= value <= maximum:
         raise MassbanApprovalError(
@@ -861,7 +865,7 @@ async def execute_approved_massban(
             )
             if not marked:
                 await session.rollback()
-                raise MassbanApprovalError(
+                raise MassbanExecutionOutcomeUnknown(
                     f"Target {target_id} was already started or the approval claim is no longer valid."
                 )
             await session.commit()
@@ -913,7 +917,7 @@ async def execute_approved_massban(
             )
             if not saved:
                 await session.rollback()
-                raise MassbanApprovalError(
+                raise MassbanExecutionOutcomeUnknown(
                     f"Could not persist the result for target {target_id}; inspect the request before recovery."
                 )
             await session.commit()
@@ -927,6 +931,6 @@ async def execute_approved_massban(
         )
         if not finished:
             await session.rollback()
-            raise MassbanApprovalError("Execution results are incomplete; request remains in manual-review state.")
+            raise MassbanExecutionOutcomeUnknown("Execution results are incomplete; request remains in manual-review state.")
         await session.commit()
     return ("completed" if all(item["status"] == "completed" for item in results) else "partial", results)

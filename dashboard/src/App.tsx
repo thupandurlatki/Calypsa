@@ -831,7 +831,7 @@ export default function App() {
   }
 
   async function clearAuditFilters() {
-    if (!selectedGuildId || !selectedOverview?.can_view_audit) return;
+    if (!selectedGuildId || !selectedOverview?.can_view_audit || auditLoading) return;
     const requestId = selectionRequestId.current;
     const guildId = selectedGuildId;
     setAuditLoading(true);
@@ -1517,10 +1517,10 @@ export default function App() {
                             <input id="audit-to-date" aria-label="Filter to date" disabled={auditLoading} aria-invalid={auditError.startsWith("The audit date range")} aria-describedby={auditError.startsWith("The audit date range") ? "audit-filter-error" : undefined} type="datetime-local" value={auditTo}
                               onChange={(event) => { setAuditTo(event.target.value); clearAuditErrorFor("date"); }} />
                           </label>
-                          <button type="submit" className="secondary-button" disabled={auditLoading}>Apply filters</button>
-                          <button type="button" className="secondary-button" disabled={auditLoading}
+                          <button type="submit" className="secondary-button" aria-disabled={auditLoading}>Apply filters</button>
+                          <button type="button" className="secondary-button" aria-disabled={auditLoading}
                             onClick={() => void clearAuditFilters()}>Clear filters</button>
-                          <button type="button" className="secondary-button" disabled={auditLoading}
+                          <button type="button" className="secondary-button" aria-disabled={auditLoading}
                             onClick={() => void applyAuditFilters()}>Refresh audit history</button>
                           <a className="secondary-button" href={auditExportHref} aria-disabled={!auditExportValid} tabIndex={auditExportValid ? 0 : -1}
                             onClick={(event) => { if (!auditExportValid) event.preventDefault(); }}>Export CSV</a>

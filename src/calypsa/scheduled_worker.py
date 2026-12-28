@@ -24,7 +24,7 @@ from calypsa.channel_management import ChannelManagementError, ChannelManagement
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
-from calypsa.massban_approvals import MassbanApprovalError, execute_approved_massban
+from calypsa.massban_approvals import MassbanApprovalError, MassbanExecutionOutcomeUnknown, execute_approved_massban
 from calypsa.models import ChannelLockState
 from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 from calypsa.rbac import RBACService, Subject
@@ -151,6 +151,11 @@ class ScheduledJobWorker:
             outcome = await execute_approved_massban(
                 self.database, guild=guild, reviewer=reviewer, request_id=request_id,
             )
+        except MassbanExecutionOutcomeUnknown:
+            # A target was started or Discord may have applied a ban before
+            # the per-target result could be persisted. Keep this distinct from
+            # a definite approval/preflight rejection.
+            raise
         except MassbanApprovalError as exc:
             raise SchedulerError(str(exc)) from None
         if outcome is None:
@@ -666,7 +671,7 @@ class ScheduledJobWorker:
                     and recovery_outcome_is_ambiguous(exc)
                 )
                 ambiguous_external = (
-                    job.job_type in {"role_action", "security_action", "voice_test"}
+                    job.job_type in {"role_action", "security_action", "voice_test", "massban_execute"}
                     and not isinstance(exc, SchedulerError)
                 )
                 # Polls and giveaways publish to Discord before persisting their
@@ -686,7 +691,7 @@ class ScheduledJobWorker:
                 terminal_external_failure = (
                     job.job_type in {
                         "moderation_action", "channel_action", "role_action",
-                        "structure_restore", "security_action", "voice_test",
+                        "structure_restore", "security_action", "voice_test", "massban_execute",
                     }
                     and isinstance(exc, SchedulerError)
                 ) or (

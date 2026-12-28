@@ -101,7 +101,7 @@ h1 span { color: #9288f4; }
 .primary-button { color: #fff; background: linear-gradient(100deg, #7568e8, #4e8acb); }
 .primary-button:hover { filter: brightness(1.12); }
 .secondary-button { color: #e8e9f3; background: #30364c; }
-.secondary-button:disabled { opacity: .6; cursor: wait; }
+.secondary-button:disabled, .secondary-button[aria-disabled="true"] { opacity: .6; cursor: wait; }
 .error { margin: 18px 0 0; color: #ff9eaa; font-size: 12px; }
 footer {
   display: flex;
