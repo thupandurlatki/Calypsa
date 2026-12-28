@@ -76,8 +76,10 @@ class SecurityEventTracker:
         events = self._events.get(key)
         if events is None:
             if len(self._events) >= self._max_keys:
-                evicted_key, _ = self._events.popitem(last=False)
-                self._alert_expiry.pop(evicted_key, None)
+                # Event-window state and alert cooldown state have independent
+                # lifetimes. Evicting a burst window must not reset an active
+                # alert cooldown for the same key.
+                self._events.popitem(last=False)
             events = deque(maxlen=100)
             self._events[key] = events
         else:
