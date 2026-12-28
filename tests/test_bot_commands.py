@@ -3078,9 +3078,14 @@ async def test_sticky_refresh_deletes_previous_message_with_supported_signature(
 
     channel.fetch_message.assert_awaited_once_with(7001)
     old_message.delete.assert_awaited_once_with()
-    channel.send.assert_awaited_once_with(
-        "Please read the rules.", allowed_mentions=discord.AllowedMentions.none(),
-    )
+    channel.send.assert_awaited_once()
+    assert channel.send.await_args.args == ("Please read the rules.",)
+    allowed_mentions = channel.send.await_args.kwargs["allowed_mentions"]
+    assert isinstance(allowed_mentions, discord.AllowedMentions)
+    assert allowed_mentions.everyone is False
+    assert allowed_mentions.users is False
+    assert allowed_mentions.roles is False
+    assert allowed_mentions.replied_user is False
     assert sticky.message_id == sent_message.id
 
 
