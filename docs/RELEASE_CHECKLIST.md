@@ -1462,7 +1462,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Deploy Bot, API and Dashboard from merged main; verify Bot/API/Dashboard/PostgreSQL all SUCCESS and environment health 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
 
 
-## Part 718 — restore the missing Part 705 release-history record
+## Part 718 — restore omitted release-history entry
 
 - [x] Verify the original Part 705 scope and evidence from PR #181 and its merged shared handoff files.
 - [x] Restore Part 705 in chronological order between Parts 704 and 706 in README, roadmap and release checklist.
