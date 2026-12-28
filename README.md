@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 716 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 717 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2374,3 +2374,8 @@ Fix three prefix command responses that displayed literal `\\n` text instead of 
 ### Part 716 — synchronize Part 713 release documentation
 
 Reconcile the Part 713 Dashboard server-selection race closeout across the README, implementation roadmap, release checklist, shared agent memory and coordination log. PR #196 merged as `ed6aae381d15348af6a9b8e4cf698ea971c2c4e4`; merged-main CI #52313943118 passed, and the current Railway production environment reports all four services online with no warnings or recent failures. Documentation-only; no application code, database data, configuration or service resources changed.
+
+
+### Part 717 — fail closed when security alert cooldown capacity is exhausted
+
+Preserve every active anti-raid, anti-nuke and honeypot alert cooldown when the bounded tracker reaches capacity. Reclaim expired cooldowns first; if all slots remain active, suppress admission of a new alert instead of evicting an active cooldown and permitting duplicate notifications before expiry. Event-window LRU eviction remains independent. All three bot call sites already treat a suppressed alert as a no-send result (the honeypot still deletes/blocklists the offending message). Regression tests cover active-cooldown preservation, fail-closed capacity and expired-slot reclamation.
