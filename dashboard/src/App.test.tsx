@@ -1233,6 +1233,38 @@ describe("Calypsa dashboard", () => {
   });
 
 
+  it("keeps audit action focus while aria-disabled guards block overlapping requests", async () => {
+    let resolveAuditResponse!: (response: Response) => void;
+    const pendingAuditResponse = new Promise<Response>((resolve) => {
+      resolveAuditResponse = resolve;
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockReturnValueOnce(pendingAuditResponse);
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    const auditRegion = await screen.findByRole("region", { name: "Audit history" });
+
+    const applyButton = screen.getByRole("button", { name: "Apply filters" });
+    applyButton.focus();
+    fireEvent.click(applyButton);
+
+    expect(applyButton).toHaveAttribute("aria-disabled", "true");
+    expect(applyButton).toHaveFocus();
+    fireEvent.click(applyButton);
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh audit history" }));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    resolveAuditResponse(jsonResponse({ events: [], next_cursor: null }));
+    await waitFor(() => expect(auditRegion).toHaveAttribute("aria-busy", "false"));
+    expect(applyButton).toHaveFocus();
+  });
+
+
   it.each([
     ["actor", "Filter by actor ID", "not-a-number", "Filter by actor ID", "123"],
     ["target", "Filter by target ID", "0", "Filter by target ID", "456"],
