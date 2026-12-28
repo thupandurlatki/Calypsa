@@ -118,6 +118,13 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - A deferred-response regression test covers selecting guild B while a refresh started on guild A is pending.
 - CI and production verification are pending; do not mark complete until Dashboard tests/build, full CI, compatibility review and Railway health checks pass.
 
+## Part 714 in progress (2026-12-28)
+
+- Finding: AutoMod, honeypot, sticky refresh and starboard cleanup passed `reason=` to `discord.Message.delete()`, but discord.py 2.7.1 only accepts `delay`; starboard source cleanup also failed to await `fetch_message()` before deleting.
+- Fix branch: `fix/discord-message-delete-reason-compat`.
+- Regression coverage uses strict-signature AsyncMock assertions across all five paths and verifies starboard fetch-before-delete ordering.
+- No commands, RBAC policy, audit schema, API/Dashboard contract, database schema or lifecycle behavior changed. CI, PR and production verification are pending.
+
 ## Part 715 in progress (2026-12-28)
 
 - Finding: three existing prefix command callbacks contained double-escaped newline literals and displayed literal `\\n` in Discord responses: `case_notes_prefix`, `security_recovery_confirm_prefix`, and `schedule_requests_prefix`.
