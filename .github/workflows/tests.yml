@@ -361,4 +361,5 @@ jobs:
             grep -Fq "client_body_timeout 15s;" "$conf"
             grep -Fq "Content-Security-Policy" "$conf"
             grep -Fq "Strict-Transport-Security" "$conf"
+            grep -Fq "X-Frame-Options" "$conf"
             grep -Eq "Cache-Control.*no-store" "$conf"'
