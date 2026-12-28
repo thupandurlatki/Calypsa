@@ -280,13 +280,22 @@ async def test_failure_diagnostics_redact_common_credentials(sessions):
             await service.fail(
                 job_id=job.id,
                 lease_token=claimed.lease_token,
-                error="request failed: token=super-secret github_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+                error=(
+                    "request failed: token=super-secret "
+                    "github_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456 "
+                    "postgresql+asyncpg://worker:p%40ss%3Aword@db.internal:5432/calypsa "
+                    "redis://cache-user:cache%2Fsecret@redis.internal:6379/0"
+                ),
                 now=now,
             )
         stored = await session.get(ScheduledJob, job.id)
         assert "super-secret" not in stored.last_error
         assert "github_pat_" not in stored.last_error
-        assert "[REDACTED]" in stored.last_error
+        assert "p%40ss%3Aword" not in stored.last_error
+        assert "cache%2Fsecret" not in stored.last_error
+        assert "[REDACTED]@" in stored.last_error
+        assert "db.internal:5432/calypsa" in stored.last_error
+        assert "redis.internal:6379/0" in stored.last_error
 
 
 
