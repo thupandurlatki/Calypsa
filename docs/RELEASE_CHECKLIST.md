@@ -1466,6 +1466,7 @@ Use this checklist for every production release. CI success and production appro
 
 - [x] Verify the original Part 705 scope and evidence from PR #181 and its merged shared handoff files.
 - [x] Restore Part 705 in chronological order between Parts 704 and 706 in README, roadmap and release checklist.
-- [ ] Pass release-documentation consistency and full CI checks.
-- [ ] Merge documentation PR and verify Bot/API/Dashboard/PostgreSQL production health.
-- [ ] Close tracking issue #206 only after merge, CI and deployment verification.
+- [x] Pass Part 718 PR CI #52324662561 and post-merge CI #52325028758; all seven jobs passed on both runs.
+- [x] Gemini and Nemotron reviews completed successfully.
+- [x] Merge docs PR #208 as `da482673663cf1810b6e54584edc6072037a55c9` and verify Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals and zero recent failures.
+- [x] Confirm documentation-only scope; no runtime code, database, secrets, Railway configuration or service resources changed.
