@@ -38,3 +38,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Railway: Production deployments for Calypsa Bot, Calypsa API and Calypsa Dashboard succeeded on the release commit; PostgreSQL remained healthy. Runtime logs confirmed bot login and connection to 2 guilds, API readiness healthcheck success, and Dashboard `/health/ready` returning 200.
 - Compatibility: No command syntax, prefix/slash parity, RBAC policy, audit event semantics, Dashboard/API contracts, database schema or migrations changed.
 - Risks: No known unresolved Part 703 issues. No paid Railway Agent, VM, or recurring automation was enabled.
+
+### 2026-12-28 — PR #175 advisory-review remediation
+- Owner: ChatGPT implementation
+- Status: Fixes committed to the integration branch; PR CI/reviews re-running.
+- Confirmed and fixed: AI review redaction now catches `mfa.`-prefixed Discord tokens and redacts database connection URLs even when no username/password is embedded. Added self-tests to all duplicated Gemini/Nemotron redactor scripts.
+- Confirmed and fixed: Dashboard Nginx already emits `X-Frame-Options: DENY`; added an explicit container-rendered-config regression assertion so it cannot silently disappear.
+- False positives / not changed: The on-demand reviewer already compares dropdown options with the static allowlist and verifies every option ends in `:free`; `pip-audit` intentionally audits installed third-party dependencies after removing only the editable local Calypsa package; README's local PostgreSQL URL is a valid example; per-PR cancellation intentionally prevents stale duplicate reviews.
+- No application runtime, database, Railway configuration, or production deployment changes.
+- Commits: `2b769c7` (Gemini redaction), `8ec3b11` (Nemotron redaction), `b2de367` (Dashboard Nginx security regression guard).
