@@ -35,6 +35,14 @@ def test_event_windows_and_alert_cooldowns_are_bounded_independently() -> None:
     assert ("raid", 1) in tracker._alert_expiry
     assert ("raid", 2) in tracker._alert_expiry
 
+    # Alert cooldowns have their own capacity policy: a third independent
+    # alert key evicts the oldest cooldown, not an unrelated event-window key.
+    assert tracker.alert_ready(("raid", 3), cooldown=60, now=2) is True
+    assert len(tracker._alert_expiry) == 2
+    assert ("raid", 1) not in tracker._alert_expiry
+    assert ("raid", 2) in tracker._alert_expiry
+    assert ("raid", 3) in tracker._alert_expiry
+
 
 def test_alert_cooldown_expires_at_exact_boundary() -> None:
     tracker = SecurityEventTracker(max_keys=2)
