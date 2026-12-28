@@ -1412,10 +1412,18 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Pass Dashboard tests and production build, plus the full CI matrix.
 - [ ] Complete compatibility review and production deployment/health verification.
 
+## Part 714 — use the supported discord.py message deletion API
+
+- [x] Verify discord.py 2.7.1 `Message.delete()` signature and identify unsupported `reason=` calls in AutoMod, honeypot, sticky refresh, and both starboard cleanup paths.
+- [x] Replace all five unsupported delete calls and await the starboard source-message fetch before deleting its projection.
+- [x] Add strict-signature regression coverage for AutoMod, honeypot, sticky refresh, starboard threshold cleanup, and starboard source cleanup.
+- [ ] Pass focused tests, full CI and compatibility review.
+- [ ] Deploy Bot/API/Dashboard from main as applicable and verify production health.
+
 ## Part 715 — restore actual line breaks in prefix command responses
 
 - [x] Identify double-escaped newline literals in `case_notes_prefix`, `security_recovery_confirm_prefix`, and `schedule_requests_prefix`.
 - [x] Replace literal backslash-n output with real line breaks.
 - [x] Add regression coverage for the three prefix callbacks and confirm slash counterparts already format correctly.
-- [ ] Pass focused tests, full CI and compatibility review.
-- [ ] Deploy from main and verify production health after merge.
+- [x] Pass full CI: run #52315034808 completed all 7 jobs successfully; Gemini review run #52315034746 found no actionable findings.
+- [x] Deploy from main commit `3370c24cfa061e40e561697e3e12da2f901ca2a0`: Bot, API and Dashboard deployments succeeded; Bot connected to 2 guilds, scheduler started, encrypted backup uploaded, API healthcheck succeeded, Dashboard `/health/ready` returned HTTP 200.

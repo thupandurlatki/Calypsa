@@ -118,9 +118,17 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - A deferred-response regression test covers selecting guild B while a refresh started on guild A is pending.
 - CI and production verification are pending; do not mark complete until Dashboard tests/build, full CI, compatibility review and Railway health checks pass.
 
-## Part 715 in progress (2026-12-28)
+## Part 714 in progress (2026-12-28)
+
+- Finding: AutoMod, honeypot, sticky refresh and starboard cleanup passed `reason=` to `discord.Message.delete()`, but discord.py 2.7.1 only accepts `delay`; starboard source cleanup also failed to await `fetch_message()` before deleting.
+- Fix branch: `fix/discord-message-delete-reason-compat`.
+- Regression coverage uses strict-signature AsyncMock assertions across all five paths and verifies starboard fetch-before-delete ordering.
+- No commands, RBAC policy, audit schema, API/Dashboard contract, database schema or lifecycle behavior changed. CI, PR and production verification are pending.
+
+## Part 715 completed (2026-12-28)
 
 - Finding: three existing prefix command callbacks contained double-escaped newline literals and displayed literal `\\n` in Discord responses: `case_notes_prefix`, `security_recovery_confirm_prefix`, and `schedule_requests_prefix`.
-- Fix branch: `fix/prefix-command-newline-escaping`.
-- The corresponding slash-command responses in `command_parity.py` already use actual newlines and are unchanged.
-- Added an AST regression test in `tests/test_bot_commands.py`; CI and production verification are pending.
+- PR #198 merged as `3370c24cfa061e40e561697e3e12da2f901ca2a0`.
+- The corresponding slash-command responses in `command_parity.py` already used actual newlines and were unchanged; AST regression coverage was added in `tests/test_bot_commands.py`.
+- CI run #52315034808 passed all 7 jobs; Gemini review run #52315034746 reported no actionable findings.
+- Production Bot/API/Dashboard deployments from `3370c24` succeeded. Bot connected to 2 guilds, scheduler started, encrypted backup upload succeeded; API healthcheck passed; Dashboard `/health/ready` returned HTTP 200.

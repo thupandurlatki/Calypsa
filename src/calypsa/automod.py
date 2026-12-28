@@ -482,7 +482,7 @@ class AutoModService:
         action = "deleted"
         delete_error: str | None = None
         try:
-            await message.delete(reason=f"Calypsa AutoMod: {violation.reason}")
+            await message.delete()
         except discord.NotFound:
             action = "already_deleted"
         except discord.Forbidden:

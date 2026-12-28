@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 712 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 715 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2362,6 +2362,10 @@ Scheduled-job failure diagnostics now redact URI userinfo before persisting erro
 ### Part 713 — preserve Dashboard server selection during refresh
 
 Prevent a delayed server-list refresh from switching the dashboard back to a previously selected guild after the user has already selected another server. The refresh now checks the latest selection generation, retains current access revocation handling, and has a deferred-response regression test. PR #196 is open; CI and production verification are pending.
+
+### Part 714 — use the supported discord.py message deletion API
+
+Fix five AutoMod, honeypot, sticky and starboard deletion paths that passed unsupported `reason=` to `discord.Message.delete()`; also await the starboard source-message fetch before deleting its projection. Add strict-signature regression tests while preserving incident/audit outcomes and honeypot fail-closed behavior. No command, RBAC, schema, API/Dashboard contract or lifecycle changes.
 
 ### Part 715 — restore actual line breaks in prefix command responses
 

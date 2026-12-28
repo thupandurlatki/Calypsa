@@ -517,7 +517,10 @@ async def test_automod_message_delete_ambiguous_outcome_is_recorded_without_fals
         channel=SimpleNamespace(id=7004),
         attachments=[],
     )
-    message.delete = AsyncMock(side_effect=error)
+    async def delete_message_contract(*, delay=None):
+        return None
+
+    message.delete = AsyncMock(spec=delete_message_contract, side_effect=error)
     session = Mock()
     session.add = Mock()
     session.commit = AsyncMock()
@@ -528,6 +531,7 @@ async def test_automod_message_delete_ambiguous_outcome_is_recorded_without_fals
     service.get_action_policy = AsyncMock(return_value=None)
 
     await service.enforce_message(message)
+    message.delete.assert_awaited_once_with()
 
     records = [call.args[0] for call in session.add.call_args_list]
     incident = next(item for item in records if isinstance(item, AutoModIncident))
@@ -556,7 +560,10 @@ async def test_automod_message_delete_definitive_permission_rejection_stays_fail
         channel=SimpleNamespace(id=7104),
         attachments=[],
     )
-    message.delete = AsyncMock(side_effect=discord.Forbidden(
+    async def delete_message_contract(*, delay=None):
+        return None
+
+    message.delete = AsyncMock(spec=delete_message_contract, side_effect=discord.Forbidden(
         SimpleNamespace(status=403, reason="Forbidden", headers={}),
         {"message": "Missing permission"},
     ))
@@ -570,6 +577,7 @@ async def test_automod_message_delete_definitive_permission_rejection_stays_fail
     service.get_action_policy = AsyncMock(return_value=None)
 
     await service.enforce_message(message)
+    message.delete.assert_awaited_once_with()
 
     incident = next(
         call.args[0] for call in session.add.call_args_list
