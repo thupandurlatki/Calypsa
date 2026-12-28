@@ -1326,3 +1326,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Run focused backup tests and the complete Python/PostgreSQL/Dashboard/security/container CI matrix.
 - [x] Verify prefix/slash commands, dynamic help, RBAC, audit events, Dashboard/API contracts, migrations and backup scheduler lifecycle remain unchanged.
 - [x] Deploy Bot, API and Dashboard as applicable; verify all production services and the first encrypted B2 backup before marking complete.
+
+
+## Part 706 — Railway Cloud Agent dispatch support clarification
+
+- [x] Record Railway support's confirmation that the hosted MCP dispatch operation exists but is missing from this ChatGPT session.
+- [x] Record that MCP, CLI and public API task creation are billable; do not silently use a paid workaround.
+- [x] Keep issue #172 open until direct dispatch and a real repository-instructions adherence test are verified.
+- [x] Update shared agent memory and coordination handoff with the authoritative support clarification.
+- [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container CI on the documentation PR.
+- [x] Verify the documentation commit deploys to Bot, API and Dashboard without changing runtime code or database state.
+- [x] Confirm no Cloud Agent, VM, Automation, paid model, database mutation or destructive infrastructure operation was initiated.
