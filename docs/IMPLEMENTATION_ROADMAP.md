@@ -6587,3 +6587,8 @@ A follow-up audit found that approved massban execution could throw after Discor
 ### Part 711 — preserve Dashboard audit-filter keyboard focus during requests
 
 Keep the audit Apply/Clear/Refresh controls focusable while loading by using `aria-disabled` and a matching visual busy style. Preserve explicit `auditLoading` guards in Apply/Refresh and Clear to block overlapping requests, and add a deferred-response regression test proving repeated activation does not create duplicate requests while keyboard focus remains on the active action. No API contract, permission, audit persistence, database, or service lifecycle change.
+
+
+### Part 712 — redact credentials embedded in scheduled-job diagnostic URLs
+
+Harden the shared scheduler diagnostic sanitizer to remove URL userinfo (including percent-encoded credentials) from database, Redis and HTTP-style connection strings before persistence. Preserve scheme, host, port and path for useful troubleshooting. Extend the existing failure-diagnostic persistence regression to cover PostgreSQL and Redis URLs while retaining token/secret redaction checks. No command, prefix/slash, help, RBAC, audit semantics, schema/migration, API/Dashboard contract or service lifecycle changes.
