@@ -36,9 +36,8 @@ the client-side encrypted backups unrecoverable.
 - AES-256-GCM client-side encryption occurs before any upload.
 - The object metadata contains SHA-256 of the encrypted object. After upload,
   Calypsa downloads the object and compares the complete remote SHA-256.
-- Only a private bucket is accepted. Public ACL grants and enabled bucket
-  versioning cause the backup to fail closed.
-- Retains the newest 14 objects under `postgresql/`. If the 8 GiB safety cap would be exceeded before upload, the worker refuses the new backup without deleting any existing recovery point. After a new backup is fully uploaded and verified, the retention pass removes older objects.
+- Only a private bucket is accepted. Public ACL grants cause the backup to fail closed. Backblaze B2 buckets are always versioned; its S3-compatible API reports versioning as enabled and does not support disabling it.
+- Retains the newest 14 backup object versions under `postgresql/`. The worker lists all versions (including noncurrent versions), counts their real storage size against the 8 GiB cap, and prunes old backups by exact `VersionId` only after a new encrypted upload passes full remote SHA-256 verification. It never uses key-only deletion, which would create hide markers while retaining old data.
 - Refuses dumps larger than 256 MiB and refuses to upload when this bucket's
   backup prefix would exceed 8 GiB.
 - No database restore is ever run automatically. Restore must be performed
