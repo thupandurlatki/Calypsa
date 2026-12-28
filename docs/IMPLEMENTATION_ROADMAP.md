@@ -6625,3 +6625,8 @@ A security review found that the bounded alert-cooldown map evicted its oldest e
 ### Part 718 — restore omitted release-history entry
 
 A release-history audit found that Part 705 had been completed in documentation PR #181 (`f86613fb56aaaee29b8387af23c0cbfdcc09b4b4`) and remained recorded in shared agent memory/coordination, but was absent from the README, implementation roadmap and release checklist. Restore its verified production/Agent coordination audit record in chronological order and add this documentation-consistency guard closeout. No runtime code, database, secrets, Railway configuration or service changes.
+
+
+### Part 718 — fix slash quarantine-disable service contract
+
+A compatibility audit found that the `/quarantine disable` slash adapter passed `guild.id` and `actor.id` into `QuarantineService.disable()`, whose contract requires the guild and member objects. This would raise an attribute error instead of disabling screening. The adapter now passes `guild, actor`; a regression test guards the exact contract. Prefix behavior already passed the correct objects. No command semantics, permission policy, audit persistence, database schema/migration, API/Dashboard contract or service lifecycle change beyond repairing the existing slash adapter.
