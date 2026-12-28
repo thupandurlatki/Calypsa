@@ -2395,3 +2395,8 @@ Restore the verified Part 705 shared-agent capability and production-state audit
 ### Part 719 — repair the slash quarantine-disable service contract
 
 The `/quarantine disable` slash adapter passed raw guild/member IDs to `QuarantineService.disable()`, whose contract requires the `discord.Guild` and `discord.Member` objects. This could raise before RBAC/configuration logic ran. Pass `guild, actor`, matching the working prefix adapter, and add a regression guard. Existing `automod.manage` authorization, audit event, transaction lock, persistence behavior and user-facing semantics remain unchanged.
+
+
+### Part 720 — align slash quarantine-disable error handling with prefix
+
+The `/quarantine disable` slash adapter now translates `QuarantineError` into the same actionable `Action denied: ...` response as the prefix command, delivered ephemerally. Missing `automod.manage` permission or an unconfigured screening state no longer escapes as a generic interaction failure. Success text and service-side authorization, audit, transaction locking and persistence are unchanged.
