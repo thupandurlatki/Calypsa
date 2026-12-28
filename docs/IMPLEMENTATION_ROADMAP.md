@@ -30,10 +30,7 @@
 
 ## Current milestone
 
-Phases 1–3 are implemented on the `feat/core-foundation` branch: project
-foundation, async SQLAlchemy persistence and Alembic migrations, and the
-guild-scoped RBAC service with slash-command role administration and enforced
-managed-role hierarchy. Phase 4 has its initial moderation service and durable case records in place.
+The maintained development and Railway production source is `main`; `feat/core-foundation` is a historical ancestor, not the active source branch. The foundation, async SQLAlchemy persistence, Alembic migrations, guild-scoped RBAC and managed-role hierarchy described below are implemented and maintained on `main`. Phase 4 has its initial moderation service and durable case records in place.
 Phase 5 includes purge, reversible channel lock/unlock, slowmode,
 confirmation-gated lockdown and emergency panic commands. Guild-only slash
 commands for warn, timeout, mute, kick, ban, softban, case history, staff
@@ -6690,3 +6687,15 @@ Part 726 closeout: PR #228 merged as `26a313b3525a5696206e702f4e4ae6cac546d46a`;
 - [x] Pass PR CI #52398156349 and post-merge CI #52398491897 (7/7 jobs each); Gemini review found no actionable findings.
 - [x] Merge PR #230 as `77e61834f2bc1702a071b21173db36c74fa8c3a6`.
 - [x] Deploy and verify Bot `99fa75b1-b0a4-4612-b6a4-a28999618b5f`, API `109dc2fd-436c-46a9-9b98-3e67035fe2c6`, Dashboard `ea989713-778f-411d-8a0e-aaf9a25c676e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures, no pending work.
+
+
+## Phase 16 — Release Verification (Part 728): Invite-fetch failure isolation
+
+- [x] Move Discord invite metadata fetches inside the best-effort exception boundaries for member attribution and guild snapshot synchronization.
+- [x] Ensure unexpected invite-fetch failures cannot abort the remaining member-join lifecycle.
+- [x] Preserve unavailable-data behavior, confirmed-only attribution, ambiguity handling, monotonic snapshot counts and guild isolation.
+- [x] Add regression coverage for both helper paths.
+- [x] Verify no command/RBAC/audit/API/Dashboard/schema/lifecycle contract changes beyond protecting the existing member-join lifecycle.
+- [x] Pass PR and post-merge CI (7/7 jobs each), Gemini and Nemotron reviews, and production deployment/health verification.
+
+Production: Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS and 4/4 services online.

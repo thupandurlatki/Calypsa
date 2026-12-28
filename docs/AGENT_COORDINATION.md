@@ -297,3 +297,13 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Railway Bot `99fa75b1-b0a4-4612-b6a4-a28999618b5f`, API `109dc2fd-436c-46a9-9b98-3e67035fe2c6`, Dashboard `ea989713-778f-411d-8a0e-aaf9a25c676e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - Issue #172 remains open because the Cloud Agent onboarding/handoff acceptance test is still blocked by the Railway Agent usage limit. No paid dispatch workaround, plan/billing change, destructive DB operation, data/backup deletion, branch deletion or service deletion.
 
+
+## Part 728 — Invite-fetch failure isolation
+
+- **Finding:** `_record_member_invite()` and `_sync_guild_invite_snapshots()` awaited `_invite_records()` before entering their best-effort exception boundaries. An unexpected invite API/fetch error could escape the member-join event and skip subsequent lifecycle actions.
+- **Changes:** moved both fetches inside their existing `try/except` blocks; added regression coverage for both helpers. No command, RBAC, audit schema, API/Dashboard contract, migration or destructive change.
+- **Compatibility:** unavailable invite data still does not delete snapshots; confirmed-only attribution, ambiguity handling, monotonic snapshot counts and guild isolation are preserved. Member-join audit and remaining lifecycle order are unchanged.
+- **GitHub:** issue #232; PR #233 merged as `b92c9fc1df5cffdddfd1151d650972daaffbd652`.
+- **CI/review:** PR run #52402367824 and post-merge run #52402669164 both passed all seven jobs. Gemini and Nemotron reviews succeeded without actionable findings.
+- **Railway:** Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; environment 4/4 online, zero warnings/criticals/recent failures, no pending work. Bot login/DB/scheduler and API readiness were verified.
+- **Safety:** no data, backup, branch, service, database record or existing project history was deleted.

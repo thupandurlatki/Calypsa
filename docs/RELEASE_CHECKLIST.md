@@ -1581,3 +1581,16 @@ Use this checklist for every production release. CI success and production appro
 - [x] Merge PR #230 as `77e61834f2bc1702a071b21173db36c74fa8c3a6`.
 - [x] Deploy Bot `99fa75b1-b0a4-4612-b6a4-a28999618b5f`, API `109dc2fd-436c-46a9-9b98-3e67035fe2c6`, Dashboard `ea989713-778f-411d-8a0e-aaf9a25c676e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - [x] Close issue #229 after all release checks passed; keep issue #172 open.
+
+
+## Part 728 — Invite-fetch failure isolation
+
+- [x] Verify `_record_member_invite()` catches unexpected failures from `_invite_records()`.
+- [x] Verify `_sync_guild_invite_snapshots()` catches unexpected failures from `_invite_records()`.
+- [x] Verify unavailable invite data returns without deleting snapshots or changing attribution semantics.
+- [x] Verify member-join audit, blacklist, quarantine, role restoration/assignment and greeting workflows remain reachable when invite telemetry fails.
+- [x] Verify no prefix/slash command, RBAC, audit schema, API/Dashboard contract, migration or lifecycle registration changes were introduced.
+- [x] Pass PR CI #52402367824 and post-merge CI #52402669164 (7/7 jobs each).
+- [x] Complete Gemini and Nemotron reviews; no actionable findings.
+- [x] Merge PR #233 as `b92c9fc1df5cffdddfd1151d650972daaffbd652`.
+- [x] Verify Railway Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, no warnings, criticals, recent failures or pending work.

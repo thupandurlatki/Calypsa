@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 727 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 728 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -25,6 +25,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
   Discord role hierarchy and target exemptions
 - Channel management: service-level numeric validation, normalized Discord failures, guild isolation and concurrent lock-claim rollback (Parts 465–468); bot-command and Dashboard per-channel lock/unlock/slowmode, typed-confirmation purge, and server-wide full/slow/disable lockdown. Bulk lockdown is authorized by `channels.lockdown` plus Discord Manage Channels checks; ordinary per-channel actions retain their specific Calypsa permissions. Ambiguous Discord outcomes are audited as `delivery_unknown` and never automatically replayed (Parts 646–651).
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
+- Invite attribution is best-effort: unexpected Discord invite-fetch failures are isolated so member-join blacklist, quarantine, role and greeting workflows continue (Part 728).
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
 - Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
@@ -2440,3 +2441,7 @@ Finish the earlier ticket-transcript parity work by using one shared formatter i
 ### Part 727 — reconcile shared agent memory and release state
 
 Reconcile the shared agent memory, release counters and Railway coordination records after Parts 720–726. The repository now records the actual production source branch, disabled Railway PR-review automation, and repeated Claude Sonnet 5.6 Cloud Agent task failures with HTTP 402 `Agent usage limit reached`; issue #172 remains open until a real agent successfully reads and follows the shared-memory handoff. PR #230 merged; PR and post-merge CI passed all seven jobs, Gemini review found no actionable findings, and Railway Bot/API/Dashboard/PostgreSQL deployments succeeded with 4/4 services online and zero warnings or recent failures.
+
+Part 728 — isolate invite-fetch failures from member lifecycle
+
+Move invite snapshot fetches inside the existing best-effort exception boundaries for member attribution and guild snapshot synchronization. Unexpected invite-fetch errors no longer escape these helpers or interrupt the remainder of member-join processing. Added regression coverage for both helpers. PR #233 merged as `b92c9fc1df5cffdddfd1151d650972daaffbd652`; PR and post-merge CI passed all seven jobs; Gemini and Nemotron reviews completed without actionable findings. Bot/API/Dashboard/PostgreSQL deployments succeeded and production health verified 4/4 online.
