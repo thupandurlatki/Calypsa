@@ -146,6 +146,28 @@ async def test_massban_handler_preserves_ambiguous_approval_errors(monkeypatch):
         )
 
 
+@pytest.mark.asyncio
+async def test_massban_handler_maps_preflight_approval_errors_to_terminal_scheduler_errors(monkeypatch):
+    reviewer = SimpleNamespace(id=902)
+    guild = SimpleNamespace(id=900, get_member=lambda member_id: reviewer if member_id == 902 else None)
+    worker = ScheduledJobWorker(
+        SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == 900 else None),
+        database=object(),
+    )
+
+    async def reject_preflight(*_args, **_kwargs):
+        raise MassbanApprovalError("Reviewer is no longer authorized to execute this request.")
+
+    monkeypatch.setattr(
+        "calypsa.scheduled_worker.execute_approved_massban",
+        reject_preflight,
+    )
+    with pytest.raises(SchedulerError, match="no longer authorized"):
+        await worker._execute_approved_massban(
+            900, {"request_id": 123, "reviewer_id": reviewer.id}, 456,
+        )
+
+
 def test_worker_handler_registry_matches_external_effect_safety_registry():
     worker = ScheduledJobWorker(
         SimpleNamespace(get_guild=lambda _guild_id: None),
