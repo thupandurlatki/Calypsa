@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 704.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 711.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -83,8 +83,19 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Cost audit after deployment: current/projected bill $0, credits $3.95, agent and VM usage $0. No paid Cloud Agent, VM, Automation, or CLI/API dispatch was used. No database data, backups, branches or services were deleted.
 
 
-## Part 709 implementation handoff
-- Root cause: `massban_execute` was registered as a scheduled worker handler but omitted from `EXTERNAL_EFFECT_JOB_TYPES`. It could therefore miss the durable pre-side-effect marker and the expired-lease `delivery_unknown` guard used to prevent duplicate external actions.
-- Fix: classify approved massban execution as an external effect and add it to the existing lease-expiry regression matrix. This preserves the two-person approval gate and makes uncertain post-start execution fail closed for manual inspection.
-- Compatibility: no command/prefix/slash parity, help, RBAC, approval semantics, audit schema, database migration, API/Dashboard contract or lifecycle changes. No persisted requests or records were modified.
-- Validation/deployment: pending CI and production verification; do not mark complete until all checks pass.
+## Part 709 implementation and production closeout (2026-12-28)
+- PR #190 merged to main as `72ec3c34846eb863529b3dc4d890ed312866616e`. Root cause: `massban_execute` was registered as a worker handler but omitted from `EXTERNAL_EFFECT_JOB_TYPES`, bypassing the durable pre-side-effect marker and expired-lease ambiguity guard.
+- Fix: classify approved massban execution as an external effect and add the job type to the existing expired-started-external-job lease regression matrix. Two-person approval and reviewer RBAC remain unchanged.
+- Validation: PR Tests #52295315371 and post-merge push Tests #52297334969 passed all seven jobs (Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container builds). Gemini review completed successfully; no actionable code findings were recorded.
+- Railway deployment for Part709: Bot `5238f622-c6bf-4f52-a4af-ef8f3d25b5ea`, API `dd123e44-d79f-4a94-9faa-54c708bf008e`, Dashboard `45d4e15e-3533-46f9-8182-7a398f1c81ed` all reached SUCCESS; PostgreSQL remained healthy. These were superseded by the Part710/711 deployment below.
+- No database records, backups, branches or services were deleted.
+
+## Part 710 and Part 711 implementation and production closeout (2026-12-28)
+- PR #191 merged to main as `71c27350942129d9ce305701cf96434713b3ffab`.
+- Part710: the follow-up audit found that `_execute_approved_massban` translated every `MassbanApprovalError` into `SchedulerError`, even when the error arose after a target action and failed result persistence. Added `MassbanExecutionOutcomeUnknown` for execution-stage uncertainty; the worker preserves it and marks the scheduled job `delivery_unknown`. Ordinary approval/preflight `MassbanApprovalError` still becomes terminal `SchedulerError`. `massban_execute` is in both the external-effect and terminal/ambiguous failure classifications. Bidirectional registry parity is now regression-tested.
+- Part711: Dashboard audit Apply/Clear/Refresh controls remain focusable while loading using `aria-disabled`; handler-level guards prevent overlapping requests; CSS gives the controls a matching busy appearance. A deferred-response test proves repeated activation cannot create duplicate requests, and the existing API-error test confirms focus remains on Apply.
+- CI: PR Tests run #52303868602 and post-merge push Tests run #52304277842 both passed all seven jobs: Python 3.11/3.12/3.13, PostgreSQL restore/concurrency integration, Dashboard build, security-quality and container builds. Gemini review #52303868464 completed with no actionable findings. Nemotron's free-model quota was exhausted on the final review request; no paid fallback or credits were used. Earlier Nemotron findings were checked against the actual callers and handler guards and were either addressed by tests or found not applicable.
+- Railway production deployments from main: Bot `a37cffcc-a43f-4d83-8528-00bb8343f890` SUCCESS; API `a5a919db-fd1d-462d-91f6-82874d850b4d` SUCCESS; Dashboard `88b13ded-6bf7-4191-b4a5-0632a2bb9963` SUCCESS; PostgreSQL remains SUCCESS. Environment status reports all four services online, one replica each, zero warnings/criticals and zero recent failed deployments. Bot logs confirm PostgreSQL connection, Discord login as Calypsa#3430, connection to two guilds and scheduled worker startup. API healthcheck succeeded; Dashboard `/health/ready` returned HTTP 200.
+- Railway cost after deployment: current/projected bill $0, credits $3.95, resource usage $0.18, projected usage $0.24, agent/VM usage $0. No paid Cloud Agent, model, VM, Automation or CLI/API dispatch was used.
+- Railway still reports removal cleanup for three older deployments from the previous release in `pendingWork`; the new active deployments are SUCCESS. These are platform cleanup operations, not changes to live configuration.
+- Compatibility: no command/prefix/slash, help, RBAC, approval workflow, audit semantics/schema, database schema/migrations, API contract or service lifecycle changes. No database records, backups, branches or services were deleted.

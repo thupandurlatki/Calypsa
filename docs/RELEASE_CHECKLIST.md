@@ -1362,9 +1362,30 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 709 — approved massban delivery safety
 
-- [ ] Confirm `massban_execute` is classified as an external-effect job.
-- [ ] Verify the worker persists the delivery-start marker before approved massban execution.
-- [ ] Verify expired started leases become `delivery_unknown` and cannot be automatically reclaimed.
-- [ ] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container CI.
-- [ ] Compatibility pass: prefix/slash parity, dynamic help, RBAC, audit semantics, approval policy, Dashboard/API contracts, schema/migrations and lifecycle hooks unchanged.
-- [ ] Deploy Bot, API and Dashboard from main and verify all production services.
+- [x] Confirm `massban_execute` is classified as an external-effect job.
+- [x] Verify the worker persists the delivery-start marker before approved massban execution.
+- [x] Verify expired started leases become `delivery_unknown` and cannot be automatically reclaimed.
+- [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container CI (PR #190 and post-merge run #52297334969).
+- [x] Compatibility pass: prefix/slash parity, dynamic help, RBAC, audit semantics, approval policy, Dashboard/API contracts, schema/migrations and lifecycle hooks unchanged.
+- [x] Deploy Bot, API and Dashboard from main and verify all production services.
+
+## Part 710 — approved massban ambiguous-outcome quarantine
+
+- [x] Introduce a distinct execution-stage uncertainty error for post-claim target/result persistence failures.
+- [x] Verify uncertain massban execution is finalized as `delivery_unknown`; never requeue or automatically replay it.
+- [x] Verify ordinary approval/preflight failures remain terminal and do not enter the ambiguous-delivery path.
+- [x] Verify worker-handler and external-effect registries are synchronized in both directions.
+- [x] Add regression tests for typed uncertainty propagation, terminal preflight rejection, durable delivery marker, and no automatic reclaim.
+- [x] Pass Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds (PR #191 run #52303868602 and post-merge run #52304277842, both 7/7).
+- [x] Compatibility pass: two-person approval, reviewer RBAC, audit semantics, schema/migrations, command parity, API/Dashboard contracts and lifecycle hooks remain unchanged.
+- [x] Deploy Bot, API and Dashboard from main; verify Discord login, API readiness, Dashboard readiness and PostgreSQL health.
+
+## Part 711 — preserve Dashboard audit-filter keyboard focus
+
+- [x] Keep Apply/Clear/Refresh audit actions focusable while loading and expose the busy state through `aria-disabled`.
+- [x] Preserve handler-level `auditLoading` guards for Apply, Refresh and Clear to prevent overlapping requests.
+- [x] Match the visual busy state for aria-disabled buttons in the stylesheet.
+- [x] Add regression coverage proving repeated Apply/Clear/Refresh activation creates no duplicate audit request while focus remains on Apply.
+- [x] Pass Dashboard tests/build, Python 3.11/3.12/3.13, PostgreSQL integration, security-quality and container builds (PR #191 run #52303868602 and post-merge run #52304277842, both 7/7).
+- [x] Compatibility pass: audit API contract, RBAC, audit persistence, command surfaces, schema/migrations and service lifecycle remain unchanged.
+- [x] Deploy Dashboard from main; verify `/health/ready` returns HTTP 200 and all four Railway services remain healthy.

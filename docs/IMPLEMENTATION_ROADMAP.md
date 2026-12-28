@@ -6577,4 +6577,13 @@ Increase the bounded Discord audit-log lookup from six to twenty recent entries 
 
 ### Part 709 — prevent replay of approved massban jobs after uncertain delivery
 
-Approved Dashboard massban execution is an external Discord side effect. Register `massban_execute` in the scheduler's external-effect job set so the worker persists its delivery-start marker before banning and moves an expired started lease to `delivery_unknown` rather than automatically replaying the batch. Extend the existing lease-expiry regression matrix to cover this handler. No command surface, prefix/slash parity, RBAC policy, approval workflow, audit schema, database migration, API/Dashboard contract, or service lifecycle changes.
+Approved Dashboard massban execution is an external Discord side effect. Register `massban_execute` in the scheduler's external-effect job set so the worker persists its delivery-start marker before banning and moves an expired started lease to `delivery_unknown` rather than automatically replaying the batch. Extend the existing lease-expiry regression matrix to cover this handler. PR #190 and post-merge CI passed all seven jobs; production Bot, API and Dashboard deployments reached SUCCESS. No command surface, prefix/slash parity, RBAC policy, approval workflow, audit schema, database migration, API/Dashboard contract, or service lifecycle changes.
+
+
+### Part 710 — quarantine uncertain approved massban execution outcomes
+
+A follow-up audit found that approved massban execution could throw after Discord accepted a target ban but before the per-target result was durably recorded. Add `MassbanExecutionOutcomeUnknown` for execution-stage transitions that may have occurred, preserve it through `ScheduledJobWorker`, and classify it as `delivery_unknown` rather than a retryable failure. Ordinary approval/preflight `MassbanApprovalError` remains a terminal `SchedulerError`. Keep the two-person approval workflow and reviewer permissions unchanged. Add a bidirectional invariant test requiring worker handlers and external-effect job types to remain synchronized, plus regression coverage for ambiguous persistence errors, terminal preflight rejection, and no automatic reclaim. No schema, migration, command, RBAC, audit-contract, or API change.
+
+### Part 711 — preserve Dashboard audit-filter keyboard focus during requests
+
+Keep the audit Apply/Clear/Refresh controls focusable while loading by using `aria-disabled` and a matching visual busy style. Preserve explicit `auditLoading` guards in Apply/Refresh and Clear to block overlapping requests, and add a deferred-response regression test proving repeated activation does not create duplicate requests while keyboard focus remains on the active action. No API contract, permission, audit persistence, database, or service lifecycle change.
