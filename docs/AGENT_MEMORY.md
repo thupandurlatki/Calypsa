@@ -195,3 +195,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Finding: `/security allow remove` discarded the invoking actor and called `SecurityService.remove_allowlist(guild.id, member.id)`, but the service requires `guild_id, user_id, actor_id`. The prefix adapter passes all three. The slash command therefore raised `TypeError` before completing the removal.
 - Fix: retain `actor` from `_context()` and pass `actor.id`; add regression coverage. Preserve `security.manage`, guild-scoped allowlist serialization, actor-attributed audit and persistence.
 - No schema/migration/API/Dashboard/lifecycle change; CI/review/production verification pending.
+
+
+## Part 722 in progress (2026-12-28)
+
+- Tracking issue #219; branch `fix/part-722-ambiguous-slash-recovery-outcome`.
+- Finding: slash structure-recovery confirmation passed default outcome_unknown=False to record_failure after any external exception, making ambiguous create outcomes retryable. The prefix adapter already uses recovery_outcome_is_ambiguous() and keeps uncertain snapshots in recovering state.
+- Fix: apply the shared classifier, pass outcome_unknown and provide no-retry guidance for ambiguous outcomes; definite rejections remain available. Add regression coverage.
+- Preserve existing recovery reconciler/state machine. No destructive DB operation or schema/RBAC/audit/API/Dashboard/lifecycle redesign. CI/review/deployment pending.
