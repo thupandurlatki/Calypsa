@@ -2992,6 +2992,34 @@ def test_bot_enables_invite_gateway_intent():
     assert bot.intents.invites is True
 
 
+@pytest.mark.asyncio
+async def test_invite_fetch_failure_does_not_escape_member_attribution_or_snapshot_sync(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from calypsa.bot import CalypsaBot
+    from calypsa.config import Settings
+
+    bot = CalypsaBot(Settings(discord_token="test-token"))
+    bot.database = object()
+
+    async def fail_invite_fetch(guild):
+        raise RuntimeError("transient invite fetch failure")
+
+    monkeypatch.setattr(bot, "_invite_records", fail_invite_fetch)
+    guild = SimpleNamespace(id=100)
+    member = SimpleNamespace(
+        id=200,
+        guild=guild,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+    # Both helpers are best-effort: invite telemetry must never abort the
+    # remaining member-join lifecycle or guild-availability processing.
+    await bot._record_member_invite(member)
+    await bot._sync_guild_invite_snapshots(guild)
+    await bot.close()
+
+
 def test_prefix_case_notes_recovery_and_schedule_responses_use_real_newlines():
     import ast
     from pathlib import Path
