@@ -1309,8 +1309,8 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 703 — serialize persisted role assignment mutations
 
-- [ ] Verify add and remove use the same guild/member/role transaction advisory-lock key before querying or mutating the row.
-- [ ] Verify concurrent add/remove operations cannot cross the row's read/write boundary.
-- [ ] Verify persisted-role audit events and prefix/slash command behavior remain unchanged.
-- [ ] Run Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container builds.
-- [ ] Verify Bot, API, Dashboard and PostgreSQL remain healthy after deployment.
+- [x] Verify add and remove use the same guild/member/role transaction advisory-lock key before querying or mutating the row.
+- [x] Verify the shared SQLAlchemy AsyncSession transaction retains the advisory lock until the mutation and audit write commit.
+- [x] Verify persisted-role audit events and prefix/slash command behavior remain unchanged; no Dashboard/API contract or schema changes.
+- [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container builds.
+- [x] Verify Bot, API, Dashboard and PostgreSQL latest deployments are SUCCESS; bot login, API startup and Dashboard Nginx startup are present in runtime logs.
