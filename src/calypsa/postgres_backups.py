@@ -24,7 +24,7 @@ DRIVE_API = "https://www.googleapis.com/drive/v3"
 DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3"
 BACKUP_PREFIX = "calypsa-postgres-"
 RETENTION_COUNT = 14
-MAX_DUMP_BYTES = 512 * 1024 * 1024
+MAX_DUMP_BYTES = 128 * 1024 * 1024
 
 
 class PostgresBackupError(RuntimeError):
@@ -74,7 +74,7 @@ def _pg_dump_environment(database_url: str) -> tuple[list[str], dict[str, str]]:
     if not url.host or not url.database or not url.username:
         raise PostgresBackupError("DATABASE_URL must include a PostgreSQL host, database, and user.")
     args = [
-        "pg_dump", "--format=custom", "--no-owner", "--no-acl",
+        "pg_dump", "--no-password", "--format=custom", "--no-owner", "--no-acl",
         "--host", url.host, "--port", str(url.port or 5432),
         "--username", url.username, "--dbname", url.database,
         "--file", "",  # Replaced by the caller.
@@ -161,20 +161,30 @@ async def _prune_drive_backups(client: httpx.AsyncClient, token: str) -> int:
         f"'{folder_id}' in parents and trashed = false "
         f"and name contains '{BACKUP_PREFIX}'"
     )
-    response = await client.get(
-        f"{DRIVE_API}/files",
-        params={
+    files: list[dict[str, object]] = []
+    page_token: str | None = None
+    while True:
+        params: dict[str, str | int] = {
             "q": query, "pageSize": 100, "orderBy": "createdTime desc",
             "fields": "files(id,name,createdTime,appProperties),nextPageToken",
-        },
-        headers={"Authorization": f"Bearer {token}"},
-    )
-    if response.status_code != 200:
-        raise PostgresBackupError("Google Drive retention listing failed.")
-    files = response.json().get("files", [])
-    if not isinstance(files, list):
-        raise PostgresBackupError("Google Drive returned an invalid backup listing.")
-    stale = [item for item in files[RETENTION_COUNT:] if isinstance(item, dict) and isinstance(item.get("id"), str)]
+        }
+        if page_token:
+            params["pageToken"] = page_token
+        response = await client.get(
+            f"{DRIVE_API}/files", params=params,
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        if response.status_code != 200:
+            raise PostgresBackupError("Google Drive retention listing failed.")
+        payload = response.json()
+        page_files = payload.get("files", [])
+        if not isinstance(page_files, list) or any(not isinstance(item, dict) for item in page_files):
+            raise PostgresBackupError("Google Drive returned an invalid backup listing.")
+        files.extend(page_files)
+        page_token = payload.get("nextPageToken")
+        if not isinstance(page_token, str) or not page_token:
+            break
+    stale = [item for item in files[RETENTION_COUNT:] if isinstance(item.get("id"), str)]
     deleted = 0
     for item in stale:
         result = await client.delete(
