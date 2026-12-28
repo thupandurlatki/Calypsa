@@ -108,7 +108,18 @@ class SecurityEventTracker:
             self._alert_expiry.move_to_end(key)
             return False
         if key not in self._alert_expiry and len(self._alert_expiry) >= self._max_keys:
-            self._alert_expiry.popitem(last=False)
+            # Alert cooldowns are security suppression state, not disposable LRU
+            # cache entries. Reclaim only expired keys; if every slot is still
+            # active, fail closed and suppress this new alert rather than
+            # evicting another incident's cooldown under key-churn pressure.
+            expired = [
+                existing for existing, expires_at in self._alert_expiry.items()
+                if expires_at <= current
+            ]
+            for existing in expired:
+                self._alert_expiry.pop(existing, None)
+            if len(self._alert_expiry) >= self._max_keys:
+                return False
         self._alert_expiry[key] = current + cooldown
         self._alert_expiry.move_to_end(key)
         self._checks += 1
