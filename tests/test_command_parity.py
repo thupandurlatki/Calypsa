@@ -509,3 +509,15 @@ def test_quarantine_disable_slash_translates_domain_errors_like_prefix():
     assert "except QuarantineError as exc:" in source
     assert 'f"Action denied: {exc}"' in source
     assert 'ephemeral=True' in source
+
+
+
+def test_security_allow_remove_slash_passes_actor_for_audit_attribution():
+    """The slash adapter must satisfy the service's actor-attributed removal contract."""
+    import inspect
+    from calypsa.command_parity import security_allow_remove
+
+    source = inspect.getsource(security_allow_remove.callback)
+    assert "_, db, guild, actor = ctx" in source
+    assert "remove_allowlist(guild.id, member.id, actor.id)" in source
+    assert "remove_allowlist(guild.id, member.id)" not in source

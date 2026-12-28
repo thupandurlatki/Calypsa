@@ -2405,3 +2405,8 @@ The `/quarantine disable` slash adapter now translates `QuarantineError` into th
 ### Part 720 — slash quarantine-disable error feedback parity
 
 The `/quarantine disable` slash adapter now catches `QuarantineError` and returns the same actionable `Action denied: ...` feedback as the prefix command, ephemerally. This prevents missing `automod.manage` permission or an unconfigured screening state from becoming a generic interaction failure. Existing success text and service-side authorization, audit, guild-scoped transaction lock and persistence remain unchanged.
+
+
+### Part 721 — repair slash security allowlist removal actor attribution
+
+The `/security allow remove` slash adapter now passes the invoking actor ID to `SecurityService.remove_allowlist()`, matching the prefix command and service signature. This prevents a missing-argument `TypeError` and preserves actor validation, guild-scoped serialization and audit attribution. No permission policy, database schema, API/Dashboard contract or lifecycle behavior changed.

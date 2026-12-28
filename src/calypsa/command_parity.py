@@ -200,9 +200,9 @@ async def security_allow_add(interaction: discord.Interaction, member: discord.M
 async def security_allow_remove(interaction: discord.Interaction, member: discord.Member):
     ctx = await _context(interaction, "security.manage")
     if ctx is None: return
-    _, db, guild, _ = ctx
+    _, db, guild, actor = ctx
     async with db.session() as session:
-        removed = await SecurityService(session).remove_allowlist(guild.id, member.id)
+        removed = await SecurityService(session).remove_allowlist(guild.id, member.id, actor.id)
     await interaction.response.send_message("Allowlist entry removed." if removed else "Member was not on the allowlist.", ephemeral=True)
 
 
