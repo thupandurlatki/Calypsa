@@ -130,13 +130,14 @@ async def _refresh_drive_token(client: httpx.AsyncClient) -> str:
 async def _upload_encrypted_backup(
     client: httpx.AsyncClient, token: str, encrypted_path: Path, checksum: str, name: str,
 ) -> dict[str, str]:
-    folder_id = _required_env("GOOGLE_DRIVE_FOLDER_ID")
+    folder_id = os.getenv("GOOGLE_DRIVE_FOLDER_ID", "").strip()
     metadata = {
         "name": name,
         "mimeType": "application/octet-stream",
-        "parents": [folder_id],
         "appProperties": {"sha256": checksum, "format": "fernet-pg-dump-v1"},
     }
+    if folder_id:
+        metadata["parents"] = [folder_id]
     with encrypted_path.open("rb") as stream:
         response = await client.post(
             f"{DRIVE_UPLOAD_API}/files",
@@ -156,11 +157,10 @@ async def _upload_encrypted_backup(
 
 
 async def _prune_drive_backups(client: httpx.AsyncClient, token: str) -> int:
-    folder_id = _required_env("GOOGLE_DRIVE_FOLDER_ID")
-    query = (
-        f"'{folder_id}' in parents and trashed = false "
-        f"and name contains '{BACKUP_PREFIX}'"
-    )
+    folder_id = os.getenv("GOOGLE_DRIVE_FOLDER_ID", "").strip()
+    query = "trashed = false and name contains '" + BACKUP_PREFIX + "'"
+    if folder_id:
+        query = f"'{folder_id}' in parents and " + query
     files: list[dict[str, object]] = []
     page_token: str | None = None
     while True:
