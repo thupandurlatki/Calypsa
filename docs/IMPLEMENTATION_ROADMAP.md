@@ -6525,3 +6525,20 @@ and lock-before-query ordering. Python 3.11/3.12/3.13, PostgreSQL integration,
 Dashboard tests/build, security-quality and container CI passed. Railway Bot,
 API and Dashboard deployments succeeded; bot and API startup were verified.
 Existing audit events, command interfaces, RBAC and schema remain unchanged.
+
+
+
+### Part 704 — make PostgreSQL backup retention compatible with Backblaze B2 versioning
+
+Backblaze B2 S3-compatible buckets are always versioned; the API reports
+versioning as enabled and does not support disabling it. The previous backup
+worker rejected every B2 upload for this reason, so no encrypted database
+backup could ever complete. Enumerate all object versions, include noncurrent
+versions in the storage safety calculation, and prune expired backups by exact
+key plus VersionId only after a new encrypted object has passed full remote
+SHA-256 verification. Preserve the fail-closed storage cap and never delete
+existing recovery points before the replacement upload is verified. Add
+regression coverage for version-aware retention and hidden-version capacity.
+Compatibility pass: no command/prefix/slash, help, RBAC, audit, Dashboard/API
+contract, database schema, migration or service-lifecycle changes; the existing
+single-flight bot backup scheduler remains the only caller.

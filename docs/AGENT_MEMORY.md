@@ -1,20 +1,20 @@
 # Calypsa Shared Agent Memory
 
 Last verified: 2026-12-28
-Primary development branch: `feat/core-foundation`
+Primary development and Railway production source branch: `main`
 Railway production environment: `production`
 
 ## Project
 Calypsa is a modular multi-guild Discord management bot with a Python application, PostgreSQL persistence, a Discord bot worker, an API, and a web dashboard.
 
 ## Verified repository status
-- The maintained development branch is `feat/core-foundation`.
+- The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
 - Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 703.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
 - The repository README documents PostgreSQL, SQLAlchemy async sessions, Alembic migrations, RBAC, moderation, audit, AutoMod, quarantine, security monitoring, scheduled jobs, dashboard management, and extensive regression coverage.
-- Part 703 serializes persisted-role add/remove operations with a shared PostgreSQL transaction-scoped advisory lock keyed by guild/member/role. Both mutations use the same SQLAlchemy AsyncSession transaction through the mutation/audit commit; CI and production deployment verification passed on 2026-12-28.
+- Part 703 serializes persisted-role add/remove operations with a shared PostgreSQL transaction-scoped advisory lock keyed by guild/member/role. Both mutations use the same SQLAlchemy AsyncSession transaction through the mutation/audit commit; CI and production deployment verification passed on 2026-12-28. Part 704 corrects PostgreSQL backup retention for B2's always-versioned S3 API by listing and deleting exact object versions after checksum verification.
 
 ## Verified Railway layout
 Workspace: `thupandurlatki's Projects`
