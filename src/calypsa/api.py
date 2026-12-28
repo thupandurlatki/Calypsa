@@ -34,6 +34,7 @@ from calypsa.database import Database
 from calypsa.dashboard_rate_limits import DashboardRateLimiter
 from calypsa.dashboard_sessions import DashboardSessionError, DashboardSessionStore
 from calypsa.linked_roles import discord_account_age_days, linked_role_metadata
+from calypsa.postgres_backups import backup_configuration_ready, postgres_backup_scheduler
 from calypsa.models import (
     AuditLogEntry, AutoModRule, GuildAutoModSettings, GuildSecuritySettings, ModerationCase,
     GuildSettings, MemberRoleAssignment, RolePermission,
@@ -902,6 +903,8 @@ def create_app(
             if db is not None and len(configured_secret) >= 32 else None
         )
         cleanup_task = None
+        backup_stop_event = asyncio.Event()
+        backup_task = None
         if app.state.dashboard_session_store is not None:
             try:
                 await app.state.dashboard_session_store.prune(batch_size=500)
@@ -912,9 +915,19 @@ def create_app(
                 name="calypsa-dashboard-session-retention",
             )
         app.state.dashboard_session_cleanup_task = cleanup_task
+        if db is not None and backup_configuration_ready():
+            backup_task = asyncio.create_task(
+                postgres_backup_scheduler(backup_stop_event),
+                name="calypsa-encrypted-postgres-backup",
+            )
+            app.state.postgres_backup_task = backup_task
         try:
             yield
         finally:
+            backup_stop_event.set()
+            if backup_task is not None:
+                with suppress(asyncio.CancelledError):
+                    await backup_task
             if cleanup_task is not None:
                 cleanup_task.cancel()
                 with suppress(asyncio.CancelledError):
