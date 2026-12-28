@@ -1417,8 +1417,8 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify discord.py 2.7.1 `Message.delete()` signature and identify unsupported `reason=` calls in AutoMod, honeypot, sticky refresh, and both starboard cleanup paths.
 - [x] Replace all five unsupported delete calls and await the starboard source-message fetch before deleting its projection.
 - [x] Add strict-signature regression coverage for AutoMod, honeypot, sticky refresh, starboard threshold cleanup, and starboard source cleanup.
-- [ ] Pass focused tests, full CI and compatibility review.
-- [ ] Deploy Bot/API/Dashboard from main as applicable and verify production health.
+- [x] Pass full CI: PR run #52316541906 completed all 7 jobs successfully across Python 3.11/3.12/3.13, container builds, Dashboard build, security-quality checks, and PostgreSQL restore/concurrency integration. Gemini review #52316541896 found no actionable findings; Nemotron review completed successfully.
+- [x] Merge PR #199 as `772bed5222a88ca29226555f6736c7fe8b577c56` and deploy from main. Bot `def7ce00-327e-4a61-85cb-48f52924792d`, API `6809a090-3a36-44dd-a7f8-b20d260a0070`, and Dashboard `f5a348b2-e6ef-4985-99ad-f2191e894362` all succeeded; PostgreSQL remained healthy. Bot connected to 2 guilds, scheduler started, encrypted backup uploaded; API healthcheck succeeded; Dashboard `/health/ready` returned HTTP 200.
 
 ## Part 715 — restore actual line breaks in prefix command responses
 
