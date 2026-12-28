@@ -6557,3 +6557,14 @@ coordination/documentation part only; no bot runtime, commands, permissions,
 audit behavior, database schema/data, Dashboard UI/API or Railway resources
 were changed. The support clarification, CI/review evidence and production
 verification are recorded in the shared agent memory and coordination log.
+
+### Part 707 — preserve security alert cooldowns during event-window eviction
+
+The bounded process-local security tracker now evicts burst-window history
+without deleting the corresponding independent alert cooldown. This prevents
+key-pressure traffic from prematurely resetting anti-raid/anti-nuke alert
+suppression. Both state maps remain independently bounded. Regression tests
+cover the eviction/cooldown interaction, exact expiry, cleanup, bounds and
+input validation. No automatic moderation, command surface, RBAC, audit event,
+Dashboard/API contract, database schema, migration or service lifecycle
+changes.

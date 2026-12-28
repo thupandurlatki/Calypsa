@@ -2323,3 +2323,14 @@ were preserved, and GitHub issue #172 remains open until direct dispatch and a
 real shared-instructions adherence test can be verified. This is a coordination
 and documentation-only change; no bot, API, Dashboard, database or command
 runtime behavior changed.
+
+### Part 707 — preserve security alert cooldowns during event-window eviction
+
+A bounded anti-raid/anti-nuke event-window eviction previously also removed the
+same key's independent alert cooldown. Under key pressure, that could allow a
+duplicate security alert before its cooldown expired. Event-window eviction
+now leaves cooldown state intact; both maps retain their own capacity bounds.
+Regression coverage updates the previous eviction contract and tests cooldown
+suppression, exact expiry, independent bounds, clear behavior and validation.
+No command, help, RBAC, audit semantics, Dashboard/API contract, database
+schema, migration or worker lifecycle behavior changes.
