@@ -1,6 +1,6 @@
 # Encrypted PostgreSQL backups to Backblaze B2
 
-Calypsa's full PostgreSQL backup worker is opt-in and runs in the single bot
+Calypsa's full PostgreSQL database backup worker is opt-in and runs in the single bot
 process. It is independent of `src/calypsa/backups.py`, which backs up only
 guild configuration.
 
