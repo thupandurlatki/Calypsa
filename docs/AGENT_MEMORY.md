@@ -187,3 +187,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52328360880 passed all 7 jobs; Gemini review reported no actionable findings.
 - Railway Bot `1b08d622-34ec-4857-8c47-7af12fb54456`, API `67e0b5b0-5166-4c05-a554-7080354115ff`, Dashboard `ee556a95-889b-412b-9eea-d822add78c93`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - No schema/migration/API/Dashboard/lifecycle changes. Issue #213 completed; no data, backups, branches or services were deleted.
+
+
+## Part 721 in progress (2026-12-28)
+
+- Tracking issue #217; branch fix/part-721-ticket-transcript-parity.
+- Finding: slash ticket close truncated text, omitted attachments/embeds, closed the DB row before archive delivery, had no stable archive-marker retry guard, and omitted close/delete-failure audit parity.
+- Fix: add shared build_ticket_transcript() helper used by prefix and slash; slash archives a marked full transcript file before closing, avoids duplicate archive delivery, leaves ticket open if archive channel is unavailable or Discord rejects delivery, and mirrors ticket-close/deletion-failure audit behavior.
+- Regression coverage verifies transcript text escaping, attachment metadata/URL, embed serialization, long content without truncation, and slash archive/order/error/audit contract.
+- CI/review/production verification pending. No database schema/migration or API/Dashboard contract changes.
