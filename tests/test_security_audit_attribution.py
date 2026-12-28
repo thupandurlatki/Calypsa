@@ -1,6 +1,5 @@
 from datetime import timedelta
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import discord
 import pytest
