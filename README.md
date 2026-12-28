@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 711 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 712 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2353,3 +2353,8 @@ A follow-up audit found that approved massban execution could throw after a targ
 ### Part 711 — preserve Dashboard audit-filter focus during requests
 
 Audit Apply/Clear/Refresh controls remain keyboard-focusable while requests are in flight, exposing `aria-disabled` and a matching visual busy state instead of disabling the focused button and dropping focus to the document body. Their handlers guard against overlapping requests, and regression coverage proves repeated activation does not issue duplicate fetches. No API, RBAC, audit data, database, or service lifecycle changes.
+
+
+### Part 712 — redact credentials embedded in scheduled-job diagnostic URLs
+
+Scheduled-job failure diagnostics now redact URI userinfo before persisting errors, preventing database/Redis/HTTP connection-string usernames and percent-encoded passwords from appearing in stored job diagnostics. Scheme, host, port and path remain available for troubleshooting. Regression coverage verifies PostgreSQL and Redis URL credentials alongside existing token/secret redaction. No command, RBAC, audit contract, schema/migration, API/Dashboard contract or lifecycle changes.
