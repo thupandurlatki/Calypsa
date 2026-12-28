@@ -3,9 +3,12 @@ from __future__ import annotations
 import base64
 
 import pytest
+from cryptography.exceptions import InvalidTag
 
 from calypsa.postgres_backups import (
     _decrypt_bytes,
+    _encrypt_file,
+    _sha256_file,
     _database_connection_env,
     _encrypt_bytes,
     load_backup_config,
@@ -18,7 +21,7 @@ def test_encrypted_backup_round_trip_and_authentication() -> None:
     encrypted = _encrypt_bytes(b"production database snapshot", key, nonce)
     assert encrypted != b"production database snapshot"
     assert _decrypt_bytes(encrypted, key) == b"production database snapshot"
-    with pytest.raises(Exception):
+    with pytest.raises(InvalidTag):
         _decrypt_bytes(encrypted, bytes(reversed(range(32))))
 
 
@@ -67,3 +70,14 @@ def test_backup_config_validates_endpoint_and_aes_key(monkeypatch: pytest.Monkey
     monkeypatch.setenv("B2_ENDPOINT_URL", "http://s3.us-east-005.backblazeb2.com")
     with pytest.raises(RuntimeError, match="HTTPS"):
         load_backup_config()
+
+
+def test_streamed_file_encryption_matches_checksum(tmp_path) -> None:
+    source = tmp_path / "dump.bin"
+    encrypted = tmp_path / "dump.bin.aes"
+    source.write_bytes(b"database contents" * 1000)
+    key = bytes(range(32))
+    checksum = _encrypt_file(source, encrypted, key)
+    payload = encrypted.read_bytes()
+    assert _decrypt_bytes(payload, key) == source.read_bytes()
+    assert _sha256_file(encrypted) == checksum
