@@ -249,25 +249,29 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 ### 2026-12-28 — Part 723 slash role lifecycle actor attribution
 
 - Owner: ChatGPT implementation.
-- Status: in progress on `fix/part-723-role-lifecycle-actor-attribution`; tracking issue #222.
+- Status: completed, merged and deployed.
 - Finding: slash adapters for autorole disable and reaction-role removal omitted optional actor IDs, unlike prefix adapters, so audit events lost moderator attribution.
 - Fix: pass `actor.id` to both service calls; add regression coverage. Preserve `roles.manage`, guild-scoped locks, audit semantics and persistence.
-- No destructive DB action, schema/migration, API/Dashboard or lifecycle redesign.
+- PR #223 merged as `01e384440d1b67a570df19a323ec33e29de80e01`; PR CI #52331627170 and post-merge CI #52332247193 passed 7/7; Gemini review no actionable findings.
+- Included in final verified production state; issue #222 completed. No destructive DB action or schema/migration/API/Dashboard/lifecycle redesign.
 
 
 ### 2026-12-28 — Part 724 slash ticket creation cleanup and audit parity
 
 - Owner: ChatGPT implementation.
-- Status: in progress on `fix/part-724-ticket-slash-cleanup-audit`; tracking issue #224.
+- Status: completed, merged and deployed.
 - Finding: slash ticket creation could leave an orphan private channel after a DB/message failure and omitted prefix-equivalent ticket audit events.
 - Fix: defer interaction; distinguish IntegrityError races; delete only the channel created by this attempt; audit cleanup failures and successful ticket creation; expose channel ID for manual reconciliation if cleanup fails.
-- Preserve permission overwrites, opener ownership, DB constraints and privacy; no destructive DB operation, schema/migration or API/Dashboard redesign.
+- PR #225 merged as `6b84ebe2efe32851a50ad1a28d08d680807d9cb0`; PR CI #52333098634 and post-merge CI #52333604364 passed 7/7; Gemini review no actionable findings.
+- Included in final verified production state; issue #224 completed. Preserve permission overwrites, opener ownership, DB constraints and privacy; no destructive DB operation, schema/migration or API/Dashboard redesign.
 
 
 ### 2026-12-28 — Part 725 slash ticket-close transcript safety
 
 - Owner: ChatGPT implementation.
-- Status: in progress on `fix/part-725-ticket-close-transcript-safety`; tracking issue #226.
+- Status: completed, merged and deployed.
 - Finding: slash ticket-close could delete the source channel without a complete transcript archive and without confirming a configured archive channel was available.
 - Fix: include attachments/embeds, archive an idempotent transcript file before DB closure, keep ticket open on archive failure, emit ticket_closed audit and only then delete the channel. Report deletion failure for manual cleanup.
-- No destructive operation is executed by this development change; runtime channel deletion remains gated on successful archive and DB closure. No schema/API/Dashboard redesign.
+- PR #227 merged as `189d535d4040238fb976401f67d3deb564acff75`; PR CI #52334102682 and post-merge CI #52334626598 passed 7/7; Gemini review no actionable findings.
+- Railway Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
+- Runtime channel deletion remains gated on successful archive and DB closure. No schema/API/Dashboard redesign; issue #226 completed.
