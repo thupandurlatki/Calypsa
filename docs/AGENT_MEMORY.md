@@ -40,7 +40,7 @@ A second project named `thorough-blessing` exists but currently has no services.
 - The current production environment has 4/4 services online with no warnings, criticals, recent failures or pending work. The current PR-review automation remains disabled; no agent completion is implied by a healthy application deployment.
 - Keep GitHub issue #172 open until a real Cloud Agent task successfully starts, reads `AGENTS.md`, `docs/AGENT_MEMORY.md` and `docs/AGENT_COORDINATION.md` from `main`, and demonstrates the GitHub issue/PR handoff protocol. Do not mark the acceptance criteria met based on task records that failed with HTTP 402.
 - No billing/plan changes or CLI/API dispatch workaround were made during the 2026-12-29 reconciliation. Treat agent availability and cost as separate from the model catalogue; verify the actual task limit before any future run.
-- Issue #172 remains the sole open project issue and is blocked on Railway's Agent usage limit / successful task dispatch.
+- Issue #172 is the sole pre-existing open project issue and remains blocked on Railway's Agent usage limit / successful task dispatch; issue #229 tracks this Part 727 documentation reconciliation.
 
 ## Important implementation notes
 - The README documents massban as capped at five members, with independent staff approval by default and an explicit RBAC bypass permission.
