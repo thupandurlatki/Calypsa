@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import io
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +16,8 @@ from calypsa.postgres_backups import (
     _encrypt_file,
     _require_pg_dump_18_or_newer,
     _sha256_file,
+    _upload_and_prune,
+    BackupConfig,
     load_backup_config,
 )
 
@@ -113,3 +118,132 @@ def test_pg_dump_rejects_unrecognized_version(monkeypatch: pytest.Monkeypatch) -
     )
     with pytest.raises(RuntimeError, match="unrecognized version"):
         _require_pg_dump_18_or_newer("/usr/bin/pg_dump")
+
+
+
+class _VersionPaginator:
+    def __init__(self, client):
+        self.client = client
+
+    def paginate(self, **kwargs):
+        assert kwargs["Prefix"] == "postgresql/"
+        yield {"Versions": list(self.client.versions)}
+
+
+class _FakeVersionedB2Client:
+    def __init__(self, versions):
+        self.versions = list(versions)
+        self.uploaded = None
+        self.deleted = []
+
+    def head_bucket(self, **kwargs):
+        return {}
+
+    def get_bucket_acl(self, **kwargs):
+        return {"Grants": []}
+
+    def get_bucket_versioning(self, **kwargs):
+        return {"Status": "Enabled"}
+
+    def get_paginator(self, name):
+        assert name == "list_object_versions"
+        return _VersionPaginator(self)
+
+    def upload_file(self, filename, bucket, key, ExtraArgs):
+        with open(filename, "rb") as handle:
+            self.uploaded = handle.read()
+        self.versions.append({
+            "Key": key,
+            "VersionId": "version-new",
+            "Size": len(self.uploaded),
+            "LastModified": datetime.now(UTC),
+            "IsLatest": True,
+        })
+
+    def head_object(self, **kwargs):
+        return {
+            "ContentLength": len(self.uploaded),
+            "Metadata": {"sha256": hashlib.sha256(self.uploaded).hexdigest()},
+        }
+
+    def get_object(self, **kwargs):
+        return {"Body": io.BytesIO(self.uploaded)}
+
+    def delete_objects(self, **kwargs):
+        self.deleted.extend(kwargs["Delete"]["Objects"])
+        return {"Errors": []}
+
+
+def _backup_test_config(*, retention_count=2, max_bucket_bytes=1024):
+    return BackupConfig(
+        endpoint_url="https://s3.us-east-005.backblazeb2.com",
+        region="us-east-005",
+        bucket="calypsa-postgres-backups",
+        access_key_id="test-key",
+        secret_access_key="test-secret",
+        encryption_key=bytes(32),
+        retention_count=retention_count,
+        max_bucket_bytes=max_bucket_bytes,
+    )
+
+
+def test_b2_retention_deletes_exact_old_object_versions(tmp_path) -> None:
+    now = datetime.now(UTC)
+    client = _FakeVersionedB2Client([
+        {
+            "Key": "postgresql/oldest.dump.aes",
+            "VersionId": "version-oldest",
+            "Size": 10,
+            "LastModified": now - timedelta(days=2),
+        },
+        {
+            "Key": "postgresql/newer.dump.aes",
+            "VersionId": "version-newer",
+            "Size": 10,
+            "LastModified": now - timedelta(days=1),
+        },
+    ])
+    encrypted = tmp_path / "backup.dump.aes"
+    encrypted.write_bytes(b"encrypted-backup")
+    checksum = hashlib.sha256(encrypted.read_bytes()).hexdigest()
+
+    _upload_and_prune(
+        client,
+        _backup_test_config(),
+        encrypted,
+        checksum,
+        "postgresql/newest.dump.aes",
+    )
+
+    assert client.uploaded == b"encrypted-backup"
+    assert client.deleted == [
+        {"Key": "postgresql/oldest.dump.aes", "VersionId": "version-oldest"}
+    ]
+
+
+def test_b2_storage_cap_counts_noncurrent_versions_before_upload(tmp_path) -> None:
+    now = datetime.now(UTC)
+    client = _FakeVersionedB2Client([
+        {
+            "Key": "postgresql/hidden-old.dump.aes",
+            "VersionId": "version-hidden",
+            "Size": 100,
+            "LastModified": now - timedelta(days=3),
+            "IsLatest": False,
+        }
+    ])
+    encrypted = tmp_path / "backup.dump.aes"
+    encrypted.write_bytes(b"new-backup")
+    checksum = hashlib.sha256(encrypted.read_bytes()).hexdigest()
+
+    with pytest.raises(RuntimeError, match="storage safety cap"):
+        _upload_and_prune(
+            client,
+            _backup_test_config(max_bucket_bytes=105),
+            encrypted,
+            checksum,
+            "postgresql/new.dump.aes",
+        )
+
+    assert client.uploaded is None
+    assert client.deleted == []
