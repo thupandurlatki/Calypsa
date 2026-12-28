@@ -1092,7 +1092,7 @@ async def ticket_close(interaction: discord.Interaction):
                         filename=f"ticket-{item.id}-transcript.txt",
                     )
                     await destination.send(
-                        f"{marker}\\n**Ticket transcript · #{item.id}**",
+                        f"{marker}\n**Ticket transcript · #{item.id}**",
                         file=transcript_file,
                     )
             closed = await service.close_ticket(item, actor.id, transcript)
