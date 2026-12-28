@@ -2990,3 +2990,186 @@ def test_bot_enables_invite_gateway_intent():
     assert bot.intents.guilds is True
     assert bot.intents.members is True
     assert bot.intents.invites is True
+
+@pytest.mark.asyncio
+async def test_sticky_refresh_deletes_previous_message_with_supported_signature(monkeypatch):
+    import asyncio
+    from collections import defaultdict
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import discord
+    from calypsa.bot import CalypsaBot
+
+    sticky = SimpleNamespace(
+        enabled=True, message_id=7001, last_posted_at=None,
+        content="Please read the rules.",
+    )
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def commit(self):
+            return None
+
+    class Database:
+        def session(self):
+            return Session()
+
+    class Service:
+        def __init__(self, session):
+            pass
+
+        async def get_sticky(self, guild_id, channel_id):
+            return sticky
+
+    monkeypatch.setattr("calypsa.bot.CommunityService", Service)
+    old_message = SimpleNamespace(delete=AsyncMock())
+    sent_message = SimpleNamespace(id=7002)
+    channel = SimpleNamespace(
+        id=7003,
+        fetch_message=AsyncMock(return_value=old_message),
+        send=AsyncMock(return_value=sent_message),
+    )
+    message = SimpleNamespace(
+        id=7004,
+        guild=SimpleNamespace(id=7005),
+        author=SimpleNamespace(bot=False),
+        channel=channel,
+    )
+    bot = SimpleNamespace(
+        database=Database(),
+        _sticky_locks=defaultdict(asyncio.Lock),
+    )
+
+    await CalypsaBot._handle_sticky_message(bot, message)
+
+    channel.fetch_message.assert_awaited_once_with(7001)
+    old_message.delete.assert_awaited_once_with()
+    channel.send.assert_awaited_once_with(
+        "Please read the rules.", allowed_mentions=discord.AllowedMentions.none(),
+    )
+    assert sticky.message_id == sent_message.id
+
+
+@pytest.mark.asyncio
+async def test_starboard_threshold_cleanup_deletes_message_with_supported_signature(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.bot import CalypsaBot
+
+    settings = SimpleNamespace(
+        enabled=True, channel_id=7010, emoji="⭐", threshold=5,
+    )
+    entry = SimpleNamespace(starboard_message_id=7011)
+    removed = []
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    class Service:
+        def __init__(self, session):
+            pass
+
+        async def get_starboard_settings(self, guild_id):
+            return settings
+
+        async def get_starboard_entry(self, guild_id, message_id):
+            return entry
+
+        async def remove_starboard_entry(self, guild_id, message_id):
+            removed.append((guild_id, message_id))
+
+    monkeypatch.setattr("calypsa.bot.CommunityService", Service)
+    source = SimpleNamespace(
+        id=7012,
+        author=SimpleNamespace(bot=False),
+        channel=SimpleNamespace(id=7013),
+        reactions=[SimpleNamespace(emoji="⭐", count=1)],
+    )
+    source_channel = SimpleNamespace(fetch_message=AsyncMock(return_value=source))
+    old_starboard_message = SimpleNamespace(delete=AsyncMock())
+    starboard_channel = SimpleNamespace(
+        fetch_message=AsyncMock(return_value=old_starboard_message),
+    )
+    guild = SimpleNamespace(
+        id=7014,
+        get_channel=lambda channel_id: {
+            7013: source_channel,
+            7010: starboard_channel,
+        }.get(channel_id),
+    )
+    payload = SimpleNamespace(
+        guild_id=guild.id, user_id=7015, message_id=source.id,
+        channel_id=source.channel.id, emoji="⭐",
+    )
+    bot = SimpleNamespace(
+        database=Database(), user=None, get_guild=lambda guild_id: guild,
+    )
+
+    await CalypsaBot._handle_starboard_reaction_locked(bot, payload)
+
+    source_channel.fetch_message.assert_awaited_once_with(source.id)
+    starboard_channel.fetch_message.assert_awaited_once_with(entry.starboard_message_id)
+    old_starboard_message.delete.assert_awaited_once_with()
+    assert removed == [(guild.id, source.id)]
+
+
+@pytest.mark.asyncio
+async def test_starboard_source_delete_awaits_fetch_before_deleting_projection(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.bot import CalypsaBot
+
+    entry = SimpleNamespace(starboard_message_id=7021)
+    removed = []
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+    class Database:
+        def session(self):
+            return Session()
+
+    class Service:
+        def __init__(self, session):
+            pass
+
+        async def get_starboard_entry(self, guild_id, message_id):
+            return entry
+
+        async def remove_starboard_entry(self, guild_id, message_id):
+            removed.append((guild_id, message_id))
+
+    monkeypatch.setattr("calypsa.bot.CommunityService", Service)
+    projection = SimpleNamespace(delete=AsyncMock())
+    channel = SimpleNamespace(fetch_message=AsyncMock(return_value=projection))
+    guild = SimpleNamespace(id=7022, get_channel=lambda channel_id: channel)
+    bot = SimpleNamespace(
+        database=Database(),
+        _starboard_channel_id=AsyncMock(return_value=7023),
+    )
+
+    await CalypsaBot._handle_starboard_message_delete(bot, guild, 7024)
+
+    channel.fetch_message.assert_awaited_once_with(entry.starboard_message_id)
+    projection.delete.assert_awaited_once_with()
+    assert removed == [(guild.id, 7024)]
