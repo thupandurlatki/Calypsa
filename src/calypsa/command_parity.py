@@ -496,7 +496,7 @@ async def roles_autorole(interaction: discord.Interaction, role: discord.Role | 
         await interaction.response.send_message("Calypsa needs the Manage Roles permission.", ephemeral=True); return
     if role is None:
         async with db.session() as session:
-            removed = await RoleLifecycleService(session).clear_autorole(guild.id)
+            removed = await RoleLifecycleService(session).clear_autorole(guild.id, actor.id)
         await interaction.response.send_message("Autorole disabled." if removed else "No autorole is configured.", ephemeral=True); return
     error = _role_ok(guild, role)
     if error:
@@ -597,11 +597,11 @@ async def roles_reaction_add(interaction: discord.Interaction, message_id: str, 
 async def roles_reaction_remove(interaction: discord.Interaction, message_id: str, emoji: str):
     ctx = await _context(interaction, "roles.manage")
     if ctx is None: return
-    _, db, guild, _ = ctx
+    _, db, guild, actor = ctx
     try:
         mid = int(message_id)
         async with db.session() as session:
-            removed = await RoleLifecycleService(session).remove_reaction_role(guild.id, mid, emoji)
+            removed = await RoleLifecycleService(session).remove_reaction_role(guild.id, mid, emoji, actor.id)
         await interaction.response.send_message("Reaction-role mapping removed." if removed else "Reaction-role mapping not found.", ephemeral=True)
     except ValueError:
         await interaction.response.send_message("Message ID must be numeric.", ephemeral=True)

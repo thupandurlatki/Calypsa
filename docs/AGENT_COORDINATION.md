@@ -244,3 +244,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - PR #220 merged as `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`; PR CI #52330253898 and post-merge CI #52330736006 passed 7/7; Gemini review no actionable findings.
 - Railway Bot `881da08f-5d46-4cc4-bf5f-0d869f860558`, API `3619618b-0041-4677-b070-854c0a79400c`, Dashboard `d29df9fa-7ef2-47e0-b332-456ad17adc8e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work.
 - Preserve existing recovery reconciler/state machine; no destructive DB action, schema, RBAC, audit, API/Dashboard or lifecycle redesign. Issue #219 completed.
+
+
+### 2026-12-28 — Part 723 slash role lifecycle actor attribution
+
+- Owner: ChatGPT implementation.
+- Status: in progress on `fix/part-723-role-lifecycle-actor-attribution`; tracking issue #222.
+- Finding: slash adapters for autorole disable and reaction-role removal omitted optional actor IDs, unlike prefix adapters, so audit events lost moderator attribution.
+- Fix: pass `actor.id` to both service calls; add regression coverage. Preserve `roles.manage`, guild-scoped locks, audit semantics and persistence.
+- No destructive DB action, schema/migration, API/Dashboard or lifecycle redesign.

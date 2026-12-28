@@ -2415,3 +2415,8 @@ The `/security allow remove` slash adapter now passes the invoking actor ID to `
 ### Part 722 — quarantine ambiguous slash structure-recovery outcomes
 
 The slash structure-recovery confirmation now uses the same conservative Discord/transport ambiguity classifier as the prefix command. Ambiguous outcomes keep the snapshot in the recovering/quarantined state and tell operators not to retry; only definite Discord rejections return it to available. This prevents duplicate server resources when Discord may have completed creation but its response was lost. Existing reconciler/state-machine behavior is preserved.
+
+
+### Part 723 — preserve actor attribution in slash role lifecycle removals
+
+The slash autorole-disable and reaction-role-remove adapters now pass the invoking actor ID to their service methods, matching the prefix commands. This keeps audit events attributed to the moderator instead of recording a null actor. Existing `roles.manage` RBAC, guild-scoped serialization, command results, database schema, API/Dashboard contracts and lifecycle behavior remain unchanged.

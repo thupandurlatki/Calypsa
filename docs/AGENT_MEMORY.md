@@ -206,3 +206,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52330253898 and post-merge CI #52330736006 passed all 7 jobs; Gemini review found no actionable issues.
 - Railway Bot `881da08f-5d46-4cc4-bf5f-0d869f860558`, API `3619618b-0041-4677-b070-854c0a79400c`, Dashboard `d29df9fa-7ef2-47e0-b332-456ad17adc8e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - No schema/migration/RBAC/audit/API/Dashboard/lifecycle changes. Issue #219 completed; no data/backups/branches/services deleted.
+
+
+## Part 723 in progress (2026-12-28)
+
+- Tracking issue #222; branch `fix/part-723-role-lifecycle-actor-attribution`.
+- Finding: slash autorole-disable and reaction-role-remove adapters discarded the invoking actor ID while prefix adapters pass it. Optional service actor IDs caused audit events to be persisted with actor_id=None.
+- Fix: pass actor.id in both slash calls and add regression coverage. Preserve `roles.manage`, guild-scoped serialization, audit event types and persistence.
+- No schema/migration/API/Dashboard/lifecycle changes. CI/review/deployment pending.

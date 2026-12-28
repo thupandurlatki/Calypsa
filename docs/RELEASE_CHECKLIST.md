@@ -1516,3 +1516,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Merge as `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`; post-merge CI #52330736006 passed 7/7.
 - [x] Deploy Bot `881da08f-5d46-4cc4-bf5f-0d869f860558`, API `3619618b-0041-4677-b070-854c0a79400c`, Dashboard `d29df9fa-7ef2-47e0-b332-456ad17adc8e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
 - [x] Close issue #219 after verification.
+
+
+## Part 723 — slash role lifecycle actor attribution
+
+- [x] Identify slash autorole disable and reaction-role remove discarding actor IDs that prefix commands supply.
+- [x] Pass actor.id to clear_autorole and remove_reaction_role.
+- [x] Add regression coverage for both actor-attributed service calls.
+- [x] Compatibility review: roles.manage RBAC, service locks, audit event types/persistence, command usage, schema/API/Dashboard/lifecycle unchanged.
+- [ ] Pass PR CI and independent review.
+- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #222.

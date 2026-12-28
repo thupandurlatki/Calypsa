@@ -6653,3 +6653,8 @@ A safety-critical prefix/slash mismatch was found in structure recovery. The pre
 
 
 Part 721 closeout: PR #216 merged as `70d55290ddbd799cccff9b5327d5c93b6e97b7eb`; PR CI #52329566279 and post-merge CI #52330062665 passed all seven jobs, and Gemini review found no actionable issues. Part 722 closeout: PR #220 merged as `e9e6cedc86d1e0c6853c3b570cef29ec8d932030`; PR CI #52330253898 and post-merge CI #52330736006 passed all seven jobs, and Gemini review found no actionable issues. Railway after Part 722: Bot `881da08f-5d46-4cc4-bf5f-0d869f860558`, API `3619618b-0041-4677-b070-854c0a79400c`, Dashboard `d29df9fa-7ef2-47e0-b332-456ad17adc8e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
+
+
+### Part 723 — preserve actor attribution in slash role lifecycle removals
+
+A compatibility audit found two slash adapters discarding the actor even though their prefix counterparts pass it: disabling autorole called `clear_autorole(guild.id)` and removing a reaction-role mapping called `remove_reaction_role(guild.id, message_id, emoji)`. Both service methods accept optional actor IDs and persist audit events, so slash invocations were recorded with `actor_id=None`. Pass `actor.id` in both adapters and add regression guards. Preserve `roles.manage`, guild-scoped locks, audit event types, and persistence; no schema/migration, API/Dashboard or lifecycle redesign.
