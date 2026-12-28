@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 704 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 706 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2303,6 +2303,18 @@ policy, audit semantics, schema or migration changes.
 
 
 
+
+
+### Part 706 — Railway Cloud Agent dispatch support clarification
+
+Railway support confirmed that its hosted MCP server exposes `run-cloud-agent-task`,
+the only operation that starts a new Cloud Agent, but the operation is missing
+from this ChatGPT session. Task creation is billable; Railway CLI and public API
+dispatch alternatives are billable too. The alternatives were not used, credits
+were preserved, and GitHub issue #172 remains open until direct dispatch and a
+real shared-instructions adherence test can be verified. This is a coordination
+and documentation-only change; no bot, API, Dashboard, database or command
+runtime behavior changed.
 ### Part 704 — Backblaze B2 version-aware PostgreSQL backup retention
 
 Backblaze B2 buckets are always versioned, so the previous versioning guard
