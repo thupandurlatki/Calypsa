@@ -465,6 +465,57 @@ async def test_definite_channel_action_rejection_remains_terminal_failure():
     finally:
         await engine.dispose()
 
+@pytest.mark.parametrize(
+    ("error", "expected_status"),
+    [
+        (RuntimeError("database persistence failed after a partial massban"), "delivery_unknown"),
+        (SchedulerError("Massban approval claim is no longer valid."), "failed"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_massban_worker_failure_is_quarantined_or_terminal(error, expected_status):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    worker = ScheduledJobWorker(SimpleNamespace(get_guild=lambda _guild_id: None), database)
+    calls = []
+
+    async def fail_massban(_guild_id, _payload, _job_id):
+        calls.append("massban")
+        raise error
+
+    worker.handlers["massban_execute"] = fail_massban
+    try:
+        async with sessions() as session:
+            job = await SchedulerService(session).enqueue(
+                guild_id=900, job_type="massban_execute", payload={},
+                run_at=datetime.now(UTC) - timedelta(seconds=1), max_attempts=3,
+            )
+            await session.commit()
+
+        assert await worker.run_once() == 1
+        async with sessions() as session:
+            stored = await session.get(ScheduledJob, job.id)
+            assert stored.status == expected_status
+            assert stored.attempts == 1
+            assert stored.delivery_started_at is not None
+            if expected_status == "delivery_unknown":
+                events = (await session.scalars(select(AuditLogEntry).where(
+                    AuditLogEntry.guild_id == 900,
+                    AuditLogEntry.event_type == "scheduled_job_delivery_unknown",
+                ))).all()
+                assert len(events) == 1
+                assert events[0].details["job_id"] == job.id
+        async with sessions() as session:
+            async with session.begin():
+                assert await SchedulerService(session).claim_due() == []
+        assert calls == ["massban"]
+    finally:
+        await engine.dispose()
+
+
 @pytest.mark.parametrize("job_type", ["community_poll_create", "community_giveaway_create"])
 @pytest.mark.asyncio
 async def test_ambiguous_community_creation_is_not_automatically_retried(job_type):
