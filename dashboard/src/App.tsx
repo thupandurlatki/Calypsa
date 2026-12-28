@@ -209,6 +209,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const selectionRequestId = useRef(0);
+  const selectedGuildIdRef = useRef(selectedGuildId);
+  selectedGuildIdRef.current = selectedGuildId;
   const auditFromRef = useRef(auditFrom);
   auditFromRef.current = auditFrom;
 
@@ -283,6 +285,7 @@ export default function App() {
   }
 
   async function refreshGuilds() {
+    const selectionRequestIdAtStart = selectionRequestId.current;
     setGuildsRefreshing(true);
     setError("");
     try {
@@ -300,9 +303,14 @@ export default function App() {
       const payload = (await response.json()) as { guilds?: DashboardGuild[] };
       const nextGuilds = Array.isArray(payload.guilds) ? payload.guilds : [];
       setGuilds(nextGuilds);
-      if (selectedGuildId && nextGuilds.some((guild) => guild.id === selectedGuildId)) {
-        await selectGuild(selectedGuildId);
-      } else if (selectedGuildId) {
+      const currentSelectedGuildId = selectedGuildIdRef.current;
+      if (currentSelectedGuildId && nextGuilds.some((guild) => guild.id === currentSelectedGuildId)) {
+        // Do not restore the selection captured by an older render if the user
+        // selected another server while the refresh request was in flight.
+        if (selectionRequestIdAtStart === selectionRequestId.current) {
+          await selectGuild(currentSelectedGuildId);
+        }
+      } else if (currentSelectedGuildId) {
         selectionRequestId.current += 1;
         setSelectedGuildId(null);
         setSelectedOverview(null);
