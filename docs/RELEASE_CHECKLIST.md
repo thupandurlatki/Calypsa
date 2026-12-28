@@ -1492,3 +1492,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI in PR CI #52328360880 (7/7); Gemini review found no actionable issues.
 - [x] Merge PR #214 as `b401b67b32f78e9cfc028a3b2173b8af31a43c29`; verify Bot `1b08d622-34ec-4857-8c47-7af12fb54456`, API `67e0b5b0-5166-4c05-a554-7080354115ff`, Dashboard `ee556a95-889b-412b-9eea-d822add78c93`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS, 4/4 online, zero warnings/criticals, zero recent failures and no pending work.
 - [x] Close issue #213 after verification. No data, backups, branches or services were deleted.
+
+
+## Part 721 — restore slash ticket-close transcript and archival safety parity
+
+- [x] Identify transcript loss, close-before-archive ordering, missing idempotency and missing delete-failure audit in the slash path.
+- [x] Add a shared transcript formatter for both prefix and slash adapters; preserve message text, attachments and embeds.
+- [x] Archive a marked .txt file before DB close; skip duplicate archive files on retry.
+- [x] Keep ticket open when configured archive channel is unavailable or Discord rejects archival.
+- [x] Mirror ticket-closed audit and channel-deletion failure audit behavior.
+- [x] Add helper-level transcript serialization tests and command-contract regression coverage.
+- [ ] Pass Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI; complete Gemini/Nemotron review.
+- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #217.
