@@ -153,8 +153,10 @@ def test_worker_handler_registry_matches_external_effect_safety_registry():
     )
 
     # Every registered worker handler can trigger a Discord side effect and
-    # therefore must cross the durable delivery-start boundary. Keep both
-    # registries in sync so a future handler cannot silently bypass it.
+    # therefore must cross the durable delivery-start boundary. Conversely,
+    # every external-effect job type must have a trusted handler; otherwise
+    # it can be claimed by the scheduler but never safely dispatched. Both
+    # registries intentionally describe the same allowlisted worker surface.
     assert set(worker.handlers) == EXTERNAL_EFFECT_JOB_TYPES
 
 
