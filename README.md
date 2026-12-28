@@ -2405,3 +2405,8 @@ The `/quarantine disable` slash adapter now translates `QuarantineError` into th
 ### Part 720 — slash quarantine-disable error feedback parity
 
 The `/quarantine disable` slash adapter now catches `QuarantineError` and returns the same actionable `Action denied: ...` feedback as the prefix command, ephemerally. This prevents missing `automod.manage` permission or an unconfigured screening state from becoming a generic interaction failure. Existing success text and service-side authorization, audit, guild-scoped transaction lock and persistence remain unchanged.
+
+
+### Part 721 — restore slash ticket-close transcript and archival safety parity
+
+Prefix and slash ticket closure now share complete transcript formatting, including escaped message text, attachment metadata/URLs and embed payloads. The slash path archives a `.txt` file with a stable marker before closing the database ticket, avoids duplicate archives on retry, leaves the ticket open if the configured archive destination is unavailable or Discord rejects delivery, and matches the prefix path's ticket-close audit and channel-deletion failure audit. No schema change.
