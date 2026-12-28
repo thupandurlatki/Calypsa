@@ -6568,3 +6568,8 @@ cover the eviction/cooldown interaction, exact expiry, cleanup, bounds and
 input validation. No automatic moderation, command surface, RBAC, audit event,
 Dashboard/API contract, database schema, migration or service lifecycle
 changes.
+
+
+### Part 708 — improve security audit actor attribution during action bursts
+
+Increase the bounded Discord audit-log lookup from six to twenty recent entries so bursts of unrelated structure events do not hide the matching actor record. Preserve the 15-second recency boundary and existing permission/error behavior. Regression coverage proves lookup beyond the former cap and rejection of stale entries. No automatic moderation, command surface, RBAC, audit schema, database, API/Dashboard contract or lifecycle changes. All seven CI jobs passed; all four Railway production services reached SUCCESS and Bot login was confirmed.

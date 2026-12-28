@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 707 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 708 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2334,3 +2334,8 @@ Regression coverage updates the previous eviction contract and tests cooldown
 suppression, exact expiry, independent bounds, clear behavior and validation.
 No command, help, RBAC, audit semantics, Dashboard/API contract, database
 schema, migration or worker lifecycle behavior changes.
+
+
+### Part 708 — improve security audit actor attribution during action bursts
+
+Discord structure-event attribution now scans up to 20 recent audit-log entries instead of only six, while retaining the strict 15-second recency check and existing permission/error handling. This prevents unrelated bursts of channel or role actions from pushing the matching actor entry outside the lookup window. Regression tests cover a matching entry beyond the former six-entry cap and reject stale matches. No command, help, RBAC, audit schema, database, API, Dashboard contract or lifecycle behavior changed. CI passed all seven jobs; production Bot, API, Dashboard and PostgreSQL deployments reached SUCCESS, and the Bot logged in and connected to both guilds.
