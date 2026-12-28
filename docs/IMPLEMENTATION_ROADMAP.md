@@ -6645,3 +6645,8 @@ Part 720 closeout: PR #214 merged as `b401b67b32f78e9cfc028a3b2173b8af31a43c29`;
 ### Part 721 — repair slash security allowlist removal actor attribution
 
 A prefix/slash contract audit found that the prefix command called `SecurityService.remove_allowlist(guild.id, target.id, actor.id)`, but the slash adapter discarded the actor and supplied only guild/member IDs. The service requires the actor ID for validation and actor-attributed audit logging, so `/security allow remove` raised `TypeError`. Pass `actor.id` from the slash context and add a regression guard. Preserve the existing `security.manage` RBAC check, guild-scoped allowlist lock, audit event and persistence. No schema/migration, API/Dashboard or lifecycle changes.
+
+
+### Part 722 — quarantine ambiguous slash structure-recovery outcomes
+
+A safety-critical prefix/slash mismatch was found in structure recovery. The prefix command classifies external Discord errors and preserves the snapshot as recovering when the create outcome is ambiguous. The slash command instead called record_failure with the default outcome_unknown=False, making the snapshot available for another attempt. If Discord created the structure but the response was lost, a retry could create a duplicate. The slash adapter now uses recovery_outcome_is_ambiguous(), passes outcome_unknown, and gives explicit no-retry guidance for unknown outcomes; definite rejections remain retryable. Preserve the existing reconciler and recovery state machine. No schema/migration, RBAC, audit, API/Dashboard or lifecycle redesign.
