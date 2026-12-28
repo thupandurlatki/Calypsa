@@ -6640,3 +6640,8 @@ After Part 719 corrected the slash adapter's Guild/Member arguments, a second co
 
 
 Part 720 closeout: PR #214 merged as `b401b67b32f78e9cfc028a3b2173b8af31a43c29`; PR CI #52328360880 passed all seven jobs, and Gemini review reported no actionable findings. Railway Bot `1b08d622-34ec-4857-8c47-7af12fb54456`, API `67e0b5b0-5166-4c05-a554-7080354115ff`, Dashboard `ee556a95-889b-412b-9eea-d822add78c93`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all reached SUCCESS; 4/4 services online, one replica each, zero warnings/criticals, zero recent failures and no pending work.
+
+
+### Part 721 — repair slash security allowlist removal actor attribution
+
+A prefix/slash contract audit found that the prefix command called `SecurityService.remove_allowlist(guild.id, target.id, actor.id)`, but the slash adapter discarded the actor and supplied only guild/member IDs. The service requires the actor ID for validation and actor-attributed audit logging, so `/security allow remove` raised `TypeError`. Pass `actor.id` from the slash context and add a regression guard. Preserve the existing `security.manage` RBAC check, guild-scoped allowlist lock, audit event and persistence. No schema/migration, API/Dashboard or lifecycle changes.
