@@ -1526,3 +1526,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Compatibility review: roles.manage RBAC, service locks, audit event types/persistence, command usage, schema/API/Dashboard/lifecycle unchanged.
 - [ ] Pass PR CI and independent review.
 - [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #222.
+
+
+## Part 724 — slash ticket creation cleanup and audit parity
+
+- [x] Confirm slash adapter lacked the prefix command's partial-channel cleanup and ticket audit events.
+- [x] Defer the slash interaction before Discord/DB side effects.
+- [x] Handle duplicate-open IntegrityError races and clean up the newly created channel.
+- [x] On other failures, remove only the channel created by this invocation; if deletion fails, emit ticket_channel_cleanup_failed and expose its ID for manual reconciliation.
+- [x] Emit actor-attributed ticket_opened after successful persistence; preserve existing channel permission overwrites and ticket constraints.
+- [x] Add regression coverage for cleanup, audit and response handling.
+- [ ] Pass PR CI and independent review.
+- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #224.
