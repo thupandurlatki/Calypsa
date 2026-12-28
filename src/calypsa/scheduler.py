@@ -60,8 +60,8 @@ def _safe_error(value: str) -> str:
     # connection URLs. Strip URL userinfo (including percent-encoded passwords)
     # while retaining the scheme, host, port and database/path for diagnosis.
     safe = re.sub(
-        r"(?i)\\b([a-z][a-z0-9+.-]*://)[^\\s/?#@]+@",
-        r"\\1[REDACTED]@",
+        r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/?#@]+@",
+        r"\1[REDACTED]@",
         safe,
     )
     safe = re.sub(r"github_pat_[A-Za-z0-9_]+", "[REDACTED]", safe)
