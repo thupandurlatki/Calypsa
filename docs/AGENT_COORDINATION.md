@@ -206,7 +206,9 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 ### 2026-12-28 — Part 719 slash quarantine-disable contract repair
 
 - Owner: ChatGPT implementation.
-- Status: implementation prepared on fix/part-719-quarantine-disable-contract; CI pending.
-- Finding: the slash adapter passed raw IDs to an object-based QuarantineService.disable() API, so /quarantine disable could fail before RBAC/configuration logic ran.
-- Fix: pass guild, actor and add a regression guard; preserve automod.manage authorization, actor-attributed audit, transaction lock and persistence.
-- Tracking issue #205. No destructive database action, schema/migration, API/Dashboard contract or lifecycle changes.
+- Status: completed, merged on main and deployed.
+- Finding: the slash adapter passed raw IDs to an object-based `QuarantineService.disable()` API, so `/quarantine disable` could fail before RBAC/configuration logic ran.
+- Fix: pass `guild, actor` and add a regression guard; preserve `automod.manage` authorization, actor-attributed audit, transaction lock and persistence.
+- Main commit `fa038307f9a0732fc4c07bbecdf5807da57c9ef3`; post-merge CI #52326944159 passed all seven jobs and Gemini review succeeded.
+- Railway Bot `ed79939b-ae9c-4d52-8267-4a6a51ed85f6`, API `61b69d89-3877-4cce-ad72-be66509ac23c`, Dashboard `fe08a374-2098-41ab-9383-3b0ca4c06ee5`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; environment 4/4 online, one replica each, zero warnings/criticals and zero recent failures.
+- Scope: no destructive database action, schema/migration, API/Dashboard contract or lifecycle redesign. Issue #205 completed.
