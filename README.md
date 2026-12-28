@@ -2363,6 +2363,10 @@ Scheduled-job failure diagnostics now redact URI userinfo before persisting erro
 
 Prevent a delayed server-list refresh from switching the dashboard back to a previously selected guild after the user has already selected another server. The refresh now checks the latest selection generation, retains current access revocation handling, and has a deferred-response regression test. PR #196 is open; CI and production verification are pending.
 
+### Part 714 — use the supported discord.py message deletion API
+
+Fix five AutoMod, honeypot, sticky and starboard deletion paths that passed unsupported `reason=` to `discord.Message.delete()`; also await the starboard source-message fetch before deleting its projection. Add strict-signature regression tests while preserving incident/audit outcomes and honeypot fail-closed behavior. No command, RBAC, schema, API/Dashboard contract or lifecycle changes.
+
 ### Part 715 — restore actual line breaks in prefix command responses
 
 Fix three prefix command responses that displayed literal `\\n` text instead of line breaks: private moderation case notes, structure-recovery warnings, and pending schedule requests. Add an AST regression guard; slash-command counterparts already render proper newlines. No permission, audit, database, API/Dashboard or lifecycle changes.
