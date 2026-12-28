@@ -47,3 +47,15 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - False positives / not changed: The on-demand reviewer already compares dropdown options with the static allowlist and verifies every option ends in `:free`; `pip-audit` intentionally audits installed third-party dependencies after removing only the editable local Calypsa package; README's local PostgreSQL URL is a valid example; per-PR cancellation intentionally prevents stale duplicate reviews.
 - No application runtime, database, Railway configuration, or production deployment changes.
 - Commits: `2b769c7` (Gemini redaction), `8ec3b11` (Nemotron redaction), `b2de367` (Dashboard Nginx security regression guard).
+
+
+
+### 2026-12-28 — Production branch reconciliation and Part 704
+
+- Owner: ChatGPT implementation
+- Status: Branch graph and Railway source configuration audited; Part 704 implementation prepared on `fix/part-704-b2-version-aware-retention`.
+- Branch audit: `main` is the default branch and the configured source for Bot, API and Dashboard. `feat/core-foundation` is an ancestor of `main`; compare reports 23 commits ahead, 0 behind, with merge base equal to the former feature-branch tip. No branch switch, reset, force-push, deletion or destructive database operation was performed.
+- Part 704 finding: Backblaze's official S3-compatible API documentation says B2 buckets are always versioned and `GetBucketVersioning` reports `Enabled`; versioning cannot be disabled. The old guard therefore rejected every backup attempt. Official references: https://www.backblaze.com/docs/cloud-storage-s3-compatible-api-bucket-versions and https://www.backblaze.com/apidocs/s3-list-object-versions.
+- Scope: list all object versions, include hidden/noncurrent versions in the storage cap, and prune by exact VersionId only after full remote checksum verification. Add fake-client regression tests and synchronize backup docs, roadmap, checklist, README and shared memory.
+- Compatibility: no command, RBAC, audit, migration, Dashboard/API contract or scheduler lifecycle changes.
+- Railway: no production changes have been applied by this entry; deployment remains gated on CI and PR review.
