@@ -577,12 +577,12 @@ def test_ticket_close_slash_archives_complete_transcript_before_closing():
     from calypsa.command_parity import ticket_close
 
     source = inspect.getsource(ticket_close.callback)
-    assert 'getattr(message, "attachments", ())' in source
-    assert 'getattr(message, "embeds", ())' in source
+    assert "build_ticket_transcript(messages)" in source
     assert "discord.File(" in source
     assert "marker = f\"[Calypsa ticket transcript #{item.id}]\"" in source
     assert "if not isinstance(destination, discord.TextChannel):" in source
     assert "the ticket remains open" in source
     assert source.index("await destination.send(") < source.index("closed = await service.close_ticket(")
     assert '"ticket_closed"' in source
+    assert '"ticket_channel_delete_failed"' in source
     assert source.index("await service.close_ticket(") < source.index("await interaction.channel.delete(delay=10)")

@@ -2430,3 +2430,8 @@ The slash ticket-open adapter now defers the interaction, handles duplicate-open
 ### Part 725 — make slash ticket closure transcript-safe
 
 The slash ticket-close adapter now matches the prefix safety contract: it captures message text, attachments and embeds; archives a transcript file with an idempotency marker before closing the database ticket; leaves the ticket/channel intact if the archive destination is missing or archival fails; records actor-attributed ticket_closed audit; and only deletes the channel after successful archive and DB closure. Failed channel deletion is reported with its ID for manual cleanup.
+
+
+### Part 726 — complete shared ticket transcript and deletion-failure audit parity
+
+Finish the earlier ticket-transcript parity work by using one shared formatter in both prefix and slash ticket-close commands. The formatter preserves complete escaped message content, attachment metadata/URLs and embed payloads without truncation. Slash channel deletion failures now emit the same actor-attributed `ticket_channel_delete_failed` audit event as prefix. Part 725's archive-before-close, idempotency and archive-failure protection remain intact.

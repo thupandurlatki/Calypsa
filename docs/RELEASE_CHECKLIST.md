@@ -1556,3 +1556,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Merge as `189d535d4040238fb976401f67d3deb564acff75`; post-merge CI #52334626598 passed 7/7.
 - [x] Deploy and verify Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - [x] Close issue #226.
+
+
+## Part 726 — shared ticket transcript and deletion-failure audit parity
+
+- [x] Port shared build_ticket_transcript() and use it from both prefix and slash adapters.
+- [x] Preserve complete message text, escaped mentions, attachment metadata/URLs and embed payloads without truncation.
+- [x] Add helper-level tests for message escaping, attachment/embed serialization and long content.
+- [x] Emit actor-attributed ticket_channel_delete_failed audit from slash when channel deletion fails.
+- [x] Preserve Part 725 archive-before-close, idempotency, archive failure protection and deletion ordering.
+- [ ] Pass PR CI and independent review.
+- [ ] Merge, pass post-merge CI, deploy Bot/API/Dashboard/PostgreSQL and verify production health before closing issue #217 and superseding PR #218.

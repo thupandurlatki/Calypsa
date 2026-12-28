@@ -275,3 +275,12 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - PR #227 merged as `189d535d4040238fb976401f67d3deb564acff75`; PR CI #52334102682 and post-merge CI #52334626598 passed 7/7; Gemini review no actionable findings.
 - Railway Bot `93dd887b-3d65-48a2-a98f-75000365a072`, API `8723d417-cd0f-48e9-9364-db97307f6ffd`, Dashboard `19bc7cf0-09b3-42fc-954a-edc437064fa3`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - Runtime channel deletion remains gated on successful archive and DB closure. No schema/API/Dashboard redesign; issue #226 completed.
+
+
+### 2026-12-28 — Part 726 shared ticket transcript and deletion-failure audit parity
+
+- Owner: ChatGPT implementation.
+- Status: in progress on `fix/part-726-shared-ticket-transcript-audit`; continuing useful work from unfinished PR #218 / issue #217.
+- Port one shared transcript formatter to both adapters; preserve escaped text, attachment metadata/URLs, embeds and untruncated content; add helper-level tests.
+- Mirror prefix `ticket_channel_delete_failed` audit in slash. Keep Part 725 archive-before-close, marker idempotency and archive failure protection.
+- No destructive DB operation, schema/migration, RBAC, API/Dashboard or lifecycle redesign.
