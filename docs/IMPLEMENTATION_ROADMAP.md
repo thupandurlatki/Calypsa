@@ -6776,3 +6776,17 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 - [x] Railway Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - [x] API and Dashboard readiness verifiers returned HTTP 200 with database connected; Bot runtime verifier found zero ERROR/Traceback matches over 60 seconds.
 - [x] No data, backups, branches, services or existing database records deleted.
+
+
+### Part 736 — cancellation-safe structure recovery outcome audit
+
+#### Phase 16 — Release Verification
+
+- [x] Catch `asyncio.CancelledError` during the Discord structure restore/mark-recovered window, persist `structure_recovery_outcome_unknown`, keep the snapshot `recovering` for manual reconciliation, then re-raise cancellation.
+- [x] Add regression coverage proving cancellation propagation, durable unknown-outcome audit, and preservation of the recovery lock.
+- [x] Python 3.11/3.12/3.13 each passed 1,550 tests / 42 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed.
+- [x] Gemini 3.5 Flash-Lite and Nemotron 3.5 Lightning independent reviews found no actionable findings.
+- [x] Compatibility pass: existing prefix/slash structure-recovery commands, help/usage, RBAC, audit event contract, scheduler worker lifecycle, manual recovery reconciliation, API/Dashboard contracts and services remain aligned; no schema/migration or public API change.
+- [x] Code PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`; PR CI #52560013055 passed 7/7 jobs.
+- [x] Post-merge CI #52560398485 passed 7/7 jobs. Railway Bot `ed493a9b-b6a0-4002-8870-4b9ffb8e00ab`, API `ec7e9bb2-c7eb-4f28-b7c9-d1ab8f2ab684`, Dashboard `2d5aad3e-292d-449a-b1f2-deb8ca31388c`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS; 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200 with DB connected; Dashboard readiness HTTP 200; Bot logged in, connected to 2 guilds, started scheduled worker, uploaded encrypted PostgreSQL backup, and passed a 60-second zero-ERROR/Traceback verifier. One superseded Bot deployment remained in Railway's automatic REMOVING cleanup; no manual deletion.
+- [x] No data, backups, branches, services or existing database records deleted.

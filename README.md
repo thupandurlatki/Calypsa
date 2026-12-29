@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 735 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 736 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2498,3 +2498,10 @@ Production after Part 734: Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b5
 
 
 Part 735 closeout: PR #258 merged as `dbee5d4d86e232344dbaee2735276c061f4971c1`. Follow-up documentation PR #259 merged as `c6cfb1b1905be8a9016161555b9efc03c6b34b08` after the post-merge release-documentation guard caught the missing numbered roadmap heading; PR CI #52556969303 and post-merge CI #52557465796 passed all seven jobs. The final PR CI run #52554724317 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,549 tests with 42 skipped, and PostgreSQL integration passed. Gemini and Nemotron reviews completed successfully; Nemotron's requested clarity and stale-lock integration coverage were addressed. Railway production deployments: Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work. API readiness returned HTTP 200 with database connected; public Dashboard readiness returned HTTP 200 with database connected; Bot verifier found zero ERROR/Traceback matches over 60 seconds. No schema/migration, command, RBAC, audit or Dashboard API contract changes. No data, backups, branches, services or database records deleted.
+
+
+### Part 736 — audit cancelled structure recovery as an unknown outcome
+
+When a scheduled structure-recovery task is cancelled during Discord resource recreation, Calypsa now writes the same `structure_recovery_outcome_unknown` audit event used for ambiguous Discord responses. The original snapshot remains in `recovering` for manual reconciliation, preventing an unsafe duplicate restore, and `asyncio.CancelledError` is re-raised so worker shutdown semantics are preserved.
+
+PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`. PR CI #52560013055 passed all seven jobs; Python 3.11/3.12/3.13 each passed 1,550 tests with 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings. Post-merge CI #52560398485 passed all seven jobs. Railway Bot `ed493a9b-b6a0-4002-8870-4b9ffb8e00ab`, API `ec7e9bb2-c7eb-4f28-b7c9-d1ab8f2ab684`, Dashboard `2d5aad3e-292d-449a-b1f2-deb8ca31388c`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS; 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200 with DB connected; Dashboard readiness HTTP 200; Bot logged in, connected to 2 guilds, started scheduled worker, uploaded encrypted PostgreSQL backup, and passed a 60-second zero-ERROR/Traceback verifier. One superseded Bot deployment remained in Railway's automatic REMOVING cleanup; no manual deletion.
