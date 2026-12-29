@@ -167,14 +167,20 @@ class QuarantineService:
                 target_id=member.id, details={"reason": "role_missing_or_bot_permission"},
             ))
             await self.session.commit()
-            return False
+            raise QuarantineError(
+                "Enabled quarantine policy cannot be enforced: the configured role is unavailable "
+                "or Calypsa lacks Manage Roles. New-member role assignment has been blocked."
+            )
         if role >= bot_member.top_role:
             self.session.add(AuditLogEntry(
                 guild_id=member.guild.id, event_type="quarantine_failed",
                 target_id=member.id, details={"reason": "role_hierarchy"},
             ))
             await self.session.commit()
-            return False
+            raise QuarantineError(
+                "Enabled quarantine policy cannot be enforced because its role is not below "
+                "Calypsa's highest role. New-member role assignment has been blocked."
+            )
 
         # Serialize duplicate member-join events before reading or creating state.
         await self._serialize_member_quarantine(member.guild.id, member.id)
