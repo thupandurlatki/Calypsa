@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 728. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 729. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -262,10 +262,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Regression test: `test_invite_fetch_failure_does_not_escape_member_attribution_or_snapshot_sync`.
 - PR #233 merged as `b92c9fc1df5cffdddfd1151d650972daaffbd652`; PR CI #52402367824 and post-merge CI #52402669164 passed 7/7 jobs. Gemini and Nemotron reviews both succeeded without actionable findings.
 - Current production deployments: Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. All SUCCESS; 4/4 online; no warnings, criticals, recent failures or pending work. Bot runtime confirmed DB connection, Discord login, 2 guilds and scheduler startup; API readiness succeeded.
-## Part 729 implementation handoff (in progress, 2026-12-29)
+## Part 729 completed (2026-12-29)
 
-- Tracking issue #235; branch `fix/part-729-quarantine-autorole-gate`.
-- Finding: the join handler skipped snapshot restoration when quarantine was active/unknown or screening failed, but still called autorole and staff-managed persisted-role restoration. Autorole also lacked the member-scoped quarantine lock.
-- Fix in review: gate all three role-reapplication paths on successful non-quarantined screening; make autorole acquire and hold `lock_persistent_role_restore()` through the Discord role edit.
-- Regression coverage: quarantined autorole denial, lock lifetime and AST guard that all role paths remain under the successful-screening condition.
-- CI/review/deployment are not yet complete. Do not mark Part 729 completed until all checks and production verification pass.
+- Tracking issue #235; PR #236 merged as `b96977181ea6c735ecb64bfd6ed4ee1e35179bb7`.
+- Finding: `on_member_join` gated snapshot restoration but still called autorole and staff-managed persisted-role restoration when quarantine was active or screening failed. Autorole also lacked the shared member-scoped quarantine lock.
+- Fix: gate all three role-reapplication paths on successful non-quarantined screening; make autorole acquire and hold `lock_persistent_role_restore()` through the Discord role edit. `Database.session()` closes the session on early returns and exceptions, releasing the transaction-scoped advisory lock.
+- Regression coverage: quarantined autorole denial, lock lifetime through Discord role edit and member-join guard.
+- PR CI #52521772184 and post-merge CI #52522183870 passed all seven jobs. Python 3.11/3.12/3.13 each passed 1,517 tests; 39 PostgreSQL-only cases were skipped in the unit-test matrix and covered by the PostgreSQL integration job. Gemini and Nemotron reviews found no actionable remediation.
+- Production deployments: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS. Environment health 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. Bot runtime confirmed DB connection, Discord login, 2 guilds, scheduler and encrypted backup upload; API readiness succeeded; Dashboard `/health/ready` returned HTTP 200.
+- No command/RBAC/audit/schema/migration/API/Dashboard contract changes. Issue #235 completed. No data, backup, branch, service or database content was deleted.

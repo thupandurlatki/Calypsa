@@ -307,11 +307,14 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - **CI/review:** PR run #52402367824 and post-merge run #52402669164 both passed all seven jobs. Gemini and Nemotron reviews succeeded without actionable findings.
 - **Railway:** Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; environment 4/4 online, zero warnings/criticals/recent failures, no pending work. Bot login/DB/scheduler and API readiness were verified.
 - **Safety:** no data, backup, branch, service, database record or existing project history was deleted.
-### 2026-12-29 — Part 729 quarantine role-assignment gate (in progress)
+### 2026-12-29 — Part 729 quarantine role-assignment gate (completed)
 
 - Owner: ChatGPT implementation.
-- Status: code and regression tests prepared on `fix/part-729-quarantine-autorole-gate`; PR/CI/review/production verification pending.
+- Status: completed, merged and deployed.
 - Finding: `on_member_join` gated snapshot restoration but still called autorole and staff-managed persisted-role restoration when quarantine was active or screening failed. Autorole also lacked the shared member-scoped quarantine lock.
-- Fix: place all three role-reapplication paths under the successful, non-quarantined screening guard; hold the shared quarantine lock through autorole's Discord role edit.
-- Compatibility: no command, help, RBAC, audit, schema/migration or API/Dashboard contract changes. Tests cover quarantine denial, lock lifetime and join-handler gating.
-- Tracking: issue #235; branch `fix/part-729-quarantine-autorole-gate`. No data, backup, branch, service or database content deletion.
+- Fix: place all three role-reapplication paths under the successful, non-quarantined screening guard; hold the shared quarantine lock through autorole's Discord role edit. The database session lifecycle releases the transaction-scoped lock on normal return, early return and exceptions.
+- Regression coverage: quarantined autorole denial, lock lifetime and member-join gating.
+- Compatibility: no command, help, RBAC, audit, schema/migration or API/Dashboard contract changes.
+- GitHub: issue #235 completed; PR #236 merged as `b96977181ea6c735ecb64bfd6ed4ee1e35179bb7`. PR CI #52521772184 and post-merge CI #52522183870 passed 7/7; Gemini and Nemotron reviews found no actionable remediation.
+- Railway: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work. Bot login/DB/2-guild/scheduler/backup, API readiness and Dashboard HTTP 200 readiness were verified.
+- Safety: no data, backup, branch, service or database content deleted.

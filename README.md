@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 728 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 729 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2448,4 +2448,8 @@ Reconcile the shared agent memory, release counters and Railway coordination rec
 Move invite snapshot fetches inside the existing best-effort exception boundaries for member attribution and guild snapshot synchronization. Unexpected invite-fetch errors no longer escape these helpers or interrupt the remainder of member-join processing. Added regression coverage for both helpers. PR #233 merged as `b92c9fc1df5cffdddfd1151d650972daaffbd652`; PR and post-merge CI passed all seven jobs; Gemini and Nemotron reviews completed without actionable findings. Bot/API/Dashboard/PostgreSQL deployments succeeded and production health verified 4/4 online.
 ### Part 729 — keep all new-member role assignment paths behind quarantine safety
 
-The member-join lifecycle now gates snapshot restoration, autorole and staff-managed persisted-role restoration on a successful quarantine screening result. The autorole path also acquires the same member-scoped quarantine lock as persistent-role restoration and holds it through the Discord role edit, preventing autorole from racing quarantine assignment. Regression coverage verifies fail-closed behavior and lock lifetime. Prefix/slash commands, help, RBAC, audit semantics, API/Dashboard contracts and database schema are unchanged.
+The member-join lifecycle now gates snapshot restoration, autorole and staff-managed persisted-role restoration on a successful quarantine screening result. The autorole path acquires the same member-scoped quarantine lock as persistent-role restoration and holds it through the Discord role edit, preventing autorole from racing quarantine assignment. Regression coverage verifies quarantined autorole denial, lock lifetime and member-join gating. Prefix/slash commands, help, RBAC, audit semantics, API/Dashboard contracts and database schema are unchanged.
+
+PR #236 merged as `b96977181ea6c735ecb64bfd6ed4ee1e35179bb7`. PR CI #52521772184 and post-merge CI #52522183870 passed all seven jobs; Python 3.11/3.12/3.13 each passed 1,517 tests with 39 PostgreSQL-only tests skipped in the non-PostgreSQL suite. Gemini 3.5 Flash-Lite and Nemotron 3.5 Lightning reviews found no blocking or actionable remediation.
+
+Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. Runtime confirmed bot database connection, Discord login, 2 guilds, scheduler startup and encrypted backup upload; API healthcheck succeeded and Dashboard `/health/ready` returned HTTP 200. No traceback or application ERROR messages were found in the new Bot/API/Dashboard deployments.
