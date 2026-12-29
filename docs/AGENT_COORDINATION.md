@@ -373,3 +373,14 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - GitHub: issue #252; PR #253 merged `a063a838895d6918833fb7ed5f397d5fa3ce0aba`; follow-up PR #254 merged `ecb0f816dcb641223d0467c5bf23cf98e6ed051e`.
 - Railway: Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b58d83-3ab5-4342-a53d-ddd602c4509d`, Dashboard `61752030-ab5f-4847-8685-bd35b898fd30`, PostgreSQL unchanged `6127b4c1-1a7b-48f5-beba-7d761bce03dc`; all SUCCESS and 4/4 online. API and Dashboard readiness verifiers returned HTTP 200 with database connected; Bot worker verifier recorded zero cleanup-failure matches over 60 seconds.
 - Compatibility: no command, help, RBAC, audit schema, database schema/migration, API/Dashboard contract or lifecycle startup changes. No data, backup, branch, service or database record deleted.
+
+
+### 2026-12-29 — Part 735 temporary-role rollback lock cleanup
+- Owner: ChatGPT
+- Issue: #256
+- Branch: `fix/part-735-temporary-role-cancel-lock-cleanup`
+- Status: implementation and focused tests committed; awaiting PR CI, review and production verification.
+- Finding: `cancel_temporary_role_grant()` acquired the shared transaction-scoped assignment advisory lock but returned `False` on a stale expected expiry without ending the transaction; query/audit/commit errors and cancellation could likewise leave the lock held when the AsyncSession was reused.
+- Change: rollback stale-version transactions before returning; rollback and re-raise exceptions/cancellation; preserve prior expiry and actor restoration on successful definite-rejection rollback.
+- Tests: stale-version, query exception and cancellation regression cases. No schema/migration, command syntax, RBAC, audit schema or Dashboard API contract change.
+- Required closeout: full CI matrix, PostgreSQL integration, Gemini/Nemotron review if available, post-merge CI, Railway Bot/API/Dashboard health; do not delete resources or records.
