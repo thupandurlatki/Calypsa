@@ -388,7 +388,7 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 No data, backups, branches, services or database records deleted.
 
 
-### 2026-12-29 — Part 736 structure-recovery cancellation audit (code merged; release verification pending)
+### 2026-12-29 — Part 736 structure-recovery cancellation audit (completed)
 
 - Owner: ChatGPT implementation; independent Gemini 3.5 Flash-Lite and Nemotron 3.5 Lightning reviews.
 - Issue #261; code PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`.
