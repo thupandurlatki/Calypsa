@@ -1594,3 +1594,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Complete Gemini and Nemotron reviews; no actionable findings.
 - [x] Merge PR #233 as `b92c9fc1df5cffdddfd1151d650972daaffbd652`.
 - [x] Verify Railway Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, no warnings, criticals, recent failures or pending work.
+## Part 729 — keep all new-member role assignment paths behind quarantine safety
+
+- [x] Gate snapshot restoration, autorole and staff-managed persisted-role restoration on a successful, non-quarantined screening result.
+- [x] Make autorole acquire the shared member-scoped quarantine lock and hold it through the Discord role edit.
+- [x] Add regression coverage for quarantined autorole denial, lock lifetime and member-join gating.
+- [x] Compatibility review: no prefix/slash command, dynamic help, RBAC, audit event, API/Dashboard contract, schema or migration changes.
+- [ ] Pass PR and post-merge CI, including Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container builds.
+- [ ] Complete independent free AI review with no actionable findings.
+- [ ] Merge to main; deploy Bot/API/Dashboard and verify all four Railway services and runtime health.
+- [ ] Close issue #235 only after production verification. No data, backups, branches, services or database content may be deleted.
