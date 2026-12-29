@@ -386,3 +386,15 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Closeout: PR #258 merged as `dbee5d4d86e232344dbaee2735276c061f4971c1`; final PR CI #52554724317 passed 7/7; Gemini and Nemotron reviews passed after addressing review feedback. Python 3.11/3.12/3.13 each passed 1,549 tests / 42 skipped; PostgreSQL integration passed. Railway Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; 4/4 online, zero warnings/criticals/recent failures, no pending work. API and Dashboard readiness verifiers HTTP 200 with database connected; Bot verifier found zero ERROR/Traceback matches over 60 seconds.
 - Follow-up: post-merge CI #52555704288 exposed a documentation consistency regression because the roadmap heading was not recognized as a numbered Part 735 entry. Docs PR #259 restored the canonical heading and merged as `c6cfb1b1905be8a9016161555b9efc03c6b34b08`; PR CI #52556969303 and post-merge CI #52557465796 passed 7/7. Railway Bot `5aa65dd2-c50e-483c-a369-8b356172bc69`, API `391d01f5-f020-4eb4-afa6-8f626b8c9984`, Dashboard `53d275ee-ac52-41b5-be31-7efffad3f92f`, PostgreSQL unchanged; all SUCCESS and 4/4 online with zero warnings/criticals/recent failures.
 No data, backups, branches, services or database records deleted.
+
+
+### 2026-12-29 — Part 736 structure-recovery cancellation audit (code merged; release verification pending)
+
+- Owner: ChatGPT implementation; independent Gemini 3.5 Flash-Lite and Nemotron 3.5 Lightning reviews.
+- Issue #261; code PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`.
+- Finding: worker cancellation during Discord structure recreation bypassed `except Exception`, so a possibly completed external create had no explicit `structure_recovery_outcome_unknown` audit event. The snapshot remained locked, but manual reconciliation lacked the matching event.
+- Fix: handle `asyncio.CancelledError` explicitly, record the unknown outcome without releasing the snapshot, then re-raise cancellation.
+- Tests: Python 3.11/3.12/3.13 each 1,550 passed / 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. PR CI #52560013055 passed 7/7. Gemini and Nemotron found no actionable findings.
+- Compatibility: no schema/migration, prefix/slash command, help/usage, RBAC, audit schema, API/Dashboard contract or lifecycle startup changes. The existing manual reconciliation flow remains the safe resolution path.
+- Production deployment, readiness verification, post-merge CI and issue closeout are pending.
+- No data, backups, branches, services or existing database records deleted.
