@@ -336,3 +336,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No schema/migration, command, RBAC, audit schema, API/Dashboard contract or service lifecycle changes. No data, backups, branches, services or database records deleted.
 
 - Documentation follow-up: the post-merge release guard caught the missing numbered Part 735 roadmap heading. PR #259 merged as `c6cfb1b1905be8a9016161555b9efc03c6b34b08`; PR CI #52556969303 and post-merge CI #52557465796 passed 7/7. Railway Bot/API/Dashboard deployments `5aa65dd2-c50e-483c-a369-8b356172bc69` / `391d01f5-f020-4eb4-afa6-8f626b8c9984` / `53d275ee-ac52-41b5-be31-7efffad3f92f` all SUCCESS; PostgreSQL unchanged; production 4/4 online, zero warnings/criticals/recent failures.
+
+## Part 736 completed — code verification (2026-12-29)
+
+- Issue #261; code PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`.
+- Finding: `_execute_structure_restore()` caught ordinary exceptions but not `asyncio.CancelledError`. Cancellation after Discord may have created a role/channel but before `mark_recovered()` left the snapshot safely locked as `recovering` but without the explicit unknown-outcome audit event.
+- Fix: cancellation now records `structure_recovery_outcome_unknown` with `outcome_unknown=True`, preserves the snapshot for manual reconciliation, and re-raises cancellation to preserve worker shutdown semantics.
+- Regression test simulates cancellation during restore and verifies the snapshot remains `recovering` and exactly one unknown-outcome audit entry is durable.
+- PR CI #52560013055 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,550 tests / 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
+- No schema/migration, prefix/slash command, help/usage, RBAC, audit schema, API/Dashboard contract or service lifecycle changes. Post-merge CI and production deployment verification remain pending.
