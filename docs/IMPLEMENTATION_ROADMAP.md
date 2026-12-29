@@ -6706,3 +6706,14 @@ The member-join lifecycle now gates snapshot restoration, autorole and staff-man
 PR #236 merged as `b96977181ea6c735ecb64bfd6ed4ee1e35179bb7`. PR CI #52521772184 and post-merge CI #52522183870 passed all seven jobs; Python 3.11/3.12/3.13 each passed 1,517 tests with 39 PostgreSQL-only tests skipped in the non-PostgreSQL suite. Gemini 3.5 Flash-Lite and Nemotron 3.5 Lightning reviews found no blocking or actionable remediation.
 
 Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. Runtime confirmed bot database connection, Discord login, 2 guilds, scheduler startup and encrypted backup upload; API healthcheck succeeded and Dashboard `/health/ready` returned HTTP 200. No traceback or application ERROR messages were found in the new Bot/API/Dashboard deployments.
+
+
+### Part 730 — fail closed when enabled quarantine cannot be enforced
+
+- [x] Preserve the existing `quarantine_failed` audit event when the configured quarantine role is missing, Calypsa lacks Manage Roles, or the role is above Calypsa's highest role.
+- [x] Raise `QuarantineError` after the audit commit so the existing `on_member_join` fail-closed handler skips snapshot restoration, autorole and staff-managed persisted-role restoration.
+- [x] Add regression tests for all three enforcement prerequisite failures and assert no Discord role assignment occurs.
+- [x] Compatibility review: prefix/slash commands, help/usage, RBAC, audit event schema, database schema/migrations, API/Dashboard contracts and worker lifecycle remain unchanged; Part 729's quarantine gate consumes the propagated failure.
+- [x] Code PR #239 merged as `e1f02d7025de7ff5f636ad3ab10a0934ed94aac9`; PR CI #52528295590 and post-merge CI #52528621502 passed all seven jobs. Python 3.11/3.12/3.13 each passed 1,520 tests with 39 PostgreSQL-only tests skipped in the unit matrix; PostgreSQL restore integration passed. Gemini and Nemotron review jobs succeeded without actionable findings.
+- [x] Production Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; final environment health and pending-work verification still required after this docs deployment.
+- [x] No database data, backups, branches, services or existing database records were deleted.
