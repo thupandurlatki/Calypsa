@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 734 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 735 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2495,3 +2495,6 @@ Production after Part 734: Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b5
 
 - `cancel_temporary_role_grant()` now ends its transaction when the expected expiry version is stale and rolls back/re-raises on query, mutation, audit, commit failures or task cancellation, releasing transaction-scoped advisory locks when an `AsyncSession` is reused.
 - Regression tests cover stale-version, database failure and cancellation paths. No schema, migration, command syntax, RBAC key or Dashboard API contract changes.
+
+
+Part 735 closeout: PR #258 merged as `dbee5d4d86e232344dbaee2735276c061f4971c1`. The final PR CI run #52554724317 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,549 tests with 42 skipped, and PostgreSQL integration passed. Gemini and Nemotron reviews completed successfully; Nemotron's requested clarity and stale-lock integration coverage were addressed. Railway production deployments: Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work. API readiness returned HTTP 200 with database connected; public Dashboard readiness returned HTTP 200 with database connected; Bot verifier found zero ERROR/Traceback matches over 60 seconds. No schema/migration, command, RBAC, audit or Dashboard API contract changes. No data, backups, branches, services or database records deleted.
