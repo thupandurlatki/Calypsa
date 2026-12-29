@@ -880,3 +880,90 @@ async def test_dashboard_temporary_role_expiry_is_persisted_before_discord_assig
             assert stored.expires_at == target.expiry_seen_during_add
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.parametrize(("status", "record_retained"), [(403, False), (500, True)])
+@pytest.mark.asyncio
+async def test_dashboard_temporary_role_keeps_expiry_only_when_discord_outcome_is_ambiguous(
+    status, record_retained,
+):
+    from calypsa.models import TemporaryDiscordRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+
+    class FakeRole:
+        id = 913
+        managed = False
+        position = 2
+
+        def is_default(self):
+            return False
+
+        def __ge__(self, other):
+            return self.position >= other.position
+
+    class FakeMember:
+        def __init__(self, member_id, top_position=5, error=None):
+            self.id = member_id
+            self.top_role = SimpleNamespace(position=top_position)
+            self.error = error
+
+        async def add_roles(self, role, *, reason):
+            assert role.id == 913
+            async with sessions() as session:
+                stored = await session.scalar(select(TemporaryDiscordRole).where(
+                    TemporaryDiscordRole.guild_id == 910,
+                    TemporaryDiscordRole.user_id == 911,
+                    TemporaryDiscordRole.role_id == role.id,
+                ))
+            assert stored is not None
+            if self.error is not None:
+                raise self.error
+
+    response = SimpleNamespace(status=status, reason="Forbidden" if status == 403 else "Server Error")
+    error = (
+        discord.Forbidden(response, "Discord rejected the role assignment.")
+        if status == 403
+        else discord.HTTPException(response, "Discord role assignment response was lost.")
+    )
+    role = FakeRole()
+    actor = FakeMember(912, top_position=8)
+    target = FakeMember(911, error=error)
+    bot_member = SimpleNamespace(
+        top_role=SimpleNamespace(position=10),
+        guild_permissions=SimpleNamespace(manage_roles=True),
+    )
+    guild = SimpleNamespace(
+        id=910,
+        owner_id=999,
+        me=bot_member,
+        get_member=lambda member_id: {911: target, 912: actor}.get(member_id),
+        get_role=lambda role_id: role if role_id == role.id else None,
+    )
+    worker = ScheduledJobWorker(
+        SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None),
+        database,
+    )
+
+    try:
+        with pytest.raises((discord.Forbidden, discord.HTTPException)):
+            await worker._execute_role_action(
+                guild.id,
+                {"action": "temporary_grant", "actor_id": actor.id, "user_id": target.id,
+                 "role_id": role.id, "duration_seconds": 3600},
+                80,
+            )
+        async with sessions() as session:
+            stored = await session.scalar(select(TemporaryDiscordRole).where(
+                TemporaryDiscordRole.guild_id == guild.id,
+                TemporaryDiscordRole.user_id == target.id,
+                TemporaryDiscordRole.role_id == role.id,
+            ))
+        assert (stored is not None) is record_retained
+    finally:
+        await engine.dispose()

@@ -28,7 +28,7 @@ from calypsa.massban_approvals import MassbanApprovalError, MassbanExecutionOutc
 from calypsa.models import ChannelLockState
 from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 from calypsa.rbac import RBACService, Subject
-from calypsa.role_lifecycle import RoleLifecycleService
+from calypsa.role_lifecycle import RoleLifecycleService, discord_role_outcome_is_ambiguous
 from calypsa.security import QuarantineService
 from calypsa.structure_recovery import recovery_outcome_is_ambiguous, restore_structure_snapshot, StructureRecoveryService
 from calypsa.voice_support import run_voice_loopback_test
@@ -341,7 +341,15 @@ class ScheduledJobWorker:
             item = await RoleLifecycleService(session).grant_temporary_role(
                 guild_id, user_id, role_id, actor_id, timedelta(seconds=duration_seconds),
             )
-        await member.add_roles(role, reason=f"Dashboard temporary role grant by {actor} ({actor_id})")
+        try:
+            await member.add_roles(role, reason=f"Dashboard temporary role grant by {actor} ({actor_id})")
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            if not discord_role_outcome_is_ambiguous(exc):
+                async with self.database.session() as session:
+                    await RoleLifecycleService(session).delete_temporary_role_record(
+                        item.id, expected_expires_at=item.expires_at,
+                    )
+            raise
         return int(item.id)
 
     async def _execute_structure_restore(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
