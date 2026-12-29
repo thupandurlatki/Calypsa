@@ -573,6 +573,7 @@ class RoleLifecycleService:
     async def delete_temporary_role_record(
         self, record_id: int, *, expected_expires_at: datetime | None = None,
     ) -> bool:
+        """Delete only the expiry version observed before taking the assignment lock."""
         record_id = self._validate_id(record_id, "Temporary role record ID", maximum=2_147_483_647)
         if expected_expires_at is not None and (
             not isinstance(expected_expires_at, datetime)
@@ -585,7 +586,9 @@ class RoleLifecycleService:
         # Capture the expiry before waiting for the shared lock. If a concurrent
         # grant extends the timer while this caller waits, the re-read below
         # refuses to delete the newer record.
-        candidate_expiry = expected_expires_at or candidate.expires_at
+        candidate_expiry = (
+            expected_expires_at if expected_expires_at is not None else candidate.expires_at
+        )
         await self._serialize_temporary_role_assignment(
             candidate.guild_id, candidate.user_id, candidate.role_id,
         )
