@@ -636,10 +636,12 @@ async def roles_temp(interaction: discord.Interaction, member: discord.Member, r
             already_has_role=(role in member.roles),
             existing_expiry=previous_expiry,
         ):
-            raise RoleLifecycleError(
+            await interaction.response.send_message(
                 "Member already has this role without a tracked temporary expiry; "
-                "refusing to schedule its removal."
+                "refusing to schedule its removal.",
+                ephemeral=True,
             )
+            return
         record = await service.grant_temporary_role(
             guild.id, member.id, role.id, actor.id, timedelta(minutes=minutes),
         )
