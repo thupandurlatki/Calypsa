@@ -141,6 +141,48 @@ def _new_member_fixture(*, add_roles):
     return guild, role, member
 
 
+@pytest.mark.parametrize(
+    "failure_mode,expected_reason",
+    [
+        ("missing_role", "role_missing_or_bot_permission"),
+        ("missing_permission", "role_missing_or_bot_permission"),
+        ("role_hierarchy", "role_hierarchy"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_underage_member_quarantine_enforcement_failure_blocks_role_reapplication(
+    monkeypatch, quarantine_sessions, failure_mode, expected_reason,
+):
+    add_roles = AsyncMock()
+    guild, role, member = _new_member_fixture(add_roles=add_roles)
+    if failure_mode == "missing_role":
+        guild.get_role = lambda role_id: None
+    elif failure_mode == "missing_permission":
+        guild.me.guild_permissions.manage_roles = False
+    else:
+        monkeypatch.setattr(
+            _Role, "__ge__", lambda self, other: True,
+        )
+
+    async with quarantine_sessions() as session:
+        session.add(GuildQuarantineSettings(
+            guild_id=guild.id, quarantine_role_id=role.id,
+            min_account_age_days=30, enabled=True,
+        ))
+        await session.commit()
+
+        with pytest.raises(QuarantineError, match="cannot be enforced"):
+            await QuarantineService(session).quarantine_if_new(member)
+
+        add_roles.assert_not_awaited()
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == guild.id,
+            AuditLogEntry.event_type == "quarantine_failed",
+        ))
+        assert event is not None
+        assert event.details["reason"] == expected_reason
+
+
 @pytest.mark.asyncio
 async def test_ambiguous_quarantine_assignment_persists_unknown_recovery_record(quarantine_sessions):
     add_roles = AsyncMock(side_effect=discord.HTTPException(
