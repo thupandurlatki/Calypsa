@@ -659,34 +659,43 @@ class RoleLifecycleService:
         await self._serialize_temporary_role_assignment(
             candidate.guild_id, candidate.user_id, candidate.role_id,
         )
-        item = await self.session.scalar(
-            select(TemporaryDiscordRole).where(
-                TemporaryDiscordRole.id == record_id,
-                TemporaryDiscordRole.expires_at == expected_expires_at,
-            ).with_for_update().execution_options(populate_existing=True)
-        )
-        if item is None:
-            return False
-        failed_actor_id = item.granted_by
-        if previous_expires_at is None:
-            await self.session.delete(item)
-        else:
-            item.expires_at = previous_expires_at
-            item.granted_by = previous_granted_by
-        self.session.add(AuditLogEntry(
-            guild_id=item.guild_id, event_type="temporary_role_grant_failed",
-            actor_id=failed_actor_id, target_id=item.user_id,
-            resource_type="discord_role", resource_id=item.role_id,
-            details={
-                "temporary_role_record_id": record_id,
-                "previous_expiry_restored": previous_expires_at is not None,
-                "previous_expires_at": (
-                    previous_expires_at.isoformat() if previous_expires_at is not None else None
-                ),
-            },
-        ))
-        await self.session.commit()
-        return True
+        try:
+            item = await self.session.scalar(
+                select(TemporaryDiscordRole).where(
+                    TemporaryDiscordRole.id == record_id,
+                    TemporaryDiscordRole.expires_at == expected_expires_at,
+                ).with_for_update().execution_options(populate_existing=True)
+            )
+            if item is None:
+                # The advisory lock is transaction-scoped. A stale rollback must
+                # end its read-only transaction before a caller reuses this session.
+                await self.session.rollback()
+                return False
+            failed_actor_id = item.granted_by
+            if previous_expires_at is None:
+                await self.session.delete(item)
+            else:
+                item.expires_at = previous_expires_at
+                item.granted_by = previous_granted_by
+            self.session.add(AuditLogEntry(
+                guild_id=item.guild_id, event_type="temporary_role_grant_failed",
+                actor_id=failed_actor_id, target_id=item.user_id,
+                resource_type="discord_role", resource_id=item.role_id,
+                details={
+                    "temporary_role_record_id": record_id,
+                    "previous_expiry_restored": previous_expires_at is not None,
+                    "previous_expires_at": (
+                        previous_expires_at.isoformat() if previous_expires_at is not None else None
+                    ),
+                },
+            ))
+            await self.session.commit()
+            return True
+        except (Exception, asyncio.CancelledError):
+            # Release the transaction-scoped advisory lock on query/audit/commit
+            # failures and cancellation while the caller keeps this session open.
+            await self.session.rollback()
+            raise
 
     async def get_persistent_role_settings(
         self, guild_id: int,
