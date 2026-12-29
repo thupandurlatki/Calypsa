@@ -307,3 +307,11 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - **CI/review:** PR run #52402367824 and post-merge run #52402669164 both passed all seven jobs. Gemini and Nemotron reviews succeeded without actionable findings.
 - **Railway:** Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; environment 4/4 online, zero warnings/criticals/recent failures, no pending work. Bot login/DB/scheduler and API readiness were verified.
 - **Safety:** no data, backup, branch, service, database record or existing project history was deleted.
+### 2026-12-29 — Part 729 quarantine role-assignment gate (in progress)
+
+- Owner: ChatGPT implementation.
+- Status: code and regression tests prepared on `fix/part-729-quarantine-autorole-gate`; PR/CI/review/production verification pending.
+- Finding: `on_member_join` gated snapshot restoration but still called autorole and staff-managed persisted-role restoration when quarantine was active or screening failed. Autorole also lacked the shared member-scoped quarantine lock.
+- Fix: place all three role-reapplication paths under the successful, non-quarantined screening guard; hold the shared quarantine lock through autorole's Discord role edit.
+- Compatibility: no command, help, RBAC, audit, schema/migration or API/Dashboard contract changes. Tests cover quarantine denial, lock lifetime and join-handler gating.
+- Tracking: issue #235; branch `fix/part-729-quarantine-autorole-gate`. No data, backup, branch, service or database content deletion.

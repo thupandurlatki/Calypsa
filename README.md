@@ -26,6 +26,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Channel management: service-level numeric validation, normalized Discord failures, guild isolation and concurrent lock-claim rollback (Parts 465–468); bot-command and Dashboard per-channel lock/unlock/slowmode, typed-confirmation purge, and server-wide full/slow/disable lockdown. Bulk lockdown is authorized by `channels.lockdown` plus Discord Manage Channels checks; ordinary per-channel actions retain their specific Calypsa permissions. Ambiguous Discord outcomes are audited as `delivery_unknown` and never automatically replayed (Parts 646–651).
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Invite attribution is best-effort: unexpected Discord invite-fetch failures are isolated so member-join blacklist, quarantine, role and greeting workflows continue (Part 728).
+- New-member role assignment is fail-closed across snapshot restoration, staff-managed persisted roles and autorole when quarantine is active/unknown or screening fails; autorole shares the member-scoped quarantine lock through its Discord edit (Part 729).
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
 - Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
@@ -2445,3 +2446,6 @@ Reconcile the shared agent memory, release counters and Railway coordination rec
 ### Part 728 — isolate invite-fetch failures from member lifecycle
 
 Move invite snapshot fetches inside the existing best-effort exception boundaries for member attribution and guild snapshot synchronization. Unexpected invite-fetch errors no longer escape these helpers or interrupt the remainder of member-join processing. Added regression coverage for both helpers. PR #233 merged as `b92c9fc1df5cffdddfd1151d650972daaffbd652`; PR and post-merge CI passed all seven jobs; Gemini and Nemotron reviews completed without actionable findings. Bot/API/Dashboard/PostgreSQL deployments succeeded and production health verified 4/4 online.
+### Part 729 — keep all new-member role assignment paths behind quarantine safety
+
+The member-join lifecycle now gates snapshot restoration, autorole and staff-managed persisted-role restoration on a successful quarantine screening result. The autorole path also acquires the same member-scoped quarantine lock as persistent-role restoration and holds it through the Discord role edit, preventing autorole from racing quarantine assignment. Regression coverage verifies fail-closed behavior and lock lifetime. Prefix/slash commands, help, RBAC, audit semantics, API/Dashboard contracts and database schema are unchanged.

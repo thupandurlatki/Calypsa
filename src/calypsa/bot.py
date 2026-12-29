@@ -701,8 +701,8 @@ class CalypsaBot(commands.Bot):
         # or its database check failed closed.
         if not quarantined and not quarantine_check_failed:
             await self._restore_persistent_roles(member)
-        await self._apply_autorole(member)
-        await self._apply_persisted_roles(member)
+            await self._apply_autorole(member)
+            await self._apply_persisted_roles(member)
         await self._send_community_greeting(member, "welcome")
 
     async def _send_community_greeting(self, member: discord.Member, kind: str) -> None:
@@ -881,17 +881,26 @@ class CalypsaBot(commands.Bot):
             return
         try:
             async with self.database.session() as session:
-                settings = await RoleLifecycleService(session).get_autorole(member.guild.id)
-            if settings is None:
-                return
-            role = member.guild.get_role(settings.role_id)
-            me = member.guild.me
-            if role is None or role.is_default() or role.managed or me is None:
-                return
-            if not me.guild_permissions.manage_roles or role >= me.top_role:
-                log.warning("Configured autorole %s cannot be applied in guild %s.", settings.role_id, member.guild.id)
-                return
-            await member.add_roles(role, reason="Calypsa automatic role assignment")
+                service = RoleLifecycleService(session)
+                # Autorole is an access-granting path too. Serialize it with
+                # quarantine and hold the transaction through the Discord edit.
+                if not await service.lock_persistent_role_restore(member.guild.id, member.id):
+                    log.info(
+                        "Autorole was not applied for member %s in guild %s: quarantine is active or unknown.",
+                        member.id, member.guild.id,
+                    )
+                    return
+                settings = await service.get_autorole(member.guild.id)
+                if settings is None:
+                    return
+                role = member.guild.get_role(settings.role_id)
+                me = member.guild.me
+                if role is None or role.is_default() or role.managed or me is None:
+                    return
+                if not me.guild_permissions.manage_roles or role >= me.top_role:
+                    log.warning("Configured autorole %s cannot be applied in guild %s.", settings.role_id, member.guild.id)
+                    return
+                await member.add_roles(role, reason="Calypsa automatic role assignment")
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Could not apply autorole for member %s.", member.id)
         except Exception:

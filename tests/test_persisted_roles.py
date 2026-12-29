@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import inspect
+import textwrap
 from types import SimpleNamespace
 
 import pytest
@@ -178,3 +180,91 @@ async def test_apply_persisted_roles_is_noop_without_manage_roles(monkeypatch):
     await bot._apply_persisted_roles(member)
 
     assert member.added_roles == []
+
+
+
+@pytest.mark.asyncio
+async def test_apply_autorole_fails_closed_for_quarantined_members(monkeypatch):
+    bot = object.__new__(CalypsaBot)
+    bot.database = FakeDatabase()
+    role = FakeRole(8001, 1)
+    guild = SimpleNamespace(
+        id=950,
+        owner_id=9999,
+        me=SimpleNamespace(
+            guild_permissions=SimpleNamespace(manage_roles=True),
+            top_role=FakeRole(9000, 5),
+        ),
+    )
+    guild.get_role = {8001: role}.get
+    added = []
+
+    async def add_roles(_role, *, reason):
+        added.append((_role.id, reason))
+
+    member = SimpleNamespace(id=5001, guild=guild, bot=False, add_roles=add_roles)
+
+    async def deny_restore(_self, guild_id: int, user_id: int) -> bool:
+        assert (guild_id, user_id) == (950, 5001)
+        return False
+
+    async def unexpected_autorole_lookup(_self, guild_id: int):
+        pytest.fail("Autorole configuration must not be read for quarantined members.")
+
+    monkeypatch.setattr(RoleLifecycleService, "lock_persistent_role_restore", deny_restore)
+    monkeypatch.setattr(RoleLifecycleService, "get_autorole", unexpected_autorole_lookup)
+
+    await bot._apply_autorole(member)
+
+    assert added == []
+    assert not bot.database.transaction_open
+
+
+@pytest.mark.asyncio
+async def test_apply_autorole_holds_quarantine_lock_through_discord_role_edit(monkeypatch):
+    bot = object.__new__(CalypsaBot)
+    bot.database = FakeDatabase()
+    role = FakeRole(8001, 1)
+    guild = SimpleNamespace(
+        id=950,
+        owner_id=9999,
+        me=SimpleNamespace(
+            guild_permissions=SimpleNamespace(manage_roles=True),
+            top_role=FakeRole(9000, 5),
+        ),
+    )
+    guild.get_role = {8001: role}.get
+    added = []
+    lock_calls = []
+
+    async def allow_restore(_self, guild_id: int, user_id: int) -> bool:
+        lock_calls.append((guild_id, user_id))
+        return True
+
+    async def get_autorole(_self, guild_id: int):
+        assert guild_id == 950
+        return SimpleNamespace(role_id=8001)
+
+    async def add_roles(_role, *, reason: str):
+        assert bot.database.transaction_open, "Quarantine lock must cover the Discord role edit."
+        added.append((_role.id, reason))
+
+    member = SimpleNamespace(id=5001, guild=guild, bot=False, add_roles=add_roles)
+    monkeypatch.setattr(RoleLifecycleService, "lock_persistent_role_restore", allow_restore)
+    monkeypatch.setattr(RoleLifecycleService, "get_autorole", get_autorole)
+
+    await bot._apply_autorole(member)
+
+    assert lock_calls == [(950, 5001)]
+    assert added == [(8001, "Calypsa automatic role assignment")]
+    assert not bot.database.transaction_open
+
+
+def test_member_join_gates_every_role_assignment_on_successful_quarantine_screening():
+    source = textwrap.dedent(inspect.getsource(CalypsaBot.on_member_join))
+    guard_start = source.index("if not quarantined and not quarantine_check_failed:")
+    greeting_start = source.index('await self._send_community_greeting(member, "welcome")', guard_start)
+    guarded_block = source[guard_start:greeting_start]
+    assert "await self._restore_persistent_roles(member)" in guarded_block
+    assert "await self._apply_autorole(member)" in guarded_block
+    assert "await self._apply_persisted_roles(member)" in guarded_block

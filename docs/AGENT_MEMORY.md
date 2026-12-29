@@ -262,3 +262,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Regression test: `test_invite_fetch_failure_does_not_escape_member_attribution_or_snapshot_sync`.
 - PR #233 merged as `b92c9fc1df5cffdddfd1151d650972daaffbd652`; PR CI #52402367824 and post-merge CI #52402669164 passed 7/7 jobs. Gemini and Nemotron reviews both succeeded without actionable findings.
 - Current production deployments: Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. All SUCCESS; 4/4 online; no warnings, criticals, recent failures or pending work. Bot runtime confirmed DB connection, Discord login, 2 guilds and scheduler startup; API readiness succeeded.
+## Part 729 implementation handoff (in progress, 2026-12-29)
+
+- Tracking issue #235; branch `fix/part-729-quarantine-autorole-gate`.
+- Finding: the join handler skipped snapshot restoration when quarantine was active/unknown or screening failed, but still called autorole and staff-managed persisted-role restoration. Autorole also lacked the member-scoped quarantine lock.
+- Fix in review: gate all three role-reapplication paths on successful non-quarantined screening; make autorole acquire and hold `lock_persistent_role_restore()` through the Discord role edit.
+- Regression coverage: quarantined autorole denial, lock lifetime and AST guard that all role paths remain under the successful-screening condition.
+- CI/review/deployment are not yet complete. Do not mark Part 729 completed until all checks and production verification pass.

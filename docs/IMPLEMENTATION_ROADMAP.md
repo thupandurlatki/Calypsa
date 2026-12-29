@@ -6699,3 +6699,6 @@ Part 726 closeout: PR #228 merged as `26a313b3525a5696206e702f4e4ae6cac546d46a`;
 - [x] Pass PR and post-merge CI (7/7 jobs each), Gemini and Nemotron reviews, and production deployment/health verification.
 
 Production: Bot `018bb28f-8ac6-458d-be95-83b0b36021fa`, API `f0baab75-a048-4bec-bc60-3510f06a88d0`, Dashboard `7712ff0f-b850-4c10-9b70-145aa0a7dba2`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS and 4/4 services online.
+### Part 729 — keep all new-member role assignment paths behind quarantine safety
+
+A member-lifecycle audit found that `on_member_join` skipped snapshot restoration when quarantine was active or its check failed, but still invoked autorole and staff-managed persisted-role restoration. Autorole itself did not use the member-scoped quarantine lock. Gate every role-reapplication path on a successful non-quarantined screening result, and make autorole hold the same quarantine transaction lock through its Discord role edit. Add regressions for quarantined autorole denial, lock lifetime, and the join-handler gate. No prefix/slash, help, RBAC, audit, API/Dashboard, schema or migration changes.
