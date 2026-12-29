@@ -1057,3 +1057,64 @@ async def test_dashboard_temporary_role_worker_rechecks_permission_and_target_po
             assert await session.scalar(select(TemporaryDiscordRole)) is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_structure_restore_cancellation_records_unknown_outcome_and_keeps_snapshot_locked(monkeypatch):
+    import asyncio
+    from calypsa import scheduled_worker as worker_module
+    from calypsa.models import GuildStructureSnapshot
+    from calypsa.structure_recovery import StructureRecoveryService
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+    guild = SimpleNamespace(id=910, get_member=lambda actor_id: actor if actor_id == 911 else None)
+    actor = SimpleNamespace(id=911)
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == 910 else None)
+    worker = ScheduledJobWorker(bot, database)
+
+    async def cancel_during_discord_restore(*_args, **_kwargs):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(
+        worker_module, "restore_structure_snapshot", cancel_during_discord_restore,
+    )
+    try:
+        async with sessions() as session:
+            snapshot = GuildStructureSnapshot(
+                guild_id=910, structure_type="role", structure_id=912,
+                payload={
+                    "name": "Helpers", "permissions": 0, "colour": 0,
+                    "hoist": False, "mentionable": False, "position": 1,
+                },
+                status="available",
+            )
+            session.add(snapshot)
+            await session.commit()
+            snapshot_id = snapshot.id
+            token, _expires = await StructureRecoveryService(session).create_request(
+                910, snapshot_id, 911,
+            )
+
+        with pytest.raises(asyncio.CancelledError):
+            await worker._execute_structure_restore(
+                910, {"actor_id": 911, "token": token, "reason": "test cancellation"}, 913,
+            )
+
+        async with sessions() as session:
+            stored = await session.get(GuildStructureSnapshot, snapshot_id)
+            assert stored is not None
+            assert stored.status == "recovering"
+            assert stored.recovery_started_at is not None
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 910,
+                AuditLogEntry.event_type == "structure_recovery_outcome_unknown",
+            ))).all())
+            assert len(events) == 1
+            assert events[0].details["snapshot_id"] == snapshot_id
+            assert events[0].details["outcome"] == "unknown"
+    finally:
+        await engine.dispose()
