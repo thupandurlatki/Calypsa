@@ -546,6 +546,38 @@ class RoleLifecycleService:
         return True
 
 
+    async def cancel_temporary_role_grant(
+        self, record_id: int, *, expected_expires_at: datetime,
+    ) -> bool:
+        """Remove expiry tracking after a definite Discord grant rejection."""
+        record_id = self._validate_id(
+            record_id, "Temporary role record ID", maximum=2_147_483_647,
+        )
+        if (
+            not isinstance(expected_expires_at, datetime)
+            or expected_expires_at.utcoffset() is None
+        ):
+            raise RoleLifecycleError("Expected expiry timestamp must be timezone-aware.")
+        item = await self.session.get(TemporaryDiscordRole, record_id)
+        if item is None:
+            return False
+        result = await self.session.execute(
+            delete(TemporaryDiscordRole).where(
+                TemporaryDiscordRole.id == record_id,
+                TemporaryDiscordRole.expires_at == expected_expires_at,
+            )
+        )
+        if not result.rowcount:
+            return False
+        self.session.add(AuditLogEntry(
+            guild_id=item.guild_id, event_type="temporary_role_grant_failed",
+            actor_id=item.granted_by, target_id=item.user_id,
+            resource_type="discord_role", resource_id=item.role_id,
+            details={"temporary_role_record_id": record_id},
+        ))
+        await self.session.commit()
+        return True
+
     async def get_persistent_role_settings(
         self, guild_id: int,
     ) -> GuildPersistentRoleSettings | None:

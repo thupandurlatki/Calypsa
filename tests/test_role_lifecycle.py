@@ -805,3 +805,42 @@ def test_discord_role_outcome_classification_preserves_expiry_only_for_ambiguous
     from calypsa.role_lifecycle import discord_role_outcome_is_ambiguous
 
     assert discord_role_outcome_is_ambiguous(SimpleNamespace(status=status)) is ambiguous
+
+
+
+@pytest.mark.asyncio
+async def test_definite_temporary_role_grant_rejection_has_distinct_audit_event():
+    from datetime import UTC
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, Base, TemporaryDiscordRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            record = await RoleLifecycleService(session).grant_temporary_role(
+                990, 5990, 8990, 9990, timedelta(minutes=5),
+            )
+            expected_expiry = record.expires_at
+            if expected_expiry.utcoffset() is None:
+                expected_expiry = expected_expiry.replace(tzinfo=UTC)
+
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            assert await service.cancel_temporary_role_grant(
+                record.id, expected_expires_at=expected_expiry,
+            )
+            assert await session.get(TemporaryDiscordRole, record.id) is None
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 990,
+            ).order_by(AuditLogEntry.id))).all())
+            assert [event.event_type for event in events] == [
+                "temporary_role_granted", "temporary_role_grant_failed",
+            ]
+            assert events[-1].actor_id == 9990
+            assert events[-1].target_id == 5990
+    finally:
+        await engine.dispose()

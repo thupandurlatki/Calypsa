@@ -346,7 +346,7 @@ class ScheduledJobWorker:
         except (discord.Forbidden, discord.HTTPException) as exc:
             if not discord_role_outcome_is_ambiguous(exc):
                 async with self.database.session() as session:
-                    await RoleLifecycleService(session).delete_temporary_role_record(
+                    await RoleLifecycleService(session).cancel_temporary_role_grant(
                         item.id, expected_expires_at=item.expires_at,
                     )
             raise

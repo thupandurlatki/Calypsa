@@ -633,7 +633,7 @@ async def roles_temp(interaction: discord.Interaction, member: discord.Member, r
     except (discord.Forbidden, discord.HTTPException) as exc:
         if not discord_role_outcome_is_ambiguous(exc):
             async with db.session() as session:
-                await RoleLifecycleService(session).delete_temporary_role_record(
+                await RoleLifecycleService(session).cancel_temporary_role_grant(
                     record.id, expected_expires_at=record.expires_at,
                 )
         if discord_role_outcome_is_ambiguous(exc):
