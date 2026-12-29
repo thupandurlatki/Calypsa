@@ -6759,3 +6759,13 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 - [x] PR #253 merged as `a063a838895d6918833fb7ed5f397d5fa3ce0aba`; follow-up PR #254 merged as `ecb0f816dcb641223d0467c5bf23cf98e6ed051e`. PR CI #52547590117 and #52549049739, post-merge CI #52548067139 and #52549511629 passed 7/7. Python 3.11/3.12/3.13 each passed 1,546 tests / 41 skipped; PostgreSQL role-lifecycle concurrency suite passed 6/6. Gemini and Nemotron reviews completed; actionable review feedback was addressed before final merge.
 - [x] Production deployments Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b58d83-3ab5-4342-a53d-ddd602c4509d`, Dashboard `61752030-ab5f-4847-8685-bd35b898fd30`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. API and Dashboard readiness verifiers passed; Bot temporary-role worker verifier observed zero cleanup-failure matches over 60 seconds.
 - [x] No data, backups, branches, services or existing database records deleted.
+
+
+## Phase 16 — Release Verification (Part 735): temporary-role rollback lock cleanup
+
+- [ ] Ensure `cancel_temporary_role_grant()` rolls back and returns `False` when its expected expiry version is stale after acquiring the shared assignment lock.
+- [ ] Ensure query, mutation, audit, commit failures and task cancellation roll back and re-raise, releasing the transaction-scoped advisory lock for reusable sessions.
+- [ ] Preserve successful rollback semantics, including restoration of a prior expiry timestamp and granting actor.
+- [ ] Test stale-version, unexpected query failure and cancellation paths; run the Python 3.11/3.12/3.13 and PostgreSQL integration matrices.
+- [ ] Compatibility pass: temporary-role prefix/slash/Dashboard paths, expiry worker, shared advisory lock, audit event, RBAC, help/usage and service lifecycle remain consistent.
+- [ ] No schema/migration or public API/command contract changes.
