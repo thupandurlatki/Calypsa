@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 733. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 734. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -319,3 +319,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - GitHub: issue #252; PR #253 merged as `a063a838895d6918833fb7ed5f397d5fa3ce0aba`; follow-up PR #254 merged as `ecb0f816dcb641223d0467c5bf23cf98e6ed051e`. PR/post-merge CI #52547590117, #52549049739, #52548067139 and #52549511629 all passed 7/7. Gemini and Nemotron reviews completed; actionable findings were addressed before final merge.
 - Railway: Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b58d83-3ab5-4342-a53d-ddd602c4509d`, Dashboard `61752030-ab5f-4847-8685-bd35b898fd30`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work. API and Dashboard readiness verifiers passed; Bot worker verifier found zero cleanup-failure matches over 60 seconds.
 - Compatibility: no prefix/slash commands, help/usage, RBAC keys, audit event schema, DB schema/migrations, API/Dashboard contract or lifecycle startup changes. No data, backups, branches, services or database records deleted.
+
+
+## Part 735 implementation handoff (2026-12-29)
+- Issue #256 tracks a stale/exception/cancellation transaction leak in `cancel_temporary_role_grant()`.
+- The method now rolls back on stale expiry-version exits and on query/mutation/audit/commit exceptions or cancellation after acquiring the shared guild/member/role advisory lock. Successful prior-expiry/actor restoration semantics are preserved.
+- Added focused regression coverage for stale-version, query failure and task cancellation. No schema, migration, command, RBAC or Dashboard API changes.
+- Branch: `fix/part-735-temporary-role-cancel-lock-cleanup`; do not mark complete until CI, PostgreSQL integration, AI review and Railway production verification pass.
