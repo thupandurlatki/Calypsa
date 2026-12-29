@@ -592,35 +592,41 @@ class RoleLifecycleService:
         await self._serialize_temporary_role_assignment(
             candidate.guild_id, candidate.user_id, candidate.role_id,
         )
-        item = await self.session.scalar(
-            select(TemporaryDiscordRole)
-            .where(
+        try:
+            item = await self.session.scalar(
+                select(TemporaryDiscordRole)
+                .where(
+                    TemporaryDiscordRole.id == record_id,
+                    TemporaryDiscordRole.expires_at == candidate_expiry,
+                )
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if item is None:
+                # The advisory lock is transaction-scoped; end this read-only transaction
+                # on a stale version so callers that reuse the session do not retain it.
+                await self.session.rollback()
+                return False
+            statement = delete(TemporaryDiscordRole).where(
                 TemporaryDiscordRole.id == record_id,
                 TemporaryDiscordRole.expires_at == candidate_expiry,
             )
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-        if item is None:
-            # The advisory lock is transaction-scoped; end this read-only transaction
-            # on a stale version so callers that reuse the session do not retain it.
+            result = await self.session.execute(statement)
+            if not result.rowcount:
+                await self.session.rollback()
+                return False
+            self.session.add(AuditLogEntry(
+                guild_id=item.guild_id, event_type="temporary_role_expired",
+                target_id=item.user_id, resource_type="discord_role", resource_id=item.role_id,
+                details={"temporary_role_record_id": record_id},
+            ))
+            await self.session.commit()
+            return True
+        except BaseException:
+            # Release the transaction-scoped advisory lock even if a query or
+            # commit fails and the caller keeps this session open.
             await self.session.rollback()
-            return False
-        statement = delete(TemporaryDiscordRole).where(
-            TemporaryDiscordRole.id == record_id,
-            TemporaryDiscordRole.expires_at == candidate_expiry,
-        )
-        result = await self.session.execute(statement)
-        if not result.rowcount:
-            await self.session.rollback()
-            return False
-        self.session.add(AuditLogEntry(
-            guild_id=item.guild_id, event_type="temporary_role_expired",
-            target_id=item.user_id, resource_type="discord_role", resource_id=item.role_id,
-            details={"temporary_role_record_id": record_id},
-        ))
-        await self.session.commit()
-        return True
+            raise
 
 
     async def cancel_temporary_role_grant(
