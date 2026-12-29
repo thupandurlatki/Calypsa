@@ -1600,7 +1600,8 @@ Use this checklist for every production release. CI success and production appro
 - [x] Make autorole acquire the shared member-scoped quarantine lock and hold it through the Discord role edit.
 - [x] Add regression coverage for quarantined autorole denial, lock lifetime and member-join gating.
 - [x] Compatibility review: no prefix/slash command, dynamic help, RBAC, audit event, API/Dashboard contract, schema or migration changes.
-- [ ] Pass PR and post-merge CI, including Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container builds.
-- [ ] Complete independent free AI review with no actionable findings.
-- [ ] Merge to main; deploy Bot/API/Dashboard and verify all four Railway services and runtime health.
-- [ ] Close issue #235 only after production verification. No data, backups, branches, services or database content may be deleted.
+- [x] Pass PR CI #52521772184 and post-merge CI #52522183870: all seven jobs SUCCESS on both runs; Python 3.11/3.12/3.13 each passed 1,517 tests (39 PostgreSQL-only tests skipped in the unit-test matrix).
+- [x] Complete independent Gemini 3.5 Flash-Lite and Nemotron 3.5 Lightning reviews; no blocking/actionable remediation.
+- [x] Merge PR #236 as `b96977181ea6c735ecb64bfd6ed4ee1e35179bb7`.
+- [x] Verify Railway Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. Runtime verified bot DB/login/2 guilds/scheduler/backup, API readiness and Dashboard `/health/ready` HTTP 200.
+- [x] Close issue #235 after production verification. No data, backups, branches, services or database content were deleted.
