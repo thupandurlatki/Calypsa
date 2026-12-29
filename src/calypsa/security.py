@@ -243,7 +243,9 @@ class QuarantineService:
                 target_id=member.id, details={"reason": "discord_rejected_role_assignment"},
             ))
             await self.session.commit()
-            return False
+            raise QuarantineError(
+                "Discord rejected the quarantine role assignment. New-member role assignment has been blocked."
+            )
         except discord.HTTPException as exc:
             if _discord_outcome_is_ambiguous(exc):
                 record.status = "unknown"
@@ -264,6 +266,10 @@ class QuarantineService:
                     },
                 ))
             await self.session.commit()
+            if not _discord_outcome_is_ambiguous(exc):
+                raise QuarantineError(
+                    "Discord rejected the quarantine role assignment. New-member role assignment has been blocked."
+                ) from exc
             return False
         except Exception as exc:
             record.status = "unknown"

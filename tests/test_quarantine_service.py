@@ -183,6 +183,52 @@ async def test_underage_member_quarantine_enforcement_failure_blocks_role_reappl
         assert event.details["reason"] == expected_reason
 
 
+@pytest.mark.parametrize(
+    "discord_error",
+    [
+        discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden"),
+            "role assignment forbidden",
+        ),
+        discord.HTTPException(
+            SimpleNamespace(status=400, reason="Bad Request"),
+            "definite role assignment rejection",
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_definite_discord_quarantine_assignment_rejection_blocks_role_reapplication(
+    quarantine_sessions, discord_error,
+):
+    add_roles = AsyncMock(side_effect=discord_error)
+    guild, role, member = _new_member_fixture(add_roles=add_roles)
+    async with quarantine_sessions() as session:
+        session.add(GuildQuarantineSettings(
+            guild_id=guild.id, quarantine_role_id=role.id,
+            min_account_age_days=30, enabled=True,
+        ))
+        await session.commit()
+
+        with pytest.raises(QuarantineError, match="New-member role assignment has been blocked"):
+            await QuarantineService(session).quarantine_if_new(member)
+
+        add_roles.assert_awaited_once_with(
+            role, reason="Calypsa account-age screening",
+        )
+        record = await session.scalar(select(QuarantineRecord).where(
+            QuarantineRecord.guild_id == guild.id,
+            QuarantineRecord.user_id == member.id,
+        ))
+        assert record is not None
+        assert record.status == "failed"
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == guild.id,
+            AuditLogEntry.event_type == "quarantine_failed",
+        ))
+        assert event is not None
+        assert event.details["reason"] == "discord_rejected_role_assignment"
+
+
 @pytest.mark.asyncio
 async def test_ambiguous_quarantine_assignment_persists_unknown_recovery_record(quarantine_sessions):
     add_roles = AsyncMock(side_effect=discord.HTTPException(
