@@ -6772,6 +6772,7 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 - [x] Compatibility pass: temporary-role prefix/slash/Dashboard paths, expiry worker, shared advisory lock, audit event, RBAC, help/usage and service lifecycle remain consistent.
 - [x] No schema/migration or public API/command contract changes.
 - [x] PR #258 merged as `dbee5d4d86e232344dbaee2735276c061f4971c1`; CI #52554724317 passed 7/7; Gemini and Nemotron reviews completed, feedback addressed.
+- [x] Post-merge release-documentation guard exposed a missing canonical numbered Part 735 heading; follow-up docs PR #259 merged as `c6cfb1b1905be8a9016161555b9efc03c6b34b08`. PR CI #52556969303 and post-merge CI #52557465796 passed 7/7, including the previously failing roadmap/checklist/README consistency assertion.
 - [x] Railway Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - [x] API and Dashboard readiness verifiers returned HTTP 200 with database connected; Bot runtime verifier found zero ERROR/Traceback matches over 60 seconds.
 - [x] No data, backups, branches, services or existing database records deleted.
