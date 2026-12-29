@@ -307,7 +307,20 @@ async def test_temporary_role_delete_waits_for_extension_and_preserves_new_expir
                 await acquire(guild, user, role)
 
             monkeypatch.setattr(service, "_serialize_temporary_role_assignment", announce_then_acquire)
-            return await service.delete_temporary_role_record(record_id)
+            deleted = await service.delete_temporary_role_record(record_id)
+            # A stale-version return must roll back its read-only transaction so
+            # the transaction-scoped advisory lock is released before session close.
+            async with session_factory() as probe, probe.begin():
+                available = await probe.scalar(
+                    select(func.pg_try_advisory_xact_lock(
+                        func.hashtextextended(
+                            f"calypsa:temporary-role:guild:{guild_id}:user:{user_id}:role:{role_id}",
+                            0,
+                        )
+                    ))
+                )
+            assert available is True, "stale cleanup must release its advisory lock"
+            return deleted
 
     extension_task = None
     deletion_task = None
