@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 731 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 733 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -27,6 +27,8 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Persistent audit metadata for message, member, voice, channel, role, guild and invite events
 - Invite attribution is best-effort: unexpected Discord invite-fetch failures are isolated so member-join blacklist, quarantine, role and greeting workflows continue (Part 728).
 - New-member role assignment is fail-closed across snapshot restoration, staff-managed persisted roles and autorole when quarantine is active/unknown or screening fails; autorole shares the member-scoped quarantine lock through its Discord edit (Part 729).
+- Temporary-role grant, rollback and expiry share a PostgreSQL advisory lock; ambiguous Discord outcomes retain expiry tracking, failed extensions restore the prior timer, and Dashboard execution rechecks `roles.manage` (Part 732).
+- Temporary-role expiry cannot be attached to an untracked role the member already has, protecting pre-existing permanent roles across prefix, slash and Dashboard grants while allowing tracked temporary-role extensions (Part 733).
 - Per-guild audit notification destination and RBAC-protected /audit status, channel, disable and recent commands
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
 - Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
@@ -2463,3 +2465,18 @@ When an enabled account-age quarantine policy matches an underage member but its
 ### Part 731 — block role grants after definite quarantine assignment rejection
 
 When Discord definitively rejects an enabled quarantine policy's role assignment, Calypsa preserves the durable `failed` record and `quarantine_failed` audit event, then raises a screening error. The existing member-join fail-closed boundary skips snapshot restoration, autorole and staff-managed persisted-role restoration. Ambiguous Discord outcomes remain `unknown`; successful enforcement remains `active`. A later distinct join can retry enforcement while the policy remains enabled; no automatic replay of the rejected Discord action is introduced.
+
+
+### Part 732 — preserve temporary-role expiry across grants and ambiguous Discord outcomes
+
+Temporary-role grants now serialize with expiry processing using a shared PostgreSQL transaction advisory lock keyed by guild/member/role. The Dashboard scheduled worker persists the expiry before calling Discord. Prefix, slash and Dashboard paths retain expiry tracking when Discord returns an ambiguous timeout/5xx/no-status result; a definite rejection restores a previous successful timer on extension, or removes only the newly-created timer. Failed grants write a distinct `temporary_role_grant_failed` audit event. The Dashboard worker also rechecks `roles.manage` at execution and rejects bot/server-owner targets.
+
+PR #247 merged as `211be84bfa1e649c110f21943b6243adcdaa5a15`; PostgreSQL concurrency regression follow-up PR #248 merged as `c17046a073f5c0dc62ad2b7ed6a1c25b8ae7c216`. PR CI #52540631759 and #52541477027 passed all seven jobs; Gemini/Nemotron reviews #52540631761 and #52541477031 succeeded without actionable findings. Python 3.11/3.12/3.13 each passed 1,537 tests with 40 PostgreSQL-only cases skipped in the unit matrix. The dedicated PostgreSQL integration run exercised `test_temporary_role_grant_and_expiry_share_advisory_lock_across_sessions` successfully. Post-merge CI #52541132315 and #52542248568 passed all seven jobs.
+
+### Part 733 — protect pre-existing permanent roles from temporary expiry
+
+Prefix, slash and Dashboard temporary-role grants now reject a member who already has the selected role but has no tracked temporary-role expiry. This prevents the expiry worker from stripping a permanent role that existed before the temporary grant. Extending a role with an existing tracked temporary timer remains supported; new assignments remain unchanged. The slash command returns an actionable ephemeral response rather than bubbling a domain error.
+
+PR #250 merged as `9deeb61e1d668934cd00ae8e394d6e8f7e20ede6`. PR CI #52542442179 and post-merge CI #52542876868 passed all seven jobs; Gemini and Nemotron review #52542442159 succeeded. Python 3.11/3.12/3.13 each passed 1,543 tests with 40 PostgreSQL-only cases skipped in the unit matrix; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed.
+
+Production after Part 733: Bot `cbfbd09f-bcb7-466b-bdd1-48cc09f3ade5`, API `7b49464b-22c9-43a9-833c-326cd62e5ec8`, Dashboard `8d1dccbe-2a45-46ff-a327-6537ae2f0ac0`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. All four services reached SUCCESS and 4/4 replicas online with zero warnings, criticals, recent failures or pending work. API readiness verifier returned HTTP 200 with database connected; Dashboard public readiness verifier returned HTTP 200 with database connected. Bot logs confirmed database connection, Discord login as Calypsa#3430, 2 guilds, scheduler startup and encrypted backup upload; no ERROR, Traceback or Exception messages were found. No schema/migration or Dashboard API contract changes. No data, backups, branches, services or existing records were deleted.

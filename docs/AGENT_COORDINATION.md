@@ -342,3 +342,23 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Railway code deployments: Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` reached SUCCESS. Production docs rollout (PR #243): Bot `c8e9250c-c3de-4f31-9ee9-4c259998e5ab`, API `7536485b-fd3e-4138-8b0f-3d757beb0f34`, Dashboard `87b90827-7522-438e-9acb-106b6f952e4a`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS. Final health: 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - Compatibility: no commands, help, RBAC, audit schema, DB schema/migrations, API/Dashboard contract or lifecycle changes.
 - Safety: no data, backup, branch, service or database content deleted.
+
+
+### 2026-12-29 — Part 732 temporary-role expiry safety (completed)
+
+- Owner: ChatGPT implementation.
+- Finding: Dashboard scheduled grants called Discord before updating expiry tracking, allowing the expiry worker to remove a freshly re-granted role during an extension. Prefix/slash handlers also deleted timers on ambiguous HTTP 408/5xx responses, and a definite failed extension could discard an earlier valid timer.
+- Fix: persist expiry before Discord mutation; serialize grant preparation/update, rollback and expiry with a shared PostgreSQL transaction advisory lock keyed by guild/member/role; recheck due expiry under that lock. Ambiguous Discord outcomes retain expiry tracking. Definite failures restore the previous timer/actor or remove only a first-time record. Audit event `temporary_role_grant_failed` distinguishes failure from expiry. Dashboard worker rechecks `roles.manage` at execution and rejects bot/server-owner targets.
+- Tests: PR #247 and concurrency follow-up #248; Python 3.11/3.12/3.13 each 1,537 passed / 40 skipped; PostgreSQL concurrency test verifies grant/expiry advisory-lock coordination. PR/post-merge CI #52540631759, #52541477027, #52541132315 and #52542248568 passed 7/7; Gemini/Nemotron reviews succeeded.
+- GitHub: issue #246 completed; PR #247 merged `211be84bfa1e649c110f21943b6243adcdaa5a15`; PR #248 merged `c17046a073f5c0dc62ad2b7ed6a1c25b8ae7c216`.
+- Railway code deployments Bot `be715155-6a6b-45e0-ad1e-20f8f14c58da`, API `f8f40a86-794b-44c7-aa76-61220dff09db`, Dashboard `03d0f3a9-401d-4f4f-b86d-16d1c68a92b3`, PostgreSQL unchanged; all SUCCESS.
+
+### 2026-12-29 — Part 733 permanent-role expiry guard (completed)
+
+- Owner: ChatGPT implementation.
+- Finding: a temporary-role grant could attach an expiry timer to a role the member already held permanently, allowing the expiry worker to remove that pre-existing role later.
+- Fix: shared policy helper rejects a role already present on the member unless an existing tracked temporary timer is available. Prefix, slash and Dashboard scheduled worker share the policy; existing tracked timers can still be extended. Slash command returns an actionable ephemeral response.
+- Tests: PR CI #52542442179 and post-merge #52542876868 passed 7/7; Gemini and Nemotron review #52542442159 succeeded. Python 3.11/3.12/3.13 each 1,543 passed / 40 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed.
+- GitHub: issue #249 completed; PR #250 merged `9deeb61e1d668934cd00ae8e394d6e8f7e20ede6`.
+- Railway: Bot `cbfbd09f-bcb7-466b-bdd1-48cc09f3ade5`, API `7b49464b-22c9-43a9-833c-326cd62e5ec8`, Dashboard `8d1dccbe-2a45-46ff-a327-6537ae2f0ac0`, PostgreSQL unchanged; all SUCCESS. API private readiness and Dashboard public readiness verifiers passed; Bot logs confirm DB connection, Discord login as Calypsa#3430, 2 guilds, scheduler startup and encrypted backup upload, with no ERROR/Traceback/Exception matches.
+- Compatibility: no command syntax, help/usage, RBAC key, audit schema, database schema/migration or Dashboard API contract changes. No data, backup, branch, service or database content deleted.

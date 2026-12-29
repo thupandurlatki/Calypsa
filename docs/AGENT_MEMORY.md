@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 731. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 733. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -291,3 +291,21 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #242 merged as `6a0e9233d8d8cad808ecf58ac1910d314afa3c01`; PR CI #52530046540 passed 7/7 jobs; Gemini and Nemotron reviews succeeded without actionable findings. Post-merge CI #52530426314 passed all seven jobs.
 - Production code deployments Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` reached SUCCESS. Production docs rollout (PR #243): Bot `c8e9250c-c3de-4f31-9ee9-4c259998e5ab`, API `7536485b-fd3e-4138-8b0f-3d757beb0f34`, Dashboard `87b90827-7522-438e-9acb-106b6f952e4a`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS. Final health: 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - No command/RBAC/audit schema/database schema/migration/API/Dashboard contract changes. No data, backups, branches, services or database content deleted.
+
+
+## Part 732 completed (2026-12-29)
+
+- Tracking issue #246; code PR #247 merged as `211be84bfa1e649c110f21943b6243adcdaa5a15`; PostgreSQL concurrency regression follow-up PR #248 merged as `c17046a073f5c0dc62ad2b7ed6a1c25b8ae7c216`.
+- Dashboard scheduled temporary-role grant now persists expiry tracking before Discord `add_roles`; grants, rollback and expiry share a PostgreSQL transaction advisory lock keyed by guild/member/role. Expiry rechecks the row under that same lock.
+- Prefix/slash/Dashboard paths distinguish definite 4xx rejection from ambiguous 408/5xx/missing-status outcomes. Ambiguous outcomes retain expiry tracking. Definite failed extensions restore the previous expiry and actor; first-time failed grants remove only their own new record. A dedicated `temporary_role_grant_failed` audit event replaces the misleading expiry event.
+- Dashboard worker rechecks `roles.manage` at execution and rejects bot/server-owner targets.
+- PR CI #52540631759 and #52541477027 passed 7/7; Gemini/Nemotron reviews #52540631761 and #52541477031 succeeded. Python 3.11/3.12/3.13 each passed 1,537 tests with 40 PostgreSQL-only cases skipped; the dedicated PostgreSQL concurrency test confirmed grant/expiry advisory-lock coordination. Post-merge CI #52541132315 and #52542248568 passed 7/7.
+- Code deployment: Bot `be715155-6a6b-45e0-ad1e-20f8f14c58da`, API `f8f40a86-794b-44c7-aa76-61220dff09db`, Dashboard `03d0f3a9-401d-4f4f-b86d-16d1c68a92b3`, PostgreSQL unchanged; all SUCCESS.
+
+## Part 733 completed (2026-12-29)
+
+- Tracking issue #249; PR #250 merged as `9deeb61e1d668934cd00ae8e394d6e8f7e20ede6`.
+- Prefix, slash and Dashboard temporary-role grants reject attaching an expiry to a role the member already has without a tracked temporary timer. This prevents expiry processing from stripping a pre-existing permanent role. Existing tracked temporary-role extensions and new assignments remain allowed. Slash returns an actionable ephemeral response.
+- PR CI #52542442179 and post-merge CI #52542876868 passed all seven jobs; Gemini and Nemotron review #52542442159 succeeded. Python 3.11/3.12/3.13 each passed 1,543 tests with 40 PostgreSQL-only cases skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed.
+- Production deployment: Bot `cbfbd09f-bcb7-466b-bdd1-48cc09f3ade5`, API `7b49464b-22c9-43a9-833c-326cd62e5ec8`, Dashboard `8d1dccbe-2a45-46ff-a327-6537ae2f0ac0`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. All 4 services SUCCESS/online; API and Dashboard readiness verifiers passed; Bot logs confirmed DB connection, Discord login, 2 guilds, scheduler and encrypted backup upload with zero ERROR/Traceback/Exception matches.
+- No database schema/migration or Dashboard API contract changes. No data, backups, branches, services or existing database records were deleted.
