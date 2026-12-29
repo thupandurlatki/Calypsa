@@ -691,9 +691,13 @@ class RoleLifecycleService:
             ))
             await self.session.commit()
             return True
-        except (Exception, asyncio.CancelledError):
+        except asyncio.CancelledError:
+            # Finish transaction cleanup before propagating cooperative cancellation.
+            await self.session.rollback()
+            raise
+        except Exception:
             # Release the transaction-scoped advisory lock on query/audit/commit
-            # failures and cancellation while the caller keeps this session open.
+            # failures while the caller keeps this session open.
             await self.session.rollback()
             raise
 
