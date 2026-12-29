@@ -318,3 +318,15 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - GitHub: issue #235 completed; PR #236 merged as `b96977181ea6c735ecb64bfd6ed4ee1e35179bb7`. PR CI #52521772184 and post-merge CI #52522183870 passed 7/7; Gemini and Nemotron reviews found no actionable remediation.
 - Railway: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 online, zero warnings/criticals/recent failures and no pending work. Bot login/DB/2-guild/scheduler/backup, API readiness and Dashboard HTTP 200 readiness were verified.
 - Safety: no data, backup, branch, service or database content deleted.
+
+
+### 2026-12-29 — Part 730 quarantine enforcement fail-closed (completed)
+
+- Owner: ChatGPT implementation.
+- Finding: an enabled account-age policy could match an underage member while its role was missing, Calypsa lacked Manage Roles, or role hierarchy blocked assignment. The service audited `quarantine_failed` but returned `False` without a quarantine record; Part 729's join handler could then misinterpret this as successful screening and continue role grants.
+- Fix: commit the existing audit event and raise `QuarantineError`; the existing member-join handler now treats it as screening failure and skips all three role reapplication paths. Existing Discord definite-failure and ambiguous-outcome state handling is unchanged.
+- Tests: three regression cases cover missing role, missing permission and hierarchy, asserting no role assignment and audit reason preservation.
+- GitHub: issue #238; PR #239 merged as `e1f02d7025de7ff5f636ad3ab10a0934ed94aac9`. PR CI #52528295590 and post-merge CI #52528621502 passed all seven jobs; 1,520 passed / 39 skipped on Python 3.11/3.12/3.13; PostgreSQL restore integration passed. Gemini and Nemotron reviews completed successfully without actionable findings.
+- Railway: Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-1a7b-48f5-beba-7d761bce03dc` all reported SUCCESS in deployment inventory; final environment health recheck required after documentation rollout.
+- Compatibility: no prefix/slash, help, RBAC, audit event schema, database schema/migration, API/Dashboard contract or worker lifecycle changes.
+- Safety: no data, backup, branch, service or database content deleted.
