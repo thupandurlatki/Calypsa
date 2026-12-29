@@ -362,3 +362,14 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - GitHub: issue #249 completed; PR #250 merged `9deeb61e1d668934cd00ae8e394d6e8f7e20ede6`.
 - Railway: Bot `cbfbd09f-bcb7-466b-bdd1-48cc09f3ade5`, API `7b49464b-22c9-43a9-833c-326cd62e5ec8`, Dashboard `8d1dccbe-2a45-46ff-a327-6537ae2f0ac0`, PostgreSQL unchanged; all SUCCESS. API private readiness and Dashboard public readiness verifiers passed; Bot logs confirm DB connection, Discord login as Calypsa#3430, 2 guilds, scheduler startup and encrypted backup upload, with no ERROR/Traceback/Exception matches.
 - Compatibility: no command syntax, help/usage, RBAC key, audit schema, database schema/migration or Dashboard API contract changes. No data, backup, branch, service or database content deleted.
+
+### 2026-12-29 — Part 734 temporary-role expiry deletion and lock cleanup (completed)
+
+- Owner: ChatGPT implementation; Gemini 3.5 Flash-Lite and Nemotron 3.5 Lightning independent reviews.
+- Finding: the public temporary-role expiry deletion method did not acquire its own shared assignment advisory lock. A direct caller could race with a timer extension. Stale exits could also leave a transaction-scoped lock held in a reused session.
+- Fix: capture the expiry version before acquiring the shared PostgreSQL advisory lock, re-read under `FOR UPDATE`, delete only the matching version, and roll back stale returns. Unexpected query/delete/audit/commit failures and cancellation now roll back and propagate, releasing the transaction-scoped lock.
+- Tests: unit matrix 1,546 passed / 41 skipped on Python 3.11/3.12/3.13. PostgreSQL `test_role_lifecycle_concurrency.py` passed 6/6, including the cross-session timer extension race and lock-release assertion. PR CI #52547590117/#52549049739 and post-merge #52548067139/#52549511629 all passed 7/7.
+- Reviews: Gemini and Nemotron reviewed the changes; review feedback on expiry-version semantics, lock release, exception/cancellation handling and real PostgreSQL concurrency was addressed. Final reviews on PR #254 reported no actionable Gemini findings; Nemotron's remaining notes were assessed against explicit tests and transaction semantics.
+- GitHub: issue #252; PR #253 merged `a063a838895d6918833fb7ed5f397d5fa3ce0aba`; follow-up PR #254 merged `ecb0f816dcb641223d0467c5bf23cf98e6ed051e`.
+- Railway: Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b58d83-3ab5-4342-a53d-ddd602c4509d`, Dashboard `61752030-ab5f-4847-8685-bd35b898fd30`, PostgreSQL unchanged `6127b4c1-1a7b-48f5-beba-7d761bce03dc`; all SUCCESS and 4/4 online. API and Dashboard readiness verifiers returned HTTP 200 with database connected; Bot worker verifier recorded zero cleanup-failure matches over 60 seconds.
+- Compatibility: no command, help, RBAC, audit schema, database schema/migration, API/Dashboard contract or lifecycle startup changes. No data, backup, branch, service or database record deleted.
