@@ -579,12 +579,31 @@ class RoleLifecycleService:
             or expected_expires_at.utcoffset() is None
         ):
             raise RoleLifecycleError("Expected expiry timestamp must be timezone-aware.")
-        item = await self.session.get(TemporaryDiscordRole, record_id)
+        candidate = await self.session.get(TemporaryDiscordRole, record_id)
+        if candidate is None:
+            return False
+        # Capture the expiry before waiting for the shared lock. If a concurrent
+        # grant extends the timer while this caller waits, the re-read below
+        # refuses to delete the newer record.
+        candidate_expiry = expected_expires_at or candidate.expires_at
+        await self._serialize_temporary_role_assignment(
+            candidate.guild_id, candidate.user_id, candidate.role_id,
+        )
+        item = await self.session.scalar(
+            select(TemporaryDiscordRole)
+            .where(
+                TemporaryDiscordRole.id == record_id,
+                TemporaryDiscordRole.expires_at == candidate_expiry,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
         if item is None:
             return False
-        statement = delete(TemporaryDiscordRole).where(TemporaryDiscordRole.id == record_id)
-        if expected_expires_at is not None:
-            statement = statement.where(TemporaryDiscordRole.expires_at == expected_expires_at)
+        statement = delete(TemporaryDiscordRole).where(
+            TemporaryDiscordRole.id == record_id,
+            TemporaryDiscordRole.expires_at == candidate_expiry,
+        )
         result = await self.session.execute(statement)
         if not result.rowcount:
             return False
