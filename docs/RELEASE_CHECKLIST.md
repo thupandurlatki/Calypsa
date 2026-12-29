@@ -1625,3 +1625,23 @@ Use this checklist for every production release. CI success and production appro
 - [x] Gemini and Nemotron review jobs succeed without actionable findings.
 - [x] Production code deployments Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` reached SUCCESS. Production docs rollout (PR #243): Bot `c8e9250c-c3de-4f31-9ee9-4c259998e5ab`, API `7536485b-fd3e-4138-8b0f-3d757beb0f34`, Dashboard `87b90827-7522-438e-9acb-106b6f952e4a`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS. Final health: 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - [x] No destructive database action or deletion.
+
+
+## Part 732 — temporary-role grant, rollback and expiry coordination
+
+- [x] Persist the Dashboard temporary-role expiry record before the Discord role mutation.
+- [x] Use one PostgreSQL transaction advisory lock for grant preparation/update, failed-grant rollback and expiry removal; recheck due expiry under the lock.
+- [x] Preserve expiry tracking for ambiguous Discord outcomes; on definite rejection restore a previous timer or remove only a new first-time record.
+- [x] Emit `temporary_role_grant_failed` instead of misreporting a failed grant as expired.
+- [x] Recheck Dashboard `roles.manage` at execution and reject bot/server-owner targets.
+- [x] Python 3.11/3.12/3.13: 1,537 passed / 40 skipped each; PostgreSQL concurrency lock test passed. PR #247/#248, post-merge CI #52541132315/#52542248568, Gemini and Nemotron reviews all successful.
+- [x] Code rollout Bot `be715155-6a6b-45e0-ad1e-20f8f14c58da`, API `f8f40a86-794b-44c7-aa76-61220dff09db`, Dashboard `03d0f3a9-401d-4f4f-b86d-16d1c68a92b3`, PostgreSQL unchanged; all SUCCESS.
+
+## Part 733 — protect pre-existing permanent roles from temporary expiry
+
+- [x] Reject an attempted temporary grant if the member already has the role but no temporary expiry record exists.
+- [x] Allow new grants and extensions of an already-tracked temporary role.
+- [x] Apply the same rule to prefix, slash and Dashboard worker; slash returns an actionable ephemeral response.
+- [x] Python 3.11/3.12/3.13: 1,543 passed / 40 skipped each; PostgreSQL restore integration, Dashboard build, security-quality and container builds pass. PR #250 and post-merge CI #52542876868: 7/7 jobs; Gemini and Nemotron review succeed.
+- [x] Production Bot `cbfbd09f-bcb7-466b-bdd1-48cc09f3ade5`, API `7b49464b-22c9-43a9-833c-326cd62e5ec8`, Dashboard `8d1dccbe-2a45-46ff-a327-6537ae2f0ac0`, PostgreSQL unchanged; all SUCCESS. API and Dashboard readiness verifiers pass; Bot logs confirm login, 2 guilds, scheduler and encrypted backup with no ERROR/Traceback/Exception matches.
+- [x] No schema/migration or Dashboard API contract change. No data, backups, branches, services or existing database records deleted.
