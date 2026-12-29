@@ -28,7 +28,7 @@ from calypsa.massban_approvals import MassbanApprovalError, MassbanExecutionOutc
 from calypsa.models import ChannelLockState
 from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 from calypsa.rbac import RBACService, Subject
-from calypsa.role_lifecycle import RoleLifecycleService
+from calypsa.role_lifecycle import RoleLifecycleService, discord_role_outcome_is_ambiguous
 from calypsa.security import QuarantineService
 from calypsa.structure_recovery import recovery_outcome_is_ambiguous, restore_structure_snapshot, StructureRecoveryService
 from calypsa.voice_support import run_voice_loopback_test
@@ -328,17 +328,51 @@ class ScheduledJobWorker:
         role = guild.get_role(role_id) if guild else None
         if guild is None or actor is None or member is None or role is None:
             raise SchedulerError("The actor, member or role is no longer available in this server.")
+        if member.bot or member.id == guild.owner_id:
+            raise SchedulerError("Temporary roles cannot be assigned to bots or the server owner.")
+        subject = Subject(
+            guild_id=guild_id, user_id=actor_id,
+            is_guild_owner=(actor_id == guild.owner_id),
+        )
+        async with self.database.session() as session:
+            allowed = (await RBACService(session).check(subject, "roles.manage")).allowed
+        if not allowed:
+            raise SchedulerError("Actor no longer has Calypsa permission: roles.manage.")
         if role.is_default() or role.managed or guild.me is None or role >= guild.me.top_role:
             raise SchedulerError("Calypsa cannot safely manage the selected role.")
         if actor_id != guild.owner_id and role >= actor.top_role:
             raise SchedulerError("The selected role is at or above your highest role.")
         if not guild.me.guild_permissions.manage_roles:
             raise SchedulerError("Calypsa needs Manage Roles permission.")
-        await member.add_roles(role, reason=f"Dashboard temporary role grant by {actor} ({actor_id})")
+        # Persist the expiry before the Discord side effect. The expiry worker
+        # locks and rechecks this row before removal; writing afterward could
+        # let it remove a freshly re-granted role while the extension is saved.
         async with self.database.session() as session:
-            item = await RoleLifecycleService(session).grant_temporary_role(
+            service = RoleLifecycleService(session)
+            previous_expiry, previous_granted_by = await service.prepare_temporary_role_grant(
+                guild_id, user_id, role_id,
+            )
+            item = await service.grant_temporary_role(
                 guild_id, user_id, role_id, actor_id, timedelta(seconds=duration_seconds),
             )
+        try:
+            await member.add_roles(role, reason=f"Dashboard temporary role grant by {actor} ({actor_id})")
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            if not discord_role_outcome_is_ambiguous(exc):
+                expected_expiry = item.expires_at
+                # SQLite strips timezone metadata from DateTime round-trips;
+                # production PostgreSQL timestamps are already UTC-aware.
+                if expected_expiry.utcoffset() is None:
+                    expected_expiry = expected_expiry.replace(tzinfo=UTC)
+                if previous_expiry is not None and previous_expiry.utcoffset() is None:
+                    previous_expiry = previous_expiry.replace(tzinfo=UTC)
+                async with self.database.session() as session:
+                    await RoleLifecycleService(session).cancel_temporary_role_grant(
+                        item.id, expected_expires_at=expected_expiry,
+                        previous_expires_at=previous_expiry,
+                        previous_granted_by=previous_granted_by,
+                    )
+            raise
         return int(item.id)
 
     async def _execute_structure_restore(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:

@@ -791,3 +791,89 @@ async def test_persisted_role_add_and_remove_share_a_transaction_advisory_lock()
     assert events == ["lock", "query", "lock", "query"]
     assert lock_keys == [expected_lock_key, expected_lock_key]
     assert session.execute.await_count == 2
+
+
+
+@pytest.mark.parametrize(
+    ("status", "ambiguous"),
+    [(403, False), (429, False), (408, True), (500, True), (502, True), (None, True), ("500", True)],
+)
+def test_discord_role_outcome_classification_preserves_expiry_only_for_ambiguous_results(
+    status, ambiguous,
+):
+    from types import SimpleNamespace
+    from calypsa.role_lifecycle import discord_role_outcome_is_ambiguous
+
+    assert discord_role_outcome_is_ambiguous(SimpleNamespace(status=status)) is ambiguous
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("has_previous", [False, True])
+async def test_definite_temporary_role_grant_rejection_restores_previous_timer_without_losing_expiry(
+    has_previous,
+):
+    from datetime import UTC, timedelta
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, Base, TemporaryDiscordRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            previous = None
+            if has_previous:
+                previous = await service.grant_temporary_role(
+                    990, 5990, 8990, 9989, timedelta(minutes=10),
+                )
+                previous_expiry = previous.expires_at
+                if previous_expiry.utcoffset() is None:
+                    previous_expiry = previous_expiry.replace(tzinfo=UTC)
+                previous_actor = previous.granted_by
+            else:
+                previous_expiry = previous_actor = None
+
+            prior_expiry, prior_actor = await service.prepare_temporary_role_grant(
+                990, 5990, 8990,
+            )
+            if prior_expiry is not None and prior_expiry.utcoffset() is None:
+                prior_expiry = prior_expiry.replace(tzinfo=UTC)
+            assert prior_expiry == previous_expiry
+            assert prior_actor == previous_actor
+            record = await service.grant_temporary_role(
+                990, 5990, 8990, 9990, timedelta(minutes=5),
+            )
+            failed_expiry = record.expires_at
+            if failed_expiry.utcoffset() is None:
+                failed_expiry = failed_expiry.replace(tzinfo=UTC)
+
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            assert await service.cancel_temporary_role_grant(
+                record.id, expected_expires_at=failed_expiry,
+                previous_expires_at=previous_expiry,
+                previous_granted_by=previous_actor,
+            )
+            stored = await session.get(TemporaryDiscordRole, record.id)
+            if has_previous:
+                assert stored is not None
+                stored_expiry = stored.expires_at
+                if stored_expiry.utcoffset() is None:
+                    stored_expiry = stored_expiry.replace(tzinfo=UTC)
+                assert stored_expiry == previous_expiry
+                assert stored.granted_by == previous_actor
+            else:
+                assert stored is None
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 990,
+            ).order_by(AuditLogEntry.id))).all())
+            assert events[-1].event_type == "temporary_role_grant_failed"
+            assert events[-1].actor_id == 9990
+            assert events[-1].target_id == 5990
+            assert events[-1].details["previous_expiry_restored"] is has_previous
+    finally:
+        await engine.dispose()
