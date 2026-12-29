@@ -810,7 +810,7 @@ def test_discord_role_outcome_classification_preserves_expiry_only_for_ambiguous
 
 @pytest.mark.asyncio
 async def test_definite_temporary_role_grant_rejection_has_distinct_audit_event():
-    from datetime import UTC
+    from datetime import UTC, timedelta
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.models import AuditLogEntry, Base, TemporaryDiscordRole
