@@ -602,6 +602,9 @@ class RoleLifecycleService:
             .execution_options(populate_existing=True)
         )
         if item is None:
+            # The advisory lock is transaction-scoped; end this read-only transaction
+            # on a stale version so callers that reuse the session do not retain it.
+            await self.session.rollback()
             return False
         statement = delete(TemporaryDiscordRole).where(
             TemporaryDiscordRole.id == record_id,
@@ -609,6 +612,7 @@ class RoleLifecycleService:
         )
         result = await self.session.execute(statement)
         if not result.rowcount:
+            await self.session.rollback()
             return False
         self.session.add(AuditLogEntry(
             guild_id=item.guild_id, event_type="temporary_role_expired",
