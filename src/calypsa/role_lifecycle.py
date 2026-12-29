@@ -1,5 +1,6 @@
 """Persistent Discord role lifecycle services."""
 from __future__ import annotations
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -622,9 +623,9 @@ class RoleLifecycleService:
             ))
             await self.session.commit()
             return True
-        except BaseException:
+        except (Exception, asyncio.CancelledError):
             # Release the transaction-scoped advisory lock even if a query or
-            # commit fails and the caller keeps this session open.
+            # commit fails or the task is cancelled while the caller keeps this session open.
             await self.session.rollback()
             raise
 
