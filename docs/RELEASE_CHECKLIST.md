@@ -1613,7 +1613,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify the member-join fail-closed gate skips all three role reapplication paths.
 - [x] Add three regression cases; Python 3.11/3.12/3.13 each pass 1,520 tests (39 PostgreSQL-only tests skipped); PostgreSQL integration passes.
 - [x] PR #239 and post-merge CI #52528295590 / #52528621502: 7/7 jobs SUCCESS each; Gemini and Nemotron reviews succeed without actionable findings.
-- [x] Production Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` report SUCCESS; perform final post-docs health check before release closeout.
+- [x] Code deployments Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS. Docs PR #240 deployments Bot `e812556d-5cfa-47a7-ace8-3ac36e10713e`, API `1c6ae18e-bc17-4724-ab06-e9ef6cde2089`, Dashboard `50511685-9a09-4986-a10e-128337d02b7d`, PostgreSQL unchanged; all SUCCESS. PR CI #52529488110 and post-merge CI #52529902206 passed 7/7; Gemini and Nemotron reviews succeeded. Final production state after Part 731 documentation reconciliation (PR #244): Bot `a7aa53e6-7147-45a9-a43b-f9d8ed11ac19`, API `9785cee6-48a2-4531-81f5-5268a2f595f7`, Dashboard `7f163376-8840-4d8b-98b9-f27cb3cf2a16`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - [x] No destructive database action or deletion.
 
 
