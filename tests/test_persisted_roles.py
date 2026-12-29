@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import textwrap
 from types import SimpleNamespace
 
 import pytest
@@ -261,7 +262,7 @@ async def test_apply_autorole_holds_quarantine_lock_through_discord_role_edit(mo
 
 
 def test_member_join_gates_every_role_assignment_on_successful_quarantine_screening():
-    tree = ast.parse(inspect.getsource(CalypsaBot.on_member_join))
+    tree = ast.parse(textwrap.dedent(inspect.getsource(CalypsaBot.on_member_join)))
     guarded = next(
         node for node in ast.walk(tree)
         if isinstance(node, ast.If)
