@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 729. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 730. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -271,3 +271,13 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52521772184 and post-merge CI #52522183870 passed all seven jobs. Python 3.11/3.12/3.13 each passed 1,517 tests; 39 PostgreSQL-only cases were skipped in the unit-test matrix and covered by the PostgreSQL integration job. Gemini and Nemotron reviews found no actionable remediation.
 - Production deployments: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS. Environment health 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. Bot runtime confirmed DB connection, Discord login, 2 guilds, scheduler and encrypted backup upload; API readiness succeeded; Dashboard `/health/ready` returned HTTP 200.
 - No command/RBAC/audit/schema/migration/API/Dashboard contract changes. Issue #235 completed. No data, backup, branch, service or database content was deleted.
+
+
+## Part 730 completed (2026-12-29)
+
+- Follow-up audit of Part 729 found that missing quarantine role, missing Calypsa Manage Roles, or an unmanageable quarantine role caused `quarantine_if_new()` to write `quarantine_failed` but return `False`. The member-join handler then treated the screening as cleared and could continue role reapplication.
+- Fixed by committing the existing audit event and raising `QuarantineError`; the existing `on_member_join` broad fail-closed boundary sets `quarantine_check_failed` and skips snapshot restore, autorole and staff-managed persisted roles. Definite Discord rejection and ambiguous outcomes retain their existing failed/unknown records.
+- Regression coverage: missing role, missing Manage Roles, and role hierarchy; all assert no role assignment and preserved audit reason.
+- PR #239 merged as `e1f02d7025de7ff5f636ad3ab10a0934ed94aac9`. PR CI #52528295590 and post-merge CI #52528621502 passed 7/7; Python 3.11/3.12/3.13 each passed 1,520 tests with 39 PostgreSQL-only tests skipped; PostgreSQL restore integration passed. Gemini and Nemotron reviews succeeded with no actionable findings.
+- Production deployments: Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. Final production health verification after docs rollout remains required.
+- No prefix/slash command, help, RBAC, audit schema, database schema/migration, API/Dashboard contract changes. No data, backup, branch, service or database content deleted.
