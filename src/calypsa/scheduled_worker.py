@@ -349,9 +349,14 @@ class ScheduledJobWorker:
             await member.add_roles(role, reason=f"Dashboard temporary role grant by {actor} ({actor_id})")
         except (discord.Forbidden, discord.HTTPException) as exc:
             if not discord_role_outcome_is_ambiguous(exc):
+                expected_expiry = item.expires_at
+                # SQLite strips timezone metadata from DateTime round-trips;
+                # production PostgreSQL timestamps are already UTC-aware.
+                if expected_expiry.utcoffset() is None:
+                    expected_expiry = expected_expiry.replace(tzinfo=UTC)
                 async with self.database.session() as session:
                     await RoleLifecycleService(session).cancel_temporary_role_grant(
-                        item.id, expected_expires_at=item.expires_at,
+                        item.id, expected_expires_at=expected_expiry,
                         previous_expires_at=previous_expiry,
                         previous_granted_by=previous_granted_by,
                     )
