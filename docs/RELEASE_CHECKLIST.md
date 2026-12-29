@@ -1605,3 +1605,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Merge PR #236 as `b96977181ea6c735ecb64bfd6ed4ee1e35179bb7`.
 - [x] Verify Railway Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. Runtime verified bot DB/login/2 guilds/scheduler/backup, API readiness and Dashboard `/health/ready` HTTP 200.
 - [x] Close issue #235 after production verification. No data, backups, branches, services or database content were deleted.
+
+
+## Part 730 — fail closed when enabled quarantine cannot be enforced
+
+- [x] Preserve `quarantine_failed` audit events and raise a domain error when a matching underage member cannot be quarantined due to missing role, missing Manage Roles, or role hierarchy.
+- [x] Verify the member-join fail-closed gate skips all three role reapplication paths.
+- [x] Add three regression cases; Python 3.11/3.12/3.13 each pass 1,520 tests (39 PostgreSQL-only tests skipped); PostgreSQL integration passes.
+- [x] PR #239 and post-merge CI #52528295590 / #52528621502: 7/7 jobs SUCCESS each; Gemini and Nemotron reviews succeed without actionable findings.
+- [x] Production Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` report SUCCESS; perform final post-docs health check before release closeout.
+- [x] No destructive database action or deletion.
