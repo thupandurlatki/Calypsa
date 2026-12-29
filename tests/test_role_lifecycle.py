@@ -955,3 +955,54 @@ async def test_delete_temporary_role_record_does_not_remove_timer_extended_befor
             assert expired_events == []
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_temporary_role_delete_rolls_back_after_locked_query_failure():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.get = AsyncMock(return_value=SimpleNamespace(
+        guild_id=954,
+        user_id=5005,
+        role_id=8005,
+        expires_at=datetime.now(UTC),
+    ))
+    session.scalar = AsyncMock(side_effect=RuntimeError("simulated locked re-read failure"))
+    session.rollback = AsyncMock()
+    service = RoleLifecycleService(session)
+    service._serialize_temporary_role_assignment = AsyncMock()
+
+    with pytest.raises(RuntimeError, match="simulated locked re-read failure"):
+        await service.delete_temporary_role_record(1)
+
+    service._serialize_temporary_role_assignment.assert_awaited_once_with(954, 5005, 8005)
+    session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_temporary_role_delete_rolls_back_when_cancelled_after_lock_acquisition():
+    import asyncio
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.get = AsyncMock(return_value=SimpleNamespace(
+        guild_id=955,
+        user_id=5006,
+        role_id=8006,
+        expires_at=datetime.now(UTC),
+    ))
+    session.scalar = AsyncMock(side_effect=asyncio.CancelledError())
+    session.rollback = AsyncMock()
+    service = RoleLifecycleService(session)
+    service._serialize_temporary_role_assignment = AsyncMock()
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.delete_temporary_role_record(2)
+
+    service._serialize_temporary_role_assignment.assert_awaited_once_with(955, 5006, 8006)
+    session.rollback.assert_awaited_once()
