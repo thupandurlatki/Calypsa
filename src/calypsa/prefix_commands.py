@@ -23,7 +23,9 @@ from calypsa.rbac import RBACService, RBAC_PERMISSION_CATALOG, Subject
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, recovery_outcome_is_ambiguous, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
-from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+from calypsa.role_lifecycle import (
+    RoleLifecycleError, RoleLifecycleService, discord_role_outcome_is_ambiguous,
+)
 from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_transcripts import build_ticket_transcript
@@ -2225,14 +2227,22 @@ class PrefixCommands(commands.Cog):
                 )
             try:
                 await target.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
-            except (discord.Forbidden, discord.HTTPException):
-                async with database.session() as session:
-                    await RoleLifecycleService(session).delete_temporary_role_record(
-                        record.id, expected_expires_at=record.expires_at,
-                    )
+            except (discord.Forbidden, discord.HTTPException) as exc:
+                if not discord_role_outcome_is_ambiguous(exc):
+                    async with database.session() as session:
+                        await RoleLifecycleService(session).delete_temporary_role_record(
+                            record.id, expected_expires_at=record.expires_at,
+                        )
                 raise
         except (RoleLifecycleError, discord.Forbidden, discord.HTTPException) as exc:
-            await ctx.reply(f"Temporary role assignment failed: {exc}", mention_author=False)
+            if isinstance(exc, discord.HTTPException) and discord_role_outcome_is_ambiguous(exc):
+                await ctx.reply(
+                    "Discord's response was inconclusive. Calypsa kept the temporary-role expiry "
+                    "record so any role that may have been applied can still be removed automatically.",
+                    mention_author=False,
+                )
+            else:
+                await ctx.reply(f"Temporary role assignment failed: {exc}", mention_author=False)
             return
         await ctx.reply(
             f"Granted {role.mention} to {target.mention} until "

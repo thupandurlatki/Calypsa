@@ -791,3 +791,17 @@ async def test_persisted_role_add_and_remove_share_a_transaction_advisory_lock()
     assert events == ["lock", "query", "lock", "query"]
     assert lock_keys == [expected_lock_key, expected_lock_key]
     assert session.execute.await_count == 2
+
+
+
+@pytest.mark.parametrize(
+    ("status", "ambiguous"),
+    [(403, False), (429, False), (408, True), (500, True), (502, True), (None, True), ("500", True)],
+)
+def test_discord_role_outcome_classification_preserves_expiry_only_for_ambiguous_results(
+    status, ambiguous,
+):
+    from types import SimpleNamespace
+    from calypsa.role_lifecycle import discord_role_outcome_is_ambiguous
+
+    assert discord_role_outcome_is_ambiguous(SimpleNamespace(status=status)) is ambiguous

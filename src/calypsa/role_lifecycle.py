@@ -46,6 +46,17 @@ class RoleLifecycleError(ValueError):
     """Invalid role lifecycle configuration or operation."""
 
 
+def discord_role_outcome_is_ambiguous(error: object) -> bool:
+    """Return whether Discord may have applied a role change despite its response.
+
+    Definite 4xx rejections (including Forbidden and rate limits) did not apply
+    the requested mutation. A timeout, missing status, or 5xx can represent a
+    lost response after Discord already applied it, so durable expiry tracking
+    must be retained.
+    """
+    status = getattr(error, "status", None)
+    return type(status) is not int or status == 408 or status >= 500
+
 
 PERSISTENT_ROLE_BLOCKED_PERMISSION_FLAGS = (
     "administrator", "manage_guild", "manage_roles", "manage_channels",

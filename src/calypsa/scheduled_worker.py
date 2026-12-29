@@ -334,11 +334,14 @@ class ScheduledJobWorker:
             raise SchedulerError("The selected role is at or above your highest role.")
         if not guild.me.guild_permissions.manage_roles:
             raise SchedulerError("Calypsa needs Manage Roles permission.")
-        await member.add_roles(role, reason=f"Dashboard temporary role grant by {actor} ({actor_id})")
+        # Persist the expiry before the Discord side effect. The expiry worker
+        # locks and rechecks this row before removal; writing afterward could
+        # let it remove a freshly re-granted role while the extension is saved.
         async with self.database.session() as session:
             item = await RoleLifecycleService(session).grant_temporary_role(
                 guild_id, user_id, role_id, actor_id, timedelta(seconds=duration_seconds),
             )
+        await member.add_roles(role, reason=f"Dashboard temporary role grant by {actor} ({actor_id})")
         return int(item.id)
 
     async def _execute_structure_restore(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:

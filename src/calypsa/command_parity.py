@@ -17,7 +17,9 @@ from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.moderation import ModerationError, ModerationService
 from calypsa.models import CommunityTicket
 from calypsa.rbac import RBACService, Subject
-from calypsa.role_lifecycle import RoleLifecycleError, RoleLifecycleService
+from calypsa.role_lifecycle import (
+    RoleLifecycleError, RoleLifecycleService, discord_role_outcome_is_ambiguous,
+)
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
 from calypsa.structure_recovery import StructureRecoveryError, StructureRecoveryService, recovery_outcome_is_ambiguous, restore_structure_snapshot, validate_recovery_preconditions, validate_recovery_resolution
@@ -628,12 +630,21 @@ async def roles_temp(interaction: discord.Interaction, member: discord.Member, r
         record = await RoleLifecycleService(session).grant_temporary_role(guild.id, member.id, role.id, actor.id, timedelta(minutes=minutes))
     try:
         await member.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
-    except (discord.Forbidden, discord.HTTPException):
-        async with db.session() as session:
-            await RoleLifecycleService(session).delete_temporary_role_record(
-                record.id, expected_expires_at=record.expires_at,
+    except (discord.Forbidden, discord.HTTPException) as exc:
+        if not discord_role_outcome_is_ambiguous(exc):
+            async with db.session() as session:
+                await RoleLifecycleService(session).delete_temporary_role_record(
+                    record.id, expected_expires_at=record.expires_at,
+                )
+        if discord_role_outcome_is_ambiguous(exc):
+            await interaction.response.send_message(
+                "Discord's response was inconclusive. Calypsa kept the temporary-role expiry "
+                "record so any role that may have been applied can still be removed automatically.",
+                ephemeral=True,
             )
-        await interaction.response.send_message("Discord rejected the role assignment.", ephemeral=True); return
+        else:
+            await interaction.response.send_message("Discord rejected the role assignment.", ephemeral=True)
+        return
     await interaction.response.send_message(f"Granted {role.mention} to {member.mention} until {discord.utils.format_dt(record.expires_at, style='R')}.", ephemeral=True)
 
 

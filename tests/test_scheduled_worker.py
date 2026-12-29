@@ -807,3 +807,76 @@ async def test_dashboard_global_slowmode_worker_includes_forum_and_media_channel
         assert applied == [(message_channel.id, actor.id, 90)]
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_temporary_role_expiry_is_persisted_before_discord_assignment():
+    from calypsa.models import TemporaryDiscordRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+
+    class FakeRole:
+        id = 903
+        managed = False
+        position = 2
+
+        def is_default(self):
+            return False
+
+        def __ge__(self, other):
+            return self.position >= other.position
+
+    class FakeMember:
+        def __init__(self, member_id, top_position=5):
+            self.id = member_id
+            self.top_role = SimpleNamespace(position=top_position)
+
+        async def add_roles(self, role, *, reason):
+            assert role.id == 903
+            assert "Dashboard temporary role grant" in reason
+            async with sessions() as session:
+                stored = await session.scalar(select(TemporaryDiscordRole).where(
+                    TemporaryDiscordRole.guild_id == 900,
+                    TemporaryDiscordRole.user_id == 901,
+                    TemporaryDiscordRole.role_id == role.id,
+                ))
+            assert stored is not None, "expiry tracking must be durable before Discord is mutated"
+            self.expiry_seen_during_add = stored.expires_at
+
+    role = FakeRole()
+    actor = FakeMember(902, top_position=8)
+    target = FakeMember(901)
+    bot_member = SimpleNamespace(
+        top_role=SimpleNamespace(position=10),
+        guild_permissions=SimpleNamespace(manage_roles=True),
+    )
+    guild = SimpleNamespace(
+        id=900,
+        owner_id=999,
+        me=bot_member,
+        get_member=lambda member_id: {901: target, 902: actor}.get(member_id),
+        get_role=lambda role_id: role if role_id == role.id else None,
+    )
+    bot = SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None)
+    worker = ScheduledJobWorker(bot, database)
+
+    try:
+        record_id = await worker._execute_role_action(
+            guild.id,
+            {"action": "temporary_grant", "actor_id": actor.id, "user_id": target.id,
+             "role_id": role.id, "duration_seconds": 3600},
+            79,
+        )
+        assert record_id > 0
+        assert isinstance(target.expiry_seen_during_add, datetime)
+        async with sessions() as session:
+            stored = await session.get(TemporaryDiscordRole, record_id)
+            assert stored is not None
+            assert stored.expires_at == target.expiry_seen_during_add
+    finally:
+        await engine.dispose()
