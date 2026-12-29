@@ -2453,3 +2453,8 @@ The member-join lifecycle now gates snapshot restoration, autorole and staff-man
 PR #236 merged as `b96977181ea6c735ecb64bfd6ed4ee1e35179bb7`. PR CI #52521772184 and post-merge CI #52522183870 passed all seven jobs; Python 3.11/3.12/3.13 each passed 1,517 tests with 39 PostgreSQL-only tests skipped in the non-PostgreSQL suite. Gemini 3.5 Flash-Lite and Nemotron 3.5 Lightning reviews found no blocking or actionable remediation.
 
 Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-a646-6f46eb5b69b0`, Dashboard `a901529f-9997-4512-a1fd-6be9697b1f4e`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS, 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. Runtime confirmed bot database connection, Discord login, 2 guilds, scheduler startup and encrypted backup upload; API healthcheck succeeded and Dashboard `/health/ready` returned HTTP 200. No traceback or application ERROR messages were found in the new Bot/API/Dashboard deployments.
+
+
+### Part 730 — fail closed when enabled quarantine cannot be enforced
+
+When an enabled account-age quarantine policy matches an underage member but its configured role is missing, Calypsa lacks Manage Roles, or role hierarchy prevents assignment, the service preserves the `quarantine_failed` audit event and raises a screening error. The member-join fail-closed gate then suppresses snapshot restoration, autorole and staff-managed persisted-role restoration. Existing definite Discord rejection and ambiguous-outcome handling is unchanged.
