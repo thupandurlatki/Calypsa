@@ -19,6 +19,7 @@ from calypsa.models import CommunityTicket
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import (
     RoleLifecycleError, RoleLifecycleService, discord_role_outcome_is_ambiguous,
+    temporary_role_grant_is_safe,
 )
 from calypsa.security import QuarantineError, QuarantineService
 from calypsa.security_monitor import SecurityError, SecurityService
@@ -631,6 +632,16 @@ async def roles_temp(interaction: discord.Interaction, member: discord.Member, r
         previous_expiry, previous_granted_by = await service.prepare_temporary_role_grant(
             guild.id, member.id, role.id,
         )
+        if not temporary_role_grant_is_safe(
+            already_has_role=(role in member.roles),
+            existing_expiry=previous_expiry,
+        ):
+            await interaction.response.send_message(
+                "Member already has this role without a tracked temporary expiry; "
+                "refusing to schedule its removal.",
+                ephemeral=True,
+            )
+            return
         record = await service.grant_temporary_role(
             guild.id, member.id, role.id, actor.id, timedelta(minutes=minutes),
         )

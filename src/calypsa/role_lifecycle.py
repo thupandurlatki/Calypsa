@@ -58,6 +58,13 @@ def discord_role_outcome_is_ambiguous(error: object) -> bool:
     return type(status) is not int or status == 408 or status >= 500
 
 
+def temporary_role_grant_is_safe(
+    *, already_has_role: bool, existing_expiry: datetime | None,
+) -> bool:
+    """Never attach an expiry timer to a role that was already permanent."""
+    return not already_has_role or existing_expiry is not None
+
+
 PERSISTENT_ROLE_BLOCKED_PERMISSION_FLAGS = (
     "administrator", "manage_guild", "manage_roles", "manage_channels",
     "manage_webhooks", "ban_members", "kick_members", "moderate_members",

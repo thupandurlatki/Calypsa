@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 from calypsa.models import GuildAutoRole, PersistedDiscordRole, ReactionRole, TemporaryDiscordRole
 from calypsa.role_lifecycle import RoleLifecycleService, RoleLifecycleError
@@ -877,3 +879,24 @@ async def test_definite_temporary_role_grant_rejection_restores_previous_timer_w
             assert events[-1].details["previous_expiry_restored"] is has_previous
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.parametrize(
+    ("already_has_role", "existing_expiry", "expected"),
+    [
+        (False, None, True),
+        (True, None, False),
+        (True, datetime.now(UTC), True),
+        (False, datetime.now(UTC), True),
+    ],
+)
+def test_temporary_role_grant_does_not_expire_a_preexisting_permanent_role(
+    already_has_role, existing_expiry, expected,
+):
+    from calypsa.role_lifecycle import temporary_role_grant_is_safe
+
+    assert temporary_role_grant_is_safe(
+        already_has_role=already_has_role,
+        existing_expiry=existing_expiry,
+    ) is expected

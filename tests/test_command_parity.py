@@ -586,3 +586,27 @@ def test_ticket_close_slash_archives_complete_transcript_before_closing():
     assert '"ticket_closed"' in source
     assert '"ticket_channel_delete_failed"' in source
     assert source.index("await service.close_ticket(") < source.index("await interaction.channel.delete(delay=10)")
+
+
+
+def test_temporary_role_prefix_and_slash_reject_untracked_preexisting_roles():
+    import inspect
+    from calypsa.command_parity import roles_temp
+    from calypsa.prefix_commands import PrefixCommands
+
+    slash_source = inspect.getsource(roles_temp.callback)
+    prefix_source = inspect.getsource(PrefixCommands.roles_temp_prefix.callback)
+
+    assert "temporary_role_grant_is_safe" in slash_source
+    assert "already_has_role=(role in member.roles)" in slash_source
+    assert "Member already has this role without a tracked temporary expiry" in slash_source
+    assert slash_source.index("temporary_role_grant_is_safe") < slash_source.index(
+        "grant_temporary_role("
+    )
+
+    assert "temporary_role_grant_is_safe" in prefix_source
+    assert "already_has_role=(role in target.roles)" in prefix_source
+    assert "Member already has this role without a tracked temporary expiry" in prefix_source
+    assert prefix_source.index("temporary_role_grant_is_safe") < prefix_source.index(
+        "grant_temporary_role("
+    )
