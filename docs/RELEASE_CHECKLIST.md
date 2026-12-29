@@ -1660,11 +1660,13 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 735 — temporary-role failed-grant rollback lock cleanup
 
-- [ ] Stale expected expiry after lock acquisition rolls back and returns `False`.
-- [ ] Query, mutation, audit, commit failures and task cancellation roll back and re-raise.
-- [ ] Existing prior expiry/actor restoration remains intact on definite grant rejection.
-- [ ] Regression tests cover stale-version, exception and cancellation paths.
-- [ ] Prefix/slash/Dashboard temporary-role grant paths and expiry worker remain aligned; no command/help/RBAC/audit contract drift.
-- [ ] Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container builds pass.
-- [ ] Production Bot/API/Dashboard deployments and service health are verified; PostgreSQL remains unchanged.
-- [ ] No data, backups, branches, services or existing database records deleted.
+- [x] Stale expected expiry after lock acquisition rolls back and returns `False`.
+- [x] Query, mutation, audit, commit failures and task cancellation roll back and re-raise.
+- [x] Existing prior expiry/actor restoration remains intact on definite grant rejection.
+- [x] Regression tests cover stale-version, exception and cancellation paths; PostgreSQL integration proves stale rollback releases the cross-session advisory lock.
+- [x] Prefix/slash/Dashboard temporary-role grant paths and expiry worker remain aligned; no command/help/RBAC/audit contract drift.
+- [x] Python 3.11/3.12/3.13 each passed 1,549 tests / 42 skipped; PostgreSQL integration, Dashboard build, security-quality and container builds passed.
+- [x] PR #258 merged as `dbee5d4d86e232344dbaee2735276c061f4971c1`; CI #52554724317 passed 7/7; Gemini and Nemotron reviews completed.
+- [x] Production Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work.
+- [x] API and Dashboard readiness verifiers returned HTTP 200 with database connected; Bot verifier found zero ERROR/Traceback matches over 60 seconds.
+- [x] No data, backups, branches, services or existing database records deleted.
