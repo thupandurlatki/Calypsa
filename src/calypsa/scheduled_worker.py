@@ -29,8 +29,7 @@ from calypsa.models import ChannelLockState
 from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import (
-    RoleLifecycleError, RoleLifecycleService, discord_role_outcome_is_ambiguous,
-    temporary_role_grant_is_safe,
+    RoleLifecycleService, discord_role_outcome_is_ambiguous, temporary_role_grant_is_safe,
 )
 from calypsa.security import QuarantineService
 from calypsa.structure_recovery import recovery_outcome_is_ambiguous, restore_structure_snapshot, StructureRecoveryService
