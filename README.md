@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 730 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 731 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2458,3 +2458,8 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 ### Part 730 — fail closed when enabled quarantine cannot be enforced
 
 When an enabled account-age quarantine policy matches an underage member but its configured role is missing, Calypsa lacks Manage Roles, or role hierarchy prevents assignment, the service preserves the `quarantine_failed` audit event and raises a screening error. The member-join fail-closed gate then suppresses snapshot restoration, autorole and staff-managed persisted-role restoration. Existing definite Discord rejection and ambiguous-outcome handling is unchanged.
+
+
+### Part 731 — block role grants after definite quarantine assignment rejection
+
+When Discord definitively rejects an enabled quarantine policy's role assignment, Calypsa preserves the durable `failed` record and `quarantine_failed` audit event, then raises a screening error. The existing member-join fail-closed boundary skips snapshot restoration, autorole and staff-managed persisted-role restoration. Ambiguous Discord outcomes remain `unknown`; successful enforcement remains `active`. A later distinct join can retry enforcement while the policy remains enabled; no automatic replay of the rejected Discord action is introduced.
