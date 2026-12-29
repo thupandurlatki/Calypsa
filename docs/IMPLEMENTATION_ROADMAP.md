@@ -6717,3 +6717,15 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 - [x] Code PR #239 merged as `e1f02d7025de7ff5f636ad3ab10a0934ed94aac9`; PR CI #52528295590 and post-merge CI #52528621502 passed all seven jobs. Python 3.11/3.12/3.13 each passed 1,520 tests with 39 PostgreSQL-only tests skipped in the unit matrix; PostgreSQL restore integration passed. Gemini and Nemotron review jobs succeeded without actionable findings.
 - [x] Production Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; final environment health and pending-work verification still required after this docs deployment.
 - [x] No database data, backups, branches, services or existing database records were deleted.
+
+
+### Part 731 — block role grants after definite quarantine assignment rejection
+
+- [x] Preserve the durable `failed` quarantine record and existing `quarantine_failed` audit event when Discord rejects role assignment with Forbidden or a non-ambiguous 4xx response.
+- [x] Raise `QuarantineError` after commit so the existing member-join fail-closed handler suppresses snapshot restoration, autorole and staff-managed persisted-role restoration.
+- [x] Preserve ambiguous outcomes as `unknown`, successful outcomes as `active`, and retry only on a later distinct join while the policy remains enabled.
+- [x] Add regression coverage for Forbidden and definite 4xx rejection, verifying the failed record, audit reason and absence of a successful return.
+- [x] Compatibility review: no prefix/slash commands, help/usage, RBAC, audit event schema, DB schema/migrations, API/Dashboard contracts or worker lifecycle changes.
+- [x] Code PR #242 CI #52530046540 passed all seven jobs; Gemini and Nemotron reviews succeeded without actionable findings. Post-merge CI #52530426314 is pending final verification.
+- [x] Production Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` reached SUCCESS; final health verification after docs rollout required.
+- [x] No data, backups, branches, services or database records deleted.
