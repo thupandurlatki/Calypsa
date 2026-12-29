@@ -6763,9 +6763,13 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 
 ## Phase 16 — Release Verification (Part 735): temporary-role rollback lock cleanup
 
-- [ ] Ensure `cancel_temporary_role_grant()` rolls back and returns `False` when its expected expiry version is stale after acquiring the shared assignment lock.
-- [ ] Ensure query, mutation, audit, commit failures and task cancellation roll back and re-raise, releasing the transaction-scoped advisory lock for reusable sessions.
-- [ ] Preserve successful rollback semantics, including restoration of a prior expiry timestamp and granting actor.
-- [ ] Test stale-version, unexpected query failure and cancellation paths; run the Python 3.11/3.12/3.13 and PostgreSQL integration matrices.
-- [ ] Compatibility pass: temporary-role prefix/slash/Dashboard paths, expiry worker, shared advisory lock, audit event, RBAC, help/usage and service lifecycle remain consistent.
-- [ ] No schema/migration or public API/command contract changes.
+- [x] Ensure `cancel_temporary_role_grant()` rolls back and returns `False` when its expected expiry version is stale after acquiring the shared assignment lock.
+- [x] Ensure query, mutation, audit, commit failures and task cancellation roll back and re-raise, releasing the transaction-scoped advisory lock for reusable sessions.
+- [x] Preserve successful rollback semantics, including restoration of a prior expiry timestamp and granting actor.
+- [x] Test stale-version, unexpected query failure and cancellation paths; Python 3.11/3.12/3.13 each passed 1,549 tests / 42 skipped; PostgreSQL integration passed.
+- [x] Compatibility pass: temporary-role prefix/slash/Dashboard paths, expiry worker, shared advisory lock, audit event, RBAC, help/usage and service lifecycle remain consistent.
+- [x] No schema/migration or public API/command contract changes.
+- [x] PR #258 merged as `dbee5d4d86e232344dbaee2735276c061f4971c1`; CI #52554724317 passed 7/7; Gemini and Nemotron reviews completed, feedback addressed.
+- [x] Railway Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work.
+- [x] API and Dashboard readiness verifiers returned HTTP 200 with database connected; Bot runtime verifier found zero ERROR/Traceback matches over 60 seconds.
+- [x] No data, backups, branches, services or existing database records deleted.
