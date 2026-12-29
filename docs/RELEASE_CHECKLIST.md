@@ -1645,3 +1645,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Python 3.11/3.12/3.13: 1,543 passed / 40 skipped each; PostgreSQL restore integration, Dashboard build, security-quality and container builds pass. PR #250 and post-merge CI #52542876868: 7/7 jobs; Gemini and Nemotron review succeed.
 - [x] Production Bot `cbfbd09f-bcb7-466b-bdd1-48cc09f3ade5`, API `7b49464b-22c9-43a9-833c-326cd62e5ec8`, Dashboard `8d1dccbe-2a45-46ff-a327-6537ae2f0ac0`, PostgreSQL unchanged; all SUCCESS. API and Dashboard readiness verifiers pass; Bot logs confirm login, 2 guilds, scheduler and encrypted backup with no ERROR/Traceback/Exception matches.
 - [x] No schema/migration or Dashboard API contract change. No data, backups, branches, services or existing database records deleted.
+
+## Part 734 — concurrency-safe temporary-role expiry deletion
+
+- [x] Acquire the same PostgreSQL advisory lock used by grant/extension before re-reading and deleting an expiry record.
+- [x] Pin the exact expiry version observed before lock acquisition; a concurrent extension causes a safe false return instead of deleting the newer timer.
+- [x] Roll back stale/no-rowcount outcomes and unexpected DB/audit/commit failures; rollback and propagate cancellation so transaction-scoped locks are released.
+- [x] Tests: Python 3.11/3.12/3.13 each 1,546 passed / 41 skipped; PostgreSQL role-lifecycle concurrency suite 6/6 passed, including cross-session extension-vs-delete and lock-release checks.
+- [x] PR #253/#254 and post-merge CI #52547590117, #52549049739, #52548067139 and #52549511629 all passed 7/7; Gemini and Nemotron reviews completed, findings addressed.
+- [x] Production Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b58d83-3ab5-4342-a53d-ddd602c4509d`, Dashboard `61752030-ab5f-4847-8685-bd35b898fd30`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS. 4/4 online, zero warnings/criticals/recent failures and no pending work.
+- [x] Railway verifiers: API `/health/ready` HTTP 200 with database connected; Dashboard public `/health/ready` HTTP 200 with database connected; Bot temporary-role expiry worker logged zero cleanup-failure matches over 60 seconds.
+- [x] No schema/migration, command, RBAC, audit-event, API or Dashboard contract changes. No data, backups, branches, services or existing database records deleted.
