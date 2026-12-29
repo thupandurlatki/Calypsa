@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import delete, func, select
@@ -221,5 +222,54 @@ async def test_legacy_reaction_mapping_waits_for_panel_publish_and_then_fails_cl
             *(task for task in (legacy_task, panel_task) if task is not None),
             return_exceptions=True,
         )
+        await _clear_guild(session_factory, guild_id)
+        await engine.dispose()
+
+
+
+async def test_temporary_role_grant_and_expiry_share_advisory_lock_across_sessions():
+    engine = create_async_engine(_database_url(), pool_size=5, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_761
+    user_id, role_id, actor_id = guild_id + 1, guild_id + 2, guild_id + 3
+    lock_name = (
+        f"calypsa:temporary-role:guild:{guild_id}:user:{user_id}:role:{role_id}"
+    )
+    lock_hash = func.hashtextextended(lock_name, 0)
+
+    async def try_lock() -> bool:
+        async with session_factory() as probe, probe.begin():
+            return bool(await probe.scalar(
+                select(func.pg_try_advisory_xact_lock(lock_hash))
+            ))
+
+    try:
+        await _clear_guild(session_factory, guild_id)
+        async with session_factory() as grant_session:
+            service = RoleLifecycleService(grant_session)
+            assert await service.prepare_temporary_role_grant(
+                guild_id, user_id, role_id,
+            ) == (None, None)
+            assert await try_lock() is False, "grant preparation must hold the shared assignment lock"
+            record = await service.grant_temporary_role(
+                guild_id, user_id, role_id, actor_id, timedelta(minutes=5),
+            )
+        assert await try_lock() is True, "grant commit must release the transaction lock"
+
+        async with session_factory() as session, session.begin():
+            stored = await session.get(TemporaryDiscordRole, record.id)
+            assert stored is not None
+            stored.expires_at = stored.expires_at - timedelta(minutes=10)
+
+        async with session_factory() as expiry_session:
+            service = RoleLifecycleService(expiry_session)
+            locked = await service.lock_due_temporary_role(record.id)
+            assert locked is not None
+            assert await try_lock() is False, "expiry processing must hold the same assignment lock"
+            assert await service.delete_temporary_role_record(
+                record.id, expected_expires_at=locked.expires_at,
+            )
+        assert await try_lock() is True, "expiry commit must release the transaction lock"
+    finally:
         await _clear_guild(session_factory, guild_id)
         await engine.dispose()
