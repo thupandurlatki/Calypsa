@@ -400,6 +400,17 @@ class ScheduledJobWorker:
             try:
                 resource, warnings = await restore_structure_snapshot(guild, snapshot, reason=reason)
                 await service.mark_recovered(guild_id, snapshot.id, actor_id, resource.id, warnings=warnings)
+            except asyncio.CancelledError:
+                # Cancellation can arrive after Discord created the resource but
+                # before its ID was durably recorded. Keep the snapshot locked
+                # for manual reconciliation and emit the same explicit
+                # ambiguous-outcome audit event as a lost Discord response.
+                await service.record_failure(
+                    guild_id, snapshot.id, actor_id,
+                    "Recovery worker was cancelled while the Discord outcome may be unknown.",
+                    outcome_unknown=True,
+                )
+                raise
             except Exception as exc:
                 await service.record_failure(
                     guild_id, snapshot.id, actor_id, str(exc)[:2000],
