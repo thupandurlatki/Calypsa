@@ -2222,6 +2222,9 @@ class PrefixCommands(commands.Cog):
                 return
             async with database.session() as session:
                 service = RoleLifecycleService(session)
+                previous_expiry, previous_granted_by = await service.prepare_temporary_role_grant(
+                    guild.id, target.id, role.id,
+                )
                 record = await service.grant_temporary_role(
                     guild.id, target.id, role.id, actor.id, timedelta(minutes=minutes)
                 )
@@ -2232,6 +2235,8 @@ class PrefixCommands(commands.Cog):
                     async with database.session() as session:
                         await RoleLifecycleService(session).cancel_temporary_role_grant(
                             record.id, expected_expires_at=record.expires_at,
+                            previous_expires_at=previous_expiry,
+                            previous_granted_by=previous_granted_by,
                         )
                 raise
         except (RoleLifecycleError, discord.Forbidden, discord.HTTPException) as exc:

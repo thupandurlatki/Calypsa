@@ -627,7 +627,13 @@ async def roles_temp(interaction: discord.Interaction, member: discord.Member, r
     if not guild.me or not guild.me.guild_permissions.manage_roles:
         await interaction.response.send_message("Calypsa needs the Manage Roles permission.", ephemeral=True); return
     async with db.session() as session:
-        record = await RoleLifecycleService(session).grant_temporary_role(guild.id, member.id, role.id, actor.id, timedelta(minutes=minutes))
+        service = RoleLifecycleService(session)
+        previous_expiry, previous_granted_by = await service.prepare_temporary_role_grant(
+            guild.id, member.id, role.id,
+        )
+        record = await service.grant_temporary_role(
+            guild.id, member.id, role.id, actor.id, timedelta(minutes=minutes),
+        )
     try:
         await member.add_roles(role, reason=f"Temporary role granted by {actor} for {minutes} minutes")
     except (discord.Forbidden, discord.HTTPException) as exc:
@@ -635,6 +641,8 @@ async def roles_temp(interaction: discord.Interaction, member: discord.Member, r
             async with db.session() as session:
                 await RoleLifecycleService(session).cancel_temporary_role_grant(
                     record.id, expected_expires_at=record.expires_at,
+                    previous_expires_at=previous_expiry,
+                    previous_granted_by=previous_granted_by,
                 )
         if discord_role_outcome_is_ambiguous(exc):
             await interaction.response.send_message(

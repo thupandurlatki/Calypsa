@@ -412,6 +412,42 @@ class RoleLifecycleService:
             )
         return matches[0] if matches else None
 
+    async def _serialize_temporary_role_assignment(
+        self, guild_id: int, user_id: int, role_id: int,
+    ) -> None:
+        """Serialize grants, failed-grant rollback and expiry for one role/member pair."""
+        get_bind = getattr(self.session, "get_bind", None)
+        if not callable(get_bind):
+            return
+        bind = get_bind()
+        if bind.dialect.name != "postgresql":
+            return
+        lock_name = (
+            f"calypsa:temporary-role:guild:{guild_id}:user:{user_id}:role:{role_id}"
+        )
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_name, 0)))
+        )
+
+    async def prepare_temporary_role_grant(
+        self, guild_id: int, user_id: int, role_id: int,
+    ) -> tuple[datetime | None, int | None]:
+        """Capture the prior timer under the same lock used by grants and expiry."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        user_id = self._validate_id(user_id, "Member ID")
+        role_id = self._validate_id(role_id, "Role ID")
+        await self._serialize_temporary_role_assignment(guild_id, user_id, role_id)
+        existing = await self.session.scalar(
+            select(TemporaryDiscordRole).where(
+                TemporaryDiscordRole.guild_id == guild_id,
+                TemporaryDiscordRole.user_id == user_id,
+                TemporaryDiscordRole.role_id == role_id,
+            ).with_for_update().execution_options(populate_existing=True)
+        )
+        if existing is None:
+            return None, None
+        return existing.expires_at, existing.granted_by
+
     async def grant_temporary_role(self, guild_id: int, user_id: int, role_id: int,
                                    actor_id: int, duration: timedelta) -> TemporaryDiscordRole:
         guild_id = self._validate_id(guild_id, "Guild ID")
@@ -420,6 +456,7 @@ class RoleLifecycleService:
         actor_id = self._validate_id(actor_id, "Actor ID")
         if not isinstance(duration, timedelta) or not timedelta(minutes=1) <= duration <= timedelta(days=30):
             raise RoleLifecycleError("Temporary role duration must be between 1 minute and 30 days.")
+        await self._serialize_temporary_role_assignment(guild_id, user_id, role_id)
         expiry = datetime.now(UTC) + duration
         values = {
             "guild_id": guild_id, "user_id": user_id, "role_id": role_id,
@@ -510,6 +547,12 @@ class RoleLifecycleService:
         cutoff = now or datetime.now(UTC)
         if not isinstance(cutoff, datetime) or cutoff.utcoffset() is None:
             raise RoleLifecycleError("Temporary role expiry cutoff must be timezone-aware.")
+        candidate = await self.session.get(TemporaryDiscordRole, record_id)
+        if candidate is None:
+            return None
+        await self._serialize_temporary_role_assignment(
+            candidate.guild_id, candidate.user_id, candidate.role_id,
+        )
         return await self.session.scalar(
             select(TemporaryDiscordRole)
             .where(
@@ -517,6 +560,7 @@ class RoleLifecycleService:
                 TemporaryDiscordRole.expires_at <= cutoff,
             )
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
 
     async def delete_temporary_role_record(
@@ -548,8 +592,10 @@ class RoleLifecycleService:
 
     async def cancel_temporary_role_grant(
         self, record_id: int, *, expected_expires_at: datetime,
+        previous_expires_at: datetime | None = None,
+        previous_granted_by: int | None = None,
     ) -> bool:
-        """Remove expiry tracking after a definite Discord grant rejection."""
+        """Undo a definitely rejected grant without discarding an older valid timer."""
         record_id = self._validate_id(
             record_id, "Temporary role record ID", maximum=2_147_483_647,
         )
@@ -558,22 +604,46 @@ class RoleLifecycleService:
             or expected_expires_at.utcoffset() is None
         ):
             raise RoleLifecycleError("Expected expiry timestamp must be timezone-aware.")
-        item = await self.session.get(TemporaryDiscordRole, record_id)
-        if item is None:
+        if previous_expires_at is not None and (
+            not isinstance(previous_expires_at, datetime)
+            or previous_expires_at.utcoffset() is None
+        ):
+            raise RoleLifecycleError("Previous expiry timestamp must be timezone-aware.")
+        if (previous_expires_at is None) != (previous_granted_by is None):
+            raise RoleLifecycleError("Previous temporary-role expiry and actor must be supplied together.")
+        if previous_granted_by is not None:
+            previous_granted_by = self._validate_id(previous_granted_by, "Previous grant actor ID")
+        candidate = await self.session.get(TemporaryDiscordRole, record_id)
+        if candidate is None:
             return False
-        result = await self.session.execute(
-            delete(TemporaryDiscordRole).where(
+        await self._serialize_temporary_role_assignment(
+            candidate.guild_id, candidate.user_id, candidate.role_id,
+        )
+        item = await self.session.scalar(
+            select(TemporaryDiscordRole).where(
                 TemporaryDiscordRole.id == record_id,
                 TemporaryDiscordRole.expires_at == expected_expires_at,
-            )
+            ).with_for_update().execution_options(populate_existing=True)
         )
-        if not result.rowcount:
+        if item is None:
             return False
+        failed_actor_id = item.granted_by
+        if previous_expires_at is None:
+            await self.session.delete(item)
+        else:
+            item.expires_at = previous_expires_at
+            item.granted_by = previous_granted_by
         self.session.add(AuditLogEntry(
             guild_id=item.guild_id, event_type="temporary_role_grant_failed",
-            actor_id=item.granted_by, target_id=item.user_id,
+            actor_id=failed_actor_id, target_id=item.user_id,
             resource_type="discord_role", resource_id=item.role_id,
-            details={"temporary_role_record_id": record_id},
+            details={
+                "temporary_role_record_id": record_id,
+                "previous_expiry_restored": previous_expires_at is not None,
+                "previous_expires_at": (
+                    previous_expires_at.isoformat() if previous_expires_at is not None else None
+                ),
+            },
         ))
         await self.session.commit()
         return True

@@ -338,7 +338,11 @@ class ScheduledJobWorker:
         # locks and rechecks this row before removal; writing afterward could
         # let it remove a freshly re-granted role while the extension is saved.
         async with self.database.session() as session:
-            item = await RoleLifecycleService(session).grant_temporary_role(
+            service = RoleLifecycleService(session)
+            previous_expiry, previous_granted_by = await service.prepare_temporary_role_grant(
+                guild_id, user_id, role_id,
+            )
+            item = await service.grant_temporary_role(
                 guild_id, user_id, role_id, actor_id, timedelta(seconds=duration_seconds),
             )
         try:
@@ -348,6 +352,8 @@ class ScheduledJobWorker:
                 async with self.database.session() as session:
                     await RoleLifecycleService(session).cancel_temporary_role_grant(
                         item.id, expected_expires_at=item.expires_at,
+                        previous_expires_at=previous_expiry,
+                        previous_granted_by=previous_granted_by,
                     )
             raise
         return int(item.id)
