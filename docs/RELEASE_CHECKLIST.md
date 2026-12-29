@@ -1667,6 +1667,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Prefix/slash/Dashboard temporary-role grant paths and expiry worker remain aligned; no command/help/RBAC/audit contract drift.
 - [x] Python 3.11/3.12/3.13 each passed 1,549 tests / 42 skipped; PostgreSQL integration, Dashboard build, security-quality and container builds passed.
 - [x] PR #258 merged as `dbee5d4d86e232344dbaee2735276c061f4971c1`; CI #52554724317 passed 7/7; Gemini and Nemotron reviews completed.
+- [x] Follow-up documentation PR #259 merged as `c6cfb1b1905be8a9016161555b9efc03c6b34b08` to restore the canonical numbered `### Part 735 — ...` roadmap heading required by the release-documentation guard. PR CI #52556969303 and post-merge CI #52557465796 passed 7/7; Python 3.11/3.12/3.13 each passed 1,549 tests / 42 skipped; Gemini and Nemotron reviews found no actionable findings.
 - [x] Production Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work.
 - [x] API and Dashboard readiness verifiers returned HTTP 200 with database connected; Bot verifier found zero ERROR/Traceback matches over 60 seconds.
 - [x] No data, backups, branches, services or existing database records deleted.
