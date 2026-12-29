@@ -1021,6 +1021,7 @@ async def test_cancel_temporary_role_grant_rolls_back_stale_expiry_after_lock():
     ))
     session.scalar = AsyncMock(return_value=None)
     session.rollback = AsyncMock()
+    session.commit = AsyncMock()
     service = RoleLifecycleService(session)
     service._serialize_temporary_role_assignment = AsyncMock()
 
@@ -1047,6 +1048,7 @@ async def test_cancel_temporary_role_grant_rolls_back_on_query_failure_or_cancel
     ))
     session.scalar = AsyncMock(side_effect=failure)
     session.rollback = AsyncMock()
+    session.commit = AsyncMock()
     service = RoleLifecycleService(session)
     service._serialize_temporary_role_assignment = AsyncMock()
 
