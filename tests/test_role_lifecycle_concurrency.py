@@ -273,3 +273,97 @@ async def test_temporary_role_grant_and_expiry_share_advisory_lock_across_sessio
     finally:
         await _clear_guild(session_factory, guild_id)
         await engine.dispose()
+
+
+async def test_temporary_role_delete_waits_for_extension_and_preserves_new_expiry(monkeypatch):
+    from datetime import UTC, datetime
+
+    engine = create_async_engine(_database_url(), pool_size=5, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_771
+    user_id, role_id, actor_id = guild_id + 1, guild_id + 2, guild_id + 3
+    lock_acquired = asyncio.Event()
+    delete_waiting = asyncio.Event()
+    release_extension = asyncio.Event()
+
+    async def extend_timer_while_holding_lock(record_id: int):
+        async with session_factory() as session:
+            service = RoleLifecycleService(session)
+            await service._serialize_temporary_role_assignment(guild_id, user_id, role_id)
+            lock_acquired.set()
+            await release_extension.wait()
+            stored = await session.get(TemporaryDiscordRole, record_id)
+            assert stored is not None
+            stored.expires_at = datetime.now(UTC) + timedelta(minutes=45)
+            await session.commit()
+
+    async def delete_timer(record_id: int) -> bool:
+        async with session_factory() as session:
+            service = RoleLifecycleService(session)
+            acquire = service._serialize_temporary_role_assignment
+
+            async def announce_then_acquire(guild: int, user: int, role: int) -> None:
+                delete_waiting.set()
+                await acquire(guild, user, role)
+
+            monkeypatch.setattr(service, "_serialize_temporary_role_assignment", announce_then_acquire)
+            deleted = await service.delete_temporary_role_record(record_id)
+            # A stale-version return must roll back its read-only transaction so
+            # the transaction-scoped advisory lock is released before session close.
+            async with session_factory() as probe, probe.begin():
+                available = await probe.scalar(
+                    select(func.pg_try_advisory_xact_lock(
+                        func.hashtextextended(
+                            f"calypsa:temporary-role:guild:{guild_id}:user:{user_id}:role:{role_id}",
+                            0,
+                        )
+                    ))
+                )
+            assert available is True, "stale cleanup must release its advisory lock"
+            return deleted
+
+    extension_task = None
+    deletion_task = None
+    try:
+        await _clear_guild(session_factory, guild_id)
+        async with session_factory() as session:
+            record = await RoleLifecycleService(session).grant_temporary_role(
+                guild_id, user_id, role_id, actor_id, timedelta(minutes=5),
+            )
+            record_id = record.id
+        async with session_factory() as session, session.begin():
+            stored = await session.get(TemporaryDiscordRole, record_id)
+            assert stored is not None
+            stored.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+
+        extension_task = asyncio.create_task(extend_timer_while_holding_lock(record_id))
+        await asyncio.wait_for(lock_acquired.wait(), timeout=5)
+        deletion_task = asyncio.create_task(delete_timer(record_id))
+        await asyncio.wait_for(delete_waiting.wait(), timeout=5)
+        await asyncio.sleep(0.05)
+        assert not deletion_task.done(), "expiry deletion must wait for the grant/extension lock"
+
+        release_extension.set()
+        await asyncio.wait_for(extension_task, timeout=5)
+        assert await asyncio.wait_for(deletion_task, timeout=5) is False
+
+        async with session_factory() as session:
+            stored = await session.get(TemporaryDiscordRole, record_id)
+            assert stored is not None
+            assert stored.expires_at > datetime.now(UTC)
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.event_type == "temporary_role_expired",
+            ))).all())
+            assert events == []
+    finally:
+        release_extension.set()
+        for task in (deletion_task, extension_task):
+            if task is not None and not task.done():
+                task.cancel()
+        await asyncio.gather(
+            *(task for task in (deletion_task, extension_task) if task is not None),
+            return_exceptions=True,
+        )
+        await _clear_guild(session_factory, guild_id)
+        await engine.dispose()

@@ -1213,7 +1213,9 @@ class CalypsaBot(commands.Bot):
                                                 record.role_id, record.user_id,
                                             )
                                             continue
-                                    await lifecycle.delete_temporary_role_record(current.id)
+                                    await lifecycle.delete_temporary_role_record(
+                                        current.id, expected_expires_at=current.expires_at,
+                                    )
                             except Exception:
                                 # One malformed/stale record or unexpected Discord failure must
                                 # not abort the remaining records in this page.

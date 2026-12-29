@@ -573,20 +573,46 @@ class RoleLifecycleService:
     async def delete_temporary_role_record(
         self, record_id: int, *, expected_expires_at: datetime | None = None,
     ) -> bool:
+        """Delete only the expiry version observed before taking the assignment lock."""
         record_id = self._validate_id(record_id, "Temporary role record ID", maximum=2_147_483_647)
         if expected_expires_at is not None and (
             not isinstance(expected_expires_at, datetime)
             or expected_expires_at.utcoffset() is None
         ):
             raise RoleLifecycleError("Expected expiry timestamp must be timezone-aware.")
-        item = await self.session.get(TemporaryDiscordRole, record_id)
-        if item is None:
+        candidate = await self.session.get(TemporaryDiscordRole, record_id)
+        if candidate is None:
             return False
-        statement = delete(TemporaryDiscordRole).where(TemporaryDiscordRole.id == record_id)
-        if expected_expires_at is not None:
-            statement = statement.where(TemporaryDiscordRole.expires_at == expected_expires_at)
+        # Capture the expiry before waiting for the shared lock. If a concurrent
+        # grant extends the timer while this caller waits, the re-read below
+        # refuses to delete the newer record.
+        candidate_expiry = (
+            expected_expires_at if expected_expires_at is not None else candidate.expires_at
+        )
+        await self._serialize_temporary_role_assignment(
+            candidate.guild_id, candidate.user_id, candidate.role_id,
+        )
+        item = await self.session.scalar(
+            select(TemporaryDiscordRole)
+            .where(
+                TemporaryDiscordRole.id == record_id,
+                TemporaryDiscordRole.expires_at == candidate_expiry,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if item is None:
+            # The advisory lock is transaction-scoped; end this read-only transaction
+            # on a stale version so callers that reuse the session do not retain it.
+            await self.session.rollback()
+            return False
+        statement = delete(TemporaryDiscordRole).where(
+            TemporaryDiscordRole.id == record_id,
+            TemporaryDiscordRole.expires_at == candidate_expiry,
+        )
         result = await self.session.execute(statement)
         if not result.rowcount:
+            await self.session.rollback()
             return False
         self.session.add(AuditLogEntry(
             guild_id=item.guild_id, event_type="temporary_role_expired",
