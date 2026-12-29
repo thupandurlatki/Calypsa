@@ -1656,3 +1656,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Production Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b58d83-3ab5-4342-a53d-ddd602c4509d`, Dashboard `61752030-ab5f-4847-8685-bd35b898fd30`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS. 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - [x] Railway verifiers: API `/health/ready` HTTP 200 with database connected; Dashboard public `/health/ready` HTTP 200 with database connected; Bot temporary-role expiry worker logged zero cleanup-failure matches over 60 seconds.
 - [x] No schema/migration, command, RBAC, audit-event, API or Dashboard contract changes. No data, backups, branches, services or existing database records deleted.
+
+
+## Part 735 — temporary-role failed-grant rollback lock cleanup
+
+- [ ] Stale expected expiry after lock acquisition rolls back and returns `False`.
+- [ ] Query, mutation, audit, commit failures and task cancellation roll back and re-raise.
+- [ ] Existing prior expiry/actor restoration remains intact on definite grant rejection.
+- [ ] Regression tests cover stale-version, exception and cancellation paths.
+- [ ] Prefix/slash/Dashboard temporary-role grant paths and expiry worker remain aligned; no command/help/RBAC/audit contract drift.
+- [ ] Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container builds pass.
+- [ ] Production Bot/API/Dashboard deployments and service health are verified; PostgreSQL remains unchanged.
+- [ ] No data, backups, branches, services or existing database records deleted.

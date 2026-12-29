@@ -1006,3 +1006,56 @@ async def test_temporary_role_delete_rolls_back_when_cancelled_after_lock_acquis
 
     service._serialize_temporary_role_assignment.assert_awaited_once_with(955, 5006, 8006)
     session.rollback.assert_awaited_once()
+
+
+
+@pytest.mark.asyncio
+async def test_cancel_temporary_role_grant_rolls_back_stale_expiry_after_lock():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.get = AsyncMock(return_value=SimpleNamespace(
+        guild_id=951, user_id=5002, role_id=8002,
+    ))
+    session.scalar = AsyncMock(return_value=None)
+    session.rollback = AsyncMock()
+    session.commit = AsyncMock()
+    service = RoleLifecycleService(session)
+    service._serialize_temporary_role_assignment = AsyncMock()
+
+    result = await service.cancel_temporary_role_grant(
+        17, expected_expires_at=datetime.now(UTC),
+    )
+
+    assert result is False
+    service._serialize_temporary_role_assignment.assert_awaited_once_with(951, 5002, 8002)
+    session.rollback.assert_awaited_once()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", [RuntimeError("database query failed"), __import__("asyncio").CancelledError()])
+async def test_cancel_temporary_role_grant_rolls_back_on_query_failure_or_cancellation(failure):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.get = AsyncMock(return_value=SimpleNamespace(
+        guild_id=951, user_id=5002, role_id=8002,
+    ))
+    session.scalar = AsyncMock(side_effect=failure)
+    session.rollback = AsyncMock()
+    session.commit = AsyncMock()
+    service = RoleLifecycleService(session)
+    service._serialize_temporary_role_assignment = AsyncMock()
+
+    with pytest.raises(type(failure)):
+        await service.cancel_temporary_role_grant(
+            17, expected_expires_at=datetime.now(UTC),
+        )
+
+    session.rollback.assert_awaited_once()
+    session.commit.assert_not_awaited()

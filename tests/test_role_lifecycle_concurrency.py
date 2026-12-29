@@ -367,3 +367,49 @@ async def test_temporary_role_delete_waits_for_extension_and_preserves_new_expir
         )
         await _clear_guild(session_factory, guild_id)
         await engine.dispose()
+
+
+
+async def test_temporary_role_failed_grant_rollback_releases_lock_on_stale_expiry():
+    engine = create_async_engine(_database_url(), pool_size=5, max_overflow=0)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 8_000_000_000_000_000_781
+    user_id, role_id, actor_id = guild_id + 1, guild_id + 2, guild_id + 3
+    lock_hash = func.hashtextextended(
+        f"calypsa:temporary-role:guild:{guild_id}:user:{user_id}:role:{role_id}", 0,
+    )
+
+    async def try_lock() -> bool:
+        async with session_factory() as probe, probe.begin():
+            return bool(await probe.scalar(select(func.pg_try_advisory_xact_lock(lock_hash))))
+
+    try:
+        await _clear_guild(session_factory, guild_id)
+        async with session_factory() as session:
+            record = await RoleLifecycleService(session).grant_temporary_role(
+                guild_id, user_id, role_id, actor_id, timedelta(minutes=5),
+            )
+            record_id = record.id
+            actual_expiry = record.expires_at
+
+        async with session_factory() as session:
+            service = RoleLifecycleService(session)
+            assert await service.cancel_temporary_role_grant(
+                record_id,
+                expected_expires_at=actual_expiry - timedelta(seconds=1),
+            ) is False
+            assert await try_lock() is True, (
+                "stale failed-grant rollback must end its transaction and release the assignment lock"
+            )
+
+        async with session_factory() as session:
+            stored = await session.get(TemporaryDiscordRole, record_id)
+            assert stored is not None
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.event_type == "temporary_role_grant_failed",
+            ))).all())
+            assert events == []
+    finally:
+        await _clear_guild(session_factory, guild_id)
+        await engine.dispose()

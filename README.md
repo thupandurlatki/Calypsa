@@ -2489,3 +2489,9 @@ Temporary-role expiry cleanup now acquires the same PostgreSQL advisory lock as 
 PRs #253 and #254 merged as `a063a838895d6918833fb7ed5f397d5fa3ce0aba` and `ecb0f816dcb641223d0467c5bf23cf98e6ed051e`. PR CI #52547590117 and #52549049739 plus post-merge CI #52548067139 and #52549511629 passed all seven jobs. Python 3.11/3.12/3.13 each passed 1,546 tests with 41 PostgreSQL-only tests skipped in the unit matrix; the dedicated PostgreSQL integration run passed six role-lifecycle concurrency tests.
 
 Production after Part 734: Bot `ccbb31eb-9b5d-437c-8165-830129bef4c9`, API `14b58d83-3ab5-4342-a53d-ddd602c4509d`, Dashboard `61752030-ab5f-4847-8685-bd35b898fd30`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. All four services are online with one replica each, zero warnings/criticals/recent failures and no pending work. API readiness returned HTTP 200 with database connected; Dashboard public readiness returned HTTP 200 with database connected; the Bot expiry-worker verifier found zero matching cleanup failures over 60 seconds. No schema/migration, command, RBAC, audit event, API or Dashboard contract changes. No data, backups, branches, services or existing records were deleted.
+
+
+### Part 735 — temporary-role failed-grant rollback lock cleanup
+
+- `cancel_temporary_role_grant()` now ends its transaction when the expected expiry version is stale and rolls back/re-raises on query, mutation, audit, commit failures or task cancellation, releasing transaction-scoped advisory locks when an `AsyncSession` is reused.
+- Regression tests cover stale-version, database failure and cancellation paths. No schema, migration, command syntax, RBAC key or Dashboard API contract changes.
