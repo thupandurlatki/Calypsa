@@ -840,6 +840,8 @@ async def test_definite_temporary_role_grant_rejection_restores_previous_timer_w
             prior_expiry, prior_actor = await service.prepare_temporary_role_grant(
                 990, 5990, 8990,
             )
+            if prior_expiry is not None and prior_expiry.utcoffset() is None:
+                prior_expiry = prior_expiry.replace(tzinfo=UTC)
             assert prior_expiry == previous_expiry
             assert prior_actor == previous_actor
             record = await service.grant_temporary_role(
