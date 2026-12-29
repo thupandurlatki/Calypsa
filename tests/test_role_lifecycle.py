@@ -900,3 +900,52 @@ def test_temporary_role_grant_does_not_expire_a_preexisting_permanent_role(
         already_has_role=already_has_role,
         existing_expiry=existing_expiry,
     ) is expected
+
+
+@pytest.mark.asyncio
+async def test_delete_temporary_role_record_does_not_remove_timer_extended_before_lock(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.models import AuditLogEntry, Base, TemporaryDiscordRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = RoleLifecycleService(session)
+            original = await service.grant_temporary_role(
+                953, 5004, 8004, 9004, timedelta(minutes=5),
+            )
+            record_id = original.id
+            original_expiry = original.expires_at
+
+            async def concurrent_extension_wins_before_lock(guild_id, user_id, role_id):
+                stored = await session.get(TemporaryDiscordRole, record_id)
+                assert stored is not None
+                stored.expires_at = datetime.now(UTC) + timedelta(minutes=45)
+                await session.commit()
+
+            monkeypatch.setattr(
+                service, "_serialize_temporary_role_assignment",
+                concurrent_extension_wins_before_lock,
+            )
+            deleted = await service.delete_temporary_role_record(record_id)
+            assert deleted is False
+
+            stored = await session.scalar(
+                select(TemporaryDiscordRole).where(TemporaryDiscordRole.id == record_id)
+            )
+            assert stored is not None
+            assert stored.expires_at > original_expiry
+            expired_events = list((await session.scalars(
+                select(AuditLogEntry).where(
+                    AuditLogEntry.event_type == "temporary_role_expired",
+                    AuditLogEntry.guild_id == 953,
+                )
+            )).all())
+            assert expired_events == []
+    finally:
+        await engine.dispose()
