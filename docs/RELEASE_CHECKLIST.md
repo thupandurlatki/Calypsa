@@ -1671,3 +1671,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Production Bot `5ca37cd3-7c9c-465c-a133-e4beb768806b`, API `47cbed6a-4ea1-4110-9466-55897157608b`, Dashboard `e64eea6a-fc81-4981-98c7-a54db0cc9a6f`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work.
 - [x] API and Dashboard readiness verifiers returned HTTP 200 with database connected; Bot verifier found zero ERROR/Traceback matches over 60 seconds.
 - [x] No data, backups, branches, services or existing database records deleted.
+
+
+## Part 736 — cancellation-safe structure recovery outcome audit
+
+- [x] Cancellation during Discord structure recreation records `structure_recovery_outcome_unknown`, keeps the snapshot in `recovering`, and propagates `asyncio.CancelledError`.
+- [x] Regression test verifies cancellation, durable audit event, and no unsafe release of the recovery snapshot.
+- [x] Python 3.11/3.12/3.13 each passed 1,550 tests / 42 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed.
+- [x] PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`; CI #52560013055 passed 7/7. Gemini and Nemotron reviews completed with no actionable findings.
+- [x] No schema/migration, command, help/usage, RBAC, API or Dashboard contract change.
+- [ ] Post-merge CI and Railway production verification.
+- [x] No data, backups, branches, services or existing database records deleted.
