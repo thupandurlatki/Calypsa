@@ -835,6 +835,7 @@ async def test_dashboard_temporary_role_expiry_is_persisted_before_discord_assig
         def __init__(self, member_id, top_position=5):
             self.id = member_id
             self.bot = False
+            self.roles = []
             self.top_role = SimpleNamespace(position=top_position)
 
         async def add_roles(self, role, *, reason):
@@ -912,6 +913,7 @@ async def test_dashboard_temporary_role_keeps_expiry_only_when_discord_outcome_i
         def __init__(self, member_id, top_position=5, error=None):
             self.id = member_id
             self.bot = False
+            self.roles = []
             self.top_role = SimpleNamespace(position=top_position)
             self.error = error
 
@@ -971,7 +973,7 @@ async def test_dashboard_temporary_role_keeps_expiry_only_when_discord_outcome_i
         await engine.dispose()
 
 
-@pytest.mark.parametrize("scenario", ["permission_revoked", "bot_target", "owner_target"])
+@pytest.mark.parametrize("scenario", ["permission_revoked", "bot_target", "owner_target", "preexisting_role"])
 @pytest.mark.asyncio
 async def test_dashboard_temporary_role_worker_rechecks_permission_and_target_policy(
     monkeypatch, scenario,
@@ -1000,6 +1002,7 @@ async def test_dashboard_temporary_role_worker_rechecks_permission_and_target_po
         def __init__(self, member_id, *, top_position=5, bot=False):
             self.id = member_id
             self.bot = bot
+            self.roles = []
             self.top_role = SimpleNamespace(position=top_position)
             self.add_calls = 0
 
@@ -1009,6 +1012,8 @@ async def test_dashboard_temporary_role_worker_rechecks_permission_and_target_po
     role = FakeRole()
     actor = FakeMember(922, top_position=8)
     target = FakeMember(921, bot=(scenario == "bot_target"))
+    if scenario == "preexisting_role":
+        target.roles.append(role)
     owner_id = target.id if scenario == "owner_target" else 999
     bot_member = SimpleNamespace(
         top_role=SimpleNamespace(position=10),
@@ -1037,6 +1042,7 @@ async def test_dashboard_temporary_role_worker_rechecks_permission_and_target_po
     try:
         expected = (
             "roles.manage" if scenario == "permission_revoked"
+            else "already has this role" if scenario == "preexisting_role"
             else "bots or the server owner"
         )
         with pytest.raises(SchedulerError, match=expected):

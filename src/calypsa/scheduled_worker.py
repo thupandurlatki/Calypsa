@@ -28,7 +28,10 @@ from calypsa.massban_approvals import MassbanApprovalError, MassbanExecutionOutc
 from calypsa.models import ChannelLockState
 from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 from calypsa.rbac import RBACService, Subject
-from calypsa.role_lifecycle import RoleLifecycleService, discord_role_outcome_is_ambiguous
+from calypsa.role_lifecycle import (
+    RoleLifecycleError, RoleLifecycleService, discord_role_outcome_is_ambiguous,
+    temporary_role_grant_is_safe,
+)
 from calypsa.security import QuarantineService
 from calypsa.structure_recovery import recovery_outcome_is_ambiguous, restore_structure_snapshot, StructureRecoveryService
 from calypsa.voice_support import run_voice_loopback_test
@@ -352,6 +355,14 @@ class ScheduledJobWorker:
             previous_expiry, previous_granted_by = await service.prepare_temporary_role_grant(
                 guild_id, user_id, role_id,
             )
+            if not temporary_role_grant_is_safe(
+                already_has_role=(role in member.roles),
+                existing_expiry=previous_expiry,
+            ):
+                raise SchedulerError(
+                    "Member already has this role without a tracked temporary expiry; "
+                    "refusing to schedule its removal."
+                )
             item = await service.grant_temporary_role(
                 guild_id, user_id, role_id, actor_id, timedelta(seconds=duration_seconds),
             )
