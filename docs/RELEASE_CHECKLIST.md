@@ -1623,5 +1623,5 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify member-join fail-closed handling skips all role reapplication paths.
 - [x] Add regression tests for Forbidden and definite 4xx responses; PR CI #52530046540 passes all seven jobs.
 - [x] Gemini and Nemotron review jobs succeed without actionable findings.
-- [x] Production Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all reached SUCCESS; final post-docs health verification required.
+- [x] Production code deployments Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` reached SUCCESS. Production docs rollout (PR #243): Bot `c8e9250c-c3de-4f31-9ee9-4c259998e5ab`, API `7536485b-fd3e-4138-8b0f-3d757beb0f34`, Dashboard `87b90827-7522-438e-9acb-106b6f952e4a`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS. Final health: 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - [x] No destructive database action or deletion.
