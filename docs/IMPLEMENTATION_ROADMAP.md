@@ -6761,7 +6761,9 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 - [x] No data, backups, branches, services or existing database records deleted.
 
 
-## Phase 16 — Release Verification (Part 735): temporary-role rollback lock cleanup
+### Part 735 — temporary-role failed-grant rollback lock cleanup
+
+#### Phase 16 — Release Verification
 
 - [x] Ensure `cancel_temporary_role_grant()` rolls back and returns `False` when its expected expiry version is stale after acquiring the shared assignment lock.
 - [x] Ensure query, mutation, audit, commit failures and task cancellation roll back and re-raise, releasing the transaction-scoped advisory lock for reusable sessions.
