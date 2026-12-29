@@ -328,6 +328,16 @@ class ScheduledJobWorker:
         role = guild.get_role(role_id) if guild else None
         if guild is None or actor is None or member is None or role is None:
             raise SchedulerError("The actor, member or role is no longer available in this server.")
+        if member.bot or member.id == guild.owner_id:
+            raise SchedulerError("Temporary roles cannot be assigned to bots or the server owner.")
+        subject = Subject(
+            guild_id=guild_id, user_id=actor_id,
+            is_guild_owner=(actor_id == guild.owner_id),
+        )
+        async with self.database.session() as session:
+            allowed = (await RBACService(session).check(subject, "roles.manage")).allowed
+        if not allowed:
+            raise SchedulerError("Actor no longer has Calypsa permission: roles.manage.")
         if role.is_default() or role.managed or guild.me is None or role >= guild.me.top_role:
             raise SchedulerError("Calypsa cannot safely manage the selected role.")
         if actor_id != guild.owner_id and role >= actor.top_role:

@@ -834,6 +834,7 @@ async def test_dashboard_temporary_role_expiry_is_persisted_before_discord_assig
     class FakeMember:
         def __init__(self, member_id, top_position=5):
             self.id = member_id
+            self.bot = False
             self.top_role = SimpleNamespace(position=top_position)
 
         async def add_roles(self, role, *, reason):
@@ -857,7 +858,7 @@ async def test_dashboard_temporary_role_expiry_is_persisted_before_discord_assig
     )
     guild = SimpleNamespace(
         id=900,
-        owner_id=999,
+        owner_id=902,
         me=bot_member,
         get_member=lambda member_id: {901: target, 902: actor}.get(member_id),
         get_role=lambda role_id: role if role_id == role.id else None,
@@ -910,6 +911,7 @@ async def test_dashboard_temporary_role_keeps_expiry_only_when_discord_outcome_i
     class FakeMember:
         def __init__(self, member_id, top_position=5, error=None):
             self.id = member_id
+            self.bot = False
             self.top_role = SimpleNamespace(position=top_position)
             self.error = error
 
@@ -940,7 +942,7 @@ async def test_dashboard_temporary_role_keeps_expiry_only_when_discord_outcome_i
     )
     guild = SimpleNamespace(
         id=910,
-        owner_id=999,
+        owner_id=912,
         me=bot_member,
         get_member=lambda member_id: {911: target, 912: actor}.get(member_id),
         get_role=lambda role_id: role if role_id == role.id else None,
@@ -965,5 +967,87 @@ async def test_dashboard_temporary_role_keeps_expiry_only_when_discord_outcome_i
                 TemporaryDiscordRole.role_id == role.id,
             ))
         assert (stored is not None) is record_retained
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.parametrize("scenario", ["permission_revoked", "bot_target", "owner_target"])
+@pytest.mark.asyncio
+async def test_dashboard_temporary_role_worker_rechecks_permission_and_target_policy(
+    monkeypatch, scenario,
+):
+    from calypsa.rbac import RBACService
+    from calypsa.models import TemporaryDiscordRole
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    database = _TestDatabase(sessions)
+
+    class FakeRole:
+        id = 923
+        managed = False
+        position = 2
+
+        def is_default(self):
+            return False
+
+        def __ge__(self, other):
+            return self.position >= other.position
+
+    class FakeMember:
+        def __init__(self, member_id, *, top_position=5, bot=False):
+            self.id = member_id
+            self.bot = bot
+            self.top_role = SimpleNamespace(position=top_position)
+            self.add_calls = 0
+
+        async def add_roles(self, *_args, **_kwargs):
+            self.add_calls += 1
+
+    role = FakeRole()
+    actor = FakeMember(922, top_position=8)
+    target = FakeMember(921, bot=(scenario == "bot_target"))
+    owner_id = target.id if scenario == "owner_target" else 999
+    bot_member = SimpleNamespace(
+        top_role=SimpleNamespace(position=10),
+        guild_permissions=SimpleNamespace(manage_roles=True),
+    )
+    guild = SimpleNamespace(
+        id=920,
+        owner_id=owner_id,
+        me=bot_member,
+        get_member=lambda member_id: {921: target, 922: actor}.get(member_id),
+        get_role=lambda role_id: role if role_id == role.id else None,
+    )
+    worker = ScheduledJobWorker(
+        SimpleNamespace(get_guild=lambda guild_id: guild if guild_id == guild.id else None),
+        database,
+    )
+
+    async def fake_check(_self, subject, permission):
+        assert subject.guild_id == guild.id
+        assert subject.user_id == actor.id
+        assert permission == "roles.manage"
+        return SimpleNamespace(allowed=(scenario != "permission_revoked"))
+
+    monkeypatch.setattr(RBACService, "check", fake_check)
+
+    try:
+        expected = (
+            "roles.manage" if scenario == "permission_revoked"
+            else "bots or the server owner"
+        )
+        with pytest.raises(SchedulerError, match=expected):
+            await worker._execute_role_action(
+                guild.id,
+                {"action": "temporary_grant", "actor_id": actor.id, "user_id": target.id,
+                 "role_id": role.id, "duration_seconds": 3600},
+                81,
+            )
+        assert target.add_calls == 0
+        async with sessions() as session:
+            assert await session.scalar(select(TemporaryDiscordRole)) is None
     finally:
         await engine.dispose()
