@@ -1615,3 +1615,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #239 and post-merge CI #52528295590 / #52528621502: 7/7 jobs SUCCESS each; Gemini and Nemotron reviews succeed without actionable findings.
 - [x] Production Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` report SUCCESS; perform final post-docs health check before release closeout.
 - [x] No destructive database action or deletion.
+
+
+## Part 731 — block role grants after definite quarantine assignment rejection
+
+- [x] Preserve the failed quarantine record/audit event and raise after commit on Discord Forbidden and definite 4xx role-assignment rejection.
+- [x] Verify member-join fail-closed handling skips all role reapplication paths.
+- [x] Add regression tests for Forbidden and definite 4xx responses; PR CI #52530046540 passes all seven jobs.
+- [x] Gemini and Nemotron review jobs succeed without actionable findings.
+- [x] Production Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all reached SUCCESS; final post-docs health verification required.
+- [x] No destructive database action or deletion.
