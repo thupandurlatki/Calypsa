@@ -921,6 +921,9 @@ async def test_delete_temporary_role_record_does_not_remove_timer_extended_befor
             )
             record_id = original.id
             original_expiry = original.expires_at
+            # SQLite drops timezone metadata from DateTime values on round-trip.
+            if original_expiry.utcoffset() is None:
+                original_expiry = original_expiry.replace(tzinfo=UTC)
 
             async def concurrent_extension_wins_before_lock(guild_id, user_id, role_id):
                 stored = await session.get(TemporaryDiscordRole, record_id)
@@ -939,7 +942,10 @@ async def test_delete_temporary_role_record_does_not_remove_timer_extended_befor
                 select(TemporaryDiscordRole).where(TemporaryDiscordRole.id == record_id)
             )
             assert stored is not None
-            assert stored.expires_at > original_expiry
+            stored_expiry = stored.expires_at
+            if stored_expiry.utcoffset() is None:
+                stored_expiry = stored_expiry.replace(tzinfo=UTC)
+            assert stored_expiry > original_expiry
             expired_events = list((await session.scalars(
                 select(AuditLogEntry).where(
                     AuditLogEntry.event_type == "temporary_role_expired",
