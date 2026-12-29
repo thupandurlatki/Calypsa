@@ -330,3 +330,15 @@ This file is the durable handoff log shared by ChatGPT, Railway Agents, and huma
 - Railway: Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-1a7b-48f5-beba-7d761bce03dc` all reported SUCCESS in deployment inventory; final environment health recheck required after documentation rollout.
 - Compatibility: no prefix/slash, help, RBAC, audit event schema, database schema/migration, API/Dashboard contract or worker lifecycle changes.
 - Safety: no data, backup, branch, service or database content deleted.
+
+
+### 2026-12-29 — Part 731 definite quarantine rejection remains fail-closed
+
+- Owner: ChatGPT implementation.
+- Finding: after Part 730, a Discord Forbidden or definite 4xx during quarantine role assignment still persisted `failed` plus `quarantine_failed` but returned `False`, allowing `on_member_join` to treat the member as cleared.
+- Fix: commit the failed state and audit event, then raise `QuarantineError` so the existing fail-closed handler skips all role reapplication. Ambiguous outcomes remain `unknown`; success remains `active`; retry is only on a later distinct member join while policy remains enabled.
+- Tests: Forbidden and definite 4xx regression cases assert durable failed state and audit reason. PR #242 CI #52530046540 passed 7/7; Gemini and Nemotron review succeeded without actionable findings. Post-merge CI #52530426314 pending final verification.
+- GitHub: issue #241; PR #242 merged as `6a0e9233d8d8cad808ecf58ac1910d314afa3c01`.
+- Railway: Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` reached SUCCESS; final docs rollout health verification required.
+- Compatibility: no commands, help, RBAC, audit schema, DB schema/migrations, API/Dashboard contract or lifecycle changes.
+- Safety: no data, backup, branch, service or database content deleted.

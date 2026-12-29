@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 730. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 731. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -281,3 +281,13 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #239 merged as `e1f02d7025de7ff5f636ad3ab10a0934ed94aac9`. PR CI #52528295590 and post-merge CI #52528621502 passed 7/7; Python 3.11/3.12/3.13 each passed 1,520 tests with 39 PostgreSQL-only tests skipped; PostgreSQL restore integration passed. Gemini and Nemotron reviews succeeded with no actionable findings.
 - Production deployments: Bot `524f689d-f350-4475-af6f-9b5718682010`, API `dc90862b-539a-46a1-a3a2-41c2e2a6baed`, Dashboard `18bc3ef9-e747-41e2-966e-c66e19718b8b`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. Final production health verification after docs rollout remains required.
 - No prefix/slash command, help, RBAC, audit schema, database schema/migration, API/Dashboard contract changes. No data, backup, branch, service or database content deleted.
+
+
+## Part 731 completed (2026-12-29)
+
+- Follow-up to Part 730 found that a Discord Forbidden or non-ambiguous 4xx during quarantine-role assignment committed a `failed` record and `quarantine_failed` audit event but returned `False`. The member-join handler could then mistake failed enforcement for successful screening and continue role reapplication.
+- Fixed by raising `QuarantineError` after committing the failed record/audit event. The existing member-join fail-closed exception boundary suppresses snapshot restoration, autorole and staff-managed persisted-role restoration. Ambiguous outcomes remain `unknown`; successful assignment remains `active`; a later distinct join may retry while policy remains enabled.
+- Regression tests cover Forbidden and definite 4xx responses and verify the persisted failed state and audit reason.
+- PR #242 merged as `6a0e9233d8d8cad808ecf58ac1910d314afa3c01`; PR CI #52530046540 passed 7/7 jobs; Gemini and Nemotron reviews succeeded without actionable findings. Post-merge CI #52530426314 pending final verification.
+- Production Bot `be788d46-0c70-4a7f-9b08-6633dd3155ba`, API `73610245-1b61-49a9-b037-cd4a4fd0d7e7`, Dashboard `1c224ffe-a7b5-4f4b-a459-1f1aea0e95b7`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` reached SUCCESS; final post-docs environment health verification required.
+- No command/RBAC/audit schema/database schema/migration/API/Dashboard contract changes. No data, backups, branches, services or database content deleted.
