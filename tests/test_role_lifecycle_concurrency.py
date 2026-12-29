@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import delete, func, select
@@ -251,14 +252,14 @@ async def test_temporary_role_grant_and_expiry_share_advisory_lock_across_sessio
             ) == (None, None)
             assert await try_lock() is False, "grant preparation must hold the shared assignment lock"
             record = await service.grant_temporary_role(
-                guild_id, user_id, role_id, actor_id, __import__("datetime").timedelta(minutes=5),
+                guild_id, user_id, role_id, actor_id, timedelta(minutes=5),
             )
         assert await try_lock() is True, "grant commit must release the transaction lock"
 
         async with session_factory() as session, session.begin():
             stored = await session.get(TemporaryDiscordRole, record.id)
             assert stored is not None
-            stored.expires_at = stored.expires_at - __import__("datetime").timedelta(minutes=10)
+            stored.expires_at = stored.expires_at - timedelta(minutes=10)
 
         async with session_factory() as expiry_session:
             service = RoleLifecycleService(expiry_session)
