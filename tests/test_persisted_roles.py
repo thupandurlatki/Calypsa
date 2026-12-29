@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import inspect
 import textwrap
 from types import SimpleNamespace
@@ -262,19 +261,10 @@ async def test_apply_autorole_holds_quarantine_lock_through_discord_role_edit(mo
 
 
 def test_member_join_gates_every_role_assignment_on_successful_quarantine_screening():
-    tree = ast.parse(textwrap.dedent(inspect.getsource(CalypsaBot.on_member_join)))
-    guarded = next(
-        node for node in ast.walk(tree)
-        if isinstance(node, ast.If)
-        and ast.unparse(node.test) == "not quarantined and not quarantine_check_failed"
-    )
-    guarded_calls = {
-        ast.unparse(node.func)
-        for node in ast.walk(guarded)
-        if isinstance(node, ast.Call)
-    }
-    assert {
-        "self._restore_persistent_roles",
-        "self._apply_autorole",
-        "self._apply_persisted_roles",
-    }.issubset(guarded_calls)
+    source = textwrap.dedent(inspect.getsource(CalypsaBot.on_member_join))
+    guard_start = source.index("if not quarantined and not quarantine_check_failed:")
+    greeting_start = source.index('await self._send_community_greeting(member, "welcome")', guard_start)
+    guarded_block = source[guard_start:greeting_start]
+    assert "await self._restore_persistent_roles(member)" in guarded_block
+    assert "await self._apply_autorole(member)" in guarded_block
+    assert "await self._apply_persisted_roles(member)" in guarded_block
