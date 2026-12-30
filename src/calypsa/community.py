@@ -531,7 +531,11 @@ class CommunityService:
     async def resolve_report(
         self, guild_id: int, report_id: int, actor_id: int,
     ) -> CommunityReport | None:
-        """Resolve a guild-scoped report once, retaining actor attribution and an audit event."""
+        """Resolve a guild-scoped report once, retaining actor attribution and an audit event.
+
+        Callers must enforce the community.manage permission before invoking this
+        persistence operation; authorization remains at the command boundary.
+        """
         guild_id = self._validate_id(guild_id, "Guild ID")
         report_id = self._validate_id(report_id, "Report ID", maximum=self.MAX_INTEGER)
         actor_id = self._validate_id(actor_id, "Report resolver ID")
