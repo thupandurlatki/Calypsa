@@ -1771,3 +1771,18 @@ Use this checklist for every production release. CI success and production appro
 - [x] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle verified.
 - [x] Railway Bot/API/Dashboard SUCCESS; API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback and two-guild connection verified.
 - [x] No schema/migration, poll, message, audit record, backup, branch, service or resource is deleted.
+
+
+
+## Part 744 — permission-gated staff ticket queue
+
+- [x] Validate positive guild IDs and strict integer limits from 1 to 25 before querying.
+- [x] Return only open tickets belonging to the requested guild, ordered oldest-first with ticket ID tie-breaking and a database-side result cap.
+- [x] Add `;ticket list [limit]` and `/ticket list [limit]` with the existing community.manage authorization.
+- [x] Defer the slash command before RBAC/database access and keep its queue response ephemeral.
+- [x] Keep ticket transcripts private; render only ticket ID, channel, opener and relative creation time.
+- [x] Update dynamic prefix usage/help and verify slash command-group registration and prefix/slash parity.
+- [x] Regression tests cover guild isolation, closed-ticket exclusion, ordering, bounds, malformed input and prefix rendering.
+- [x] PR #288 merged; PR CI #52779999510 and post-merge CI #52780414763 passed 7/7 jobs; Gemini/Nemotron advisory review workflows completed.
+- [x] Railway Bot/API/Dashboard/PostgreSQL deployments all SUCCESS; API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback/unhandled-exception matches over 60 seconds.
+- [x] No schema/migration, audit contract, Dashboard/API contract, service lifecycle, existing data, tickets, transcripts, backups or resources deleted.
