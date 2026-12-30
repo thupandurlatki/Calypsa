@@ -6795,7 +6795,7 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 
 ### Part 737 — reconcile top-level roadmap status with implemented community and moderation workflows
 
-A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. The summaries now correctly state that reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels remain future work; richer poll closing is implemented in Part 739 and report resolution is implemented in Part 738. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
+A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. The summaries now correctly state that reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels are implemented in Part 745; richer poll closing is implemented in Part 739 and report resolution is implemented in Part 738. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
 
 - [x] Correct Phase 10 and Phase 11 overview wording without overstating the remaining roadmap.
 - [x] Add regression coverage preventing the stale summaries from returning.
@@ -6911,3 +6911,20 @@ Add a bounded staff queue view to the existing ticket workflow. `;ticket list [l
 - [x] Gemini review found no actionable findings; Nemotron review workflow completed successfully. No paid review or Railway Agent usage.
 - [x] Railway Bot `984d502b-f461-4218-aa7c-b49c83de8e89`, API `51271823-054c-4130-94b4-6d77dc37e5fe`, Dashboard `f50b8aa9-4dbb-4058-840f-93573e137643`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS. API `/health/ready` returned HTTP 200 with database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot runtime verifier recorded zero Traceback/Unhandled exception matches over 60 seconds.
 - [x] No schema/migration, database record, ticket, transcript, audit record, backup, branch, service or resource deleted.
+
+
+### Part 745 — persistent interactive support-ticket panels (implementation complete; validation pending 2026-12-30)
+
+Add staff-published persistent ticket-opening buttons. `;ticket panel` and `/ticket panel` publish an inert placeholder, persist its guild/channel/message binding, then activate a database-bound button. The bot routes raw component interactions after restarts, validates the exact stored binding and live ticket configuration, and creates a private ticket channel for the clicking member.
+
+- [x] Add additive Alembic 0072 and `CommunityTicketPanel` with guild/channel/message binding, creator, activation state and timestamp; existing ticket/settings/transcript rows remain untouched.
+- [x] Add service methods to create inactive panels, activate a persisted panel and look up only active exact guild/channel/message matches.
+- [x] Add matching staff-only prefix/slash publication commands using `community.manage`; defer slash interaction before authorization/database/Discord work and keep the confirmation ephemeral.
+- [x] Publish inert placeholder first, persist the binding, then attach the persistent button and activate the row. Failed publication leaves the message inert; it is not deleted.
+- [x] Route persistent custom IDs through the raw interaction handler, so the button works after process restart without an in-memory View registry.
+- [x] Validate panel binding, guild ticket settings, member/bot state, category/staff role and Manage Channels; private channel overwrites grant access only to opener, configured staff and bot.
+- [x] Use the existing database uniqueness rule as the final concurrent-open guard; compensate only the just-created unpersisted duplicate/failed channel, audit cleanup failures, propagate cancellation, and write metadata-only ticket_opened audit attribution.
+- [x] Compatibility pass: existing ticket setup/list/open/close, transcript archival, ticket RBAC, dynamic prefix help/usage, slash group registration, ticket lifecycle audit and Dashboard/API contracts remain compatible. Dashboard feature map documents panel publishing as a bot-command action.
+- [x] Add tests for persistent custom IDs, malformed IDs, view/embed properties, inactive-before-activation, exact guild/channel/message binding and invalid-ID prevalidation.
+- [ ] CI, independent free-agent review and Railway production verification pending.
+- [x] No existing ticket, transcript, message, audit record, branch, backup, service or resource is deleted. Migration is additive only.

@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import discord
+import pytest
+
+from calypsa.ticket_panels import (
+    CUSTOM_ID_PREFIX,
+    build_ticket_panel_embed,
+    build_ticket_panel_view,
+    parse_ticket_panel_custom_id,
+)
+
+
+def test_ticket_panel_custom_id_parser_rejects_malformed_and_unrelated_ids():
+    assert parse_ticket_panel_custom_id("other:button") is None
+    assert parse_ticket_panel_custom_id(f"{CUSTOM_ID_PREFIX}17") == 17
+    for value in (
+        f"{CUSTOM_ID_PREFIX}", f"{CUSTOM_ID_PREFIX}0", f"{CUSTOM_ID_PREFIX}-1",
+        f"{CUSTOM_ID_PREFIX}1.5", f"{CUSTOM_ID_PREFIX}１２",
+        f"{CUSTOM_ID_PREFIX}2147483648",
+    ):
+        assert parse_ticket_panel_custom_id(value) == 0
+
+
+def test_ticket_panel_view_uses_persistent_database_bound_component_id():
+    view = build_ticket_panel_view(42)
+    assert view.timeout is None
+    assert len(view.children) == 1
+    button = view.children[0]
+    assert isinstance(button, discord.ui.Button)
+    assert button.custom_id == f"{CUSTOM_ID_PREFIX}42"
+    assert button.label == "Open a ticket"
+    with pytest.raises(ValueError):
+        build_ticket_panel_view(True)
+    with pytest.raises(ValueError):
+        build_ticket_panel_view(0)
+
+
+def test_ticket_panel_embed_describes_private_visibility():
+    embed = build_ticket_panel_embed()
+    assert embed.title == "Need help? Open a support ticket"
+    assert "private support channel" in embed.description
+    assert "configured support staff" in embed.description
+
+
+@pytest.mark.asyncio
+async def test_ticket_persistence_verifier_distinguishes_absent_and_committed_channels():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.models import Base
+    from calypsa.ticket_panels import _verify_ticket_persistence
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        database = Database()
+        verified, item = await _verify_ticket_persistence(database, 900)
+        assert verified is True and item is None
+        async with sessions() as session:
+            await CommunityWorkflowService(session).create_ticket(1, 900, 901)
+        verified, item = await _verify_ticket_persistence(database, 900)
+        assert verified is True and item is not None
+        assert item.guild_id == 1 and item.opener_id == 901
+    finally:
+        await engine.dispose()
+
+
+def test_ticket_panel_model_uses_the_same_named_unique_constraint_as_migration():
+    from calypsa.models import CommunityTicketPanel
+
+    constraints = {
+        constraint.name: tuple(column.name for column in constraint.columns)
+        for constraint in CommunityTicketPanel.__table__.constraints
+        if constraint.name
+    }
+    assert constraints["uq_community_ticket_panels_message_id"] == ("message_id",)

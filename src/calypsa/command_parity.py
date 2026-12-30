@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from calypsa.community import CommunityService
 from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.ticket_panels import publish_ticket_panel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.moderation import ModerationError, ModerationService
@@ -1179,6 +1180,40 @@ async def ticket_setup(interaction: discord.Interaction, category: discord.Categ
     async with db.session() as session:
         await CommunityWorkflowService(session).configure_tickets(guild.id, actor.id, category.id, staff_role.id, transcript_channel.id if transcript_channel else None)
     await interaction.response.send_message("Ticket settings saved.", ephemeral=True)
+
+
+@ticket_group.command(name="panel", description="Publish a persistent button for members to open private tickets.")
+async def ticket_panel(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    bot, db, guild, actor = ctx
+    if not isinstance(interaction.channel, discord.TextChannel):
+        await interaction.followup.send("Publish ticket panels in a server text channel.", ephemeral=True)
+        return
+    try:
+        message, panel_id, error = await publish_ticket_panel(db, guild, actor, interaction.channel)
+    except ValueError as exc:
+        await interaction.followup.send(str(exc), ephemeral=True)
+        return
+    if panel_id is None:
+        await interaction.followup.send(error or "The panel could not be activated. The posted message was left inert.", ephemeral=True)
+        return
+    audit_event = getattr(bot, "_audit_event", None)
+    if callable(audit_event):
+        try:
+            await audit_event(
+                guild, "ticket_panel_published", actor_id=actor.id,
+                channel_id=interaction.channel.id, resource_type="community_ticket_panel",
+                resource_id=panel_id, details={"panel_id": panel_id, "message_id": message.id},
+            )
+        except Exception:
+            log.exception("Could not audit ticket panel publication in guild %s.", guild.id)
+    await interaction.followup.send(
+        f"Ticket panel **#{panel_id}** published in {interaction.channel.mention}.",
+        ephemeral=True,
+    )
 
 
 @ticket_group.command(name="list", description="List open tickets for staff.")

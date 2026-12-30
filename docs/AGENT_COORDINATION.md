@@ -502,3 +502,11 @@ No data, backups, branches, services or database records deleted.
 - PR CI #52779999510 and post-merge CI #52780414763 passed all seven jobs, including all three Python versions, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini review found no actionable findings; Nemotron review workflow completed successfully.
 - Railway code-commit deployments: Bot `984d502b-f461-4218-aa7c-b49c83de8e89`, API `51271823-054c-4130-94b4-6d77dc37e5fe`, Dashboard `f50b8aa9-4dbb-4058-840f-93573e137643`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS. API readiness HTTP 200/database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot 60-second log verifier found zero Traceback/Unhandled exception matches.
 - Compatibility: dynamic prefix help/usage and slash registration parity updated; existing ticket setup/open/close, transcripts, RBAC, audit events, schema/migrations, Dashboard/API contract and worker lifecycle unchanged. No data/resources deleted or paid agent/VM/automation started.
+
+
+### Part 745 — 2026-12-30 implementation handoff
+- Owner: ChatGPT; issue #290; branch `feat/part-745-interactive-ticket-panels`.
+- In progress: additive migration 0072, persistent panel binding and activation service, staff-only prefix/slash panel publication, raw persistent component handler, private ticket channel creation and metadata audit attribution.
+- Failure safety: placeholder is never deleted; failed panel activation leaves it inert. Duplicate/failed ticket creation compensates only the new unpersisted channel and reports cleanup failure. Existing one-open-ticket unique DB constraint protects concurrent clicks.
+- Compatibility: existing ticket setup/list/open/close and transcripts remain unchanged; `community.manage` protects panel publication; member button clicks do not require staff RBAC; Dashboard feature map clarifies panel publishing is bot-command-only.
+- Tests, CI, AI review, merge and Railway verification remain pending. No destructive database/data/resource operation or paid agent/automation was started.

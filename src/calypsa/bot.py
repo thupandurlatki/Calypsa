@@ -37,6 +37,7 @@ from calypsa.role_security import has_blocked_self_assignment_permissions
 from calypsa.community import CommunityService
 from calypsa.community_greetings import render_greeting_template
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.ticket_panels import handle_ticket_panel_component
 from calypsa.command_parity import register_parity_commands
 from calypsa.help_ui import HelpPaginator, slash_help_pages
 from calypsa.scheduled_worker import ScheduledJobWorker
@@ -198,7 +199,8 @@ class CalypsaBot(commands.Bot):
         if interaction.type is discord.InteractionType.application_command:
             self._start_command_timer(interaction.id)
         elif interaction.type is discord.InteractionType.component:
-            await self._handle_reaction_role_component(interaction)
+            if not await handle_ticket_panel_component(self, interaction):
+                await self._handle_reaction_role_component(interaction)
 
     async def on_app_command_completion(
         self, interaction: discord.Interaction, command: app_commands.Command,

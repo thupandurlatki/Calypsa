@@ -36,7 +36,9 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(roles_group) == {"autorole", "persist", "reaction", "snapshots", "temp"}
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
-    assert _names(ticket_group) == {"setup", "list", "open", "close"}
+    assert _names(ticket_group) == {"setup", "panel", "list", "open", "close"}
+    from calypsa.prefix_commands import PrefixCommands
+    assert {command.name for command in PrefixCommands.ticket_prefix.commands} == {"setup", "panel", "list", "open", "close"}
     assert _names(blacklist_group) == {"add", "remove", "list"}
     assert _names(warnings_group) == {"status", "configure", "disable"}
     assert _names(mute_role_group) == {"setup", "apply", "remove"}

@@ -5,7 +5,7 @@ import random
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from calypsa.models import CommunityGiveaway, CommunityTicket, GuildTicketSettings
+from calypsa.models import CommunityGiveaway, CommunityTicket, CommunityTicketPanel, GuildTicketSettings
 
 
 class CommunityWorkflowService:
@@ -377,6 +377,54 @@ class CommunityWorkflowService:
             .limit(limit)
         )
         return list(result.all())
+
+    async def create_ticket_panel(
+        self, guild_id: int, channel_id: int, message_id: int, actor_id: int,
+    ) -> CommunityTicketPanel:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        channel_id = self._validate_id(channel_id, "Ticket panel channel ID")
+        message_id = self._validate_id(message_id, "Ticket panel message ID")
+        actor_id = self._validate_id(actor_id, "Actor ID")
+        item = CommunityTicketPanel(
+            guild_id=guild_id, channel_id=channel_id, message_id=message_id,
+            created_by=actor_id, is_active=False,
+        )
+        self.session.add(item)
+        await self.session.commit()
+        return item
+
+    async def activate_ticket_panel(self, panel_id: int, guild_id: int) -> bool:
+        panel_id = self._validate_id(panel_id, "Ticket panel ID", maximum=2_147_483_647)
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        item = await self.session.scalar(
+            select(CommunityTicketPanel).where(
+                CommunityTicketPanel.id == panel_id,
+                CommunityTicketPanel.guild_id == guild_id,
+            ).with_for_update()
+        )
+        if item is None:
+            return False
+        if not item.is_active:
+            item.is_active = True
+            await self.session.commit()
+        return True
+
+    async def ticket_panel(
+        self, panel_id: int, guild_id: int, channel_id: int, message_id: int,
+    ) -> CommunityTicketPanel | None:
+        panel_id = self._validate_id(panel_id, "Ticket panel ID", maximum=2_147_483_647)
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        channel_id = self._validate_id(channel_id, "Ticket panel channel ID")
+        message_id = self._validate_id(message_id, "Ticket panel message ID")
+        return await self.session.scalar(
+            select(CommunityTicketPanel).where(
+                CommunityTicketPanel.id == panel_id,
+                CommunityTicketPanel.guild_id == guild_id,
+                CommunityTicketPanel.channel_id == channel_id,
+                CommunityTicketPanel.message_id == message_id,
+                CommunityTicketPanel.is_active.is_(True),
+            )
+        )
 
     async def create_ticket(self, guild_id: int, channel_id: int, opener_id: int) -> CommunityTicket:
         guild_id = self._validate_id(guild_id, "Guild ID")
