@@ -1813,3 +1813,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #293 and post-merge CI passed all 7/7 jobs; Gemini and Nemotron review workflows completed without actionable blockers.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS; API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot log verifier recorded zero Traceback/Unhandled exception matches over 60 seconds.
 - [x] No ticket panel message/row, ticket, transcript, audit record, backup, branch, service or resource deleted; no schema migration required.
+
+
+## Part 747 — staff ticket-panel inventory
+
+- [x] Add a guild-scoped newest-first panel query with deterministic ID tie-break and SQL-side 1–25 limit.
+- [x] Add `;ticket panels [limit]` and `/ticket panels [limit]` with `community.manage` authorization.
+- [x] Display only panel ID/channel/status/relative creation time; do not expose transcript or private ticket content.
+- [x] Validate limits before database access and return consistent prefix/slash results.
+- [x] Add service isolation/order/bounds tests, inventory rendering privacy test and command parity regression.
+- [x] PR #296 and post-merge CI passed 7/7 jobs; Gemini and Nemotron review workflows completed without actionable blockers.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS; API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and connected to 2 guilds.
+- [x] No panel/message/ticket/transcript/audit record/backup/branch/service/resource deleted; no migration required.

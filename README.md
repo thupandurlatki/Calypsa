@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 746 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 747 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -83,7 +83,7 @@ honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`, `/report`, `/report-resolve`, `/poll`, `/poll-results`, `/suggest`,
-`/permissions [member]`, `/permission-catalog`, `/ticket setup/panel/panel-disable/list/open/close`, and `/automod` subcommands.
+`/permissions [member]`, `/permission-catalog`, `/ticket setup/panel/panel-disable/panels/list/open/close`, and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
 moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Extended Management data is now cleared and reloaded when switching servers, and late responses from a previous server cannot overwrite the active server's UI state (Part 608). Transient read-only requests retry brief upstream failures, while non-idempotent mutations are never automatically replayed (Part 610). Live Discord guild/channel integration testing remains a planned follow-up.
@@ -229,7 +229,7 @@ Migration `0011_giveaways_tickets` is required.
 - `;giveaway start <minutes> <winners> <prize>` — create a reaction-entry giveaway (1–43,200 minutes; 1–10 winners). Requires `community.manage`.
 - `;giveaway reroll <giveaway_id>` — draw replacement winners from entrants who have not already won. Requires `community.manage`.
 - `;ticket setup <category> <staff_role> [transcript_channel]` — configure private ticket channels and optional transcript destination. Requires `community.manage`.
-- `;ticket panel` / `;ticket panel-disable <panel_id>` — publish a persistent ticket-opening panel or deactivate one without deleting its message. Both require `community.manage`.
+- `;ticket panel` / `;ticket panel-disable <panel_id>` / `;ticket panels [limit]` — publish, deactivate or list persistent ticket panels. All require `community.manage`.
 - `;ticket open [reason]` — create one private ticket per member.
 - `;ticket close` — close a ticket as its opener or configured staff; stores up to 200 messages in a bounded transcript and deletes the channel after 10 seconds.
 
@@ -2559,3 +2559,8 @@ Staff can publish a persistent support-ticket button panel with `;ticket panel` 
 ### Part 746 — safe ticket-panel deactivation
 
 Staff can retire a published panel with ;ticket panel-disable <panel_id> or /ticket panel-disable <panel_id>. The database is deactivated first, so the button immediately stops creating tickets even if Discord cannot update the original message. When possible, Calypsa edits the retained message to show a disabled button. The panel record and message remain available for audit/history; deactivation is idempotent and guild-scoped.
+
+
+### Part 747 — staff ticket-panel inventory
+
+Staff can inspect the published panels in the current server with `;ticket panels [limit]` or `/ticket panels [limit]`. The list is newest-first, guild-scoped and capped at 25 entries. It shows only panel ID, channel, active/inactive state and relative creation time, making it easier to find the ID needed by `ticket panel-disable` without exposing ticket transcripts or member-private content.
