@@ -39,6 +39,7 @@ async def _context(
     *,
     already_deferred: bool = False,
 ):
+    """Resolve guild/database context; set already_deferred only after response.defer()."""
     response_done = getattr(interaction.response, "is_done", None)
     deferred = already_deferred or bool(
         response_done() if callable(response_done) else response_done
