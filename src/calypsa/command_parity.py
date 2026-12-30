@@ -848,6 +848,43 @@ async def report_command(interaction: discord.Interaction, member: discord.Membe
         await interaction.response.send_message("The report could not be submitted. Please try again later.", ephemeral=True)
 
 
+@app_commands.command(name="report-resolve", description="Resolve a staff member report.")
+@app_commands.describe(report_id="The report number shown in the staff report message")
+async def report_resolve_command(
+    interaction: discord.Interaction,
+    report_id: app_commands.Range[int, 1, 2_147_483_647],
+):
+    ctx = await _context(interaction, "community.manage")
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    await interaction.response.defer(ephemeral=True)
+    async with db.session() as session:
+        item = await CommunityService(session).resolve_report(guild.id, report_id, actor.id)
+    if item is None:
+        await interaction.followup.send("Report not found.", ephemeral=True)
+        return
+
+    channel = guild.get_channel(item.channel_id)
+    message_updated = False
+    if isinstance(channel, discord.TextChannel):
+        try:
+            message = await channel.fetch_message(item.message_id)
+            if message.embeds:
+                embed = discord.Embed.from_dict(message.embeds[0].to_dict())
+                resolver = guild.get_member(item.resolved_by) if item.resolved_by else None
+                resolver_label = resolver.display_name if resolver else f"staff {item.resolved_by}"
+                embed.set_footer(text=f"Report #{item.id} · Resolved by {resolver_label}")
+                await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                message_updated = True
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            log.warning("Report #%s was resolved but its staff message could not be updated.", item.id)
+    response = f"Report **#{item.id}** is resolved."
+    if not message_updated:
+        response += " The report state and audit record are saved, but the staff message could not be updated."
+    await interaction.followup.send(response, ephemeral=True)
+
+
 @app_commands.command(name="poll", description="Create a reaction poll with 2–10 options.")
 @app_commands.describe(duration_minutes="Poll duration (1–10,080 minutes)", question="Poll question", options="Options separated by | (2–10)")
 async def poll_command(interaction: discord.Interaction, duration_minutes: app_commands.Range[int, 1, 10080], question: str, options: str):
@@ -2044,7 +2081,7 @@ def register_parity_commands(tree: app_commands.CommandTree) -> None:
         tree.add_command(group)
     for command in (
         invite_stats_command, invite_leaderboard_command, suggest_command, report_command,
-        poll_command, poll_results_command, afk_command, case_note_command, case_notes_command,
+        report_resolve_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command,
         server_info_command, user_info_command, role_info_command, channel_info_command,
         member_count_command,
     ):
