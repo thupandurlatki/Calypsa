@@ -319,3 +319,67 @@ async def test_invite_stats_are_guild_scoped_and_count_only_confirmed_attributio
                 await service.invite_stats_for_inviter(100, 400, recent_limit=0)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_report_resolution_is_audited_and_idempotent():
+    from calypsa.models import AuditLogEntry, CommunityReport
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            report = await CommunityService(session).create_report(
+                100, 200, 300, 400, 500, "private report reason",
+            )
+            report_id = report.id
+
+        async with sessions() as session:
+            resolved = await CommunityService(session).resolve_report(100, report_id, 600)
+            assert resolved is not None
+            assert resolved.status == "resolved"
+            assert resolved.resolved_by == 600
+            assert resolved.resolved_at is not None
+
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "community_report_resolved",
+                AuditLogEntry.resource_id == report_id,
+            ))
+            assert event is not None
+            assert event.actor_id == 600
+            assert event.target_id == 300
+            assert event.channel_id == 400
+            assert event.resource_type == "community_report"
+            assert event.details == {"report_id": report_id, "status": "resolved"}
+            assert "private report reason" not in str(event.details)
+
+        async with sessions() as session:
+            repeated = await CommunityService(session).resolve_report(100, report_id, 601)
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "community_report_resolved",
+                AuditLogEntry.resource_id == report_id,
+            ))).all())
+            persisted = await session.get(CommunityReport, report_id)
+            assert repeated is not None and repeated.resolved_by == 600
+            assert persisted is not None and persisted.resolved_by == 600
+            assert len(events) == 1
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_report_resolution_rejects_invalid_ids_before_database_access():
+    from unittest.mock import Mock
+
+    service = CommunityService(Mock())
+    with pytest.raises(ValueError, match="Guild ID"):
+        await service.resolve_report(True, 1, 2)
+    with pytest.raises(ValueError, match="Report ID"):
+        await service.resolve_report(1, True, 2)
+    with pytest.raises(ValueError, match="Report resolver ID"):
+        await service.resolve_report(1, 2, False)
