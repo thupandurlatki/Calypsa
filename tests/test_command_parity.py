@@ -688,3 +688,17 @@ async def test_context_detects_an_already_acknowledged_interaction_without_expli
         "This command can only be used in a server.",
         ephemeral=True,
     )
+
+
+def test_report_submission_defers_and_distinguishes_persistence_from_message_refresh():
+    from calypsa.command_parity import report_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    slash_source = inspect.getsource(report_command.callback)
+    prefix_source = inspect.getsource(PrefixCommands.report_prefix.callback)
+    assert slash_source.index("interaction.response.defer") < slash_source.index("_context(")
+    assert slash_source.index("interaction.response.defer") < slash_source.index("db.session(")
+    for source in (slash_source, prefix_source):
+        assert "Not recorded · Please disregard" in source
+        assert "was recorded, but the staff message status could not be updated" in source
+        assert "The report could not be recorded" in source
