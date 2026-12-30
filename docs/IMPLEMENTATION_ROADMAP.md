@@ -6795,6 +6795,12 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 
 ### Part 737 — reconcile top-level roadmap status with implemented community and moderation workflows
 
-A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. Correct the summaries without overstating unfinished work: reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels, richer poll closing and report-resolution tooling remain future work. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
+A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. The summaries now correctly state that reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels, richer poll closing and report-resolution tooling remain future work. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
 
-This is a documentation and regression-guard correction only. No runtime behavior, schema, migration, command syntax, RBAC key, audit event, API/Dashboard contract or service lifecycle is changed.
+- [x] Correct Phase 10 and Phase 11 overview wording without overstating the remaining roadmap.
+- [x] Add regression coverage preventing the stale summaries from returning.
+- [x] Synchronize README, release checklist and shared agent handoff.
+- [x] PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84; PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
+- [x] Railway Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4 and PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS; 4/4 services online, no warnings/criticals/recent failures and no pending work.
+- [x] Railway verifiers: Dashboard homepage displays SERVER MANAGEMENT and Connect your Discord account; API /health/ready returned HTTP 200 with database connected; Bot connected to two guilds and had zero ERROR/Traceback matches over 60 seconds.
+- [x] No runtime code, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle changes. No data, backups, branches, services or existing records deleted.
