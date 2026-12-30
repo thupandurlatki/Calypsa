@@ -372,3 +372,9 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #268 merged as 2f1060e7b7b0fd9beb03d375835365e6d0991f50. PR CI #52673724360 and post-merge CI #52674113182 passed 7/7. Python 3.11/3.12/3.13 each passed 1,562 tests / 43 skipped. PostgreSQL migration/restore and concurrent report-resolution integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
 - Railway production at main commit 2f1060e7b7b0fd9beb03d375835365e6d0991f50: Bot b9e6e721-a5fd-4664-934e-c3af184369a5, API 91afb561-2e5c-4563-9a9a-b4a176d32078, Dashboard f6d5af7b-e354-46fd-a574-12d49d3d07b7, PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. Alembic upgrade 0069 -> 0070 observed. 4/4 services online, zero warnings/criticals/recent failures, no pending work. Dashboard browser, API readiness, Bot two-guild and Bot/API/Dashboard zero-error verifiers passed.
 - No data, reports, audit records, backups, branches, services or database records deleted; no Dashboard API contract change.
+
+
+## Part 739 in progress — frozen/audited poll closure
+- Issue #270 tracks additive Alembic 0071 fields `closed_by`, `closed_at`, `final_results`.
+- `CommunityService.close_poll` validates totals, locks the guild-scoped poll, freezes totals once, writes `community_poll_closed`, and rolls back state/audit together. Poll creation now writes metadata-only `community_poll_created` audit.
+- Prefix `;poll-close` and slash `/poll-close` use `community.poll`; poll-results reads frozen totals after closure. Reaction clearing and embed update are best-effort and must not undo frozen totals. PostgreSQL concurrency test added. CI/reviews/deployment pending; do not mark Part 739 complete until all gates pass.
