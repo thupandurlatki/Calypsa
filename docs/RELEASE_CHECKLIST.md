@@ -1686,7 +1686,7 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 737 — roadmap status-summary reconciliation
 
-- [x] Confirm the Phase 10 summary distinguishes implemented giveaway/private-ticket workflows from still-planned interactive ticket panels, richer poll closing and report-resolution tooling.
+- [x] Confirm the Phase 10 summary distinguishes implemented giveaway/private-ticket workflows and interactive ticket panels (Part 745), richer poll closing and report-resolution tooling.
 - [x] Confirm the Phase 11 summary no longer lists implemented warning escalation, private case notes or configurable AutoMod actions as future work.
 - [x] Add regression assertions preventing these stale roadmap claims from returning.
 - [x] Synchronize README, roadmap, release checklist, shared memory and coordination log.
@@ -1786,3 +1786,16 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #288 merged; PR CI #52779999510 and post-merge CI #52780414763 passed 7/7 jobs; Gemini/Nemotron advisory review workflows completed.
 - [x] Railway Bot/API/Dashboard/PostgreSQL deployments all SUCCESS; API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback/unhandled-exception matches over 60 seconds.
 - [x] No schema/migration, audit contract, Dashboard/API contract, service lifecycle, existing data, tickets, transcripts, backups or resources deleted.
+
+
+## Part 745 — persistent interactive support-ticket panels
+
+- [x] Additive Alembic 0072 creates only `community_ticket_panels`; no existing table or row is altered.
+- [x] Persist exact guild/channel/message bindings and inactive-to-active publication state.
+- [x] Prefix `;ticket panel` and slash `/ticket panel` share the publication helper and `community.manage` authorization.
+- [x] Persistent component handler validates the panel binding and current settings; button opens a private channel for the member.
+- [x] Enforce one-open-ticket-per-member through the existing DB uniqueness rule; compensate only newly created channels if persistence fails.
+- [x] Ticket opening and panel publication are metadata-audited without transcript/reason content.
+- [x] Test custom-ID parsing, persistent view shape, service activation/binding and invalid ID handling.
+- [ ] Full CI, independent review and Railway production verifiers pending.
+- [x] No existing ticket, transcript, message, audit record, backup, branch, service or resource deleted.
