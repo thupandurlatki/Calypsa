@@ -956,7 +956,7 @@ async def poll_command(interaction: discord.Interaction, duration_minutes: app_c
         await interaction.response.send_message("The poll could not be created. Please try again later.", ephemeral=True)
 
 
-@app_commands.command(name="poll-results", description="View the current results of a poll.")
+@app_commands.command(name="poll-results", description="View the current or frozen results of a poll.")
 async def poll_results_command(interaction: discord.Interaction, poll_id: int):
     ctx = await _context(interaction)
     if ctx is None: return
@@ -965,6 +965,11 @@ async def poll_results_command(interaction: discord.Interaction, poll_id: int):
         item = await CommunityService(session).poll(guild.id, poll_id)
     if item is None:
         await interaction.response.send_message("Poll not found.", ephemeral=True); return
+    labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+    if item.final_results is not None:
+        lines = [f"{labels[i]} **{option}** — {item.final_results[i]} vote(s)" for i, option in enumerate(item.options)]
+        await interaction.response.send_message(f"**Poll #{item.id} · Closed · Frozen results**\n" + "\n".join(lines), ephemeral=True)
+        return
     channel = guild.get_channel(item.channel_id)
     if not isinstance(channel, discord.TextChannel):
         await interaction.response.send_message("The poll channel is unavailable.", ephemeral=True); return
@@ -972,11 +977,61 @@ async def poll_results_command(interaction: discord.Interaction, poll_id: int):
         message = await channel.fetch_message(item.message_id)
     except (discord.NotFound, discord.Forbidden, discord.HTTPException):
         await interaction.response.send_message("The poll message is unavailable.", ephemeral=True); return
-    labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
     counts = {str(r.emoji): max(0, r.count - 1) for r in message.reactions}
     lines = [f"{labels[i]} **{option}** — {counts.get(labels[i], 0)} vote(s)" for i, option in enumerate(item.options)]
     state = "Ended" if item.ends_at <= datetime.now(UTC) else "Open"
     await interaction.response.send_message(f"**Poll #{item.id} · {state}**\n" + "\n".join(lines), ephemeral=True)
+
+
+@app_commands.command(name="poll-close", description="Freeze a reaction poll; requires community.poll.")
+@app_commands.describe(poll_id="Poll ID to close")
+async def poll_close_command(interaction: discord.Interaction, poll_id: int):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.poll", already_deferred=True)
+    if ctx is None: return
+    _, db, guild, actor = ctx
+    labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+    async with db.session() as session:
+        item = await CommunityService(session).poll(guild.id, poll_id)
+    if item is None:
+        await interaction.followup.send("Poll not found.", ephemeral=True); return
+    if item.final_results is not None:
+        await interaction.followup.send(f"Poll **#{item.id}** is already closed; frozen results are unchanged.", ephemeral=True); return
+    channel = guild.get_channel(item.channel_id)
+    if not isinstance(channel, discord.TextChannel):
+        await interaction.followup.send("The poll channel is unavailable.", ephemeral=True); return
+    try:
+        message = await channel.fetch_message(item.message_id)
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+        await interaction.followup.send("The poll message is unavailable; the poll was not closed.", ephemeral=True); return
+    counts = [max(0, next((reaction.count - 1 for reaction in message.reactions if str(reaction.emoji) == labels[i]), 0)) for i in range(len(item.options))]
+    async with db.session() as session:
+        closed = await CommunityService(session).close_poll(guild.id, poll_id, actor.id, counts)
+    if closed is None:
+        await interaction.followup.send("Poll not found.", ephemeral=True); return
+    if closed.final_results != counts:
+        await interaction.followup.send(f"Poll **#{closed.id}** was already closed; existing frozen results were preserved.", ephemeral=True); return
+    message_updated = False
+    reactions_cleared = False
+    try:
+        embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]
+        if embeds:
+            embeds[0].set_footer(text=f"Poll closed by {actor} · Frozen results")
+            await message.edit(embeds=embeds, allowed_mentions=discord.AllowedMentions.none())
+            message_updated = True
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+        log.warning("Poll #%s was closed but its message could not be updated.", closed.id)
+    try:
+        await message.clear_reactions()
+        reactions_cleared = True
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+        log.warning("Poll #%s was closed but reactions could not be cleared.", closed.id)
+    response = f"Poll **#{closed.id}** closed and vote totals frozen."
+    if not message_updated:
+        response += " The poll message could not be updated."
+    if not reactions_cleared:
+        response += " Reactions could not be cleared."
+    await interaction.followup.send(response, ephemeral=True)
 
 
 @app_commands.command(name="afk", description="Set your AFK status.")
@@ -2128,7 +2183,7 @@ def register_parity_commands(tree: app_commands.CommandTree) -> None:
         tree.add_command(group)
     for command in (
         invite_stats_command, invite_leaderboard_command, suggest_command, report_command,
-        report_resolve_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command,
+        report_resolve_command, poll_command, poll_results_command, poll_close_command, afk_command, case_note_command, case_notes_command,
         server_info_command, user_info_command, role_info_command, channel_info_command,
         member_count_command,
     ):

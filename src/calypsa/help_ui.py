@@ -29,7 +29,7 @@ CATEGORY_LABELS = {
     "quarantine": "Member Security", "security": "Server Security",
     "community": "Community", "suggest": "Community", "report": "Community", "report-resolve": "Community",
     "invites": "Community", "invite-leaderboard": "Community",
-    "poll": "Community", "poll-results": "Community", "afk": "Community",
+    "poll": "Community", "poll-results": "Community", "poll-close": "Community", "afk": "Community",
     "giveaway": "Giveaways & Tickets", "ticket": "Giveaways & Tickets",
 }
 
