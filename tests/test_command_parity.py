@@ -722,7 +722,7 @@ def test_poll_close_command_uses_staff_permission_and_deferred_followup():
     assert '_context(interaction, "community.poll", already_deferred=True)' in source
     assert "close_poll(guild.id, poll_id, actor.id, counts)" in source
     assert "clear_reactions" in source
-    assert "Frozen results" in source
+    assert "vote totals frozen" in source
 
 
 
