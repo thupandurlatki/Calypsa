@@ -640,6 +640,8 @@ def test_report_resolution_discloses_best_effort_staff_message_update_failures()
     for source in (prefix_source, slash_source):
         assert "discord.NotFound, discord.Forbidden, discord.HTTPException" in source
         assert "The report state and audit record are saved" in source
+        assert "embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]" in source
+        assert "message.edit(embeds=embeds" in source
         assert "resolve_report(guild.id, report_id, actor.id)" in source
 
 
