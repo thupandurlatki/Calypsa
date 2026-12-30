@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 742 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 743 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2539,6 +2539,6 @@ Poll creation now defers slash interactions before database or Discord work. Pre
 
 
 
-### Part 743 — show frozen poll totals in the original message embed (in progress)
+### Part 743 — show frozen poll totals in the original message embed
 
-After a poll is durably closed, both command interfaces update the original embed's option list with the frozen vote totals and resolver attribution. Existing embeds and fields are preserved, and Discord message refresh remains best-effort after the database commit. PR #282 is under CI/review; production deployment is pending.
+After a poll is durably closed, both command interfaces update the original embed's option list with the frozen vote totals and resolver attribution. Existing embeds and fields are preserved, and Discord message refresh remains best-effort after the database commit. PR #282 merged as 3579f12d9a22d406d5587d2f4425a6f44123b893. CI #52771272610 passed 7/7; Python 3.11/3.12/3.13 each passed 1,578 tests / 44 skipped, PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini review found no actionable findings; Nemotron review was unavailable because the shared free-tier quota was exhausted, with no paid credits used. Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 all reached SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. API readiness returned HTTP 200 with database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s). No schema, migration, audit/RBAC, API or Dashboard contract change; no data or resources deleted.

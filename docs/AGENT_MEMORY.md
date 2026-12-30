@@ -409,8 +409,9 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No schema/migration, audit/RBAC, API/Dashboard contract change or data/resource deletion.
 
 
-## Part 743 implementation handoff (2026-12-30)
-- Issue #280; PR #282; branch fix/part-743-frozen-poll-embed.
-- Confirmed UX gap: poll closure currently updates the message footer and clears reactions but leaves the original option list without frozen vote totals. The superseded Part 739 branch attempted an embed update but used literal escaped-newline strings; do not copy those strings.
-- Implemented shared build_closed_poll_embeds helper: copies every embed, changes only the first embed description to final option totals using real newline characters, and adds resolver attribution in the footer. Prefix/slash poll-close call it only after close_poll has committed; message edit failures are logged and remain best-effort.
-- Regression tests cover exact totals, actual newlines, embed/field preservation, invalid frozen metadata and post-commit ordering. CI/review/deployment pending. No schema/migration or data deletion planned.
+## Part 743 production closeout — 2026-12-30
+- Part 743 complete; issue #280 closed; PR #282 merged as 3579f12d9a22d406d5587d2f4425a6f44123b893.
+- Shared build_closed_poll_embeds copies all original embeds, replaces the first description with frozen option totals using actual newline characters, and adds resolver attribution. Invalid/missing or >10-option metadata is safely rejected. Prefix/slash poll-close call it after durable commit; Discord edit errors are logged and best-effort.
+- CI #52771272610 passed 7/7; Python 3.11/3.12/3.13 each passed 1,578 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini no actionable findings; Nemotron unavailable due shared free-tier quota exhaustion, no paid credits used.
+- Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 all SUCCESS; PostgreSQL unchanged. API readiness HTTP 200/database connected; Dashboard browser SERVER MANAGEMENT; Bot zero traceback and 2-guild connection verifiers passed.
+- No schema/migration, audit/RBAC, API/Dashboard contract change or data/resource deletion.

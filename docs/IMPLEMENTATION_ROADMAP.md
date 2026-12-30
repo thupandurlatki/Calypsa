@@ -6881,14 +6881,16 @@ Poll creation defers slash interactions before database or Discord work. Prefix 
 
 
 
-### Part 743 — show frozen poll totals in the original message embed
+### Part 743 — show frozen poll totals in the original message embed (completed 2026-12-30)
 
 After a poll is durably closed, both command interfaces update the first existing embed's description with frozen vote totals using real newline characters and attribute the resolver in its footer. Other embeds, fields and metadata are preserved. Discord message edit failure is best-effort and cannot roll back the durable close transaction.
 
-- [ ] Verify embed builder renders every frozen option total with real newline characters and handles inconsistent/missing results safely.
-- [ ] Verify all existing embeds and fields are preserved; only the first embed description/footer change.
-- [ ] Verify prefix/slash close handlers update the embed only after CommunityService.close_poll commits; Discord edit failures do not roll back state and are disclosed.
-- [ ] Run Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container CI.
-- [ ] Obtain independent Gemini/Nemotron reviews and address actionable findings.
-- [ ] Check prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle.
-- [ ] Deploy Bot/API/Dashboard and verify Railway health. No schema/migration or destructive data/resource changes.
+- [x] Verify embed builder renders every frozen option total with real newline characters and handles inconsistent/missing/oversized results safely.
+- [x] Verify all existing embeds and fields are preserved; only the first embed description/footer change.
+- [x] Verify prefix/slash close handlers update the embed only after CommunityService.close_poll commits; Discord edit failures do not roll back state and are disclosed.
+- [x] Python 3.11/3.12/3.13 each passed 1,578 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container CI passed (CI #52771272610, 7/7).
+- [x] Gemini independent review found no actionable findings. Nemotron review unavailable due exhausted shared free-tier quota; no paid credits used.
+- [x] Compatibility pass: prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle remain aligned.
+- [x] PR #282 merged as 3579f12d9a22d406d5587d2f4425a6f44123b893; Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8.
+- [x] Railway verifiers: API readiness HTTP 200 with database connected; Dashboard browser saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s).
+- [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no schema/migration or Dashboard API contract change.
