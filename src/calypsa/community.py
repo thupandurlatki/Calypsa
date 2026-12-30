@@ -462,23 +462,24 @@ class CommunityService:
         item = CommunityPoll(guild_id=guild_id, channel_id=channel_id, message_id=message_id,
             creator_id=creator_id, question=clean_question, options=clean_options,
             ends_at=datetime.now(UTC) + duration)
-        self.session.add(item)
-        await self.session.flush()
-        if item.id is None:
-            await self.session.rollback()
-            raise RuntimeError("Poll creation completed without a generated poll ID.")
-        self.session.add(AuditLogEntry(
-            guild_id=guild_id,
-            event_type="community_poll_created",
-            actor_id=creator_id,
-            channel_id=channel_id,
-            resource_type="community_poll",
-            resource_id=item.id,
-            details={"poll_id": item.id, "option_count": len(clean_options), "duration_seconds": int(duration.total_seconds())},
-        ))
         try:
+            self.session.add(item)
+            await self.session.flush()
+            if item.id is None:
+                raise RuntimeError("Poll creation completed without a generated poll ID.")
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="community_poll_created",
+                actor_id=creator_id,
+                channel_id=channel_id,
+                resource_type="community_poll",
+                resource_id=item.id,
+                details={"poll_id": item.id, "option_count": len(clean_options), "duration_seconds": int(duration.total_seconds())},
+            ))
             await self.session.commit()
-        except Exception:
+        except BaseException:
+            # Cancellation is a transaction failure too: never leave a pending
+            # poll row or its creation audit event in a reusable session.
             await self.session.rollback()
             raise
         return item
@@ -508,32 +509,39 @@ class CommunityService:
         actor_id = self._validate_id(actor_id, "Poll closer ID")
         if not isinstance(final_results, list):
             raise ValueError("Poll final results must be provided as a list.")
-        item = await self.session.scalar(
-            select(CommunityPoll)
-            .where(CommunityPoll.guild_id == guild_id, CommunityPoll.id == poll_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-        if item is None:
-            return None
-        if item.closed_at is not None:
-            return item
-        normalized_results = self._normalize_poll_results(final_results, len(item.options))
-        item.closed_by = actor_id
-        item.closed_at = datetime.now(UTC)
-        item.final_results = normalized_results
-        self.session.add(AuditLogEntry(
-            guild_id=guild_id,
-            event_type="community_poll_closed",
-            actor_id=actor_id,
-            channel_id=item.channel_id,
-            resource_type="community_poll",
-            resource_id=item.id,
-            details={"poll_id": item.id, "status": "closed", "results": normalized_results},
-        ))
         try:
+            item = await self.session.scalar(
+                select(CommunityPoll)
+                .where(CommunityPoll.guild_id == guild_id, CommunityPoll.id == poll_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if item is None:
+                await self.session.rollback()
+                return None
+            if item.closed_at is not None:
+                # Preserve the loaded snapshot before rollback expires ORM
+                # instances; the returned no-op result is intentionally detached.
+                self.session.expunge(item)
+                await self.session.rollback()
+                return item
+            normalized_results = self._normalize_poll_results(final_results, len(item.options))
+            item.closed_by = actor_id
+            item.closed_at = datetime.now(UTC)
+            item.final_results = normalized_results
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="community_poll_closed",
+                actor_id=actor_id,
+                channel_id=item.channel_id,
+                resource_type="community_poll",
+                resource_id=item.id,
+                details={"poll_id": item.id, "status": "closed", "results": normalized_results},
+            ))
             await self.session.commit()
-        except Exception:
+        except BaseException:
+            # A cancelled row-lock/commit must release the transaction and
+            # discard both the frozen result and its matching audit event.
             await self.session.rollback()
             raise
         return item

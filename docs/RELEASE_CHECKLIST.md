@@ -1718,3 +1718,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Python 3.11/3.12/3.13 each passed 1,566 tests / 44 skipped; PostgreSQL migration/restore and concurrent closure integration, Dashboard build, security-quality and container builds passed; Gemini/Nemotron reviews completed with no actionable findings.
 - [x] PR #270 merged as `f476821a24835fb0a9ec3c8f936c77c611d6514f`; Railway Bot `fc32e141-efd1-4e50-8d75-036ba7ce580b`, API `7447802d-137a-4130-88fa-f897ef9faf51`, Dashboard `80b7a022-cc07-4e61-acc2-8410c001edd4`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS. Alembic 0071 upgrade observed; API readiness HTTP 200 with DB connected; Dashboard browser verifier passed; Bot connected to 2 guilds.
 - [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no Dashboard API contract change.
+
+
+## Part 740 — cancellation-safe community poll persistence
+
+- [ ] create_poll rolls back the poll and creation audit if flush, audit insertion or commit is cancelled/fails.
+- [ ] close_poll rolls back frozen result metadata and closure audit on cancellation/failure after row locking.
+- [ ] Regression tests prove no partial poll/audit state persists and the session transaction is closed after cancellation.
+- [ ] Python 3.11/3.12/3.13, PostgreSQL migration/restore/concurrent-close integration, Dashboard build, security-quality and container gates pass.
+- [ ] Gemini and Nemotron reviews complete; all actionable findings addressed.
+- [ ] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit event contract, API/Dashboard compatibility and lifecycle checks pass.
+- [ ] Production Bot/API/Dashboard deployments and PostgreSQL health verified; no destructive data or resource changes.

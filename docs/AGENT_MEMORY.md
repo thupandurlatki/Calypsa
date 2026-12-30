@@ -381,3 +381,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #270 merged as f476821a24835fb0a9ec3c8f936c77c611d6514f. Python 3.11/3.12/3.13 each passed 1,566 tests / 44 skipped; PostgreSQL migration/restore and concurrent closure integration, Dashboard build, security-quality and container builds passed. Gemini/Nemotron reviews completed.
 - Railway production: Bot fc32e141-efd1-4e50-8d75-036ba7ce580b, API 7447802d-137a-4130-88fa-f897ef9faf51, Dashboard 80b7a022-cc07-4e61-acc2-8410c001edd4 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. Alembic logged 0070 -> 0071. API readiness HTTP 200 with database connected; Dashboard browser verifier passed; Bot log confirmed Connected to 2 guild(s).
 - No data, polls, reactions, messages, reports, audit records, backups, branches, services or existing database rows were deleted. No Dashboard API contract changed.
+
+
+## Part 740 implementation handoff (2026-12-30)
+- Issue #273 tracks cancellation-safe community poll persistence.
+- Confirmed gap: create_poll performed its flush before entering its exception rollback guard, and both poll create/close caught only Exception; asyncio.CancelledError is a BaseException on supported Python versions and could leave a transaction open in a reused session.
+- Implementation branch fix/part-740-community-poll-cancellation-rollback moves the entire create transaction under a BaseException rollback guard and applies the same cancellation-safe rollback to row-locked poll closure.
+- Added regression tests for cancellation during create flush and close commit. CI/review/production gates are pending; do not mark Part 740 complete until verified.
+- No schema, migration, command, permission, audit-event contract, Dashboard/API contract or service lifecycle behavior is intended to change.
