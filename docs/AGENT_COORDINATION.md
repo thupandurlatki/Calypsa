@@ -416,3 +416,10 @@ No data, backups, branches, services or database records deleted.
 - PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84. PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron found no actionable findings.
 - Railway production Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4, PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS at main commit a944478320c444724dc27aee1296d9e8e77b3b84; 4/4 online, no warnings/criticals/recent failures, no pending work. Dashboard browser, API readiness, Bot two-guild and Bot zero-error verifiers passed.
 - No runtime code, schema/migration, commands, RBAC, audit, API/Dashboard contracts or lifecycle changes. No data, backups, branches, services or database records deleted.
+
+
+### Part 738 — audited community report resolution (in progress)
+- Owner: ChatGPT; issue #267.
+- Scope: add additive report resolver metadata, row-locked idempotent resolution and metadata-only creation/resolution audit events; expose matching prefix/slash commands guarded by community.manage; update staff report embed best-effort after durable state change.
+- Compatibility pass includes reserved custom-command triggers, full prefix/slash command inventory, dynamic help, RBAC, audit privacy/attribution, tests, roadmap, README and release checklist. No Dashboard API contract change.
+- Safety: no report deletion or destructive data operation; Discord message edit failure is disclosed and does not undo the durable resolution. CI/reviews/deployment pending.
