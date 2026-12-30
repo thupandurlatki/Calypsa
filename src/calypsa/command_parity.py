@@ -12,11 +12,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from calypsa.community import CommunityService
+from calypsa.channel_management import ChannelManagementError, ChannelManagementService
 from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
-from calypsa.moderation import ModerationError, ModerationService
+from calypsa.moderation import ModerationError, ModerationService, format_moderation_failure
 from calypsa.models import CommunityTicket
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import (
@@ -2200,6 +2201,129 @@ async def sticky_remove(interaction: discord.Interaction, channel: discord.TextC
 
 
 # Read-only server information commands
+
+
+
+async def _run_moderation_action(
+    interaction: discord.Interaction,
+    target: discord.Member,
+    action: str,
+    reason: str,
+    *,
+    duration: timedelta | None = None,
+) -> None:
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, already_deferred=True)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            case = await ModerationService(session).execute(
+                guild, actor, target, action, reason, duration=duration,
+            )
+        if action == "timeout":
+            summary = f"Timed out {target.mention} for {int(duration.total_seconds() // 60)} minute(s)."
+        elif action == "warn":
+            summary = f"Warned {target.mention}."
+        else:
+            summary = f"{action.title()} completed for {target.mention}."
+        await interaction.followup.send(
+            f"{summary} Case **#{case.case_number}**.",
+            ephemeral=True,
+        )
+    except ModerationError as exc:
+        await interaction.followup.send(format_moderation_failure(exc), ephemeral=True)
+
+
+async def _run_channel_action(
+    interaction: discord.Interaction,
+    action: str,
+    *,
+    amount: int | None = None,
+) -> None:
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, already_deferred=True)
+    if ctx is None:
+        return
+    _, db, _, actor = ctx
+    channel = interaction.channel
+    if not isinstance(channel, discord.TextChannel):
+        await interaction.followup.send("This command must be used in a text channel.", ephemeral=True)
+        return
+    try:
+        async with db.session() as session:
+            service = ChannelManagementService(session)
+            if action == "purge":
+                deleted = await service.purge(channel, actor, amount)
+            else:
+                await getattr(service, action)(channel, actor)
+                deleted = None
+        if action == "purge":
+            await interaction.followup.send(f"Deleted **{deleted}** messages.", ephemeral=True)
+        else:
+            await interaction.followup.send(f"Channel {action} completed.", ephemeral=True)
+    except ChannelManagementError as exc:
+        await interaction.followup.send(f"Action denied: {exc}", ephemeral=True)
+
+
+@app_commands.command(name="warn", description="Warn a member and create a moderation case.")
+@app_commands.describe(target="Member to warn", reason="Reason recorded in the moderation case")
+async def warn_command(interaction: discord.Interaction, target: discord.Member, *, reason: str) -> None:
+    await _run_moderation_action(interaction, target, "warn", reason)
+
+
+@app_commands.command(name="timeout", description="Timeout a member for 1 minute to 28 days.")
+@app_commands.describe(target="Member to timeout", minutes="Duration in minutes (1–40,320)", reason="Reason recorded in the moderation case")
+async def timeout_command(
+    interaction: discord.Interaction,
+    target: discord.Member,
+    minutes: app_commands.Range[int, 1, 40320],
+    *,
+    reason: str,
+) -> None:
+    await _run_moderation_action(
+        interaction, target, "timeout", reason, duration=timedelta(minutes=minutes),
+    )
+
+
+@app_commands.command(name="kick", description="Kick a member and create a moderation case.")
+@app_commands.describe(target="Member to kick", reason="Reason recorded in the moderation case")
+async def kick_command(interaction: discord.Interaction, target: discord.Member, *, reason: str) -> None:
+    await _run_moderation_action(interaction, target, "kick", reason)
+
+
+@app_commands.command(name="ban", description="Ban a member and create a moderation case.")
+@app_commands.describe(target="Member to ban", reason="Reason recorded in the moderation case")
+async def ban_command(interaction: discord.Interaction, target: discord.Member, *, reason: str) -> None:
+    await _run_moderation_action(interaction, target, "ban", reason)
+
+
+@app_commands.command(name="softban", description="Softban a member and create a moderation case.")
+@app_commands.describe(target="Member to softban", reason="Reason recorded in the moderation case")
+async def softban_command(interaction: discord.Interaction, target: discord.Member, *, reason: str) -> None:
+    await _run_moderation_action(interaction, target, "softban", reason)
+
+
+@app_commands.command(name="purge", description="Delete 1–100 recent messages in this text channel.")
+@app_commands.describe(amount="Number of recent messages to delete (1–100)")
+async def purge_command(
+    interaction: discord.Interaction,
+    amount: app_commands.Range[int, 1, 100],
+) -> None:
+    await _run_channel_action(interaction, "purge", amount=amount)
+
+
+@app_commands.command(name="lock", description="Lock this text channel for @everyone.")
+async def lock_command(interaction: discord.Interaction) -> None:
+    await _run_channel_action(interaction, "lock")
+
+
+@app_commands.command(name="unlock", description="Restore this text channel's saved @everyone permissions.")
+async def unlock_command(interaction: discord.Interaction) -> None:
+    await _run_channel_action(interaction, "unlock")
+
+
 @app_commands.command(name="serverinfo", description="Show server ownership, membership, channels and settings.")
 @app_commands.guild_only()
 async def server_info_command(interaction: discord.Interaction) -> None:
@@ -2268,6 +2392,7 @@ def register_parity_commands(tree: app_commands.CommandTree) -> None:
         invite_stats_command, invite_leaderboard_command, suggest_command, report_command,
         report_resolve_command, poll_command, poll_results_command, poll_close_command, afk_command, case_note_command, case_notes_command,
         server_info_command, user_info_command, role_info_command, channel_info_command,
-        member_count_command,
+        member_count_command, warn_command, timeout_command, kick_command, ban_command,
+        softban_command, purge_command, lock_command, unlock_command,
     ):
         tree.add_command(command)
