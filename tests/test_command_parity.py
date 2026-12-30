@@ -793,3 +793,11 @@ def test_poll_message_compensation_helper_marks_unconfirmed_messages_without_del
     assert "message.clear_reactions()" in source
     assert "message.edit(embed=failed_embed" in source
     assert "message.delete(" not in source
+
+
+def test_poll_message_compensation_is_best_effort_for_unexpected_discord_errors():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "src" / "calypsa" / "poll_message_utils.py").read_text()
+    assert source.count("except Exception:") == 2
+    assert "message.delete(" not in source

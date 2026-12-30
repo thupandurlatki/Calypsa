@@ -1003,8 +1003,8 @@ async def poll_command(interaction: discord.Interaction, duration_minutes: app_c
     embed.set_footer(text=f"Poll #{item.id} · Poll by {actor} · Ends")
     try:
         await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
-    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-        log.warning("Poll #%s was saved but its initial footer could not be updated.", item.id)
+    except Exception:
+        log.exception("Poll #%s was saved but its initial footer could not be updated.", item.id)
         await interaction.followup.send(
             f"Poll **#{item.id}** was recorded, but its message footer could not be updated.",
             ephemeral=True,

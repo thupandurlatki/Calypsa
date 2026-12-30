@@ -2548,8 +2548,8 @@ class PrefixCommands(commands.Cog):
         embed.set_footer(text=f"Poll #{item.id} · Poll by {actor} · Ends")
         try:
             await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            log.warning("Poll #%s was saved but its initial footer could not be updated.", item.id)
+        except Exception:
+            log.exception("Poll #%s was saved but its initial footer could not be updated.", item.id)
             await ctx.reply(
                 f"Poll **#{item.id}** was recorded, but its message footer could not be updated.",
                 mention_author=False,

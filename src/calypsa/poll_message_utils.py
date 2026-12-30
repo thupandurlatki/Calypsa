@@ -19,12 +19,12 @@ async def mark_unconfirmed_poll_message(
     failed_embed.set_footer(text="Creation status unknown · Please disregard until verified")
     try:
         await message.clear_reactions()
-    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+    except Exception:
         log.warning(
             "Unconfirmed poll message in channel %s could not have reactions cleared.",
             channel_id,
         )
     try:
         await message.edit(embed=failed_embed, allowed_mentions=discord.AllowedMentions.none())
-    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+    except Exception:
         log.warning("Unconfirmed poll message in channel %s could not be marked.", channel_id)
