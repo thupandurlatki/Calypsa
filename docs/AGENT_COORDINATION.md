@@ -423,3 +423,5 @@ No data, backups, branches, services or database records deleted.
 - Scope: add additive report resolver metadata, row-locked idempotent resolution and metadata-only creation/resolution audit events; expose matching prefix/slash commands guarded by community.manage; update staff report embed best-effort after durable state change.
 - Compatibility pass includes reserved custom-command triggers, full prefix/slash command inventory, dynamic help, RBAC, audit privacy/attribution, tests, roadmap, README and release checklist. No Dashboard API contract change.
 - Safety: no report deletion or destructive data operation; Discord message edit failure is disclosed and does not undo the durable resolution. CI/reviews/deployment pending.
+
+- Follow-up hardening after review: explicit rollback on report creation/resolution failure; generated report ID check after flush; PostgreSQL concurrent resolver test; early slash interaction acknowledgement with followup-safe RBAC errors; visible community.manage help requirement; distinct handling for persistence vs message-refresh failure; preserve all embeds on update.
