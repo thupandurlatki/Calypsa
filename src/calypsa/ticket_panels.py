@@ -98,6 +98,19 @@ async def publish_ticket_panel(database, guild: discord.Guild, actor: discord.Me
         return message, None, "The panel was posted but could not be activated. It was left inert."
 
 
+async def _verify_ticket_persistence(database, channel_id: int):
+    """Return (verified, ticket); never treat a failed read as proof of no commit."""
+    try:
+        async with database.session() as session:
+            item = await session.scalar(select(CommunityTicket).where(
+                CommunityTicket.channel_id == channel_id,
+            ))
+        return True, item
+    except Exception:
+        log.exception("Could not verify ticket persistence for newly-created channel %s.", channel_id)
+        return False, None
+
+
 async def _cleanup_created_channel(bot, guild: discord.Guild, actor: discord.Member,
                                    channel: discord.TextChannel, reason: str) -> bool:
     try:
@@ -204,20 +217,54 @@ async def handle_ticket_panel_component(bot, interaction: discord.Interaction) -
         except asyncio.CancelledError:
             if channel is not None:
                 try:
-                    await asyncio.shield(channel.delete(reason="Cancelled ticket panel creation compensation"))
+                    verified, persisted = await asyncio.shield(_verify_ticket_persistence(database, channel.id))
+                    if verified and persisted is None:
+                        await asyncio.shield(channel.delete(reason="Cancelled unpersisted ticket panel creation"))
+                    elif verified and persisted is not None:
+                        audit_event = getattr(bot, "_audit_event", None)
+                        if callable(audit_event):
+                            await asyncio.shield(audit_event(
+                                guild, "ticket_opened", actor_id=actor.id, target_id=actor.id,
+                                channel_id=channel.id, resource_type="community_ticket",
+                                resource_id=persisted.id,
+                                details={"ticket_id": persisted.id, "reason_length": 0, "source": "panel", "panel_id": panel_id},
+                            ))
+                    else:
+                        log.error(
+                            "Ticket channel %s retained after cancellation because persistence could not be verified.",
+                            channel.id,
+                        )
                 except Exception:
-                    log.exception("Could not compensate ticket channel %s after cancellation.", channel.id)
+                    log.exception("Could not safely reconcile ticket channel %s after cancellation.", channel.id)
             raise
         except Exception:
             log.exception("Ticket panel channel creation failed in guild %s.", guild.id)
-            cleanup_ok = True
-            if channel is not None:
-                cleanup_ok = await _cleanup_created_channel(bot, guild, actor, channel, "Failed ticket panel creation compensation")
-            if not cleanup_ok and channel is not None:
-                await interaction.followup.send(f"The ticket could not be saved and temporary channel <#{channel.id}> remains. Ask staff to inspect it.", ephemeral=True)
-            else:
+            if channel is None:
                 await interaction.followup.send("The ticket could not be created. Please try again later.", ephemeral=True)
-            return True
+                return True
+            verified, persisted = await _verify_ticket_persistence(database, channel.id)
+            if not verified:
+                await interaction.followup.send(
+                    f"The ticket creation outcome is uncertain. Channel <#{channel.id}> was retained to protect any saved ticket; ask staff to verify it before retrying.",
+                    ephemeral=True,
+                )
+                return True
+            if persisted is not None:
+                # The commit may have succeeded even though its response failed.
+                # Keep the channel and continue with the normal audit/success path.
+                item = persisted
+            else:
+                cleanup_ok = await _cleanup_created_channel(
+                    bot, guild, actor, channel, "Failed unpersisted ticket panel creation compensation",
+                )
+                if not cleanup_ok:
+                    await interaction.followup.send(
+                        f"The ticket could not be saved and temporary channel <#{channel.id}> remains. Ask staff to inspect it.",
+                        ephemeral=True,
+                    )
+                else:
+                    await interaction.followup.send("The ticket could not be created. Please try again later.", ephemeral=True)
+                return True
         audit_event = getattr(bot, "_audit_event", None)
         if callable(audit_event):
             try:
