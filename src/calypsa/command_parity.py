@@ -33,23 +33,34 @@ from calypsa.info_commands import (
 log = logging.getLogger(__name__)
 
 
-async def _context(interaction: discord.Interaction, permission: str | None = None):
+async def _context(
+    interaction: discord.Interaction,
+    permission: str | None = None,
+    *,
+    already_deferred: bool = False,
+):
+    async def deny(message: str) -> None:
+        if already_deferred:
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+
     guild = interaction.guild
     actor = interaction.user
     bot = interaction.client
     if guild is None or not isinstance(actor, discord.Member):
-        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        await deny("This command can only be used in a server.")
         return None
     database = getattr(bot, "database", None)
     if database is None:
-        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        await deny("Database is unavailable.")
         return None
     if permission:
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         async with database.session() as session:
             allowed = (await RBACService(session).check(subject, permission)).allowed
         if not allowed:
-            await interaction.response.send_message(f"Missing Calypsa permission: {permission}.", ephemeral=True)
+            await deny(f"Missing Calypsa permission: {permission}.")
             return None
     return bot, database, guild, actor
 
@@ -854,11 +865,11 @@ async def report_resolve_command(
     interaction: discord.Interaction,
     report_id: app_commands.Range[int, 1, 2_147_483_647],
 ):
-    ctx = await _context(interaction, "community.manage")
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
     if ctx is None:
         return
     _, db, guild, actor = ctx
-    await interaction.response.defer(ephemeral=True)
     async with db.session() as session:
         item = await CommunityService(session).resolve_report(guild.id, report_id, actor.id)
     if item is None:
