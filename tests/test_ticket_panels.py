@@ -41,3 +41,33 @@ def test_ticket_panel_embed_describes_private_visibility():
     assert embed.title == "Need help? Open a support ticket"
     assert "private support channel" in embed.description
     assert "configured support staff" in embed.description
+
+
+@pytest.mark.asyncio
+async def test_ticket_persistence_verifier_distinguishes_absent_and_committed_channels():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.models import Base
+    from calypsa.ticket_panels import _verify_ticket_persistence
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        database = Database()
+        verified, item = await _verify_ticket_persistence(database, 900)
+        assert verified is True and item is None
+        async with sessions() as session:
+            await CommunityWorkflowService(session).create_ticket(1, 900, 901)
+        verified, item = await _verify_ticket_persistence(database, 900)
+        assert verified is True and item is not None
+        assert item.guild_id == 1 and item.opener_id == 901
+    finally:
+        await engine.dispose()

@@ -34,7 +34,8 @@ def build_ticket_panel_embed() -> discord.Embed:
     embed = discord.Embed(
         title="Need help? Open a support ticket",
         description="Press the button below to create a private support channel. "
-                    "Only you and the server's configured support staff will be able to view it.",
+                    "It is visible to you, configured support staff and Calypsa. "
+                    "Server administrators may also access it through Discord's Administrator permission.",
         color=discord.Color.blurple(),
     )
     embed.set_footer(text="Powered by Calypsa")
