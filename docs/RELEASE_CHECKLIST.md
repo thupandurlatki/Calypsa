@@ -1708,3 +1708,18 @@ Use this checklist for every production release. CI success and production appro
 - [x] Railway Bot b9e6e721-a5fd-4664-934e-c3af184369a5, API 91afb561-2e5c-4563-9a9a-b4a176d32078, Dashboard f6d5af7b-e354-46fd-a574-12d49d3d07b7, PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work. Alembic revision 0070 upgrade logged.
 - [x] Dashboard homepage, API readiness HTTP 200 with DB connected, Bot two-guild connection, and zero ERROR/Traceback matches for Bot/API/Dashboard over 60 seconds all verified.
 - [x] No report, audit record, existing data, backup, branch, service or resource is deleted; no Dashboard API contract change.
+
+
+## Part 739 — freeze and audit community poll closure
+
+- [ ] Confirm migration 0071 adds nullable closed_by/closed_at/final_results and upgrades from 0070 without modifying existing polls.
+- [ ] Confirm poll creation audit metadata records creator/channel/resource and does not store message content unnecessarily.
+- [ ] Confirm poll closure validates totals, is guild-scoped/idempotent, locks the row, stores a frozen snapshot and emits one actor-attributed audit event.
+- [ ] Confirm commit failure rolls back closure metadata and audit event together.
+- [ ] Confirm PostgreSQL concurrent close attempts result in one winning actor, one audit event and stable final totals.
+- [ ] Confirm prefix ;poll-close and slash /poll-close use community.poll; help/usage and custom-command reserved triggers include the command.
+- [ ] Confirm poll-results uses frozen totals after closure without fetching the Discord message; open/expired polls still show live reaction counts.
+- [ ] Confirm reaction clearing and embed refresh are best-effort; failures are disclosed and do not undo frozen results.
+- [ ] Run full CI matrix, PostgreSQL migration/restore/concurrency integration, Gemini/Nemotron reviews; address all actionable findings.
+- [ ] Deploy and verify Bot, API, Dashboard and PostgreSQL health; no Dashboard API contract change.
+- [ ] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted.
