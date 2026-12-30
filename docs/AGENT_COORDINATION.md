@@ -442,3 +442,12 @@ No data, backups, branches, services or database records deleted.
 - CI #52763385415 passed 7/7. Python 3.11/3.12/3.13 each passed 1,568 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini final review found no actionable findings; Nemotron static review had no blocking finding (one inaccurate unreachable-return note was manually disproved by source inspection).
 - Railway production at main commit: Bot 64dabf74-6fd5-48b6-9a27-d8200737f2ad, API 41bddc87-c55b-4174-b6bb-2916206eab41, Dashboard 387ce963-05dc-49f2-b496-a91b3313e719 SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. API readiness verifier HTTP 200 with database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot verifier found zero Traceback/Unhandled exception matches over 60 seconds and RailQL confirmed Connected to 2 guild(s).
 - Compatibility pass found no changes required for prefix/slash, help/usage, community.poll RBAC, audit contract, migration chain, API/Dashboard contract or lifecycle. No data, polls, reactions, messages, reports, audit records, backups, branches, services or resources deleted; no paid Railway Agent/VM/automation used.
+
+
+
+### Part 741 — 2026-12-30 implementation handoff
+- Owner: ChatGPT; issue #276; branch fix/part-741-poll-command-resilience.
+- Finding: poll-close prefix/slash callbacks did not disclose ordinary service persistence exceptions after rollback; slash poll-results could exceed Discord's initial interaction response deadline while waiting on DB/Discord operations.
+- Changes: catch only Exception around close_poll in both command handlers and clearly report that closure could not be confirmed and frozen results should be checked before retrying; do not catch BaseException so cancellation remains cancellation-safe. Defer poll-results before context/database/network work and route every response through interaction.followup.
+- Regression tests assert both command surfaces disclose uncertain closure outcomes and slash results defer before DB access/use followups.
+- Compatibility checks and all CI/review/production gates remain pending. No schema/API/Dashboard contract change or destructive operation.
