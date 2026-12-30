@@ -92,7 +92,7 @@ Migration `0010_community` adds persistent guild community settings, polls, sugg
 - AFK statuses persist across restarts, clear when the member next speaks, and notify users who mention an AFK member.
 - All user-facing bot messages and command descriptions remain English.
 
-Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Giveaway workflows, ticket panels, richer poll closing and report-resolution tooling remain future work.
+Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Reaction-based giveaway creation, entrant management, durable drawing and rerolls are implemented in Phase 10 Part 2 and later concurrency/worker-safety Parts. Private ticket setup/open/close and transcript archival are implemented; interactive ticket panels, richer poll closing and report-resolution tooling remain future work.
 
 
 ## Phase 10 Part 2 progress — Giveaways and tickets
@@ -118,8 +118,9 @@ Authorized administrators can add, remove and list entries using prefix commands
 Adding a currently present member attempts an immediate ban; listed accounts are
 automatically banned on subsequent joins when the bot has Ban Members permission.
 All changes are recorded in the audit log. Removing a blacklist entry does not
-automatically unban the account. Warning escalation policies, richer case notes,
-and configurable automod punishment actions remain future work.
+automatically unban the account. Warning escalation policies and private case notes
+are implemented in Phase 11 Part 2; configurable per-rule AutoMod punishment actions
+are implemented in Phase 11 Part 3. Additional member-control workflows remain future work.
 
 
 ### Command interface parity
@@ -6790,3 +6791,10 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 - [x] Code PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`; PR CI #52560013055 passed 7/7 jobs.
 - [x] Post-merge CI #52560398485 passed 7/7 jobs. Railway Bot `ed493a9b-b6a0-4002-8870-4b9ffb8e00ab`, API `ec7e9bb2-c7eb-4f28-b7c9-d1ab8f2ab684`, Dashboard `2d5aad3e-292d-449a-b1f2-deb8ca31388c`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS; 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200 with DB connected; Dashboard readiness HTTP 200; Bot logged in, connected to 2 guilds, started scheduled worker, uploaded encrypted PostgreSQL backup, and passed a 60-second zero-ERROR/Traceback verifier. One superseded Bot deployment remained in Railway's automatic REMOVING cleanup; no manual deletion.
 - [x] No data, backups, branches, services or existing database records deleted.
+
+
+### Part 737 — reconcile top-level roadmap status with implemented community and moderation workflows
+
+A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. Correct the summaries without overstating unfinished work: reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels, richer poll closing and report-resolution tooling remain future work. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
+
+This is a documentation and regression-guard correction only. No runtime behavior, schema, migration, command syntax, RBAC key, audit event, API/Dashboard contract or service lifecycle is changed.
