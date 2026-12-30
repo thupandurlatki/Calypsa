@@ -2539,7 +2539,7 @@ class PrefixCommands(commands.Cog):
         labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
         if item.final_results is not None:
             lines = [f"{labels[i]} **{option}** — {item.final_results[i]} vote(s)" for i, option in enumerate(item.options)]
-            await ctx.reply(f"**Poll #{item.id} · Closed · Frozen results**\\n" + "\\n".join(lines), mention_author=False)
+            await ctx.reply(f"**Poll #{item.id} · Closed · Frozen results**\n" + "\n".join(lines), mention_author=False)
             return
         channel = guild.get_channel(item.channel_id)
         if not isinstance(channel, discord.TextChannel):
@@ -2553,7 +2553,7 @@ class PrefixCommands(commands.Cog):
         counts = {str(reaction.emoji): max(0, reaction.count - 1) for reaction in message.reactions}
         lines = [f"{labels[i]} **{option}** — {counts.get(labels[i], 0)} vote(s)" for i, option in enumerate(item.options)]
         state = "Ended" if item.ends_at <= datetime.now(UTC) else "Open"
-        await ctx.reply(f"**Poll #{item.id} · {state}**\\n" + "\\n".join(lines), mention_author=False)
+        await ctx.reply(f"**Poll #{item.id} · {state}**\n" + "\n".join(lines), mention_author=False)
 
     @commands.command(name="poll-close", help="Freeze a reaction poll and preserve its final vote totals. Requires Calypsa permission: community.poll.")
     async def poll_close_prefix(self, ctx: commands.Context, poll_id: int) -> None:
