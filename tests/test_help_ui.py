@@ -290,6 +290,7 @@ def test_report_resolution_command_is_discoverable_in_community_help():
     prefix_rendered = "\\n".join(field.value for field in prefix_fields)
     assert ";report-resolve" in prefix_rendered
     assert "Resolve a staff member report" in prefix_rendered
+    assert "requires community.manage" in prefix_rendered
 
     client = discord.Client(intents=discord.Intents.none())
     tree = discord.app_commands.CommandTree(client)
