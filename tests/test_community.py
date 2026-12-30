@@ -445,3 +445,113 @@ async def test_community_report_resolution_commit_failure_rolls_back_state_and_a
             assert resolved_events == []
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_poll_closure_freezes_results_and_is_audited_once():
+    from datetime import timedelta
+    from calypsa.models import AuditLogEntry, CommunityPoll
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            poll = await CommunityService(session).create_poll(
+                200, 300, 400, 500, "Best option?", ["Alpha", "Beta"], timedelta(hours=1),
+            )
+            poll_id = poll.id
+
+        async with sessions() as session:
+            assert await CommunityService(session).close_poll(999, poll_id, 600, [3, 2]) is None
+
+        async with sessions() as session:
+            closed = await CommunityService(session).close_poll(200, poll_id, 600, [3, 2])
+            assert closed is not None
+            assert closed.closed_by == 600
+            assert closed.closed_at is not None
+            assert closed.final_results == [3, 2]
+
+            created = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 200,
+                AuditLogEntry.event_type == "community_poll_created",
+                AuditLogEntry.resource_id == poll_id,
+            ))
+            closed_event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 200,
+                AuditLogEntry.event_type == "community_poll_closed",
+                AuditLogEntry.resource_id == poll_id,
+            ))
+            assert created is not None
+            assert created.actor_id == 500
+            assert created.channel_id == 300
+            assert created.details["option_count"] == 2
+            assert closed_event is not None
+            assert closed_event.actor_id == 600
+            assert closed_event.channel_id == 300
+            assert closed_event.details == {"poll_id": poll_id, "vote_totals": [3, 2]}
+
+        async with sessions() as session:
+            repeated = await CommunityService(session).close_poll(200, poll_id, 601, [99, 99])
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 200,
+                AuditLogEntry.event_type == "community_poll_closed",
+                AuditLogEntry.resource_id == poll_id,
+            ))).all())
+            persisted = await session.get(CommunityPoll, poll_id)
+            assert repeated is not None and repeated.closed_by == 600
+            assert repeated.final_results == [3, 2]
+            assert persisted is not None and persisted.final_results == [3, 2]
+            assert len(events) == 1
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_poll_closure_rejects_invalid_totals_before_database_access():
+    from unittest.mock import Mock
+
+    service = CommunityService(Mock())
+    with pytest.raises(ValueError, match="final results"):
+        await service.close_poll(1, 2, 3, [1, -1])
+    with pytest.raises(ValueError, match="final results"):
+        await service.close_poll(1, 2, 3, [1, True])
+
+
+@pytest.mark.asyncio
+async def test_community_poll_closure_commit_failure_rolls_back_state_and_audit(monkeypatch):
+    from datetime import timedelta
+    from calypsa.models import AuditLogEntry, CommunityPoll
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            poll = await CommunityService(session).create_poll(
+                201, 301, 401, 501, "Rollback poll?", ["One", "Two"], timedelta(minutes=10),
+            )
+            poll_id = poll.id
+        async with sessions() as session:
+            async def fail_commit():
+                raise RuntimeError("forced poll closure commit failure")
+
+            monkeypatch.setattr(session, "commit", fail_commit)
+            with pytest.raises(RuntimeError, match="forced poll closure commit failure"):
+                await CommunityService(session).close_poll(201, poll_id, 601, [4, 2])
+        async with sessions() as session:
+            persisted = await session.get(CommunityPoll, poll_id)
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 201,
+                AuditLogEntry.event_type == "community_poll_closed",
+                AuditLogEntry.resource_id == poll_id,
+            ))).all())
+            assert persisted is not None
+            assert persisted.closed_by is None
+            assert persisted.closed_at is None
+            assert persisted.final_results is None
+            assert events == []
+    finally:
+        await engine.dispose()
