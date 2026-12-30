@@ -1699,10 +1699,10 @@ Use this checklist for every production release. CI success and production appro
 ## Part 738 — audited community report resolution
 
 - [ ] Confirm migration 0070 adds only nullable resolver metadata and upgrades from Alembic head 0069 without modifying existing report rows.
-- [ ] Confirm report resolution validates IDs before DB access, scopes by guild, locks the report row, records actor/time once and emits one audit event without copying the private report reason.
+- [ ] Confirm report resolution validates IDs before DB access, scopes by guild, locks the report row, records actor/time once, rolls back state/audit together on commit failure, and emits one audit event without copying the private report reason.
 - [ ] Confirm report creation audit metadata excludes report reason and retains reporter/target/channel/resource attribution.
 - [ ] Confirm prefix `;report-resolve` and slash `/report-resolve` use the same service and existing `community.manage` authorization.
-- [ ] Confirm dynamic help/usage and custom-command reserved triggers include `report-resolve`; command inventory parity test passes.
+- [ ] Confirm dynamic help/usage and custom-command reserved triggers include `report-resolve`, clearly show the `community.manage` requirement, and command inventory parity passes.
 - [ ] Confirm Discord staff-message edit is best-effort after durable DB resolution; failure is logged and disclosed without rolling back the resolved state. Repeated command can safely retry the embed refresh without duplicate audit events.
 - [ ] Run full CI matrix, PostgreSQL migration/restore integration and Gemini/Nemotron reviews; address all actionable findings.
 - [ ] Deploy and verify Bot, API, Dashboard and PostgreSQL health; no Dashboard API contract change.
