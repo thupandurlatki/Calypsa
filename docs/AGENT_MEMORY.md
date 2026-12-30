@@ -1,6 +1,6 @@
 # Calypsa Shared Agent Memory
 
-Last verified: 2026-12-29
+Last verified: 2026-12-30
 Primary development and Railway production source branch: `main`
 Railway production environment: `production`
 
@@ -34,10 +34,10 @@ A second project named `thorough-blessing` exists but currently has no services.
 - Production deployment is allowed after appropriate checks, but verify deployment success and service health before reporting completion.
 - Never automatically retry ambiguous non-idempotent Discord actions.
 
-## Railway Agent coordination status (verified 2026-12-29)
+## Railway Agent coordination status (verified 2026-12-30)
 - Railway project automation `Calypsa PR review and integration checks` (automation ID `575ada66-06ae-4a68-9d8c-37a3c46e10c4`) is disabled. The connected MCP exposes `run_automation`, but running it starts a billable Cloud Agent task.
 - The latest task records using Claude Sonnet 5.6 failed before useful agent execution with HTTP 402 `Agent usage limit reached`. The same limit is recorded on recent attempts; do not retry repeatedly or bypass it through Railway CLI/public API, create a paid VM, or change billing/plan settings.
-- The current production environment has 4/4 services online with no warnings, criticals, recent failures or pending work. The current PR-review automation remains disabled; no agent completion is implied by a healthy application deployment.
+- The current production environment has 4/4 live services on `main`, all latest deployments SUCCESS, one replica each, no staged changes or pending work. Current production commit: `4fd8487b5d6167c994c7d816255592db3373cc3b`. Latest deployments: Bot `8a83474b-39d7-4121-966f-88cdf06c0ac5`, API `05018f09-5899-42c2-8d21-cd8222479c3e`, Dashboard `d8056a21-6f08-402b-89db-dc06cfec280e`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. Current API readiness HTTP 200 with PostgreSQL connected; Dashboard readiness HTTP 200; Bot connected to 2 guilds and a 60-second runtime verifier recorded zero ERROR/Traceback matches. Dashboard browser verifier confirmed the homepage shows `SERVER MANAGEMENT` and `Connect your Discord account`. The current PR-review automation remains disabled; no agent completion is implied by a healthy application deployment.
 - Keep GitHub issue #172 open until a real Cloud Agent task successfully starts, reads `AGENTS.md`, `docs/AGENT_MEMORY.md` and `docs/AGENT_COORDINATION.md` from `main`, and demonstrates the GitHub issue/PR handoff protocol. Do not mark the acceptance criteria met based on task records that failed with HTTP 402.
 - No billing/plan changes or CLI/API dispatch workaround were made during the 2026-12-29 reconciliation. Treat agent availability and cost as separate from the model catalogue; verify the actual task limit before any future run.
 - Issue #172 is the sole pre-existing open project issue and remains blocked on Railway's Agent usage limit / successful task dispatch; issue #229 tracks this Part 727 documentation reconciliation.
@@ -346,3 +346,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52560013055 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,550 tests / 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
 - Post-merge CI #52560398485 passed 7/7 jobs. Railway Bot `ed493a9b-b6a0-4002-8870-4b9ffb8e00ab`, API `ec7e9bb2-c7eb-4f28-b7c9-d1ab8f2ab684`, Dashboard `2d5aad3e-292d-449a-b1f2-deb8ca31388c`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS; 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200 with DB connected; Dashboard readiness HTTP 200; Bot logged in, connected to 2 guilds, started scheduled worker, uploaded encrypted PostgreSQL backup, and passed a 60-second zero-ERROR/Traceback verifier. One superseded Bot deployment remained in Railway's automatic REMOVING cleanup; no manual deletion.
 - No schema/migration, prefix/slash command, help/usage, RBAC, audit schema, API/Dashboard contract or service lifecycle changes.
+
+
+## 2026-12-30 production and coordination audit
+- Verified `main` at `4fd8487b5d6167c994c7d816255592db3373cc3b`; latest push workflow #52562169292 (run 3273) completed successfully.
+- Railway production is sourced from `main` with no staged changes. Bot `8a83474b-39d7-4121-966f-88cdf06c0ac5`, API `05018f09-5899-42c2-8d21-cd8222479c3e`, Dashboard `d8056a21-6f08-402b-89db-dc06cfec280e`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all report SUCCESS. API readiness HTTP 200 with DB connected; Dashboard readiness HTTP 200; Bot connected to two guilds and produced zero ERROR/Traceback matches in a 60-second verifier. Dashboard browser verifier confirmed the server-management landing page and Discord sign-in option.
+- A one-hour RailQL search returned no `level=error` log rows for Bot, API or Dashboard. This is bounded log evidence, not a claim that no historical errors exist.
+- GitHub open-issue/PR search found only issue #172; no open code PR or other open project issue. The implementation roadmap remains complete through Part 736. Issue #172 remains open because no successful Cloud Agent task dispatch has been demonstrated.
+- Cloud Agent task inventory still records repeated HTTP 402 `Agent usage limit reached` failures. The dispatch action is not exposed among the current session's Railway MCP tools. No CLI/API workaround, paid dispatch, billing change, automation enablement, or resource creation was attempted.
+- No code change or new implementation Part was warranted by this read-only audit: no actionable runtime error, CI failure, unfinished roadmap entry or open implementation issue was found. No database, backups, branches, services or records were deleted.
