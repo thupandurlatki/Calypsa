@@ -1797,5 +1797,19 @@ Use this checklist for every production release. CI success and production appro
 - [x] Enforce one-open-ticket-per-member through the existing DB uniqueness rule; compensate only newly created channels if persistence fails.
 - [x] Ticket opening and panel publication are metadata-audited without transcript/reason content.
 - [x] Test custom-ID parsing, persistent view shape, service activation/binding and invalid ID handling.
-- [ ] Full CI, independent review and Railway production verifiers pending.
+- [x] PR #291 and post-merge CI passed 7/7 jobs; Gemini/Nemotron reviews completed without actionable blockers.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS; API readiness HTTP 200/database connected, Dashboard SERVER MANAGEMENT, Bot zero Traceback/Unhandled exception matches over 60 seconds. Runtime logs confirmed migration 0072 applied and Bot connected to 2 guilds.
 - [x] No existing ticket, transcript, message, audit record, backup, branch, service or resource deleted.
+
+
+## Part 746 — safe ticket-panel deactivation
+
+- [x] Add idempotent guild-scoped deactivation with row locking; keep panel row.
+- [x] Add ;ticket panel-disable <panel_id> and /ticket panel-disable <panel_id> using community.manage.
+- [x] Persist inactive state before editing the Discord message; component handler rejects inactive panels regardless of message-edit outcome.
+- [x] Best-effort replace the original button with a disabled button and retain the message.
+- [x] Write metadata-only ticket_panel_deactivated audit event when the active state changes.
+- [x] Add service idempotency/guild-scope tests, disabled view test and prefix/slash parity assertion.
+- [x] PR #293 and post-merge CI passed all 7/7 jobs; Gemini and Nemotron review workflows completed without actionable blockers.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS; API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot log verifier recorded zero Traceback/Unhandled exception matches over 60 seconds.
+- [x] No ticket panel message/row, ticket, transcript, audit record, backup, branch, service or resource deleted; no schema migration required.

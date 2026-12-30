@@ -510,3 +510,12 @@ No data, backups, branches, services or database records deleted.
 - Failure safety: placeholder is never deleted; failed panel activation leaves it inert. Duplicate/failed ticket creation compensates only the new unpersisted channel and reports cleanup failure. Existing one-open-ticket unique DB constraint protects concurrent clicks.
 - Compatibility: existing ticket setup/list/open/close and transcripts remain unchanged; `community.manage` protects panel publication; member button clicks do not require staff RBAC; Dashboard feature map clarifies panel publishing is bot-command-only.
 - Tests, CI, AI review, merge and Railway verification remain pending. No destructive database/data/resource operation or paid agent/automation was started.
+
+
+### Part 745–746 production closeout — 2026-12-30
+- Part 745 PR #291 merged as e8e67d22029c6cfd05b979396f6415ab5f84dd10; Part 746 PR #293 merged as cbc911c2b85b343f5c239ec37b02ac2b1cae5fbe.
+- Part 745 CI PR #52784694597/post-merge #52785066265 and Part 746 CI PR #52785867344/post-merge #52786194799 all passed 7/7 jobs. Gemini and Nemotron reviews completed without actionable blockers.
+- Production: Part 745 migration 0072 applied; Bot/API/Dashboard/PostgreSQL deployments all SUCCESS. API readiness 200/database connected, Dashboard SERVER MANAGEMENT, Bot 0 Traceback/Unhandled exception over 60 seconds and connected to 2 guilds.
+- Part 746 adds idempotent community.manage-gated prefix/slash deactivation. Database state is made inactive before the original message is best-effort edited to a disabled button. No panel message or row is deleted.
+- Dashboard feature map updated to state panel publishing/deactivation are bot-only commands. Existing ticket lifecycle, transcript, RBAC, audit, Dashboard/API contract and worker lifecycle remain compatible.
+- No destructive DB/data/resource operations, paid agents, VMs or automations. Branches/backups and all user content preserved.

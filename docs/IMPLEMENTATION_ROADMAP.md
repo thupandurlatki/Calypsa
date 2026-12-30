@@ -92,7 +92,7 @@ Migration `0010_community` adds persistent guild community settings, polls, sugg
 - AFK statuses persist across restarts, clear when the member next speaks, and notify users who mention an AFK member.
 - All user-facing bot messages and command descriptions remain English.
 
-Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Reaction-based giveaway creation, entrant management, durable drawing and rerolls are implemented in Phase 10 Part 2 and later concurrency/worker-safety Parts. Private ticket setup/open/close and transcript archival are implemented; staff report resolution is implemented in Part 738. Interactive ticket panels and richer poll closing remain future work.
+Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Reaction-based giveaway creation, entrant management, durable drawing and rerolls are implemented in Phase 10 Part 2 and later concurrency/worker-safety Parts. Private ticket setup/open/close and transcript archival are implemented; staff report resolution is implemented in Part 738. Interactive ticket panels are implemented in Part 745; richer poll closing is implemented in Parts 739 and 743.
 
 
 ## Phase 10 Part 2 progress — Giveaways and tickets
@@ -6913,7 +6913,7 @@ Add a bounded staff queue view to the existing ticket workflow. `;ticket list [l
 - [x] No schema/migration, database record, ticket, transcript, audit record, backup, branch, service or resource deleted.
 
 
-### Part 745 — persistent interactive support-ticket panels (implementation complete; validation pending 2026-12-30)
+### Part 745 — persistent interactive support-ticket panels (completed 2026-12-30)
 
 Add staff-published persistent ticket-opening buttons. `;ticket panel` and `/ticket panel` publish an inert placeholder, persist its guild/channel/message binding, then activate a database-bound button. The bot routes raw component interactions after restarts, validates the exact stored binding and live ticket configuration, and creates a private ticket channel for the clicking member.
 
@@ -6926,5 +6926,22 @@ Add staff-published persistent ticket-opening buttons. `;ticket panel` and `/tic
 - [x] Use the existing database uniqueness rule as the final concurrent-open guard; compensate only the just-created unpersisted duplicate/failed channel, audit cleanup failures, propagate cancellation, and write metadata-only ticket_opened audit attribution.
 - [x] Compatibility pass: existing ticket setup/list/open/close, transcript archival, ticket RBAC, dynamic prefix help/usage, slash group registration, ticket lifecycle audit and Dashboard/API contracts remain compatible. Dashboard feature map documents panel publishing as a bot-command action.
 - [x] Add tests for persistent custom IDs, malformed IDs, view/embed properties, inactive-before-activation, exact guild/channel/message binding and invalid-ID prevalidation.
-- [ ] CI, independent free-agent review and Railway production verification pending.
+- [x] PR #291 merged as e8e67d22029c6cfd05b979396f6415ab5f84dd10; PR CI #52784694597 and post-merge CI #52785066265 passed all seven jobs. Gemini review found no actionable findings; Nemotron review completed successfully.
+- [x] Railway Bot 9486d1bc-7653-4c11-ad1d-ee9232620ff7, API 041bb20e-eff8-45b8-a7ea-90bd917026a9, Dashboard 575b9c80-a2cb-4754-8cc5-58de1c099ad4, PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier recorded zero Traceback/Unhandled exception matches. Railway runtime logs confirmed Alembic applied 0071_community_poll_closure -> 0072_ticket_panels; Bot log confirmed connection to 2 guilds.
 - [x] No existing ticket, transcript, message, audit record, branch, backup, service or resource is deleted. Migration is additive only.
+
+
+### Part 746 — safe ticket-panel deactivation (completed 2026-12-30)
+
+Give staff a reversible, non-destructive way to retire a published ticket panel.
+
+- [x] Add idempotent, guild-scoped service deactivation with row locking; retain the panel record.
+- [x] Add ;ticket panel-disable <panel_id> and /ticket panel-disable <panel_id>, both gated by community.manage.
+- [x] Commit the inactive state before editing Discord, so a failed message update cannot leave the button operational.
+- [x] Best-effort edit the original message to show a disabled button; retain the message and report if it cannot be updated.
+- [x] Audit deactivation metadata without ticket transcript content.
+- [x] Update root usage/dynamic help and verify slash/prefix command parity; existing panel interaction handler already rejects inactive DB records.
+- [x] Add tests for guild isolation, idempotency and disabled view state.
+- [x] PR #293 merged as cbc911c2b85b343f5c239ec37b02ac2b1cae5fbe; PR CI #52785867344 and post-merge CI #52786194799 passed all seven jobs. Gemini review found no actionable findings; Nemotron review completed successfully.
+- [x] Railway Bot 161e5294-2a7e-4663-bbae-76d9775dd845, API dcc5a419-0f04-4609-aef3-38267f731dce, Dashboard d3aee636-6957-47ed-b93b-048382457e9f, PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier recorded zero Traceback/Unhandled exception matches.
+- [x] No panel message, panel record, ticket, transcript, audit record, backup, branch, service or resource was deleted. No migration required.
