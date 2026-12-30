@@ -14,6 +14,7 @@ from calypsa.command_parity import (
     report_resolve_command,
     poll_command,
     poll_results_command,
+    poll_close_command,
     afk_command,
     ticket_group,
     warnings_group,
@@ -42,8 +43,8 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
 
 def test_slash_parity_registers_community_standalone_commands():
     assert {command.name for command in (
-        suggest_command, report_command, poll_command, poll_results_command, afk_command
-    )} == {"suggest", "report", "poll", "poll-results", "afk"}
+        suggest_command, report_command, poll_command, poll_results_command, poll_close_command, afk_command
+    )} == {"suggest", "report", "poll", "poll-results", "poll-close", "afk"}
 
 
 def test_nested_slash_groups_have_expected_subcommands():
@@ -710,3 +711,15 @@ def test_context_documents_deferred_response_contract():
     from calypsa.command_parity import _context
 
     assert "already_deferred only after response.defer()" in inspect.getdoc(_context)
+
+
+def test_poll_close_command_uses_staff_permission_and_deferred_followup():
+    import inspect
+    from calypsa.command_parity import poll_close_command
+
+    source = inspect.getsource(poll_close_command.callback)
+    assert "interaction.response.defer(ephemeral=True)" in source
+    assert '_context(interaction, "community.poll", already_deferred=True)' in source
+    assert "close_poll(guild.id, poll_id, actor.id, counts)" in source
+    assert "clear_reactions" in source
+    assert "Frozen results" in source
