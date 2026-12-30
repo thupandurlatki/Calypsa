@@ -39,8 +39,13 @@ async def _context(
     *,
     already_deferred: bool = False,
 ):
+    response_done = getattr(interaction.response, "is_done", None)
+    deferred = already_deferred or bool(
+        response_done() if callable(response_done) else response_done
+    )
+
     async def deny(message: str) -> None:
-        if already_deferred:
+        if deferred:
             await interaction.followup.send(message, ephemeral=True)
         else:
             await interaction.response.send_message(message, ephemeral=True)
@@ -859,7 +864,7 @@ async def report_command(interaction: discord.Interaction, member: discord.Membe
         await interaction.response.send_message("The report could not be submitted. Please try again later.", ephemeral=True)
 
 
-@app_commands.command(name="report-resolve", description="Resolve a staff member report.")
+@app_commands.command(name="report-resolve", description="Resolve a staff member report (requires community.manage).")
 @app_commands.describe(report_id="The report number shown in the staff report message")
 async def report_resolve_command(
     interaction: discord.Interaction,
@@ -892,7 +897,7 @@ async def report_resolve_command(
             log.warning("Report #%s was resolved but its staff message could not be updated.", item.id)
     response = f"Report **#{item.id}** is resolved."
     if not message_updated:
-        response += " The report state and audit record are saved, but the staff message could not be updated."
+        response = f"Report **#{item.id}** is resolved in Calypsa, but its staff message could not be updated. The report state and audit record are saved."
     await interaction.followup.send(response, ephemeral=True)
 
 
