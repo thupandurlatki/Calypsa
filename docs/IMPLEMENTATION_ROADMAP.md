@@ -6945,3 +6945,18 @@ Give staff a reversible, non-destructive way to retire a published ticket panel.
 - [x] PR #293 merged as cbc911c2b85b343f5c239ec37b02ac2b1cae5fbe; PR CI #52785867344 and post-merge CI #52786194799 passed all seven jobs. Gemini review found no actionable findings; Nemotron review completed successfully.
 - [x] Railway Bot 161e5294-2a7e-4663-bbae-76d9775dd845, API dcc5a419-0f04-4609-aef3-38267f731dce, Dashboard d3aee636-6957-47ed-b93b-048382457e9f, PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier recorded zero Traceback/Unhandled exception matches.
 - [x] No panel message, panel record, ticket, transcript, audit record, backup, branch, service or resource was deleted. No migration required.
+
+
+### Part 747 — staff ticket-panel inventory (completed 2026-12-30)
+
+Add a staff-only inventory so server managers can discover published panel IDs and current activation state without searching old command replies.
+
+- [x] Add a guild-scoped query ordered newest-first with deterministic panel-ID tie-breaking and a database-side 1–25 result cap.
+- [x] Add `;ticket panels [limit]` and `/ticket panels [limit]`, both gated by `community.manage`; slash acknowledges before RBAC/database work and responds ephemerally.
+- [x] Render only panel ID, channel, active/inactive status and relative creation time; never include transcript or private ticket content.
+- [x] Update root usage/dynamic help and verify slash/prefix parity with bounded input handling.
+- [x] Add tests for guild isolation, ordering, limits, invalid inputs, output privacy and command parity.
+- [x] Existing publish/deactivate interactions, ticket lifecycle, transcript archive, RBAC, audit behavior and Dashboard/API contracts remain unchanged; no migration required.
+- [x] PR #296 merged as `70db3e0bd71d2369357b35958d974b7411325a6f`; PR CI #52787465727 and post-merge CI #52787942722 passed all seven jobs. Gemini found no actionable findings; Nemotron review completed successfully.
+- [x] Railway Bot `873932f6-8838-48e2-9b5f-2ca36991603a`, API `d6840e88-517d-47ba-a35f-d8bed51aefa2`, Dashboard `64fb2c7f-43ce-431c-9122-cc6a07b96c42`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier recorded zero Traceback/Unhandled exception matches and runtime logs confirmed connection to 2 guilds.
+- [x] No panel, message, ticket, transcript, audit record, backup, branch, service or resource was deleted. No schema migration required.

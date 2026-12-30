@@ -519,3 +519,13 @@ No data, backups, branches, services or database records deleted.
 - Part 746 adds idempotent community.manage-gated prefix/slash deactivation. Database state is made inactive before the original message is best-effort edited to a disabled button. No panel message or row is deleted.
 - Dashboard feature map updated to state panel publishing/deactivation are bot-only commands. Existing ticket lifecycle, transcript, RBAC, audit, Dashboard/API contract and worker lifecycle remain compatible.
 - No destructive DB/data/resource operations, paid agents, VMs or automations. Branches/backups and all user content preserved.
+
+
+### Part 747 production closeout — 2026-12-30
+- Part 747 PR #296 merged as 70db3e0bd71d2369357b35958d974b7411325a6f. Staff ticket-panel inventory is available through `;ticket panels [limit]` and `/ticket panels [limit]`; query is guild-scoped, newest-first, capped at 25, and displays no private transcript content.
+- PR CI #52787465727 and post-merge CI #52787942722 passed all 7/7 jobs; Gemini and Nemotron review workflows completed without actionable blockers.
+- Railway Bot/API/Dashboard/PostgreSQL all SUCCESS. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second verifier found zero Traceback/Unhandled exception matches and runtime logs confirmed 2 connected guilds.
+- Compatibility: prefix/slash parity, dynamic help, community.manage RBAC, panel publish/deactivate, ticket lifecycle, transcript archive, audit behavior and Dashboard/API contracts preserved. No migration or destructive operation.
+
+### Legacy reaction-role branch audit — 2026-12-30
+- `feat/carlbot-reaction-role-panels` remains preserved, not merged or deleted. It is highly diverged from main and its functional scope is already present in the live Dashboard/API/Bot implementation and regression tests (panel builder, pickers, privilege/hierarchy checks, persistent interactions, audit and cleanup). Do not merge it wholesale or delete it.
