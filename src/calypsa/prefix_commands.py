@@ -2586,7 +2586,7 @@ class PrefixCommands(commands.Cog):
         except Exception:
             log.exception("Could not persist closure for poll #%s in guild %s.", poll_id, guild.id)
             await ctx.reply(
-                "Poll closure could not be saved; final results remain unchanged.",
+                "Poll closure could not be confirmed. Check the poll's frozen results before retrying.",
                 mention_author=False,
             )
             return

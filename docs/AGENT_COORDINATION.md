@@ -448,6 +448,6 @@ No data, backups, branches, services or database records deleted.
 ### Part 741 — 2026-12-30 implementation handoff
 - Owner: ChatGPT; issue #276; branch fix/part-741-poll-command-resilience.
 - Finding: poll-close prefix/slash callbacks did not disclose ordinary service persistence exceptions after rollback; slash poll-results could exceed Discord's initial interaction response deadline while waiting on DB/Discord operations.
-- Changes: catch only Exception around close_poll in both command handlers and clearly report that closure was not saved; do not catch BaseException so cancellation remains cancellation-safe. Defer poll-results before context/database/network work and route every response through interaction.followup.
-- Regression tests assert both command surfaces disclose persistence failure and slash results defer before DB access/use followups.
+- Changes: catch only Exception around close_poll in both command handlers and clearly report that closure could not be confirmed and frozen results should be checked before retrying; do not catch BaseException so cancellation remains cancellation-safe. Defer poll-results before context/database/network work and route every response through interaction.followup.
+- Regression tests assert both command surfaces disclose uncertain closure outcomes and slash results defer before DB access/use followups.
 - Compatibility checks and all CI/review/production gates remain pending. No schema/API/Dashboard contract change or destructive operation.

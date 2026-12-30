@@ -396,6 +396,6 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 ## Part 741 implementation handoff (2026-12-30)
 - Issue #276 tracks resilient poll command interaction and failure feedback.
 - Confirmed gaps: prefix/slash poll-close allowed ordinary CommunityService.close_poll persistence errors to escape without a clear user-facing message; slash poll-results performed database and possible Discord message fetches before acknowledging its interaction.
-- Branch fix/part-741-poll-command-resilience wraps ordinary close-persistence failures in both command interfaces and reports that results remain unchanged. It does not catch BaseException, so asyncio cancellation continues to propagate into the service's rollback guard. Slash poll-results defers immediately and uses followup responses consistently.
+- Branch fix/part-741-poll-command-resilience wraps ordinary close-persistence failures in both command interfaces and reports that closure could not be confirmed and staff should check frozen results before retrying. It does not catch BaseException, so asyncio cancellation continues to propagate into the service's rollback guard. Slash poll-results defers immediately and uses followup responses consistently.
 - Added source-contract regression tests for both behaviors. CI/review/deployment pending.
 - No schema, migration, audit contract, permission, API or Dashboard contract change is intended.

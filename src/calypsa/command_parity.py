@@ -1016,7 +1016,7 @@ async def poll_close_command(interaction: discord.Interaction, poll_id: int):
     except Exception:
         log.exception("Could not persist closure for poll #%s in guild %s.", poll_id, guild.id)
         await interaction.followup.send(
-            "Poll closure could not be saved; final results remain unchanged.",
+            "Poll closure could not be confirmed. Check the poll's frozen results before retrying.",
             ephemeral=True,
         )
         return

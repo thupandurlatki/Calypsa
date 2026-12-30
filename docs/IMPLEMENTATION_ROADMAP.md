@@ -6852,9 +6852,9 @@ Community poll creation and closure now treat task cancellation as a transaction
 
 ### Part 741 — resilient poll command interaction and failure feedback
 
-The poll-close prefix and slash commands now catch ordinary persistence failures after the shared service rolls back and clearly report that frozen results were not saved; asyncio cancellation is not swallowed. Slash poll-results defers its interaction before database and Discord I/O and uses followup responses for every outcome.
+The poll-close prefix and slash commands now catch ordinary persistence failures after the shared service rolls back and report that closure could not be confirmed and direct staff to check frozen results before retrying; asyncio cancellation is not swallowed. Slash poll-results defers its interaction before database and Discord I/O and uses followup responses for every outcome.
 
-- [ ] Verify both prefix and slash poll-close disclose persistence failures without claiming closure; ensure BaseException cancellation still propagates.
+- [ ] Verify both prefix and slash poll-close disclose uncertain closure outcomes and direct staff to check frozen results before retrying; ensure BaseException cancellation still propagates.
 - [ ] Verify slash poll-results acknowledges before RBAC/database/Discord work and uses followups on all paths.
 - [ ] Run Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container CI; address failures.
 - [ ] Obtain independent Gemini/Nemotron reviews and address actionable findings.

@@ -1736,7 +1736,7 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 741 — resilient poll command interaction and failure feedback
 
-- [ ] Prefix and slash poll-close disclose ordinary persistence failures after rollback; cancellation continues propagating.
+- [ ] Prefix and slash poll-close disclose uncertain persistence outcomes and direct staff to check frozen results before retrying; cancellation continues propagating.
 - [ ] Slash poll-results defers before database/Discord I/O and uses followup responses for all outcomes.
 - [ ] Regression tests cover persistence-failure feedback and early interaction acknowledgement.
 - [ ] Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container gates pass.

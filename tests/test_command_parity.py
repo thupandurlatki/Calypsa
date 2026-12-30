@@ -739,7 +739,7 @@ def test_poll_close_discloses_persistence_failures_without_swallowing_cancellati
         inspect.getsource(prefix.callback),
     ):
         assert "except Exception:" in source
-        assert "Poll closure could not be saved; final results remain unchanged." in source
+        assert "Poll closure could not be confirmed. Check the poll's frozen results before retrying." in source
         assert "close_poll(guild.id, poll_id, actor.id, counts)" in source
 
 
