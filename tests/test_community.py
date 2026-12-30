@@ -351,6 +351,9 @@ async def test_community_report_resolution_is_audited_and_idempotent():
             assert "private report reason" not in str(created_event.details)
 
         async with sessions() as session:
+            assert await CommunityService(session).resolve_report(999, report_id, 600) is None
+
+        async with sessions() as session:
             resolved = await CommunityService(session).resolve_report(100, report_id, 600)
             assert resolved is not None
             assert resolved.status == "resolved"
@@ -396,3 +399,9 @@ async def test_community_report_resolution_rejects_invalid_ids_before_database_a
         await service.resolve_report(1, True, 2)
     with pytest.raises(ValueError, match="Report resolver ID"):
         await service.resolve_report(1, 2, False)
+
+
+def test_report_resolution_command_is_reserved_from_custom_autoresponders():
+    from calypsa.community import CUSTOM_COMMAND_RESERVED_TRIGGERS
+
+    assert "report-resolve" in CUSTOM_COMMAND_RESERVED_TRIGGERS
