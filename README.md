@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 736 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 737 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2509,4 +2509,4 @@ PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`. PR CI #52560013055
 
 ### Part 737 — reconcile roadmap summaries with shipped features
 
-Corrected stale Phase 10/11 overview text that incorrectly described implemented giveaway, ticket, warning-escalation, private-case-note and AutoMod-action workflows as future work. Remaining roadmap items are kept explicit: interactive ticket panels, richer poll closing, report-resolution tooling and additional member-control workflows. Documentation-only; no runtime or deployment behavior changes.
+Corrected stale Phase 10/11 overview text that incorrectly described implemented giveaway, core private-ticket, warning-escalation, private-case-note and AutoMod-action workflows as future work. Interactive ticket panels, richer poll closing, report-resolution tooling and additional member-control workflows remain planned. PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84; PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings. Railway Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4 and PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all reached SUCCESS; 4/4 services online, zero warnings/criticals/recent failures and no pending work. Dashboard browser verifier confirmed SERVER MANAGEMENT and Connect your Discord account; API readiness returned HTTP 200 with database connected; Bot verifier confirmed connection to two guilds and zero ERROR/Traceback matches over 60 seconds. Documentation/test-only; no runtime, schema or API contract change.

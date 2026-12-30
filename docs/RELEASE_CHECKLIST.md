@@ -1686,9 +1686,11 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 737 — roadmap status-summary reconciliation
 
-- [ ] Confirm the Phase 10 summary distinguishes implemented giveaway/private-ticket workflows from still-planned interactive ticket panels, richer poll closing and report-resolution tooling.
-- [ ] Confirm the Phase 11 summary no longer lists implemented warning escalation, private case notes or configurable AutoMod actions as future work.
-- [ ] Add regression assertions preventing these stale roadmap claims from returning.
-- [ ] Verify the README, roadmap, release checklist and shared agent handoff agree; run the full required CI matrix and independent AI reviews.
-- [ ] Merge the reviewed documentation correction and verify all Railway production services remain healthy on the merged main commit.
-- [ ] No application code, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle behavior changes; no data, backups, branches, services or existing records deleted.
+- [x] Confirm the Phase 10 summary distinguishes implemented giveaway/private-ticket workflows from still-planned interactive ticket panels, richer poll closing and report-resolution tooling.
+- [x] Confirm the Phase 11 summary no longer lists implemented warning escalation, private case notes or configurable AutoMod actions as future work.
+- [x] Add regression assertions preventing these stale roadmap claims from returning.
+- [x] Synchronize README, roadmap, release checklist, shared memory and coordination log.
+- [x] PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84. PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed; Gemini and Nemotron reviews found no actionable findings.
+- [x] Railway Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4 and PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work.
+- [x] Verifiers passed: Dashboard homepage displays SERVER MANAGEMENT and Connect your Discord account; API /health/ready HTTP 200 with database connected; Bot connected to two guilds and recorded zero ERROR/Traceback matches over 60 seconds.
+- [x] No application code, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle behavior changes; no data, backups, branches, services or existing records deleted.
