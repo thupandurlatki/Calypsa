@@ -2414,7 +2414,7 @@ class PrefixCommands(commands.Cog):
         embed = discord.Embed(title="Member Report", description=discord.utils.escape_mentions(reason[:1000]),
                               color=discord.Color.orange())
         embed.add_field(name="Reporter", value=f"{actor.mention} ({actor.id})", inline=True)
-        embed.add_field(name="Reported member", value=f"{target.mention} ({target.id})", inline=False)
+        embed.add_field(name="Reported member", value=f"{target.mention} ({target.id})", inline=True)
         embed.add_field(name="Source channel", value=ctx.channel.mention, inline=False)
         posted = None
         try:
