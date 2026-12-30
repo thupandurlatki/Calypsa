@@ -1682,3 +1682,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] No schema/migration, command, help/usage, RBAC, API or Dashboard contract change.
 - [x] Post-merge CI #52560398485 passed 7/7 jobs. Railway Bot `ed493a9b-b6a0-4002-8870-4b9ffb8e00ab`, API `ec7e9bb2-c7eb-4f28-b7c9-d1ab8f2ab684`, Dashboard `2d5aad3e-292d-449a-b1f2-deb8ca31388c`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS; 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200 with DB connected; Dashboard readiness HTTP 200; Bot logged in, connected to 2 guilds, started scheduled worker, uploaded encrypted PostgreSQL backup, and passed a 60-second zero-ERROR/Traceback verifier. One superseded Bot deployment remained in Railway's automatic REMOVING cleanup; no manual deletion.
 - [x] No data, backups, branches, services or existing database records deleted.
+
+
+## Part 737 — roadmap status-summary reconciliation
+
+- [ ] Confirm the Phase 10 summary distinguishes implemented giveaway/private-ticket workflows from still-planned interactive ticket panels, richer poll closing and report-resolution tooling.
+- [ ] Confirm the Phase 11 summary no longer lists implemented warning escalation, private case notes or configurable AutoMod actions as future work.
+- [ ] Add regression assertions preventing these stale roadmap claims from returning.
+- [ ] Verify the README, roadmap, release checklist and shared agent handoff agree; run the full required CI matrix and independent AI reviews.
+- [ ] Merge the reviewed documentation correction and verify all Railway production services remain healthy on the merged main commit.
+- [ ] No application code, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle behavior changes; no data, backups, branches, services or existing records deleted.
