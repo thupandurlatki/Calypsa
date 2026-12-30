@@ -545,7 +545,7 @@ async def test_community_poll_creation_rolls_back_when_flush_is_cancelled(monkey
                 await CommunityService(session).create_poll(
                     100, 200, 300, 400, "Question", ["A", "B"], timedelta(minutes=5),
                 )
-            assert not await session.in_transaction()
+            assert not session.in_transaction()
 
         async with sessions() as session:
             assert await session.scalar(select(CommunityPoll)) is None
@@ -576,7 +576,7 @@ async def test_community_poll_close_rolls_back_when_commit_is_cancelled(monkeypa
             monkeypatch.setattr(session, "commit", cancel_commit)
             with pytest.raises(asyncio.CancelledError):
                 await CommunityService(session).close_poll(100, poll.id, 500, [4, 2])
-            assert not await session.in_transaction()
+            assert not session.in_transaction()
 
         async with sessions() as session:
             persisted = await session.get(CommunityPoll, poll.id)
