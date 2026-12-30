@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 744 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 746 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -83,7 +83,7 @@ honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`, `/report`, `/report-resolve`, `/poll`, `/poll-results`, `/suggest`,
-`/permissions [member]`, `/permission-catalog`, `/ticket setup/panel/list/open/close`, and `/automod` subcommands.
+`/permissions [member]`, `/permission-catalog`, `/ticket setup/panel/panel-disable/list/open/close`, and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
 moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Extended Management data is now cleared and reloaded when switching servers, and late responses from a previous server cannot overwrite the active server's UI state (Part 608). Transient read-only requests retry brief upstream failures, while non-idempotent mutations are never automatically replayed (Part 610). Live Discord guild/channel integration testing remains a planned follow-up.
@@ -229,6 +229,7 @@ Migration `0011_giveaways_tickets` is required.
 - `;giveaway start <minutes> <winners> <prize>` — create a reaction-entry giveaway (1–43,200 minutes; 1–10 winners). Requires `community.manage`.
 - `;giveaway reroll <giveaway_id>` — draw replacement winners from entrants who have not already won. Requires `community.manage`.
 - `;ticket setup <category> <staff_role> [transcript_channel]` — configure private ticket channels and optional transcript destination. Requires `community.manage`.
+- `;ticket panel` / `;ticket panel-disable <panel_id>` — publish a persistent ticket-opening panel or deactivate one without deleting its message. Both require `community.manage`.
 - `;ticket open [reason]` — create one private ticket per member.
 - `;ticket close` — close a ticket as its opener or configured staff; stores up to 200 messages in a bounded transcript and deletes the channel after 10 seconds.
 
@@ -2510,7 +2511,7 @@ PR #262 merged as `be16ce386d28192e157e67385e6c987211b92f29`. PR CI #52560013055
 
 ### Part 737 — reconcile roadmap summaries with shipped features
 
-Corrected stale Phase 10/11 overview text that incorrectly described implemented giveaway, core private-ticket, warning-escalation, private-case-note and AutoMod-action workflows as future work. Interactive ticket panels, richer poll closing and additional member-control workflows remain planned; report resolution was added in Part 738. PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84; PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings. Railway Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4 and PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all reached SUCCESS; 4/4 services online, zero warnings/criticals/recent failures and no pending work. Dashboard browser verifier confirmed SERVER MANAGEMENT and Connect your Discord account; API readiness returned HTTP 200 with database connected; Bot verifier confirmed connection to two guilds and zero ERROR/Traceback matches over 60 seconds. Documentation/test-only; no runtime, schema or API contract change.
+Corrected stale Phase 10/11 overview text that incorrectly described implemented giveaway, core private-ticket, warning-escalation, private-case-note and AutoMod-action workflows as future work. Interactive ticket panels are implemented in Part 745; richer poll closing was implemented in Part 739; report resolution was implemented in Part 738. Additional member-control workflows remain planned. PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84; PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings. Railway Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4 and PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all reached SUCCESS; 4/4 services online, zero warnings/criticals/recent failures and no pending work. Dashboard browser verifier confirmed SERVER MANAGEMENT and Connect your Discord account; API readiness returned HTTP 200 with database connected; Bot verifier confirmed connection to two guilds and zero ERROR/Traceback matches over 60 seconds. Documentation/test-only; no runtime, schema or API contract change.
 
 
 ### Part 738 — audited community report resolution
@@ -2553,3 +2554,8 @@ Staff can inspect the oldest open tickets in their current server with `;ticket 
 ### Part 745 — persistent interactive ticket panels
 
 Staff can publish a persistent support-ticket button panel with `;ticket panel` or `/ticket panel` after configuring the ticket category and staff role. The panel is bound to its exact guild, channel and message in PostgreSQL, survives bot restarts, and is activated only after its database binding is committed. Members can press the button to create a private channel visible to themselves, configured staff and Calypsa. The existing one-open-ticket-per-member database uniqueness remains the final concurrent-click guard. Panel publication and ticket opening are metadata-audited; transcript content is never exposed by the panel.
+
+
+### Part 746 — safe ticket-panel deactivation
+
+Staff can retire a published panel with ;ticket panel-disable <panel_id> or /ticket panel-disable <panel_id>. The database is deactivated first, so the button immediately stops creating tickets even if Discord cannot update the original message. When possible, Calypsa edits the retained message to show a disabled button. The panel record and message remain available for audit/history; deactivation is idempotent and guild-scoped.
