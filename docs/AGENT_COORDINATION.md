@@ -425,3 +425,10 @@ No data, backups, branches, services or database records deleted.
 - PR #268 merged as 2f1060e7b7b0fd9beb03d375835365e6d0991f50. PR CI #52673724360 and post-merge CI #52674113182 passed 7/7; Python 3.11/3.12/3.13 each passed 1,562 tests / 43 skipped. PostgreSQL migration/restore and concurrent resolution integration passed; Dashboard build, security-quality and container builds passed. Gemini/Nemotron found no actionable findings.
 - Railway Bot b9e6e721-a5fd-4664-934e-c3af184369a5, API 91afb561-2e5c-4563-9a9a-b4a176d32078, Dashboard f6d5af7b-e354-46fd-a574-12d49d3d07b7 and PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS at main commit 2f1060e7b7b0fd9beb03d375835365e6d0991f50. Alembic 0070 upgrade observed; 4/4 online, no warnings/criticals/recent failures/pending work. Dashboard browser, API readiness, Bot two-guild and three service zero-error verifiers passed.
 - No data, reports, audit records, backups, branches, services or database records deleted. No Dashboard API contract change.
+
+
+### Part 739 — frozen/audited poll closure (in progress)
+- Owner: ChatGPT; issue #270.
+- Add additive Alembic 0071, row-locked/idempotent poll closure, frozen JSON vote totals, metadata-only creation/closure audit events and rollback safety.
+- Add matching prefix/slash commands guarded by `community.poll`, dynamic Community help, reserved trigger and poll-results frozen-snapshot behavior. Discord reaction clearing and embed refresh are best-effort; failure must leave the durable frozen results intact.
+- PostgreSQL concurrency test, Python matrix, migration/restore integration, Gemini/Nemotron reviews and production verification are pending. No Dashboard API contract change; no poll/message/reaction/data deletion.
