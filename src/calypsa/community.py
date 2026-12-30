@@ -506,6 +506,8 @@ class CommunityService:
         guild_id = self._validate_id(guild_id, "Guild ID")
         poll_id = self._validate_id(poll_id, "Poll ID", maximum=self.MAX_INTEGER)
         actor_id = self._validate_id(actor_id, "Poll closer ID")
+        if not isinstance(final_results, list):
+            raise ValueError("Poll final results must be provided as a list.")
         item = await self.session.scalar(
             select(CommunityPoll)
             .where(CommunityPoll.guild_id == guild_id, CommunityPoll.id == poll_id)
