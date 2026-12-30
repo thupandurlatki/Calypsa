@@ -467,3 +467,18 @@ No data, backups, branches, services or database records deleted.
 - Finding: poll creation posts a Discord message and reactions before the durable poll row is committed; ordinary persistence errors could leave a live untracked poll message collecting reactions.
 - Changes: slash creation defers immediately; both command surfaces best-effort clear reactions and mark uncertain messages when creation cannot be confirmed, and update the embed footer with the saved poll ID after successful persistence. Cancellation is re-raised after shielded best-effort compensation.
 - Regression tests, CI/reviews, compatibility and Railway verification remain pending. No schema/migration, audit/RBAC/API/Dashboard contract change or destructive operation.
+
+
+
+### Part 742 — 2026-12-30 production closeout
+- Owner: ChatGPT; issue #278 closed; PR #279 merged as 5c1844db4bb83cbca8c7fc87561822c721d33018.
+- Poll creation now defers slash interactions before context/DB/Discord work. Prefix/slash mark posted messages as creation status unknown and clear reactions on unconfirmed persistence; successful persistence updates the footer with the durable poll ID. Cancellation runs shielded best-effort compensation and is re-raised.
+- CI #52768835122 passed 7/7; Python 3.11/3.12/3.13 each passed 1,575 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini no actionable findings; Nemotron prior findings triaged; latest re-review skipped due free quota, no paid credits used.
+- Railway Bot 690dec28-7154-45fd-9c63-6a8d08cf1957, API c6e8e706-fd48-4c8c-b81d-0fbb5aa890f5, Dashboard c7a1190c-5c9b-4acd-8762-8f37909b460a SUCCESS; PostgreSQL unchanged. API readiness HTTP 200/database connected; Dashboard browser SERVER MANAGEMENT; Bot zero traceback and 2-guild verifiers passed.
+- No schema/migration, RBAC/audit/API/Dashboard contract change or data/resource deletion.
+
+
+### Part 743 — 2026-12-30 implementation handoff
+- Owner: ChatGPT; issue #280; planned original poll embed update with frozen vote totals and resolver attribution after durable closure.
+- Current main behavior closes poll, clears reactions and updates footer but leaves the original option list without final vote counts. The superseded Part 739 branch contains a related embed update but includes literal escaped-newline formatting bugs; port only the safe behavior with real newline characters.
+- Planned implementation must preserve existing embeds/fields, keep Discord edits best-effort after commit, retain prefix/slash parity and community.poll RBAC, and add regression coverage. No schema/migration or data deletion planned.

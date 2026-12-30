@@ -401,9 +401,18 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No schema/migration, audit, permission, API/Dashboard contract or lifecycle change; no data/resources deleted.
 
 
-## Part 742 implementation handoff (2026-12-30)
-- Issue #278 tracks compensation for unconfirmed poll creation messages.
-- Confirmed gap: both poll creation interfaces post a Discord embed and add reactions before CommunityService.create_poll persists the poll row. If persistence fails, the message can remain untracked and continue collecting reactions.
-- Branch fix/part-742-poll-creation-compensation defers slash poll creation early, best-effort clears reactions and marks the message as creation status unknown on ordinary persistence errors or cancellation, and updates the footer with the durable poll ID after successful persistence.
-- Regression tests and CI/review/production gates pending. No schema, migration, RBAC, audit, API or Dashboard contract change intended.
+## Part 742 production closeout — 2026-12-30
+- Part 742 complete; issue #278 closed; PR #279 merged as 5c1844db4bb83cbca8c7fc87561822c721d33018.
+- Slash poll creation defers before RBAC/database/Discord work. Both prefix and slash commands mark a posted message as creation status unknown and clear reactions when persistence cannot be confirmed; successful persistence updates the embed footer with the durable poll ID. Cancellation triggers shielded best-effort compensation and is re-raised.
+- CI #52768835122 passed 7/7; Python 3.11/3.12/3.13 each passed 1,575 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini found no actionable findings. Nemotron's prior findings were triaged; latest re-review skipped due OpenRouter free quota exhaustion, no paid credits used.
+- Railway Bot 690dec28-7154-45fd-9c63-6a8d08cf1957, API c6e8e706-fd48-4c8c-b81d-0fbb5aa890f5, Dashboard c7a1190c-5c9b-4acd-8762-8f37909b460a all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. API readiness HTTP 200/database connected; Dashboard browser SERVER MANAGEMENT; Bot zero traceback and two-guild connection verifiers passed.
+- No schema/migration, audit/RBAC, API/Dashboard contract change or data/resource deletion.
+
+
+## Part 743 implementation handoff (2026-12-30)
+- Issue #280 tracks showing frozen poll totals and resolver metadata in the original poll embed after closure.
+- Confirmed UX gap from the superseded Part 739 branch: closing a poll updates the message footer and clears reactions, but does not replace the original option list with frozen vote totals. The old branch had an embed update attempt but used literal escaped newlines in several strings; do not copy those strings.
+- Planned improvement: update the existing first embed's description with frozen totals using real newline characters, preserve other embeds and existing fields, and keep Discord edit failure best-effort after the database commit. Keep prefix/slash output and permissions identical.
+- Implementation, tests, review and deployment pending. No schema/migration or data deletion planned.
+
 
