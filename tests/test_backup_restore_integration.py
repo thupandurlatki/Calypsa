@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.backups import BackupError, BackupService
 from calypsa.community import CommunityService
-from calypsa.models import AuditLogEntry, CommunityPoll
 
 @pytest.mark.asyncio
 async def test_postgres_audit_filter_indexes_support_keyset_queries():
@@ -83,6 +82,7 @@ def _integration_engine(*, concurrent: bool = False):
 from calypsa.models import (
     AuditLogEntry,
     Base,
+    CommunityPoll,
     CommunityReport,
     GuildBackupRestoreRequest,
     GuildRole,
