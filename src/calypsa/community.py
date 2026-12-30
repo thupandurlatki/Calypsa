@@ -520,8 +520,9 @@ class CommunityService:
                 await self.session.rollback()
                 return None
             if item.closed_at is not None:
-                # The SELECT ... FOR UPDATE opened a transaction even though
-                # this idempotent no-op has nothing to commit.
+                # Preserve the loaded snapshot before rollback expires ORM
+                # instances; the returned no-op result is intentionally detached.
+                self.session.expunge(item)
                 await self.session.rollback()
                 return item
             normalized_results = self._normalize_poll_results(final_results, len(item.options))
