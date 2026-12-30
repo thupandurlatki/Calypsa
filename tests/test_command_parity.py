@@ -661,3 +661,28 @@ async def test_deferred_context_errors_use_followup_instead_of_second_initial_re
         "This command can only be used in a server.",
         ephemeral=True,
     )
+
+
+@pytest.mark.asyncio
+async def test_context_detects_an_already_acknowledged_interaction_without_explicit_flag():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.command_parity import _context
+
+    interaction = SimpleNamespace(
+        guild=None,
+        user=None,
+        client=None,
+        response=SimpleNamespace(
+            is_done=lambda: True,
+            send_message=AsyncMock(),
+        ),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    assert await _context(interaction) is None
+    interaction.response.send_message.assert_not_awaited()
+    interaction.followup.send.assert_awaited_once_with(
+        "This command can only be used in a server.",
+        ephemeral=True,
+    )
