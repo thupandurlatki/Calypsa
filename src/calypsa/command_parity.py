@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from calypsa.community import CommunityService
 from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
-from calypsa.ticket_panels import publish_ticket_panel
+from calypsa.ticket_panels import deactivate_ticket_panel, publish_ticket_panel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.moderation import ModerationError, ModerationService
@@ -1214,6 +1214,43 @@ async def ticket_panel(interaction: discord.Interaction):
         f"Ticket panel **#{panel_id}** published in {interaction.channel.mention}.",
         ephemeral=True,
     )
+
+
+@ticket_group.command(name="panel-disable", description="Deactivate a published ticket panel without deleting its message.")
+@app_commands.describe(panel_id="Ticket panel ID returned when the panel was published")
+async def ticket_panel_disable(interaction: discord.Interaction, panel_id: app_commands.Range[int, 1, 2_147_483_647]):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    bot, db, guild, actor = ctx
+    try:
+        result = await deactivate_ticket_panel(db, guild, panel_id)
+    except ValueError as exc:
+        await interaction.followup.send(str(exc), ephemeral=True)
+        return
+    panel_id, was_active, message_updated = result
+    if panel_id is None:
+        await interaction.followup.send("Ticket panel not found in this server.", ephemeral=True)
+        return
+    if was_active:
+        audit_event = getattr(bot, "_audit_event", None)
+        if callable(audit_event):
+            try:
+                await audit_event(
+                    guild, "ticket_panel_deactivated", actor_id=actor.id,
+                    resource_type="community_ticket_panel", resource_id=panel_id,
+                    details={"panel_id": panel_id, "message_updated": message_updated},
+                )
+            except Exception:
+                log.exception("Could not audit ticket panel deactivation %s.", panel_id)
+    if message_updated:
+        await interaction.followup.send(f"Ticket panel **#{panel_id}** is now disabled. Its message was retained.", ephemeral=True)
+    else:
+        await interaction.followup.send(
+            f"Ticket panel **#{panel_id}** is disabled in the database; its Discord message could not be updated. The button cannot open tickets, and the message was retained.",
+            ephemeral=True,
+        )
 
 
 @ticket_group.command(name="list", description="List open tickets for staff.")
