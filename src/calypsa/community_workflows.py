@@ -409,6 +409,22 @@ class CommunityWorkflowService:
             await self.session.commit()
         return True
 
+    async def list_ticket_panels(
+        self, guild_id: int, limit: int = 10,
+    ) -> list[CommunityTicketPanel]:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 25:
+            raise ValueError("Ticket panel limit must be an integer between 1 and 25.")
+        result = await self.session.scalars(
+            select(CommunityTicketPanel).where(
+                CommunityTicketPanel.guild_id == guild_id,
+            ).order_by(
+                CommunityTicketPanel.created_at.desc(),
+                CommunityTicketPanel.id.desc(),
+            ).limit(limit)
+        )
+        return list(result.all())
+
     async def deactivate_ticket_panel(
         self, panel_id: int, guild_id: int,
     ) -> tuple[CommunityTicketPanel | None, bool]:

@@ -141,6 +141,22 @@ async def _cleanup_created_channel(bot, guild: discord.Guild, actor: discord.Mem
         return False
 
 
+def format_ticket_panel_inventory(panels) -> str:
+    if not panels:
+        return "No ticket panels are registered in this server."
+    lines = ["**Ticket panels**"]
+    for panel in panels:
+        created_at = panel.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=discord.utils.utcnow().tzinfo)
+        status = "Active" if panel.is_active else "Inactive"
+        lines.append(
+            f"#{panel.id} · <#{panel.channel_id}> · {status} · "
+            f"{discord.utils.format_dt(created_at, style='R')}"
+        )
+    return "\n".join(lines)
+
+
 async def deactivate_ticket_panel(database, guild: discord.Guild, panel_id: int):
     """Persist deactivation first, then best-effort disable the retained message button."""
     async with database.session() as session:

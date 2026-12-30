@@ -450,3 +450,41 @@ async def test_ticket_panel_deactivation_is_guild_scoped_and_idempotent():
             assert await CommunityWorkflowService(session).ticket_panel(panel_id, 10, 20, 30) is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_panel_inventory_is_guild_scoped_newest_first_and_bounded():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            first = await service.create_ticket_panel(10, 20, 30, 40)
+            second = await service.create_ticket_panel(10, 21, 31, 41)
+            third = await service.create_ticket_panel(10, 22, 32, 42)
+            other_guild = await service.create_ticket_panel(11, 23, 33, 43)
+            first_id, second_id, third_id, other_id = first.id, second.id, third.id, other_guild.id
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            result = await service.list_ticket_panels(10, 2)
+            assert [item.id for item in result] == [third_id, second_id]
+            assert all(item.guild_id == 10 for item in result)
+            assert [item.id for item in await service.list_ticket_panels(10, 25)] == [third_id, second_id, first_id]
+            assert other_id not in {item.id for item in await service.list_ticket_panels(10, 25)}
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_panel_inventory_rejects_invalid_guild_and_limit_before_query():
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.scalars = AsyncMock()
+    service = CommunityWorkflowService(session)
+    for guild_id, limit in [(True, 10), (1, True), (1, 0), (1, 26), (1, 1.5)]:
+        with pytest.raises(ValueError):
+            await service.list_ticket_panels(guild_id, limit)
+    session.scalars.assert_not_awaited()

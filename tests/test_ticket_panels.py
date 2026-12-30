@@ -84,3 +84,20 @@ def test_ticket_panel_model_uses_the_same_named_unique_constraint_as_migration()
         if constraint.name
     }
     assert constraints["uq_community_ticket_panels_message_id"] == ("message_id",)
+
+
+def test_ticket_panel_inventory_displays_only_panel_metadata():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from calypsa.ticket_panels import format_ticket_panel_inventory
+
+    panels = [
+        SimpleNamespace(id=7, channel_id=123456789012345678, is_active=True, created_at=datetime(2026, 12, 30, tzinfo=UTC)),
+        SimpleNamespace(id=6, channel_id=223456789012345678, is_active=False, created_at=datetime(2026, 12, 29, tzinfo=UTC)),
+    ]
+    rendered = format_ticket_panel_inventory(panels)
+    assert "#7" in rendered and "<#123456789012345678>" in rendered and "Active" in rendered
+    assert "#6" in rendered and "<#223456789012345678>" in rendered and "Inactive" in rendered
+    assert "transcript" not in rendered.lower()
+    assert format_ticket_panel_inventory([]) == "No ticket panels are registered in this server."
