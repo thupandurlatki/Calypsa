@@ -886,7 +886,10 @@ async def report_command(interaction: discord.Interaction, member: discord.Membe
     await interaction.followup.send(f"Your report **#{item.id}** was sent to the staff team.", ephemeral=True)
 
 
-@app_commands.command(name="report-resolve", description="Resolve a staff member report (requires community.manage).")
+@app_commands.command(
+    name="report-resolve",
+    description="Resolve a staff member report (requires community.manage).",
+)
 @app_commands.describe(report_id="The report number shown in the staff report message")
 async def report_resolve_command(
     interaction: discord.Interaction,
@@ -911,7 +914,12 @@ async def report_resolve_command(
             if message.embeds:
                 embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]
                 resolver = guild.get_member(item.resolved_by) if item.resolved_by else None
-                resolver_label = resolver.display_name if resolver else (f"staff {item.resolved_by}" if item.resolved_by else "unknown staff")
+                if resolver is not None:
+                    resolver_label = resolver.display_name
+                elif item.resolved_by is not None:
+                    resolver_label = f"staff {item.resolved_by}"
+                else:
+                    resolver_label = "unknown staff"
                 embeds[0].set_footer(text=f"Report #{item.id} · Resolved by {resolver_label}")
                 await message.edit(embeds=embeds, allowed_mentions=discord.AllowedMentions.none())
                 message_updated = True
