@@ -338,6 +338,19 @@ async def test_community_report_resolution_is_audited_and_idempotent():
             report_id = report.id
 
         async with sessions() as session:
+            created_event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "community_report_created",
+                AuditLogEntry.resource_id == report_id,
+            ))
+            assert created_event is not None
+            assert created_event.actor_id == 200
+            assert created_event.target_id == 300
+            assert created_event.channel_id == 400
+            assert created_event.details == {"report_id": report_id, "status": "open"}
+            assert "private report reason" not in str(created_event.details)
+
+        async with sessions() as session:
             resolved = await CommunityService(session).resolve_report(100, report_id, 600)
             assert resolved is not None
             assert resolved.status == "resolved"
