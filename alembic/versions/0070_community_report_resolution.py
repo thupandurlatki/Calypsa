@@ -22,5 +22,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop resolver metadata; this discards report-resolution history."""
     op.drop_column("community_reports", "resolved_at")
     op.drop_column("community_reports", "resolved_by")
