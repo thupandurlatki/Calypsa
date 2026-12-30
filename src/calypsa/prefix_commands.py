@@ -2555,7 +2555,7 @@ class PrefixCommands(commands.Cog):
         state = "Ended" if item.ends_at <= datetime.now(UTC) else "Open"
         await ctx.reply(f"**Poll #{item.id} · {state}**\\n" + "\\n".join(lines), mention_author=False)
 
-    @commands.command(name="poll-close")
+    @commands.command(name="poll-close", help="Freeze a reaction poll and preserve its final vote totals. Requires Calypsa permission: community.poll.")
     async def poll_close_prefix(self, ctx: commands.Context, poll_id: int) -> None:
         auth = await self._community_allowed(ctx, "community.poll")
         if auth is None:
