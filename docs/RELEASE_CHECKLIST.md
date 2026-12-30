@@ -1711,10 +1711,10 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 739 — freeze and audit community poll closure
 
-- [ ] Confirm additive Alembic 0071 adds nullable poll closure metadata without modifying existing poll rows.
-- [ ] Confirm poll creation/closure audit metadata excludes message content and closure is guild-scoped, row-locked and idempotent with rollback on failure.
-- [ ] Confirm prefix ;poll-close <poll_id> and slash /poll-close share community.poll, dynamic help, reserved-trigger and command-parity coverage.
-- [ ] Confirm poll-results uses frozen totals after closure and best-effort embed/reaction cleanup does not undo durable state.
-- [ ] Run full CI matrix, PostgreSQL migration/restore and concurrent closure integration, Dashboard build, security-quality and container checks; obtain Gemini/Nemotron reviews and address findings.
-- [ ] Deploy Bot/API/Dashboard and verify Alembic 0071, all four Railway services, API readiness, Dashboard homepage and Bot two-guild/runtime health.
-- [ ] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no Dashboard API contract change.
+- [x] Confirm additive Alembic 0071 adds nullable poll closure metadata without modifying existing poll rows.
+- [x] Confirm poll creation/closure audit metadata excludes message content and closure is guild-scoped, row-locked and idempotent with rollback on failure.
+- [x] Confirm prefix ;poll-close <poll_id> and slash /poll-close share community.poll, dynamic help, reserved-trigger and command-parity coverage.
+- [x] Confirm poll-results uses frozen totals after closure and best-effort embed/reaction cleanup does not undo durable state.
+- [x] Python 3.11/3.12/3.13 each passed 1,566 tests / 44 skipped; PostgreSQL migration/restore and concurrent closure integration, Dashboard build, security-quality and container builds passed; Gemini/Nemotron reviews completed with no actionable findings.
+- [x] PR #270 merged as `f476821a24835fb0a9ec3c8f936c77c611d6514f`; Railway Bot `fc32e141-efd1-4e50-8d75-036ba7ce580b`, API `7447802d-137a-4130-88fa-f897ef9faf51`, Dashboard `80b7a022-cc07-4e61-acc2-8410c001edd4`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS. Alembic 0071 upgrade observed; API readiness HTTP 200 with DB connected; Dashboard browser verifier passed; Bot connected to 2 guilds.
+- [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no Dashboard API contract change.
