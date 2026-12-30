@@ -30,7 +30,7 @@ from calypsa.role_lifecycle import (
 from calypsa.community import CommunityService
 from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
-from calypsa.ticket_panels import deactivate_ticket_panel, publish_ticket_panel
+from calypsa.ticket_panels import deactivate_ticket_panel, format_ticket_panel_inventory, publish_ticket_panel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
@@ -2735,7 +2735,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.group(name="ticket", invoke_without_command=True)
     async def ticket_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket list [limit]` | `ticket open [reason]` | `ticket close`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit]` | `ticket list [limit]` | `ticket open [reason]` | `ticket close`")
 
     @ticket_prefix.command(name="setup")
     async def ticket_setup_prefix(self, ctx: commands.Context, category: discord.CategoryChannel,
@@ -2829,6 +2829,16 @@ class PrefixCommands(commands.Cog):
                 f"Ticket panel **#{panel_id}** is disabled in the database; its Discord message could not be updated. The button cannot open tickets, and the message was retained.",
                 mention_author=False,
             )
+
+    @ticket_prefix.command(name="panels", help="List published ticket panels in this server (requires community.manage).")
+    async def ticket_panels_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return
+            panels = await CommunityWorkflowService(session).list_ticket_panels(guild.id, limit)
+        await ctx.reply(format_ticket_panel_inventory(panels), mention_author=False)
 
     @ticket_prefix.command(name="list", help="List open tickets for staff (requires community.manage).")
     async def ticket_list_prefix(self, ctx: commands.Context, limit: int = 10) -> None:

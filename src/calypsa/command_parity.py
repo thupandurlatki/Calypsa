@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from calypsa.community import CommunityService
 from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
-from calypsa.ticket_panels import deactivate_ticket_panel, publish_ticket_panel
+from calypsa.ticket_panels import deactivate_ticket_panel, format_ticket_panel_inventory, publish_ticket_panel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.moderation import ModerationError, ModerationService
@@ -1251,6 +1251,19 @@ async def ticket_panel_disable(interaction: discord.Interaction, panel_id: app_c
             f"Ticket panel **#{panel_id}** is disabled in the database; its Discord message could not be updated. The button cannot open tickets, and the message was retained.",
             ephemeral=True,
         )
+
+
+@ticket_group.command(name="panels", description="List published ticket panels in this server.")
+@app_commands.describe(limit="Maximum number of ticket panels to show (1–25)")
+async def ticket_panels_list(interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        panels = await CommunityWorkflowService(session).list_ticket_panels(guild.id, limit)
+    await interaction.followup.send(format_ticket_panel_inventory(panels), ephemeral=True)
 
 
 @ticket_group.command(name="list", description="List open tickets for staff.")
