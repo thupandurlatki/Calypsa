@@ -62,3 +62,16 @@ def test_release_documentation_tracks_latest_roadmap_part() -> None:
             latest_checklist,
             flags=re.MULTILINE,
         ), "An in-progress latest roadmap part must retain open release checklist tasks."
+
+
+def test_roadmap_overviews_do_not_mark_shipped_work_as_future() -> None:
+    roadmap = (ROOT / "docs" / "IMPLEMENTATION_ROADMAP.md").read_text(encoding="utf-8")
+    community_overview = roadmap.split("## Phase 10 Part 2 progress", maxsplit=1)[0]
+    moderation_overview = roadmap.split("## Phase 11 — Advanced moderation (Part 2)", maxsplit=1)[0]
+
+    assert "Giveaway workflows, ticket panels" not in community_overview
+    assert "Warning escalation policies, richer case notes" not in moderation_overview
+    assert "Reaction-based giveaway creation" in community_overview
+    assert "interactive ticket panels, richer poll closing and report-resolution tooling remain future work" in community_overview
+    assert "Warning escalation policies and private case notes" in moderation_overview
+    assert "configurable per-rule AutoMod punishment actions" in moderation_overview
