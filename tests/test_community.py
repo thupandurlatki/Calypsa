@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -520,5 +522,72 @@ async def test_community_poll_close_rejects_malformed_results_without_mutation()
             assert persisted is not None
             assert persisted.closed_at is None
             assert persisted.final_results is None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_poll_creation_rolls_back_when_flush_is_cancelled(monkeypatch):
+    from datetime import timedelta
+    from calypsa.models import AuditLogEntry, CommunityPoll
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            async def cancel_flush(*args, **kwargs):
+                raise asyncio.CancelledError
+
+            monkeypatch.setattr(session, "flush", cancel_flush)
+            with pytest.raises(asyncio.CancelledError):
+                await CommunityService(session).create_poll(
+                    100, 200, 300, 400, "Question", ["A", "B"], timedelta(minutes=5),
+                )
+            assert not await session.in_transaction()
+
+        async with sessions() as session:
+            assert await session.scalar(select(CommunityPoll)) is None
+            assert await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.event_type == "community_poll_created",
+            )) is None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_poll_close_rolls_back_when_commit_is_cancelled(monkeypatch):
+    from datetime import timedelta
+    from calypsa.models import AuditLogEntry, CommunityPoll
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            poll = await CommunityService(session).create_poll(
+                100, 200, 300, 400, "Question", ["A", "B"], timedelta(minutes=5),
+            )
+            async def cancel_commit(*args, **kwargs):
+                raise asyncio.CancelledError
+
+            monkeypatch.setattr(session, "commit", cancel_commit)
+            with pytest.raises(asyncio.CancelledError):
+                await CommunityService(session).close_poll(100, poll.id, 500, [4, 2])
+            assert not await session.in_transaction()
+
+        async with sessions() as session:
+            persisted = await session.get(CommunityPoll, poll.id)
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.event_type == "community_poll_closed",
+                AuditLogEntry.resource_id == poll.id,
+            ))).all())
+            assert persisted is not None
+            assert persisted.closed_by is None
+            assert persisted.closed_at is None
+            assert persisted.final_results is None
+            assert events == []
     finally:
         await engine.dispose()
