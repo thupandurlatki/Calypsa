@@ -406,6 +406,7 @@ def test_report_resolution_command_is_reserved_from_custom_autoresponders():
     from calypsa.community import CUSTOM_COMMAND_RESERVED_TRIGGERS
 
     assert "report-resolve" in CUSTOM_COMMAND_RESERVED_TRIGGERS
+    assert "poll-close" in CUSTOM_COMMAND_RESERVED_TRIGGERS
 
 
 @pytest.mark.asyncio
