@@ -30,6 +30,8 @@ def test_ticket_panel_view_uses_persistent_database_bound_component_id():
     assert isinstance(button, discord.ui.Button)
     assert button.custom_id == f"{CUSTOM_ID_PREFIX}42"
     assert button.label == "Open a ticket"
+    disabled_view = build_ticket_panel_view(42, disabled=True)
+    assert disabled_view.children[0].disabled is True
     with pytest.raises(ValueError):
         build_ticket_panel_view(True)
     with pytest.raises(ValueError):
