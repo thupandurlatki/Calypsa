@@ -838,30 +838,52 @@ async def suggest_command(interaction: discord.Interaction, content: str):
 
 @app_commands.command(name="report", description="Submit a report about a server member.")
 async def report_command(interaction: discord.Interaction, member: discord.Member, reason: str):
-    ctx = await _context(interaction, "community.report")
-    if ctx is None: return
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.report", already_deferred=True)
+    if ctx is None:
+        return
     _, db, guild, actor = ctx
     if member.bot or member.id == actor.id:
-        await interaction.response.send_message("You cannot report yourself or a bot account.", ephemeral=True); return
+        await interaction.followup.send("You cannot report yourself or a bot account.", ephemeral=True)
+        return
     async with db.session() as session:
         settings = await CommunityService(session).settings(guild.id)
     channel = guild.get_channel(settings.report_channel_id) if settings and settings.report_channel_id else None
     if not isinstance(channel, discord.TextChannel):
-        await interaction.response.send_message("Member reports are not configured for this server yet.", ephemeral=True); return
+        await interaction.followup.send("Member reports are not configured for this server yet.", ephemeral=True)
+        return
     embed = discord.Embed(title="Member Report", description=discord.utils.escape_mentions(reason[:1000]), color=discord.Color.orange())
     embed.add_field(name="Reporter", value=f"{actor.mention} ({actor.id})")
     embed.add_field(name="Reported member", value=f"{member.mention} ({member.id})")
     embed.add_field(name="Source channel", value=interaction.channel.mention if interaction.channel else "Unknown")
+    posted = None
     try:
         posted = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
         async with db.session() as session:
             item = await CommunityService(session).create_report(guild.id, actor.id, member.id, channel.id, posted.id, reason)
-        embed.set_footer(text=f"Report #{item.id} · Open")
-        await posted.edit(embed=embed)
-        await interaction.response.send_message(f"Your report **#{item.id}** was sent to the staff team.", ephemeral=True)
     except Exception:
-        log.exception("Could not submit member report in guild %s.", guild.id)
-        await interaction.response.send_message("The report could not be submitted. Please try again later.", ephemeral=True)
+        log.exception("Could not persist member report in guild %s.", guild.id)
+        if posted is not None:
+            failed_embed = discord.Embed.from_dict(embed.to_dict())
+            failed_embed.set_footer(text="Not recorded · Please disregard")
+            try:
+                await posted.edit(embed=failed_embed)
+            except discord.HTTPException:
+                log.warning("Unrecorded report message in channel %s could not be marked.", channel.id)
+        await interaction.followup.send("The report could not be recorded. Please try again later.", ephemeral=True)
+        return
+
+    embed.set_footer(text=f"Report #{item.id} · Open")
+    try:
+        await posted.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+    except discord.HTTPException:
+        log.warning("Report #%s was saved but its staff message footer could not be updated.", item.id)
+        await interaction.followup.send(
+            f"Your report **#{item.id}** was recorded, but the staff message status could not be updated.",
+            ephemeral=True,
+        )
+        return
+    await interaction.followup.send(f"Your report **#{item.id}** was sent to the staff team.", ephemeral=True)
 
 
 @app_commands.command(name="report-resolve", description="Resolve a staff member report (requires community.manage).")
