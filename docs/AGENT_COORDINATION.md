@@ -436,10 +436,9 @@ No data, backups, branches, services or database records deleted.
 - Railway Cloud Agent issue #172 remains the only open project issue. No paid Cloud Agent dispatch, CLI/API bypass, plan change or billing change was attempted.
 
 
-### 2026-12-30 — Part 740 cancellation-safe community poll persistence
-- Owner: ChatGPT. Issue #273. Branch: fix/part-740-community-poll-cancellation-rollback.
-- Status: Implementation and focused regression tests committed; CI and independent review pending.
-- Finding: poll creation flushed before its rollback guard and both create/close used except Exception, which does not catch asyncio.CancelledError. A cancellation could leave the transaction open and undermine reusable-session safety.
-- Fix: wrap the complete create transaction and the locked close transaction in BaseException rollback guards; add tests for cancellation during flush and commit, verifying no poll/result/audit partial state remains.
-- Compatibility review required: prefix/slash poll command parity, dynamic help/usage, community.poll RBAC, audit events, Dashboard/API contracts, migration chain, and service/session lifecycle. No schema or public API change.
-- No data, polls, reactions, messages, reports, audit records, backups, branches, services or resources deleted. No Railway Cloud Agent dispatch or paid usage attempted.
+### Part 740 — 2026-12-30 production closeout
+- Owner: ChatGPT; issue #273 closed; code PR #274 squash-merged as 9b2ba9ac6ba1e1ef5d34a34e322e45d8bf74f65a.
+- Cancellation-safe poll create/close transaction guards and regression coverage are complete. Creation test cancels after INSERT flush; closure test cancels commit; both verify poll/audit atomic rollback and clean session state. No-op closure releases its read transaction.
+- CI #52763385415 passed 7/7. Python 3.11/3.12/3.13 each passed 1,568 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini final review found no actionable findings; Nemotron static review had no blocking finding (one inaccurate unreachable-return note was manually disproved by source inspection).
+- Railway production at main commit: Bot 64dabf74-6fd5-48b6-9a27-d8200737f2ad, API 41bddc87-c55b-4174-b6bb-2916206eab41, Dashboard 387ce963-05dc-49f2-b496-a91b3313e719 SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. API readiness verifier HTTP 200 with database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot verifier found zero Traceback/Unhandled exception matches over 60 seconds and RailQL confirmed Connected to 2 guild(s).
+- Compatibility pass found no changes required for prefix/slash, help/usage, community.poll RBAC, audit contract, migration chain, API/Dashboard contract or lifecycle. No data, polls, reactions, messages, reports, audit records, backups, branches, services or resources deleted; no paid Railway Agent/VM/automation used.
