@@ -82,6 +82,7 @@ def _integration_engine(*, concurrent: bool = False):
 from calypsa.models import (
     AuditLogEntry,
     Base,
+    CommunityPoll,
     CommunityReport,
     GuildBackupRestoreRequest,
     GuildRole,
@@ -551,5 +552,59 @@ async def test_postgres_concurrent_community_report_resolution_writes_one_audit_
             assert len(events) == 1
             assert events[0].actor_id == first.resolved_by
             assert "private PostgreSQL concurrency test reason" not in str(events[0].details)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_postgres_concurrent_community_poll_closure_writes_one_audit_event():
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("row-lock concurrency requires PostgreSQL")
+
+    engine = create_async_engine(database_url, pool_size=5, max_overflow=2)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 739000000001
+    try:
+        async with sessions() as session:
+            poll = await CommunityService(session).create_poll(
+                guild_id, 739000000002, 739000000003, 739000000004,
+                "PostgreSQL concurrency poll?", ["A", "B"], timedelta(hours=1),
+            )
+            poll_id = poll.id
+
+        async def close(actor_id: int):
+            async with sessions() as session:
+                return await CommunityService(session).close_poll(
+                    guild_id, poll_id, actor_id, [5, 3],
+                )
+
+        first, second = await asyncio.gather(
+            close(739000000005),
+            close(739000000006),
+        )
+        assert first is not None and second is not None
+        assert first.closed_by == second.closed_by
+        assert first.closed_by in {739000000005, 739000000006}
+        assert first.final_results == second.final_results == [5, 3]
+
+        async with sessions() as session:
+            persisted = await session.scalar(
+                select(CommunityPoll).where(
+                    CommunityPoll.guild_id == guild_id,
+                    CommunityPoll.id == poll_id,
+                )
+            )
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.event_type == "community_poll_closed",
+                AuditLogEntry.resource_id == poll_id,
+            ))).all())
+            assert persisted is not None
+            assert persisted.closed_by == first.closed_by
+            assert persisted.final_results == [5, 3]
+            assert len(events) == 1
+            assert events[0].actor_id == first.closed_by
+            assert events[0].details == {"poll_id": poll_id, "vote_totals": [5, 3]}
     finally:
         await engine.dispose()
