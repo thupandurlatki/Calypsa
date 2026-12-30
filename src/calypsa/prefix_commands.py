@@ -2579,8 +2579,13 @@ class PrefixCommands(commands.Cog):
             labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
             counts = {str(reaction.emoji): max(0, reaction.count - 1) for reaction in message.reactions}
             totals = [counts.get(labels[i], 0) for i in range(len(item.options))]
-            async with database.session() as session:
-                closed = await CommunityService(session).close_poll(guild.id, poll_id, actor.id, totals)
+            try:
+                async with database.session() as session:
+                    closed = await CommunityService(session).close_poll(guild.id, poll_id, actor.id, totals)
+            except Exception:
+                log.exception("Could not persist closure for poll #%s in guild %s.", poll_id, guild.id)
+                await ctx.reply("Poll closure could not be saved; final results remain unchanged.", mention_author=False)
+                return
         else:
             closed = item
         if closed is None or closed.final_results is None:
