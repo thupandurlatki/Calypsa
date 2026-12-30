@@ -6817,3 +6817,17 @@ A staff-only report-resolution workflow is implemented with the existing communi
 - [x] Railway Bot b9e6e721-a5fd-4664-934e-c3af184369a5, API 91afb561-2e5c-4563-9a9a-b4a176d32078, Dashboard f6d5af7b-e354-46fd-a574-12d49d3d07b7 and PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. Alembic logged upgrade 0069_member_role_snapshots -> 0070_community_report_resolution. All 4 services online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - [x] Dashboard homepage, API readiness HTTP 200 with PostgreSQL connected, Bot two-guild connection, and zero ERROR/Traceback matches for Bot/API/Dashboard over 60 seconds all verified on the latest deployments.
 - [x] No report, audit record, existing data, backup, branch, service or resource was deleted. No Dashboard API contract change.
+
+
+### Part 739 — freeze and audit community poll closure
+
+Add a durable close workflow for reaction polls. CommunityPoll gains nullable closed_by, closed_at and final_results JSON fields through additive Alembic 0071. CommunityService.close_poll validates IDs and vote totals, locks the guild-scoped poll row, freezes totals once, writes one actor/channel/resource-attributed community_poll_closed audit event, and rolls back state/audit together on failure. Poll creation also writes metadata-only community_poll_created audit. Prefix ;poll-close and slash /poll-close use existing community.poll authorization, preserve prefix/slash parity, appear in Community help, and best-effort clear reactions/update the poll embed. The command discloses missing Discord permissions without rolling back frozen totals. Poll-results prefers stored final totals and no longer depends on the original Discord message after closure. PostgreSQL concurrent-close tests verify one winning resolver/audit event.
+
+- [ ] Verify Alembic 0071 upgrades PostgreSQL from 0070 and preserves all existing polls.
+- [ ] Verify close_poll validates totals, scopes by guild, locks rows, freezes totals once, audits actor/channel/resource, and rolls back on commit failure.
+- [ ] Verify concurrent PostgreSQL close attempts create exactly one closure audit event and preserve the winning totals/actor.
+- [ ] Verify prefix/slash poll-close parity, community.poll RBAC, dynamic help/usage, reserved custom trigger and frozen poll-results behavior.
+- [ ] Verify reaction clearing and poll embed refresh are best-effort; failure is disclosed and frozen results remain accessible even when the message is unavailable.
+- [ ] Run Python 3.11/3.12/3.13, PostgreSQL migration/restore and concurrency integration, Dashboard build, security-quality and container CI; obtain Gemini/Nemotron reviews and address findings.
+- [ ] Merge, deploy Bot/API/Dashboard from main, and verify migration, all four Railway services, Bot guild connection, API readiness and Dashboard homepage.
+- [ ] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted.
