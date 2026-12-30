@@ -2447,7 +2447,10 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.reply(f"Your report **#{item.id}** was sent to the staff team.", mention_author=False)
 
-    @commands.command(name="report-resolve", help="Resolve a staff member report and update its staff message (requires community.manage).")
+    @commands.command(
+        name="report-resolve",
+        help="Resolve a staff member report and update its staff message (requires community.manage).",
+    )
     async def report_resolve_prefix(self, ctx: commands.Context, report_id: int) -> None:
         auth = await self._community_allowed(ctx, "community.manage")
         if auth is None:
@@ -2467,7 +2470,12 @@ class PrefixCommands(commands.Cog):
                 if message.embeds:
                     embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]
                     resolver = guild.get_member(item.resolved_by) if item.resolved_by else None
-                    resolver_label = resolver.display_name if resolver else (f"staff {item.resolved_by}" if item.resolved_by else "unknown staff")
+                    if resolver is not None:
+                        resolver_label = resolver.display_name
+                    elif item.resolved_by is not None:
+                        resolver_label = f"staff {item.resolved_by}"
+                    else:
+                        resolver_label = "unknown staff"
                     embeds[0].set_footer(text=f"Report #{item.id} · Resolved by {resolver_label}")
                     await message.edit(embeds=embeds, allowed_mentions=discord.AllowedMentions.none())
                     message_updated = True
