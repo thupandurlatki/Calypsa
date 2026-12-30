@@ -633,7 +633,7 @@ def test_report_resolution_discloses_best_effort_staff_message_update_failures()
     from calypsa.command_parity import report_resolve_command
     from calypsa.prefix_commands import PrefixCommands
 
-    prefix_source = inspect.getsource(PrefixCommands.report_resolve_prefix)
+    prefix_source = inspect.getsource(PrefixCommands.report_resolve_prefix.callback)
     slash_source = inspect.getsource(report_resolve_command.callback)
     for source in (prefix_source, slash_source):
         assert "discord.NotFound, discord.Forbidden, discord.HTTPException" in source
