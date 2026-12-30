@@ -1698,12 +1698,13 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 738 — audited community report resolution
 
-- [ ] Confirm migration 0070 adds only nullable resolver metadata and upgrades from Alembic head 0069 without modifying existing report rows.
-- [ ] Confirm report resolution validates IDs before DB access, scopes by guild, locks the report row, records actor/time once, rolls back state/audit together on commit failure, and emits one audit event without copying the private report reason.
-- [ ] Confirm report creation audit metadata excludes report reason and retains reporter/target/channel/resource attribution.
-- [ ] Confirm prefix `;report-resolve` and slash `/report-resolve` use the same service and existing `community.manage` authorization.
-- [ ] Confirm dynamic help/usage and custom-command reserved triggers include `report-resolve`, clearly show the `community.manage` requirement, and command inventory parity passes.
-- [ ] Confirm report submission distinguishes persistence failure from best-effort staff-message refresh: an unpersisted message is visibly marked Not recorded when possible, while a saved report remains reported as saved if its footer edit fails. Resolution-message edit failure is logged/disclosed without rolling back durable state; retry is safe and creates no duplicate audit event.
-- [ ] Run full CI matrix, PostgreSQL migration/restore integration and Gemini/Nemotron reviews; address all actionable findings.
-- [ ] Deploy and verify Bot, API, Dashboard and PostgreSQL health; no Dashboard API contract change.
-- [ ] No report, audit record, existing data, backup, branch, service or resource is deleted.
+- [x] Migration 0070 adds only nullable resolver metadata and upgrades PostgreSQL from Alembic head 0069 without modifying existing report rows.
+- [x] Report resolution validates IDs before DB access, scopes by guild, locks the report row, records actor/time once, rolls back state/audit together on commit failure, and emits one audit event without copying the private report reason.
+- [x] Report creation audit metadata excludes report reason and retains reporter/target/channel/resource attribution.
+- [x] Prefix ;report-resolve and slash /report-resolve use the same service and existing community.manage authorization.
+- [x] Dynamic help/usage and custom-command reserved triggers include report-resolve, clearly show the community.manage requirement, and command inventory parity passes.
+- [x] Report submission distinguishes persistence failure from best-effort staff-message refresh; unpersisted messages are marked Not recorded when possible; saved reports remain reported as saved if footer refresh fails. Resolution-message edit failure is logged/disclosed without rolling back durable state; retry is safe and creates no duplicate audit event.
+- [x] PR #268 merged as 2f1060e7b7b0fd9beb03d375835365e6d0991f50. PR CI #52673724360 and post-merge CI #52674113182 passed 7/7; Python 3.11/3.12/3.13 each passed 1,562 tests / 43 skipped. PostgreSQL migration/restore and concurrent report-resolution integration passed; Dashboard build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings.
+- [x] Railway Bot b9e6e721-a5fd-4664-934e-c3af184369a5, API 91afb561-2e5c-4563-9a9a-b4a176d32078, Dashboard f6d5af7b-e354-46fd-a574-12d49d3d07b7, PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work. Alembic revision 0070 upgrade logged.
+- [x] Dashboard homepage, API readiness HTTP 200 with DB connected, Bot two-guild connection, and zero ERROR/Traceback matches for Bot/API/Dashboard over 60 seconds all verified.
+- [x] No report, audit record, existing data, backup, branch, service or resource is deleted; no Dashboard API contract change.

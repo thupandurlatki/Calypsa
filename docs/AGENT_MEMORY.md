@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 736. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 738. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -365,9 +365,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Documentation/test-only. No runtime, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle changes; no data, backups, branches, services or existing records deleted.
 
 
-## Part 738 in progress — audited community report resolution
-- Issue #267 tracks the staff report-resolution workflow. The implementation adds nullable resolved_by/resolved_at metadata via additive Alembic 0070; existing report records are preserved.
-- Shared CommunityService validates IDs, locks the guild-scoped report, resolves once, writes actor/target/channel/resource audit metadata without report reason, and audits report creation similarly. Prefix `;report-resolve` and slash `/report-resolve` use existing community.manage authorization and best-effort update the staff message after commit.
-- Tests cover idempotent resolution, audit attribution/privacy, invalid IDs and command parity. CI/reviews/merge/production verification are pending; do not mark Part 738 complete until all gates pass.
-
-- Follow-up hardening: report creation and resolution now explicitly roll back on any BaseException, report creation verifies the generated ID after flush, and PostgreSQL integration exercises concurrent resolution to prove only one resolver/audit event wins. Prefix/slash report submission defers before RBAC/database work, distinguishes DB persistence from Discord footer-refresh failures, and marks an unpersisted posted message Not recorded when possible. Both report embeds are preserved when status is refreshed; help text names the required community.manage permission.
+## Part 738 completed — audited community report resolution (2026-12-30)
+- Issue #267 / PR #268: added nullable resolved_by/resolved_at metadata via additive Alembic 0070; existing report records preserved.
+- CommunityService validates IDs, locks guild-scoped reports, resolves once, rolls back state/audit on failure, and writes metadata-only creation/resolution audit events with actor/target/channel/resource attribution; private report reasons are excluded.
+- Prefix ;report-resolve and slash /report-resolve share community.manage authorization, dynamic Community help and usage; slash responses are acknowledged before RBAC/database work. Staff embed updates preserve all embeds and are best-effort after commit. Submission failures are distinguished from footer-refresh failures; unpersisted messages are marked Not recorded when possible.
+- PR #268 merged as 2f1060e7b7b0fd9beb03d375835365e6d0991f50. PR CI #52673724360 and post-merge CI #52674113182 passed 7/7. Python 3.11/3.12/3.13 each passed 1,562 tests / 43 skipped. PostgreSQL migration/restore and concurrent report-resolution integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
+- Railway production at main commit 2f1060e7b7b0fd9beb03d375835365e6d0991f50: Bot b9e6e721-a5fd-4664-934e-c3af184369a5, API 91afb561-2e5c-4563-9a9a-b4a176d32078, Dashboard f6d5af7b-e354-46fd-a574-12d49d3d07b7, PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. Alembic upgrade 0069 -> 0070 observed. 4/4 services online, zero warnings/criticals/recent failures, no pending work. Dashboard browser, API readiness, Bot two-guild and Bot/API/Dashboard zero-error verifiers passed.
+- No data, reports, audit records, backups, branches, services or database records deleted; no Dashboard API contract change.
