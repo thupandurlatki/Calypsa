@@ -88,11 +88,11 @@ disabled by default and require `security.manage`.
 Migration `0010_community` adds persistent guild community settings, polls, suggestions, reports and AFK statuses.
 - Reaction polls support 2–10 options and durations up to seven days, with persisted metadata and result lookup.
 - Suggestions route to a configured channel and support staff review states: approved, rejected and considering.
-- Member reports route to a configurable staff channel and are stored for follow-up.
+- Member reports route to a configurable staff channel, persist with actor/target/channel/message metadata, and can be resolved by staff with durable resolver/timestamp metadata and audit attribution (Part 738).
 - AFK statuses persist across restarts, clear when the member next speaks, and notify users who mention an AFK member.
 - All user-facing bot messages and command descriptions remain English.
 
-Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Reaction-based giveaway creation, entrant management, durable drawing and rerolls are implemented in Phase 10 Part 2 and later concurrency/worker-safety Parts. Private ticket setup/open/close and transcript archival are implemented; interactive ticket panels, richer poll closing and report-resolution tooling remain future work.
+Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Reaction-based giveaway creation, entrant management, durable drawing and rerolls are implemented in Phase 10 Part 2 and later concurrency/worker-safety Parts. Private ticket setup/open/close and transcript archival are implemented; staff report resolution is implemented in Part 738. Interactive ticket panels and richer poll closing remain future work.
 
 
 ## Phase 10 Part 2 progress — Giveaways and tickets
@@ -6804,3 +6804,15 @@ A documentation audit found that the Phase 10 and Phase 11 overview paragraphs s
 - [x] Railway Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4 and PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS; 4/4 services online, no warnings/criticals/recent failures and no pending work.
 - [x] Railway verifiers: Dashboard homepage displays SERVER MANAGEMENT and Connect your Discord account; API /health/ready returned HTTP 200 with database connected; Bot connected to two guilds and had zero ERROR/Traceback matches over 60 seconds.
 - [x] No runtime code, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle changes. No data, backups, branches, services or existing records deleted.
+
+
+### Part 738 — audited community report resolution
+
+Add a staff-only report-resolution workflow using the existing community.manage permission. CommunityReport now stores nullable resolved_by/resolved_at metadata, and the additive Alembic 0070 migration preserves every existing report. CommunityService.resolve_report validates all IDs before database access, locks the guild-scoped report row, resolves it only once, and writes community_report_resolved audit metadata with actor, target, channel and resource attribution while excluding the private reason. Report creation also writes a metadata-only community_report_created audit event. Prefix ;report-resolve and slash /report-resolve share the same service; both best-effort update the staff report embed after the durable transaction and explicitly disclose when Discord message refresh fails. Repeating the command is safe and does not create duplicate audit events.
+
+- [ ] Verify the additive migration upgrades PostgreSQL and the full migration/restore integration suite passes.
+- [ ] Verify report resolution is guild-scoped, actor-attributed, idempotent under repeated/concurrent staff actions, and does not copy private reasons into audit details.
+- [ ] Verify prefix/slash parity, dynamic help/usage, community.manage RBAC, audit event behavior, and best-effort Discord message refresh failure handling.
+- [ ] Run Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard build, security-quality and container CI; obtain Gemini and Nemotron reviews and address findings.
+- [ ] Merge, deploy Bot/API/Dashboard from main, and verify all four Railway services, Bot guild connection, API readiness and Dashboard homepage.
+- [ ] No report, audit record, existing data, backup, branch, service or resource is deleted.
