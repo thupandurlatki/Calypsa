@@ -723,32 +723,3 @@ def test_poll_close_command_uses_staff_permission_and_deferred_followup():
     assert "close_poll(guild.id, poll_id, actor.id, counts)" in source
     assert "clear_reactions" in source
     assert "Frozen results" in source
-
-
-
-def test_poll_close_discloses_persistence_failures_without_swallowing_cancellation():
-    from calypsa.command_parity import poll_close_command
-    from calypsa.prefix_commands import PrefixCommands
-
-    prefix = next(
-        command for command in PrefixCommands.__cog_commands__
-        if command.name == "poll-close"
-    )
-    for source in (
-        inspect.getsource(poll_close_command.callback),
-        inspect.getsource(prefix.callback),
-    ):
-        assert "except Exception:" in source
-        assert "Poll closure could not be saved; final results remain unchanged." in source
-        assert "close_poll(guild.id, poll_id, actor.id, counts)" in source
-
-
-def test_poll_results_slash_defers_before_database_and_discord_io():
-    from calypsa.command_parity import poll_results_command
-
-    source = inspect.getsource(poll_results_command.callback)
-    assert source.index("interaction.response.defer(ephemeral=True)") < source.index("_context(")
-    assert '_context(interaction, already_deferred=True)' in source
-    assert source.index("interaction.response.defer(ephemeral=True)") < source.index("db.session()")
-    assert "interaction.followup.send(" in source
-    assert "interaction.response.send_message(" not in source

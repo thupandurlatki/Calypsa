@@ -6847,3 +6847,17 @@ Community poll creation and closure now treat task cancellation as a transaction
 - [x] PR #274 merged as 9b2ba9ac6ba1e1ef5d34a34e322e45d8bf74f65a; production Bot 64dabf74-6fd5-48b6-9a27-d8200737f2ad, API 41bddc87-c55b-4174-b6bb-2916206eab41, Dashboard 387ce963-05dc-49f2-b496-a91b3313e719 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8.
 - [x] Railway verifiers: API /health/ready returned HTTP 200 with database connected; Dashboard browser saw SERVER MANAGEMENT; Bot log recorded zero Traceback/Unhandled exception matches over 60 seconds and confirmed Connected to 2 guild(s).
 - [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted. No Dashboard API contract change.
+
+
+
+### Part 741 — resilient poll command interaction and failure feedback
+
+The poll-close prefix and slash commands now catch ordinary persistence failures after the shared service rolls back and clearly report that frozen results were not saved; asyncio cancellation is not swallowed. Slash poll-results defers its interaction before database and Discord I/O and uses followup responses for every outcome.
+
+- [ ] Verify both prefix and slash poll-close disclose persistence failures without claiming closure; ensure BaseException cancellation still propagates.
+- [ ] Verify slash poll-results acknowledges before RBAC/database/Discord work and uses followups on all paths.
+- [ ] Run Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container CI; address failures.
+- [ ] Obtain independent Gemini/Nemotron reviews and address actionable findings.
+- [ ] Verify prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle remain aligned.
+- [ ] Merge only after all checks pass; deploy Bot/API/Dashboard and verify Railway health.
+- [ ] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted.

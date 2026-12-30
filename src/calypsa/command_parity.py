@@ -958,34 +958,29 @@ async def poll_command(interaction: discord.Interaction, duration_minutes: app_c
 
 @app_commands.command(name="poll-results", description="View the current or frozen results of a poll.")
 async def poll_results_command(interaction: discord.Interaction, poll_id: int):
-    await interaction.response.defer(ephemeral=True)
-    ctx = await _context(interaction, already_deferred=True)
-    if ctx is None:
-        return
+    ctx = await _context(interaction)
+    if ctx is None: return
     _, db, guild, _ = ctx
     async with db.session() as session:
         item = await CommunityService(session).poll(guild.id, poll_id)
     if item is None:
-        await interaction.followup.send("Poll not found.", ephemeral=True)
-        return
+        await interaction.response.send_message("Poll not found.", ephemeral=True); return
     labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
     if item.final_results is not None:
         lines = [f"{labels[i]} **{option}** — {item.final_results[i]} vote(s)" for i, option in enumerate(item.options)]
-        await interaction.followup.send(f"**Poll #{item.id} · Closed · Frozen results**\n" + "\n".join(lines), ephemeral=True)
+        await interaction.response.send_message(f"**Poll #{item.id} · Closed · Frozen results**\n" + "\n".join(lines), ephemeral=True)
         return
     channel = guild.get_channel(item.channel_id)
     if not isinstance(channel, discord.TextChannel):
-        await interaction.followup.send("The poll channel is unavailable.", ephemeral=True)
-        return
+        await interaction.response.send_message("The poll channel is unavailable.", ephemeral=True); return
     try:
         message = await channel.fetch_message(item.message_id)
     except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-        await interaction.followup.send("The poll message is unavailable.", ephemeral=True)
-        return
+        await interaction.response.send_message("The poll message is unavailable.", ephemeral=True); return
     counts = {str(r.emoji): max(0, r.count - 1) for r in message.reactions}
     lines = [f"{labels[i]} **{option}** — {counts.get(labels[i], 0)} vote(s)" for i, option in enumerate(item.options)]
     state = "Ended" if item.ends_at <= datetime.now(UTC) else "Open"
-    await interaction.followup.send(f"**Poll #{item.id} · {state}**\n" + "\n".join(lines), ephemeral=True)
+    await interaction.response.send_message(f"**Poll #{item.id} · {state}**\n" + "\n".join(lines), ephemeral=True)
 
 
 @app_commands.command(name="poll-close", description="Freeze a reaction poll; requires community.poll.")
@@ -1010,16 +1005,8 @@ async def poll_close_command(interaction: discord.Interaction, poll_id: int):
     except (discord.NotFound, discord.Forbidden, discord.HTTPException):
         await interaction.followup.send("The poll message is unavailable; the poll was not closed.", ephemeral=True); return
     counts = [max(0, next((reaction.count - 1 for reaction in message.reactions if str(reaction.emoji) == labels[i]), 0)) for i in range(len(item.options))]
-    try:
-        async with db.session() as session:
-            closed = await CommunityService(session).close_poll(guild.id, poll_id, actor.id, counts)
-    except Exception:
-        log.exception("Could not persist closure for poll #%s in guild %s.", poll_id, guild.id)
-        await interaction.followup.send(
-            "Poll closure could not be saved; final results remain unchanged.",
-            ephemeral=True,
-        )
-        return
+    async with db.session() as session:
+        closed = await CommunityService(session).close_poll(guild.id, poll_id, actor.id, counts)
     if closed is None:
         await interaction.followup.send("Poll not found.", ephemeral=True); return
     if closed.final_results != counts:

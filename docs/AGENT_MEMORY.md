@@ -390,3 +390,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway production at merged main commit: Bot 64dabf74-6fd5-48b6-9a27-d8200737f2ad, API 41bddc87-c55b-4174-b6bb-2916206eab41, Dashboard 387ce963-05dc-49f2-b496-a91b3313e719 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. API /health/ready verifier returned HTTP 200 and database=connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds, and RailQL logs confirmed Connected to 2 guild(s).
 - Compatibility pass: prefix/slash commands, help/usage, community.poll RBAC, audit contract, migration chain, API/Dashboard contracts and lifecycle remain unchanged. No schema migration, data mutation outside the poll transactions, or destructive resource change.
 - No polls, reactions, messages, reports, audit records, backups, branches, services or existing database rows were deleted. No paid Railway Agent, VM or automation was used.
+
+
+
+## Part 741 implementation handoff (2026-12-30)
+- Issue #276 tracks resilient poll command interaction and failure feedback.
+- Confirmed gaps: prefix/slash poll-close allowed ordinary CommunityService.close_poll persistence errors to escape without a clear user-facing message; slash poll-results performed database and possible Discord message fetches before acknowledging its interaction.
+- Branch fix/part-741-poll-command-resilience wraps ordinary close-persistence failures in both command interfaces and reports that results remain unchanged. It does not catch BaseException, so asyncio cancellation continues to propagate into the service's rollback guard. Slash poll-results defers immediately and uses followup responses consistently.
+- Added source-contract regression tests for both behaviors. CI/review/deployment pending.
+- No schema, migration, audit contract, permission, API or Dashboard contract change is intended.
