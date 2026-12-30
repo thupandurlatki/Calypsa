@@ -556,3 +556,30 @@ async def test_community_poll_closure_commit_failure_rolls_back_state_and_audit(
             assert events == []
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_poll_closure_wrong_option_count_rolls_back_locked_transaction():
+    from datetime import timedelta
+    from calypsa.models import CommunityPoll
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            poll = await CommunityService(session).create_poll(
+                202, 302, 402, 502, "Wrong count poll?", ["One", "Two"], timedelta(minutes=5),
+            )
+            poll_id = poll.id
+            with pytest.raises(ValueError, match="must match the number of options"):
+                await CommunityService(session).close_poll(202, poll_id, 602, [1])
+        async with sessions() as session:
+            persisted = await session.get(CommunityPoll, poll_id)
+            assert persisted is not None
+            assert persisted.closed_at is None
+            assert persisted.closed_by is None
+            assert persisted.final_results is None
+    finally:
+        await engine.dispose()
