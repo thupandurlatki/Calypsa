@@ -494,7 +494,7 @@ async def test_community_poll_creation_and_closure_freezes_results_and_audits_on
                 AuditLogEntry.event_type == "community_poll_closed",
                 AuditLogEntry.resource_id == poll.id,
             ))).all())
-            persisted = await session.get(CommunityPoll, poll_id)
+            persisted = await session.get(CommunityPoll, poll.id)
             assert repeated is not None and repeated.closed_by == 500
             assert repeated.final_results == [7, 3]
             assert persisted is not None and persisted.final_results == [7, 3]
@@ -583,10 +583,10 @@ async def test_community_poll_close_rolls_back_when_commit_is_cancelled(monkeypa
             assert not session.in_transaction()
 
         async with sessions() as session:
-            persisted = await session.get(CommunityPoll, poll.id)
+            persisted = await session.get(CommunityPoll, poll_id)
             events = list((await session.scalars(select(AuditLogEntry).where(
                 AuditLogEntry.event_type == "community_poll_closed",
-                AuditLogEntry.resource_id == poll.id,
+                AuditLogEntry.resource_id == poll_id,
             ))).all())
             assert persisted is not None
             assert persisted.closed_by is None
