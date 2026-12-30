@@ -6824,11 +6824,11 @@ A staff-only report-resolution workflow is implemented with the existing communi
 
 Calypsa now supports a staff-authorized poll closure workflow that freezes reaction totals at the moment of durable closure. CommunityPoll stores nullable closed_by, closed_at and final_results metadata through additive Alembic 0071; existing polls remain intact. CommunityService.close_poll validates IDs, locks the guild-scoped poll row, closes it exactly once and writes one metadata-only community_poll_closed audit event. Poll creation also records community_poll_created metadata without message content. Prefix ;poll-close <poll_id> and slash /poll-close share the existing community.poll permission and service. poll-results prefers frozen results after closure, so later reaction changes or unavailable source messages cannot alter the recorded outcome. After durable closure, Calypsa best-effort updates the poll embed and clears reactions; Discord failures are disclosed without rolling back the saved result.
 
-- [x] Add nullable closed_by, closed_at and final_results via additive Alembic 0071; preserve all existing poll rows.
-- [x] Add transaction-safe, guild-scoped, idempotent CommunityService.close_poll with one closure audit event and rollback on commit failure; audit poll creation metadata without storing message content.
-- [x] Add prefix ;poll-close <poll_id> and slash /poll-close, guarded by community.poll, with deferred slash response handling and best-effort Discord message update/reaction clearing.
-- [x] Make prefix/slash poll-results prefer frozen totals after closure; reserve poll-close from custom autoresponders and expose it in dynamic Community help.
-- [x] Add SQLite service tests, command/help parity tests and PostgreSQL concurrent closure coverage; run the full migration/restore, Dashboard, security-quality and container gates plus Gemini/Nemotron reviews.
-- [x] Deploy Bot/API/Dashboard from main, verify Alembic 0071, all four Railway services, API readiness, Dashboard homepage and Bot runtime health.
-- [x] No poll, reaction, message, report, audit record, backup, branch, service or existing database row is deleted; no Dashboard API contract change.
+- [ ] Add nullable closed_by, closed_at and final_results via additive Alembic 0071; preserve all existing poll rows.
+- [ ] Add transaction-safe, guild-scoped, idempotent CommunityService.close_poll with one closure audit event and rollback on commit failure; audit poll creation metadata without storing message content.
+- [ ] Add prefix ;poll-close <poll_id> and slash /poll-close, guarded by community.poll, with deferred slash response handling and best-effort Discord message update/reaction clearing.
+- [ ] Make prefix/slash poll-results prefer frozen totals after closure; reserve poll-close from custom autoresponders and expose it in dynamic Community help.
+- [ ] Add SQLite service tests, command/help parity tests and PostgreSQL concurrent closure coverage; run the full migration/restore, Dashboard, security-quality and container gates plus Gemini/Nemotron reviews.
+- [ ] Deploy Bot/API/Dashboard from main, verify Alembic 0071, all four Railway services, API readiness, Dashboard homepage and Bot runtime health.
+- [ ] No poll, reaction, message, report, audit record, backup, branch, service or existing database row is deleted; no Dashboard API contract change.
 
