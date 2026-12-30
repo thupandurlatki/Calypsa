@@ -13,7 +13,7 @@ CUSTOM_COMMAND_RESERVED_TRIGGERS = {
     "massban-cancel", "massban-requests", "massban-inspect", "massban-review",
     "case", "case-note", "case-notes", "modstats", "purge", "lock", "unlock",
     "unlock-all", "slowmode", "lockdown", "panic", "role", "audit", "automod",
-    "quarantine", "security", "schedule", "backup", "suggestion", "report",
+    "quarantine", "security", "schedule", "backup", "suggestion", "report", "report-resolve",
     "poll", "giveaway", "ticket", "blacklist", "mute-role", "reaction-role",
     "welcome", "counter", "cc", "starboard", "sticky",
 }
@@ -514,6 +514,40 @@ class CommunityService:
         item = CommunityReport(guild_id=guild_id, reporter_id=reporter_id, target_id=target_id,
                                channel_id=channel_id, message_id=message_id, reason=clean)
         self.session.add(item)
+        await self.session.commit()
+        return item
+
+    async def resolve_report(
+        self, guild_id: int, report_id: int, actor_id: int,
+    ) -> CommunityReport | None:
+        """Resolve a guild-scoped report once, retaining actor attribution and an audit event."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        report_id = self._validate_id(report_id, "Report ID", maximum=self.MAX_INTEGER)
+        actor_id = self._validate_id(actor_id, "Report resolver ID")
+        item = await self.session.scalar(
+            select(CommunityReport).where(
+                CommunityReport.guild_id == guild_id,
+                CommunityReport.id == report_id,
+            ).with_for_update().execution_options(populate_existing=True)
+        )
+        if item is None:
+            return None
+        if item.status != "open":
+            return item
+
+        item.status = "resolved"
+        item.resolved_by = actor_id
+        item.resolved_at = datetime.now(UTC)
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="community_report_resolved",
+            actor_id=actor_id,
+            target_id=item.target_id,
+            channel_id=item.channel_id,
+            resource_type="community_report",
+            resource_id=item.id,
+            details={"report_id": item.id, "status": "resolved"},
+        ))
         await self.session.commit()
         return item
 
