@@ -92,7 +92,7 @@ Migration `0010_community` adds persistent guild community settings, polls, sugg
 - AFK statuses persist across restarts, clear when the member next speaks, and notify users who mention an AFK member.
 - All user-facing bot messages and command descriptions remain English.
 
-Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Reaction-based giveaway creation, entrant management, durable drawing and rerolls are implemented in Phase 10 Part 2 and later concurrency/worker-safety Parts. Private ticket setup/open/close and transcript archival are implemented; staff report resolution is implemented in Part 738. Interactive ticket panels and richer poll closing remain future work.
+Trusted members receive community submission permissions; staff configuration and suggestion review require `community.manage`. Report-channel access must be restricted by server administrators. Reaction-based giveaway creation, entrant management, durable drawing and rerolls are implemented in Phase 10 Part 2 and later concurrency/worker-safety Parts. Private ticket setup/open/close and transcript archival are implemented; staff report resolution is implemented in Part 738. Interactive ticket panels are implemented in Part 745; richer poll closing is implemented in Parts 739 and 743.
 
 
 ## Phase 10 Part 2 progress — Giveaways and tickets

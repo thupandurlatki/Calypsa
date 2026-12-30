@@ -72,6 +72,8 @@ def test_roadmap_overviews_do_not_mark_shipped_work_as_future() -> None:
     assert "Giveaway workflows, ticket panels" not in community_overview
     assert "Warning escalation policies, richer case notes" not in moderation_overview
     assert "Reaction-based giveaway creation" in community_overview
+    assert "Interactive ticket panels are implemented in Part 745" in community_overview
+    assert "richer poll closing is implemented in Parts 739 and 743" in community_overview
     assert "interactive ticket panels are implemented in Part 745; richer poll closing is implemented in Part 739" in roadmap
     assert "staff report resolution is implemented in Part 738" in community_overview
     assert "Warning escalation policies and private case notes" in moderation_overview
