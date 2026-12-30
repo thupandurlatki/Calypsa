@@ -355,3 +355,9 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - GitHub open-issue/PR search found only issue #172; no open code PR or other open project issue. The implementation roadmap remains complete through Part 736. Issue #172 remains open because no successful Cloud Agent task dispatch has been demonstrated.
 - Cloud Agent task inventory still records repeated HTTP 402 `Agent usage limit reached` failures. The dispatch action is not exposed among the current session's Railway MCP tools. No CLI/API workaround, paid dispatch, billing change, automation enablement, or resource creation was attempted.
 - No code change or new implementation Part was warranted by this read-only audit: no actionable runtime error, CI failure, unfinished roadmap entry or open implementation issue was found. No database, backups, branches, services or records were deleted.
+
+
+## Part 737 in progress — roadmap summary consistency
+- Audit found stale Phase 10/11 overview statements in docs/IMPLEMENTATION_ROADMAP.md that contradicted later completed implementation sections: giveaways/private ticket workflows and warning escalation/private case notes/configurable AutoMod actions were still labeled future work.
+- PR is correcting only the overview wording and adding a regression guard. Interactive ticket panels, richer poll closing, report-resolution tooling and additional member-control workflows remain planned; no implementation claim is being added for them.
+- No runtime, schema, command, RBAC, audit, API/Dashboard or lifecycle change. Do not mark Part 737 complete until CI/reviews/merge and production health verification pass.
