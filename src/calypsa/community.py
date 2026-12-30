@@ -514,6 +514,17 @@ class CommunityService:
         item = CommunityReport(guild_id=guild_id, reporter_id=reporter_id, target_id=target_id,
                                channel_id=channel_id, message_id=message_id, reason=clean)
         self.session.add(item)
+        await self.session.flush()
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="community_report_created",
+            actor_id=reporter_id,
+            target_id=target_id,
+            channel_id=channel_id,
+            resource_type="community_report",
+            resource_id=item.id,
+            details={"report_id": item.id, "status": "open"},
+        ))
         await self.session.commit()
         return item
 
