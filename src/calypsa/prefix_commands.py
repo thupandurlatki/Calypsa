@@ -2513,6 +2513,7 @@ class PrefixCommands(commands.Cog):
         ends_at = datetime.now(UTC) + timedelta(minutes=duration_minutes)
         embed.set_footer(text=f"Poll by {actor} · Ends")
         embed.timestamp = ends_at
+        message = None
         try:
             message = await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
             for emoji in labels[:len(options)]:
@@ -2523,8 +2524,26 @@ class PrefixCommands(commands.Cog):
                     timedelta(minutes=duration_minutes),
                 )
         except Exception:
-            log.exception("Could not create poll in guild %s.", guild.id)
-            await ctx.reply("The poll could not be created. Please try again later.", mention_author=False)
+            log.exception("Could not persist poll in guild %s.", guild.id)
+            if message is not None:
+                failed_embed = discord.Embed.from_dict(embed.to_dict())
+                failed_embed.set_footer(text="Not recorded · Please disregard")
+                try:
+                    await message.clear_reactions()
+                    await message.edit(embed=failed_embed, allowed_mentions=discord.AllowedMentions.none())
+                except discord.HTTPException:
+                    log.warning("Unrecorded poll message in channel %s could not be marked.", ctx.channel.id)
+            await ctx.reply("The poll could not be recorded. Please try again later.", mention_author=False)
+            return
+        embed.set_footer(text=f"Poll #{item.id} · Poll by {actor} · Ends")
+        try:
+            await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException:
+            log.warning("Poll #%s was saved but its initial footer could not be updated.", item.id)
+            await ctx.reply(
+                f"Poll **#{item.id}** was recorded, but its message footer could not be updated.",
+                mention_author=False,
+            )
             return
         await ctx.reply(f"Poll **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.", mention_author=False)
 
