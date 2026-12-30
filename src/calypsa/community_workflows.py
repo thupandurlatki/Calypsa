@@ -362,6 +362,22 @@ class CommunityWorkflowService:
         guild_id = self._validate_id(guild_id, "Guild ID")
         return await self.session.get(GuildTicketSettings, guild_id)
 
+    async def list_open_tickets(self, guild_id: int, limit: int = 10) -> list[CommunityTicket]:
+        """Return a bounded oldest-first queue of open tickets for one guild."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 25:
+            raise ValueError("Ticket list limit must be an integer between 1 and 25.")
+        result = await self.session.scalars(
+            select(CommunityTicket)
+            .where(
+                CommunityTicket.guild_id == guild_id,
+                CommunityTicket.status == "open",
+            )
+            .order_by(CommunityTicket.created_at.asc(), CommunityTicket.id.asc())
+            .limit(limit)
+        )
+        return list(result.all())
+
     async def create_ticket(self, guild_id: int, channel_id: int, opener_id: int) -> CommunityTicket:
         guild_id = self._validate_id(guild_id, "Guild ID")
         channel_id = self._validate_id(channel_id, "Ticket channel ID")
