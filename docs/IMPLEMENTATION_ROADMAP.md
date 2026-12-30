@@ -6795,7 +6795,7 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 
 ### Part 737 — reconcile top-level roadmap status with implemented community and moderation workflows
 
-A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. The summaries now correctly state that reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels and richer poll closing remain future work. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
+A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. The summaries now correctly state that reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels remain future work; richer poll closing is implemented in Part 739 and report resolution is implemented in Part 738. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
 
 - [x] Correct Phase 10 and Phase 11 overview wording without overstating the remaining roadmap.
 - [x] Add regression coverage preventing the stale summaries from returning.
@@ -6817,3 +6817,18 @@ A staff-only report-resolution workflow is implemented with the existing communi
 - [x] Railway Bot b9e6e721-a5fd-4664-934e-c3af184369a5, API 91afb561-2e5c-4563-9a9a-b4a176d32078, Dashboard f6d5af7b-e354-46fd-a574-12d49d3d07b7 and PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. Alembic logged upgrade 0069_member_role_snapshots -> 0070_community_report_resolution. All 4 services online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - [x] Dashboard homepage, API readiness HTTP 200 with PostgreSQL connected, Bot two-guild connection, and zero ERROR/Traceback matches for Bot/API/Dashboard over 60 seconds all verified on the latest deployments.
 - [x] No report, audit record, existing data, backup, branch, service or resource was deleted. No Dashboard API contract change.
+
+
+
+### Part 739 — freeze and audit community poll closure
+
+Calypsa now supports a staff-authorized poll closure workflow that freezes reaction totals at the moment of durable closure. CommunityPoll stores nullable closed_by, closed_at and final_results metadata through additive Alembic 0071; existing polls remain intact. CommunityService.close_poll validates IDs, locks the guild-scoped poll row, closes it exactly once and writes one metadata-only community_poll_closed audit event. Poll creation also records community_poll_created metadata without message content. Prefix ;poll-close <poll_id> and slash /poll-close share the existing community.poll permission and service. poll-results prefers frozen results after closure, so later reaction changes or unavailable source messages cannot alter the recorded outcome. After durable closure, Calypsa best-effort updates the poll embed and clears reactions; Discord failures are disclosed without rolling back the saved result.
+
+- [x] Add nullable closed_by, closed_at and final_results via additive Alembic 0071; preserve all existing poll rows.
+- [x] Add transaction-safe, guild-scoped, idempotent CommunityService.close_poll with one closure audit event and rollback on commit failure; audit poll creation metadata without storing message content.
+- [x] Add prefix ;poll-close <poll_id> and slash /poll-close, guarded by community.poll, with deferred slash response handling and best-effort Discord message update/reaction clearing.
+- [x] Make prefix/slash poll-results prefer frozen totals after closure; reserve poll-close from custom autoresponders and expose it in dynamic Community help.
+- [x] Add SQLite service tests, command/help parity tests and PostgreSQL concurrent closure coverage; run the full migration/restore, Dashboard, security-quality and container gates plus Gemini/Nemotron reviews.
+- [x] Deploy Bot/API/Dashboard from main, verify Alembic 0071, all four Railway services, API readiness, Dashboard homepage and Bot runtime health.
+- [x] No poll, reaction, message, report, audit record, backup, branch, service or existing database row is deleted; no Dashboard API contract change.
+
