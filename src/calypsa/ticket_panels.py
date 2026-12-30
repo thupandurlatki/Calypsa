@@ -42,13 +42,13 @@ def build_ticket_panel_embed() -> discord.Embed:
     return embed
 
 
-def build_ticket_panel_view(panel_id: int) -> discord.ui.View:
+def build_ticket_panel_view(panel_id: int, *, disabled: bool = False) -> discord.ui.View:
     if type(panel_id) is not int or not 1 <= panel_id <= 2_147_483_647:
         raise ValueError("Ticket panel ID must be a positive integer.")
     view = discord.ui.View(timeout=None)
     view.add_item(discord.ui.Button(
         style=discord.ButtonStyle.primary, label="Open a ticket", emoji="🎫",
-        custom_id=f"{CUSTOM_ID_PREFIX}{panel_id}",
+        custom_id=f"{CUSTOM_ID_PREFIX}{panel_id}", disabled=disabled,
     ))
     return view
 
@@ -139,6 +139,33 @@ async def _cleanup_created_channel(bot, guild: discord.Guild, actor: discord.Mem
             except Exception:
                 log.exception("Could not audit failed ticket-panel channel cleanup %s.", channel.id)
         return False
+
+
+async def deactivate_ticket_panel(database, guild: discord.Guild, panel_id: int):
+    """Persist deactivation first, then best-effort disable the retained message button."""
+    async with database.session() as session:
+        panel, was_active = await CommunityWorkflowService(session).deactivate_ticket_panel(
+            panel_id, guild.id,
+        )
+        if panel is None:
+            return None, False, False
+        panel_id, channel_id, message_id = panel.id, panel.channel_id, panel.message_id
+    channel = guild.get_channel(channel_id)
+    if not isinstance(channel, discord.TextChannel):
+        try:
+            channel = await guild.fetch_channel(channel_id)
+        except discord.HTTPException:
+            log.exception("Could not resolve channel %s for deactivated ticket panel %s.", channel_id, panel_id)
+            return panel_id, was_active, False
+    if not isinstance(channel, discord.TextChannel):
+        return panel_id, was_active, False
+    try:
+        message = await channel.fetch_message(message_id)
+        await message.edit(view=build_ticket_panel_view(panel_id, disabled=True))
+        return panel_id, was_active, True
+    except discord.HTTPException:
+        log.exception("Ticket panel %s is deactivated in the database, but its message could not be updated.", panel_id)
+        return panel_id, was_active, False
 
 
 async def handle_ticket_panel_component(bot, interaction: discord.Interaction) -> bool:

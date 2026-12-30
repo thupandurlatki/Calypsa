@@ -409,6 +409,25 @@ class CommunityWorkflowService:
             await self.session.commit()
         return True
 
+    async def deactivate_ticket_panel(
+        self, panel_id: int, guild_id: int,
+    ) -> tuple[CommunityTicketPanel | None, bool]:
+        panel_id = self._validate_id(panel_id, "Ticket panel ID", maximum=2_147_483_647)
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        item = await self.session.scalar(
+            select(CommunityTicketPanel).where(
+                CommunityTicketPanel.id == panel_id,
+                CommunityTicketPanel.guild_id == guild_id,
+            ).with_for_update()
+        )
+        if item is None:
+            return None, False
+        was_active = bool(item.is_active)
+        if was_active:
+            item.is_active = False
+            await self.session.commit()
+        return item, was_active
+
     async def ticket_panel(
         self, panel_id: int, guild_id: int, channel_id: int, message_id: int,
     ) -> CommunityTicketPanel | None:

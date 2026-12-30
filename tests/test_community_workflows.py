@@ -423,3 +423,30 @@ async def test_ticket_panel_service_rejects_invalid_ids_before_database_access()
     session.add.assert_not_called()
     session.scalar.assert_not_awaited()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_ticket_panel_deactivation_is_guild_scoped_and_idempotent():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            panel = await CommunityWorkflowService(session).create_ticket_panel(10, 20, 30, 40)
+            panel_id = panel.id
+            await CommunityWorkflowService(session).activate_ticket_panel(panel_id, 10)
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            missing, changed = await service.deactivate_ticket_panel(panel_id, 11)
+            assert missing is None and changed is False
+            panel, changed = await service.deactivate_ticket_panel(panel_id, 10)
+            assert panel is not None and changed is True
+            assert panel.is_active is False
+        async with sessions() as session:
+            panel, changed = await CommunityWorkflowService(session).deactivate_ticket_panel(panel_id, 10)
+            assert panel is not None and changed is False
+            assert panel.is_active is False
+            assert await CommunityWorkflowService(session).ticket_panel(panel_id, 10, 20, 30) is None
+    finally:
+        await engine.dispose()
