@@ -30,6 +30,7 @@ from calypsa.role_lifecycle import (
 from calypsa.community import CommunityService
 from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.ticket_panels import publish_ticket_panel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
@@ -2734,7 +2735,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.group(name="ticket", invoke_without_command=True)
     async def ticket_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket list [limit]` | `ticket open [reason]` | `ticket close`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket list [limit]` | `ticket open [reason]` | `ticket close`")
 
     @ticket_prefix.command(name="setup")
     async def ticket_setup_prefix(self, ctx: commands.Context, category: discord.CategoryChannel,
@@ -2763,6 +2764,36 @@ class PrefixCommands(commands.Cog):
                 },
             )
         await ctx.reply("Ticket settings saved.", mention_author=False)
+
+    @ticket_prefix.command(name="panel", help="Publish a persistent button for members to open private tickets (requires community.manage).")
+    async def ticket_panel_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        if not isinstance(ctx.channel, discord.TextChannel):
+            await ctx.reply("Publish ticket panels in a server text channel.", mention_author=False)
+            return
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return
+        try:
+            message, panel_id, error = await publish_ticket_panel(database, guild, actor, ctx.channel)
+        except ValueError as exc:
+            await ctx.reply(str(exc), mention_author=False)
+            return
+        if panel_id is None:
+            await ctx.reply(error or "The panel could not be activated. The posted message was left inert.", mention_author=False)
+            return
+        audit_event = getattr(self.bot, "_audit_event", None)
+        if callable(audit_event):
+            try:
+                await audit_event(
+                    guild, "ticket_panel_published", actor_id=actor.id,
+                    channel_id=ctx.channel.id, resource_type="community_ticket_panel",
+                    resource_id=panel_id, details={"panel_id": panel_id, "message_id": message.id},
+                )
+            except Exception:
+                log.exception("Could not audit ticket panel publication in guild %s.", guild.id)
+        await ctx.reply(f"Ticket panel **#{panel_id}** published.", mention_author=False)
 
     @ticket_prefix.command(name="list", help="List open tickets for staff (requires community.manage).")
     async def ticket_list_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
