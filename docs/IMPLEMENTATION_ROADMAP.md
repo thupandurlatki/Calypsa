@@ -6894,3 +6894,18 @@ After a poll is durably closed, both command interfaces update the first existin
 - [x] PR #282 merged as 3579f12d9a22d406d5587d2f4425a6f44123b893; Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8.
 - [x] Railway verifiers: API readiness HTTP 200 with database connected; Dashboard browser saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s).
 - [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no schema/migration or Dashboard API contract change.
+
+
+
+### Part 744 — restore slash parity for core moderation actions
+
+The existing prefix commands warn, timeout, kick, ban, softban, purge, lock and unlock now have slash counterparts. Slash commands reuse ModerationService and ChannelManagementService so existing Discord permission/hierarchy checks, RBAC, case creation, ambiguous-outcome handling, audit events and reversible channel lock state remain consistent.
+
+- [ ] Verify all eight slash commands are registered and match prefix command names and bounds.
+- [ ] Verify slash callbacks defer before RBAC/database/Discord work and use followups consistently.
+- [ ] Verify moderation service enforces RBAC, Discord permissions/hierarchy, case status and audit behavior for warn/timeout/kick/ban/softban.
+- [ ] Verify channel service enforces moderation.purge/lock/unlock RBAC and retains safe purge/lock/unlock behavior.
+- [ ] Run Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container CI.
+- [ ] Obtain independent Gemini/Nemotron reviews and address actionable findings.
+- [ ] Check prefix/slash parity, dynamic help/usage, audit contracts, API/Dashboard compatibility and lifecycle.
+- [ ] Deploy Bot/API/Dashboard and verify Railway health. No schema/migration or destructive data/resource changes.

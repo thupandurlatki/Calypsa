@@ -493,3 +493,11 @@ No data, backups, branches, services or database records deleted.
 - Escaped literal-newline bugs from #271 were deliberately not copied; Part 743 uses real newlines and tests exact output.
 - Open implementation PR inventory: zero. Open project issue: #172 only, blocked by Railway Cloud Agent's paid usage limit; no paid dispatch/CLI/API bypass or billing changes.
 - No branch, database, message, poll, audit record, backup, service or resource deleted.
+
+
+
+### Part 744 — 2026-12-30 implementation handoff
+- Owner: ChatGPT; issue #285; branch feat/part-744-core-moderation-slash-parity.
+- Finding: prefix warn/timeout/kick/ban/softban/purge/lock/unlock had no slash counterparts.
+- Changes: add eight top-level slash commands, backed by the same ModerationService and ChannelManagementService as prefix commands. Shared handlers defer before context/DB/Discord work, then use followup responses; RBAC, hierarchy, case, audit and ambiguous-outcome behavior remain in the existing services.
+- Tests, CI/reviews, help/usage compatibility and Railway production verification pending. No schema/migration or data deletion planned.

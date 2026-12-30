@@ -22,6 +22,14 @@ from calypsa.command_parity import (
     schedule_group,
     case_note_command,
     case_notes_command,
+    warn_command,
+    timeout_command,
+    kick_command,
+    ban_command,
+    softban_command,
+    purge_command,
+    lock_command,
+    unlock_command,
 )
 
 
@@ -883,3 +891,40 @@ def test_poll_close_updates_original_embed_after_durable_service_close_in_both_i
         assert "message.edit(embeds=embeds" in source
         assert "except Exception:" in source
         assert "resolver_label" in source
+
+
+
+def test_slash_parity_registers_core_moderation_actions():
+    assert {
+        command.name for command in (
+            warn_command, timeout_command, kick_command, ban_command,
+            softban_command, purge_command, lock_command, unlock_command,
+        )
+    } == {"warn", "timeout", "kick", "ban", "softban", "purge", "lock", "unlock"}
+
+
+def test_slash_moderation_actions_defer_and_reuse_existing_services():
+    from calypsa.command_parity import _run_channel_action, _run_moderation_action
+
+    moderation_source = inspect.getsource(_run_moderation_action)
+    channel_source = inspect.getsource(_run_channel_action)
+    for source in (moderation_source, channel_source):
+        assert source.index("interaction.response.defer(ephemeral=True)") < source.index("_context(")
+        assert "_context(interaction, already_deferred=True)" in source
+        assert "interaction.followup.send(" in source
+        assert "interaction.response.send_message(" not in source
+    assert "ModerationService(session).execute(" in moderation_source
+    assert "format_moderation_failure(exc)" in moderation_source
+    assert "ChannelManagementService(session)" in channel_source
+    assert "service.purge(channel, actor, amount)" in channel_source
+    assert 'getattr(service, action)(channel, actor)' in channel_source
+
+
+def test_slash_moderation_parameter_bounds_match_prefix_commands():
+    assert timeout_command.parameters[1].name == "minutes"
+    assert timeout_command.parameters[1].type is int
+    assert purge_command.parameters[0].name == "amount"
+    source = inspect.getsource(timeout_command.callback)
+    assert "Range[int, 1, 40320]" in source
+    source = inspect.getsource(purge_command.callback)
+    assert "Range[int, 1, 100]" in source

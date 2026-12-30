@@ -423,3 +423,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Core Part 739 poll closure is already shipped through PR #270. The remaining useful improvements from #271 were reviewed and independently ported into PR #277 (Part 741: poll-close persistence feedback and early poll-results defer), PR #279 (Part 742: poll-creation compensation), and PR #282 (Part 743: frozen totals and resolver in the original embed).
 - Literal escaped-newline defects in the superseded branch were not copied; Part 743 uses actual newline characters and includes regression tests.
 - Repository open-PR inventory is empty after closure; issue #172 remains open solely for the blocked/billable Railway Cloud Agent coordination acceptance criteria. No branch deletion, data deletion, paid Agent dispatch, or billing change.
+
+
+
+## Part 744 implementation handoff (2026-12-30)
+- Issue #285 tracks missing slash parity for existing core moderation actions.
+- Confirmed gap: prefix commands expose warn, timeout, kick, ban, softban, purge, lock and unlock, but command_parity.py does not register slash counterparts.
+- Branch feat/part-744-core-moderation-slash-parity adds top-level slash commands that reuse ModerationService.execute and ChannelManagementService.purge/lock/unlock. Both shared helpers defer immediately, then use _context(already_deferred=True) and followups. Existing services retain RBAC, Discord permission/hierarchy, case, audit and ambiguous-outcome semantics.
+- Regression tests and CI/review/production gates pending. No schema/migration or Dashboard/API contract change intended.

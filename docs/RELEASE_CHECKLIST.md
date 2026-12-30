@@ -1771,3 +1771,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle verified.
 - [x] Railway Bot/API/Dashboard SUCCESS; API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback and two-guild connection verified.
 - [x] No schema/migration, poll, message, audit record, backup, branch, service or resource is deleted.
+
+
+
+## Part 744 — restore slash parity for core moderation actions
+
+- [ ] Register slash warn, timeout, kick, ban, softban, purge, lock and unlock counterparts.
+- [ ] Reuse ModerationService and ChannelManagementService for RBAC, Discord permission/hierarchy, cases, audit and reversible channel lock behavior.
+- [ ] Defer interactions before context/database/Discord operations; use followups for every response.
+- [ ] Regression tests cover command registration, prefix/slash names and bounds, service reuse and acknowledgement ordering.
+- [ ] Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container gates pass.
+- [ ] Gemini/Nemotron reviews, compatibility pass and Railway production verification complete.
+- [ ] No schema/migration, data, poll, message, audit record, backup, branch, service or resource is deleted.
