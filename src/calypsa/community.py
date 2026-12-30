@@ -14,7 +14,7 @@ CUSTOM_COMMAND_RESERVED_TRIGGERS = {
     "case", "case-note", "case-notes", "modstats", "purge", "lock", "unlock",
     "unlock-all", "slowmode", "lockdown", "panic", "role", "audit", "automod",
     "quarantine", "security", "schedule", "backup", "suggestion", "report", "report-resolve",
-    "poll", "giveaway", "ticket", "blacklist", "mute-role", "reaction-role",
+    "poll", "poll-close", "giveaway", "ticket", "blacklist", "mute-role", "reaction-role",
     "welcome", "counter", "cc", "starboard", "sticky",
 }
 
@@ -463,14 +463,78 @@ class CommunityService:
             creator_id=creator_id, question=clean_question, options=clean_options,
             ends_at=datetime.now(UTC) + duration)
         self.session.add(item)
-        await self.session.commit()
+        await self.session.flush()
+        if item.id is None:
+            await self.session.rollback()
+            raise RuntimeError("Poll creation completed without a generated poll ID.")
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="community_poll_created",
+            actor_id=creator_id,
+            channel_id=channel_id,
+            resource_type="community_poll",
+            resource_id=item.id,
+            details={"poll_id": item.id, "option_count": len(clean_options), "duration_seconds": int(duration.total_seconds())},
+        ))
+        try:
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            raise
         return item
+
+    @classmethod
+    def _normalize_poll_results(cls, final_results: object, option_count: int) -> list[int]:
+        if not isinstance(final_results, list) or len(final_results) != option_count:
+            raise ValueError("Poll final results must contain one non-negative count per option.")
+        normalized: list[int] = []
+        for count in final_results:
+            if type(count) is not int or count < 0 or count > cls.MAX_INTEGER:
+                raise ValueError("Poll final results must contain non-negative integer counts.")
+            normalized.append(count)
+        return normalized
 
     async def poll(self, guild_id: int, poll_id: int) -> CommunityPoll | None:
         guild_id = self._validate_id(guild_id, "Guild ID")
         poll_id = self._validate_id(poll_id, "Poll ID", maximum=self.MAX_INTEGER)
         return await self.session.scalar(select(CommunityPoll).where(
             CommunityPoll.guild_id == guild_id, CommunityPoll.id == poll_id))
+
+    async def close_poll(
+        self, guild_id: int, poll_id: int, actor_id: int, final_results: object,
+    ) -> CommunityPoll | None:
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        poll_id = self._validate_id(poll_id, "Poll ID", maximum=self.MAX_INTEGER)
+        actor_id = self._validate_id(actor_id, "Poll closer ID")
+        item = await self.session.scalar(
+            select(CommunityPoll)
+            .where(CommunityPoll.guild_id == guild_id, CommunityPoll.id == poll_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if item is None:
+            return None
+        if item.closed_at is not None:
+            return item
+        normalized_results = self._normalize_poll_results(final_results, len(item.options))
+        item.closed_by = actor_id
+        item.closed_at = datetime.now(UTC)
+        item.final_results = normalized_results
+        self.session.add(AuditLogEntry(
+            guild_id=guild_id,
+            event_type="community_poll_closed",
+            actor_id=actor_id,
+            channel_id=item.channel_id,
+            resource_type="community_poll",
+            resource_id=item.id,
+            details={"poll_id": item.id, "status": "closed", "results": normalized_results},
+        ))
+        try:
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            raise
+        return item
 
     async def create_suggestion(self, guild_id: int, author_id: int, channel_id: int, message_id: int,
                                 content: str) -> CommunitySuggestion:
