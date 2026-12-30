@@ -467,7 +467,7 @@ async def test_community_poll_creation_and_closure_freezes_results_and_audits_on
             assert poll.id > 0
             created = await session.scalar(select(AuditLogEntry).where(
                 AuditLogEntry.event_type == "community_poll_created",
-                AuditLogEntry.resource_id == poll.id,
+                AuditLogEntry.resource_id == poll_id,
             ))
             assert created is not None
             assert created.actor_id == 400
@@ -494,7 +494,7 @@ async def test_community_poll_creation_and_closure_freezes_results_and_audits_on
                 AuditLogEntry.event_type == "community_poll_closed",
                 AuditLogEntry.resource_id == poll.id,
             ))).all())
-            persisted = await session.get(CommunityPoll, poll.id)
+            persisted = await session.get(CommunityPoll, poll_id)
             assert repeated is not None and repeated.closed_by == 500
             assert repeated.final_results == [7, 3]
             assert persisted is not None and persisted.final_results == [7, 3]
@@ -517,9 +517,11 @@ async def test_community_poll_close_rejects_malformed_results_without_mutation()
             poll = await CommunityService(session).create_poll(
                 100, 200, 300, 400, "Question", ["A", "B"], timedelta(minutes=5),
             )
+            poll_id = poll.id
             with pytest.raises(ValueError, match="one non-negative count"):
-                await CommunityService(session).close_poll(100, poll.id, 500, [1])
-            persisted = await session.get(CommunityPoll, poll.id)
+                await CommunityService(session).close_poll(100, poll_id, 500, [1])
+            assert not session.in_transaction()
+            persisted = await session.get(CommunityPoll, poll_id)
             assert persisted is not None
             assert persisted.closed_at is None
             assert persisted.final_results is None
@@ -571,12 +573,13 @@ async def test_community_poll_close_rolls_back_when_commit_is_cancelled(monkeypa
             poll = await CommunityService(session).create_poll(
                 100, 200, 300, 400, "Question", ["A", "B"], timedelta(minutes=5),
             )
+            poll_id = poll.id
             async def cancel_commit(*args, **kwargs):
                 raise asyncio.CancelledError
 
             monkeypatch.setattr(session, "commit", cancel_commit)
             with pytest.raises(asyncio.CancelledError):
-                await CommunityService(session).close_poll(100, poll.id, 500, [4, 2])
+                await CommunityService(session).close_poll(100, poll_id, 500, [4, 2])
             assert not session.in_transaction()
 
         async with sessions() as session:
