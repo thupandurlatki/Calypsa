@@ -1703,7 +1703,7 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Confirm report creation audit metadata excludes report reason and retains reporter/target/channel/resource attribution.
 - [ ] Confirm prefix `;report-resolve` and slash `/report-resolve` use the same service and existing `community.manage` authorization.
 - [ ] Confirm dynamic help/usage and custom-command reserved triggers include `report-resolve`, clearly show the `community.manage` requirement, and command inventory parity passes.
-- [ ] Confirm Discord staff-message edit is best-effort after durable DB resolution; failure is logged and disclosed without rolling back the resolved state. Repeated command can safely retry the embed refresh without duplicate audit events.
+- [ ] Confirm report submission distinguishes persistence failure from best-effort staff-message refresh: an unpersisted message is visibly marked Not recorded when possible, while a saved report remains reported as saved if its footer edit fails. Resolution-message edit failure is logged/disclosed without rolling back durable state; retry is safe and creates no duplicate audit event.
 - [ ] Run full CI matrix, PostgreSQL migration/restore integration and Gemini/Nemotron reviews; address all actionable findings.
 - [ ] Deploy and verify Bot, API, Dashboard and PostgreSQL health; no Dashboard API contract change.
 - [ ] No report, audit record, existing data, backup, branch, service or resource is deleted.
