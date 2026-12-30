@@ -304,3 +304,35 @@ def test_report_resolution_command_is_discoverable_in_community_help():
     slash_rendered = "\\n".join(field.value for field in slash_fields)
     assert "/report-resolve" in slash_rendered
     assert "requires community.manage" in slash_rendered
+
+
+def test_poll_closure_command_is_discoverable_in_community_help():
+    from types import SimpleNamespace
+
+    from calypsa.command_parity import poll_close_command
+    from calypsa.help_ui import CATEGORY_LABELS, prefix_help_pages, slash_help_pages
+    from calypsa.prefix_commands import PrefixCommands
+
+    assert CATEGORY_LABELS["poll-close"] == "Community"
+    prefix_command = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "poll-close"
+    )
+    prefix_pages = prefix_help_pages(SimpleNamespace(commands=[prefix_command]), ";")
+    prefix_rendered = "\\\\n".join(
+        field.value for page in prefix_pages for field in page.fields
+        if field.name == "Community"
+    )
+    assert ";poll-close" in prefix_rendered
+    assert "requires community.poll" in prefix_rendered
+
+    client = discord.Client(intents=discord.Intents.none())
+    tree = discord.app_commands.CommandTree(client)
+    tree.add_command(poll_close_command)
+    slash_pages = slash_help_pages(tree, ";")
+    slash_rendered = "\\\\n".join(
+        field.value for page in slash_pages for field in page.fields
+        if field.name == "Community"
+    )
+    assert "/poll-close" in slash_rendered
+    assert "requires community.poll" in slash_rendered
