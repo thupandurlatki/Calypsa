@@ -17,6 +17,7 @@ from calypsa.command_parity import (
     poll_close_command,
     afk_command,
     ticket_group,
+    ticket_list,
     warnings_group,
     mute_role_group,
     schedule_group,
@@ -35,7 +36,7 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(roles_group) == {"autorole", "persist", "reaction", "snapshots", "temp"}
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
-    assert _names(ticket_group) == {"setup", "open", "close"}
+    assert _names(ticket_group) == {"setup", "list", "open", "close"}
     assert _names(blacklist_group) == {"add", "remove", "list"}
     assert _names(warnings_group) == {"status", "configure", "disable"}
     assert _names(mute_role_group) == {"setup", "apply", "remove"}
@@ -883,3 +884,25 @@ def test_poll_close_updates_original_embed_after_durable_service_close_in_both_i
         assert "message.edit(embeds=embeds" in source
         assert "except Exception:" in source
         assert "resolver_label" in source
+
+
+
+def test_ticket_queue_slash_command_defers_before_authorization_and_database_access():
+    source = inspect.getsource(ticket_list.callback)
+    assert source.index("await interaction.response.defer(ephemeral=True)") < source.index(
+        '_context(interaction, "community.manage"'
+    )
+    assert "list_open_tickets(guild.id, limit)" in source
+    assert "interaction.followup.send(embed=embed, ephemeral=True)" in source
+
+
+def test_ticket_queue_prefix_command_is_permission_gated_and_uses_shared_service():
+    from pathlib import Path
+
+    source = (Path(__file__).parents[1] / "src/calypsa/prefix_commands.py").read_text(encoding="utf-8")
+    start = source.index('async def ticket_list_prefix')
+    end = source.index('@ticket_prefix.command(name="open")', start)
+    block = source[start:end]
+    assert '"community.manage"' in block
+    assert "list_open_tickets(guild.id, limit)" in block
+    assert "ticket list [limit]" in source

@@ -1181,6 +1181,33 @@ async def ticket_setup(interaction: discord.Interaction, category: discord.Categ
     await interaction.response.send_message("Ticket settings saved.", ephemeral=True)
 
 
+@ticket_group.command(name="list", description="List open tickets for staff.")
+@app_commands.describe(limit="Maximum number of open tickets to show (1–25)")
+async def ticket_list(interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        tickets = await CommunityWorkflowService(session).list_open_tickets(guild.id, limit)
+    embed = discord.Embed(title="Open tickets", color=discord.Color.blurple())
+    if not tickets:
+        embed.description = "There are no open tickets in this server."
+    else:
+        embed.description = f"Showing {len(tickets)} open ticket(s)."
+        for item in tickets:
+            opened = item.created_at
+            if opened.tzinfo is None:
+                opened = opened.replace(tzinfo=UTC)
+            embed.add_field(
+                name=f"Ticket #{item.id}",
+                value=f"<#{item.channel_id}> · <@{item.opener_id}> · {discord.utils.format_dt(opened, style='R')}",
+                inline=False,
+            )
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+
 @ticket_group.command(name="open", description="Open a private support ticket.")
 async def ticket_open(interaction: discord.Interaction, reason: str = "No details provided"):
     ctx = await _context(interaction)

@@ -336,3 +336,45 @@ async def test_ticket_service_rejects_malformed_ids_and_transcript_types_before_
     session.scalar.assert_not_awaited()
     session.add.assert_not_called()
     session.commit.assert_not_awaited()
+
+
+
+@pytest.mark.asyncio
+async def test_ticket_queue_is_guild_scoped_oldest_first_and_bounded():
+    from datetime import UTC, datetime, timedelta
+    from calypsa.models import CommunityTicket
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        now = datetime.now(UTC)
+        async with sessions() as session:
+            session.add_all([
+                CommunityTicket(guild_id=10, channel_id=101, opener_id=201, status="open", created_at=now - timedelta(minutes=3)),
+                CommunityTicket(guild_id=10, channel_id=102, opener_id=202, status="open", created_at=now - timedelta(minutes=2)),
+                CommunityTicket(guild_id=10, channel_id=103, opener_id=203, status="closed", created_at=now - timedelta(minutes=4)),
+                CommunityTicket(guild_id=11, channel_id=104, opener_id=204, status="open", created_at=now - timedelta(minutes=5)),
+                CommunityTicket(guild_id=10, channel_id=105, opener_id=205, status="open", created_at=now - timedelta(minutes=1)),
+            ])
+            await session.commit()
+        async with sessions() as session:
+            result = await CommunityWorkflowService(session).list_open_tickets(10, 2)
+            assert [item.channel_id for item in result] == [101, 102]
+            assert all(item.guild_id == 10 and item.status == "open" for item in result)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_queue_rejects_invalid_guild_and_limits_before_database_access():
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.scalars = AsyncMock()
+    service = CommunityWorkflowService(session)
+    for guild_id, limit in [(True, 10), (1, True), (1, 0), (1, 26), (1, 1.5)]:
+        with pytest.raises(ValueError):
+            await service.list_open_tickets(guild_id, limit)
+    session.scalars.assert_not_awaited()

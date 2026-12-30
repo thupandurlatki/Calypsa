@@ -2734,7 +2734,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.group(name="ticket", invoke_without_command=True)
     async def ticket_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket open [reason]` | `ticket close`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket list [limit]` | `ticket open [reason]` | `ticket close`")
 
     @ticket_prefix.command(name="setup")
     async def ticket_setup_prefix(self, ctx: commands.Context, category: discord.CategoryChannel,
@@ -2763,6 +2763,34 @@ class PrefixCommands(commands.Cog):
                 },
             )
         await ctx.reply("Ticket settings saved.", mention_author=False)
+
+    @ticket_prefix.command(name="list", help="List open tickets for staff (requires community.manage).")
+    async def ticket_list_prefix(self, ctx: commands.Context, limit: int = 10) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return
+            try:
+                tickets = await CommunityWorkflowService(session).list_open_tickets(guild.id, limit)
+            except ValueError as exc:
+                await ctx.reply(str(exc), mention_author=False)
+                return
+        embed = discord.Embed(title="Open tickets", color=discord.Color.blurple())
+        if not tickets:
+            embed.description = "There are no open tickets in this server."
+        else:
+            embed.description = f"Showing {len(tickets)} open ticket(s)."
+            for item in tickets:
+                opened = item.created_at
+                if opened.tzinfo is None:
+                    opened = opened.replace(tzinfo=UTC)
+                embed.add_field(
+                    name=f"Ticket #{item.id}",
+                    value=f"<#{item.channel_id}> · <@{item.opener_id}> · {discord.utils.format_dt(opened, style='R')}",
+                    inline=False,
+                )
+        await ctx.reply(embed=embed, mention_author=False)
 
     @ticket_prefix.command(name="open")
     async def ticket_open_prefix(self, ctx: commands.Context, *, reason: str = "No details provided") -> None:
