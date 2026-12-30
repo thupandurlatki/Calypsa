@@ -6894,3 +6894,20 @@ After a poll is durably closed, both command interfaces update the first existin
 - [x] PR #282 merged as 3579f12d9a22d406d5587d2f4425a6f44123b893; Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8.
 - [x] Railway verifiers: API readiness HTTP 200 with database connected; Dashboard browser saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s).
 - [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no schema/migration or Dashboard API contract change.
+
+
+
+### Part 744 — permission-gated staff ticket queue (completed 2026-12-30)
+
+Add a bounded staff queue view to the existing ticket workflow. `;ticket list [limit]` and `/ticket list [limit]` share the CommunityWorkflowService query, show only open tickets in the current guild, order oldest-first with ticket ID as a deterministic tie-break, and cap output at 25 entries. The staff view exposes ticket ID, channel, opener and relative creation time only; stored transcript content remains private.
+
+- [x] Validate guild IDs and strict integer limits (1–25) before database access.
+- [x] Query only open tickets for the requested guild; order by created_at then ID and apply the database-side limit.
+- [x] Add matching prefix and slash subcommands gated by community.manage; defer slash interactions before authorization/database access and use ephemeral responses.
+- [x] Update prefix root usage and rely on dynamic help discovery; register slash command through the existing ticket command group.
+- [x] Add service tests for guild isolation, open-only filtering, oldest-first ordering, result bounds and malformed inputs; add prefix rendering and slash/prefix parity regressions.
+- [x] Compatibility pass: existing ticket setup/open/close, transcript archival, ticket lifecycle audit events, RBAC catalog, dynamic help, migration chain, Dashboard/API contract and worker lifecycle remain unchanged.
+- [x] PR #288 merged as `cc40f93bd0f5119adac0ad50de8cffe79272956c`; PR CI #52779999510 and post-merge CI #52780414763 passed all seven jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds).
+- [x] Gemini review found no actionable findings; Nemotron review workflow completed successfully. No paid review or Railway Agent usage.
+- [x] Railway Bot `984d502b-f461-4218-aa7c-b49c83de8e89`, API `51271823-054c-4130-94b4-6d77dc37e5fe`, Dashboard `f50b8aa9-4dbb-4058-840f-93573e137643`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all SUCCESS. API `/health/ready` returned HTTP 200 with database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot runtime verifier recorded zero Traceback/Unhandled exception matches over 60 seconds.
+- [x] No schema/migration, database record, ticket, transcript, audit record, backup, branch, service or resource deleted.

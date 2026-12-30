@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 743 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 744 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -33,7 +33,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Database-backed AutoMod settings, keyword/domain rules, spam/mention/emoji/attachment checks and incident history
 - Configurable account-age screening with a dedicated quarantine role, persistent quarantine records, manual staff release and audit events
 - Phase 8 security monitoring: join-burst detection, audit-log-based channel/role deletion and permission-change detection, honeypot channel, trusted-member allowlist and persistent security incidents
-- Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows (including staff report resolution), giveaways, tickets and blacklist management
+- Prefix command interface with dynamic paginated help, moderation, massban, channel management, RBAC role management, audit, AutoMod, quarantine, security, community workflows (including staff report resolution), giveaways, staff ticket queue, tickets and blacklist management
 - Phase 11: warning escalation policies, private moderation case notes and configurable per-rule AutoMod punishment actions, with prefix and slash command interfaces
 - Phase 12: guild-scoped configuration backups, checksum verification, read-only restore preview, actor-bound one-time authorization, and transaction-scoped additive restore with role-ID remapping; BackupService validates IDs, UUIDs, tokens and cleanup bounds before database access (Part 537)
 - Full PostgreSQL database backups are available as an opt-in bot lifecycle worker: custom-format `pg_dump`, client-side AES-256-GCM encryption, private Backblaze B2 upload, full remote SHA-256 verification, 14-copy, version-aware retention using exact B2 object VersionIds, and an 8 GiB per-bucket safety ceiling. The feature remains disabled until its B2 credentials and separately stored encryption key are configured; it never restores to production automatically (see `docs/postgres-backups.md`).
@@ -83,7 +83,7 @@ honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
 `/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`, `/report`, `/report-resolve`, `/poll`, `/poll-results`, `/suggest`,
-`/permissions [member]`, `/permission-catalog`, and `/automod` subcommands.
+`/permissions [member]`, `/permission-catalog`, `/ticket setup/list/open/close`, and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
 moderation cases, audit events and restart-safe temporary-role expiry. The dashboard OAuth flow is production-verified: `/health/auth-ready` returns HTTP 200, Discord sign-in creates a valid session, and manageable server discovery is working. Extended Management data is now cleared and reloaded when switching servers, and late responses from a previous server cannot overwrite the active server's UI state (Part 608). Transient read-only requests retry brief upstream failures, while non-idempotent mutations are never automatically replayed (Part 610). Live Discord guild/channel integration testing remains a planned follow-up.
@@ -2542,3 +2542,9 @@ Poll creation now defers slash interactions before database or Discord work. Pre
 ### Part 743 — show frozen poll totals in the original message embed
 
 After a poll is durably closed, both command interfaces update the original embed's option list with the frozen vote totals and resolver attribution. Existing embeds and fields are preserved, and Discord message refresh remains best-effort after the database commit. PR #282 merged as 3579f12d9a22d406d5587d2f4425a6f44123b893. CI #52771272610 passed 7/7; Python 3.11/3.12/3.13 each passed 1,578 tests / 44 skipped, PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini review found no actionable findings; Nemotron review was unavailable because the shared free-tier quota was exhausted, with no paid credits used. Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 all reached SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. API readiness returned HTTP 200 with database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s). No schema, migration, audit/RBAC, API or Dashboard contract change; no data or resources deleted.
+
+
+
+### Part 744 — permission-gated staff ticket queue
+
+Staff can inspect the oldest open tickets in their current server with `;ticket list [limit]` or `/ticket list [limit]`. The shared service filters by guild and open status, orders by creation time with a deterministic ticket-ID tie-break, and caps each response at 25 entries. Both command surfaces require `community.manage`; the slash command defers before authorization/database work and responds ephemerally. The queue exposes only ticket ID, channel, opener and relative creation time—never transcript content. PR #288 merged as `cc40f93bd0f5119adac0ad50de8cffe79272956c`; PR CI #52779999510 and post-merge CI #52780414763 passed all seven jobs. Gemini review found no actionable findings and the Nemotron review workflow completed successfully. Railway Bot `984d502b-f461-4218-aa7c-b49c83de8e89`, API `51271823-054c-4130-94b4-6d77dc37e5fe`, Dashboard `f50b8aa9-4dbb-4058-840f-93573e137643`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all reached SUCCESS. API readiness returned HTTP 200 with database connected; the Dashboard browser verifier saw SERVER MANAGEMENT; the Bot verifier found zero Traceback/Unhandled exception matches over 60 seconds. No schema/migration, audit event, RBAC catalog, Dashboard/API contract or worker lifecycle change; no data or resources deleted.
