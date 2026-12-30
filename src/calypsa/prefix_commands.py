@@ -2533,6 +2533,11 @@ class PrefixCommands(commands.Cog):
                     await asyncio.shield(
                         mark_unconfirmed_poll_message(message, embed, channel_id=ctx.channel.id)
                     )
+                except asyncio.CancelledError:
+                    log.warning(
+                        "Poll message compensation was cancelled while preserving the original cancellation in channel %s.",
+                        ctx.channel.id,
+                    )
                 except Exception:
                     log.exception("Could not mark an unconfirmed poll message in channel %s.", ctx.channel.id)
             raise

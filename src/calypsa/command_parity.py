@@ -988,6 +988,11 @@ async def poll_command(interaction: discord.Interaction, duration_minutes: app_c
                 await asyncio.shield(
                     mark_unconfirmed_poll_message(message, embed, channel_id=interaction.channel_id)
                 )
+            except asyncio.CancelledError:
+                log.warning(
+                    "Poll message compensation was cancelled while preserving the original cancellation in channel %s.",
+                    interaction.channel_id,
+                )
             except Exception:
                 log.exception("Could not mark an unconfirmed poll message in channel %s.", interaction.channel_id)
         raise
