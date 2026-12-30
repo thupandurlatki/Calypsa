@@ -983,7 +983,7 @@ async def poll_results_command(interaction: discord.Interaction, poll_id: int):
     await interaction.response.send_message(f"**Poll #{item.id} · {state}**\\n" + "\\n".join(lines), ephemeral=True)
 
 
-@app_commands.command(name="poll-close", description="Freeze and close a reaction poll.")
+@app_commands.command(name="poll-close", description="Freeze a reaction poll; requires community.poll.")
 @app_commands.describe(poll_id="Poll ID to close")
 async def poll_close_command(interaction: discord.Interaction, poll_id: int):
     await interaction.response.defer(ephemeral=True)
