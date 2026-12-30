@@ -407,3 +407,11 @@ No data, backups, branches, services or database records deleted.
 - Railway: production services remain sourced from `main`, with no staged changes. Bot `8a83474b-39d7-4121-966f-88cdf06c0ac5`, API `05018f09-5899-42c2-8d21-cd8222479c3e`, Dashboard `d8056a21-6f08-402b-89db-dc06cfec280e`, and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all report SUCCESS. API readiness HTTP 200 with DB connected; Dashboard readiness HTTP 200; Bot connected to 2 guilds and passed a 60-second zero-ERROR/Traceback verifier. Dashboard browser verifier saw `SERVER MANAGEMENT` and `Connect your Discord account`. One-hour RailQL error-level searches returned no rows for Bot/API/Dashboard.
 - Railway Agent: current task inventory still has HTTP 402 `Agent usage limit reached` failures; no dispatch action is exposed in this session's Railway MCP tools. No paid dispatch, CLI/API workaround, plan/billing change, or automation enablement was attempted. Issue #172 remains open.
 - No actionable defect or unfinished implementation task was identified, so no code Part was fabricated. No database, backups, branches, services or records were deleted.
+
+
+### Part 737 — roadmap status-summary consistency (in progress)
+- Owner: ChatGPT.
+- Finding: top-level Phase 10/11 roadmap summaries still listed implemented giveaway/private-ticket workflows and warning escalation/private case notes/configurable AutoMod actions as future work, contradicting later implementation entries and current prefix/slash/service code.
+- Scope: correct the summaries without claiming interactive ticket panels, richer poll closing, report-resolution tooling or additional member-control workflows are implemented; add a regression test against recurrence.
+- No runtime code, schema/migration, commands, RBAC, audit, API/Dashboard contracts or lifecycle changes.
+- Status: PR/CI/review/merge/production verification pending. Do not close Part 737 until all gates pass.
