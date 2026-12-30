@@ -792,6 +792,7 @@ def test_poll_message_compensation_helper_marks_unconfirmed_messages_without_del
     assert "Creation status unknown · Please disregard until verified" in source
     assert "message.clear_reactions()" in source
     assert "message.edit(embed=failed_embed" in source
+    assert source.index("message.clear_reactions()") < source.index("message.edit(embed=failed_embed")
     assert "message.delete(" not in source
 
 
@@ -801,3 +802,21 @@ def test_poll_message_compensation_is_best_effort_for_unexpected_discord_errors(
     source = (Path(__file__).resolve().parents[1] / "src" / "calypsa" / "poll_message_utils.py").read_text()
     assert source.count("except Exception:") == 2
     assert "message.delete(" not in source
+
+
+
+def test_poll_message_compensation_still_clears_reactions_if_footer_edit_fails():
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.poll_message_utils import mark_unconfirmed_poll_message
+
+    message = SimpleNamespace(
+        clear_reactions=AsyncMock(),
+        edit=AsyncMock(side_effect=RuntimeError("simulated Discord edit failure")),
+    )
+    embed = discord.Embed(title="Poll question")
+    asyncio.run(mark_unconfirmed_poll_message(message, embed, channel_id=123))
+    message.clear_reactions.assert_awaited_once()
+    message.edit.assert_awaited_once()

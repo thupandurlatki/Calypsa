@@ -17,6 +17,8 @@ async def mark_unconfirmed_poll_message(
     """Stop an unpersisted/ambiguous poll message from collecting votes without deleting it."""
     failed_embed = discord.Embed.from_dict(embed.to_dict())
     failed_embed.set_footer(text="Creation status unknown · Please disregard until verified")
+    # Stop new votes first; even if the footer edit fails, this uncertain message
+    # must not keep accumulating reactions that look like recorded poll results.
     try:
         await message.clear_reactions()
     except Exception:
