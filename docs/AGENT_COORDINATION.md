@@ -409,9 +409,10 @@ No data, backups, branches, services or database records deleted.
 - No actionable defect or unfinished implementation task was identified, so no code Part was fabricated. No database, backups, branches, services or records were deleted.
 
 
-### Part 737 — roadmap status-summary consistency (in progress)
-- Owner: ChatGPT.
-- Finding: top-level Phase 10/11 roadmap summaries still listed implemented giveaway/private-ticket workflows and warning escalation/private case notes/configurable AutoMod actions as future work, contradicting later implementation entries and current prefix/slash/service code.
-- Scope: correct the summaries without claiming interactive ticket panels, richer poll closing, report-resolution tooling or additional member-control workflows are implemented; add a regression test against recurrence.
-- No runtime code, schema/migration, commands, RBAC, audit, API/Dashboard contracts or lifecycle changes.
-- Status: PR/CI/review/merge/production verification pending. Do not close Part 737 until all gates pass.
+### Part 737 — roadmap status-summary consistency (completed 2026-12-30)
+- Owner: ChatGPT; independent Gemini and Nemotron reviews.
+- Finding: top-level Phase 10/11 roadmap summaries contradicted later implementation entries and current prefix/slash/service code by listing shipped giveaway/private-ticket workflows, warning escalation/private case notes and configurable AutoMod actions as future work.
+- Fix: correct the summaries while keeping interactive ticket panels, richer poll closing, report-resolution tooling and additional member-control workflows explicitly planned; add regression assertions in tests/test_release_documentation.py.
+- PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84. PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron found no actionable findings.
+- Railway production Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4, PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS at main commit a944478320c444724dc27aee1296d9e8e77b3b84; 4/4 online, no warnings/criticals/recent failures, no pending work. Dashboard browser, API readiness, Bot two-guild and Bot zero-error verifiers passed.
+- No runtime code, schema/migration, commands, RBAC, audit, API/Dashboard contracts or lifecycle changes. No data, backups, branches, services or database records deleted.
