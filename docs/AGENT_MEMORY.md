@@ -357,7 +357,9 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No code change or new implementation Part was warranted by this read-only audit: no actionable runtime error, CI failure, unfinished roadmap entry or open implementation issue was found. No database, backups, branches, services or records were deleted.
 
 
-## Part 737 in progress — roadmap summary consistency
-- Audit found stale Phase 10/11 overview statements in docs/IMPLEMENTATION_ROADMAP.md that contradicted later completed implementation sections: giveaways/private ticket workflows and warning escalation/private case notes/configurable AutoMod actions were still labeled future work.
-- PR is correcting only the overview wording and adding a regression guard. Interactive ticket panels, richer poll closing, report-resolution tooling and additional member-control workflows remain planned; no implementation claim is being added for them.
-- No runtime, schema, command, RBAC, audit, API/Dashboard or lifecycle change. Do not mark Part 737 complete until CI/reviews/merge and production health verification pass.
+## Part 737 completed — roadmap summary consistency (2026-12-30)
+- Corrected Phase 10/11 overview wording that incorrectly described implemented reaction-based giveaways, private ticket setup/open/close/transcript archival, warning escalation, private case notes and configurable per-rule AutoMod actions as future work. Interactive ticket panels, richer poll closing, report-resolution tooling and additional member-control workflows remain future work.
+- Added regression assertions in tests/test_release_documentation.py to prevent the stale claims returning.
+- PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84. PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
+- Production at main commit a944478320c444724dc27aee1296d9e8e77b3b84: Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4, PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. 4/4 services online, zero warnings/criticals/recent failures, no pending work. Dashboard browser, API readiness, Bot two-guild connection and Bot zero-error verifiers passed.
+- Documentation/test-only. No runtime, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle changes; no data, backups, branches, services or existing records deleted.
