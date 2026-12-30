@@ -861,8 +861,10 @@ def test_build_closed_poll_embeds_rejects_missing_or_inconsistent_frozen_results
     message = SimpleNamespace(embeds=[discord.Embed(title="Poll")])
     missing = SimpleNamespace(id=1, options=["A"], final_results=None)
     inconsistent = SimpleNamespace(id=2, options=["A", "B"], final_results=[1])
+    oversized = SimpleNamespace(id=3, options=[f"Option {i}" for i in range(11)], final_results=[0] * 11)
     assert build_closed_poll_embeds(message, missing, resolver_label="Staff") is None
     assert build_closed_poll_embeds(message, inconsistent, resolver_label="Staff") is None
+    assert build_closed_poll_embeds(message, oversized, resolver_label="Staff") is None
 
 
 def test_poll_close_updates_original_embed_after_durable_service_close_in_both_interfaces():
