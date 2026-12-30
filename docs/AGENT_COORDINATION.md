@@ -478,8 +478,9 @@ No data, backups, branches, services or database records deleted.
 - No schema/migration, RBAC/audit/API/Dashboard contract change or data/resource deletion.
 
 
-### Part 743 — 2026-12-30 implementation handoff
-- Owner: ChatGPT; issue #280; PR #282; branch fix/part-743-frozen-poll-embed.
-- Finding: poll closure currently freezes results and updates the footer but leaves the original option list without final vote counts. The superseded Part 739 branch attempted this enhancement but contains literal escaped-newline formatting bugs.
-- Implementation: shared embed builder copies all embeds, changes only the first description to frozen totals using real newline characters, and attributes the resolver in the footer. Prefix/slash handlers call it after the durable close transaction; Discord edit failure is best-effort.
-- Regression tests cover exact totals, newline formatting, embed/field preservation, inconsistent result handling and post-commit ordering. CI/review/deployment pending. No schema/migration or data deletion planned.
+### Part 743 — 2026-12-30 production closeout
+- Owner: ChatGPT; issue #280 closed; PR #282 merged as 3579f12d9a22d406d5587d2f4425a6f44123b893.
+- Shared embed builder copies all embeds, updates the first description with frozen option totals using real newlines, and attributes the resolver. Invalid/missing/oversized frozen metadata is rejected safely. Prefix/slash poll-close call it only after durable commit; Discord edit failure is best-effort and cannot undo frozen results.
+- CI #52771272610 passed 7/7; Python 3.11/3.12/3.13 each passed 1,578 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container gates passed. Gemini found no actionable findings; Nemotron unavailable due free quota, no paid credits used.
+- Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 SUCCESS; PostgreSQL unchanged. API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback and 2-guild connection verified.
+- No schema/migration, audit/RBAC/API/Dashboard contract change or data/resource deletion.
