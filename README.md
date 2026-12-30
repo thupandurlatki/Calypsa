@@ -53,7 +53,7 @@ The prefix interface mirrors the slash-command feature groups. Browse all 40 reg
 - AutoMod: `automod status/enable/disable/configure/keyword-add/keyword-remove/domain-add/domain-remove/rules/incidents/actions/action-set`
 - Quarantine: `quarantine setup/release/disable`
 - Security: `security status/raid/nuke/alert/honeypot/allow/incidents`
-- Community: `community config`, `suggest`, `report`, `report-resolve`, `poll`, `poll-results`, `afk`; report resolution requires `community.manage` and writes actor-attributed audit metadata.
+- Community: `community config`, `suggest`, `report`, `report-resolve`, `poll`, `poll-close`, `poll-results`, `afk`; report resolution requires `community.manage`, poll closure requires `community.poll`, and both write actor-attributed audit metadata.
 - Automation: `schedule create/list/cancel/requests/approve/reject/inspect/resolve/health`
 - Backup & Recovery: `backup create/list/verify/preview/restore-request/restore-confirm`
 
@@ -82,7 +82,7 @@ honeypot channel. Apply migration `0008_security` with `alembic upgrade head`.
 
 Guild-only slash commands are available for `/purge`, `/lock`, `/unlock`,
 `/slowmode`, `/lockdown`, `/unlock-all`, `/panic`, `/warn`, `/timeout`, `/mute`,
-`/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`, `/report`, `/report-resolve`, `/poll`, `/poll-results`, `/suggest`,
+`/kick`, `/ban`, `/softban`, `/massban`, `/massban-cancel`, `/massban-requests`, `/massban-inspect`, `/massban-review`, `/case`, `/modstats`, `/audit`, `/report`, `/report-resolve`, `/poll`, `/poll-close`, `/poll-results`, `/suggest`,
 `/permissions [member]`, `/permission-catalog`, and `/automod` subcommands.
 Mute uses Discord's native timeout feature. Massban is capped at five members and records request and per-target execution results durably. A separate staff approval is required by default; users granted both `moderation.massban` and the explicit `moderation.massban.bypass_approval` permission can execute directly after requester confirmation. Direct execution still enforces `moderation.ban`, Discord Ban Members, hierarchy and exemption checks, and writes an explicit bypass audit event. The configurable
 role-based mute workflow is implemented with prefix and slash commands, durable
@@ -2516,3 +2516,8 @@ Corrected stale Phase 10/11 overview text that incorrectly described implemented
 ### Part 738 — audited community report resolution
 
 Staff can resolve a member report with `;report-resolve <report_id>` or `/report-resolve`. The shared service locks the guild-scoped report row, records the resolving staff member and timestamp once, and writes actor/target/channel/resource-attributed audit events without copying the private report reason into audit details. Report creation and resolution transactions explicitly roll back on failure; generated IDs are verified after flush. PostgreSQL concurrency tests prove only one resolver/audit event wins. Prefix and slash commands use the existing `community.manage` permission, appear in Community help, defer slash responses before RBAC/database access, and preserve all embeds when refreshing the staff message. If initial persistence fails after a message was posted, the message is marked Not recorded when possible; if persistence succeeds but footer refresh fails, the command reports the saved report ID and the refresh failure. PR #268 merged as `2f1060e7b7b0fd9beb03d375835365e6d0991f50`. PR CI #52673724360 and post-merge CI #52674113182 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,562 tests / 43 skipped. PostgreSQL migration/restore and concurrent report-resolution integration passed; Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings. Railway Bot `b9e6e721-a5fd-4664-934e-c3af184369a5`, API `91afb561-2e5c-4563-9a9a-b4a176d32078`, Dashboard `f6d5af7b-e354-46fd-a574-12d49d3d07b7`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS at the merged main commit. Alembic logged upgrade `0069_member_role_snapshots -> 0070_community_report_resolution`. All 4 services online, one replica each, zero warnings/criticals/recent failures, no pending work. Dashboard homepage verifier passed; API readiness HTTP 200 with database connected; Bot connected to 2 guilds; Bot/API/Dashboard each recorded zero `ERROR|Traceback` matches over 60 seconds. No Dashboard API contract change.
+
+
+### Part 739 — freeze and audit community poll closure (in progress)
+
+Staff can close a poll with `;poll-close <poll_id>` or `/poll-close` (requires `community.poll`). Closing snapshots vote totals into the poll record, records `closed_by`/`closed_at`, and writes one `community_poll_closed` audit event. `;poll-results` and `/poll-results` then use the frozen totals even if reactions continue or the original message is unavailable. The command updates the poll embed with final totals and closed-by attribution and attempts to clear reactions; any Discord permission failure is disclosed without changing the frozen totals. Poll creation is also audited. Additive Alembic 0071 only; no Dashboard API contract change.
