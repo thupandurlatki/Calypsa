@@ -2430,7 +2430,7 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.reply(f"Your report **#{item.id}** was sent to the staff team.", mention_author=False)
 
-    @commands.command(name="report-resolve", help="Resolve a staff member report and update its staff message.")
+    @commands.command(name="report-resolve", help="Resolve a staff member report and update its staff message (requires community.manage).")
     async def report_resolve_prefix(self, ctx: commands.Context, report_id: int) -> None:
         auth = await self._community_allowed(ctx, "community.manage")
         if auth is None:
@@ -2458,7 +2458,7 @@ class PrefixCommands(commands.Cog):
                 log.warning("Report #%s was resolved but its staff message could not be updated.", item.id)
         response = f"Report **#{item.id}** is resolved."
         if not message_updated:
-            response += " The report state and audit record are saved, but the staff message could not be updated."
+            response = f"Report **#{item.id}** is resolved in Calypsa, but its staff message could not be updated. The report state and audit record are saved."
         await ctx.reply(response, mention_author=False)
 
     @commands.command(name="poll")
