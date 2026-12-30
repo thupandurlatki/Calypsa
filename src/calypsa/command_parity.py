@@ -33,23 +33,40 @@ from calypsa.info_commands import (
 log = logging.getLogger(__name__)
 
 
-async def _context(interaction: discord.Interaction, permission: str | None = None):
+async def _context(
+    interaction: discord.Interaction,
+    permission: str | None = None,
+    *,
+    already_deferred: bool = False,
+):
+    """Resolve guild/database context; set already_deferred only after response.defer()."""
+    response_done = getattr(interaction.response, "is_done", None)
+    deferred = already_deferred or bool(
+        response_done() if callable(response_done) else response_done
+    )
+
+    async def deny(message: str) -> None:
+        if deferred:
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+
     guild = interaction.guild
     actor = interaction.user
     bot = interaction.client
     if guild is None or not isinstance(actor, discord.Member):
-        await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+        await deny("This command can only be used in a server.")
         return None
     database = getattr(bot, "database", None)
     if database is None:
-        await interaction.response.send_message("Database is unavailable.", ephemeral=True)
+        await deny("Database is unavailable.")
         return None
     if permission:
         subject = Subject(guild_id=guild.id, user_id=actor.id, is_guild_owner=actor.id == guild.owner_id)
         async with database.session() as session:
             allowed = (await RBACService(session).check(subject, permission)).allowed
         if not allowed:
-            await interaction.response.send_message(f"Missing Calypsa permission: {permission}.", ephemeral=True)
+            await deny(f"Missing Calypsa permission: {permission}.")
             return None
     return bot, database, guild, actor
 
@@ -822,30 +839,97 @@ async def suggest_command(interaction: discord.Interaction, content: str):
 
 @app_commands.command(name="report", description="Submit a report about a server member.")
 async def report_command(interaction: discord.Interaction, member: discord.Member, reason: str):
-    ctx = await _context(interaction, "community.report")
-    if ctx is None: return
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.report", already_deferred=True)
+    if ctx is None:
+        return
     _, db, guild, actor = ctx
     if member.bot or member.id == actor.id:
-        await interaction.response.send_message("You cannot report yourself or a bot account.", ephemeral=True); return
+        await interaction.followup.send("You cannot report yourself or a bot account.", ephemeral=True)
+        return
     async with db.session() as session:
         settings = await CommunityService(session).settings(guild.id)
     channel = guild.get_channel(settings.report_channel_id) if settings and settings.report_channel_id else None
     if not isinstance(channel, discord.TextChannel):
-        await interaction.response.send_message("Member reports are not configured for this server yet.", ephemeral=True); return
+        await interaction.followup.send("Member reports are not configured for this server yet.", ephemeral=True)
+        return
     embed = discord.Embed(title="Member Report", description=discord.utils.escape_mentions(reason[:1000]), color=discord.Color.orange())
     embed.add_field(name="Reporter", value=f"{actor.mention} ({actor.id})")
     embed.add_field(name="Reported member", value=f"{member.mention} ({member.id})")
     embed.add_field(name="Source channel", value=interaction.channel.mention if interaction.channel else "Unknown")
+    posted = None
     try:
         posted = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
         async with db.session() as session:
             item = await CommunityService(session).create_report(guild.id, actor.id, member.id, channel.id, posted.id, reason)
-        embed.set_footer(text=f"Report #{item.id} · Open")
-        await posted.edit(embed=embed)
-        await interaction.response.send_message(f"Your report **#{item.id}** was sent to the staff team.", ephemeral=True)
     except Exception:
-        log.exception("Could not submit member report in guild %s.", guild.id)
-        await interaction.response.send_message("The report could not be submitted. Please try again later.", ephemeral=True)
+        log.exception("Could not persist member report in guild %s.", guild.id)
+        if posted is not None:
+            failed_embed = discord.Embed.from_dict(embed.to_dict())
+            failed_embed.set_footer(text="Not recorded · Please disregard")
+            try:
+                await posted.edit(embed=failed_embed)
+            except discord.HTTPException:
+                log.warning("Unrecorded report message in channel %s could not be marked.", channel.id)
+        await interaction.followup.send("The report could not be recorded. Please try again later.", ephemeral=True)
+        return
+
+    embed.set_footer(text=f"Report #{item.id} · Open")
+    try:
+        await posted.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+    except discord.HTTPException:
+        log.warning("Report #%s was saved but its staff message footer could not be updated.", item.id)
+        await interaction.followup.send(
+            f"Your report **#{item.id}** was recorded, but the staff message status could not be updated.",
+            ephemeral=True,
+        )
+        return
+    await interaction.followup.send(f"Your report **#{item.id}** was sent to the staff team.", ephemeral=True)
+
+
+@app_commands.command(
+    name="report-resolve",
+    description="Resolve a staff member report (requires community.manage).",
+)
+@app_commands.describe(report_id="The report number shown in the staff report message")
+async def report_resolve_command(
+    interaction: discord.Interaction,
+    report_id: app_commands.Range[int, 1, 2_147_483_647],
+):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    _, db, guild, actor = ctx
+    async with db.session() as session:
+        item = await CommunityService(session).resolve_report(guild.id, report_id, actor.id)
+    if item is None:
+        await interaction.followup.send("Report not found.", ephemeral=True)
+        return
+
+    channel = guild.get_channel(item.channel_id)
+    message_updated = False
+    if isinstance(channel, discord.TextChannel):
+        try:
+            message = await channel.fetch_message(item.message_id)
+            if message.embeds:
+                embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]
+                resolver = guild.get_member(item.resolved_by) if item.resolved_by else None
+                if resolver is not None:
+                    resolver_label = resolver.display_name
+                elif item.resolved_by is not None:
+                    resolver_label = f"staff {item.resolved_by}"
+                else:
+                    resolver_label = "unknown staff"
+                embeds[0].set_footer(text=f"Report #{item.id} · Resolved by {resolver_label}")
+                await message.edit(embeds=embeds, allowed_mentions=discord.AllowedMentions.none())
+                message_updated = True
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            log.warning("Report #%s was resolved but its staff message could not be updated.", item.id)
+    response = f"Report **#{item.id}** is resolved."
+    if not message_updated:
+        response = f"Report **#{item.id}** is resolved in Calypsa, but its staff message could not be updated. The report state and audit record are saved."
+    await interaction.followup.send(response, ephemeral=True)
 
 
 @app_commands.command(name="poll", description="Create a reaction poll with 2–10 options.")
@@ -2044,7 +2128,7 @@ def register_parity_commands(tree: app_commands.CommandTree) -> None:
         tree.add_command(group)
     for command in (
         invite_stats_command, invite_leaderboard_command, suggest_command, report_command,
-        poll_command, poll_results_command, afk_command, case_note_command, case_notes_command,
+        report_resolve_command, poll_command, poll_results_command, afk_command, case_note_command, case_notes_command,
         server_info_command, user_info_command, role_info_command, channel_info_command,
         member_count_command,
     ):

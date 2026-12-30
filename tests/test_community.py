@@ -319,3 +319,129 @@ async def test_invite_stats_are_guild_scoped_and_count_only_confirmed_attributio
                 await service.invite_stats_for_inviter(100, 400, recent_limit=0)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_report_resolution_is_audited_and_idempotent():
+    """SQLite verifies service semantics; PostgreSQL row-lock concurrency is tested separately."""
+    from calypsa.models import AuditLogEntry, CommunityReport
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with sessions() as session:
+            report = await CommunityService(session).create_report(
+                100, 200, 300, 400, 500, "private report reason",
+            )
+            report_id = report.id
+
+        async with sessions() as session:
+            created_event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "community_report_created",
+                AuditLogEntry.resource_id == report_id,
+            ))
+            assert created_event is not None
+            assert created_event.actor_id == 200
+            assert created_event.target_id == 300
+            assert created_event.channel_id == 400
+            assert created_event.details == {"report_id": report_id, "status": "open"}
+            assert "private report reason" not in str(created_event.details)
+
+        async with sessions() as session:
+            assert await CommunityService(session).resolve_report(999, report_id, 600) is None
+
+        async with sessions() as session:
+            resolved = await CommunityService(session).resolve_report(100, report_id, 600)
+            assert resolved is not None
+            assert resolved.status == "resolved"
+            assert resolved.resolved_by == 600
+            assert resolved.resolved_at is not None
+
+            event = await session.scalar(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "community_report_resolved",
+                AuditLogEntry.resource_id == report_id,
+            ))
+            assert event is not None
+            assert event.actor_id == 600
+            assert event.target_id == 300
+            assert event.channel_id == 400
+            assert event.resource_type == "community_report"
+            assert event.details == {"report_id": report_id, "status": "resolved"}
+            assert "private report reason" not in str(event.details)
+
+        async with sessions() as session:
+            repeated = await CommunityService(session).resolve_report(100, report_id, 601)
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 100,
+                AuditLogEntry.event_type == "community_report_resolved",
+                AuditLogEntry.resource_id == report_id,
+            ))).all())
+            persisted = await session.get(CommunityReport, report_id)
+            assert repeated is not None and repeated.resolved_by == 600
+            assert persisted is not None and persisted.resolved_by == 600
+            assert len(events) == 1
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_community_report_resolution_rejects_invalid_ids_before_database_access():
+    from unittest.mock import Mock
+
+    service = CommunityService(Mock())
+    with pytest.raises(ValueError, match="Guild ID"):
+        await service.resolve_report(True, 1, 2)
+    with pytest.raises(ValueError, match="Report ID"):
+        await service.resolve_report(1, True, 2)
+    with pytest.raises(ValueError, match="Report resolver ID"):
+        await service.resolve_report(1, 2, False)
+
+
+def test_report_resolution_command_is_reserved_from_custom_autoresponders():
+    from calypsa.community import CUSTOM_COMMAND_RESERVED_TRIGGERS
+
+    assert "report-resolve" in CUSTOM_COMMAND_RESERVED_TRIGGERS
+
+
+@pytest.mark.asyncio
+async def test_community_report_resolution_commit_failure_rolls_back_state_and_audit(monkeypatch):
+    from calypsa.models import AuditLogEntry, CommunityReport
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            report = await CommunityService(session).create_report(
+                101, 201, 301, 401, 501, "rollback report reason",
+            )
+            report_id = report.id
+
+        async with sessions() as session:
+            async def fail_commit():
+                raise RuntimeError("forced report resolution commit failure")
+
+            monkeypatch.setattr(session, "commit", fail_commit)
+            with pytest.raises(RuntimeError, match="forced report resolution commit failure"):
+                await CommunityService(session).resolve_report(101, report_id, 601)
+
+        async with sessions() as session:
+            persisted = await session.get(CommunityReport, report_id)
+            resolved_events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 101,
+                AuditLogEntry.event_type == "community_report_resolved",
+                AuditLogEntry.resource_id == report_id,
+            ))).all())
+            assert persisted is not None
+            assert persisted.status == "open"
+            assert persisted.resolved_by is None
+            assert persisted.resolved_at is None
+            assert resolved_events == []
+    finally:
+        await engine.dispose()

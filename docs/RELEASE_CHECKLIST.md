@@ -1694,3 +1694,16 @@ Use this checklist for every production release. CI success and production appro
 - [x] Railway Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4 and PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS; 4/4 online, zero warnings/criticals/recent failures, no pending work.
 - [x] Verifiers passed: Dashboard homepage displays SERVER MANAGEMENT and Connect your Discord account; API /health/ready HTTP 200 with database connected; Bot connected to two guilds and recorded zero ERROR/Traceback matches over 60 seconds.
 - [x] No application code, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle behavior changes; no data, backups, branches, services or existing records deleted.
+
+
+## Part 738 — audited community report resolution
+
+- [ ] Confirm migration 0070 adds only nullable resolver metadata and upgrades from Alembic head 0069 without modifying existing report rows.
+- [ ] Confirm report resolution validates IDs before DB access, scopes by guild, locks the report row, records actor/time once, rolls back state/audit together on commit failure, and emits one audit event without copying the private report reason.
+- [ ] Confirm report creation audit metadata excludes report reason and retains reporter/target/channel/resource attribution.
+- [ ] Confirm prefix `;report-resolve` and slash `/report-resolve` use the same service and existing `community.manage` authorization.
+- [ ] Confirm dynamic help/usage and custom-command reserved triggers include `report-resolve`, clearly show the `community.manage` requirement, and command inventory parity passes.
+- [ ] Confirm report submission distinguishes persistence failure from best-effort staff-message refresh: an unpersisted message is visibly marked Not recorded when possible, while a saved report remains reported as saved if its footer edit fails. Resolution-message edit failure is logged/disclosed without rolling back durable state; retry is safe and creates no duplicate audit event.
+- [ ] Run full CI matrix, PostgreSQL migration/restore integration and Gemini/Nemotron reviews; address all actionable findings.
+- [ ] Deploy and verify Bot, API, Dashboard and PostgreSQL health; no Dashboard API contract change.
+- [ ] No report, audit record, existing data, backup, branch, service or resource is deleted.

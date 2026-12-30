@@ -11,6 +11,7 @@ from calypsa.command_parity import (
     security_group,
     suggest_command,
     report_command,
+    report_resolve_command,
     poll_command,
     poll_results_command,
     afk_command,
@@ -610,3 +611,102 @@ def test_temporary_role_prefix_and_slash_reject_untracked_preexisting_roles():
     assert prefix_source.index("temporary_role_grant_is_safe") < prefix_source.index(
         "grant_temporary_role("
     )
+
+
+def test_report_resolution_is_registered_for_prefix_and_slash_with_staff_permission():
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "report-resolve"
+    )
+    assert prefix.name == report_resolve_command.name == "report-resolve"
+    assert [parameter.name for parameter in report_resolve_command.parameters] == ["report_id"]
+    assert report_resolve_command.parameters[0].type is discord.AppCommandOptionType.integer
+    source = inspect.getsource(report_resolve_command.callback)
+    prefix_source = inspect.getsource(prefix.callback)
+    assert '_context(interaction, "community.manage", already_deferred=True)' in source
+    assert '_community_allowed(ctx, "community.manage")' in prefix_source
+    assert "resolve_report(guild.id, report_id, actor.id)" in source
+    assert "community_report_resolved" not in source  # Audit is owned by the shared service.
+
+
+def test_report_resolution_discloses_best_effort_staff_message_update_failures():
+    from calypsa.command_parity import report_resolve_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix_source = inspect.getsource(PrefixCommands.report_resolve_prefix.callback)
+    slash_source = inspect.getsource(report_resolve_command.callback)
+    for source in (prefix_source, slash_source):
+        assert "discord.NotFound, discord.Forbidden, discord.HTTPException" in source
+        assert "The report state and audit record are saved" in source
+        assert "embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]" in source
+        assert "message.edit(embeds=embeds" in source
+        assert "resolve_report(guild.id, report_id, actor.id)" in source
+
+
+@pytest.mark.asyncio
+async def test_deferred_context_errors_use_followup_instead_of_second_initial_response():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.command_parity import _context
+
+    interaction = SimpleNamespace(
+        guild=None,
+        user=None,
+        client=None,
+        response=SimpleNamespace(send_message=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    assert await _context(interaction, "community.manage", already_deferred=True) is None
+    interaction.response.send_message.assert_not_awaited()
+    interaction.followup.send.assert_awaited_once_with(
+        "This command can only be used in a server.",
+        ephemeral=True,
+    )
+
+
+@pytest.mark.asyncio
+async def test_context_detects_an_already_acknowledged_interaction_without_explicit_flag():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.command_parity import _context
+
+    interaction = SimpleNamespace(
+        guild=None,
+        user=None,
+        client=None,
+        response=SimpleNamespace(
+            is_done=lambda: True,
+            send_message=AsyncMock(),
+        ),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    assert await _context(interaction) is None
+    interaction.response.send_message.assert_not_awaited()
+    interaction.followup.send.assert_awaited_once_with(
+        "This command can only be used in a server.",
+        ephemeral=True,
+    )
+
+
+def test_report_submission_defers_and_distinguishes_persistence_from_message_refresh():
+    from calypsa.command_parity import report_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    slash_source = inspect.getsource(report_command.callback)
+    prefix_source = inspect.getsource(PrefixCommands.report_prefix.callback)
+    assert slash_source.index("interaction.response.defer") < slash_source.index("_context(")
+    assert slash_source.index("interaction.response.defer") < slash_source.index("db.session(")
+    for source in (slash_source, prefix_source):
+        assert "Not recorded · Please disregard" in source
+        assert "was recorded, but the staff message status could not be updated" in source
+        assert "The report could not be recorded" in source
+
+
+def test_context_documents_deferred_response_contract():
+    from calypsa.command_parity import _context
+
+    assert "already_deferred only after response.defer()" in inspect.getdoc(_context)

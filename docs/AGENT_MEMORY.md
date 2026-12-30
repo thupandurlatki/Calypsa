@@ -358,8 +358,16 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 
 
 ## Part 737 completed — roadmap summary consistency (2026-12-30)
-- Corrected Phase 10/11 overview wording that incorrectly described implemented reaction-based giveaways, private ticket setup/open/close/transcript archival, warning escalation, private case notes and configurable per-rule AutoMod actions as future work. Interactive ticket panels, richer poll closing, report-resolution tooling and additional member-control workflows remain future work.
+- Corrected Phase 10/11 overview wording that incorrectly described implemented reaction-based giveaways, private ticket setup/open/close/transcript archival, warning escalation, private case notes and configurable per-rule AutoMod actions as future work. Interactive ticket panels, richer poll closing and additional member-control workflows remain future work; report resolution was added in Part 738.
 - Added regression assertions in tests/test_release_documentation.py to prevent the stale claims returning.
 - PR #265 merged as a944478320c444724dc27aee1296d9e8e77b3b84. PR CI #52668761984 and post-merge CI #52669073730 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,551 tests / 42 skipped. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
 - Production at main commit a944478320c444724dc27aee1296d9e8e77b3b84: Bot 6ade0339-2e65-45cb-9f57-1cf90577ad92, API 7b6e7161-ecd7-4fe7-9827-d60d0c4a00be, Dashboard f443d0ac-2984-40ec-8a50-bd960fad32f4, PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 all SUCCESS. 4/4 services online, zero warnings/criticals/recent failures, no pending work. Dashboard browser, API readiness, Bot two-guild connection and Bot zero-error verifiers passed.
 - Documentation/test-only. No runtime, schema/migration, command, RBAC, audit, API/Dashboard contract or lifecycle changes; no data, backups, branches, services or existing records deleted.
+
+
+## Part 738 in progress — audited community report resolution
+- Issue #267 tracks the staff report-resolution workflow. The implementation adds nullable resolved_by/resolved_at metadata via additive Alembic 0070; existing report records are preserved.
+- Shared CommunityService validates IDs, locks the guild-scoped report, resolves once, writes actor/target/channel/resource audit metadata without report reason, and audits report creation similarly. Prefix `;report-resolve` and slash `/report-resolve` use existing community.manage authorization and best-effort update the staff message after commit.
+- Tests cover idempotent resolution, audit attribution/privacy, invalid IDs and command parity. CI/reviews/merge/production verification are pending; do not mark Part 738 complete until all gates pass.
+
+- Follow-up hardening: report creation and resolution now explicitly roll back on any BaseException, report creation verifies the generated ID after flush, and PostgreSQL integration exercises concurrent resolution to prove only one resolver/audit event wins. Prefix/slash report submission defers before RBAC/database work, distinguishes DB persistence from Discord footer-refresh failures, and marks an unpersisted posted message Not recorded when possible. Both report embeds are preserved when status is refreshed; help text names the required community.manage permission.
