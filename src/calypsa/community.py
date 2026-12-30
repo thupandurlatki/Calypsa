@@ -522,8 +522,10 @@ class CommunityService:
         if item is None:
             return None
         if item.closed_at is not None or item.final_results is not None:
+            await self.session.commit()
             return item
         if len(final_results) != len(item.options):
+            await self.session.rollback()
             raise ValueError("Poll final result count must match the number of options.")
 
         try:
@@ -627,6 +629,7 @@ class CommunityService:
         if item is None:
             return None
         if item.status != "open":
+            await self.session.commit()
             return item
 
         try:
