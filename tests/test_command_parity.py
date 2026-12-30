@@ -13,6 +13,7 @@ from calypsa.command_parity import (
     report_command,
     report_resolve_command,
     poll_command,
+    poll_close_command,
     poll_results_command,
     afk_command,
     ticket_group,
@@ -710,3 +711,32 @@ def test_context_documents_deferred_response_contract():
     from calypsa.command_parity import _context
 
     assert "already_deferred only after response.defer()" in inspect.getdoc(_context)
+
+
+def test_poll_closure_is_registered_with_prefix_slash_parity_and_rbac():
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "poll-close"
+    )
+    assert prefix.name == poll_close_command.name == "poll-close"
+    assert [parameter.name for parameter in poll_close_command.parameters] == ["poll_id"]
+    source = inspect.getsource(poll_close_command.callback)
+    prefix_source = inspect.getsource(prefix.callback)
+    assert '_context(interaction, "community.poll", already_deferred=True)' in source
+    assert '_community_allowed(ctx, "community.poll")' in prefix_source
+    assert "close_poll(guild.id, poll_id, actor.id, totals)" in source
+    assert "close_poll(guild.id, poll_id, actor.id, totals)" in prefix_source
+    assert "message.clear_reactions()" in source
+    assert "message.clear_reactions()" in prefix_source
+
+
+def test_poll_results_prefer_frozen_totals_without_fetching_discord_message():
+    prefix_source = inspect.getsource(
+        __import__("calypsa.prefix_commands", fromlist=["PrefixCommands"]).PrefixCommands.poll_results_prefix.callback
+    )
+    slash_source = inspect.getsource(poll_results_command.callback)
+    for source in (prefix_source, slash_source):
+        assert "if item.final_results is not None" in source
+        assert "totals = item.final_results" in source
