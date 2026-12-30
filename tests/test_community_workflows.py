@@ -378,3 +378,48 @@ async def test_ticket_queue_rejects_invalid_guild_and_limits_before_database_acc
         with pytest.raises(ValueError):
             await service.list_open_tickets(guild_id, limit)
     session.scalars.assert_not_awaited()
+
+
+
+@pytest.mark.asyncio
+async def test_ticket_panel_is_inactive_until_activated_and_bound_to_exact_guild_channel_message():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            panel = await service.create_ticket_panel(10, 20, 30, 40)
+            panel_id = panel.id
+            assert panel.is_active is False
+            assert await service.ticket_panel(panel_id, 10, 20, 30) is None
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            assert await service.activate_ticket_panel(panel_id, 10) is True
+            assert await service.ticket_panel(panel_id, 10, 20, 30) is not None
+            assert await service.ticket_panel(panel_id, 11, 20, 30) is None
+            assert await service.ticket_panel(panel_id, 10, 21, 30) is None
+            assert await service.ticket_panel(panel_id, 10, 20, 31) is None
+            assert await service.activate_ticket_panel(panel_id, 11) is False
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_panel_service_rejects_invalid_ids_before_database_access():
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.add = Mock()
+    session.commit = AsyncMock()
+    session.scalar = AsyncMock()
+    service = CommunityWorkflowService(session)
+    for values in [(True, 2, 3, 4), (1, False, 3, 4), (1, 2, "3", 4), (1, 2, 3, 0)]:
+        with pytest.raises(ValueError):
+            await service.create_ticket_panel(*values)
+    with pytest.raises(ValueError):
+        await service.ticket_panel(True, 2, 3, 4)
+    session.add.assert_not_called()
+    session.scalar.assert_not_awaited()
+    session.commit.assert_not_awaited()
