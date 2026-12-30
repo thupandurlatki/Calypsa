@@ -6913,7 +6913,7 @@ Add a bounded staff queue view to the existing ticket workflow. `;ticket list [l
 - [x] No schema/migration, database record, ticket, transcript, audit record, backup, branch, service or resource deleted.
 
 
-### Part 745 — persistent interactive support-ticket panels (completed 2026-12-30)
+### Part 745 — persistent interactive support-ticket panels (implementation complete; validation pending 2026-12-30)
 
 Add staff-published persistent ticket-opening buttons. `;ticket panel` and `/ticket panel` publish an inert placeholder, persist its guild/channel/message binding, then activate a database-bound button. The bot routes raw component interactions after restarts, validates the exact stored binding and live ticket configuration, and creates a private ticket channel for the clicking member.
 

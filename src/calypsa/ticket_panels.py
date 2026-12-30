@@ -71,10 +71,18 @@ async def publish_ticket_panel(database, guild: discord.Guild, actor: discord.Me
     bot_member = guild.me
     if bot_member is None or not bot_member.guild_permissions.manage_channels:
         raise ValueError("Calypsa needs Manage Channels to create private ticket channels.")
-    message = await channel.send(
-        embed=build_ticket_panel_embed(),
-        allowed_mentions=discord.AllowedMentions.none(),
-    )
+    try:
+        message = await channel.send(
+            embed=build_ticket_panel_embed(),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+    except discord.Forbidden as exc:
+        raise ValueError(
+            "Calypsa needs View Channel, Send Messages and Embed Links in the panel channel."
+        ) from exc
+    except discord.HTTPException as exc:
+        log.exception("Discord could not publish a ticket panel in channel %s.", channel.id)
+        raise ValueError("Discord could not publish the ticket panel. Check channel permissions and try again.") from exc
     try:
         async with database.session() as session:
             panel = await CommunityWorkflowService(session).create_ticket_panel(
