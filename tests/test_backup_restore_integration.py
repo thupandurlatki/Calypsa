@@ -82,8 +82,8 @@ def _integration_engine(*, concurrent: bool = False):
 from calypsa.models import (
     AuditLogEntry,
     Base,
-    GuildBackupRestoreRequest,
     CommunityReport,
+    GuildBackupRestoreRequest,
     GuildRole,
     RolePermission,
 )
