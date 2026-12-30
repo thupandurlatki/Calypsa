@@ -6864,15 +6864,17 @@ The poll-close prefix and slash commands now catch ordinary persistence failures
 - [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no Dashboard API contract change.
 
 
-### Part 742 — compensate unconfirmed poll creation messages
+### Part 742 — compensate unconfirmed poll creation messages (completed 2026-12-30)
 
-Poll creation defers slash interactions before database or Discord work. Prefix and slash creation mark a posted message as having an unknown creation status and clear its reactions when persistence cannot be confirmed; successful persistence updates the message footer with its durable poll ID. Cancellation is re-raised after best-effort compensation.
+Poll creation defers slash interactions before database or Discord work. Prefix and slash creation mark a posted message as having an unknown creation status and clear its reactions when persistence cannot be confirmed; successful persistence updates the message footer with its durable poll ID. Cancellation is re-raised after shielded best-effort compensation.
 
-- [ ] Verify failed creation in both interfaces clears reactions and marks the posted message as unconfirmed without deleting it.
-- [ ] Verify successful creation persists one poll/audit record and updates the message footer; footer-edit failure reports the saved poll ID.
-- [ ] Verify slash poll creation defers before context/database/Discord I/O and all response paths use followups.
-- [ ] Verify cancellation propagates after best-effort cleanup; no BaseException is swallowed.
-- [ ] Run Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container CI.
-- [ ] Obtain independent Gemini/Nemotron reviews; address actionable findings.
-- [ ] Check prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle.
-- [ ] Deploy Bot/API/Dashboard and verify Railway health. No schema/migration or destructive data/resource changes.
+- [x] Verify failed creation in both interfaces clears reactions and marks the posted message as unconfirmed without deleting it; Discord cleanup remains best-effort if the edit fails.
+- [x] Verify successful creation persists one poll/audit record and updates the message footer; footer-edit failure reports the saved poll ID.
+- [x] Verify slash poll creation defers before context/database/Discord I/O and all response paths use followups.
+- [x] Verify cancellation propagates after best-effort cleanup; nested cleanup cancellation is logged and the original cancellation remains propagated.
+- [x] Python 3.11/3.12/3.13 each passed 1,575 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container CI passed (CI #52768835122, 7/7).
+- [x] Gemini independent review found no actionable findings. Nemotron's earlier findings were reviewed and addressed/triaged; its latest re-review was skipped because OpenRouter's shared free-model daily quota was exhausted. No paid review or credit use.
+- [x] Compatibility pass: prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle remain aligned.
+- [x] PR #279 merged as 5c1844db4bb83cbca8c7fc87561822c721d33018; Railway Bot 690dec28-7154-45fd-9c63-6a8d08cf1957, API c6e8e706-fd48-4c8c-b81d-0fbb5aa890f5, Dashboard c7a1190c-5c9b-4acd-8762-8f37909b460a all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8.
+- [x] Railway verifiers: API readiness HTTP 200 with database connected; Dashboard browser saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s).
+- [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no schema/migration or Dashboard API contract change.

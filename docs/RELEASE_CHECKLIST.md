@@ -1747,11 +1747,13 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 742 — compensate unconfirmed poll creation messages
 
-- [ ] Prefix and slash creation clear reactions and mark posted messages as creation status unknown after persistence cannot be confirmed.
-- [ ] Successful creation updates the footer with its persisted poll ID; footer edit failure discloses the saved ID.
-- [ ] Slash poll creation defers before DB/Discord I/O and uses followups.
-- [ ] Cancellation propagates after best-effort compensation; no BaseException is swallowed.
-- [ ] Regression tests cover failure compensation, successful persistence and acknowledgement ordering.
-- [ ] Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container gates pass.
-- [ ] Gemini/Nemotron reviews, compatibility pass and Railway production verification complete.
-- [ ] No schema/migration, data, message, poll, audit record, backup, branch, service or resource is deleted.
+- [x] Prefix and slash creation clear reactions and mark posted messages as creation status unknown after persistence cannot be confirmed.
+- [x] Successful creation updates the footer with its persisted poll ID; footer edit failure discloses the saved ID.
+- [x] Slash poll creation defers before DB/Discord I/O and uses followups.
+- [x] Cancellation propagates after shielded best-effort compensation; nested cleanup cancellation is logged.
+- [x] Regression tests cover failure compensation, successful persistence, cancellation and acknowledgement ordering.
+- [x] Python 3.11/3.12/3.13 each passed 1,575 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container gates passed (CI #52768835122, 7/7).
+- [x] Gemini review found no actionable findings; Nemotron findings triaged and latest re-review skipped due free-tier quota exhaustion. No paid credits used.
+- [x] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle checked.
+- [x] Railway Bot/API/Dashboard SUCCESS; API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback and two-guild connection verified.
+- [x] No schema/migration, data, message, poll, audit record, backup, branch, service or resource is deleted.
