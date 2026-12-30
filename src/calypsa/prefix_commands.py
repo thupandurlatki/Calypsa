@@ -28,7 +28,7 @@ from calypsa.role_lifecycle import (
     temporary_role_grant_is_safe,
 )
 from calypsa.community import CommunityService
-from calypsa.poll_message_utils import mark_unconfirmed_poll_message
+from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
@@ -2635,14 +2635,19 @@ class PrefixCommands(commands.Cog):
             return
         message_updated = False
         reactions_cleared = False
-        try:
-            embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]
-            if embeds:
-                embeds[0].set_footer(text=f"Poll closed by {actor} · Frozen results")
+        resolver = guild.get_member(closed.closed_by) if closed.closed_by else None
+        resolver_label = (
+            resolver.display_name
+            if resolver is not None
+            else (f"staff {closed.closed_by}" if closed.closed_by is not None else "unknown staff")
+        )
+        embeds = build_closed_poll_embeds(message, closed, resolver_label=resolver_label)
+        if embeds is not None:
+            try:
                 await message.edit(embeds=embeds, allowed_mentions=discord.AllowedMentions.none())
                 message_updated = True
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            log.warning("Poll #%s was closed but its message could not be updated.", closed.id)
+            except Exception:
+                log.exception("Poll #%s was closed but its message embed could not be updated.", closed.id)
         try:
             await message.clear_reactions()
             reactions_cleared = True

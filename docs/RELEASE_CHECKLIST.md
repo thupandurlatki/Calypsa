@@ -1757,3 +1757,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle checked.
 - [x] Railway Bot/API/Dashboard SUCCESS; API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback and two-guild connection verified.
 - [x] No schema/migration, data, message, poll, audit record, backup, branch, service or resource is deleted.
+
+
+
+## Part 743 — show frozen poll totals in the original message embed
+
+- [ ] Embed builder renders frozen option totals with actual newline characters and safe handling for missing/inconsistent results.
+- [ ] Preserve all embeds, fields, title, color and metadata; update first embed footer with resolver attribution.
+- [ ] Prefix/slash poll-close update the embed only after durable service commit; message edit failures are best-effort and do not roll back results.
+- [ ] Regression tests cover exact frozen totals, embed preservation, newline formatting and post-commit ordering.
+- [ ] Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container gates pass.
+- [ ] Gemini/Nemotron reviews, compatibility pass and Railway production verification complete.
+- [ ] No schema/migration, poll, message, audit record, backup, branch, service or resource is deleted.

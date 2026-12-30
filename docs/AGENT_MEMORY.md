@@ -410,9 +410,7 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 
 
 ## Part 743 implementation handoff (2026-12-30)
-- Issue #280 tracks showing frozen poll totals and resolver metadata in the original poll embed after closure.
-- Confirmed UX gap from the superseded Part 739 branch: closing a poll updates the message footer and clears reactions, but does not replace the original option list with frozen vote totals. The old branch had an embed update attempt but used literal escaped newlines in several strings; do not copy those strings.
-- Planned improvement: update the existing first embed's description with frozen totals using real newline characters, preserve other embeds and existing fields, and keep Discord edit failure best-effort after the database commit. Keep prefix/slash output and permissions identical.
-- Implementation, tests, review and deployment pending. No schema/migration or data deletion planned.
-
-
+- Issue #280; PR #282; branch fix/part-743-frozen-poll-embed.
+- Confirmed UX gap: poll closure currently updates the message footer and clears reactions but leaves the original option list without frozen vote totals. The superseded Part 739 branch attempted an embed update but used literal escaped-newline strings; do not copy those strings.
+- Implemented shared build_closed_poll_embeds helper: copies every embed, changes only the first embed description to final option totals using real newline characters, and adds resolver attribution in the footer. Prefix/slash poll-close call it only after close_poll has committed; message edit failures are logged and remain best-effort.
+- Regression tests cover exact totals, actual newlines, embed/field preservation, invalid frozen metadata and post-commit ordering. CI/review/deployment pending. No schema/migration or data deletion planned.

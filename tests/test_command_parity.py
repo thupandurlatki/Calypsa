@@ -722,7 +722,7 @@ def test_poll_close_command_uses_staff_permission_and_deferred_followup():
     assert '_context(interaction, "community.poll", already_deferred=True)' in source
     assert "close_poll(guild.id, poll_id, actor.id, counts)" in source
     assert "clear_reactions" in source
-    assert "Frozen results" in source
+    assert "vote totals frozen" in source
 
 
 
@@ -820,3 +820,66 @@ def test_poll_message_compensation_still_clears_reactions_if_footer_edit_fails()
     asyncio.run(mark_unconfirmed_poll_message(message, embed, channel_id=123))
     message.clear_reactions.assert_awaited_once()
     message.edit.assert_awaited_once()
+
+
+
+def test_build_closed_poll_embeds_shows_frozen_totals_and_preserves_other_embed_content():
+    from types import SimpleNamespace
+
+    from calypsa.poll_message_utils import build_closed_poll_embeds
+
+    original = discord.Embed(title="Community poll", description="Old option list")
+    original.add_field(name="Context", value="Preserve this field", inline=False)
+    original.set_footer(text="Original footer")
+    second = discord.Embed(title="Additional information", description="Keep this embed")
+    message = SimpleNamespace(embeds=[original, second])
+    poll = SimpleNamespace(
+        id=42,
+        options=["First option", "Second option"],
+        final_results=[5, 2],
+    )
+
+    embeds = build_closed_poll_embeds(message, poll, resolver_label="Moderator")
+
+    assert embeds is not None
+    assert len(embeds) == 2
+    assert embeds[0].description == "1️⃣ First option — 5 vote(s)\n2️⃣ Second option — 2 vote(s)"
+    assert "\\n" not in embeds[0].description
+    assert embeds[0].fields[0].name == "Context"
+    assert embeds[0].fields[0].value == "Preserve this field"
+    assert embeds[0].footer.text == "Poll #42 · Closed by Moderator"
+    assert embeds[1].title == "Additional information"
+    assert original.description == "Old option list"
+    assert original.footer.text == "Original footer"
+
+
+def test_build_closed_poll_embeds_rejects_missing_or_inconsistent_frozen_results():
+    from types import SimpleNamespace
+
+    from calypsa.poll_message_utils import build_closed_poll_embeds
+
+    message = SimpleNamespace(embeds=[discord.Embed(title="Poll")])
+    missing = SimpleNamespace(id=1, options=["A"], final_results=None)
+    inconsistent = SimpleNamespace(id=2, options=["A", "B"], final_results=[1])
+    oversized = SimpleNamespace(id=3, options=[f"Option {i}" for i in range(11)], final_results=[0] * 11)
+    assert build_closed_poll_embeds(message, missing, resolver_label="Staff") is None
+    assert build_closed_poll_embeds(message, inconsistent, resolver_label="Staff") is None
+    assert build_closed_poll_embeds(message, oversized, resolver_label="Staff") is None
+
+
+def test_poll_close_updates_original_embed_after_durable_service_close_in_both_interfaces():
+    from calypsa.command_parity import poll_close_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "poll-close"
+    )
+    for source in (
+        inspect.getsource(poll_close_command.callback),
+        inspect.getsource(prefix.callback),
+    ):
+        assert source.index("close_poll(guild.id, poll_id, actor.id, counts)") < source.index("build_closed_poll_embeds(")
+        assert "message.edit(embeds=embeds" in source
+        assert "except Exception:" in source
+        assert "resolver_label" in source
