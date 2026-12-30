@@ -11,6 +11,7 @@ from calypsa.command_parity import (
     security_group,
     suggest_command,
     report_command,
+    report_resolve_command,
     poll_command,
     poll_results_command,
     afk_command,
@@ -610,3 +611,19 @@ def test_temporary_role_prefix_and_slash_reject_untracked_preexisting_roles():
     assert prefix_source.index("temporary_role_grant_is_safe") < prefix_source.index(
         "grant_temporary_role("
     )
+
+
+def test_report_resolution_is_registered_for_prefix_and_slash_with_staff_permission():
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "report-resolve"
+    )
+    assert prefix.name == report_resolve_command.name == "report-resolve"
+    assert [parameter.name for parameter in report_resolve_command.parameters] == ["report_id"]
+    assert report_resolve_command.parameters[0].type is discord.AppCommandOptionType.integer
+    source = inspect.getsource(report_resolve_command.callback)
+    assert '_context(interaction, "community.manage")' in source
+    assert "resolve_report(guild.id, report_id, actor.id)" in source
+    assert "community_report_resolved" not in source  # Audit is owned by the shared service.
