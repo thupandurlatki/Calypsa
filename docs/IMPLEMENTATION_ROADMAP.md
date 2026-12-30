@@ -6834,14 +6834,16 @@ Calypsa now supports a staff-authorized poll closure workflow that freezes react
 
 
 
-### Part 740 — cancellation-safe community poll persistence
+### Part 740 — cancellation-safe community poll persistence (completed 2026-12-30)
 
 Community poll creation and closure now treat task cancellation as a transaction failure. create_poll rolls back if cancellation or another BaseException occurs during flush, audit insertion or commit; close_poll does the same after acquiring the guild-scoped row lock or mutating frozen results. This prevents a cancelled worker/request from leaving a pending transaction or an audit/result mismatch in a reusable session.
 
-- [ ] Verify poll creation rollback on cancellation during flush; confirm neither poll nor community_poll_created audit row persists.
-- [ ] Verify poll closure rollback on cancellation during commit; confirm closed_by/closed_at/final_results and community_poll_closed audit row all remain unchanged.
-- [ ] Run Python 3.11/3.12/3.13 tests, PostgreSQL migration/restore/concurrent-close integration, Dashboard build, security-quality and container CI.
-- [ ] Obtain independent Gemini/Nemotron reviews and address actionable findings.
-- [ ] Verify prefix/slash poll commands, help/usage, community.poll RBAC, audit contracts, API/Dashboard compatibility and worker/session lifecycle remain unchanged.
-- [ ] Merge only after all checks pass; deploy Bot/API/Dashboard from main and verify all four Railway services and health endpoints.
-- [ ] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted.
+- [x] Verify poll creation rollback on cancellation after the INSERT is flushed but before flush returns; confirm neither poll nor community_poll_created audit row persists.
+- [x] Verify poll closure rollback on cancellation during commit; confirm closed_by/closed_at/final_results and community_poll_closed audit row all remain unchanged.
+- [x] Regression tests prove no partial poll/audit state persists and the session transaction is closed after cancellation; no-op and malformed-input paths also leave the session clean.
+- [x] Python 3.11/3.12/3.13 each passed 1,568 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container gates passed (CI #52763385415, 7/7 jobs).
+- [x] Gemini independent review completed with no actionable findings; Nemotron static review raised no blocking concern. Manual source inspection confirmed the reviewer’s dead-code observation was inaccurate: the success-path return statements are reachable.
+- [x] Compatibility pass: existing prefix/slash poll commands, dynamic help/usage, community.poll RBAC, audit event contract, migration chain, Dashboard/API contracts and service/session lifecycle remain unchanged.
+- [x] PR #274 merged as 9b2ba9ac6ba1e1ef5d34a34e322e45d8bf74f65a; production Bot 64dabf74-6fd5-48b6-9a27-d8200737f2ad, API 41bddc87-c55b-4174-b6bb-2916206eab41, Dashboard 387ce963-05dc-49f2-b496-a91b3313e719 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8.
+- [x] Railway verifiers: API /health/ready returned HTTP 200 with database connected; Dashboard browser saw SERVER MANAGEMENT; Bot log recorded zero Traceback/Unhandled exception matches over 60 seconds and confirmed Connected to 2 guild(s).
+- [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted. No Dashboard API contract change.

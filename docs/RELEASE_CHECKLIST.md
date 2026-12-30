@@ -1722,10 +1722,12 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 740 — cancellation-safe community poll persistence
 
-- [ ] create_poll rolls back the poll and creation audit if flush, audit insertion or commit is cancelled/fails.
-- [ ] close_poll rolls back frozen result metadata and closure audit on cancellation/failure after row locking.
-- [ ] Regression tests prove no partial poll/audit state persists and the session transaction is closed after cancellation.
-- [ ] Python 3.11/3.12/3.13, PostgreSQL migration/restore/concurrent-close integration, Dashboard build, security-quality and container gates pass.
-- [ ] Gemini and Nemotron reviews complete; all actionable findings addressed.
-- [ ] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit event contract, API/Dashboard compatibility and lifecycle checks pass.
-- [ ] Production Bot/API/Dashboard deployments and PostgreSQL health verified; no destructive data or resource changes.
+- [x] create_poll rolls back the poll and creation audit if flush, audit insertion or commit is cancelled/fails; regression simulates cancellation after INSERT flush.
+- [x] close_poll rolls back frozen result metadata and closure audit on cancellation/failure after row locking.
+- [x] Regression tests prove no partial poll/audit state persists and the session transaction is closed after cancellation, including no-op closure.
+- [x] Python 3.11/3.12/3.13 each passed 1,568 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container gates passed (CI #52763385415, 7/7).
+- [x] Gemini review completed with no actionable findings; Nemotron review contained no blocking concern; inaccurate dead-code note manually checked.
+- [x] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit event contract, API/Dashboard compatibility and lifecycle checks passed; no schema/API contract change.
+- [x] PR #274 merged as 9b2ba9ac6ba1e1ef5d34a34e322e45d8bf74f65a; Railway Bot 64dabf74-6fd5-48b6-9a27-d8200737f2ad, API 41bddc87-c55b-4174-b6bb-2916206eab41, Dashboard 387ce963-05dc-49f2-b496-a91b3313e719 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8.
+- [x] API readiness HTTP 200 with database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s).
+- [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource was deleted. No Dashboard API contract change.
