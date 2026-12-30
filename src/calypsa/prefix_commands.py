@@ -2465,11 +2465,11 @@ class PrefixCommands(commands.Cog):
             try:
                 message = await channel.fetch_message(item.message_id)
                 if message.embeds:
-                    embed = discord.Embed.from_dict(message.embeds[0].to_dict())
+                    embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]
                     resolver = guild.get_member(item.resolved_by) if item.resolved_by else None
                     resolver_label = resolver.display_name if resolver else (f"staff {item.resolved_by}" if item.resolved_by else "unknown staff")
-                    embed.set_footer(text=f"Report #{item.id} · Resolved by {resolver_label}")
-                    await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    embeds[0].set_footer(text=f"Report #{item.id} · Resolved by {resolver_label}")
+                    await message.edit(embeds=embeds, allowed_mentions=discord.AllowedMentions.none())
                     message_updated = True
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 log.warning("Report #%s was resolved but its staff message could not be updated.", item.id)
