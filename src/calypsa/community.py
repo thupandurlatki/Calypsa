@@ -513,19 +513,25 @@ class CommunityService:
         clean = self._validate_text(reason, "Report reason", maximum=1000)
         item = CommunityReport(guild_id=guild_id, reporter_id=reporter_id, target_id=target_id,
                                channel_id=channel_id, message_id=message_id, reason=clean)
-        self.session.add(item)
-        await self.session.flush()
-        self.session.add(AuditLogEntry(
-            guild_id=guild_id,
-            event_type="community_report_created",
-            actor_id=reporter_id,
-            target_id=target_id,
-            channel_id=channel_id,
-            resource_type="community_report",
-            resource_id=item.id,
-            details={"report_id": item.id, "status": "open"},
-        ))
-        await self.session.commit()
+        try:
+            self.session.add(item)
+            await self.session.flush()
+            if item.id is None:
+                raise RuntimeError("Community report ID was not assigned after flush")
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="community_report_created",
+                actor_id=reporter_id,
+                target_id=target_id,
+                channel_id=channel_id,
+                resource_type="community_report",
+                resource_id=item.id,
+                details={"report_id": item.id, "status": "open"},
+            ))
+            await self.session.commit()
+        except BaseException:
+            await self.session.rollback()
+            raise
         return item
 
     async def resolve_report(
@@ -550,20 +556,24 @@ class CommunityService:
         if item.status != "open":
             return item
 
-        item.status = "resolved"
-        item.resolved_by = actor_id
-        item.resolved_at = datetime.now(UTC)
-        self.session.add(AuditLogEntry(
-            guild_id=guild_id,
-            event_type="community_report_resolved",
-            actor_id=actor_id,
-            target_id=item.target_id,
-            channel_id=item.channel_id,
-            resource_type="community_report",
-            resource_id=item.id,
-            details={"report_id": item.id, "status": "resolved"},
-        ))
-        await self.session.commit()
+        try:
+            item.status = "resolved"
+            item.resolved_by = actor_id
+            item.resolved_at = datetime.now(UTC)
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="community_report_resolved",
+                actor_id=actor_id,
+                target_id=item.target_id,
+                channel_id=item.channel_id,
+                resource_type="community_report",
+                resource_id=item.id,
+                details={"report_id": item.id, "status": "resolved"},
+            ))
+            await self.session.commit()
+        except BaseException:
+            await self.session.rollback()
+            raise
         return item
 
     async def set_afk(self, guild_id: int, user_id: int, reason: str) -> MemberAFK:
