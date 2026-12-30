@@ -10,6 +10,7 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.backups import BackupError, BackupService
+from calypsa.community import CommunityService
 
 @pytest.mark.asyncio
 async def test_postgres_audit_filter_indexes_support_keyset_queries():
@@ -82,6 +83,7 @@ from calypsa.models import (
     AuditLogEntry,
     Base,
     GuildBackupRestoreRequest,
+    CommunityReport,
     GuildRole,
     RolePermission,
 )
@@ -493,4 +495,61 @@ async def test_postgres_dashboard_refresh_token_rotation_serializes_concurrent_w
         assert sorted(revocations) == [False, True]
     finally:
         await store.revoke(session_id)
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_postgres_concurrent_community_report_resolution_writes_one_audit_event():
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("row-lock concurrency requires PostgreSQL")
+
+    engine = create_async_engine(database_url, pool_size=5, max_overflow=2)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    guild_id = 738000000001
+    reporter_id = 738000000002
+    target_id = 738000000003
+    channel_id = 738000000004
+    try:
+        async with sessions() as session:
+            report = await CommunityService(session).create_report(
+                guild_id, reporter_id, target_id, channel_id, 738000000005,
+                "private PostgreSQL concurrency test reason",
+            )
+            report_id = report.id
+
+        async def resolve(actor_id: int):
+            async with sessions() as session:
+                return await CommunityService(session).resolve_report(
+                    guild_id, report_id, actor_id,
+                )
+
+        first, second = await asyncio.gather(
+            resolve(738000000006),
+            resolve(738000000007),
+        )
+        assert first is not None and second is not None
+        assert first.status == second.status == "resolved"
+        assert first.resolved_by == second.resolved_by
+        assert first.resolved_by in {738000000006, 738000000007}
+
+        async with sessions() as session:
+            persisted = await session.scalar(
+                select(CommunityReport).where(
+                    CommunityReport.guild_id == guild_id,
+                    CommunityReport.id == report_id,
+                )
+            )
+            events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == guild_id,
+                AuditLogEntry.event_type == "community_report_resolved",
+                AuditLogEntry.resource_id == report_id,
+            ))).all())
+            assert persisted is not None
+            assert persisted.status == "resolved"
+            assert persisted.resolved_by == first.resolved_by
+            assert len(events) == 1
+            assert events[0].actor_id == first.resolved_by
+            assert "private PostgreSQL concurrency test reason" not in str(events[0].details)
+    finally:
         await engine.dispose()
