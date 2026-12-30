@@ -2837,7 +2837,11 @@ class PrefixCommands(commands.Cog):
             if not await self._allowed(session, guild, actor, "community.manage"):
                 await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
                 return
-            panels = await CommunityWorkflowService(session).list_ticket_panels(guild.id, limit)
+            try:
+                panels = await CommunityWorkflowService(session).list_ticket_panels(guild.id, limit)
+            except ValueError as exc:
+                await ctx.reply(str(exc), mention_author=False)
+                return
         await ctx.reply(format_ticket_panel_inventory(panels), mention_author=False)
 
     @ticket_prefix.command(name="list", help="List open tickets for staff (requires community.manage).")
