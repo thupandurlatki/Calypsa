@@ -415,3 +415,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - CI #52771272610 passed 7/7; Python 3.11/3.12/3.13 each passed 1,578 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini no actionable findings; Nemotron unavailable due shared free-tier quota exhaustion, no paid credits used.
 - Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 all SUCCESS; PostgreSQL unchanged. API readiness HTTP 200/database connected; Dashboard browser SERVER MANAGEMENT; Bot zero traceback and 2-guild connection verifiers passed.
 - No schema/migration, audit/RBAC, API/Dashboard contract change or data/resource deletion.
+
+
+
+## Superseded poll-closure PR reconciliation — 2026-12-30
+- PR #271 was closed as superseded, not merged and not deleted. Its branch feat/part-739-poll-closure remains preserved.
+- Core Part 739 poll closure is already shipped through PR #270. The remaining useful improvements from #271 were reviewed and independently ported into PR #277 (Part 741: poll-close persistence feedback and early poll-results defer), PR #279 (Part 742: poll-creation compensation), and PR #282 (Part 743: frozen totals and resolver in the original embed).
+- Literal escaped-newline defects in the superseded branch were not copied; Part 743 uses actual newline characters and includes regression tests.
+- Repository open-PR inventory is empty after closure; issue #172 remains open solely for the blocked/billable Railway Cloud Agent coordination acceptance criteria. No branch deletion, data deletion, paid Agent dispatch, or billing change.
