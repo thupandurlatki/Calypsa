@@ -434,3 +434,12 @@ No data, backups, branches, services or database records deleted.
 - Verifiers: API /health/ready HTTP 200 with database connected; Dashboard homepage browser verifier saw SERVER MANAGEMENT and Connect your Discord account; Bot logs confirmed Connected to 2 guild(s). Railway's log level currently labels Alembic INFO lines as error-level, so raw level=error counts are not used as a zero-error claim; no traceback/runtime exception was observed in the deployment verification window.
 - Part 739 adds no Dashboard API contract change and performs no destructive deletion.
 - Railway Cloud Agent issue #172 remains the only open project issue. No paid Cloud Agent dispatch, CLI/API bypass, plan change or billing change was attempted.
+
+
+### 2026-12-30 — Part 740 cancellation-safe community poll persistence
+- Owner: ChatGPT. Issue #273. Branch: fix/part-740-community-poll-cancellation-rollback.
+- Status: Implementation and focused regression tests committed; CI and independent review pending.
+- Finding: poll creation flushed before its rollback guard and both create/close used except Exception, which does not catch asyncio.CancelledError. A cancellation could leave the transaction open and undermine reusable-session safety.
+- Fix: wrap the complete create transaction and the locked close transaction in BaseException rollback guards; add tests for cancellation during flush and commit, verifying no poll/result/audit partial state remains.
+- Compatibility review required: prefix/slash poll command parity, dynamic help/usage, community.poll RBAC, audit events, Dashboard/API contracts, migration chain, and service/session lifecycle. No schema or public API change.
+- No data, polls, reactions, messages, reports, audit records, backups, branches, services or resources deleted. No Railway Cloud Agent dispatch or paid usage attempted.
