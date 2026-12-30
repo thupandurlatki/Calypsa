@@ -624,7 +624,7 @@ def test_report_resolution_is_registered_for_prefix_and_slash_with_staff_permiss
     assert [parameter.name for parameter in report_resolve_command.parameters] == ["report_id"]
     assert report_resolve_command.parameters[0].type is discord.AppCommandOptionType.integer
     source = inspect.getsource(report_resolve_command.callback)
-    assert '_context(interaction, "community.manage")' in source
+    assert '_context(interaction, "community.manage", already_deferred=True)' in source
     assert "resolve_report(guild.id, report_id, actor.id)" in source
     assert "community_report_resolved" not in source  # Audit is owned by the shared service.
 
