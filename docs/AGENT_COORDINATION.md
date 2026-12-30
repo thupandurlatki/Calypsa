@@ -451,3 +451,19 @@ No data, backups, branches, services or database records deleted.
 - Changes: catch only Exception around close_poll in both command handlers and clearly report that closure could not be confirmed and frozen results should be checked before retrying; do not catch BaseException so cancellation remains cancellation-safe. Defer poll-results before context/database/network work and route every response through interaction.followup.
 - Regression tests assert both command surfaces disclose uncertain closure outcomes and slash results defer before DB access/use followups.
 - Compatibility checks and all CI/review/production gates remain pending. No schema/API/Dashboard contract change or destructive operation.
+
+
+
+### Part 741 — 2026-12-30 production closeout
+- Owner: ChatGPT; issue #276 closed; PR #277 merged as 87e80057648a1bed9ad193b4248c69f881f18e6e.
+- Both poll-close command surfaces now disclose uncertain closure outcomes and advise checking frozen results before retrying. Exception is caught; BaseException/asyncio.CancelledError remains uncaught. Slash poll-results defers before database/Discord I/O and consistently uses followups.
+- CI #52766136559 passed 7/7; Python 3.11/3.12/3.13 each passed 1,570 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container checks passed. Gemini and Nemotron found no actionable findings.
+- Railway Bot e28eddf3-45ab-46ca-b8d2-d2b93b10877c, API b394be3d-10b7-4ac8-9ce1-eca5bcf82f70, Dashboard 3708f715-aaf8-49c1-a8a7-7cf82d82cd30 all SUCCESS; PostgreSQL unchanged. API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback and two-guild verifiers passed.
+- No schema/migration, RBAC, audit, API/Dashboard contract or lifecycle change; no data/resources deleted.
+
+
+### Part 742 — 2026-12-30 implementation handoff
+- Owner: ChatGPT; issue #278; branch fix/part-742-poll-creation-compensation.
+- Finding: poll creation posts a Discord message and reactions before the durable poll row is committed; ordinary persistence errors could leave a live untracked poll message collecting reactions.
+- Changes: slash creation defers immediately; both command surfaces best-effort clear reactions and mark uncertain messages when creation cannot be confirmed, and update the embed footer with the saved poll ID after successful persistence. Cancellation is re-raised after shielded best-effort compensation.
+- Regression tests, CI/reviews, compatibility and Railway verification remain pending. No schema/migration, audit/RBAC/API/Dashboard contract change or destructive operation.
