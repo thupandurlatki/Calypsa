@@ -28,6 +28,7 @@ from calypsa.role_lifecycle import (
     temporary_role_grant_is_safe,
 )
 from calypsa.community import CommunityService
+from calypsa.poll_message_utils import mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
@@ -2509,10 +2510,14 @@ class PrefixCommands(commands.Cog):
             return
         labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
         embed = discord.Embed(title=question, color=discord.Color.blurple())
-        embed.description = "\n".join(f"{labels[i]} {discord.utils.escape_markdown(option)}" for i, option in enumerate(options))
+        embed.description = "\n".join(
+            f"{labels[i]} {discord.utils.escape_markdown(option)}"
+            for i, option in enumerate(options)
+        )
         ends_at = datetime.now(UTC) + timedelta(minutes=duration_minutes)
         embed.set_footer(text=f"Poll by {actor} · Ends")
         embed.timestamp = ends_at
+        message = None
         try:
             message = await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
             for emoji in labels[:len(options)]:
@@ -2522,11 +2527,38 @@ class PrefixCommands(commands.Cog):
                     guild.id, ctx.channel.id, message.id, actor.id, question, options,
                     timedelta(minutes=duration_minutes),
                 )
+        except asyncio.CancelledError:
+            if message is not None:
+                try:
+                    await asyncio.shield(
+                        mark_unconfirmed_poll_message(message, embed, channel_id=ctx.channel.id)
+                    )
+                except Exception:
+                    log.exception("Could not mark an unconfirmed poll message in channel %s.", ctx.channel.id)
+            raise
         except Exception:
-            log.exception("Could not create poll in guild %s.", guild.id)
-            await ctx.reply("The poll could not be created. Please try again later.", mention_author=False)
+            log.exception("Could not persist poll in guild %s.", guild.id)
+            if message is not None:
+                await mark_unconfirmed_poll_message(message, embed, channel_id=ctx.channel.id)
+            await ctx.reply(
+                "Poll creation could not be confirmed. Check the channel before retrying.",
+                mention_author=False,
+            )
             return
-        await ctx.reply(f"Poll **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.", mention_author=False)
+        embed.set_footer(text=f"Poll #{item.id} · Poll by {actor} · Ends")
+        try:
+            await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            log.warning("Poll #%s was saved but its initial footer could not be updated.", item.id)
+            await ctx.reply(
+                f"Poll **#{item.id}** was recorded, but its message footer could not be updated.",
+                mention_author=False,
+            )
+            return
+        await ctx.reply(
+            f"Poll **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.",
+            mention_author=False,
+        )
 
     @commands.command(name="poll-results")
     async def poll_results_prefix(self, ctx: commands.Context, poll_id: int) -> None:

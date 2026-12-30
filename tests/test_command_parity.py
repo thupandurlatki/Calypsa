@@ -752,3 +752,44 @@ def test_poll_results_slash_defers_before_database_and_discord_io():
     assert source.index("interaction.response.defer(ephemeral=True)") < source.index("db.session()")
     assert "interaction.followup.send(" in source
     assert "interaction.response.send_message(" not in source
+
+
+
+def test_poll_creation_compensates_unrecorded_messages_in_both_interfaces():
+    from calypsa.command_parity import poll_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "poll"
+    )
+    slash_source = inspect.getsource(poll_command.callback)
+    prefix_source = inspect.getsource(prefix.callback)
+    for source in (slash_source, prefix_source):
+        assert "mark_unconfirmed_poll_message(message, embed" in source
+        assert "except asyncio.CancelledError:" in source
+        assert "raise" in source
+        assert "except Exception:" in source
+        assert "Poll creation could not be confirmed. Check the channel before retrying." in source
+        assert "Poll #{item.id} · Poll by {actor} · Ends" in source
+
+
+def test_poll_creation_slash_defers_before_context_and_network_io():
+    from calypsa.command_parity import poll_command
+
+    source = inspect.getsource(poll_command.callback)
+    assert source.index("interaction.response.defer(ephemeral=True)") < source.index("_context(")
+    assert '_context(interaction, "community.poll", already_deferred=True)' in source
+    assert source.index("interaction.response.defer(ephemeral=True)") < source.index("interaction.channel.send(")
+    assert "interaction.followup.send(" in source
+    assert "interaction.response.send_message(" not in source
+
+
+def test_poll_message_compensation_helper_marks_unconfirmed_messages_without_deleting_them():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "src" / "calypsa" / "poll_message_utils.py").read_text()
+    assert "Creation status unknown · Please disregard until verified" in source
+    assert "message.clear_reactions()" in source
+    assert "message.edit(embed=failed_embed" in source
+    assert "message.delete(" not in source
