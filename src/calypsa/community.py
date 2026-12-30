@@ -14,7 +14,7 @@ CUSTOM_COMMAND_RESERVED_TRIGGERS = {
     "case", "case-note", "case-notes", "modstats", "purge", "lock", "unlock",
     "unlock-all", "slowmode", "lockdown", "panic", "role", "audit", "automod",
     "quarantine", "security", "schedule", "backup", "suggestion", "report", "report-resolve",
-    "poll", "giveaway", "ticket", "blacklist", "mute-role", "reaction-role",
+    "poll", "poll-close", "giveaway", "ticket", "blacklist", "mute-role", "reaction-role",
     "welcome", "counter", "cc", "starboard", "sticky",
 }
 
@@ -462,8 +462,28 @@ class CommunityService:
         item = CommunityPoll(guild_id=guild_id, channel_id=channel_id, message_id=message_id,
             creator_id=creator_id, question=clean_question, options=clean_options,
             ends_at=datetime.now(UTC) + duration)
-        self.session.add(item)
-        await self.session.commit()
+        try:
+            self.session.add(item)
+            await self.session.flush()
+            if item.id is None:
+                raise RuntimeError("Community poll ID was not assigned after flush")
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="community_poll_created",
+                actor_id=creator_id,
+                channel_id=channel_id,
+                resource_type="community_poll",
+                resource_id=item.id,
+                details={
+                    "poll_id": item.id,
+                    "option_count": len(clean_options),
+                    "duration_seconds": int(duration.total_seconds()),
+                },
+            ))
+            await self.session.commit()
+        except BaseException:
+            await self.session.rollback()
+            raise
         return item
 
     async def poll(self, guild_id: int, poll_id: int) -> CommunityPoll | None:
@@ -471,6 +491,59 @@ class CommunityService:
         poll_id = self._validate_id(poll_id, "Poll ID", maximum=self.MAX_INTEGER)
         return await self.session.scalar(select(CommunityPoll).where(
             CommunityPoll.guild_id == guild_id, CommunityPoll.id == poll_id))
+
+    async def close_poll(
+        self,
+        guild_id: int,
+        poll_id: int,
+        actor_id: int,
+        final_results: list[int],
+    ) -> CommunityPoll | None:
+        """Freeze poll totals once; callers must enforce the community.poll permission."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        poll_id = self._validate_id(poll_id, "Poll ID", maximum=self.MAX_INTEGER)
+        actor_id = self._validate_id(actor_id, "Poll closer ID")
+        if (
+            not isinstance(final_results, list)
+            or not 1 <= len(final_results) <= 10
+            or any(
+                not isinstance(count, int) or isinstance(count, bool) or count < 0
+                for count in final_results
+            )
+        ):
+            raise ValueError("Poll final results must contain 1–10 non-negative integer counts.")
+
+        item = await self.session.scalar(
+            select(CommunityPoll).where(
+                CommunityPoll.guild_id == guild_id,
+                CommunityPoll.id == poll_id,
+            ).with_for_update().execution_options(populate_existing=True)
+        )
+        if item is None:
+            return None
+        if item.closed_at is not None or item.final_results is not None:
+            return item
+        if len(final_results) != len(item.options):
+            raise ValueError("Poll final result count must match the number of options.")
+
+        try:
+            item.closed_by = actor_id
+            item.closed_at = datetime.now(UTC)
+            item.final_results = list(final_results)
+            self.session.add(AuditLogEntry(
+                guild_id=guild_id,
+                event_type="community_poll_closed",
+                actor_id=actor_id,
+                channel_id=item.channel_id,
+                resource_type="community_poll",
+                resource_id=item.id,
+                details={"poll_id": item.id, "vote_totals": list(final_results)},
+            ))
+            await self.session.commit()
+        except BaseException:
+            await self.session.rollback()
+            raise
+        return item
 
     async def create_suggestion(self, guild_id: int, author_id: int, channel_id: int, message_id: int,
                                 content: str) -> CommunitySuggestion:
