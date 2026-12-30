@@ -301,4 +301,6 @@ def test_report_resolution_command_is_discoverable_in_community_help():
         if field.name == "Community"
     ]
     assert slash_fields
-    assert "/report-resolve" in "\\n".join(field.value for field in slash_fields)
+    slash_rendered = "\\n".join(field.value for field in slash_fields)
+    assert "/report-resolve" in slash_rendered
+    assert "requires community.manage" in slash_rendered
