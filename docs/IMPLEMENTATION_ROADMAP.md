@@ -6795,7 +6795,7 @@ Production: Bot `22b746ce-6344-4b8c-97be-e83cba2719f9`, API `9edd747a-52cb-497b-
 
 ### Part 737 — reconcile top-level roadmap status with implemented community and moderation workflows
 
-A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. The summaries now correctly state that reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels, richer poll closing and report-resolution tooling remain future work. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
+A documentation audit found that the Phase 10 and Phase 11 overview paragraphs still described features as future work even though later roadmap sections and the live command/service implementations documented them as shipped. The summaries now correctly state that reaction-based giveaways and core private-ticket workflows are implemented; interactive ticket panels and richer poll closing remain future work. Warning escalation, private case notes and configurable per-rule AutoMod punishment actions are implemented; additional member-control workflows remain future work.
 
 - [x] Correct Phase 10 and Phase 11 overview wording without overstating the remaining roadmap.
 - [x] Add regression coverage preventing the stale summaries from returning.
