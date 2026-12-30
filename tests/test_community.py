@@ -540,7 +540,12 @@ async def test_community_poll_creation_rolls_back_when_flush_is_cancelled(monkey
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
         async with sessions() as session:
+            original_flush = session.flush
+
             async def cancel_flush(*args, **kwargs):
+                # Simulate cancellation after the INSERT has reached the DB but
+                # before flush returns to the service method.
+                await original_flush(*args, **kwargs)
                 raise asyncio.CancelledError
 
             monkeypatch.setattr(session, "flush", cancel_flush)
