@@ -740,3 +740,22 @@ def test_poll_results_prefer_frozen_totals_without_fetching_discord_message():
     for source in (prefix_source, slash_source):
         assert "if item.final_results is not None" in source
         assert "totals = item.final_results" in source
+
+
+def test_poll_closure_discloses_reaction_and_embed_update_failures():
+    from calypsa.command_parity import poll_close_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix_command = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "poll-close"
+    )
+    sources = (
+        inspect.getsource(prefix_command.callback),
+        inspect.getsource(poll_close_command.callback),
+    )
+    for source in sources:
+        assert "message.clear_reactions()" in source
+        assert "new reactions will not change these frozen results" in source
+        assert "The final results are saved, but the poll message could not be updated." in source
+        assert "except (discord.NotFound, discord.Forbidden, discord.HTTPException)" in source
