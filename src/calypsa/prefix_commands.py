@@ -2430,7 +2430,7 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.reply(f"Your report **#{item.id}** was sent to the staff team.", mention_author=False)
 
-    @commands.command(name="report-resolve")
+    @commands.command(name="report-resolve", help="Resolve a staff member report and update its staff message.")
     async def report_resolve_prefix(self, ctx: commands.Context, report_id: int) -> None:
         auth = await self._community_allowed(ctx, "community.manage")
         if auth is None:
