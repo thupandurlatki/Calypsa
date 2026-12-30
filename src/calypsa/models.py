@@ -713,11 +713,14 @@ class GuildTicketSettings(Base):
 class CommunityTicketPanel(Base):
     """Persistent guild/channel/message binding for a ticket-opening panel."""
     __tablename__ = "community_ticket_panels"
-    __table_args__ = (Index("ix_community_ticket_panels_guild_id", "guild_id"),)
+    __table_args__ = (
+        Index("ix_community_ticket_panels_guild_id", "guild_id"),
+        UniqueConstraint("message_id", name="uq_community_ticket_panels_message_id"),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    message_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

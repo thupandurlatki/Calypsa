@@ -71,3 +71,14 @@ async def test_ticket_persistence_verifier_distinguishes_absent_and_committed_ch
         assert item.guild_id == 1 and item.opener_id == 901
     finally:
         await engine.dispose()
+
+
+def test_ticket_panel_model_uses_the_same_named_unique_constraint_as_migration():
+    from calypsa.models import CommunityTicketPanel
+
+    constraints = {
+        constraint.name: tuple(column.name for column in constraint.columns)
+        for constraint in CommunityTicketPanel.__table__.constraints
+        if constraint.name
+    }
+    assert constraints["uq_community_ticket_panels_message_id"] == ("message_id",)
