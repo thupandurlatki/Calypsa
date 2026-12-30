@@ -6832,3 +6832,16 @@ Calypsa now supports a staff-authorized poll closure workflow that freezes react
 - [x] PR #270 merged as `f476821a24835fb0a9ec3c8f936c77c611d6514f`; Railway Bot `fc32e141-efd1-4e50-8d75-036ba7ce580b`, API `7447802d-137a-4130-88fa-f897ef9faf51`, Dashboard `80b7a022-cc07-4e61-acc2-8410c001edd4`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all reached SUCCESS. Alembic 0071 upgrade logged; 4/4 services online with no warnings/criticals/recent failures. API readiness HTTP 200 with PostgreSQL connected; Dashboard browser verifier passed; Bot log confirmed `Connected to 2 guild(s).`.
 - [x] No poll, reaction, message, report, audit record, backup, branch, service or existing database row is deleted; no Dashboard API contract change.
 
+
+
+### Part 740 — cancellation-safe community poll persistence
+
+Community poll creation and closure now treat task cancellation as a transaction failure. create_poll rolls back if cancellation or another BaseException occurs during flush, audit insertion or commit; close_poll does the same after acquiring the guild-scoped row lock or mutating frozen results. This prevents a cancelled worker/request from leaving a pending transaction or an audit/result mismatch in a reusable session.
+
+- [ ] Verify poll creation rollback on cancellation during flush; confirm neither poll nor community_poll_created audit row persists.
+- [ ] Verify poll closure rollback on cancellation during commit; confirm closed_by/closed_at/final_results and community_poll_closed audit row all remain unchanged.
+- [ ] Run Python 3.11/3.12/3.13 tests, PostgreSQL migration/restore/concurrent-close integration, Dashboard build, security-quality and container CI.
+- [ ] Obtain independent Gemini/Nemotron reviews and address actionable findings.
+- [ ] Verify prefix/slash poll commands, help/usage, community.poll RBAC, audit contracts, API/Dashboard compatibility and worker/session lifecycle remain unchanged.
+- [ ] Merge only after all checks pass; deploy Bot/API/Dashboard from main and verify all four Railway services and health endpoints.
+- [ ] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted.
