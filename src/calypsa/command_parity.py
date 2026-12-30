@@ -968,7 +968,7 @@ async def poll_results_command(interaction: discord.Interaction, poll_id: int):
     labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
     if item.final_results is not None:
         lines = [f"{labels[i]} **{option}** — {item.final_results[i]} vote(s)" for i, option in enumerate(item.options)]
-        await interaction.response.send_message(f"**Poll #{item.id} · Closed · Frozen results**\\n" + "\\n".join(lines), ephemeral=True)
+        await interaction.response.send_message(f"**Poll #{item.id} · Closed · Frozen results**\n" + "\n".join(lines), ephemeral=True)
         return
     channel = guild.get_channel(item.channel_id)
     if not isinstance(channel, discord.TextChannel):
@@ -980,7 +980,7 @@ async def poll_results_command(interaction: discord.Interaction, poll_id: int):
     counts = {str(r.emoji): max(0, r.count - 1) for r in message.reactions}
     lines = [f"{labels[i]} **{option}** — {counts.get(labels[i], 0)} vote(s)" for i, option in enumerate(item.options)]
     state = "Ended" if item.ends_at <= datetime.now(UTC) else "Open"
-    await interaction.response.send_message(f"**Poll #{item.id} · {state}**\\n" + "\\n".join(lines), ephemeral=True)
+    await interaction.response.send_message(f"**Poll #{item.id} · {state}**\n" + "\n".join(lines), ephemeral=True)
 
 
 @app_commands.command(name="poll-close", description="Freeze a reaction poll; requires community.poll.")
