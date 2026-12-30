@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 739 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 738 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2517,7 +2517,7 @@ Corrected stale Phase 10/11 overview text that incorrectly described implemented
 
 Staff can resolve a member report with `;report-resolve <report_id>` or `/report-resolve`. The shared service locks the guild-scoped report row, records the resolving staff member and timestamp once, and writes actor/target/channel/resource-attributed audit events without copying the private report reason into audit details. Report creation and resolution transactions explicitly roll back on failure; generated IDs are verified after flush. PostgreSQL concurrency tests prove only one resolver/audit event wins. Prefix and slash commands use the existing `community.manage` permission, appear in Community help, defer slash responses before RBAC/database access, and preserve all embeds when refreshing the staff message. If initial persistence fails after a message was posted, the message is marked Not recorded when possible; if persistence succeeds but footer refresh fails, the command reports the saved report ID and the refresh failure. PR #268 merged as `2f1060e7b7b0fd9beb03d375835365e6d0991f50`. PR CI #52673724360 and post-merge CI #52674113182 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,562 tests / 43 skipped. PostgreSQL migration/restore and concurrent report-resolution integration passed; Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings. Railway Bot `b9e6e721-a5fd-4664-934e-c3af184369a5`, API `91afb561-2e5c-4563-9a9a-b4a176d32078`, Dashboard `f6d5af7b-e354-46fd-a574-12d49d3d07b7`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS at the merged main commit. Alembic logged upgrade `0069_member_role_snapshots -> 0070_community_report_resolution`. All 4 services online, one replica each, zero warnings/criticals/recent failures, no pending work. Dashboard homepage verifier passed; API readiness HTTP 200 with database connected; Bot connected to 2 guilds; Bot/API/Dashboard each recorded zero `ERROR|Traceback` matches over 60 seconds. No Dashboard API contract change.
 
-### Part 739 — freeze and audit community poll closure
+### Part 739 — freeze and audit community poll closure (in progress)
 
 Staff can close a reaction poll with ;poll-close <poll_id> or /poll-close using the existing community.poll permission. Closure stores the resolver, timestamp and frozen vote totals through additive Alembic 0071 and emits one community_poll_closed audit event; poll creation now emits metadata-only community_poll_created. Repeated closure is idempotent, and poll-results uses the frozen totals after closure. Calypsa best-effort updates the poll embed and clears reactions after the durable transaction and discloses Discord refresh failures without losing the saved outcome.
 
