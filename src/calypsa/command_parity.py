@@ -884,7 +884,7 @@ async def report_resolve_command(
             if message.embeds:
                 embed = discord.Embed.from_dict(message.embeds[0].to_dict())
                 resolver = guild.get_member(item.resolved_by) if item.resolved_by else None
-                resolver_label = resolver.display_name if resolver else f"staff {item.resolved_by}"
+                resolver_label = resolver.display_name if resolver else (f"staff {item.resolved_by}" if item.resolved_by else "unknown staff")
                 embed.set_footer(text=f"Report #{item.id} · Resolved by {resolver_label}")
                 await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
                 message_updated = True
