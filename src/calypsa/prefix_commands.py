@@ -2622,6 +2622,84 @@ class PrefixCommands(commands.Cog):
             response += "\nThe final results are saved, but the poll message could not be updated."
         await ctx.reply(response, mention_author=False)
 
+    @commands.command(
+        name="poll-close",
+        help="Close a poll and freeze its final results (requires community.poll).",
+    )
+    async def poll_close_prefix(self, ctx: commands.Context, poll_id: int) -> None:
+        auth = await self._community_allowed(ctx, "community.poll")
+        if auth is None:
+            return
+        database, guild, actor = auth
+        async with database.session() as session:
+            item = await CommunityService(session).poll(guild.id, poll_id)
+        if item is None:
+            await ctx.reply("Poll not found.", mention_author=False)
+            return
+
+        channel = guild.get_channel(item.channel_id)
+        message = None
+        if isinstance(channel, discord.TextChannel):
+            try:
+                message = await channel.fetch_message(item.message_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                message = None
+        if item.final_results is None:
+            if message is None:
+                await ctx.reply("The poll message is unavailable; the poll was not closed.", mention_author=False)
+                return
+            labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+            counts = {str(reaction.emoji): max(0, reaction.count - 1) for reaction in message.reactions}
+            totals = [counts.get(labels[i], 0) for i in range(len(item.options))]
+            async with database.session() as session:
+                closed = await CommunityService(session).close_poll(guild.id, poll_id, actor.id, totals)
+        else:
+            closed = item
+        if closed is None or closed.final_results is None:
+            await ctx.reply("The poll could not be closed. Please try again.", mention_author=False)
+            return
+
+        reactions_cleared = False
+        message_updated = False
+        if message is not None:
+            try:
+                await message.clear_reactions()
+                reactions_cleared = True
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                log.warning("Poll #%s was closed but reactions could not be cleared.", closed.id)
+            if message.embeds:
+                embeds = [discord.Embed.from_dict(existing.to_dict()) for existing in message.embeds]
+                labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+                embeds[0].description = "\\n".join(
+                    f"{labels[i]} {discord.utils.escape_markdown(option)} — {closed.final_results[i]} vote(s)"
+                    for i, option in enumerate(closed.options)
+                )
+                resolver = guild.get_member(closed.closed_by) if closed.closed_by else None
+                if resolver is not None:
+                    resolver_label = resolver.display_name
+                elif closed.closed_by is not None:
+                    resolver_label = f"staff {closed.closed_by}"
+                else:
+                    resolver_label = "unknown staff"
+                embeds[0].set_footer(text=f"Poll #{closed.id} · Closed by {resolver_label}")
+                try:
+                    await message.edit(embeds=embeds, allowed_mentions=discord.AllowedMentions.none())
+                    message_updated = True
+                except discord.HTTPException:
+                    log.warning("Poll #%s was closed but its message embed could not be updated.", closed.id)
+
+        labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+        result_lines = [
+            f"{labels[i]} **{option}** — {closed.final_results[i]} vote(s)"
+            for i, option in enumerate(closed.options)
+        ]
+        response = f"Poll **#{closed.id}** is closed; final results are frozen.\\n" + "\\n".join(result_lines)
+        if not reactions_cleared:
+            response += "\\nI could not clear the reactions; new reactions will not change these frozen results."
+        if not message_updated:
+            response += "\\nThe final results are saved, but the poll message could not be updated."
+        await ctx.reply(response, mention_author=False)
+
     @commands.command(name="poll-results")
     async def poll_results_prefix(self, ctx: commands.Context, poll_id: int) -> None:
         database, guild, _ = self._database(ctx)
@@ -2647,9 +2725,11 @@ class PrefixCommands(commands.Cog):
             counts = {str(reaction.emoji): max(0, reaction.count - 1) for reaction in message.reactions}
             totals = [counts.get(labels[i], 0) for i in range(len(item.options))]
             state = "Ended" if item.ends_at <= datetime.now(UTC) else "Open"
-        lines = [f"{labels[i]} **{option}** — {totals[i]} vote(s)"
-                 for i, option in enumerate(item.options)]
-        await ctx.reply(f"**Poll #{item.id} · {state}**\n" + "\n".join(lines), mention_author=False)
+        lines = [
+            f"{labels[i]} **{option}** — {totals[i]} vote(s)"
+            for i, option in enumerate(item.options)
+        ]
+        await ctx.reply(f"**Poll #{item.id} · {state}**\\n" + "\\n".join(lines), mention_author=False)
 
     @commands.command(name="afk")
     async def afk_prefix(self, ctx: commands.Context, *, reason: str = "AFK") -> None:
