@@ -489,6 +489,7 @@ async def test_community_poll_creation_and_closure_freezes_results_and_audits_on
 
         async with sessions() as session:
             repeated = await CommunityService(session).close_poll(100, poll.id, 501, [99, 99])
+            assert not session.in_transaction()
             events = list((await session.scalars(select(AuditLogEntry).where(
                 AuditLogEntry.event_type == "community_poll_closed",
                 AuditLogEntry.resource_id == poll.id,
