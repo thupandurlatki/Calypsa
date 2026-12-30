@@ -484,3 +484,12 @@ No data, backups, branches, services or database records deleted.
 - CI #52771272610 passed 7/7; Python 3.11/3.12/3.13 each passed 1,578 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container gates passed. Gemini found no actionable findings; Nemotron unavailable due free quota, no paid credits used.
 - Railway Bot 37d99992-25fa-4450-b459-01f377683ffe, API 70315722-2227-4cad-a271-475ccdafcfb7, Dashboard 6725fea8-4dbc-4329-abe6-74f4cdabfdc7 SUCCESS; PostgreSQL unchanged. API readiness HTTP 200/database connected, Dashboard browser SERVER MANAGEMENT, Bot zero traceback and 2-guild connection verified.
 - No schema/migration, audit/RBAC/API/Dashboard contract change or data/resource deletion.
+
+
+
+### 2026-12-30 — superseded PR #271 reconciliation
+- PR #271 (feat/part-739-poll-closure) closed as superseded, without merging and without deleting its branch.
+- Core poll closure was already shipped in PR #270 / Part 739. Unique safe improvements were extracted and delivered in Parts 741–743: #277 interaction/failure handling, #279 creation compensation, #282 frozen results in the original embed.
+- Escaped literal-newline bugs from #271 were deliberately not copied; Part 743 uses real newlines and tests exact output.
+- Open implementation PR inventory: zero. Open project issue: #172 only, blocked by Railway Cloud Agent's paid usage limit; no paid dispatch/CLI/API bypass or billing changes.
+- No branch, database, message, poll, audit record, backup, service or resource deleted.
