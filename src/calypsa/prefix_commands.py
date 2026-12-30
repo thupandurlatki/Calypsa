@@ -2414,19 +2414,36 @@ class PrefixCommands(commands.Cog):
         embed = discord.Embed(title="Member Report", description=discord.utils.escape_mentions(reason[:1000]),
                               color=discord.Color.orange())
         embed.add_field(name="Reporter", value=f"{actor.mention} ({actor.id})", inline=True)
-        embed.add_field(name="Reported member", value=f"{target.mention} ({target.id})", inline=True)
+        embed.add_field(name="Reported member", value=f"{target.mention} ({target.id})", inline=False)
         embed.add_field(name="Source channel", value=ctx.channel.mention, inline=False)
+        posted = None
         try:
             posted = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
             async with database.session() as session:
                 item = await CommunityService(session).create_report(
                     guild.id, actor.id, target.id, channel.id, posted.id, reason
                 )
-            embed.set_footer(text=f"Report #{item.id} · Open")
-            await posted.edit(embed=embed)
         except Exception:
-            log.exception("Could not submit member report in guild %s.", guild.id)
-            await ctx.reply("The report could not be submitted. Please try again later.", mention_author=False)
+            log.exception("Could not persist member report in guild %s.", guild.id)
+            if posted is not None:
+                failed_embed = discord.Embed.from_dict(embed.to_dict())
+                failed_embed.set_footer(text="Not recorded · Please disregard")
+                try:
+                    await posted.edit(embed=failed_embed)
+                except discord.HTTPException:
+                    log.warning("Unrecorded report message in channel %s could not be marked.", channel.id)
+            await ctx.reply("The report could not be recorded. Please try again later.", mention_author=False)
+            return
+
+        embed.set_footer(text=f"Report #{item.id} · Open")
+        try:
+            await posted.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException:
+            log.warning("Report #%s was saved but its staff message footer could not be updated.", item.id)
+            await ctx.reply(
+                f"Your report **#{item.id}** was recorded, but the staff message status could not be updated.",
+                mention_author=False,
+            )
             return
         await ctx.reply(f"Your report **#{item.id}** was sent to the staff team.", mention_author=False)
 
