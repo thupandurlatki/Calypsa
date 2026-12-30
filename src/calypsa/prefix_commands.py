@@ -2430,6 +2430,37 @@ class PrefixCommands(commands.Cog):
             return
         await ctx.reply(f"Your report **#{item.id}** was sent to the staff team.", mention_author=False)
 
+    @commands.command(name="report-resolve")
+    async def report_resolve_prefix(self, ctx: commands.Context, report_id: int) -> None:
+        auth = await self._community_allowed(ctx, "community.manage")
+        if auth is None:
+            return
+        database, guild, actor = auth
+        async with database.session() as session:
+            item = await CommunityService(session).resolve_report(guild.id, report_id, actor.id)
+        if item is None:
+            await ctx.reply("Report not found.", mention_author=False)
+            return
+
+        channel = guild.get_channel(item.channel_id)
+        message_updated = False
+        if isinstance(channel, discord.TextChannel):
+            try:
+                message = await channel.fetch_message(item.message_id)
+                if message.embeds:
+                    embed = discord.Embed.from_dict(message.embeds[0].to_dict())
+                    resolver = guild.get_member(item.resolved_by) if item.resolved_by else None
+                    resolver_label = resolver.display_name if resolver else f"staff {item.resolved_by}"
+                    embed.set_footer(text=f"Report #{item.id} · Resolved by {resolver_label}")
+                    await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    message_updated = True
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                log.warning("Report #%s was resolved but its staff message could not be updated.", item.id)
+        response = f"Report **#{item.id}** is resolved."
+        if not message_updated:
+            response += " The report state and audit record are saved, but the staff message could not be updated."
+        await ctx.reply(response, mention_author=False)
+
     @commands.command(name="poll")
     async def poll_prefix(self, ctx: commands.Context, duration_minutes: int, *, specification: str) -> None:
         auth = await self._community_allowed(ctx, "community.poll")
