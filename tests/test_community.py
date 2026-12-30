@@ -323,6 +323,7 @@ async def test_invite_stats_are_guild_scoped_and_count_only_confirmed_attributio
 
 @pytest.mark.asyncio
 async def test_community_report_resolution_is_audited_and_idempotent():
+    """SQLite verifies service semantics; PostgreSQL row-lock concurrency is tested separately."""
     from calypsa.models import AuditLogEntry, CommunityReport
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
@@ -405,3 +406,42 @@ def test_report_resolution_command_is_reserved_from_custom_autoresponders():
     from calypsa.community import CUSTOM_COMMAND_RESERVED_TRIGGERS
 
     assert "report-resolve" in CUSTOM_COMMAND_RESERVED_TRIGGERS
+
+
+@pytest.mark.asyncio
+async def test_community_report_resolution_commit_failure_rolls_back_state_and_audit(monkeypatch):
+    from calypsa.models import AuditLogEntry, CommunityReport
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            report = await CommunityService(session).create_report(
+                101, 201, 301, 401, 501, "rollback report reason",
+            )
+            report_id = report.id
+
+        async with sessions() as session:
+            async def fail_commit():
+                raise RuntimeError("forced report resolution commit failure")
+
+            monkeypatch.setattr(session, "commit", fail_commit)
+            with pytest.raises(RuntimeError, match="forced report resolution commit failure"):
+                await CommunityService(session).resolve_report(101, report_id, 601)
+
+        async with sessions() as session:
+            persisted = await session.get(CommunityReport, report_id)
+            resolved_events = list((await session.scalars(select(AuditLogEntry).where(
+                AuditLogEntry.guild_id == 101,
+                AuditLogEntry.event_type == "community_report_resolved",
+                AuditLogEntry.resource_id == report_id,
+            ))).all())
+            assert persisted is not None
+            assert persisted.status == "open"
+            assert persisted.resolved_by is None
+            assert persisted.resolved_at is None
+            assert resolved_events == []
+    finally:
+        await engine.dispose()
