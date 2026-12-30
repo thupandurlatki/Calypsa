@@ -1,6 +1,7 @@
 """Slash-command parity for Calypsa features exposed through prefix commands."""
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
 from datetime import UTC, datetime, timedelta
@@ -11,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from calypsa.community import CommunityService
+from calypsa.poll_message_utils import mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
@@ -935,25 +937,88 @@ async def report_resolve_command(
 @app_commands.command(name="poll", description="Create a reaction poll with 2–10 options.")
 @app_commands.describe(duration_minutes="Poll duration (1–10,080 minutes)", question="Poll question", options="Options separated by | (2–10)")
 async def poll_command(interaction: discord.Interaction, duration_minutes: app_commands.Range[int, 1, 10080], question: str, options: str):
-    ctx = await _context(interaction, "community.poll")
-    if ctx is None: return
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.poll", already_deferred=True)
+    if ctx is None:
+        return
     _, db, guild, actor = ctx
     choices = [x.strip() for x in options.split("|") if x.strip()]
     if not 2 <= len(choices) <= 10 or len(question) > 250 or any(len(x) > 80 for x in choices):
-        await interaction.response.send_message("Provide 2–10 options (each 1–80 characters); the question must be at most 250 characters.", ephemeral=True); return
+        await interaction.followup.send(
+            "Provide 2–10 options (each 1–80 characters); the question must be at most 250 characters.",
+            ephemeral=True,
+        )
+        return
+    if not isinstance(interaction.channel, discord.TextChannel):
+        await interaction.followup.send("Polls can only be created in a text channel.", ephemeral=True)
+        return
     labels = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
     ends = datetime.now(UTC) + timedelta(minutes=duration_minutes)
-    embed = discord.Embed(title=question, description="\n".join(f"{labels[i]} {discord.utils.escape_markdown(x)}" for i, x in enumerate(choices)), color=discord.Color.blurple(), timestamp=ends)
+    embed = discord.Embed(
+        title=question,
+        description="\n".join(
+            f"{labels[i]} {discord.utils.escape_markdown(option)}"
+            for i, option in enumerate(choices)
+        ),
+        color=discord.Color.blurple(),
+        timestamp=ends,
+    )
     embed.set_footer(text=f"Poll by {actor} · Ends")
+    message = None
     try:
-        message = await interaction.channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
-        for emoji in labels[:len(choices)]: await message.add_reaction(emoji)
+        message = await interaction.channel.send(
+            embed=embed,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        for emoji in labels[:len(choices)]:
+            await message.add_reaction(emoji)
         async with db.session() as session:
-            item = await CommunityService(session).create_poll(guild.id, interaction.channel_id, message.id, actor.id, question, choices, timedelta(minutes=duration_minutes))
-        await interaction.response.send_message(f"Poll **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.", ephemeral=True)
+            item = await CommunityService(session).create_poll(
+                guild.id,
+                interaction.channel_id,
+                message.id,
+                actor.id,
+                question,
+                choices,
+                timedelta(minutes=duration_minutes),
+            )
+    except asyncio.CancelledError:
+        if message is not None:
+            try:
+                await asyncio.shield(
+                    mark_unconfirmed_poll_message(message, embed, channel_id=interaction.channel_id)
+                )
+            except asyncio.CancelledError:
+                log.warning(
+                    "Poll message compensation was cancelled while preserving the original cancellation in channel %s.",
+                    interaction.channel_id,
+                )
+            except Exception:
+                log.exception("Could not mark an unconfirmed poll message in channel %s.", interaction.channel_id)
+        raise
     except Exception:
-        log.exception("Could not create poll in guild %s.", guild.id)
-        await interaction.response.send_message("The poll could not be created. Please try again later.", ephemeral=True)
+        log.exception("Could not persist poll in guild %s.", guild.id)
+        if message is not None:
+            await mark_unconfirmed_poll_message(message, embed, channel_id=interaction.channel_id)
+        await interaction.followup.send(
+            "Poll creation could not be confirmed. Check the channel before retrying.",
+            ephemeral=True,
+        )
+        return
+    embed.set_footer(text=f"Poll #{item.id} · Poll by {actor} · Ends")
+    try:
+        await message.edit(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+    except Exception:
+        log.exception("Poll #%s was saved but its initial footer could not be updated.", item.id)
+        await interaction.followup.send(
+            f"Poll **#{item.id}** was recorded, but its message footer could not be updated.",
+            ephemeral=True,
+        )
+        return
+    await interaction.followup.send(
+        f"Poll **#{item.id}** created. It ends {discord.utils.format_dt(item.ends_at, style='R')}.",
+        ephemeral=True,
+    )
 
 
 @app_commands.command(name="poll-results", description="View the current or frozen results of a poll.")

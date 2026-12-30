@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 740 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 741 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2528,6 +2528,11 @@ Community poll creation and closure now roll back their complete SQLAlchemy tran
 
 
 
-### Part 741 — resilient poll command interaction and failure feedback (in progress)
+### Part 741 — resilient poll command interaction and failure feedback
 
-The poll-close prefix and slash commands now distinguish a failed database closure from a successful closure, while allowing task cancellation to propagate for transaction rollback. Slash poll-results now acknowledges the interaction before database and Discord network operations and uses followup responses consistently. CI and production gates are pending.
+The poll-close prefix and slash commands now report uncertain persistence outcomes accurately and direct staff to check frozen results before retrying, without swallowing task cancellation. Slash poll-results acknowledges the interaction before database and Discord network operations and uses followup responses consistently. PR #277 merged as 87e80057648a1bed9ad193b4248c69f881f18e6e. CI #52766136559 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,570 tests / 44 skipped, PostgreSQL restore integration, Dashboard build, security-quality and container builds all passed. Gemini and Nemotron reviews found no actionable findings. Railway Bot e28eddf3-45ab-46ca-b8d2-d2b93b10877c, API b394be3d-10b7-4ac8-9ce1-eca5bcf82f70, Dashboard 3708f715-aaf8-49c1-a8a7-7cf82d82cd30 all reached SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. API readiness returned HTTP 200 with database connected; Dashboard browser verifier saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s). No schema, migration, audit contract, API or Dashboard contract change; no data or resources deleted.
+
+
+### Part 742 — compensate unconfirmed poll creation messages (in progress)
+
+Poll creation now defers slash interactions before database or Discord work. Prefix and slash creation mark a posted message as having an unknown creation status and clear its reactions when persistence cannot be confirmed; successful persistence updates the message footer with its durable poll ID. Cancellation is re-raised after best-effort compensation. CI and production gates are pending.

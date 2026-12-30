@@ -6850,14 +6850,29 @@ Community poll creation and closure now treat task cancellation as a transaction
 
 
 
-### Part 741 — resilient poll command interaction and failure feedback
+### Part 741 — resilient poll command interaction and failure feedback (completed 2026-12-30)
 
-The poll-close prefix and slash commands now catch ordinary persistence failures after the shared service rolls back and report that closure could not be confirmed and direct staff to check frozen results before retrying; asyncio cancellation is not swallowed. Slash poll-results defers its interaction before database and Discord I/O and uses followup responses for every outcome.
+The poll-close prefix and slash commands now catch ordinary persistence failures after the shared service rolls back and report that closure could not be confirmed; staff are directed to check frozen results before retrying. asyncio cancellation is not swallowed. Slash poll-results defers its interaction before database and Discord I/O and uses followup responses for every outcome.
 
-- [ ] Verify both prefix and slash poll-close disclose uncertain closure outcomes and direct staff to check frozen results before retrying; ensure BaseException cancellation still propagates.
-- [ ] Verify slash poll-results acknowledges before RBAC/database/Discord work and uses followups on all paths.
-- [ ] Run Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container CI; address failures.
-- [ ] Obtain independent Gemini/Nemotron reviews and address actionable findings.
-- [ ] Verify prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle remain aligned.
-- [ ] Merge only after all checks pass; deploy Bot/API/Dashboard and verify Railway health.
-- [ ] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted.
+- [x] Verify both prefix and slash poll-close disclose uncertain closure outcomes and direct staff to check frozen results before retrying; ensure BaseException cancellation still propagates.
+- [x] Verify slash poll-results acknowledges before RBAC/database/Discord work and uses followups on all paths.
+- [x] Run Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container CI; all passed (1,570 passed / 44 skipped per Python version; CI #52766136559 passed 7/7).
+- [x] Gemini and Nemotron independent reviews completed with no actionable findings.
+- [x] Compatibility pass: prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle remain aligned.
+- [x] PR #277 merged as 87e80057648a1bed9ad193b4248c69f881f18e6e; Railway Bot e28eddf3-45ab-46ca-b8d2-d2b93b10877c, API b394be3d-10b7-4ac8-9ce1-eca5bcf82f70, Dashboard 3708f715-aaf8-49c1-a8a7-7cf82d82cd30 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8.
+- [x] Railway verifiers: API readiness HTTP 200 with database connected; Dashboard browser saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and logs confirmed Connected to 2 guild(s).
+- [x] No poll, reaction, message, report, audit record, existing data, backup, branch, service or resource is deleted; no Dashboard API contract change.
+
+
+### Part 742 — compensate unconfirmed poll creation messages
+
+Poll creation defers slash interactions before database or Discord work. Prefix and slash creation mark a posted message as having an unknown creation status and clear its reactions when persistence cannot be confirmed; successful persistence updates the message footer with its durable poll ID. Cancellation is re-raised after best-effort compensation.
+
+- [ ] Verify failed creation in both interfaces clears reactions and marks the posted message as unconfirmed without deleting it.
+- [ ] Verify successful creation persists one poll/audit record and updates the message footer; footer-edit failure reports the saved poll ID.
+- [ ] Verify slash poll creation defers before context/database/Discord I/O and all response paths use followups.
+- [ ] Verify cancellation propagates after best-effort cleanup; no BaseException is swallowed.
+- [ ] Run Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container CI.
+- [ ] Obtain independent Gemini/Nemotron reviews; address actionable findings.
+- [ ] Check prefix/slash parity, dynamic help/usage, community.poll RBAC, audit contract, API/Dashboard compatibility and lifecycle.
+- [ ] Deploy Bot/API/Dashboard and verify Railway health. No schema/migration or destructive data/resource changes.

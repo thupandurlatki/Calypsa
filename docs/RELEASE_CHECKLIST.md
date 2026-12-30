@@ -1736,10 +1736,22 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 741 — resilient poll command interaction and failure feedback
 
-- [ ] Prefix and slash poll-close disclose uncertain persistence outcomes and direct staff to check frozen results before retrying; cancellation continues propagating.
-- [ ] Slash poll-results defers before database/Discord I/O and uses followup responses for all outcomes.
-- [ ] Regression tests cover persistence-failure feedback and early interaction acknowledgement.
+- [x] Prefix and slash poll-close disclose uncertain persistence outcomes and direct staff to check frozen results before retrying; cancellation continues propagating.
+- [x] Slash poll-results defers before database/Discord I/O and uses followup responses for all outcomes.
+- [x] Regression tests cover persistence-failure feedback and early interaction acknowledgement.
+- [x] Python 3.11/3.12/3.13 each passed 1,570 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container gates passed (CI #52766136559, 7/7).
+- [x] Gemini/Nemotron reviews complete with no actionable findings.
+- [x] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit event contract, API/Dashboard compatibility and lifecycle checks passed.
+- [x] Railway Bot/API/Dashboard deployed successfully; API readiness HTTP 200, Dashboard browser SERVER MANAGEMENT, Bot zero traceback verifier and 2-guild connection verified.
+- [x] No schema/migration or destructive data/resource changes.
+
+## Part 742 — compensate unconfirmed poll creation messages
+
+- [ ] Prefix and slash creation clear reactions and mark posted messages as creation status unknown after persistence cannot be confirmed.
+- [ ] Successful creation updates the footer with its persisted poll ID; footer edit failure discloses the saved ID.
+- [ ] Slash poll creation defers before DB/Discord I/O and uses followups.
+- [ ] Cancellation propagates after best-effort compensation; no BaseException is swallowed.
+- [ ] Regression tests cover failure compensation, successful persistence and acknowledgement ordering.
 - [ ] Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container gates pass.
-- [ ] Gemini/Nemotron reviews complete; actionable findings addressed.
-- [ ] Prefix/slash parity, dynamic help/usage, community.poll RBAC, audit event contract, API/Dashboard compatibility and lifecycle checks pass.
-- [ ] Production Bot/API/Dashboard deployments and PostgreSQL health verified; no destructive data or resource changes.
+- [ ] Gemini/Nemotron reviews, compatibility pass and Railway production verification complete.
+- [ ] No schema/migration, data, message, poll, audit record, backup, branch, service or resource is deleted.

@@ -752,3 +752,71 @@ def test_poll_results_slash_defers_before_database_and_discord_io():
     assert source.index("interaction.response.defer(ephemeral=True)") < source.index("db.session()")
     assert "interaction.followup.send(" in source
     assert "interaction.response.send_message(" not in source
+
+
+
+def test_poll_creation_compensates_unrecorded_messages_in_both_interfaces():
+    from calypsa.command_parity import poll_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = next(
+        command for command in PrefixCommands.__cog_commands__
+        if command.name == "poll"
+    )
+    slash_source = inspect.getsource(poll_command.callback)
+    prefix_source = inspect.getsource(prefix.callback)
+    for source in (slash_source, prefix_source):
+        assert "mark_unconfirmed_poll_message(message, embed" in source
+        assert "except asyncio.CancelledError:" in source
+        assert "raise" in source
+        assert "except Exception:" in source
+        assert "Poll creation could not be confirmed. Check the channel before retrying." in source
+        assert "Poll #{item.id} · Poll by {actor} · Ends" in source
+
+
+def test_poll_creation_slash_defers_before_context_and_network_io():
+    from calypsa.command_parity import poll_command
+
+    source = inspect.getsource(poll_command.callback)
+    assert source.index("interaction.response.defer(ephemeral=True)") < source.index("_context(")
+    assert '_context(interaction, "community.poll", already_deferred=True)' in source
+    assert source.index("interaction.response.defer(ephemeral=True)") < source.index("interaction.channel.send(")
+    assert "interaction.followup.send(" in source
+    assert "interaction.response.send_message(" not in source
+
+
+def test_poll_message_compensation_helper_marks_unconfirmed_messages_without_deleting_them():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "src" / "calypsa" / "poll_message_utils.py").read_text()
+    assert "Creation status unknown · Please disregard until verified" in source
+    assert "message.clear_reactions()" in source
+    assert "message.edit(embed=failed_embed" in source
+    assert source.index("message.clear_reactions()") < source.index("message.edit(embed=failed_embed")
+    assert "message.delete(" not in source
+
+
+def test_poll_message_compensation_is_best_effort_for_unexpected_discord_errors():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "src" / "calypsa" / "poll_message_utils.py").read_text()
+    assert source.count("except Exception:") == 2
+    assert "message.delete(" not in source
+
+
+
+def test_poll_message_compensation_still_clears_reactions_if_footer_edit_fails():
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.poll_message_utils import mark_unconfirmed_poll_message
+
+    message = SimpleNamespace(
+        clear_reactions=AsyncMock(),
+        edit=AsyncMock(side_effect=RuntimeError("simulated Discord edit failure")),
+    )
+    embed = discord.Embed(title="Poll question")
+    asyncio.run(mark_unconfirmed_poll_message(message, embed, channel_id=123))
+    message.clear_reactions.assert_awaited_once()
+    message.edit.assert_awaited_once()

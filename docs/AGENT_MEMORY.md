@@ -393,9 +393,17 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 
 
 
-## Part 741 implementation handoff (2026-12-30)
-- Issue #276 tracks resilient poll command interaction and failure feedback.
-- Confirmed gaps: prefix/slash poll-close allowed ordinary CommunityService.close_poll persistence errors to escape without a clear user-facing message; slash poll-results performed database and possible Discord message fetches before acknowledging its interaction.
-- Branch fix/part-741-poll-command-resilience wraps ordinary close-persistence failures in both command interfaces and reports that closure could not be confirmed and staff should check frozen results before retrying. It does not catch BaseException, so asyncio cancellation continues to propagate into the service's rollback guard. Slash poll-results defers immediately and uses followup responses consistently.
-- Added source-contract regression tests for both behaviors. CI/review/deployment pending.
-- No schema, migration, audit contract, permission, API or Dashboard contract change is intended.
+## Part 741 production closeout — 2026-12-30
+- Part 741 complete; issue #276 closed; PR #277 merged as 87e80057648a1bed9ad193b4248c69f881f18e6e.
+- Prefix/slash poll-close now reports uncertain persistence outcomes and directs staff to verify frozen results before retrying; only Exception is caught, preserving asyncio.CancelledError propagation. Slash poll-results defers before database/Discord I/O and uses followups consistently.
+- CI #52766136559 passed 7/7; Python 3.11/3.12/3.13 each passed 1,570 tests / 44 skipped; PostgreSQL restore integration, Dashboard build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
+- Railway Bot e28eddf3-45ab-46ca-b8d2-d2b93b10877c, API b394be3d-10b7-4ac8-9ce1-eca5bcf82f70, Dashboard 3708f715-aaf8-49c1-a8a7-7cf82d82cd30 all SUCCESS; PostgreSQL unchanged 6127b4c1-fd8f-4807-91e6-023b75f6f1e8. API readiness HTTP 200 with database connected; Dashboard browser saw SERVER MANAGEMENT; Bot zero traceback verifier and 2-guild connection passed.
+- No schema/migration, audit, permission, API/Dashboard contract or lifecycle change; no data/resources deleted.
+
+
+## Part 742 implementation handoff (2026-12-30)
+- Issue #278 tracks compensation for unconfirmed poll creation messages.
+- Confirmed gap: both poll creation interfaces post a Discord embed and add reactions before CommunityService.create_poll persists the poll row. If persistence fails, the message can remain untracked and continue collecting reactions.
+- Branch fix/part-742-poll-creation-compensation defers slash poll creation early, best-effort clears reactions and marks the message as creation status unknown on ordinary persistence errors or cancellation, and updates the footer with the durable poll ID after successful persistence.
+- Regression tests and CI/review/production gates pending. No schema, migration, RBAC, audit, API or Dashboard contract change intended.
+
