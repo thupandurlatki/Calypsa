@@ -467,7 +467,7 @@ async def test_community_poll_creation_and_closure_freezes_results_and_audits_on
             assert poll.id > 0
             created = await session.scalar(select(AuditLogEntry).where(
                 AuditLogEntry.event_type == "community_poll_created",
-                AuditLogEntry.resource_id == poll_id,
+                AuditLogEntry.resource_id == poll.id,
             ))
             assert created is not None
             assert created.actor_id == 400
