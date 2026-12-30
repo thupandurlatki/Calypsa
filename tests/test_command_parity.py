@@ -639,3 +639,25 @@ def test_report_resolution_discloses_best_effort_staff_message_update_failures()
         assert "discord.NotFound, discord.Forbidden, discord.HTTPException" in source
         assert "The report state and audit record are saved" in source
         assert "resolve_report(guild.id, report_id, actor.id)" in source
+
+
+@pytest.mark.asyncio
+async def test_deferred_context_errors_use_followup_instead_of_second_initial_response():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from calypsa.command_parity import _context
+
+    interaction = SimpleNamespace(
+        guild=None,
+        user=None,
+        client=None,
+        response=SimpleNamespace(send_message=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    assert await _context(interaction, "community.manage", already_deferred=True) is None
+    interaction.response.send_message.assert_not_awaited()
+    interaction.followup.send.assert_awaited_once_with(
+        "This command can only be used in a server.",
+        ephemeral=True,
+    )
