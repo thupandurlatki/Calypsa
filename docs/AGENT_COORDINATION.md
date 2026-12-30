@@ -479,6 +479,7 @@ No data, backups, branches, services or database records deleted.
 
 
 ### Part 743 — 2026-12-30 implementation handoff
-- Owner: ChatGPT; issue #280; planned original poll embed update with frozen vote totals and resolver attribution after durable closure.
-- Current main behavior closes poll, clears reactions and updates footer but leaves the original option list without final vote counts. The superseded Part 739 branch contains a related embed update but includes literal escaped-newline formatting bugs; port only the safe behavior with real newline characters.
-- Planned implementation must preserve existing embeds/fields, keep Discord edits best-effort after commit, retain prefix/slash parity and community.poll RBAC, and add regression coverage. No schema/migration or data deletion planned.
+- Owner: ChatGPT; issue #280; PR #282; branch fix/part-743-frozen-poll-embed.
+- Finding: poll closure currently freezes results and updates the footer but leaves the original option list without final vote counts. The superseded Part 739 branch attempted this enhancement but contains literal escaped-newline formatting bugs.
+- Implementation: shared embed builder copies all embeds, changes only the first description to frozen totals using real newline characters, and attributes the resolver in the footer. Prefix/slash handlers call it after the durable close transaction; Discord edit failure is best-effort.
+- Regression tests cover exact totals, newline formatting, embed/field preservation, inconsistent result handling and post-commit ordering. CI/review/deployment pending. No schema/migration or data deletion planned.
