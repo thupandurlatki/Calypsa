@@ -704,3 +704,9 @@ def test_report_submission_defers_and_distinguishes_persistence_from_message_ref
         assert "Not recorded · Please disregard" in source
         assert "was recorded, but the staff message status could not be updated" in source
         assert "The report could not be recorded" in source
+
+
+def test_context_documents_deferred_response_contract():
+    from calypsa.command_parity import _context
+
+    assert "already_deferred only after response.defer()" in inspect.getdoc(_context)
