@@ -627,3 +627,15 @@ def test_report_resolution_is_registered_for_prefix_and_slash_with_staff_permiss
     assert '_context(interaction, "community.manage")' in source
     assert "resolve_report(guild.id, report_id, actor.id)" in source
     assert "community_report_resolved" not in source  # Audit is owned by the shared service.
+
+
+def test_report_resolution_discloses_best_effort_staff_message_update_failures():
+    from calypsa.command_parity import report_resolve_command
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix_source = inspect.getsource(PrefixCommands.report_resolve_prefix)
+    slash_source = inspect.getsource(report_resolve_command.callback)
+    for source in (prefix_source, slash_source):
+        assert "discord.NotFound, discord.Forbidden, discord.HTTPException" in source
+        assert "The report state and audit record are saved" in source
+        assert "resolve_report(guild.id, report_id, actor.id)" in source
