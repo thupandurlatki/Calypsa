@@ -587,4 +587,7 @@ No data, backups, branches, services or database records deleted.
 ### Part 754 implementation handoff — 2026-12-31
 - Issue #322 / branch `feat/part-754-ticket-operations-summary`.
 - Bot-only, read-only `;ticket stats` and `/ticket stats`: guild-scoped counts for open/closed/other-status tickets and active/inactive panels.
-- RBAC `community.manage`, slash ephemeral output, aggregate-only SQL, no transcript access, no schema migration. CI/review/production pending.
+- RBAC `community.manage`, slash ephemeral output, aggregate-only SQL, no transcript access, unknown/legacy ticket statuses included in total, no schema migration.
+- PR #323 merged as `22387600976696398463bb71102764e3fcf97724`; PR CI #52964431650 and post-merge CI #52964727115 passed 7/7; Gemini/Nemotron reviews completed with no actionable findings.
+- Railway Bot/API/Dashboard SUCCESS; PostgreSQL unchanged; 4/4 services online, zero warnings/criticals/recent failures. API readiness, Dashboard browser and Bot 60-second log verifier passed; Bot logs confirmed 60 commands, 2 guilds, scheduled worker and encrypted backup. IDs are in IMPLEMENTATION_ROADMAP.
+- No migration, Dashboard UI/API contract change, ticket/transcript mutation or destructive operation.

@@ -1896,5 +1896,6 @@ Use this checklist for every production release. CI success and production appro
 - [x] Summary uses guild-scoped aggregate SQL only and never loads ticket rows or transcripts.
 - [x] Prefix/slash commands both require `community.manage`; slash response is ephemeral.
 - [x] Service, formatter, zero-count, guild-isolation, invalid-input and command-parity tests added.
-- [ ] CI, AI review and Railway production verification pending.
+- [x] PR #323 merged; PR CI #52964431650 and post-merge CI #52964727115 passed 7/7 jobs; Gemini/Nemotron reviews completed with no actionable findings.
+- [x] Railway Bot/API/Dashboard SUCCESS; PostgreSQL unchanged; 4/4 services online with zero warnings/criticals/recent failures. API readiness/database, Dashboard browser and Bot 60-second runtime verifiers passed (IDs/deployments recorded in IMPLEMENTATION_ROADMAP.md).
 - [x] No migration, Dashboard API/UI change, record mutation or destructive action.
