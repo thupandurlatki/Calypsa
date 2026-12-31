@@ -396,6 +396,11 @@ class CommunityWorkflowService:
         result = await self.session.scalars(
             select(CommunityTicket)
             .where(*conditions)
+            .options(load_only(
+                CommunityTicket.id, CommunityTicket.guild_id, CommunityTicket.channel_id,
+                CommunityTicket.opener_id, CommunityTicket.status, CommunityTicket.created_at,
+                raiseload=True,
+            ))
             .order_by(CommunityTicket.created_at.asc(), CommunityTicket.id.asc())
             .limit(limit + 1)
             .offset((page - 1) * limit)
