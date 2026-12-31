@@ -518,3 +518,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #320 merged as `18940066f1ea709b73ad987e9b3f144d631446aa`; CI #52961727783 passed 7/7. Fixed the discord.py View helper incompatibility caught by the first CI attempt; Gemini/Nemotron reviews completed and triaged.
 - Railway Bot/API/Dashboard SUCCESS, PostgreSQL unchanged, 4/4 services online, zero warnings/criticals/recent failures. API readiness, Dashboard browser and Bot 60-second log verifiers passed; Bot logs confirmed 60 global commands, 2 guilds, scheduled worker and encrypted backup. Verifier/deployment IDs are in IMPLEMENTATION_ROADMAP.
 - No migration, Dashboard UI/API contract change, ticket/transcript mutation or destructive operation.
+
+
+
+## Part 754 implementation handoff (2026-12-31)
+- Issue #322 / branch `feat/part-754-ticket-operations-summary`.
+- Read-only guild-scoped ticket/panel aggregate: open tickets, closed tickets, active panels, inactive panels.
+- Prefix/slash `ticket stats` require `community.manage`; slash response deferred/ephemeral.
+- SQL groups counts only; no ticket records, transcripts, member IDs or channel content are returned. No migration or destructive action. CI/review/production pending.
