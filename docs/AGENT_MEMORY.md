@@ -584,3 +584,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52994966933 and post-merge CI #52995287397 passed 7/7. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini had no actionable findings; free Nemotron workflow completed without paid fallback.
 - Railway Bot `c84337a5-2152-4647-9033-50d79c99ab4f`, API `61677ac3-327e-4311-8681-5b1687a37963`, Dashboard `5ac59373-4f95-4367-ab23-e91a3a58cbbd`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `6b91129b-36c6-437c-bf89-6e217c0846d6` zero exception matches/60s; API verifier `3c6af855-d0fb-4fb0-8d30-c34a2784fe6f` HTTP 200/database connected (771 ms); Dashboard verifier `e28e8006-efee-4188-8d2d-1cf987155810` displayed SERVER MANAGEMENT.
 - No schema migration, worker behavior change, data deletion or infrastructure mutation.
+
+## Part 760 handoff (2026-12-31)
+
+- Issue #334 / branch feat/part-760-audit-alert-reservation-diagnostics.
+- The existing read-only audit operations API already returns per-guild reliability-alert reservation state, age and lease duration; the Dashboard previously omitted these diagnostics.
+- Added read-only reservation status display and age/lease details, plus clear prerequisites for alert delivery. No reclaim action or worker/API contract change.
+- Added Dashboard component tests for not-reserved, active and expired/reclaim-eligible states. CI/review/merge/production verification pending.
+- No schema migration, data deletion or infrastructure mutation.

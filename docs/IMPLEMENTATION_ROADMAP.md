@@ -7127,3 +7127,13 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Gemini review found no actionable findings; free Nemotron workflow completed without paid fallback.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED (IDs and evidence in AGENT_MEMORY/README).
 - [x] No schema migration, data deletion or infrastructure mutation.
+
+### Part 760 — Audit reliability-alert reservation diagnostics
+
+- [x] Display the existing read-only per-guild reservation state in Extended Management.
+- [x] Show reservation age against lease duration when present, including expired/reclaim-eligible state.
+- [x] Keep the control diagnostic-only; do not expose reclaim or mutation actions and do not change worker behavior.
+- [x] Explain that alert delivery requires audit notifications enabled and an audit log destination.
+- [x] Add Dashboard component tests for not-reserved, active and expired states.
+- [ ] Run CI, free AI review, merge and Railway production verification.
+- [x] No API contract, schema, migration or infrastructure change.

@@ -2665,3 +2665,10 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Issue #332 / PR #333 merged as `db501341e8e49c028e75b94cb30cf67ebdfa5ec2`. PR CI #52994966933 and post-merge CI #52995287397 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped), Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini review found no actionable findings; free Nemotron review workflow succeeded without paid fallback.
 - Railway Bot `c84337a5-2152-4647-9033-50d79c99ab4f`, API `61677ac3-327e-4311-8681-5b1687a37963`, Dashboard `5ac59373-4f95-4367-ab23-e91a3a58cbbd`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all 4/4 online, one replica each, zero warnings/criticals. Bot runtime verifier `6b91129b-36c6-437c-bf89-6e217c0846d6` found zero exception matches/60s; API verifier `3c6af855-d0fb-4fb0-8d30-c34a2784fe6f` returned HTTP 200/database connected (771 ms); Dashboard verifier `e28e8006-efee-4188-8d2d-1cf987155810` loaded SERVER MANAGEMENT.
 - No schema migration, worker behavior change, data deletion or infrastructure mutation.
+
+### Part 760 — Audit reliability-alert reservation diagnostics
+
+- Extended Management now displays the persisted per-guild reservation state returned by the existing read-only audit operations API: not reserved, active, or expired/reclaim eligible.
+- When a reservation exists, the UI shows its age against the 180-second reclaim lease. This is diagnostic only; the Dashboard does not reclaim, mutate or send alerts.
+- Clarifies that alert delivery requires audit notifications enabled and an audit log destination.
+- No schema/API contract/worker change, migration, data deletion or infrastructure mutation.

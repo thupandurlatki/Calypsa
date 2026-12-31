@@ -1963,3 +1963,10 @@ Use this checklist for every production release. CI success and production appro
 - [x] Gemini review found no actionable findings; free Nemotron review workflow completed without paid fallback.
 - [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED.
 - [x] No schema migration, data deletion or infrastructure mutation.
+
+## Part 760 — Audit reliability-alert reservation diagnostics
+
+- The existing audit operations API exposes a read-only reservation state, age and lease duration.
+- Extended Management displays the state and, when present, the elapsed age against the lease. The values distinguish not reserved, active and expired/reclaim-eligible reservations.
+- This is diagnostic only. The Dashboard does not reclaim a reservation or perform alert delivery; the bot worker retains sole ownership of those operations.
+- Alert delivery requires audit notifications enabled and an audit log channel.
