@@ -947,3 +947,28 @@ def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
             assert "member.id if member is not None else None" in prefix_source
             assert "member.mention" in slash_source
             assert "member.mention" in prefix_source
+
+
+def test_ticket_history_prefix_and_slash_commands_match_and_remain_private():
+    import inspect
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.command_parity import ticket_history_list
+
+    prefix = {command.name: command for command in PrefixCommands.ticket_prefix.commands}
+    slash = {command.name: command for command in ticket_group.commands}
+    assert "history" in prefix and "history" in slash
+    assert [parameter.name for parameter in prefix["history"].clean_params.values()] == [
+        "limit", "page", "member",
+    ]
+    assert [parameter.name for parameter in slash["history"].parameters] == [
+        "limit", "page", "member",
+    ]
+    assert "community.manage" in prefix["history"].help
+    slash_source = inspect.getsource(ticket_history_list.callback)
+    prefix_source = inspect.getsource(prefix["history"].callback)
+    for source in (slash_source, prefix_source):
+        assert "list_closed_tickets_page" in source
+        assert "format_closed_ticket_inventory" in source
+        assert "member.id if member is not None else None" in source
+    assert "interaction.response.defer(ephemeral=True)" in slash_source
+    assert "interaction.followup.send" in slash_source
