@@ -122,6 +122,7 @@ class TicketChannelFinalizationView(discord.ui.View):
                 return
             self._resolved = True
             self.disable_all_items()
+            self.stop()
             await interaction.response.edit_message(
                 content="Rechecking the closed ticket and channel before deletion…",
                 view=self,
