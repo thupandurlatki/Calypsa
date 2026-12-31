@@ -175,3 +175,98 @@ def test_case_note_payload_rejects_untrusted_extra_fields():
             "note": "Reviewed the appeal.",
             "public_reason": True,
         })
+
+
+def test_dashboard_massban_bypass_queues_bot_execution_only_with_all_permissions(monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+    from calypsa.massban_approvals import MassbanApprovalService
+    from calypsa.scheduler import SchedulerService
+
+    captured = {}
+
+    class Session:
+        @asynccontextmanager
+        async def begin(self):
+            yield self
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def create_request(self, **kwargs):
+        captured["create"] = kwargs
+        bypass = kwargs.get("bypass_approval_by") is not None
+        return SimpleNamespace(
+            id=81, status="approved" if bypass else "pending_approval",
+            expires_at=datetime(2026, 12, 31, tzinfo=UTC),
+        )
+
+    async def enqueue(self, **kwargs):
+        captured["job"] = kwargs
+        return SimpleNamespace(id=91)
+
+    monkeypatch.setattr(MassbanApprovalService, "_create_request_unchecked", create_request)
+    monkeypatch.setattr(SchedulerService, "enqueue", enqueue)
+
+    def make_client(permissions):
+        async def access(_request, _guild_id, requested):
+            captured["requested"] = requested
+            return Database(), 42, {}, permissions
+
+        app = FastAPI()
+        register_dashboard_operations_routes(app, access)
+        return TestClient(app)
+
+    payload = {
+        "target_user_ids": ["123456789012345678"],
+        "reason": "Confirmed raid",
+        "confirmation": "EXECUTE MASSBAN",
+    }
+    all_permissions = {
+        "moderation.massban": True,
+        "moderation.massban.bypass_approval": True,
+        "moderation.ban": True,
+    }
+    with make_client(all_permissions) as client:
+        response = client.post("/api/v1/guilds/100/massban-requests", json=payload)
+    assert response.status_code == 201
+    assert response.json()["status"] == "approved"
+    assert response.json()["execution_job_id"] == 91
+    assert captured["create"]["bypass_approval_by"] == 42
+    assert captured["job"]["job_type"] == "massban_execute"
+    assert captured["job"]["payload"] == {"request_id": 81, "reviewer_id": 42}
+    assert captured["job"]["idempotency_key"] == "dashboard-massban-81"
+    assert set(captured["requested"]) == set(all_permissions)
+
+    captured.clear()
+    normal_permissions = {
+        "moderation.massban": True,
+        "moderation.massban.bypass_approval": False,
+        "moderation.ban": False,
+    }
+    with make_client(normal_permissions) as client:
+        response = client.post(
+            "/api/v1/guilds/100/massban-requests",
+            json={**payload, "confirmation": "REQUEST MASSBAN"},
+        )
+    assert response.status_code == 201
+    assert response.json()["status"] == "pending_approval"
+    assert response.json()["execution_job_id"] is None
+    assert captured["create"]["bypass_approval_by"] is None
+    assert "job" not in captured
+
+    captured.clear()
+    with make_client(normal_permissions) as client:
+        response = client.post("/api/v1/guilds/100/massban-requests", json=payload)
+    assert response.status_code == 403
+    assert "moderation.massban.bypass_approval" in response.json()["detail"]
+    assert "create" not in captured
+    assert "job" not in captured
