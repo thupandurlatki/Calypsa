@@ -58,6 +58,8 @@ def format_closed_ticket_inventory(
         else:
             if closed_at.tzinfo is None:
                 closed_at = closed_at.replace(tzinfo=UTC)
+            else:
+                closed_at = closed_at.astimezone(UTC)
             closed_label = discord.utils.format_dt(closed_at, style="R")
         closer = f"<@{item.closed_by}>" if item.closed_by is not None else "Unknown"
         embed.add_field(
