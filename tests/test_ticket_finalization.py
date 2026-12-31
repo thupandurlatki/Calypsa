@@ -8,7 +8,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.community_workflows import CommunityWorkflowService
-from calypsa.database import Base
+from calypsa.models import Base
 from calypsa.ticket_finalization import TicketChannelFinalizationView, resolve_closed_ticket_channel
 
 
