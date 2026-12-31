@@ -514,4 +514,7 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Recovery path for closed tickets whose Discord channel deletion previously failed.
 - Service lookup is guild-scoped, closed-only, row-locked and uses `load_only(..., raiseload=True)` to keep transcripts unloaded.
 - Prefix/slash `ticket finalize <ticket_id>` requires `community.manage`; prefix confirmation is DM-only, slash confirmation ephemeral, and the one-shot view is bound to the requesting actor.
-- Revalidate closed ticket/channel, requester guild membership/current `community.manage` RBAC and Manage Channels before deletion; audit retry intent/outcome. Ticket rows/transcripts remain untouched. CI/review/production pending.
+- Revalidate closed ticket/channel, requester guild membership/current `community.manage` RBAC and Manage Channels before deletion; audit retry intent/outcome. Ticket rows/transcripts remain untouched.
+- PR #320 merged as `18940066f1ea709b73ad987e9b3f144d631446aa`; CI #52961727783 passed 7/7. Fixed the discord.py View helper incompatibility caught by the first CI attempt; Gemini/Nemotron reviews completed and triaged.
+- Railway Bot/API/Dashboard SUCCESS, PostgreSQL unchanged, 4/4 services online, zero warnings/criticals/recent failures. API readiness, Dashboard browser and Bot 60-second log verifiers passed; Bot logs confirmed 60 global commands, 2 guilds, scheduled worker and encrypted backup. Verifier/deployment IDs are in IMPLEMENTATION_ROADMAP.
+- No migration, Dashboard UI/API contract change, ticket/transcript mutation or destructive operation.
