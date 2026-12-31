@@ -534,5 +534,5 @@ No data, backups, branches, services or database records deleted.
 ### Part 748 implementation handoff — 2026-12-31
 - Issue #298 / branch `feat/part-748-ticket-inventory-pagination`: paginate both staff open-ticket queue and ticket-panel inventory beyond the first 25 records.
 - Shared service page validation is strict (integer 1–1,000); both command surfaces preserve the 1–25 page-size cap, page 1 default, guild-scoped ordering, community.manage authorization, early slash defer and ephemeral slash replies.
-- Regression tests cover page-two ordering/isolation, invalid page inputs, output page context and prefix/slash argument parity. README, roadmap, release checklist, Dashboard feature map and agent handoff are synchronized.
+- Regression tests cover page-two ordering/isolation, invalid page inputs, output page context and prefix/slash argument parity. README, roadmap, release checklist, Dashboard feature map and agent handoff are synchronized. Command help tells staff to keep the same page-size `limit` while navigating.
 - PR/CI/reviews/Railway verification remain pending; no migration, data/resource deletion or billing change.
