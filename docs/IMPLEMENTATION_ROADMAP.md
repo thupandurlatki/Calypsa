@@ -7089,5 +7089,12 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Use SQLAlchemy `load_only(..., raiseload=True)` so transcript and other private/non-display fields are neither selected nor lazily fetched.
 - [x] Preserve guild/status/opener filters, oldest-first deterministic ordering, page bounds and limit+1 continuation.
 - [x] Add a regression proving queue metadata remains available while transcript access raises instead of triggering a second query.
-- [ ] Complete CI, free AI review, merge and Railway production verification.
+- [x] PR #329 merged as `6156146b83f69f9f6a65f881c7d8e154d3dcf0c1`; issue #328 completed.
+- [x] PR CI #52986232954 and post-merge push CI #52986487210 passed all 7/7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore/concurrency integration, Dashboard build, security-quality and container builds. The post-merge security audit had one transient PyPI metadata lookup failure for FastAPI 0.170.9; the failed job was rerun and passed with `pip-audit --strict` reporting no known vulnerabilities and Ruff passing.
+- [x] Gemini review completed with no actionable findings. Nemotron free review was rate-limited (HTTP 429, free daily quota exhausted); no paid model/agent fallback was used.
+- [x] Railway production Bot `0de3205a-ab21-4a8e-bfab-93b9eb76f0af`, API `f00dd0ec-a97b-4ebf-a938-5b825cc241de`, Dashboard `a9d3e18e-31de-4287-863e-7579e110f8ee` all SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged and SUCCESS. Environment reports 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- [x] Bot runtime verifier `e4954abf-7c05-443a-8409-0b2c64df6351` VERIFIED: zero `Traceback|Unhandled exception` matches over 60 seconds (18 log lines).
+- [x] API readiness verifier `b784ca7a-e229-440a-aaaa-0b5887402300` VERIFIED: GET `/health/ready` returned HTTP 200 with database connected (685 ms).
+- [x] Dashboard browser verifier `ecab71ae-faf8-4471-8507-8ce228392840` VERIFIED: page loaded and displayed `SERVER MANAGEMENT`.
+- [x] No schema migration, Dashboard/API contract change, data mutation or destructive operation.
 - [x] No schema migration, command signature, prefix/slash, help, RBAC, audit, Dashboard/API contract or lifecycle change.
