@@ -32,6 +32,7 @@ from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirme
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_panels import deactivate_ticket_panel, format_ticket_panel_inventory, publish_ticket_panel
 from calypsa.ticket_history import format_closed_ticket_inventory
+from calypsa.ticket_finalization import TicketChannelFinalizationView, resolve_closed_ticket_channel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.models import CommunityTicket
@@ -2736,7 +2737,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.group(name="ticket", invoke_without_command=True)
     async def ticket_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit] [page] [status]` | `ticket list [limit] [page] [member]` | `ticket history [limit] [page] [member]` | `ticket open [reason]` | `ticket close`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit] [page] [status]` | `ticket list [limit] [page] [member]` | `ticket history [limit] [page] [member]` | `ticket finalize <ticket_id>` | `ticket open [reason]` | `ticket close`")
 
     @ticket_prefix.command(name="setup")
     async def ticket_setup_prefix(self, ctx: commands.Context, category: discord.CategoryChannel,
@@ -3124,6 +3125,38 @@ class PrefixCommands(commands.Cog):
                 mention_author=False,
             )
 
+
+    @ticket_prefix.command(name="finalize", help="Retry deletion of an already-closed ticket channel after explicit confirmation (requires community.manage).")
+    async def ticket_finalize_prefix(self, ctx: commands.Context, ticket_id: int) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return
+            try:
+                item = await CommunityWorkflowService(session).ticket_for_finalization(guild.id, ticket_id)
+            except ValueError as exc:
+                await ctx.reply(str(exc), mention_author=False)
+                return
+        if item is None:
+            await ctx.reply("No closed ticket with that ID exists in this server. Open tickets cannot be finalized.", mention_author=False)
+            return
+        channel = await resolve_closed_ticket_channel(guild, item.channel_id)
+        if channel is None:
+            await ctx.reply("The closed ticket channel is missing or is not a text channel. No action was taken.", mention_author=False)
+            return
+        if guild.me is None or not channel.permissions_for(guild.me).manage_channels:
+            await ctx.reply("I need Manage Channels in the closed ticket channel before I can offer cleanup.", mention_author=False)
+            return
+        view = TicketChannelFinalizationView(
+            bot=self.bot, database=database, guild=guild, ticket_id=item.id,
+            channel_id=item.channel_id, actor_id=actor.id,
+        )
+        view.message = await ctx.reply(
+            f"Ticket #{item.id} is already closed. Confirm deletion of {channel.mention}. "
+            "The transcript and ticket record will be preserved.",
+            view=view, mention_author=False,
+        )
 
     @commands.group(name="blacklist", invoke_without_command=True)
     async def blacklist_prefix(self, ctx: commands.Context) -> None:
