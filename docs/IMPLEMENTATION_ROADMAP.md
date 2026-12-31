@@ -7027,3 +7027,15 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Verifiers: API readiness HTTP 200/database connected in 683ms (`c1d219e8-8266-4f66-b437-00ea2357a8fa`); Dashboard browser saw SERVER MANAGEMENT (`7679ebda-3881-4fab-9d7a-f0c5c3efb18c`); Bot 60-second log verifier found zero Traceback/Unhandled exception matches (`806c9ff9-e92b-47ce-bf0e-28e725d1421b`). Bot logs confirmed 60 global commands synced, 2 guilds connected and backup upload success.
 - [x] No migration, Dashboard UI/API contract change, ticket/transcript mutation or destructive data/resource operation.
 - [x] No schema migration, API contract change, ticket/transcript mutation or destructive operation.
+
+
+### Part 753 — confirmed retry for failed ticket-channel cleanup
+
+- [x] Add a guild-scoped, row-locked lookup for closed tickets by ticket ID that loads metadata only and rejects open/foreign-guild tickets.
+- [x] Add matching `;ticket finalize <ticket_id>` and `/ticket finalize <ticket_id>`, both gated by `community.manage`.
+- [x] Require a one-shot, actor-bound confirmation; prefix sends confirmation by DM and slash uses ephemeral output. Other actors/guilds cannot confirm.
+- [x] Revalidate ticket status/ID/channel and bot Manage Channels permission immediately before deletion; reject missing/unsupported channels and preserve ticket rows/transcripts.
+- [x] Audit retry intent, success and Discord deletion failures without including transcript content.
+- [x] Add tests for closed-only/guild-scoped lookup, unloaded transcript, actor binding, DM confirmation, unsupported channel types and prefix/slash parity.
+- [ ] Implementation PR/CI, AI review and Railway production verification pending.
+- [x] No schema migration. No channel, ticket, transcript, backup, branch, service or resource is deleted during implementation/deployment; channel deletion requires the explicit confirmation button.

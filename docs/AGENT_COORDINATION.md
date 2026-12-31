@@ -571,3 +571,10 @@ No data, backups, branches, services or database records deleted.
 - PR #317 merged as `9cb7cee928995983db796266a9d1871c5c00dc88`; PR and post-merge CI passed 7/7. Gemini/Nemotron reviews completed; advisory feedback triaged with no actionable blockers.
 - Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work. API readiness, Dashboard browser and Bot 60-second log verifier passed; Bot logs confirmed 60 global commands synced, 2 guilds connected and backup upload success.
 - No migration, data/resource deletion, paid agent, VM or automation.
+
+
+### Part 753 implementation handoff — 2026-12-31
+- Issue #319 / branch `feat/part-753-confirmed-ticket-finalization`: explicit-confirmation retry for failed closed-ticket channel cleanup.
+- Only already-closed tickets in the invoking guild are eligible; transcripts are not loaded or exposed.
+- Prefix confirmation is DM-only; slash confirmation is ephemeral. The one-shot view is actor-bound, revalidates ticket/channel and Manage Channels, and records audit intent/outcome.
+- No channel is deleted during development/deployment; no ticket or transcript row is modified. CI/review/production pending.

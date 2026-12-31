@@ -507,3 +507,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #317 merged as `9cb7cee928995983db796266a9d1871c5c00dc88`; PR CI #52906851775 and post-merge CI #52907150985 passed 7/7. Gemini/Nemotron reviews completed; low-severity suggestions were triaged and no actionable blockers remain.
 - Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second verifier found zero Traceback/Unhandled exception matches. Bot logs confirmed 60 global commands synced and 2 guilds connected (deployment/verifier IDs in IMPLEMENTATION_ROADMAP).
 - No schema migration, data deletion or resource deletion.
+
+
+## Part 753 implementation handoff (2026-12-31)
+- Issue #319 / branch `feat/part-753-confirmed-ticket-finalization`.
+- Recovery path for closed tickets whose Discord channel deletion previously failed.
+- Service lookup is guild-scoped, closed-only, row-locked and uses `load_only(..., raiseload=True)` to keep transcripts unloaded.
+- Prefix/slash `ticket finalize <ticket_id>` requires `community.manage`; prefix confirmation is DM-only, slash confirmation ephemeral, and the one-shot view is bound to the requesting actor.
+- Revalidate closed ticket/channel/Manage Channels before deletion; audit retry intent/outcome. Ticket rows/transcripts remain untouched. CI/review/production pending.
