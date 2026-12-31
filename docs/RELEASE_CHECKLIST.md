@@ -1908,3 +1908,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Configured and unconfigured formatter regression tests added.
 - [x] PR #325 merged; CI #52976878588 passed all 7 jobs; Gemini/Nemotron reviews completed with no actionable findings.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness, Dashboard browser and Bot runtime verifier passed.
+
+
+## Part 756 — consistent ticket operations summary snapshot
+
+- [x] Replace separate ticket/panel aggregate queries with one guild-scoped SQL statement so all counters share one statement snapshot.
+- [x] Preserve NULL/unknown statuses in the other-ticket count; no ticket rows or transcript content are loaded.
+- [x] Add a regression asserting one database execution and correct five-counter mapping; retain existing aggregate/guild-isolation integration coverage.
+- [x] No command, prefix/slash, help, RBAC, audit, Dashboard/API, schema, migration or lifecycle change.
+- [ ] PR CI, advisory review and Railway production verification pending.

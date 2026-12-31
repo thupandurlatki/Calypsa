@@ -7067,3 +7067,12 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Verifiers: Bot 60-second log window had zero Traceback/Unhandled exception matches (`1d56209c-4018-42d5-8bb0-e5ca2276589d`); API readiness HTTP 200/database connected in 744ms (`cbdfd127-d551-4f7f-a7ee-3d14db59452f`); Dashboard browser saw SERVER MANAGEMENT (`e8ee8fda-2cd5-44c6-ae96-95b8617ae243`). Bot logs confirmed 60 global commands synced, 2 guilds connected, scheduled worker started and encrypted PostgreSQL backup uploaded.
 - [x] No schema migration, Dashboard/API mutation or destructive data/resource operation.
 
+
+
+### Part 756 — consistent ticket operations summary snapshot
+
+- [x] Replace the two independently timed aggregate queries with one SQL statement containing guild-scoped scalar count subqueries for open, closed, other-status tickets and active/inactive ticket panels.
+- [x] Preserve NULL/unknown ticket statuses in the existing “other tickets” aggregate; load no individual ticket rows or transcript content.
+- [x] Add a regression asserting exactly one database statement and correct aggregate mapping; retain the existing SQLite integration coverage for guild isolation and counts.
+- [x] No command signature, prefix/slash behavior, help text, RBAC permission, audit semantics, Dashboard/API contract, schema, migration or lifecycle changes.
+- [ ] PR CI, advisory reviews and Railway production verification pending.

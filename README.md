@@ -2625,3 +2625,11 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 - Read-only `ticket config` inspection is implemented for prefix and slash; it shows ticket category, staff role, transcript destination and update metadata only.
 - PR #325 is merged and production verification is complete; CI and Railway verifier evidence is recorded in the implementation roadmap.
+
+
+### Part 756 — consistent ticket operations summary snapshot
+
+- Ticket operations summary now obtains ticket and panel aggregate counts in one SQL statement, so all displayed counters share one database statement snapshot and no ticket/transcript rows are loaded.
+- Added a regression proving the service issues exactly one aggregate query and returns all five counts.
+- Existing guild scoping, read-only `community.manage` command behavior, prefix/slash parity and Dashboard bot-only boundary are unchanged.
+- CI and Railway production verification are pending.

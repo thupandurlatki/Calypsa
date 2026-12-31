@@ -440,28 +440,38 @@ class CommunityWorkflowService:
     async def ticket_operations_summary(self, guild_id: int) -> dict[str, int]:
         """Return guild-scoped aggregate counts without loading individual tickets or transcripts."""
         guild_id = self._validate_id(guild_id, "Guild ID")
-        ticket_rows = await self.session.execute(
-            select(CommunityTicket.status, func.count())
-            .where(CommunityTicket.guild_id == guild_id)
-            .group_by(CommunityTicket.status)
+        # One SQL statement gives every aggregate the same database snapshot and
+        # avoids loading ticket rows (especially the private transcript column).
+        ticket_scope = CommunityTicket.guild_id == guild_id
+        panel_scope = CommunityTicketPanel.guild_id == guild_id
+        statement = select(
+            select(func.count()).where(
+                ticket_scope, CommunityTicket.status == "open",
+            ).scalar_subquery().label("open_tickets"),
+            select(func.count()).where(
+                ticket_scope, CommunityTicket.status == "closed",
+            ).scalar_subquery().label("closed_tickets"),
+            select(func.count()).where(
+                ticket_scope,
+                or_(
+                    CommunityTicket.status.is_(None),
+                    CommunityTicket.status.not_in(("open", "closed")),
+                ),
+            ).scalar_subquery().label("other_tickets"),
+            select(func.count()).where(
+                panel_scope, CommunityTicketPanel.is_active.is_(True),
+            ).scalar_subquery().label("active_panels"),
+            select(func.count()).where(
+                panel_scope, CommunityTicketPanel.is_active.is_(False),
+            ).scalar_subquery().label("inactive_panels"),
         )
-        panel_rows = await self.session.execute(
-            select(CommunityTicketPanel.is_active, func.count())
-            .where(CommunityTicketPanel.guild_id == guild_id)
-            .group_by(CommunityTicketPanel.is_active)
-        )
-        tickets = {status: count for status, count in ticket_rows.all()}
-        panels = {active: count for active, count in panel_rows.all()}
-        other_tickets = sum(
-            count for status, count in tickets.items()
-            if status not in {"open", "closed"}
-        )
+        row = (await self.session.execute(statement)).one()
         return {
-            "open_tickets": tickets.get("open", 0),
-            "closed_tickets": tickets.get("closed", 0),
-            "other_tickets": other_tickets,
-            "active_panels": panels.get(True, 0),
-            "inactive_panels": panels.get(False, 0),
+            "open_tickets": int(row.open_tickets),
+            "closed_tickets": int(row.closed_tickets),
+            "other_tickets": int(row.other_tickets),
+            "active_panels": int(row.active_panels),
+            "inactive_panels": int(row.inactive_panels),
         }
 
     async def create_ticket_panel(

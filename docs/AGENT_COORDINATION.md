@@ -595,3 +595,11 @@ No data, backups, branches, services or database records deleted.
 - Part 755 adds read-only ticket configuration inspection only; no schema or Dashboard/API mutation.
 
 - Part 755 production closeout: PR #325 merged; CI 7/7; Gemini/Nemotron no actionable findings; Railway Bot/API/Dashboard/PostgreSQL SUCCESS and online; API readiness, Dashboard browser and Bot runtime verifiers passed. No schema migration or destructive operation.
+
+
+## Part 756 handoff (2026-12-31)
+- Scope: make the read-only ticket operations summary internally snapshot-consistent and reduce database round trips from two to one.
+- Branch: `feat/part-756-ticket-summary-single-snapshot`.
+- Implementation: five guild-scoped scalar count subqueries in one SELECT; no ticket/transcript rows loaded; NULL and unknown ticket statuses remain included in “other tickets”.
+- Regression: asserts one awaited database statement and the five returned counters. Existing SQLite integration test continues to cover guild scoping and aggregate semantics.
+- No command/API/Dashboard contract, permission, audit, schema, migration, or resource deletion changes. CI, review, merge and Railway production verification are pending.
