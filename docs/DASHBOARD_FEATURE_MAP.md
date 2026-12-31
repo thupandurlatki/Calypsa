@@ -210,3 +210,7 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - **Part 755:** Staff ticket configuration inspection is available as a read-only, permission-gated bot command. It reports category, staff role, transcript destination and update metadata only; no ticket records/transcripts are exposed and no Dashboard/API mutation is added.
+
+
+
+- **Part 757 (pending verification):** The open-ticket staff inventory command remains bot-only and now selects only ticket ID, guild ID, channel ID, opener ID, status and creation time. Private transcript and other omitted fields are protected with raiseload; no Dashboard/API action or transcript view is added.
