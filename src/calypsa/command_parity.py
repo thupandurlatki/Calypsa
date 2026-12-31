@@ -1304,12 +1304,12 @@ async def ticket_list(
             f"Previous: `;ticket list {limit} {page - 1}` / "
             f"`/ticket list limit:{limit} page:{page - 1}`"
         )
-    if has_more and page < 1000:
+    if has_more and tickets and page < 1000:
         navigation.append(
             f"Next: `;ticket list {limit} {page + 1}` / "
             f"`/ticket list limit:{limit} page:{page + 1}`"
         )
-    elif has_more:
+    elif has_more and tickets:
         navigation.append("More tickets exist, but the maximum page (1,000) has been reached.")
     if navigation:
         embed.description = (embed.description or "") + "\n" + " · ".join(navigation)

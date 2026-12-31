@@ -926,3 +926,6 @@ def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
         expected_method = "list_ticket_panels_page" if name == "panels" else "list_open_tickets_page"
         assert expected_method in slash_source and "has_more" in slash_source
         assert expected_method in prefix_source and "has_more" in prefix_source
+        if name == "list":
+            assert "if has_more and tickets" in slash_source
+            assert "if has_more and tickets" in prefix_source
