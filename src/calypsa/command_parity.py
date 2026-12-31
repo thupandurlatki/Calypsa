@@ -16,7 +16,7 @@ from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirme
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_panels import deactivate_ticket_panel, format_ticket_panel_inventory, publish_ticket_panel
 from calypsa.ticket_history import format_closed_ticket_inventory
-from calypsa.ticket_stats import format_ticket_operations_summary
+from calypsa.ticket_stats import format_ticket_configuration, format_ticket_operations_summary
 from calypsa.ticket_finalization import TicketChannelFinalizationView, resolve_closed_ticket_channel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
@@ -1183,6 +1183,18 @@ async def ticket_setup(interaction: discord.Interaction, category: discord.Categ
     async with db.session() as session:
         await CommunityWorkflowService(session).configure_tickets(guild.id, actor.id, category.id, staff_role.id, transcript_channel.id if transcript_channel else None)
     await interaction.response.send_message("Ticket settings saved.", ephemeral=True)
+
+
+@ticket_group.command(name="config", description="Show the current ticket routing configuration.")
+async def ticket_config(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        settings = await CommunityWorkflowService(session).ticket_settings(guild.id)
+    await interaction.followup.send(embed=format_ticket_configuration(settings), ephemeral=True)
 
 
 @ticket_group.command(name="panel", description="Publish a persistent button for members to open private tickets.")
