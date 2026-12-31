@@ -464,5 +464,5 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 ## Part 748 implementation handoff (2026-12-31)
 - Issue #298 / branch `feat/part-748-ticket-inventory-pagination`.
 - Added strict bounded page support to guild-scoped open-ticket and ticket-panel list services; prefix/slash commands now accept `limit` and `page` while retaining community.manage, slash early defer and ephemeral output.
-- Added regression coverage for page 2 ordering/isolation, invalid page validation, panel page rendering and command parameter parity. Documentation/roadmap/release checklist/Dashboard feature map updated.
+- Added regression coverage for page 2 ordering/isolation, invalid page validation, panel page rendering and command parameter parity. Documentation/roadmap/release checklist/Dashboard feature map updated. Help documents that the page-size `limit` must stay constant while navigating.
 - PR, CI, independent review and Railway production verification are pending. No schema migration, API contract change, data deletion or resource deletion.
