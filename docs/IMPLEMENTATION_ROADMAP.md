@@ -6983,5 +6983,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add exact previous/next prefix and slash command hints to both staff inventories; explain when additional records exist beyond the page-1,000 cap.
 - [x] Preserve `community.manage`, slash early defer/ephemeral responses, metadata-only output, transcript privacy and read-only audit semantics.
 - [x] Add regression tests for continuation detection, final pages, list-only compatibility, navigation output and prefix/slash parity.
-- [ ] PR/CI/AI review and Railway production verification pending.
+- [x] PR #305 merged as `ced82f88de8f612977e315efab806f75badaffab`; PR CI #52897484450 passed all 7/7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds). Gemini review found no actionable issues; Nemotron's low-severity edge-case feedback was triaged and the empty-result next-page guard/test were added.
+- [x] Railway Bot `092620a9-1dd4-4e16-b2d0-acc8bba8ca17`, API `6c74bb82-086b-4013-97a2-799ea2829225`, Dashboard `563bfca3-e5d3-4689-9219-33ad2b0b40ba`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all four services online, zero warnings/criticals/recent failures.
+- [x] Verifiers: API readiness HTTP 200/database connected (`afad46bb-81e4-46b2-9c79-12f31da5b87f`); Dashboard browser saw SERVER MANAGEMENT (`5d171311-00a1-4b9b-a7fa-7903ac073a7b`); Bot 60-second log window had zero Traceback/Unhandled exception matches (`541e88d7-cf93-4770-b077-1edd503723d7`).
 - [x] No schema migration, Dashboard/API contract change or destructive operation.

@@ -1844,4 +1844,5 @@ Use this checklist for every production release. CI success and production appro
 - [x] Render exact previous/next prefix and slash commands; show the page-1,000 boundary when more records remain.
 - [x] Keep guild isolation, deterministic ordering, bounded inputs, community.manage RBAC, early slash defer, ephemeral output and transcript privacy.
 - [x] Add tests for has-more, final page, formatter navigation, maximum page and prefix/slash command wiring.
-- [ ] CI, AI reviews and Railway production verification pending.
+- [x] PR #305 merged; CI #52897484450 passed 7/7 jobs; Gemini and Nemotron reviews completed, with low-severity empty-result navigation feedback addressed.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness/database, Dashboard browser UI and Bot 60-second log verifier passed (verifier IDs recorded in the implementation roadmap).
