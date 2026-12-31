@@ -2886,14 +2886,14 @@ class PrefixCommands(commands.Cog):
         if navigation:
             embed.description = (embed.description or "") + "\n" + " · ".join(navigation)
         for item in tickets:
-                opened = item.created_at
-                if opened.tzinfo is None:
-                    opened = opened.replace(tzinfo=UTC)
-                embed.add_field(
-                    name=f"Ticket #{item.id}",
-                    value=f"<#{item.channel_id}> · <@{item.opener_id}> · {discord.utils.format_dt(opened, style='R')}",
-                    inline=False,
-                )
+            opened = item.created_at
+            if opened.tzinfo is None:
+                opened = opened.replace(tzinfo=UTC)
+            embed.add_field(
+                name=f"Ticket #{item.id}",
+                value=f"<#{item.channel_id}> · <@{item.opener_id}> · {discord.utils.format_dt(opened, style='R')}",
+                inline=False,
+            )
         await ctx.reply(embed=embed, mention_author=False)
 
     @ticket_prefix.command(name="open")
