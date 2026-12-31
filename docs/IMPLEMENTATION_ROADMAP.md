@@ -7083,7 +7083,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 
 
-## Phase 10 — Community tickets (Part 757): Keep private transcripts out of staff queue queries
+### Part 757 — open ticket staff queue metadata-only query
 
 - [x] Restrict the open-ticket staff inventory query to the metadata required by its formatter: ticket ID, guild ID, channel ID, opener ID, status and creation time.
 - [x] Use SQLAlchemy `load_only(..., raiseload=True)` so transcript and other private/non-display fields are neither selected nor lazily fetched.
@@ -7101,7 +7101,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 
 
-## Phase 10 — Community moderation (Part 758): Dashboard massban approval bypass
+### Part 758 — Dashboard massban approval bypass
 
 - [x] Expose `can_bypass_massban` only when massban, bypass-approval and ban permissions are all granted; owner access follows the existing RBAC owner policy.
 - [x] Add an explicit Dashboard toggle and distinct `EXECUTE MASSBAN` typed confirmation; preserve the existing independent `REQUEST MASSBAN` path.
