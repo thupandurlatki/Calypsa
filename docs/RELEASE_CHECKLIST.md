@@ -1834,4 +1834,5 @@ Use this checklist for every production release. CI success and production appro
 - [x] Validate page 1–1,000 before database access and keep guild isolation/deterministic ordering.
 - [x] Keep prefix/slash parity, `community.manage` RBAC, slash early defer, ephemeral replies, dynamic help and private transcript boundaries; tell staff to keep the same page size while navigating.
 - [x] Add page-two, invalid-input, rendering and command-parameter parity regression tests.
-- [ ] CI/reviews and Railway Bot/API/Dashboard/PostgreSQL verification pending.
+- [x] PR #300 merged; PR and post-merge CI passed 7/7 jobs; Gemini and Nemotron reviews found no actionable findings.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness/database, Dashboard browser UI and Bot runtime verifiers passed (IDs recorded in the implementation roadmap and AGENT_MEMORY).
