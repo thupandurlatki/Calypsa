@@ -118,6 +118,8 @@ def test_ticket_panel_inventory_displays_only_panel_metadata():
     assert "No inactive ticket panels are registered on page 2" in inactive_empty
     assert "Previous: `;ticket panels 5 1 inactive`" in inactive_empty
     assert "/ticket panels limit:5 page:1 status:inactive" in inactive_empty
+    with pytest.raises(ValueError):
+        format_ticket_panel_inventory([], status=None)
     inconsistent_empty = format_ticket_panel_inventory([], page=2, limit=10, has_more=True)
     assert "Previous: `;ticket panels 10 1`" in inconsistent_empty
     assert "Next:" not in inconsistent_empty

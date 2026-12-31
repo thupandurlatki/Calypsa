@@ -457,7 +457,10 @@ class CommunityWorkflowService:
             conditions.append(CommunityTicketPanel.is_active.is_(True))
         elif status == "inactive":
             conditions.append(CommunityTicketPanel.is_active.is_(False))
-        # "all" intentionally leaves the guild-only filter unchanged.
+        elif status == "all":
+            pass
+        else:
+            raise ValueError("Ticket panel status must be one of: all, active, inactive.")
         result = await self.session.scalars(
             select(CommunityTicketPanel).where(*conditions).order_by(
                 CommunityTicketPanel.created_at.desc(),

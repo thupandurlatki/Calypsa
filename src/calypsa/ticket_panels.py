@@ -150,7 +150,7 @@ def format_ticket_panel_inventory(
         "active": "Active ticket panels",
         "inactive": "Inactive ticket panels",
     }
-    if status not in titles:
+    if type(status) is not str or status not in titles:
         raise ValueError("Ticket panel status must be one of: all, active, inactive.")
     title = titles[status]
     if not panels:
