@@ -2668,7 +2668,8 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 ### Part 760 — Audit reliability-alert reservation diagnostics
 
-- Extended Management now displays the persisted per-guild reservation state returned by the existing read-only audit operations API: not reserved, active, or expired/reclaim eligible.
-- When a reservation exists, the UI shows its age against the 180-second reclaim lease. This is diagnostic only; the Dashboard does not reclaim, mutate or send alerts.
-- Clarifies that alert delivery requires audit notifications enabled and an audit log destination.
+- Extended Management displays the persisted per-guild reservation state returned by the existing read-only audit operations API: not reserved, active, or expired/reclaim eligible. When a reservation exists, it shows age against the 180-second reclaim lease.
+- The diagnostic is read-only: the Dashboard does not reclaim, mutate or send alerts. The UI also explains that alert delivery requires audit notifications enabled and an audit log destination.
+- Issue #334 / PR #335 merged as `d68f6648d6303f2c7c00b7e11495fe13c2accbab`. PR CI #52996574376 and post-merge CI #52996877493 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped), Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable issues; no paid fallback used.
+- Railway Bot `26cf1106-4125-437d-93d4-d418e4c60502`, API `c368d901-da7c-4ce4-afe8-ef3355bb8e70`, Dashboard `45d4dee6-99f0-451f-888d-84b892b28bcf`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all 4/4 online, one replica each, zero warnings/criticals. Bot verifier `b6cbd3fe-5ea9-4e52-9ed8-ba903403035f` found zero exception matches/60s; API verifier `d31fcbe6-2665-4d15-a50f-bf590ede4556` returned HTTP 200/database connected (702 ms); Dashboard verifier `71fb9fa8-98ee-45f5-ba07-a808e2d0df27` loaded SERVER MANAGEMENT.
 - No schema/API contract/worker change, migration, data deletion or infrastructure mutation.

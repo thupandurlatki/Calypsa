@@ -7135,5 +7135,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Keep the control diagnostic-only; do not expose reclaim or mutation actions and do not change worker behavior.
 - [x] Explain that alert delivery requires audit notifications enabled and an audit log destination.
 - [x] Add Dashboard component tests for not-reserved, active and expired states.
-- [ ] Run CI, free AI review, merge and Railway production verification.
-- [x] No API contract, schema, migration or infrastructure change.
+- [x] Issue #334 / PR #335 merged as `d68f6648d6303f2c7c00b7e11495fe13c2accbab`.
+- [x] PR CI #52996574376 and post-merge CI #52996877493 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed.
+- [x] Gemini and Nemotron reviews found no actionable issues; no paid fallback used.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED (IDs and evidence in AGENT_MEMORY/README).
+- [x] No API contract, schema, migration, data deletion or infrastructure change.

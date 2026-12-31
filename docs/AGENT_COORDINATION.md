@@ -642,9 +642,11 @@ No data, backups, branches, services or database records deleted.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals. Bot/API/Dashboard verifiers all VERIFIED; evidence and deployment IDs are in AGENT_MEMORY/README.
 - No schema migration, data deletion or infrastructure mutation.
 
-## Part 760 handoff (2026-12-31)
+## Part 760 — completed
 
-- Issue #334: display existing audit reliability-alert reservation diagnostics in Extended Management.
-- The Dashboard shows the API's read-only not-reserved/active/expired state and age versus lease duration; no reservation reclaim or alert-send mutation is exposed.
+- Issue #334 / PR #335 merged to main as `d68f6648d6303f2c7c00b7e11495fe13c2accbab`.
+- Dashboard displays read-only reservation state and age versus lease duration, including expired/reclaim-eligible state; no reclaim or alert-send mutation is exposed.
 - Alert delivery prerequisites (audit notifications enabled and destination configured) are explained.
-- Component tests cover not-reserved, active and expired states. Awaiting CI/review/production verification.
+- PR and post-merge CI passed 7/7; all three Python versions passed 1,634 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container jobs passed. Gemini and Nemotron reviews found no actionable issues.
+- Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals. Bot/API/Dashboard verifiers all VERIFIED; deployment IDs and evidence are recorded in AGENT_MEMORY/README.
+- No API contract, schema, migration, data deletion or infrastructure mutation.

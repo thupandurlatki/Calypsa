@@ -585,10 +585,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway Bot `c84337a5-2152-4647-9033-50d79c99ab4f`, API `61677ac3-327e-4311-8681-5b1687a37963`, Dashboard `5ac59373-4f95-4367-ab23-e91a3a58cbbd`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `6b91129b-36c6-437c-bf89-6e217c0846d6` zero exception matches/60s; API verifier `3c6af855-d0fb-4fb0-8d30-c34a2784fe6f` HTTP 200/database connected (771 ms); Dashboard verifier `e28e8006-efee-4188-8d2d-1cf987155810` displayed SERVER MANAGEMENT.
 - No schema migration, worker behavior change, data deletion or infrastructure mutation.
 
-## Part 760 handoff (2026-12-31)
+## Part 760 completed (2026-12-31) — Audit reliability-alert reservation diagnostics
 
-- Issue #334 / branch feat/part-760-audit-alert-reservation-diagnostics.
-- The existing read-only audit operations API already returns per-guild reliability-alert reservation state, age and lease duration; the Dashboard previously omitted these diagnostics.
-- Added read-only reservation status display and age/lease details, plus clear prerequisites for alert delivery. No reclaim action or worker/API contract change.
-- Added Dashboard component tests for not-reserved, active and expired/reclaim-eligible states. CI/review/merge/production verification pending.
-- No schema migration, data deletion or infrastructure mutation.
+- Issue #334 / PR #335 merged to main as `d68f6648d6303f2c7c00b7e11495fe13c2accbab`.
+- Extended Management displays the existing per-guild reservation state and age against its lease (not reserved, active, expired/reclaim eligible). It remains strictly read-only; no reclaim action or worker/API contract change.
+- Alert delivery prerequisites (audit notifications enabled and audit log destination) are now explicit in the UI.
+- Component tests cover all three reservation states and assert no reclaim action is offered.
+- PR CI #52996574376 and post-merge CI #52996877493 passed 7/7. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable issues; no paid fallback used.
+- Railway Bot `26cf1106-4125-437d-93d4-d418e4c60502`, API `c368d901-da7c-4ce4-afe8-ef3355bb8e70`, Dashboard `45d4dee6-99f0-451f-888d-84b892b28bcf`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `b6cbd3fe-5ea9-4e52-9ed8-ba903403035f` zero exception matches/60s; API verifier `d31fcbe6-2665-4d15-a50f-bf590ede4556` HTTP 200/database connected (702 ms); Dashboard verifier `71fb9fa8-98ee-45f5-ba07-a808e2d0df27` displayed SERVER MANAGEMENT.
+- No API contract, schema, migration, data deletion or infrastructure mutation.

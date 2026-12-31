@@ -1970,3 +1970,9 @@ Use this checklist for every production release. CI success and production appro
 - Extended Management displays the state and, when present, the elapsed age against the lease. The values distinguish not reserved, active and expired/reclaim-eligible reservations.
 - This is diagnostic only. The Dashboard does not reclaim a reservation or perform alert delivery; the bot worker retains sole ownership of those operations.
 - Alert delivery requires audit notifications enabled and an audit log channel.
+
+- [x] Issue #334 / PR #335 merged as `d68f6648d6303f2c7c00b7e11495fe13c2accbab`.
+- [x] PR CI #52996574376 and post-merge CI #52996877493 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container jobs passed.
+- [x] Gemini and Nemotron reviews found no actionable issues; no paid fallback used.
+- [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED.
+- [x] No API contract, schema, migration, data deletion or infrastructure mutation.
