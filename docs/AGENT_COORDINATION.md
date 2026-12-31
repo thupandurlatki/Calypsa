@@ -632,3 +632,10 @@ No data, backups, branches, services or database records deleted.
 - PR and post-merge CI passed 7/7; each Python 3.11–3.13 suite passed 1,633 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container jobs passed. Gemini review had no actionable findings.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals. Bot/API/Dashboard verifiers all VERIFIED; IDs and evidence are recorded in AGENT_MEMORY and README.
 - No schema migration, data deletion or infrastructure change.
+
+## Part 759 handoff (2026-12-31)
+
+- Issue #332: expose the already-supported audit reliability alert toggle and cooldown in Extended Management.
+- Dashboard state now hydrates from the selected guild and resets on guild change. Alert settings have their own save form, independent from destination/retention.
+- API enforces strict integer cooldown bounds (60–86,400 seconds), defaulting to 900 only when omitted.
+- Added UI coverage for hydration/save isolation and logs.manage gating, plus strict payload validation. Awaiting CI/review/production verification.

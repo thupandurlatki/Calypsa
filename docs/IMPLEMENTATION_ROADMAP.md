@@ -7114,3 +7114,13 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Gemini review found no actionable findings; no paid agent/model was used.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all online (4/4, one replica each, zero warnings/criticals); deployments and verifier IDs are recorded in README and AGENT_MEMORY.
 - [x] No schema migration, data deletion or infrastructure change.
+
+### Part 759 — Dashboard audit reliability-alert tuning
+
+- [x] Hydrate audit destination, retention, alert enabled state and cooldown from the selected guild; reset/hydrate state across guild switches.
+- [x] Add a separate logs.manage-gated alert settings form with a 60–86,400 second cooldown.
+- [x] Keep alert configuration saves separate from destination/retention saves so ordinary audit settings edits do not reset reliability reservations.
+- [x] Enforce strict cooldown bounds at the API payload boundary; use 900 seconds only when the field is omitted.
+- [x] Add backend payload validation and Dashboard component tests for hydration, save isolation and permission gating.
+- [ ] Run CI, free AI review, merge and Railway production verification.
+- [x] No schema migration or destructive operation.

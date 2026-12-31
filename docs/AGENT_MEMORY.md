@@ -573,3 +573,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway Bot `a7178e55-1a5c-4ce1-9f55-533bc689319f`, API `a9c9957f-8aa8-4cee-aa4b-4a3003d64712`, Dashboard `f3846ad8-fd68-4bd9-9957-92899c3e5b22`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals.
 - Verified Bot runtime `fe7be899-23ac-4560-a210-75bf511149b5` (zero exception matches/60s), API readiness `754f5288-9389-48cc-b7c2-2973d81b6b78` (HTTP 200, database connected, 758 ms), Dashboard browser `fd3e5b05-7d00-446b-bbec-20214f58981b` (SERVER MANAGEMENT visible). The browser smoke check verified page load; the permission-specific toggle is covered by the Dashboard component test.
 - No schema migration, data deletion or infrastructure change.
+
+## Part 759 implementation handoff (2026-12-31)
+
+- Issue #332 / branch feat/part-759-audit-reliability-alert-controls.
+- The Dashboard previously displayed reliability alert status but did not expose the existing API-supported enabled/cooldown controls.
+- Added selected-guild hydration and reset for audit channel, retention, alert enabled state and cooldown. Added a separate logs.manage-gated alert settings form; destination/retention saves remain independent.
+- API payload cooldown is strictly bounded to 60–86,400 seconds; omission alone selects the 900-second default.
+- Added backend payload and Dashboard component regression coverage. CI/review/merge/production verification pending.
+- No schema migration, worker behavior change, data deletion or infrastructure mutation.

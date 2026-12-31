@@ -204,7 +204,7 @@ class AuditSettingsPayload(_StrictPayload):
     enabled: StrictBool = True
     retention_days: StrictInt | None = None
     reliability_alerts_enabled: StrictBool | None = None
-    reliability_cooldown_seconds: StrictInt | None = None
+    reliability_cooldown_seconds: StrictInt | None = Field(default=None, ge=60, le=86400)
 
 
 class AuditRetryPayload(_StrictPayload):
@@ -1980,7 +1980,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 if payload.reliability_alerts_enabled is not None:
                     settings = await service.configure_reliability_alerts(
                         guild_id, actor_id, payload.reliability_alerts_enabled,
-                        payload.reliability_cooldown_seconds or 900,
+                        payload.reliability_cooldown_seconds if payload.reliability_cooldown_seconds is not None else 900,
                     )
             return {"saved": True, "enabled": bool(settings.enabled) if settings else False}
         except (ValueError, SQLAlchemyError) as exc:
