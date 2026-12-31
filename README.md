@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 760 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 761 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2673,3 +2673,13 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Issue #334 / PR #335 merged as `d68f6648d6303f2c7c00b7e11495fe13c2accbab`. PR CI #52996574376 and post-merge CI #52996877493 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped), Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable issues; no paid fallback used.
 - Railway Bot `26cf1106-4125-437d-93d4-d418e4c60502`, API `c368d901-da7c-4ce4-afe8-ef3355bb8e70`, Dashboard `45d4dee6-99f0-451f-888d-84b892b28bcf`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all 4/4 online, one replica each, zero warnings/criticals. Bot verifier `b6cbd3fe-5ea9-4e52-9ed8-ba903403035f` found zero exception matches/60s; API verifier `d31fcbe6-2665-4d15-a50f-bf590ede4556` returned HTTP 200/database connected (702 ms); Dashboard verifier `71fb9fa8-98ee-45f5-ba07-a808e2d0df27` loaded SERVER MANAGEMENT.
 - No schema/API contract/worker change, migration, data deletion or infrastructure mutation.
+
+
+### Part 761 — audit notification queue-age snapshot
+
+- Combined the oldest pending-notification timestamp and oldest processing-claim timestamp into one guild-scoped SQL statement using conditional `MIN(CASE...)` aggregates. This reduces `notification_statistics` from five aggregate round-trips to four while preserving the statistics payload, threshold semantics and timezone handling.
+- Added a regression asserting the method executes four statements and computes both queue-age aggregates in the same statement; the SQLAlchemy event listener is always removed in `finally`.
+- Issue #336 / PR #337 merged as `20765de05d2e3a3ceaf72e4d70cfdbdf9e315e66`; PR CI #53000255337 and post-merge CI #53000576627 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); PostgreSQL restore/integration, Dashboard tests/build, security-quality and container builds passed.
+- Gemini review of the final commit found no actionable findings. Nemotron's free OpenRouter endpoint was rate-limited (HTTP 429, daily free quota exhausted); paid fallback was skipped.
+- Railway Bot `21875bf1-9b97-44d6-af2f-86b800fa43bd`, API `8cc9cd6d-5ac0-4a3b-8815-a6a76998db62`, Dashboard `d8998104-22aa-4ee2-afe5-2aedcc054840`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `4bca0fdb-f0e8-4a93-9a1e-190719d952d4` found zero exception matches/60s; API verifier `39bafa6d-e90d-4423-ac8e-ec24aecc223c` returned HTTP 200/database connected (846 ms); Dashboard verifier `2f1f5e16-dc86-405f-a10f-3ff3ca7294e8` displayed SERVER MANAGEMENT.
+- No schema/API contract/command/RBAC/help/audit-event/lifecycle change, migration, data deletion or infrastructure mutation. Dashboard was redeployed and verified; no Dashboard UI change was required for this backend optimization.

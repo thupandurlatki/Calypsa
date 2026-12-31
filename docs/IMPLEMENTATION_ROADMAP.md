@@ -7140,3 +7140,16 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Gemini and Nemotron reviews found no actionable issues; no paid fallback used.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED (IDs and evidence in AGENT_MEMORY/README).
 - [x] No API contract, schema, migration, data deletion or infrastructure change.
+
+
+### Part 761 — audit notification queue-age snapshot
+
+- [x] Replace two separate queue-age scalar queries with one guild-scoped SELECT using conditional MIN(CASE...) aggregates.
+- [x] Preserve the notification statistics response, guild scoping, 60s/120s inclusive thresholds, fractional-second flooring and timezone behavior.
+- [x] Add a regression asserting four total aggregate statements and one shared queue-age statement; remove the SQLAlchemy event listener in a finally block.
+- [x] No command signature, prefix/slash parity, dynamic help, RBAC, audit event, Dashboard/API contract, schema, migration or lifecycle change.
+- [x] Issue #336 / PR #337 merged as `20765de05d2e3a3ceaf72e4d70cfdbdf9e315e66`.
+- [x] PR CI #53000255337 and post-merge CI #53000576627 passed all 7 jobs. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); PostgreSQL integration, Dashboard, security-quality and container jobs passed.
+- [x] Gemini review found no actionable findings. Nemotron free endpoint was rate-limited (HTTP 429); no paid fallback used.
+- [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals. Bot/API/Dashboard verifiers VERIFIED; deployment IDs and evidence are recorded in README/AGENT_MEMORY.
+- [x] No schema migration, data deletion or infrastructure mutation.

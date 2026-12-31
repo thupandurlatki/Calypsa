@@ -222,3 +222,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - **Part 759:** Extended Management exposes the existing per-guild audit reliability-alert toggle and cooldown (60–86,400 seconds). Current settings hydrate on server selection; a dedicated save path prevents unrelated destination/retention edits from resetting alert reservations. The API validates the cooldown strictly.
 
 - **Part 760:** The audit operations panel surfaces the existing read-only reservation state and age versus lease duration, including expired/reclaim-eligible reservations. It does not add a reclaim action or change worker ownership.
+
+
+- **Part 761:** Audit notification reliability statistics now calculate the oldest pending and processing queue timestamps in one guild-scoped SQL statement, reducing aggregate round-trips from five to four. Alert thresholds, statistics shape, timezone semantics and guild isolation remain unchanged. No Dashboard/API UI or contract change was required.

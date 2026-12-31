@@ -650,3 +650,14 @@ No data, backups, branches, services or database records deleted.
 - PR and post-merge CI passed 7/7; all three Python versions passed 1,634 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container jobs passed. Gemini and Nemotron reviews found no actionable issues.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals. Bot/API/Dashboard verifiers all VERIFIED; deployment IDs and evidence are recorded in AGENT_MEMORY/README.
 - No API contract, schema, migration, data deletion or infrastructure mutation.
+
+
+## Part 761 — completed
+
+- Issue #336 / PR #337 merged as `20765de05d2e3a3ceaf72e4d70cfdbdf9e315e66`.
+- Audit reliability statistics now compute pending and processing queue ages in one guild-scoped SQL statement, reducing aggregate round-trips from five to four while preserving the response and alert thresholds.
+- Regression covers query count and shared snapshot; listener cleanup is guaranteed in `finally`.
+- PR/post-merge CI passed 7/7; Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); PostgreSQL, Dashboard, security-quality and container checks passed.
+- Gemini review had no actionable findings. Nemotron free endpoint was rate-limited (HTTP 429); no paid fallback was used.
+- Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals; Bot/API/Dashboard verifiers VERIFIED.
+- No API/schema/migration, command/RBAC/help/audit-event/lifecycle change, data deletion or infrastructure mutation.

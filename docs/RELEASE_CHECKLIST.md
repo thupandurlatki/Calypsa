@@ -1976,3 +1976,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Gemini and Nemotron reviews found no actionable issues; no paid fallback used.
 - [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED.
 - [x] No API contract, schema, migration, data deletion or infrastructure mutation.
+
+
+## Part 761 — audit notification queue-age snapshot
+
+- `AuditLogService.notification_statistics` now calculates the oldest pending and processing timestamps in one guild-scoped SQL statement using conditional MIN aggregates.
+- This reduces aggregate round-trips from five to four without changing returned fields, alert thresholds, timezone normalization or guild isolation.
+- Regression asserts the query count and shared timestamp statement; the event listener is cleaned up in `finally`.
+- [x] Issue #336 / PR #337 merged as `20765de05d2e3a3ceaf72e4d70cfdbdf9e315e66`.
+- [x] PR and post-merge CI passed 7/7; all three Python versions passed 1,634 tests (44 skipped), PostgreSQL integration, Dashboard, security-quality and container checks passed.
+- [x] Gemini found no actionable findings; Nemotron free endpoint was rate-limited and no paid fallback was used.
+- [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals; all three runtime/readiness/browser verifiers VERIFIED.
+- [x] No command/RBAC/help/audit-event/Dashboard/API/schema/migration/lifecycle or destructive data changes.

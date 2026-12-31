@@ -594,3 +594,14 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52996574376 and post-merge CI #52996877493 passed 7/7. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable issues; no paid fallback used.
 - Railway Bot `26cf1106-4125-437d-93d4-d418e4c60502`, API `c368d901-da7c-4ce4-afe8-ef3355bb8e70`, Dashboard `45d4dee6-99f0-451f-888d-84b892b28bcf`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `b6cbd3fe-5ea9-4e52-9ed8-ba903403035f` zero exception matches/60s; API verifier `d31fcbe6-2665-4d15-a50f-bf590ede4556` HTTP 200/database connected (702 ms); Dashboard verifier `71fb9fa8-98ee-45f5-ba07-a808e2d0df27` displayed SERVER MANAGEMENT.
 - No API contract, schema, migration, data deletion or infrastructure mutation.
+
+
+## Part 761 completed (2026-12-31) — audit notification queue-age snapshot
+
+- Issue #336 / PR #337 merged to main as `20765de05d2e3a3ceaf72e4d70cfdbdf9e315e66`.
+- `AuditLogService.notification_statistics` now calculates oldest pending and processing timestamps together using one guild-scoped conditional-aggregate SELECT, reducing five aggregate round-trips to four.
+- Response fields, guild isolation, 60s/120s inclusive thresholds, fractional-second flooring and timezone behavior are unchanged. Test asserts query count and shared queue-age statement; event listener cleanup is protected by `finally`.
+- PR CI #53000255337 and post-merge CI #53000576627 passed 7/7. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); PostgreSQL integration, Dashboard tests/build, security-quality and container builds passed.
+- Gemini review of final commit found no actionable findings. Nemotron free OpenRouter endpoint returned HTTP 429 because the daily free quota was exhausted; paid fallback was skipped.
+- Railway Bot `21875bf1-9b97-44d6-af2f-86b800fa43bd`, API `8cc9cd6d-5ac0-4a3b-8815-a6a76998db62`, Dashboard `d8998104-22aa-4ee2-afe5-2aedcc054840`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `4bca0fdb-f0e8-4a93-9a1e-190719d952d4` zero exception matches/60s; API verifier `39bafa6d-e90d-4423-ac8e-ec24aecc223c` HTTP 200/database connected (846 ms); Dashboard verifier `2f1f5e16-dc86-405f-a10f-3ff3ca7294e8` displayed SERVER MANAGEMENT.
+- No command, prefix/slash, help, RBAC, audit-event, Dashboard/API contract, schema, migration, lifecycle, data deletion or infrastructure mutation. Dashboard was redeployed and verified; no UI change was required.
