@@ -7103,11 +7103,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 ### Part 758 — Dashboard massban approval bypass
 
-- [x] Expose `can_bypass_massban` only when massban, bypass-approval and ban permissions are all granted; owner access follows the existing RBAC owner policy.
-- [x] Add an explicit Dashboard toggle and distinct `EXECUTE MASSBAN` typed confirmation; preserve the existing independent `REQUEST MASSBAN` path.
-- [x] Persist a pre-approved request with a private internal bypass marker and a `massban_execute` job atomically; no direct Discord action from the API service.
-- [x] Bot worker claim revalidates the exact marker, bypass/ban RBAC, actor membership, actor Discord permissions and bot Ban Members permission.
-- [x] Keep normal self-approval denied; only the exact bypass marker permits same-actor execution. Preserve one-shot claim, per-target result persistence and no-auto-replay behavior.
+- [x] Expose `can_bypass_massban` only when `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` are all granted; owner access follows existing RBAC.
+- [x] Add an explicit Dashboard toggle and distinct `EXECUTE MASSBAN` typed confirmation; preserve the independent `REQUEST MASSBAN` path.
+- [x] Persist a pre-approved request with an exact internal bypass marker and enqueue the existing `massban_execute` job atomically; no direct Discord action from the API service.
+- [x] Bot worker claim revalidates all three Calypsa permissions, the exact marker, actor membership, actor Discord permissions and bot Ban Members permission.
+- [x] Keep ordinary self-approval denied; only the exact bypass marker permits requester-as-reviewer. Preserve one-shot claim, per-target result persistence and no-auto-replay.
 - [x] Add service, worker-claim, API permission/queue and Dashboard UI regression coverage.
-- [ ] Complete CI, free AI review, merge and Railway production verification.
-- [x] No schema migration or destructive data/infrastructure operation.
+- [x] Issue #330 / PR #331 merged as `8bb980cc2feba31ab7bf16169cc512e606f7f47a`.
+- [x] PR CI #52988867345 and post-merge CI #52989181913 passed 7/7 jobs; Python 3.11–3.13 each passed 1,633 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container checks passed.
+- [x] Gemini review found no actionable findings; no paid agent/model was used.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all online (4/4, one replica each, zero warnings/criticals); deployments and verifier IDs are recorded in README and AGENT_MEMORY.
+- [x] No schema migration, data deletion or infrastructure change.

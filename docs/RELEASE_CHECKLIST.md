@@ -1937,10 +1937,16 @@ Use this checklist for every production release. CI success and production appro
 
 
 
-## Part 758 — Dashboard massban bypass (verification pending)
+## Part 758 — Dashboard massban bypass
 
-- [x] Dashboard permission projection includes a bypass capability only when `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` are all granted.
-- [x] Add explicit `EXECUTE MASSBAN` confirmation and queue bot-worker execution atomically with the approved request; ordinary `REQUEST MASSBAN` remains independent-review-only.
-- [x] Worker claim revalidates bypass marker, RBAC and Discord permissions; self-approval remains denied for ordinary requests.
-- [x] Add service, route, permission-denial and Dashboard UI regression tests.
-- [ ] CI, free AI review, merge and Railway verification pending.
+- [x] Dashboard permission projection requires `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban`; guild owners follow existing RBAC.
+- [x] Explicit `EXECUTE MASSBAN` toggle and typed confirmation; ordinary `REQUEST MASSBAN` still requires independent review.
+- [x] API atomically creates the marked pre-approved request and existing bot-worker job; no direct Discord ban from API.
+- [x] Worker revalidates all three Calypsa permissions, marker, actor membership and actor/bot Discord permissions; normal self-review remains blocked.
+- [x] Service, worker, API and Dashboard UI regression coverage.
+- [x] PR #331 merged as `8bb980cc2feba31ab7bf16169cc512e606f7f47a`; issue #330 completed.
+- [x] PR CI #52988867345 and post-merge CI #52989181913 passed all 7 jobs; Python 3.11–3.13 each passed 1,633 tests (44 skipped), with Dashboard, PostgreSQL, security-quality and container checks green.
+- [x] Gemini review completed with no actionable findings; no paid agent/model used.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online (4/4, one replica each, zero warnings/criticals).
+- [x] Bot verifier `fe7be899-23ac-4560-a210-75bf511149b5`, API verifier `754f5288-9389-48cc-b7c2-2973d81b6b78` and Dashboard browser verifier `fd3e5b05-7d00-446b-bbec-20214f58981b` all VERIFIED.
+- [x] No schema migration, data deletion or infrastructure change.

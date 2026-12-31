@@ -217,4 +217,4 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 
-- **Part 758 (pending verification):** Dashboard massban now exposes a separate, explicitly confirmed approval-bypass action only to users with `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban`. The API atomically creates a marked pre-approved request and the existing bot-worker job; the worker revalidates RBAC and Discord permissions. Normal requests still require independent review.
+- **Part 758:** Dashboard massban exposes a separate, explicitly confirmed approval-bypass action only to users with `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` (guild owners follow existing owner RBAC). The API atomically creates a marked pre-approved request and queues the existing bot-worker job; the worker revalidates all three permissions and Discord Ban Members permissions. Normal requests still require independent review. PR #331 is merged and CI/Railway verification passed.

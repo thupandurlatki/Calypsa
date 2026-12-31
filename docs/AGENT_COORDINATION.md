@@ -624,9 +624,11 @@ No data, backups, branches, services or database records deleted.
 
 
 
-## Part 758 — in progress
+## Part 758 — completed
 
-- Implement Dashboard massban bypass using the existing approval record and worker pipeline; no new job type or schema migration.
-- Distinguish independent review (`REQUEST MASSBAN`) from immediate bypass (`EXECUTE MASSBAN`) and require all three Calypsa permissions.
-- Bot worker only permits requester-as-reviewer when the exact internal bypass marker is present and current bypass/ban RBAC plus Discord permissions pass.
-- Service/API/UI regression coverage added; CI, review, merge and Railway verification pending.
+- PR #331 / issue #330 merged as `8bb980cc2feba31ab7bf16169cc512e606f7f47a`; Dashboard massban bypass is live.
+- `REQUEST MASSBAN` remains independent-review-only; `EXECUTE MASSBAN` requires `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` plus typed confirmation.
+- API creates a marked approved request and existing bot-worker job atomically; worker revalidates all three permissions and Discord permissions. Only the exact marker permits requester-as-reviewer; ordinary self-review remains denied.
+- PR and post-merge CI passed 7/7; each Python 3.11–3.13 suite passed 1,633 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container jobs passed. Gemini review had no actionable findings.
+- Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals. Bot/API/Dashboard verifiers all VERIFIED; IDs and evidence are recorded in AGENT_MEMORY and README.
+- No schema migration, data deletion or infrastructure change.

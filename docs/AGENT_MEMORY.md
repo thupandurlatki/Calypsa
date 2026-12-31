@@ -562,10 +562,14 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 
 
 
-## Part 758 in progress — Dashboard massban bypass
+## Part 758 completed (2026-12-31) — Dashboard massban approval bypass
 
-- Scope: complete the user's requested `moderation.massban.bypass_approval` Dashboard support.
-- Dashboard overview exposes the capability only when `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` are all present; guild owners are evaluated by existing owner RBAC.
-- UI has an explicit bypass toggle and requires `EXECUTE MASSBAN`; normal `REQUEST MASSBAN` remains independent-review-only.
-- API creates a pre-approved request with a unique internal marker and queues existing `massban_execute` worker job in one transaction. The worker revalidates bypass permissions, Discord actor/bot ban permissions and the marker before allowing requester-as-reviewer; ordinary self-review remains rejected.
-- Regression tests cover service audit state, owner claim, removed permission, Dashboard API queue/denial and UI confirmation. CI/review/production verification pending.
+- Issue #330 / PR #331 merged to main as `8bb980cc2feba31ab7bf16169cc512e606f7f47a`.
+- Dashboard exposes bypass only when `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` are all granted; guild owners receive the existing owner-RBAC allowance.
+- The UI distinguishes `REQUEST MASSBAN` (independent review) from a bypass toggle requiring typed `EXECUTE MASSBAN`.
+- The API atomically stores a pre-approved request with the exact internal marker and enqueues the existing `massban_execute` job. Worker claim revalidates all three Calypsa permissions, the marker, actor membership, actor Ban Members permission and bot Ban Members permission. Ordinary self-review remains denied.
+- Tests cover bypass audit state, owner claim, permission revocation, end-to-end worker result persistence, API queue/denial and Dashboard UI confirmation.
+- PR CI #52988867345 and post-merge CI #52989181913 passed 7/7. Python 3.11–3.13 each passed 1,633 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container jobs passed. Gemini review had no actionable findings.
+- Railway Bot `a7178e55-1a5c-4ce1-9f55-533bc689319f`, API `a9c9957f-8aa8-4cee-aa4b-4a3003d64712`, Dashboard `f3846ad8-fd68-4bd9-9957-92899c3e5b22`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals.
+- Verified Bot runtime `fe7be899-23ac-4560-a210-75bf511149b5` (zero exception matches/60s), API readiness `754f5288-9389-48cc-b7c2-2973d81b6b78` (HTTP 200, database connected, 758 ms), Dashboard browser `fd3e5b05-7d00-446b-bbec-20214f58981b` (SERVER MANAGEMENT visible). The browser smoke check verified page load; the permission-specific toggle is covered by the Dashboard component test.
+- No schema migration, data deletion or infrastructure change.

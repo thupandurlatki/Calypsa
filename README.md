@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 757 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 758 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2646,9 +2646,13 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 
 
-### Part 758 — Dashboard massban approval bypass (verification pending)
+### Part 758 — Dashboard massban approval bypass
 
-- Dashboard now projects `can_bypass_massban` only when the operator has `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban`.
-- Authorized users (including guild owners under the existing owner RBAC rule) can explicitly choose a typed `EXECUTE MASSBAN` flow. Normal `REQUEST MASSBAN` continues to require independent review.
-- The API creates a pre-approved, marked request and the existing `massban_execute` worker job in one database transaction. The bot worker revalidates the exact bypass marker, current RBAC and Discord Ban Members permissions before claiming; per-target results and ambiguity protections are retained.
-- No schema migration or direct Discord action in the API process.
+- Dashboard projects `can_bypass_massban` only when `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` are all granted; guild owners receive the existing owner-RBAC allowance.
+- Authorized users can explicitly choose the typed `EXECUTE MASSBAN` flow. The normal `REQUEST MASSBAN` path still requires independent review.
+- The API atomically creates a pre-approved request with an exact internal bypass marker and queues the existing `massban_execute` bot-worker job. The API process never performs Discord bans.
+- Worker claim revalidates all three Calypsa permissions, the exact marker, actor membership, actor Ban Members permission and the bot's Ban Members permission. Only the exact bypass marker allows requester-as-reviewer; normal self-approval remains denied. Existing one-shot claims, per-target result persistence and no-auto-replay protections remain intact.
+- Issue #330 / PR #331 merged as `8bb980cc2feba31ab7bf16169cc512e606f7f47a`. PR CI #52988867345 and post-merge CI #52989181913 passed all 7 jobs. Each Python 3.11–3.13 unit-test job passed 1,633 tests (44 skipped); Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini review found no actionable findings.
+- Railway production Bot `a7178e55-1a5c-4ce1-9f55-533bc689319f`, API `a9c9957f-8aa8-4cee-aa4b-4a3003d64712`, Dashboard `f3846ad8-fd68-4bd9-9957-92899c3e5b22` and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` are all online (4/4, one replica each, zero warnings/criticals).
+- Railway verifiers: Bot `fe7be899-23ac-4560-a210-75bf511149b5` (zero unhandled-exception matches/60s), API `754f5288-9389-48cc-b7c2-2973d81b6b78` (GET `/health/ready` → HTTP 200, database connected, 758 ms), Dashboard `fd3e5b05-7d00-446b-bbec-20214f58981b` (page loaded and displayed `SERVER MANAGEMENT`). Dashboard's bypass control is covered by the component test; the production browser smoke check verified the page load, not a permissioned user's toggle interaction.
+- No schema migration, destructive data operation or infrastructure change.
