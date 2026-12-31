@@ -3262,8 +3262,8 @@ async def test_ticket_list_prefix_renders_bounded_staff_queue(monkeypatch):
 
     class Service:
         def __init__(self, session): pass
-        async def list_open_tickets_page(self, guild_id, limit, page):
-            assert (guild_id, limit, page) == (1, 2, 2)
+        async def list_open_tickets_page(self, guild_id, limit, page, opener_id=None):
+            assert (guild_id, limit, page, opener_id) == (1, 2, 2, None)
             return tickets, False
 
     monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
@@ -3277,7 +3277,42 @@ async def test_ticket_list_prefix_renders_bounded_staff_queue(monkeypatch):
     embed = ctx.reply.await_args.kwargs["embed"]
     assert len(embed.fields) == 2
     assert "Page 2" in embed.description
+    assert "Showing 2 open ticket(s)" in embed.description
     assert "Previous: `;ticket list 2 1`" in embed.description
     assert embed.fields[0].name == "Ticket #7"
     assert "<#70>" in embed.fields[0].value
     assert "<@700>" in embed.fields[0].value
+
+
+
+@pytest.mark.asyncio
+async def test_ticket_list_prefix_preserves_member_filter_in_navigation(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.prefix_commands import PrefixCommands
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    class Service:
+        def __init__(self, session): pass
+        async def list_open_tickets_page(self, guild_id, limit, page, opener_id=None):
+            assert (guild_id, limit, page, opener_id) == (1, 10, 2, 999)
+            return [], False
+
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+    monkeypatch.setattr(PrefixCommands, "_database", lambda self, ctx: (Database(), SimpleNamespace(id=1), SimpleNamespace(id=2)))
+    monkeypatch.setattr(PrefixCommands, "_allowed", AsyncMock(return_value=True))
+    ctx = SimpleNamespace(reply=AsyncMock())
+    cog = PrefixCommands(SimpleNamespace())
+    member = SimpleNamespace(id=999, mention="<@999>", display_name="Support Member")
+    await cog.ticket_list_prefix.callback(cog, ctx, limit=10, page=2, member=member)
+
+    embed = ctx.reply.await_args.kwargs["embed"]
+    assert "No open tickets for **Support Member** (`999`) were found on page 2." in embed.description
+    assert "Previous: `;ticket list 10 1 <@999>`" in embed.description
+    assert "/ticket list limit:10 page:1 member:<@999>" in embed.description

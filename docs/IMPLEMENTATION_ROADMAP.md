@@ -6987,3 +6987,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Railway Bot `092620a9-1dd4-4e16-b2d0-acc8bba8ca17`, API `6c74bb82-086b-4013-97a2-799ea2829225`, Dashboard `563bfca3-e5d3-4689-9219-33ad2b0b40ba`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all four services online, zero warnings/criticals/recent failures.
 - [x] Verifiers: API readiness HTTP 200/database connected (`afad46bb-81e4-46b2-9c79-12f31da5b87f`); Dashboard browser saw SERVER MANAGEMENT (`5d171311-00a1-4b9b-a7fa-7903ac073a7b`); Bot 60-second log window had zero Traceback/Unhandled exception matches (`541e88d7-cf93-4770-b077-1edd503723d7`).
 - [x] No schema migration, Dashboard/API contract change or destructive operation.
+
+
+### Part 750 — filter staff ticket queue by opener
+
+- [x] Add optional validated opener-ID filtering to the shared open-ticket page query while retaining guild isolation, oldest-first deterministic ordering and `limit + 1` continuation detection.
+- [x] Keep the existing list-only service API and unfiltered command behavior backward-compatible.
+- [x] Add optional Discord member arguments to `;ticket list` and `/ticket list`; preserve the selected member in previous/next navigation hints and display filter context.
+- [x] Preserve `community.manage`, prefix/slash parity, slash early defer and ephemeral output, bounded pagination and transcript privacy.
+- [x] Add tests for opener-filtered pagination, cross-guild isolation, invalid opener IDs, legacy unfiltered calls and filtered navigation.
+- [ ] PR/CI/AI review and Railway production verification pending.
+- [x] No schema migration, Dashboard/API contract change or destructive operation.

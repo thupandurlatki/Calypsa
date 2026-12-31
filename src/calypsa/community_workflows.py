@@ -370,25 +370,31 @@ class CommunityWorkflowService:
 
     async def list_open_tickets(
         self, guild_id: int, limit: int = 10, page: int = 1,
+        opener_id: int | None = None,
     ) -> list[CommunityTicket]:
         """Return one bounded oldest-first page; retain the original list-only API."""
-        tickets, _ = await self.list_open_tickets_page(guild_id, limit, page)
+        tickets, _ = await self.list_open_tickets_page(guild_id, limit, page, opener_id)
         return tickets
 
     async def list_open_tickets_page(
         self, guild_id: int, limit: int = 10, page: int = 1,
+        opener_id: int | None = None,
     ) -> tuple[list[CommunityTicket], bool]:
-        """Return a bounded oldest-first page and whether another page exists."""
+        """Return a bounded oldest-first page, continuation flag and optional opener filter."""
         guild_id = self._validate_id(guild_id, "Guild ID")
         if type(limit) is not int or not 1 <= limit <= 25:
             raise ValueError("Ticket list limit must be an integer between 1 and 25.")
         page = self._validate_page(page, "Ticket list")
+        conditions = [
+            CommunityTicket.guild_id == guild_id,
+            CommunityTicket.status == "open",
+        ]
+        if opener_id is not None:
+            opener_id = self._validate_id(opener_id, "Ticket opener ID")
+            conditions.append(CommunityTicket.opener_id == opener_id)
         result = await self.session.scalars(
             select(CommunityTicket)
-            .where(
-                CommunityTicket.guild_id == guild_id,
-                CommunityTicket.status == "open",
-            )
+            .where(*conditions)
             .order_by(CommunityTicket.created_at.asc(), CommunityTicket.id.asc())
             .limit(limit + 1)
             .offset((page - 1) * limit)
