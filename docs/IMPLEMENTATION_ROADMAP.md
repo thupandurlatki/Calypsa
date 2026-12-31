@@ -7014,3 +7014,13 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Railway Bot `a1d9e96b-704e-4ed5-befc-35fed885dcd6`, API `f26c91f9-7865-4a39-b77a-dc9130db9927`, Dashboard `5cabf616-c985-4fe4-84d6-ebfeece2afda`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all four services online, zero warnings/criticals/recent failures.
 - [x] Verifiers: Bot 60-second log window had zero Traceback/Unhandled exception matches (`c3af1713-4570-4be6-b8bc-6980a09e670c`); API readiness HTTP 200/database connected in 862ms (`b43554ba-7af4-42ee-898f-8bc4570657e4`); Dashboard browser saw SERVER MANAGEMENT (`1b167280-b0ee-45fa-95f8-d27695c9c647`). Bot logs confirmed 60 global commands synced and 2 guilds connected.
 - [x] No schema migration, Dashboard/API contract change or destructive operation.
+
+
+### Part 752 — paginated staff closed-ticket history
+
+- [x] Add a guild-scoped closed-ticket history query with strict guild/limit/page/opener validation, newest-closure-first deterministic ordering and bounded `limit + 1` continuation detection.
+- [x] Add `;ticket history [limit] [page] [member]` and `/ticket history`, gated by `community.manage`; slash acknowledges before database work and replies ephemerally.
+- [x] Preserve the opener filter in previous/next navigation; show only ticket ID, channel, opener, closer and closure time. Never expose the stored transcript.
+- [x] Add tests for guild isolation, ordering, pagination, opener filtering, invalid values, transcript privacy and prefix/slash parity.
+- [ ] Implementation PR/CI, AI review and Railway production verification pending.
+- [x] No schema migration, API contract change, ticket/transcript mutation or destructive operation.

@@ -1,6 +1,6 @@
 # Calypsa Shared Agent Memory
 
-Last verified: 2026-12-30
+Last verified: 2026-12-31
 Primary development and Railway production source branch: `main`
 Railway production environment: `production`
 
@@ -497,3 +497,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #314 merged as `db0bb5ac9482e18e7190791adcf1e6ca572db19d`; CI #52902018070 passed 7/7; Gemini/Nemotron reviews completed, low-severity feedback triaged, no unresolved actionable findings.
 - Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second verifier found zero Traceback/Unhandled exception matches; Bot logs confirmed 60 global commands synced and 2 guilds connected (verifier IDs in IMPLEMENTATION_ROADMAP).
 - No migration, data deletion or resource deletion.
+
+
+## Part 752 implementation handoff (2026-12-31)
+- Issue #316 / branch `feat/part-752-closed-ticket-history`.
+- Add read-only closed-ticket history with strict guild/page/limit/opener validation, newest-closed-first ordering and `limit + 1` pagination.
+- Prefix and slash `ticket history` commands require `community.manage`; optional opener filter is retained while navigating.
+- Output contains ticket ID/channel/opener/closer/closure time only; transcript content remains private and untouched.
+- CI/review/production verification pending. No schema migration, data deletion or resource deletion.

@@ -5,6 +5,7 @@ import random
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 from calypsa.models import CommunityGiveaway, CommunityTicket, CommunityTicketPanel, GuildTicketSettings
 
 
@@ -396,6 +397,40 @@ class CommunityWorkflowService:
             select(CommunityTicket)
             .where(*conditions)
             .order_by(CommunityTicket.created_at.asc(), CommunityTicket.id.asc())
+            .limit(limit + 1)
+            .offset((page - 1) * limit)
+        )
+        records = list(result.all())
+        return records[:limit], len(records) > limit
+
+    async def list_closed_tickets_page(
+        self, guild_id: int, limit: int = 10, page: int = 1,
+        opener_id: int | None = None,
+    ) -> tuple[list[CommunityTicket], bool]:
+        """Return a bounded newest-closed-first page without exposing transcript content."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 25:
+            raise ValueError("Ticket history limit must be an integer between 1 and 25.")
+        page = self._validate_page(page, "Ticket history")
+        conditions = [
+            CommunityTicket.guild_id == guild_id,
+            CommunityTicket.status == "closed",
+        ]
+        if opener_id is not None:
+            opener_id = self._validate_id(opener_id, "Ticket opener ID")
+            conditions.append(CommunityTicket.opener_id == opener_id)
+        result = await self.session.scalars(
+            select(CommunityTicket)
+            .where(*conditions)
+            .options(load_only(
+                CommunityTicket.id, CommunityTicket.channel_id, CommunityTicket.opener_id,
+                CommunityTicket.closed_by, CommunityTicket.closed_at, raiseload=True,
+            ))
+            .order_by(
+                CommunityTicket.closed_at.is_(None).asc(),
+                CommunityTicket.closed_at.desc(),
+                CommunityTicket.id.desc(),
+            )
             .limit(limit + 1)
             .offset((page - 1) * limit)
         )
