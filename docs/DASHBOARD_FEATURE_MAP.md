@@ -207,3 +207,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 - The setting is opt-in and uses the existing `roles.manage` permission. Changes are stored through the authenticated Dashboard API and recorded in the audit history.
 - Role snapshots are automatic on member departure and restore on rejoin. The Dashboard does not expose raw member role IDs or bulk export of the stored snapshot data.
 - @everyone, managed roles, active temporary roles, roles at/above Calypsa's top role, and roles with sensitive administration/moderation permissions are excluded. Quarantined members are not given historical roles.
+
+
+- **Part 755:** Staff ticket configuration inspection is available as a read-only, permission-gated bot command. It reports category, staff role, transcript destination and update metadata only; no ticket records/transcripts are exposed and no Dashboard/API mutation is added.
