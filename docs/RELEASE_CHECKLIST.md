@@ -1885,5 +1885,6 @@ Use this checklist for every production release. CI success and production appro
 - [x] Prefix/slash commands require `community.manage` and use an actor-bound one-shot confirmation (DM for prefix, ephemeral for slash).
 - [x] Confirmation revalidates ticket/channel identity, requester membership/current `community.manage` RBAC and Manage Channels permission; cancellation, timeout, stale records, other actors and unsupported channels do not delete anything.
 - [x] Retry intent, success and failure are audit-logged; ticket rows and transcripts are preserved.
-- [ ] CI, AI review and Railway production verification pending.
+- [x] PR #320 merged; CI #52961727783 passed 7/7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Fixed the unsupported discord.py View helper found by the first CI run; Gemini/Nemotron reviews completed and triaged.
+- [x] Railway Bot/API/Dashboard SUCCESS; PostgreSQL unchanged; 4/4 services online with zero warnings/criticals/recent failures. API readiness/database, Dashboard browser and Bot 60-second runtime verifiers passed (IDs and deployment IDs recorded in IMPLEMENTATION_ROADMAP.md).
 - [x] No schema migration or destructive development/deployment action.

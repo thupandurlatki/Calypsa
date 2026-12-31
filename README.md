@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 752 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 753 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2606,3 +2606,5 @@ Staff can narrow the published ticket-panel inventory to all panels, active pane
 - Require an actor-bound, one-shot confirmation button. Prefix confirmation is delivered by DM; slash confirmation is ephemeral. Other users, other guilds, open tickets, stale ticket/channel IDs and unsupported channel types are rejected.
 - Recheck the closed ticket, channel identity, requester guild membership, current `community.manage` RBAC and bot Manage Channels permission at confirmation time. Audit retry intent, success and failure. Ticket rows and transcripts are preserved.
 - Add service, actor-binding, channel-type and command-parity tests. No schema migration. No channel is deleted during implementation or deployment.
+
+PR #320 merged as `18940066f1ea709b73ad987e9b3f144d631446aa` (implementation commit `2359e844fc0a5160e70201a9150a4c5e48c4535e`). CI run #52961727783 passed all 7/7 jobs: Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini and Nemotron advisory reviews completed; findings were triaged. The first CI attempt exposed an actual discord.py compatibility bug (View.disable_all_items is not available); fixed by disabling each child via the stable Item API and adding an assertion, then all three Python versions passed. Railway Bot deployment `bf847666-b45f-4678-8752-8416a25a6e59`, API `ef218b27-7e78-40b9-9ea9-f76f5b264301`, Dashboard `28916128-b50b-4340-a8fa-e249822e81be` all reached SUCCESS; PostgreSQL was unchanged. All four services are online, zero warnings/criticals/recent failures. API readiness returned HTTP 200 with database connected in 690ms; Dashboard browser verifier saw `SERVER MANAGEMENT`; Bot 60-second log verifier found zero `Traceback|Unhandled exception` matches. Bot logs confirmed database connection, 60 global commands synchronized, 2 guilds connected, scheduled worker startup and encrypted PostgreSQL backup upload. Verifier IDs: Bot `e0bd3e97-a207-41aa-a5fc-0560c6b5976e`, API `baa16bcd-ca39-4eef-afd9-fc3b88ec52f5`, Dashboard `5a3edee1-179d-4e3b-859d-6c8050120555`. No schema migration, Dashboard UI/API contract change, ticket/transcript mutation or destructive operation.
