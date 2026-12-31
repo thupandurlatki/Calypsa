@@ -529,3 +529,5 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #323 merged as `22387600976696398463bb71102764e3fcf97724`; PR CI #52964431650 and post-merge CI #52964727115 passed 7/7; Gemini/Nemotron reviews completed with no actionable findings.
 - Railway Bot/API/Dashboard SUCCESS, PostgreSQL unchanged, 4/4 services online, zero warnings/criticals/recent failures. API readiness, Dashboard browser and Bot 60-second log verifiers passed; Bot logs confirmed 60 global commands, 2 guilds, scheduled worker and encrypted backup. IDs are in IMPLEMENTATION_ROADMAP.
 - No Dashboard UI/API contract change, migration, ticket/transcript mutation or destructive operation.
+
+- Part 755 adds read-only ticket configuration inspection; preserve guild scoping, community.manage, hybrid prefix/slash parity and the bot-only Dashboard/API boundary.
