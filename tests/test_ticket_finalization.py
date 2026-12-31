@@ -46,6 +46,9 @@ async def test_finalization_confirmation_is_bound_to_requesting_actor_and_server
         bot=SimpleNamespace(), database=SimpleNamespace(), guild=guild,
         ticket_id=1, channel_id=100, actor_id=20, opener_id=21,
     )
+    assert {button.label for button in view.children} == {
+        "Confirm channel deletion", "Cancel",
+    }
     response = SimpleNamespace(send_message=AsyncMock())
     other_actor = SimpleNamespace(
         user=SimpleNamespace(id=22), guild=SimpleNamespace(id=10), response=response,
