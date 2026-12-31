@@ -392,10 +392,7 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
 
     @app.get("/api/v1/guilds/{guild_id}/massban-requests", tags=["dashboard"])
     async def list_dashboard_massban_requests(guild_id: int, request: Request) -> dict[str, object]:
-        requested = (
-            "moderation.massban", "moderation.massban.approve",
-            "moderation.massban.bypass_approval", "moderation.ban",
-        )
+        requested = ("moderation.massban", "moderation.massban.approve", "moderation.ban")
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, requested)
         can_request = permissions.get("moderation.massban", False)
         can_review = permissions.get("moderation.massban.approve", False)
