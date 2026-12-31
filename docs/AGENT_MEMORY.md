@@ -559,3 +559,13 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway Bot `0de3205a-ab21-4a8e-bfab-93b9eb76f0af`, API `f00dd0ec-a97b-4ebf-a938-5b825cc241de`, Dashboard `a9d3e18e-31de-4287-863e-7579e110f8ee`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - Verifiers: Bot runtime `e4954abf-7c05-443a-8409-0b2c64df6351` (zero unhandled exception matches/60s), API readiness `b784ca7a-e229-440a-aaaa-0b5887402300` (HTTP 200, database connected), Dashboard browser `ecab71ae-faf8-4471-8507-8ce228392840` (SERVER MANAGEMENT visible).
 - No schema/migration, API/Dashboard behavior, data or infrastructure changes; no destructive operations.
+
+
+
+## Part 758 in progress — Dashboard massban bypass
+
+- Scope: complete the user's requested `moderation.massban.bypass_approval` Dashboard support.
+- Dashboard overview exposes the capability only when `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` are all present; guild owners are evaluated by existing owner RBAC.
+- UI has an explicit bypass toggle and requires `EXECUTE MASSBAN`; normal `REQUEST MASSBAN` remains independent-review-only.
+- API creates a pre-approved request with a unique internal marker and queues existing `massban_execute` worker job in one transaction. The worker revalidates bypass permissions, Discord actor/bot ban permissions and the marker before allowing requester-as-reviewer; ordinary self-review remains rejected.
+- Regression tests cover service audit state, owner claim, removed permission, Dashboard API queue/denial and UI confirmation. CI/review/production verification pending.
