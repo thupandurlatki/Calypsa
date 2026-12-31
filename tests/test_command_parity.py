@@ -894,7 +894,7 @@ def test_ticket_queue_slash_command_defers_before_authorization_and_database_acc
     assert source.index("await interaction.response.defer(ephemeral=True)") < source.index(
         '_context(interaction, "community.manage"'
     )
-    assert "list_open_tickets(guild.id, limit, page)" in source
+    assert "list_open_tickets_page(guild.id, limit, page)" in source
     assert "interaction.followup.send(embed=embed, ephemeral=True)" in source
 
 
@@ -906,7 +906,7 @@ def test_ticket_queue_prefix_command_is_permission_gated_and_uses_shared_service
     end = source.index('@ticket_prefix.command(name="open")', start)
     block = source[start:end]
     assert '"community.manage"' in block
-    assert "list_open_tickets(guild.id, limit, page)" in block
+    assert "list_open_tickets_page(guild.id, limit, page)" in block
     assert "ticket list [limit]" in source
 
 
