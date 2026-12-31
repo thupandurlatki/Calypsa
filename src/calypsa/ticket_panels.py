@@ -167,12 +167,12 @@ def format_ticket_panel_inventory(
             f"Previous: `;ticket panels {limit} {page - 1}` / "
             f"`/ticket panels limit:{limit} page:{page - 1}`"
         )
-    if has_more and page < 1000:
+    if has_more and panels and page < 1000:
         navigation.append(
             f"Next: `;ticket panels {limit} {page + 1}` / "
             f"`/ticket panels limit:{limit} page:{page + 1}`"
         )
-    elif has_more:
+    elif has_more and panels:
         navigation.append("More ticket panels exist, but the maximum page (1,000) has been reached.")
     if navigation:
         lines.append("")

@@ -110,3 +110,6 @@ def test_ticket_panel_inventory_displays_only_panel_metadata():
     assert "Previous: `;ticket panels 10 1`" in empty_page
     capped = format_ticket_panel_inventory(panels, page=1000, limit=25, has_more=True)
     assert "maximum page (1,000) has been reached" in capped
+    inconsistent_empty = format_ticket_panel_inventory([], page=2, limit=10, has_more=True)
+    assert "Previous: `;ticket panels 10 1`" in inconsistent_empty
+    assert "Next:" not in inconsistent_empty
