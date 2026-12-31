@@ -581,3 +581,10 @@ No data, backups, branches, services or database records deleted.
 - PR #320 merged as `18940066f1ea709b73ad987e9b3f144d631446aa`; CI #52961727783 passed 7/7. The first CI failure found and fixed an unsupported discord.py View helper; Gemini/Nemotron reviews completed and triaged.
 - Railway Bot/API/Dashboard SUCCESS; PostgreSQL unchanged; 4/4 services online, zero warnings/criticals/recent failures. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier found no unhandled exceptions. Bot logs confirmed 60 commands, 2 guilds, scheduled worker and encrypted backup. IDs are recorded in IMPLEMENTATION_ROADMAP.
 - No migration, Dashboard UI/API contract change, ticket/transcript mutation or destructive operation.
+
+
+
+### Part 754 implementation handoff — 2026-12-31
+- Issue #322 / branch `feat/part-754-ticket-operations-summary`.
+- Bot-only, read-only `;ticket stats` and `/ticket stats`: guild-scoped counts for open/closed/other-status tickets and active/inactive panels.
+- RBAC `community.manage`, slash ephemeral output, aggregate-only SQL, no transcript access, no schema migration. CI/review/production pending.

@@ -437,6 +437,33 @@ class CommunityWorkflowService:
         records = list(result.all())
         return records[:limit], len(records) > limit
 
+    async def ticket_operations_summary(self, guild_id: int) -> dict[str, int]:
+        """Return guild-scoped aggregate counts without loading individual tickets or transcripts."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        ticket_rows = await self.session.execute(
+            select(CommunityTicket.status, func.count())
+            .where(CommunityTicket.guild_id == guild_id)
+            .group_by(CommunityTicket.status)
+        )
+        panel_rows = await self.session.execute(
+            select(CommunityTicketPanel.is_active, func.count())
+            .where(CommunityTicketPanel.guild_id == guild_id)
+            .group_by(CommunityTicketPanel.is_active)
+        )
+        tickets = {status: count for status, count in ticket_rows.all()}
+        panels = {active: count for active, count in panel_rows.all()}
+        other_tickets = sum(
+            count for status, count in tickets.items()
+            if status not in {"open", "closed"}
+        )
+        return {
+            "open_tickets": tickets.get("open", 0),
+            "closed_tickets": tickets.get("closed", 0),
+            "other_tickets": other_tickets,
+            "active_panels": panels.get(True, 0),
+            "inactive_panels": panels.get(False, 0),
+        }
+
     async def create_ticket_panel(
         self, guild_id: int, channel_id: int, message_id: int, actor_id: int,
     ) -> CommunityTicketPanel:

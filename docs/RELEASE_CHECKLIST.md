@@ -1888,3 +1888,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #320 merged; CI #52961727783 passed 7/7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Fixed the unsupported discord.py View helper found by the first CI run; Gemini/Nemotron reviews completed and triaged.
 - [x] Railway Bot/API/Dashboard SUCCESS; PostgreSQL unchanged; 4/4 services online with zero warnings/criticals/recent failures. API readiness/database, Dashboard browser and Bot 60-second runtime verifiers passed (IDs and deployment IDs recorded in IMPLEMENTATION_ROADMAP.md).
 - [x] No schema migration or destructive development/deployment action.
+
+
+
+## Part 754 — staff ticket operations summary
+
+- [x] Summary uses guild-scoped aggregate SQL only and never loads ticket rows or transcripts.
+- [x] Prefix/slash commands both require `community.manage`; slash response is ephemeral.
+- [x] Service, formatter, zero-count, guild-isolation, invalid-input and command-parity tests added.
+- [ ] CI, AI review and Railway production verification pending.
+- [x] No migration, Dashboard API/UI change, record mutation or destructive action.

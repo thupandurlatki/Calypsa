@@ -7041,3 +7041,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Railway Bot `bf847666-b45f-4678-8752-8416a25a6e59`, API `ef218b27-7e78-40b9-9ea9-f76f5b264301`, Dashboard `28916128-b50b-4340-a8fa-e249822e81be` SUCCESS; PostgreSQL unchanged; all four services online with zero warnings/criticals/recent failures.
 - [x] Verifiers: Bot 60-second logs had zero Traceback/Unhandled exception matches (`e0bd3e97-a207-41aa-a5fc-0560c6b5976e`); API readiness HTTP 200/database connected in 690ms (`baa16bcd-ca39-4eef-afd9-fc3b88ec52f5`); Dashboard browser saw SERVER MANAGEMENT (`5a3edee1-179d-4e3b-859d-6c8050120555`). Bot logs confirmed 60 global commands synced, 2 guilds connected, scheduled worker started and encrypted PostgreSQL backup uploaded.
 - [x] No schema migration. No channel, ticket, transcript, backup, branch, service or resource is deleted during implementation/deployment; channel deletion requires the explicit confirmation button.
+
+
+
+### Part 754 — staff ticket operations summary
+
+- [x] Add guild-scoped aggregate counts for open/closed/other-status tickets and active/inactive ticket panels using grouped SQL queries; preserve unknown/legacy ticket statuses in totals without loading individual tickets or transcripts.
+- [x] Add matching `;ticket stats` and `/ticket stats` commands gated by `community.manage`; slash responses are deferred and ephemeral.
+- [x] Add formatter validation, guild isolation, zero-count, invalid-input and prefix/slash parity tests.
+- [x] Update README, Dashboard feature map, roadmap, release checklist and agent handoff. The command remains bot-only; no Dashboard UI/API contract change.
+- [ ] Implementation PR/CI, AI review and Railway production verification pending.
+- [x] No schema migration, transcript access, record mutation or destructive operation.
