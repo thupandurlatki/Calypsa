@@ -402,6 +402,33 @@ class CommunityWorkflowService:
         records = list(result.all())
         return records[:limit], len(records) > limit
 
+    async def list_closed_tickets_page(
+        self, guild_id: int, limit: int = 10, page: int = 1,
+        opener_id: int | None = None,
+    ) -> tuple[list[CommunityTicket], bool]:
+        """Return a bounded newest-closed-first page without exposing transcript content."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 25:
+            raise ValueError("Ticket history limit must be an integer between 1 and 25.")
+        page = self._validate_page(page, "Ticket history")
+        conditions = [
+            CommunityTicket.guild_id == guild_id,
+            CommunityTicket.status == "closed",
+            CommunityTicket.closed_at.is_not(None),
+        ]
+        if opener_id is not None:
+            opener_id = self._validate_id(opener_id, "Ticket opener ID")
+            conditions.append(CommunityTicket.opener_id == opener_id)
+        result = await self.session.scalars(
+            select(CommunityTicket)
+            .where(*conditions)
+            .order_by(CommunityTicket.closed_at.desc(), CommunityTicket.id.desc())
+            .limit(limit + 1)
+            .offset((page - 1) * limit)
+        )
+        records = list(result.all())
+        return records[:limit], len(records) > limit
+
     async def create_ticket_panel(
         self, guild_id: int, channel_id: int, message_id: int, actor_id: int,
     ) -> CommunityTicketPanel:

@@ -18,6 +18,7 @@ from calypsa.command_parity import (
     afk_command,
     ticket_group,
     ticket_list,
+    ticket_history_list,
     warnings_group,
     mute_role_group,
     schedule_group,
@@ -36,9 +37,9 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(roles_group) == {"autorole", "persist", "reaction", "snapshots", "temp"}
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
-    assert _names(ticket_group) == {"setup", "panel", "panel-disable", "panels", "list", "open", "close"}
+    assert _names(ticket_group) == {"setup", "panel", "panel-disable", "panels", "list", "history", "open", "close"}
     from calypsa.prefix_commands import PrefixCommands
-    assert {command.name for command in PrefixCommands.ticket_prefix.commands} == {"setup", "panel", "panel-disable", "panels", "list", "open", "close"}
+    assert {command.name for command in PrefixCommands.ticket_prefix.commands} == {"setup", "panel", "panel-disable", "panels", "list", "history", "open", "close"}
     assert _names(blacklist_group) == {"add", "remove", "list"}
     assert _names(warnings_group) == {"status", "configure", "disable"}
     assert _names(mute_role_group) == {"setup", "apply", "remove"}

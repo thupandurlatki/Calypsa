@@ -15,6 +15,7 @@ from calypsa.community import CommunityService
 from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirmed_poll_message
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_panels import deactivate_ticket_panel, format_ticket_panel_inventory, publish_ticket_panel
+from calypsa.ticket_history import format_closed_ticket_inventory
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.moderation import ModerationError, ModerationService
@@ -1348,6 +1349,39 @@ async def ticket_list(
             inline=False,
         )
     await interaction.followup.send(embed=embed, ephemeral=True)
+
+
+@ticket_group.command(name="history", description="List closed tickets for staff without exposing transcripts.")
+@app_commands.describe(
+    limit="Maximum number of closed tickets to show (1–25)",
+    page="Page number (1–1000); keep limit unchanged while paging",
+    member="Only show tickets opened by this member",
+)
+async def ticket_history_list(
+    interaction: discord.Interaction,
+    limit: app_commands.Range[int, 1, 25] = 10,
+    page: app_commands.Range[int, 1, 1000] = 1,
+    member: discord.Member | None = None,
+):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    try:
+        async with db.session() as session:
+            tickets, has_more = await CommunityWorkflowService(session).list_closed_tickets_page(
+                guild.id, limit, page, member.id if member is not None else None,
+            )
+    except ValueError as exc:
+        await interaction.followup.send(str(exc), ephemeral=True)
+        return
+    await interaction.followup.send(
+        embed=format_closed_ticket_inventory(
+            tickets, page=page, limit=limit, has_more=has_more, member=member,
+        ),
+        ephemeral=True,
+    )
 
 
 @ticket_group.command(name="open", description="Open a private support ticket.")

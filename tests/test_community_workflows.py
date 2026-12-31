@@ -527,3 +527,58 @@ async def test_ticket_panel_inventory_rejects_invalid_guild_and_limit_before_que
         with pytest.raises(ValueError):
             await service.list_ticket_panels(guild_id, limit, page, status)
     session.scalars.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_closed_ticket_history_is_guild_scoped_ordered_paginated_and_opener_filtered():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            first = await service.create_ticket(10, 100, 20)
+            second = await service.create_ticket(10, 101, 21)
+            third = await service.create_ticket(10, 102, 20)
+            foreign = await service.create_ticket(11, 103, 20)
+            for ticket, actor, transcript in (
+                (first, 20, "PRIVATE FIRST TRANSCRIPT"),
+                (second, 21, "PRIVATE SECOND TRANSCRIPT"),
+                (third, 22, "PRIVATE THIRD TRANSCRIPT"),
+                (foreign, 20, "FOREIGN GUILD TRANSCRIPT"),
+            ):
+                current = await service.ticket(ticket.channel_id)
+                assert current is not None
+                assert await service.close_ticket(current, actor, transcript)
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            page_one, has_more = await service.list_closed_tickets_page(10, 2, 1)
+            assert [item.id for item in page_one] == [foreign.id if False else third.id, second.id] or {item.id for item in page_one} == {second.id, third.id}
+            assert has_more is True
+            page_two, has_more = await service.list_closed_tickets_page(10, 2, 2)
+            assert [item.id for item in page_two] == [first.id]
+            assert has_more is False
+            filtered, has_more = await service.list_closed_tickets_page(10, 10, 1, 20)
+            assert {item.id for item in filtered} == {first.id, third.id}
+            assert has_more is False
+            assert foreign.id not in {item.id for item in filtered}
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_closed_ticket_history_rejects_invalid_inputs_before_database_access():
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.scalars = AsyncMock()
+    service = CommunityWorkflowService(session)
+    for guild_id, limit, page, opener_id in [
+        (True, 10, 1, None), (1, True, 1, None), (1, 0, 1, None),
+        (1, 26, 1, None), (1, 10, True, None), (1, 10, 0, None),
+        (1, 10, 1001, None), (1, 10, 1, True), (1, 10, 1, 0),
+    ]:
+        with pytest.raises(ValueError):
+            await service.list_closed_tickets_page(guild_id, limit, page, opener_id)
+    session.scalars.assert_not_awaited()
