@@ -544,4 +544,5 @@ No data, backups, branches, services or database records deleted.
 - Issue #302 / branch `feat/part-749-ticket-page-guidance`: add explicit previous/next guidance to paginated ticket and ticket-panel inventories.
 - Page-aware service methods fetch at most `limit + 1` rows and return `has_more`; existing list-only methods remain compatible and no COUNT query is added.
 - Prefix/slash outputs include navigation examples and page-1,000 cap handling. Tests and documentation updated; preserve community.manage, guild isolation and transcript privacy.
-- PR/CI/review/Railway verification pending. No migration, data/resource deletion, paid agent, VM or automation.
+- PR #305 merged as `ced82f88de8f612977e315efab806f75badaffab`; CI #52897484450 passed 7/7 jobs. Gemini/Nemotron review workflows completed; empty-result next-page guidance was guarded and regression-tested.
+- Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness, Dashboard browser and Bot 60-second log verifiers passed. No migration, data/resource deletion, paid agent, VM or automation.
