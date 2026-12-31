@@ -16,6 +16,7 @@ from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirme
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_panels import deactivate_ticket_panel, format_ticket_panel_inventory, publish_ticket_panel
 from calypsa.ticket_history import format_closed_ticket_inventory
+from calypsa.ticket_stats import format_ticket_operations_summary
 from calypsa.ticket_finalization import TicketChannelFinalizationView, resolve_closed_ticket_channel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
@@ -1381,6 +1382,21 @@ async def ticket_history_list(
         embed=format_closed_ticket_inventory(
             tickets, page=page, limit=limit, has_more=has_more, member=member,
         ),
+        ephemeral=True,
+    )
+
+
+@ticket_group.command(name="stats", description="Show aggregate ticket and ticket-panel counts for this server.")
+async def ticket_stats(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    _, db, guild, _ = ctx
+    async with db.session() as session:
+        summary = await CommunityWorkflowService(session).ticket_operations_summary(guild.id)
+    await interaction.followup.send(
+        embed=format_ticket_operations_summary(summary),
         ephemeral=True,
     )
 

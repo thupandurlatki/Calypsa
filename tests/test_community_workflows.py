@@ -590,3 +590,58 @@ async def test_closed_ticket_history_rejects_invalid_inputs_before_database_acce
         with pytest.raises(ValueError):
             await service.list_closed_tickets_page(guild_id, limit, page, opener_id)
     session.scalars.assert_not_awaited()
+
+
+
+@pytest.mark.asyncio
+async def test_ticket_operations_summary_is_guild_scoped_and_aggregate_only():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            open_ticket = await service.create_ticket(10, 100, 20)
+            closed_ticket = await service.create_ticket(10, 101, 21)
+            current = await service.ticket(closed_ticket.channel_id)
+            assert current is not None
+            assert await service.close_ticket(current, 22, "PRIVATE TRANSCRIPT")
+            foreign_ticket = await service.create_ticket(11, 102, 23)
+            inactive_panel = await service.create_ticket_panel(10, 200, 300, 20)
+            active_panel = await service.create_ticket_panel(10, 201, 301, 21)
+            foreign_panel = await service.create_ticket_panel(11, 202, 302, 22)
+            assert await service.activate_ticket_panel(active_panel.id, 10)
+            assert open_ticket.status == "open"
+            assert foreign_ticket.guild_id == 11
+            assert inactive_panel.is_active is False
+            assert foreign_panel.guild_id == 11
+        async with sessions() as session:
+            summary = await CommunityWorkflowService(session).ticket_operations_summary(10)
+            assert summary == {
+                "open_tickets": 1,
+                "closed_tickets": 1,
+                "active_panels": 1,
+                "inactive_panels": 1,
+            }
+            assert await CommunityWorkflowService(session).ticket_operations_summary(99) == {
+                "open_tickets": 0,
+                "closed_tickets": 0,
+                "active_panels": 0,
+                "inactive_panels": 0,
+            }
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ticket_operations_summary_rejects_invalid_guild_before_database_access():
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.execute = AsyncMock()
+    service = CommunityWorkflowService(session)
+    for guild_id in (True, 0, -1, "10", 1.5, None):
+        with pytest.raises(ValueError):
+            await service.ticket_operations_summary(guild_id)
+    session.execute.assert_not_awaited()

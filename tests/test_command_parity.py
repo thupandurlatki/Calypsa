@@ -20,6 +20,7 @@ from calypsa.command_parity import (
     ticket_list,
     ticket_history_list,
     ticket_finalize,
+    ticket_stats,
     warnings_group,
     mute_role_group,
     schedule_group,
@@ -38,9 +39,9 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(roles_group) == {"autorole", "persist", "reaction", "snapshots", "temp"}
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
-    assert _names(ticket_group) == {"setup", "panel", "panel-disable", "panels", "list", "history", "finalize", "open", "close"}
+    assert _names(ticket_group) == {"setup", "panel", "panel-disable", "panels", "list", "history", "stats", "finalize", "open", "close"}
     from calypsa.prefix_commands import PrefixCommands
-    assert {command.name for command in PrefixCommands.ticket_prefix.commands} == {"setup", "panel", "panel-disable", "panels", "list", "history", "finalize", "open", "close"}
+    assert {command.name for command in PrefixCommands.ticket_prefix.commands} == {"setup", "panel", "panel-disable", "panels", "list", "history", "stats", "finalize", "open", "close"}
     assert _names(blacklist_group) == {"add", "remove", "list"}
     assert _names(warnings_group) == {"status", "configure", "disable"}
     assert _names(mute_role_group) == {"setup", "apply", "remove"}
@@ -1005,5 +1006,26 @@ def test_ticket_history_prefix_and_slash_commands_match_and_remain_private():
         assert "list_closed_tickets_page" in source
         assert "format_closed_ticket_inventory" in source
         assert "member.id if member is not None else None" in source
+    assert "interaction.response.defer(ephemeral=True)" in slash_source
+    assert "interaction.followup.send" in slash_source
+
+
+
+def test_ticket_stats_prefix_and_slash_commands_match_and_are_staff_only():
+    import inspect
+    from calypsa.prefix_commands import PrefixCommands
+
+    prefix = {command.name: command for command in PrefixCommands.ticket_prefix.commands}
+    slash = {command.name: command for command in ticket_group.commands}
+    assert "stats" in prefix and "stats" in slash
+    assert not prefix["stats"].clean_params
+    assert not slash["stats"].parameters
+    assert "community.manage" in prefix["stats"].help
+    prefix_source = inspect.getsource(prefix["stats"].callback)
+    slash_source = inspect.getsource(ticket_stats.callback)
+    for source in (prefix_source, slash_source):
+        assert "ticket_operations_summary" in source
+        assert "format_ticket_operations_summary" in source
+        assert "community.manage" in source
     assert "interaction.response.defer(ephemeral=True)" in slash_source
     assert "interaction.followup.send" in slash_source
