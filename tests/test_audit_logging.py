@@ -852,14 +852,16 @@ async def test_notification_statistics_include_reliability_signals_and_attempt_o
         def record_statement(_conn, _cursor, statement, _parameters, _context, _executemany):
             statements.append(statement)
         event.listen(engine.sync_engine, "before_cursor_execute", record_statement)
-        async with sessions() as session:
-            stats = await AuditLogService(session).notification_statistics(91)
-            assert stats["total"] == 1
-            assert stats["failure_rate_percent"] == 100.0
-            assert stats["attempts"] == {"retry_scheduled": 1, "failed": 1}
-            assert "terminal_failures" in stats["alerts"]
-            assert "elevated_failure_rate" not in stats["alerts"]
-        event.remove(engine.sync_engine, "before_cursor_execute", record_statement)
+        try:
+            async with sessions() as session:
+                stats = await AuditLogService(session).notification_statistics(91)
+                assert stats["total"] == 1
+                assert stats["failure_rate_percent"] == 100.0
+                assert stats["attempts"] == {"retry_scheduled": 1, "failed": 1}
+                assert "terminal_failures" in stats["alerts"]
+                assert "elevated_failure_rate" not in stats["alerts"]
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", record_statement)
         # Status counts, failure categories, queue ages and attempt outcomes:
         # the two queue-age aggregates share one guild-scoped SQL snapshot.
         assert len(statements) == 4
