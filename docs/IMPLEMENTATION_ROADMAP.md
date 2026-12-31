@@ -7034,7 +7034,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add a guild-scoped, row-locked lookup for closed tickets by ticket ID that loads metadata only and rejects open/foreign-guild tickets.
 - [x] Add matching `;ticket finalize <ticket_id>` and `/ticket finalize <ticket_id>`, both gated by `community.manage`.
 - [x] Require a one-shot, actor-bound confirmation; prefix sends confirmation by DM and slash uses ephemeral output. Other actors/guilds cannot confirm.
-- [x] Revalidate ticket status/ID/channel and bot Manage Channels permission immediately before deletion; reject missing/unsupported channels and preserve ticket rows/transcripts.
+- [x] Revalidate ticket status/ID/channel, requester guild membership/current `community.manage` RBAC and bot Manage Channels permission immediately before deletion; reject missing/unsupported channels and preserve ticket rows/transcripts.
 - [x] Audit retry intent, success and Discord deletion failures without including transcript content.
 - [x] Add tests for closed-only/guild-scoped lookup, unloaded transcript, actor binding, DM confirmation, unsupported channel types and prefix/slash parity.
 - [ ] Implementation PR/CI, AI review and Railway production verification pending.

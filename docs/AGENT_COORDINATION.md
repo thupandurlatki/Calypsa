@@ -576,5 +576,5 @@ No data, backups, branches, services or database records deleted.
 ### Part 753 implementation handoff — 2026-12-31
 - Issue #319 / branch `feat/part-753-confirmed-ticket-finalization`: explicit-confirmation retry for failed closed-ticket channel cleanup.
 - Only already-closed tickets in the invoking guild are eligible; transcripts are not loaded or exposed.
-- Prefix confirmation is DM-only; slash confirmation is ephemeral. The one-shot view is actor-bound, revalidates ticket/channel and Manage Channels, and records audit intent/outcome.
+- Prefix confirmation is DM-only; slash confirmation is ephemeral. The one-shot view is actor-bound, revalidates guild membership/current `community.manage` RBAC, ticket/channel and Manage Channels, and records audit intent/outcome.
 - No channel is deleted during development/deployment; no ticket or transcript row is modified. CI/review/production pending.

@@ -1883,7 +1883,7 @@ Use this checklist for every production release. CI success and production appro
 
 - [x] Service lookup is guild-scoped, closed-only, row-locked and transcript-free.
 - [x] Prefix/slash commands require `community.manage` and use an actor-bound one-shot confirmation (DM for prefix, ephemeral for slash).
-- [x] Confirmation revalidates ticket/channel identity and Manage Channels permission; cancellation, timeout, stale records, other actors and unsupported channels do not delete anything.
+- [x] Confirmation revalidates ticket/channel identity, requester membership/current `community.manage` RBAC and Manage Channels permission; cancellation, timeout, stale records, other actors and unsupported channels do not delete anything.
 - [x] Retry intent, success and failure are audit-logged; ticket rows and transcripts are preserved.
 - [ ] CI, AI review and Railway production verification pending.
 - [x] No schema migration or destructive development/deployment action.

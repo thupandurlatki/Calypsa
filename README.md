@@ -2604,5 +2604,5 @@ Staff can narrow the published ticket-panel inventory to all panels, active pane
 - Add a staff-only `;ticket finalize <ticket_id>` and `/ticket finalize <ticket_id>` recovery command for already-closed tickets whose Discord channel deletion previously failed.
 - Resolve only closed ticket rows in the current guild and load metadata only; never fetch or expose transcript content.
 - Require an actor-bound, one-shot confirmation button. Prefix confirmation is delivered by DM; slash confirmation is ephemeral. Other users, other guilds, open tickets, stale ticket/channel IDs and unsupported channel types are rejected.
-- Recheck the closed ticket, channel identity and bot Manage Channels permission at confirmation time. Audit retry intent, success and failure. Ticket rows and transcripts are preserved.
+- Recheck the closed ticket, channel identity, requester guild membership, current `community.manage` RBAC and bot Manage Channels permission at confirmation time. Audit retry intent, success and failure. Ticket rows and transcripts are preserved.
 - Add service, actor-binding, channel-type and command-parity tests. No schema migration. No channel is deleted during implementation or deployment.

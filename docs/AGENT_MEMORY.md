@@ -514,4 +514,4 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Recovery path for closed tickets whose Discord channel deletion previously failed.
 - Service lookup is guild-scoped, closed-only, row-locked and uses `load_only(..., raiseload=True)` to keep transcripts unloaded.
 - Prefix/slash `ticket finalize <ticket_id>` requires `community.manage`; prefix confirmation is DM-only, slash confirmation ephemeral, and the one-shot view is bound to the requesting actor.
-- Revalidate closed ticket/channel/Manage Channels before deletion; audit retry intent/outcome. Ticket rows/transcripts remain untouched. CI/review/production pending.
+- Revalidate closed ticket/channel, requester guild membership/current `community.manage` RBAC and Manage Channels before deletion; audit retry intent/outcome. Ticket rows/transcripts remain untouched. CI/review/production pending.
