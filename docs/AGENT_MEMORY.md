@@ -546,3 +546,16 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #52984360665 and post-merge CI #52984730495 passed all seven jobs. Gemini and Nemotron advisory reviews succeeded with no actionable findings.
 - Railway production Bot `dd36ce50-1c91-4f7c-8471-f84b896a01e4`, API `442202c8-3fd0-4d9c-9d1d-18c99413aa50`, Dashboard `99b3a980-71e2-4ddd-9f75-fcc3a3268928` all SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. All four services online, zero warnings/criticals/recent failures. Bot verifier `940f1ae1-5aa5-45ea-9aaa-978de7f2d131` VERIFIED: zero unhandled exception matches over 60 seconds.
 - No command/help/RBAC/audit/API/Dashboard contract, schema/migration or lifecycle changes. No data or infrastructure resources deleted.
+
+
+
+## Part 757 completed (2026-12-31)
+
+- PR #329 merged to main as `6156146b83f69f9f6a65f881c7d8e154d3dcf0c1`; issue #328 closed.
+- The open-ticket staff queue now selects only ticket ID, guild ID, channel ID, opener ID, status and creation time. `load_only(..., raiseload=True)` excludes transcript and all other non-display fields, and prevents accidental deferred loads.
+- Regression test verifies metadata remains available and accessing transcript raises `InvalidRequestError`. Existing filters, oldest-first ordering, page bounds, continuation and prefix/slash adapters remain unchanged.
+- PR CI #52986232954 and post-merge CI #52986487210 passed all seven jobs. Post-merge security-quality first hit a transient pip-audit/PyPI metadata lookup failure for FastAPI 0.170.9; the job was rerun successfully, reporting no known vulnerabilities and clean Ruff checks.
+- Gemini review reported no actionable findings. Nemotron free daily quota was exhausted (HTTP 429); no paid fallback was used.
+- Railway Bot `0de3205a-ab21-4a8e-bfab-93b9eb76f0af`, API `f00dd0ec-a97b-4ebf-a938-5b825cc241de`, Dashboard `a9d3e18e-31de-4287-863e-7579e110f8ee`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- Verifiers: Bot runtime `e4954abf-7c05-443a-8409-0b2c64df6351` (zero unhandled exception matches/60s), API readiness `b784ca7a-e229-440a-aaaa-0b5887402300` (HTTP 200, database connected), Dashboard browser `ecab71ae-faf8-4471-8507-8ce228392840` (SERVER MANAGEMENT visible).
+- No schema/migration, API/Dashboard behavior, data or infrastructure changes; no destructive operations.
