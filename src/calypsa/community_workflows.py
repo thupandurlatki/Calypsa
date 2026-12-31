@@ -422,6 +422,7 @@ class CommunityWorkflowService:
     async def list_ticket_panels(
         self, guild_id: int, limit: int = 10, page: int = 1,
     ) -> list[CommunityTicketPanel]:
+        """Return one bounded newest-first page; keep limit unchanged between pages."""
         guild_id = self._validate_id(guild_id, "Guild ID")
         if type(limit) is not int or not 1 <= limit <= 25:
             raise ValueError("Ticket panel limit must be an integer between 1 and 25.")
