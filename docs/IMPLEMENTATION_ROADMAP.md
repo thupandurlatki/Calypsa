@@ -6996,5 +6996,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add optional Discord member arguments to `;ticket list` and `/ticket list`; preserve the selected member in previous/next navigation hints and display filter context.
 - [x] Preserve `community.manage`, prefix/slash parity, slash early defer and ephemeral output, bounded pagination and transcript privacy.
 - [x] Add tests for opener-filtered pagination, cross-guild isolation, invalid opener IDs, legacy unfiltered calls and filtered navigation.
-- [ ] PR/CI/AI review and Railway production verification pending.
+- [x] PR #309 merged as `133a65f69c5ba413ea566c91887688ac930bb057` (implementation commit `7570e4c9ab9b4c7d782cb68762a6c4c35c76aec0`); PR CI #52899538792 passed all 7/7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini and Nemotron reviews completed with no unresolved actionable findings.
+- [x] Railway Bot `aa2f59a8-0f34-4e80-90b6-d15c188c8049`, API `80a1bbfb-4304-4082-8f76-af588cf2e8a6`, Dashboard `61a302d3-14b8-46df-94e3-c658ece9a357`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all four services online, zero warnings/criticals/recent failures.
+- [x] Verifiers: API readiness HTTP 200/database connected in 680ms (`c4d97015-79cf-428b-92d4-fe9a333418fd`); Dashboard browser saw SERVER MANAGEMENT (`5331d6cd-abab-41ae-9718-01e9d971ea4b`); Bot 60-second log window had zero Traceback/Unhandled exception matches (`f3dd1737-137b-404d-affb-e821f66d56fb`). Bot logs confirmed 60 global commands synced and 2 guilds connected.
 - [x] No schema migration, Dashboard/API contract change or destructive operation.

@@ -483,4 +483,7 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Issue #307 / branch `feat/part-750-ticket-opener-filter`.
 - Add optional validated opener-ID filtering to the paginated staff open-ticket query; keep the list-only service API and unfiltered defaults backward-compatible.
 - Prefix/slash ticket-list commands accept an optional Discord member, show the filter context and preserve it in previous/next navigation.
-- Preserve community.manage, guild isolation, deterministic ordering, bounded pagination and transcript privacy. CI/review/production verification pending; no migration or destructive operation.
+- Preserve community.manage, guild isolation, deterministic ordering, bounded pagination and transcript privacy.
+- PR #309 merged as `133a65f69c5ba413ea566c91887688ac930bb057`; CI #52899538792 passed 7/7; Gemini and Nemotron reviews completed with no unresolved actionable findings.
+- Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second verifier found zero Traceback/Unhandled exception matches. Bot logs confirmed 60 global commands synced and 2 guilds connected (verifier IDs in IMPLEMENTATION_ROADMAP).
+- No migration, data deletion or resource deletion.

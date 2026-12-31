@@ -552,4 +552,5 @@ No data, backups, branches, services or database records deleted.
 - Issue #307 / branch `feat/part-750-ticket-opener-filter`: optional opener filter for staff open-ticket queue.
 - Filter is applied in the guild-scoped database query before ordering and page continuation detection; previous/next prefix and slash examples retain the member.
 - Existing list-only service API, unfiltered behavior, RBAC, early slash defer, ephemeral output and transcript privacy remain unchanged.
-- Tests/docs added; PR/CI/review/Railway verification pending. No schema migration, data/resource deletion, paid agent, VM or automation.
+- PR #309 merged as `133a65f69c5ba413ea566c91887688ac930bb057`; CI #52899538792 passed 7/7; Gemini/Nemotron reviews completed with no unresolved actionable findings.
+- Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness, Dashboard browser, Bot 60-second log verifier and runtime command-sync checks passed. No migration, data/resource deletion, paid agent, VM or automation.
