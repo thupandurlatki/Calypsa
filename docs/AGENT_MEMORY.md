@@ -539,3 +539,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Branch `feat/part-756-ticket-summary-single-snapshot`: ticket operations summary now reads all five guild-scoped counters in one SQL statement using scalar count subqueries. This provides one statement snapshot and avoids loading ticket rows/transcripts.
 - Preserved the previous classification of NULL/unknown ticket statuses as “other”; existing command, RBAC, prefix/slash and Dashboard boundary remain unchanged.
 - Added a regression asserting one database execution and exact aggregate mapping. Full CI and production verification remain pending until PR review/merge.
+
+
+## Part 756 production closeout (2026-12-31)
+- PR #327 merged to main as `47fed624d0db3e691b5c112521306356070ae9e4`. Ticket summary now returns all five guild-scoped aggregate counters from one SQL statement/snapshot and does not load ticket or transcript rows. NULL/unknown ticket statuses retain their previous “other” classification.
+- PR CI #52984360665 and post-merge CI #52984730495 passed all seven jobs. Gemini and Nemotron advisory reviews succeeded with no actionable findings.
+- Railway production Bot `dd36ce50-1c91-4f7c-8471-f84b896a01e4`, API `442202c8-3fd0-4d9c-9d1d-18c99413aa50`, Dashboard `99b3a980-71e2-4ddd-9f75-fcc3a3268928` all SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. All four services online, zero warnings/criticals/recent failures. Bot verifier `940f1ae1-5aa5-45ea-9aaa-978de7f2d131` VERIFIED: zero unhandled exception matches over 60 seconds.
+- No command/help/RBAC/audit/API/Dashboard contract, schema/migration or lifecycle changes. No data or infrastructure resources deleted.
