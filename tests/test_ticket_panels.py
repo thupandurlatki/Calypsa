@@ -110,6 +110,16 @@ def test_ticket_panel_inventory_displays_only_panel_metadata():
     assert "Previous: `;ticket panels 10 1`" in empty_page
     capped = format_ticket_panel_inventory(panels, page=1000, limit=25, has_more=True)
     assert "maximum page (1,000) has been reached" in capped
+    active_page = format_ticket_panel_inventory(panels[:1], page=2, limit=1, has_more=True, status="active")
+    assert "**Active ticket panels · Page 2**" in active_page
+    assert "Next: `;ticket panels 1 3 active`" in active_page
+    assert "/ticket panels limit:1 page:3 status:active" in active_page
+    inactive_empty = format_ticket_panel_inventory([], page=2, limit=5, status="inactive")
+    assert "No inactive ticket panels are registered on page 2" in inactive_empty
+    assert "Previous: `;ticket panels 5 1 inactive`" in inactive_empty
+    assert "/ticket panels limit:5 page:1 status:inactive" in inactive_empty
+    with pytest.raises(ValueError):
+        format_ticket_panel_inventory([], status=None)
     inconsistent_empty = format_ticket_panel_inventory([], page=2, limit=10, has_more=True)
     assert "Previous: `;ticket panels 10 1`" in inconsistent_empty
     assert "Next:" not in inconsistent_empty

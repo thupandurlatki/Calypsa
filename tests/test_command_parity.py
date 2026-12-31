@@ -910,6 +910,7 @@ def test_ticket_queue_prefix_command_is_permission_gated_and_uses_shared_service
     assert "list_open_tickets_page(" in block
     assert "member.id if member is not None else None" in block
     assert "ticket list [limit] [page] [member]" in source
+    assert "ticket panels [limit] [page] [status]" in source
 
 
 
@@ -919,18 +920,25 @@ def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
     slash = {command.name: command for command in ticket_group.commands}
     prefix = {command.name: command for command in PrefixCommands.ticket_prefix.commands}
     for name in ("panels", "list"):
-        expected_parameters = ["limit", "page"] if name == "panels" else ["limit", "page", "member"]
+        expected_parameters = ["limit", "page", "status"] if name == "panels" else ["limit", "page", "member"]
         assert [parameter.name for parameter in slash[name].parameters] == expected_parameters
         assert [parameter.name for parameter in prefix[name].clean_params.values()] == expected_parameters
         assert "Page number (1–1000)" in str(slash[name]._params["page"].description)
         if name == "list":
             assert "Only show tickets opened by this member" in str(slash[name]._params["member"].description)
+        else:
+            assert "Show all, active-only or inactive-only panels" in str(slash[name]._params["status"].description)
         assert "keep limit unchanged while paging" in str(slash[name]._params["page"].description)
         slash_source = inspect.getsource(slash[name].callback)
         prefix_source = inspect.getsource(prefix[name].callback)
         expected_method = "list_ticket_panels_page" if name == "panels" else "list_open_tickets_page"
         assert expected_method in slash_source and "has_more" in slash_source
         assert expected_method in prefix_source and "has_more" in prefix_source
+        if name == "panels":
+            assert "list_ticket_panels_page(" in slash_source and "status" in slash_source
+            assert "list_ticket_panels_page(" in prefix_source and "status" in prefix_source
+            assert "status=status" in slash_source
+            assert "status=status" in prefix_source
         if name == "list":
             assert "if has_more and tickets" in slash_source
             assert "if has_more and tickets" in prefix_source

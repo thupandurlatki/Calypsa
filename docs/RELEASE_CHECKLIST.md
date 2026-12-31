@@ -1856,3 +1856,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add filtered pagination, cross-guild isolation, invalid ID and command parity regression tests.
 - [x] PR #309 merged; CI #52899538792 passed all 7 jobs; Gemini and Nemotron review workflows completed with no unresolved actionable findings.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness/database, Dashboard browser UI, Bot 60-second log verifier and command synchronization/runtime logs passed (IDs recorded in the implementation roadmap).
+
+
+## Part 751 — ticket-panel activation-state filter
+
+- [x] Apply validated all/active/inactive filtering inside the guild-scoped query before ordering and pagination.
+- [x] Keep list-only API compatibility, all-panels default, continuation detection and filter-preserving navigation.
+- [x] Maintain prefix/slash parity, community.manage RBAC, early defer, ephemeral slash replies and transcript privacy.
+- [x] Add active/inactive, guild-isolation, invalid-status, output and command-parity regression tests.
+- [ ] CI, AI reviews and Railway production verification pending.

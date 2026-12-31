@@ -143,37 +143,48 @@ async def _cleanup_created_channel(bot, guild: discord.Guild, actor: discord.Mem
 
 def format_ticket_panel_inventory(
     panels, *, page: int = 1, limit: int = 10, has_more: bool = False,
+    status: str = "all",
 ) -> str:
+    titles = {
+        "all": "Ticket panels",
+        "active": "Active ticket panels",
+        "inactive": "Inactive ticket panels",
+    }
+    if type(status) is not str or status not in titles:
+        raise ValueError("Ticket panel status must be one of: all, active, inactive.")
+    title = titles[status]
     if not panels:
         lines = [
-            "No ticket panels are registered in this server."
-            if page == 1 else f"No ticket panels are registered on page {page} in this server."
+            f"No {title.lower()} are registered in this server."
+            if page == 1 else f"No {title.lower()} are registered on page {page} in this server."
         ]
     else:
-        lines = ["**Ticket panels**" if page == 1 else f"**Ticket panels · Page {page}**"]
+        lines = [f"**{title}**" if page == 1 else f"**{title} · Page {page}**"]
         for panel in panels:
             created_at = panel.created_at
             if created_at.tzinfo is None:
                 created_at = created_at.replace(tzinfo=discord.utils.utcnow().tzinfo)
-            status = "Active" if panel.is_active else "Inactive"
+            panel_status = "Active" if panel.is_active else "Inactive"
             lines.append(
-                f"#{panel.id} · <#{panel.channel_id}> · {status} · "
+                f"#{panel.id} · <#{panel.channel_id}> · {panel_status} · "
                 f"{discord.utils.format_dt(created_at, style='R')}"
             )
 
+    prefix_status_arg = f" {status}" if status != "all" else ""
+    slash_status_arg = f" status:{status}" if status != "all" else ""
     navigation = []
     if page > 1:
         navigation.append(
-            f"Previous: `;ticket panels {limit} {page - 1}` / "
-            f"`/ticket panels limit:{limit} page:{page - 1}`"
+            f"Previous: `;ticket panels {limit} {page - 1}{prefix_status_arg}` / "
+            f"`/ticket panels limit:{limit} page:{page - 1}{slash_status_arg}`"
         )
     if has_more and panels and page < 1000:
         navigation.append(
-            f"Next: `;ticket panels {limit} {page + 1}` / "
-            f"`/ticket panels limit:{limit} page:{page + 1}`"
+            f"Next: `;ticket panels {limit} {page + 1}{prefix_status_arg}` / "
+            f"`/ticket panels limit:{limit} page:{page + 1}{slash_status_arg}`"
         )
     elif has_more and panels:
-        navigation.append("More ticket panels exist, but the maximum page (1,000) has been reached.")
+        navigation.append(f"More {title.lower()} exist, but the maximum page (1,000) has been reached.")
     if navigation:
         lines.append("")
         lines.extend(navigation)
