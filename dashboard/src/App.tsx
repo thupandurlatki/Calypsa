@@ -30,6 +30,7 @@ type DashboardGuildOverview = {
   can_request_massban?: boolean;
   can_review_massban?: boolean;
   can_execute_massban?: boolean;
+  can_bypass_massban?: boolean;
   can_view_case_notes?: boolean;
   can_add_case_notes?: boolean;
   permission_catalog?: string[];
@@ -1181,6 +1182,7 @@ export default function App() {
                     canRequestMassban={selectedOverview.can_request_massban === true}
                     canReviewMassban={selectedOverview.can_review_massban === true}
                     canExecuteMassban={selectedOverview.can_execute_massban === true}
+                    canBypassMassban={selectedOverview.can_bypass_massban === true}
                     canViewCaseNotes={selectedOverview.can_view_case_notes === true}
                     canAddCaseNotes={selectedOverview.can_add_case_notes === true}
                   />

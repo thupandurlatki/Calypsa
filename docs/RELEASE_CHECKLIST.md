@@ -1934,3 +1934,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online (4/4), one replica each, zero warnings/criticals/recent failures and no pending work.
 - [x] Bot runtime verifier `e4954abf-7c05-443a-8409-0b2c64df6351`, API readiness verifier `b784ca7a-e229-440a-aaaa-0b5887402300` and Dashboard browser verifier `ecab71ae-faf8-4471-8507-8ce228392840` VERIFIED.
 - [x] No schema migration, data mutation, transcript deletion or infrastructure resource deletion.
+
+
+
+## Part 758 — Dashboard massban bypass (verification pending)
+
+- [x] Dashboard permission projection includes a bypass capability only when `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban` are all granted.
+- [x] Add explicit `EXECUTE MASSBAN` confirmation and queue bot-worker execution atomically with the approved request; ordinary `REQUEST MASSBAN` remains independent-review-only.
+- [x] Worker claim revalidates bypass marker, RBAC and Discord permissions; self-approval remains denied for ordinary requests.
+- [x] Add service, route, permission-denial and Dashboard UI regression tests.
+- [ ] CI, free AI review, merge and Railway verification pending.

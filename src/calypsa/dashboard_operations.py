@@ -450,13 +450,31 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
     async def create_dashboard_massban_request(
         guild_id: int, payload: MassbanRequestPayload, request: Request,
     ) -> dict[str, object]:
+        requested = (
+            "moderation.massban", "moderation.massban.bypass_approval", "moderation.ban",
+        )
         db, actor_id, _guild, permissions = await dashboard_access(
-            request, guild_id, ("moderation.massban",),
+            request, guild_id, requested,
         )
         if not permissions.get("moderation.massban", False):
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: moderation.massban.")
-        if payload.confirmation != "REQUEST MASSBAN":
-            raise HTTPException(status_code=422, detail="Type REQUEST MASSBAN to submit an independent staff review request.")
+        bypass_requested = payload.confirmation == "EXECUTE MASSBAN"
+        if bypass_requested:
+            missing = [
+                permission for permission in (
+                    "moderation.massban.bypass_approval", "moderation.ban",
+                ) if not permissions.get(permission, False)
+            ]
+            if missing:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Missing Calypsa permission: " + ", ".join(missing) + ".",
+                )
+        elif payload.confirmation != "REQUEST MASSBAN":
+            raise HTTPException(
+                status_code=422,
+                detail="Type REQUEST MASSBAN to request independent review, or EXECUTE MASSBAN to use the authorized bypass.",
+            )
         raw_ids = payload.target_user_ids
         if (
             not isinstance(raw_ids, list) or not 1 <= len(raw_ids) <= 5
@@ -483,13 +501,29 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
                         requester_id=actor_id,
                         target_user_ids=[int(value) for value in raw_ids],
                         reason=clean_reason,
+                        bypass_approval_by=actor_id if bypass_requested else None,
                     )
+                    execution_job = None
+                    if bypass_requested:
+                        execution_job = await SchedulerService(session).enqueue(
+                            guild_id=guild_id,
+                            job_type="massban_execute",
+                            payload={"request_id": int(item.id), "reviewer_id": actor_id},
+                            run_at=datetime.now(UTC),
+                            created_by=actor_id,
+                            idempotency_key=f"dashboard-massban-{item.id}",
+                        )
             return {
                 "request_id": int(item.id),
                 "status": str(item.status),
                 "target_count": len(raw_ids),
                 "expires_at": _iso(item.expires_at),
-                "message": "Request submitted. No bans have been executed; an independent reviewer is required.",
+                "execution_job_id": int(execution_job.id) if execution_job is not None else None,
+                "message": (
+                    "Approval bypass authorized; execution was queued for the Calypsa bot."
+                    if bypass_requested else
+                    "Request submitted. No bans have been executed; an independent reviewer is required."
+                ),
             }
         except MassbanApprovalError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None

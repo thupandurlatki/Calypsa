@@ -621,3 +621,12 @@ No data, backups, branches, services or database records deleted.
 - PR and post-merge CI passed 7/7. The post-merge security-quality job had a transient PyPI metadata lookup failure for FastAPI 0.170.9 and passed on job retry; Gemini found no actionable findings; Nemotron was unavailable due free quota HTTP 429.
 - Railway production 4/4 services online, zero warnings/criticals/recent failures, no pending work. Bot/API/Dashboard deployment IDs and all three VERIFIED runtime/readiness/browser checks are recorded in AGENT_MEMORY and the roadmap.
 - No schema, Dashboard/API behavior, data mutation or destructive change.
+
+
+
+## Part 758 — in progress
+
+- Implement Dashboard massban bypass using the existing approval record and worker pipeline; no new job type or schema migration.
+- Distinguish independent review (`REQUEST MASSBAN`) from immediate bypass (`EXECUTE MASSBAN`) and require all three Calypsa permissions.
+- Bot worker only permits requester-as-reviewer when the exact internal bypass marker is present and current bypass/ban RBAC plus Discord permissions pass.
+- Service/API/UI regression coverage added; CI, review, merge and Railway verification pending.

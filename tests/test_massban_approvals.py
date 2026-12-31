@@ -81,6 +81,9 @@ async def test_massban_approval_requires_different_staff_and_is_single_use(sessi
             )
         async with session.begin():
             assert await service._claim_execution_unchecked(
+                guild_id=100, request_id=request.id, reviewer_id=42,
+            ) is None
+            assert await service._claim_execution_unchecked(
                 guild_id=100, request_id=request.id, reviewer_id=99,
             ) is not None
             assert await service._claim_execution_unchecked(
@@ -2009,3 +2012,151 @@ async def test_internal_massban_create_request_snapshots_targets_before_capacity
         )
         assert targets == [81, 82, 83]
         assert request.target_user_ids == [21, 22]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_bypass_request_is_preapproved_and_audited(sessions):
+    from calypsa.massban_approvals import MASSBAN_APPROVAL_BYPASS_NOTE
+
+    async with sessions() as session:
+        request = await MassbanApprovalService(session)._create_request_unchecked(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Confirmed raid", bypass_approval_by=42,
+        )
+        await session.commit()
+        assert request.status == "approved"
+        assert request.reviewer_id == 42
+        assert request.review_note == MASSBAN_APPROVAL_BYPASS_NOTE
+        event = await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.guild_id == 100,
+            AuditLogEntry.event_type == "massban_approval_bypassed",
+        ))
+        assert event is not None
+        assert event.actor_id == 42
+        assert event.details == {
+            "request_id": request.id,
+            "target_count": 2,
+            "target_ids": [11, 12],
+            "reason": "Confirmed raid",
+        }
+        assert await session.scalar(select(AuditLogEntry).where(
+            AuditLogEntry.event_type == "massban_approval_requested",
+        )) is None
+
+
+@pytest.mark.asyncio
+async def test_dashboard_bypass_execution_revalidates_owner_bypass_permission(sessions):
+    from calypsa.massban_approvals import MASSBAN_APPROVAL_BYPASS_NOTE
+
+    guild = SimpleNamespace(
+        id=100, owner_id=42,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    async with sessions() as session:
+        request = await MassbanApprovalService(session)._create_request_unchecked(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Owner bypass", bypass_approval_by=42,
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = await MassbanApprovalService(session).claim_execution(
+                guild=guild, actor=actor, guild_id=100, request_id=request.id,
+            )
+        assert claimed is not None
+        assert claimed.review_note == MASSBAN_APPROVAL_BYPASS_NOTE
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "executing"
+
+
+@pytest.mark.asyncio
+async def test_dashboard_bypass_execution_stays_unclaimed_without_bypass_permission(monkeypatch, sessions):
+    from calypsa import massban_approvals
+
+    async def deny_permissions(session, guild, actor, permissions):
+        assert permissions == (
+            "moderation.massban", "moderation.massban.bypass_approval", "moderation.ban",
+        )
+        return False
+
+    monkeypatch.setattr(massban_approvals, "_massban_rbac_permissions_available", deny_permissions)
+    guild = SimpleNamespace(
+        id=100, owner_id=999,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+    )
+    actor = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    async with sessions() as session:
+        request = await MassbanApprovalService(session)._create_request_unchecked(
+            guild_id=100, requester_id=42, target_user_ids=[11],
+            reason="Permission removed after request", bypass_approval_by=42,
+        )
+        await session.commit()
+        async with session.begin():
+            claimed = await MassbanApprovalService(session).claim_execution(
+                guild=guild, actor=actor, guild_id=100, request_id=request.id,
+            )
+        assert claimed is None
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "approved"
+
+
+@pytest.mark.asyncio
+async def test_dashboard_bypass_worker_executes_and_persists_each_target(monkeypatch, sessions):
+    calls = []
+
+    class FakeModerationService:
+        def __init__(self, session):
+            self.session = session
+
+        async def execute(self, guild, actor, target, action, reason):
+            calls.append((guild.id, actor.id, target.id, action, reason))
+            return SimpleNamespace(case_number=800 + target.id)
+
+    monkeypatch.setattr("calypsa.moderation.ModerationService", FakeModerationService)
+
+    class Database:
+        def session(self):
+            return sessions()
+
+    guild = SimpleNamespace(
+        id=100, owner_id=42,
+        me=SimpleNamespace(guild_permissions=SimpleNamespace(ban_members=True)),
+        get_member=lambda target_id: SimpleNamespace(id=target_id),
+        fetch_member=None,
+    )
+    owner = SimpleNamespace(
+        id=42, guild=SimpleNamespace(id=100),
+        guild_permissions=SimpleNamespace(ban_members=True),
+    )
+    async with sessions() as session:
+        request = await MassbanApprovalService(session)._create_request_unchecked(
+            guild_id=100, requester_id=42, target_user_ids=[11, 12],
+            reason="Owner dashboard bypass", bypass_approval_by=42,
+        )
+        await session.commit()
+
+    outcome = await execute_approved_massban(
+        Database(), guild=guild, reviewer=owner, request_id=request.id,
+    )
+    assert outcome is not None
+    status, results = outcome
+    assert status == "completed"
+    assert [item["status"] for item in results] == ["completed", "completed"]
+    assert calls == [
+        (100, 42, 11, "ban", "Owner dashboard bypass"),
+        (100, 42, 12, "ban", "Owner dashboard bypass"),
+    ]
+    async with sessions() as session:
+        stored = await session.get(MassbanApprovalRequest, request.id)
+        assert stored.status == "completed"
+        assert stored.reviewer_id == 42
+        assert stored.results == [
+            {"target_id": 11, "status": "completed", "case_number": 811},
+            {"target_id": 12, "status": "completed", "case_number": 812},
+        ]

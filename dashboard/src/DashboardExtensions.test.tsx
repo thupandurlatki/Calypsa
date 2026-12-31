@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import DashboardExtensions from "./DashboardExtensions";
+import DashboardOperations from "./DashboardOperations";
 
 afterEach(() => {
   cleanup();
@@ -353,4 +354,59 @@ describe("DashboardExtensions guild isolation", () => {
     )).toHaveLength(2);
   });
 
+});
+
+describe("Dashboard massban approval bypass", () => {
+  it("requires a distinct typed confirmation before queueing immediate execution", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/massban-requests") && init?.method === "POST") {
+        return jsonResponse({
+          request_id: 81, status: "approved", target_count: 1,
+          message: "Approval bypass authorized; execution was queued for the Calypsa bot.",
+        });
+      }
+      if (url.endsWith("/massban-requests")) return jsonResponse({ requests: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardOperations
+      guildId="100"
+      canManageBackups={false}
+      canManageAutomation={false}
+      canSchedule={false}
+      canRequestSchedule={false}
+      canApproveSchedules={false}
+      canRequestMassban={true}
+      canReviewMassban={false}
+      canExecuteMassban={true}
+      canBypassMassban={true}
+      canViewCaseNotes={false}
+      canAddCaseNotes={false}
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    const targets = await screen.findByPlaceholderText("123456789012345678, 234567890123456789");
+    fireEvent.change(targets, { target: { value: "123456789012345678" } });
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Confirmed raid" } });
+    const bypass = screen.getByRole("checkbox", { name: /Bypass independent approval/ });
+    fireEvent.click(bypass);
+    const confirmation = screen.getByLabelText("Type EXECUTE MASSBAN to queue execution");
+    fireEvent.change(confirmation, { target: { value: "REQUEST MASSBAN" } });
+    expect(screen.getByRole("button", { name: "Queue immediate execution" })).toBeDisabled();
+    fireEvent.change(confirmation, { target: { value: "EXECUTE MASSBAN" } });
+    const submit = screen.getByRole("button", { name: "Queue immediate execution" });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/massban-requests"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          target_user_ids: ["123456789012345678"],
+          reason: "Confirmed raid",
+          confirmation: "EXECUTE MASSBAN",
+        }),
+      }),
+    ));
+  });
 });

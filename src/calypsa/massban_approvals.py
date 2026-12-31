@@ -15,6 +15,7 @@ MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER = 5
 MAX_POSTGRES_BIGINT = 9_223_372_036_854_775_807
 MAX_POSTGRES_INTEGER = 2_147_483_647
 MAX_EXPIRED_MASSBAN_REQUESTS_PER_PASS = 100
+MASSBAN_APPROVAL_BYPASS_NOTE = "Approval bypassed by the requester with moderation.massban.bypass_approval."
 
 
 
@@ -142,7 +143,7 @@ class MassbanApprovalService:
     async def _create_request_unchecked(
         self, *, guild_id: int, requester_id: int,
         target_user_ids: list[int], reason: str,
-        now: datetime | None = None,
+        now: datetime | None = None, bypass_approval_by: int | None = None,
     ) -> MassbanApprovalRequest:
         guild_id = _positive_integer(
             guild_id, "Guild ID", maximum=MAX_POSTGRES_BIGINT
@@ -166,44 +167,63 @@ class MassbanApprovalService:
             raise MassbanApprovalError("Massban requests require 1–5 unique positive member IDs.")
         if not clean_reason or len(clean_reason) > 1000:
             raise MassbanApprovalError("Reason must contain 1–1000 characters.")
-        # Serialize capacity checks per guild until this transaction commits.
-        # Without a transaction-scoped lock, concurrent requests can all observe
-        # the same remaining capacity and oversubscribe either pending-request cap.
-        await self._lock_pending_request_capacity(guild_id)
-        pending_guild_count = await self.session.scalar(
-            select(func.count(MassbanApprovalRequest.id)).where(
-                MassbanApprovalRequest.guild_id == guild_id,
-                MassbanApprovalRequest.status == "pending_approval",
-                MassbanApprovalRequest.expires_at > current,
+        bypass_actor_id = None
+        if bypass_approval_by is not None:
+            bypass_actor_id = _positive_integer(
+                bypass_approval_by, "Bypass actor ID", maximum=MAX_POSTGRES_BIGINT,
             )
-        ) or 0
-        pending_requester_count = await self.session.scalar(
-            select(func.count(MassbanApprovalRequest.id)).where(
-                MassbanApprovalRequest.guild_id == guild_id,
-                MassbanApprovalRequest.requester_id == requester_id,
-                MassbanApprovalRequest.status == "pending_approval",
-                MassbanApprovalRequest.expires_at > current,
-            )
-        ) or 0
-        if pending_guild_count >= MAX_PENDING_MASSBAN_REQUESTS_PER_GUILD:
-            raise MassbanApprovalError("This server already has too many pending massban requests.")
-        if pending_requester_count >= MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER:
-            raise MassbanApprovalError("You already have the maximum number of pending massban requests.")
+            if bypass_actor_id != requester_id:
+                raise MassbanApprovalError("Only the requester may create a bypassed massban.")
+        else:
+            # Serialize pending-capacity checks per guild until this transaction commits.
+            # Bypassed requests are already approved and do not consume pending capacity.
+            await self._lock_pending_request_capacity(guild_id)
+            pending_guild_count = await self.session.scalar(
+                select(func.count(MassbanApprovalRequest.id)).where(
+                    MassbanApprovalRequest.guild_id == guild_id,
+                    MassbanApprovalRequest.status == "pending_approval",
+                    MassbanApprovalRequest.expires_at > current,
+                )
+            ) or 0
+            pending_requester_count = await self.session.scalar(
+                select(func.count(MassbanApprovalRequest.id)).where(
+                    MassbanApprovalRequest.guild_id == guild_id,
+                    MassbanApprovalRequest.requester_id == requester_id,
+                    MassbanApprovalRequest.status == "pending_approval",
+                    MassbanApprovalRequest.expires_at > current,
+                )
+            ) or 0
+            if pending_guild_count >= MAX_PENDING_MASSBAN_REQUESTS_PER_GUILD:
+                raise MassbanApprovalError("This server already has too many pending massban requests.")
+            if pending_requester_count >= MAX_PENDING_MASSBAN_REQUESTS_PER_REQUESTER:
+                raise MassbanApprovalError("You already have the maximum number of pending massban requests.")
         request = MassbanApprovalRequest(
             guild_id=guild_id,
             requester_id=requester_id,
             target_user_ids=list(target_snapshot),
             reason=clean_reason,
-            status="pending_approval",
+            status="approved" if bypass_actor_id is not None else "pending_approval",
+            reviewer_id=bypass_actor_id,
+            reviewed_at=current if bypass_actor_id is not None else None,
+            review_note=MASSBAN_APPROVAL_BYPASS_NOTE if bypass_actor_id is not None else None,
             expires_at=current + MASSBAN_APPROVAL_TTL,
         )
         self.session.add(request)
         await self.session.flush()
+        bypass_details = {
+            "request_id": request.id,
+            "target_count": len(target_snapshot),
+        }
+        if bypass_actor_id is not None:
+            bypass_details.update({
+                "target_ids": list(target_snapshot),
+                "reason": clean_reason[:500],
+            })
         self.session.add(AuditLogEntry(
             guild_id=guild_id,
-            event_type="massban_approval_requested",
+            event_type="massban_approval_bypassed" if bypass_actor_id is not None else "massban_approval_requested",
             actor_id=requester_id,
-            details={"request_id": request.id, "target_count": len(target_snapshot)},
+            details=bypass_details,
         ))
         await self.session.flush()
         return request
@@ -410,9 +430,28 @@ class MassbanApprovalService:
         reviewer_id = _positive_integer(
             getattr(actor, "id", None), "Reviewer ID", maximum=MAX_POSTGRES_BIGINT
         )
+        candidate = await self.session.scalar(
+            select(MassbanApprovalRequest).where(
+                MassbanApprovalRequest.id == request_id,
+                MassbanApprovalRequest.guild_id == guild_id,
+                MassbanApprovalRequest.status == "approved",
+                MassbanApprovalRequest.reviewer_id == reviewer_id,
+            ).with_for_update()
+        )
+        if candidate is None:
+            return None
+        bypassed = (
+            candidate.requester_id == reviewer_id
+            and candidate.review_note == MASSBAN_APPROVAL_BYPASS_NOTE
+        )
+        if candidate.requester_id == reviewer_id and not bypassed:
+            return None
+        required_permissions = (
+            ("moderation.massban", "moderation.massban.bypass_approval", "moderation.ban")
+            if bypassed else ("moderation.massban.approve", "moderation.ban")
+        )
         rbac_available = await _massban_rbac_permissions_available(
-            self.session, guild, actor,
-            ("moderation.massban.approve", "moderation.ban"),
+            self.session, guild, actor, required_permissions,
         )
         discord_available = _discord_ban_permissions_available(guild, actor)
         return await self._claim_execution_unchecked(
@@ -449,7 +488,15 @@ class MassbanApprovalService:
                 MassbanApprovalRequest.reviewer_id == reviewer_id,
             ).with_for_update()
         )
-        if request is None or request.requester_id == reviewer_id:
+        if request is None:
+            return None
+        # Self-execution is permitted only for the exact marker created by the
+        # Dashboard's permission-checked bypass path. Ordinary requests remain
+        # strictly two-person even if their requester can execute other bans.
+        if (
+            request.requester_id == reviewer_id
+            and request.review_note != MASSBAN_APPROVAL_BYPASS_NOTE
+        ):
             return None
         # Revalidate immediately before consuming the one-shot execution claim.
         # Invalid persisted content stays approved for operator inspection.
