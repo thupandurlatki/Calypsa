@@ -6974,3 +6974,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Railway Bot `47e1ba1d-0887-4612-bb63-29aeff80dd6c`, API `e7a0854c-f61c-4dc1-a6e0-75ca6aec80a6`, Dashboard `3685afab-28a3-4384-add1-a911efd06021`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all four services online with zero warnings, criticals or recent failures.
 - [x] Railway verifiers: API readiness HTTP 200 with database connected (`13ce6496-fa16-4769-9187-76e49fc0b984)); Dashboard browser saw SERVER MANAGEMENT (`f5d5b527-f0f6-4149-b7b9-06b303aa8c1c)); Bot 60-second log verifier found zero Traceback/Unhandled exception matches (`813c2047-d637-4a18-8612-4bb4aa322f6d`).
 - [x] No schema migration, Dashboard/API contract change or destructive data/resource operation.
+
+
+### Part 749 — page continuation guidance for staff ticket inventories
+
+- [x] Add backward-compatible page-aware service methods for open-ticket and ticket-panel inventories; fetch at most `limit + 1` records to determine `has_more` without a COUNT query.
+- [x] Preserve existing list-only service methods, guild scoping, deterministic ordering, 1–25 page size and 1–1,000 page bounds.
+- [x] Add exact previous/next prefix and slash command hints to both staff inventories; explain when additional records exist beyond the page-1,000 cap.
+- [x] Preserve `community.manage`, slash early defer/ephemeral responses, metadata-only output, transcript privacy and read-only audit semantics.
+- [x] Add regression tests for continuation detection, final pages, list-only compatibility, navigation output and prefix/slash parity.
+- [ ] PR/CI/AI review and Railway production verification pending.
+- [x] No schema migration, Dashboard/API contract change or destructive operation.

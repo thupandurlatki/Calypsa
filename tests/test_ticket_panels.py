@@ -101,6 +101,12 @@ def test_ticket_panel_inventory_displays_only_panel_metadata():
     assert "#6" in rendered and "<#223456789012345678>" in rendered and "Inactive" in rendered
     assert "transcript" not in rendered.lower()
     assert format_ticket_panel_inventory([], page=1) == "No ticket panels are registered in this server."
-    page_two = format_ticket_panel_inventory(panels, page=2)
+    page_two = format_ticket_panel_inventory(panels, page=2, limit=2, has_more=True)
     assert "**Ticket panels · Page 2**" in page_two
-    assert format_ticket_panel_inventory([], page=2) == "No ticket panels are registered on page 2 in this server."
+    assert "Previous: `;ticket panels 2 1`" in page_two
+    assert "Next: `;ticket panels 2 3`" in page_two
+    empty_page = format_ticket_panel_inventory([], page=2)
+    assert "No ticket panels are registered on page 2 in this server." in empty_page
+    assert "Previous: `;ticket panels 10 1`" in empty_page
+    capped = format_ticket_panel_inventory(panels, page=1000, limit=25, has_more=True)
+    assert "maximum page (1,000) has been reached" in capped

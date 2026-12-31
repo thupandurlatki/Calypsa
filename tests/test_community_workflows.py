@@ -361,11 +361,14 @@ async def test_ticket_queue_is_guild_scoped_oldest_first_and_bounded():
             await session.commit()
         async with sessions() as session:
             service = CommunityWorkflowService(session)
-            result = await service.list_open_tickets(10, 2)
+            result, has_more = await service.list_open_tickets_page(10, 2)
             assert [item.channel_id for item in result] == [101, 102]
-            second_page = await service.list_open_tickets(10, 2, 2)
+            assert has_more is True
+            second_page, has_more = await service.list_open_tickets_page(10, 2, 2)
             assert [item.channel_id for item in second_page] == [105]
+            assert has_more is False
             assert all(item.guild_id == 10 and item.status == "open" for item in result + second_page)
+            assert [item.channel_id for item in await service.list_open_tickets(10, 2)] == [101, 102]
     finally:
         await engine.dispose()
 
@@ -474,11 +477,13 @@ async def test_ticket_panel_inventory_is_guild_scoped_newest_first_and_bounded()
             first_id, second_id, third_id, other_id = first.id, second.id, third.id, other_guild.id
         async with sessions() as session:
             service = CommunityWorkflowService(session)
-            result = await service.list_ticket_panels(10, 2)
+            result, has_more = await service.list_ticket_panels_page(10, 2)
             assert [item.id for item in result] == [third_id, second_id]
+            assert has_more is True
             assert all(item.guild_id == 10 for item in result)
-            second_page = await service.list_ticket_panels(10, 2, 2)
+            second_page, has_more = await service.list_ticket_panels_page(10, 2, 2)
             assert [item.id for item in second_page] == [first_id]
+            assert has_more is False
             assert [item.id for item in await service.list_ticket_panels(10, 25)] == [third_id, second_id, first_id]
             assert other_id not in {item.id for item in await service.list_ticket_panels(10, 25)}
     finally:

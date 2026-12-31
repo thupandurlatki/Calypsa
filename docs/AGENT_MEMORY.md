@@ -468,3 +468,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #300 merged as `c380757b758d0de54a8eeec6d88a389acdc81982`; PR CI #52893862919 and post-merge CI #52894148235 passed all 7 jobs. Gemini and Nemotron reviews found no actionable findings.
 - Railway Bot `47e1ba1d-0887-4612-bb63-29aeff80dd6c`, API `e7a0854c-f61c-4dc1-a6e0-75ca6aec80a6`, Dashboard `3685afab-28a3-4384-add1-a911efd06021`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS, 4/4 online, zero warnings/criticals/recent failures. API readiness 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second verifier found zero Traceback/Unhandled exception matches.
 - PR #299 was closed as superseded by #300; both implementation branches are preserved. No schema migration, API contract change, data deletion or resource deletion.
+
+
+## Part 749 implementation handoff (2026-12-31)
+- Issue #302 / branch `feat/part-749-ticket-page-guidance`.
+- Add backward-compatible page-aware service methods returning bounded records plus `has_more`, using one extra row rather than COUNT queries.
+- Both prefix/slash staff ticket queue and ticket-panel inventory show exact previous/next commands and page-1,000 cap guidance while preserving RBAC, guild isolation and transcript privacy.
+- CI/review/production verification pending; no migration, API contract change or destructive operation.
