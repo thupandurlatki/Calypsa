@@ -847,13 +847,25 @@ async def test_notification_statistics_include_reliability_signals_and_attempt_o
                         failure_category="http_429", retry_delay_seconds=2),
                     AuditNotificationAttempt(outbox_id=row.id, attempt_number=2, outcome="failed",
                         failure_category="forbidden")])
-        async with sessions() as session:
-            stats = await AuditLogService(session).notification_statistics(91)
-            assert stats["total"] == 1
-            assert stats["failure_rate_percent"] == 100.0
-            assert stats["attempts"] == {"retry_scheduled": 1, "failed": 1}
-            assert "terminal_failures" in stats["alerts"]
-            assert "elevated_failure_rate" not in stats["alerts"]
+        from sqlalchemy import event
+        statements = []
+        def record_statement(_conn, _cursor, statement, _parameters, _context, _executemany):
+            statements.append(statement)
+        event.listen(engine.sync_engine, "before_cursor_execute", record_statement)
+        try:
+            async with sessions() as session:
+                stats = await AuditLogService(session).notification_statistics(91)
+                assert stats["total"] == 1
+                assert stats["failure_rate_percent"] == 100.0
+                assert stats["attempts"] == {"retry_scheduled": 1, "failed": 1}
+                assert "terminal_failures" in stats["alerts"]
+                assert "elevated_failure_rate" not in stats["alerts"]
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", record_statement)
+        # Status counts, failure categories, queue ages and attempt outcomes:
+        # the two queue-age aggregates share one guild-scoped SQL snapshot.
+        assert len(statements) == 4
+        assert sum("min(" in statement.lower() for statement in statements) == 1
     finally:
         await engine.dispose()
 

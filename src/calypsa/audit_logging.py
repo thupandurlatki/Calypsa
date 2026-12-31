@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from collections import deque
 
 import discord
-from sqlalchemy import delete, exists, func, select
+from sqlalchemy import case, delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import (
@@ -892,10 +892,17 @@ class AuditLogService:
             .order_by(func.count().desc(), AuditNotificationOutbox.last_failure_category.asc()).limit(10))
         statuses = {str(k): int(v) for k, v in status_rows.all()}
         failures = {str(k): int(v) for k, v in failure_rows.all()}
-        pending_age = await self.session.scalar(select(func.min(AuditNotificationOutbox.created_at)).where(
-            AuditNotificationOutbox.guild_id == guild_id, AuditNotificationOutbox.status == "pending"))
-        processing_age = await self.session.scalar(select(func.min(AuditNotificationOutbox.claimed_at)).where(
-            AuditNotificationOutbox.guild_id == guild_id, AuditNotificationOutbox.status == "processing"))
+        queue_ages = (await self.session.execute(
+            select(
+                func.min(case(
+                    (AuditNotificationOutbox.status == "pending", AuditNotificationOutbox.created_at),
+                )),
+                func.min(case(
+                    (AuditNotificationOutbox.status == "processing", AuditNotificationOutbox.claimed_at),
+                )),
+            ).where(AuditNotificationOutbox.guild_id == guild_id)
+        )).one()
+        pending_age, processing_age = queue_ages
         attempt_rows = await self.session.execute(
             select(AuditNotificationAttempt.outcome, func.count())
             .join(AuditNotificationOutbox, AuditNotificationOutbox.id == AuditNotificationAttempt.outbox_id)
