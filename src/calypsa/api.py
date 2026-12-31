@@ -2196,6 +2196,9 @@ def create_app(
                 can_execute_massban = await check_dashboard_permission(
                     session, guild_id, user_id, owner, "moderation.ban",
                 )
+                can_bypass_massban = await check_dashboard_permission(
+                    session, guild_id, user_id, owner, "moderation.massban.bypass_approval",
+                ) and can_request_massban and can_execute_massban
                 can_view_case_notes = await check_dashboard_permission(
                     session, guild_id, user_id, owner, "moderation.case.view",
                 )
@@ -2310,6 +2313,7 @@ def create_app(
             "can_request_massban": can_request_massban,
             "can_review_massban": can_review_massban,
             "can_execute_massban": can_execute_massban,
+            "can_bypass_massban": can_bypass_massban,
             "can_view_case_notes": can_view_case_notes,
             "can_add_case_notes": can_add_case_notes,
             "roles": roles,
