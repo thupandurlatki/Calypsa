@@ -7010,5 +7010,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Show the selected filter in headings and empty states; suppress impossible next-page hints on empty pages.
 - [x] Preserve `community.manage`, prefix/slash parity, slash early defer/ephemeral output, bounded pagination and transcript privacy.
 - [x] Add active/inactive filtering, cross-guild isolation, continuation, invalid-status, formatter and command-parity tests.
-- [ ] PR/CI/AI review and Railway production verification pending.
+- [x] PR #314 merged as `db0bb5ac9482e18e7190791adcf1e6ca572db19d` (implementation commit `c32c9b3dcf1873722d3f89af402f578689cb62d9`); PR CI #52902018070 passed all 7/7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini and Nemotron reviews completed; low-severity robustness/documentation suggestions were triaged with no unresolved actionable findings.
+- [x] Railway Bot `a1d9e96b-704e-4ed5-befc-35fed885dcd6`, API `f26c91f9-7865-4a39-b77a-dc9130db9927`, Dashboard `5cabf616-c985-4fe4-84d6-ebfeece2afda`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all four services online, zero warnings/criticals/recent failures.
+- [x] Verifiers: Bot 60-second log window had zero Traceback/Unhandled exception matches (`c3af1713-4570-4be6-b8bc-6980a09e670c`); API readiness HTTP 200/database connected in 862ms (`b43554ba-7af4-42ee-898f-8bc4570657e4`); Dashboard browser saw SERVER MANAGEMENT (`1b167280-b0ee-45fa-95f8-d27695c9c647`). Bot logs confirmed 60 global commands synced and 2 guilds connected.
 - [x] No schema migration, Dashboard/API contract change or destructive operation.

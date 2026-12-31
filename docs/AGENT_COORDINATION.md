@@ -560,4 +560,5 @@ No data, backups, branches, services or database records deleted.
 - Issue #311 / branch `feat/part-751-ticket-panel-status-filter`: add an all/active/inactive filter to the staff ticket-panel inventory.
 - Apply the filter in the guild-scoped query before ordering/page continuation; keep existing list-only API and all-panels default.
 - Prefix/slash navigation preserves the filter. Tests and docs cover activation states, guild isolation, invalid status and parity.
-- PR/CI/review/Railway verification pending. No migration, data/resource deletion, paid agent, VM or automation.
+- PR #314 merged as `db0bb5ac9482e18e7190791adcf1e6ca572db19d`; CI #52902018070 passed 7/7; Gemini/Nemotron reviews completed and low-severity suggestions were triaged with no unresolved blockers.
+- Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness, Dashboard browser, Bot 60-second log verifier and command-sync/runtime checks passed. No migration, data/resource deletion, paid agent, VM or automation.
