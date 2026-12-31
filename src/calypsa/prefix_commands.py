@@ -32,7 +32,7 @@ from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirme
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_panels import deactivate_ticket_panel, format_ticket_panel_inventory, publish_ticket_panel
 from calypsa.ticket_history import format_closed_ticket_inventory
-from calypsa.ticket_stats import format_ticket_operations_summary
+from calypsa.ticket_stats import format_ticket_configuration, format_ticket_operations_summary
 from calypsa.ticket_finalization import TicketChannelFinalizationView, resolve_closed_ticket_channel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
@@ -2738,7 +2738,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.group(name="ticket", invoke_without_command=True)
     async def ticket_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit] [page] [status]` | `ticket list [limit] [page] [member]` | `ticket history [limit] [page] [member]` | `ticket stats` | `ticket finalize <ticket_id>` | `ticket open [reason]` | `ticket close`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit] [page] [status]` | `ticket list [limit] [page] [member]` | `ticket history [limit] [page] [member]` | `ticket config` | `ticket stats` | `ticket finalize <ticket_id>` | `ticket open [reason]` | `ticket close`")
 
     @ticket_prefix.command(name="setup")
     async def ticket_setup_prefix(self, ctx: commands.Context, category: discord.CategoryChannel,
@@ -2935,6 +2935,16 @@ class PrefixCommands(commands.Cog):
             embed=format_closed_ticket_inventory(tickets, page=page, limit=limit, has_more=has_more, member=member),
             mention_author=False,
         )
+
+    @ticket_prefix.command(name="config", help="Show the current ticket category, staff role and transcript destination (requires community.manage).")
+    async def ticket_config_prefix(self, ctx: commands.Context) -> None:
+        database, guild, actor = self._database(ctx)
+        async with database.session() as session:
+            if not await self._allowed(session, guild, actor, "community.manage"):
+                await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
+                return
+            settings = await CommunityWorkflowService(session).ticket_settings(guild.id)
+        await ctx.reply(embed=format_ticket_configuration(settings), mention_author=False)
 
     @ticket_prefix.command(name="stats", help="Show aggregate ticket and ticket-panel counts for this server (requires community.manage).")
     async def ticket_stats_prefix(self, ctx: commands.Context) -> None:
