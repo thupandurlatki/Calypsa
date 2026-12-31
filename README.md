@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 754 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 755 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2624,4 +2624,4 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 ### Part 755 — staff ticket configuration inspection
 
 - Read-only `ticket config` inspection is implemented for prefix and slash; it shows ticket category, staff role, transcript destination and update metadata only.
-- CI, AI review and Railway production verification are pending on the active Part 755 PR.
+- PR #325 is merged and production verification is complete; CI and Railway verifier evidence is recorded in the implementation roadmap.
