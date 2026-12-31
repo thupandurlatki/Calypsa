@@ -30,7 +30,7 @@ class TicketChannelFinalizationView(discord.ui.View):
 
     def __init__(
         self, *, bot, database, guild: discord.Guild, ticket_id: int,
-        channel_id: int, actor_id: int,
+        channel_id: int, actor_id: int, opener_id: int,
     ) -> None:
         super().__init__(timeout=60)
         self.bot = bot
@@ -40,6 +40,7 @@ class TicketChannelFinalizationView(discord.ui.View):
         self.ticket_id = ticket_id
         self.channel_id = channel_id
         self.actor_id = actor_id
+        self.opener_id = opener_id
         self.message: discord.Message | None = None
         self._resolved = False
         self._lock = asyncio.Lock()
@@ -59,7 +60,9 @@ class TicketChannelFinalizationView(discord.ui.View):
             return False
         return True
 
-    async def _audit(self, action: str, *, error_type: str | None = None) -> None:
+    async def _audit(
+        self, action: str, *, error_type: str | None = None,
+    ) -> None:
         audit_event = getattr(self.bot, "_audit_event", None)
         if not callable(audit_event):
             return
@@ -68,7 +71,7 @@ class TicketChannelFinalizationView(discord.ui.View):
             details["error_type"] = error_type
         try:
             await audit_event(
-                self.guild, action, actor_id=self.actor_id, target_id=None,
+                self.guild, action, actor_id=self.actor_id, target_id=self.opener_id,
                 channel_id=self.channel_id, resource_type="community_ticket",
                 resource_id=self.ticket_id, details=details,
             )
@@ -110,6 +113,9 @@ class TicketChannelFinalizationView(discord.ui.View):
                     )
             except ValueError:
                 item = None
+            except Exception:
+                log.exception("Could not revalidate closed ticket %s for cleanup.", self.ticket_id)
+                item = None
             if item is None or item.channel_id != self.channel_id:
                 await interaction.edit_original_response(
                     content="This ticket is no longer eligible for cleanup. No channel was deleted.",
@@ -130,6 +136,7 @@ class TicketChannelFinalizationView(discord.ui.View):
                     view=None,
                 )
                 return
+            await self._audit("ticket_channel_delete_retry_requested")
             try:
                 await channel.delete(reason=f"Calypsa staff-confirmed cleanup for closed ticket #{self.ticket_id}")
             except (discord.Forbidden, discord.HTTPException) as exc:

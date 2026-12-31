@@ -1539,7 +1539,7 @@ async def ticket_finalize(
         return
     view = TicketChannelFinalizationView(
         bot=bot, database=db, guild=guild, ticket_id=item.id,
-        channel_id=item.channel_id, actor_id=actor.id,
+        channel_id=item.channel_id, actor_id=actor.id, opener_id=item.opener_id,
     )
     message = await interaction.followup.send(
         f"Ticket #{item.id} is already closed. Confirm deletion of {channel.mention}. "

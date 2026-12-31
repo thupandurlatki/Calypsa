@@ -3150,7 +3150,7 @@ class PrefixCommands(commands.Cog):
             return
         view = TicketChannelFinalizationView(
             bot=self.bot, database=database, guild=guild, ticket_id=item.id,
-            channel_id=item.channel_id, actor_id=actor.id,
+            channel_id=item.channel_id, actor_id=actor.id, opener_id=item.opener_id,
         )
         view.message = await ctx.reply(
             f"Ticket #{item.id} is already closed. Confirm deletion of {channel.mention}. "
