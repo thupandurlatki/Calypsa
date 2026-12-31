@@ -9,6 +9,7 @@ def test_ticket_operations_summary_formats_aggregate_counts_without_private_cont
     embed = format_ticket_operations_summary({
         "open_tickets": 3,
         "closed_tickets": 7,
+        "other_tickets": 1,
         "active_panels": 2,
         "inactive_panels": 1,
     })
@@ -17,7 +18,8 @@ def test_ticket_operations_summary_formats_aggregate_counts_without_private_cont
     assert fields == {
         "Open tickets": "3",
         "Closed tickets": "7",
-        "Total tickets": "10",
+        "Other ticket statuses": "1",
+        "Total tickets": "11",
         "Active panels": "2",
         "Inactive panels": "1",
         "Total panels": "3",
@@ -32,9 +34,9 @@ def test_ticket_operations_summary_formats_aggregate_counts_without_private_cont
         None,
         [],
         {},
-        {"open_tickets": True, "closed_tickets": 0, "active_panels": 0, "inactive_panels": 0},
-        {"open_tickets": -1, "closed_tickets": 0, "active_panels": 0, "inactive_panels": 0},
-        {"open_tickets": 0, "closed_tickets": 0, "active_panels": 0, "inactive_panels": 0.5},
+        {"open_tickets": True, "closed_tickets": 0, "other_tickets": 0, "active_panels": 0, "inactive_panels": 0},
+        {"open_tickets": -1, "closed_tickets": 0, "other_tickets": 0, "active_panels": 0, "inactive_panels": 0},
+        {"open_tickets": 0, "closed_tickets": 0, "other_tickets": 0, "active_panels": 0, "inactive_panels": 0.5},
     ],
 )
 def test_ticket_operations_summary_rejects_invalid_counts(summary):

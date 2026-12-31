@@ -604,6 +604,9 @@ async def test_ticket_operations_summary_is_guild_scoped_and_aggregate_only():
             service = CommunityWorkflowService(session)
             open_ticket = await service.create_ticket(10, 100, 20)
             closed_ticket = await service.create_ticket(10, 101, 21)
+            other_status_ticket = await service.create_ticket(10, 103, 24)
+            other_status_ticket.status = "archived"
+            await session.commit()
             current = await service.ticket(closed_ticket.channel_id)
             assert current is not None
             assert await service.close_ticket(current, 22, "PRIVATE TRANSCRIPT")
@@ -621,12 +624,14 @@ async def test_ticket_operations_summary_is_guild_scoped_and_aggregate_only():
             assert summary == {
                 "open_tickets": 1,
                 "closed_tickets": 1,
+                "other_tickets": 1,
                 "active_panels": 1,
                 "inactive_panels": 1,
             }
             assert await CommunityWorkflowService(session).ticket_operations_summary(99) == {
                 "open_tickets": 0,
                 "closed_tickets": 0,
+                "other_tickets": 0,
                 "active_panels": 0,
                 "inactive_panels": 0,
             }
