@@ -68,6 +68,8 @@ class TicketChannelFinalizationView(discord.ui.View):
                 member = await self.guild.fetch_member(self.actor_id)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 return False
+        if member is None:
+            return False
         try:
             async with self.database.session() as session:
                 subject = Subject(
