@@ -1254,7 +1254,7 @@ async def ticket_panel_disable(interaction: discord.Interaction, panel_id: app_c
 
 
 @ticket_group.command(name="panels", description="List published ticket panels in this server.")
-@app_commands.describe(limit="Maximum number of ticket panels to show (1–25)", page="Page number (1–1000)")
+@app_commands.describe(limit="Maximum number of ticket panels to show (1–25)", page="Page number (1–1000); keep limit unchanged while paging")
 async def ticket_panels_list(
     interaction: discord.Interaction,
     limit: app_commands.Range[int, 1, 25] = 10,
@@ -1271,7 +1271,7 @@ async def ticket_panels_list(
 
 
 @ticket_group.command(name="list", description="List open tickets for staff.")
-@app_commands.describe(limit="Maximum number of open tickets to show (1–25)", page="Page number (1–1000)")
+@app_commands.describe(limit="Maximum number of open tickets to show (1–25)", page="Page number (1–1000); keep limit unchanged while paging")
 async def ticket_list(
     interaction: discord.Interaction,
     limit: app_commands.Range[int, 1, 25] = 10,
