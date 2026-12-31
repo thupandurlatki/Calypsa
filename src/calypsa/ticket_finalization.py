@@ -7,6 +7,7 @@ import logging
 import discord
 
 from calypsa.community_workflows import CommunityWorkflowService
+from calypsa.rbac import RBACService, Subject
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +60,25 @@ class TicketChannelFinalizationView(discord.ui.View):
             )
             return False
         return True
+
+    async def _current_actor_is_authorized(self) -> bool:
+        member = self.guild.get_member(self.actor_id)
+        if member is None:
+            try:
+                member = await self.guild.fetch_member(self.actor_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                return False
+        try:
+            async with self.database.session() as session:
+                subject = Subject(
+                    guild_id=self.guild_id,
+                    user_id=self.actor_id,
+                    is_guild_owner=self.actor_id == self.guild.owner_id,
+                )
+                return (await RBACService(session).check(subject, "community.manage")).allowed
+        except Exception:
+            log.exception("Could not revalidate staff access for ticket %s finalization.", self.ticket_id)
+            return False
 
     async def _audit(
         self, action: str, *, error_type: str | None = None,
@@ -119,6 +139,12 @@ class TicketChannelFinalizationView(discord.ui.View):
             if item is None or item.channel_id != self.channel_id:
                 await interaction.edit_original_response(
                     content="This ticket is no longer eligible for cleanup. No channel was deleted.",
+                    view=None,
+                )
+                return
+            if not await self._current_actor_is_authorized():
+                await interaction.edit_original_response(
+                    content="Your community.manage access is no longer valid. No channel was deleted.",
                     view=None,
                 )
                 return
