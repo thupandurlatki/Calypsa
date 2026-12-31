@@ -2838,11 +2838,14 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
                 return
             try:
-                panels = await CommunityWorkflowService(session).list_ticket_panels(guild.id, limit, page)
+                panels, has_more = await CommunityWorkflowService(session).list_ticket_panels_page(guild.id, limit, page)
             except ValueError as exc:
                 await ctx.reply(str(exc), mention_author=False)
                 return
-        await ctx.reply(format_ticket_panel_inventory(panels, page=page), mention_author=False)
+        await ctx.reply(
+            format_ticket_panel_inventory(panels, page=page, limit=limit, has_more=has_more),
+            mention_author=False,
+        )
 
     @ticket_prefix.command(name="list", help="List open tickets for staff (requires community.manage); use page to browse beyond the first 25.")
     async def ticket_list_prefix(self, ctx: commands.Context, limit: int = 10, page: int = 1) -> None:
@@ -2852,7 +2855,7 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
                 return
             try:
-                tickets = await CommunityWorkflowService(session).list_open_tickets(guild.id, limit, page)
+                tickets, has_more = await CommunityWorkflowService(session).list_open_tickets_page(guild.id, limit, page)
             except ValueError as exc:
                 await ctx.reply(str(exc), mention_author=False)
                 return
@@ -2867,15 +2870,30 @@ class PrefixCommands(commands.Cog):
                 f"Showing {len(tickets)} open ticket(s)."
                 if page == 1 else f"Showing {len(tickets)} open ticket(s) · Page {page}."
             )
-            for item in tickets:
-                opened = item.created_at
-                if opened.tzinfo is None:
-                    opened = opened.replace(tzinfo=UTC)
-                embed.add_field(
-                    name=f"Ticket #{item.id}",
-                    value=f"<#{item.channel_id}> · <@{item.opener_id}> · {discord.utils.format_dt(opened, style='R')}",
-                    inline=False,
-                )
+        navigation = []
+        if page > 1:
+            navigation.append(
+                f"Previous: `;ticket list {limit} {page - 1}` / "
+                f"`/ticket list limit:{limit} page:{page - 1}`"
+            )
+        if has_more and tickets and page < 1000:
+            navigation.append(
+                f"Next: `;ticket list {limit} {page + 1}` / "
+                f"`/ticket list limit:{limit} page:{page + 1}`"
+            )
+        elif has_more and tickets:
+            navigation.append("More tickets exist, but the maximum page (1,000) has been reached.")
+        if navigation:
+            embed.description = (embed.description or "") + "\n" + " · ".join(navigation)
+        for item in tickets:
+            opened = item.created_at
+            if opened.tzinfo is None:
+                opened = opened.replace(tzinfo=UTC)
+            embed.add_field(
+                name=f"Ticket #{item.id}",
+                value=f"<#{item.channel_id}> · <@{item.opener_id}> · {discord.utils.format_dt(opened, style='R')}",
+                inline=False,
+            )
         await ctx.reply(embed=embed, mention_author=False)
 
     @ticket_prefix.command(name="open")

@@ -141,22 +141,42 @@ async def _cleanup_created_channel(bot, guild: discord.Guild, actor: discord.Mem
         return False
 
 
-def format_ticket_panel_inventory(panels, *, page: int = 1) -> str:
+def format_ticket_panel_inventory(
+    panels, *, page: int = 1, limit: int = 10, has_more: bool = False,
+) -> str:
     if not panels:
-        return (
+        lines = [
             "No ticket panels are registered in this server."
             if page == 1 else f"No ticket panels are registered on page {page} in this server."
+        ]
+    else:
+        lines = ["**Ticket panels**" if page == 1 else f"**Ticket panels · Page {page}**"]
+        for panel in panels:
+            created_at = panel.created_at
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=discord.utils.utcnow().tzinfo)
+            status = "Active" if panel.is_active else "Inactive"
+            lines.append(
+                f"#{panel.id} · <#{panel.channel_id}> · {status} · "
+                f"{discord.utils.format_dt(created_at, style='R')}"
+            )
+
+    navigation = []
+    if page > 1:
+        navigation.append(
+            f"Previous: `;ticket panels {limit} {page - 1}` / "
+            f"`/ticket panels limit:{limit} page:{page - 1}`"
         )
-    lines = ["**Ticket panels**" if page == 1 else f"**Ticket panels · Page {page}**"]
-    for panel in panels:
-        created_at = panel.created_at
-        if created_at.tzinfo is None:
-            created_at = created_at.replace(tzinfo=discord.utils.utcnow().tzinfo)
-        status = "Active" if panel.is_active else "Inactive"
-        lines.append(
-            f"#{panel.id} · <#{panel.channel_id}> · {status} · "
-            f"{discord.utils.format_dt(created_at, style='R')}"
+    if has_more and panels and page < 1000:
+        navigation.append(
+            f"Next: `;ticket panels {limit} {page + 1}` / "
+            f"`/ticket panels limit:{limit} page:{page + 1}`"
         )
+    elif has_more and panels:
+        navigation.append("More ticket panels exist, but the maximum page (1,000) has been reached.")
+    if navigation:
+        lines.append("")
+        lines.extend(navigation)
     return "\n".join(lines)
 
 

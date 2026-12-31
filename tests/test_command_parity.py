@@ -894,7 +894,7 @@ def test_ticket_queue_slash_command_defers_before_authorization_and_database_acc
     assert source.index("await interaction.response.defer(ephemeral=True)") < source.index(
         '_context(interaction, "community.manage"'
     )
-    assert "list_open_tickets(guild.id, limit, page)" in source
+    assert "list_open_tickets_page(guild.id, limit, page)" in source
     assert "interaction.followup.send(embed=embed, ephemeral=True)" in source
 
 
@@ -906,7 +906,7 @@ def test_ticket_queue_prefix_command_is_permission_gated_and_uses_shared_service
     end = source.index('@ticket_prefix.command(name="open")', start)
     block = source[start:end]
     assert '"community.manage"' in block
-    assert "list_open_tickets(guild.id, limit, page)" in block
+    assert "list_open_tickets_page(guild.id, limit, page)" in block
     assert "ticket list [limit]" in source
 
 
@@ -921,3 +921,11 @@ def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
         assert [parameter.name for parameter in prefix[name].clean_params.values()] == ["limit", "page"]
         assert "Page number (1–1000)" in str(slash[name]._params["page"].description)
         assert "keep limit unchanged while paging" in str(slash[name]._params["page"].description)
+        slash_source = inspect.getsource(slash[name].callback)
+        prefix_source = inspect.getsource(prefix[name].callback)
+        expected_method = "list_ticket_panels_page" if name == "panels" else "list_open_tickets_page"
+        assert expected_method in slash_source and "has_more" in slash_source
+        assert expected_method in prefix_source and "has_more" in prefix_source
+        if name == "list":
+            assert "if has_more and tickets" in slash_source
+            assert "if has_more and tickets" in prefix_source

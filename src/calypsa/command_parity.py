@@ -1266,8 +1266,11 @@ async def ticket_panels_list(
         return
     _, db, guild, _ = ctx
     async with db.session() as session:
-        panels = await CommunityWorkflowService(session).list_ticket_panels(guild.id, limit, page)
-    await interaction.followup.send(format_ticket_panel_inventory(panels, page=page), ephemeral=True)
+        panels, has_more = await CommunityWorkflowService(session).list_ticket_panels_page(guild.id, limit, page)
+    await interaction.followup.send(
+        format_ticket_panel_inventory(panels, page=page, limit=limit, has_more=has_more),
+        ephemeral=True,
+    )
 
 
 @ticket_group.command(name="list", description="List open tickets for staff.")
@@ -1283,7 +1286,7 @@ async def ticket_list(
         return
     _, db, guild, _ = ctx
     async with db.session() as session:
-        tickets = await CommunityWorkflowService(session).list_open_tickets(guild.id, limit, page)
+        tickets, has_more = await CommunityWorkflowService(session).list_open_tickets_page(guild.id, limit, page)
     embed = discord.Embed(title="Open tickets", color=discord.Color.blurple())
     if not tickets:
         embed.description = (
@@ -1295,15 +1298,30 @@ async def ticket_list(
             f"Showing {len(tickets)} open ticket(s)."
             if page == 1 else f"Showing {len(tickets)} open ticket(s) · Page {page}."
         )
-        for item in tickets:
-            opened = item.created_at
-            if opened.tzinfo is None:
-                opened = opened.replace(tzinfo=UTC)
-            embed.add_field(
-                name=f"Ticket #{item.id}",
-                value=f"<#{item.channel_id}> · <@{item.opener_id}> · {discord.utils.format_dt(opened, style='R')}",
-                inline=False,
-            )
+    navigation = []
+    if page > 1:
+        navigation.append(
+            f"Previous: `;ticket list {limit} {page - 1}` / "
+            f"`/ticket list limit:{limit} page:{page - 1}`"
+        )
+    if has_more and tickets and page < 1000:
+        navigation.append(
+            f"Next: `;ticket list {limit} {page + 1}` / "
+            f"`/ticket list limit:{limit} page:{page + 1}`"
+        )
+    elif has_more and tickets:
+        navigation.append("More tickets exist, but the maximum page (1,000) has been reached.")
+    if navigation:
+        embed.description = (embed.description or "") + "\n" + " · ".join(navigation)
+    for item in tickets:
+        opened = item.created_at
+        if opened.tzinfo is None:
+            opened = opened.replace(tzinfo=UTC)
+        embed.add_field(
+            name=f"Ticket #{item.id}",
+            value=f"<#{item.channel_id}> · <@{item.opener_id}> · {discord.utils.format_dt(opened, style='R')}",
+            inline=False,
+        )
     await interaction.followup.send(embed=embed, ephemeral=True)
 
 

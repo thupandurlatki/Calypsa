@@ -1836,3 +1836,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add page-two, invalid-input, rendering and command-parameter parity regression tests.
 - [x] PR #300 merged; PR and post-merge CI passed 7/7 jobs; Gemini and Nemotron reviews found no actionable findings.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness/database, Dashboard browser UI and Bot runtime verifiers passed (IDs recorded in the implementation roadmap and AGENT_MEMORY).
+
+
+## Part 749 — ticket inventory continuation guidance
+
+- [x] Add `limit + 1` continuation detection without COUNT queries and keep existing list-only service APIs compatible.
+- [x] Render exact previous/next prefix and slash commands; show the page-1,000 boundary when more records remain.
+- [x] Keep guild isolation, deterministic ordering, bounded inputs, community.manage RBAC, early slash defer, ephemeral output and transcript privacy.
+- [x] Add tests for has-more, final page, formatter navigation, maximum page and prefix/slash command wiring.
+- [ ] CI, AI reviews and Railway production verification pending.

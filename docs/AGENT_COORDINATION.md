@@ -538,3 +538,10 @@ No data, backups, branches, services or database records deleted.
 - PR #300 merged as `c380757b758d0de54a8eeec6d88a389acdc81982`; PR CI #52893862919 and post-merge CI #52894148235 passed 7/7; Gemini and Nemotron found no actionable findings.
 - Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier found zero Traceback/Unhandled exception matches.
 - PR #299 closed as superseded by #300; branches preserved. No migration, data/resource deletion or billing change.
+
+
+### Part 749 implementation handoff — 2026-12-31
+- Issue #302 / branch `feat/part-749-ticket-page-guidance`: add explicit previous/next guidance to paginated ticket and ticket-panel inventories.
+- Page-aware service methods fetch at most `limit + 1` rows and return `has_more`; existing list-only methods remain compatible and no COUNT query is added.
+- Prefix/slash outputs include navigation examples and page-1,000 cap handling. Tests and documentation updated; preserve community.manage, guild isolation and transcript privacy.
+- PR/CI/review/Railway verification pending. No migration, data/resource deletion, paid agent, VM or automation.
