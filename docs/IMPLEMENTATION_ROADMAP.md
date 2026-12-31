@@ -6960,3 +6960,15 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] PR #296 merged as `70db3e0bd71d2369357b35958d974b7411325a6f`; PR CI #52787465727 and post-merge CI #52787942722 passed all seven jobs. Gemini found no actionable findings; Nemotron review completed successfully.
 - [x] Railway Bot `873932f6-8838-48e2-9b5f-2ca36991603a`, API `d6840e88-517d-47ba-a35f-d8bed51aefa2`, Dashboard `64fb2c7f-43ce-431c-9122-cc6a07b96c42`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier recorded zero Traceback/Unhandled exception matches and runtime logs confirmed connection to 2 guilds.
 - [x] No panel, message, ticket, transcript, audit record, backup, branch, service or resource was deleted. No schema migration required.
+
+
+
+## Part 748 — paginate staff ticket and ticket-panel inventories
+
+- [x] Extend the guild-scoped oldest-first open-ticket query and newest-first panel inventory query with bounded one-based pagination; preserve the 1–25 page size and default page 1.
+- [x] Validate page values as strict integers from 1 to 1,000 before database access; reject booleans and malformed values.
+- [x] Add matching `;ticket list [limit] [page]`, `/ticket list [limit] [page]`, `;ticket panels [limit] [page]` and `/ticket panels [limit] [page]`; preserve `community.manage`, early slash defer and ephemeral slash responses.
+- [x] Show page context in staff output without exposing transcript or private ticket content; document that the per-page `limit` must remain stable while navigating.
+- [x] Add regression coverage for page 2 ordering/isolation, invalid page bounds, output rendering and prefix/slash parameter parity.
+- [ ] PR/CI/review and Railway production verification pending.
+- [x] No schema migration, Dashboard/API contract change or destructive data/resource operation.

@@ -360,9 +360,12 @@ async def test_ticket_queue_is_guild_scoped_oldest_first_and_bounded():
             ])
             await session.commit()
         async with sessions() as session:
-            result = await CommunityWorkflowService(session).list_open_tickets(10, 2)
+            service = CommunityWorkflowService(session)
+            result = await service.list_open_tickets(10, 2)
             assert [item.channel_id for item in result] == [101, 102]
-            assert all(item.guild_id == 10 and item.status == "open" for item in result)
+            second_page = await service.list_open_tickets(10, 2, 2)
+            assert [item.channel_id for item in second_page] == [105]
+            assert all(item.guild_id == 10 and item.status == "open" for item in result + second_page)
     finally:
         await engine.dispose()
 
@@ -374,9 +377,12 @@ async def test_ticket_queue_rejects_invalid_guild_and_limits_before_database_acc
     session = Mock()
     session.scalars = AsyncMock()
     service = CommunityWorkflowService(session)
-    for guild_id, limit in [(True, 10), (1, True), (1, 0), (1, 26), (1, 1.5)]:
+    for guild_id, limit, page in [
+        (True, 10, 1), (1, True, 1), (1, 0, 1), (1, 26, 1), (1, 1.5, 1),
+        (1, 10, True), (1, 10, 0), (1, 10, 1001), (1, 10, 1.5),
+    ]:
         with pytest.raises(ValueError):
-            await service.list_open_tickets(guild_id, limit)
+            await service.list_open_tickets(guild_id, limit, page)
     session.scalars.assert_not_awaited()
 
 
@@ -471,6 +477,8 @@ async def test_ticket_panel_inventory_is_guild_scoped_newest_first_and_bounded()
             result = await service.list_ticket_panels(10, 2)
             assert [item.id for item in result] == [third_id, second_id]
             assert all(item.guild_id == 10 for item in result)
+            second_page = await service.list_ticket_panels(10, 2, 2)
+            assert [item.id for item in second_page] == [first_id]
             assert [item.id for item in await service.list_ticket_panels(10, 25)] == [third_id, second_id, first_id]
             assert other_id not in {item.id for item in await service.list_ticket_panels(10, 25)}
     finally:
@@ -484,7 +492,10 @@ async def test_ticket_panel_inventory_rejects_invalid_guild_and_limit_before_que
     session = Mock()
     session.scalars = AsyncMock()
     service = CommunityWorkflowService(session)
-    for guild_id, limit in [(True, 10), (1, True), (1, 0), (1, 26), (1, 1.5)]:
+    for guild_id, limit, page in [
+        (True, 10, 1), (1, True, 1), (1, 0, 1), (1, 26, 1), (1, 1.5, 1),
+        (1, 10, True), (1, 10, 0), (1, 10, 1001), (1, 10, 1.5),
+    ]:
         with pytest.raises(ValueError):
-            await service.list_ticket_panels(guild_id, limit)
+            await service.list_ticket_panels(guild_id, limit, page)
     session.scalars.assert_not_awaited()

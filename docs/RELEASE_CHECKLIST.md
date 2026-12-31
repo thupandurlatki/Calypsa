@@ -1825,3 +1825,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #296 and post-merge CI passed 7/7 jobs; Gemini and Nemotron review workflows completed without actionable blockers.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS; API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot verifier recorded zero Traceback/Unhandled exception matches over 60 seconds and connected to 2 guilds.
 - [x] No panel/message/ticket/transcript/audit record/backup/branch/service/resource deleted; no migration required.
+
+
+
+## Part 748 — paginated staff ticket inventories
+
+- [x] Add bounded one-based page support to the staff open-ticket queue and ticket-panel inventory, preserving 1–25 per-page limits and page 1 defaults.
+- [x] Validate page 1–1,000 before database access and keep guild isolation/deterministic ordering.
+- [x] Keep prefix/slash parity, `community.manage` RBAC, slash early defer, ephemeral replies, dynamic help and private transcript boundaries; tell staff to keep the same page size while navigating.
+- [x] Add page-two, invalid-input, rendering and command-parameter parity regression tests.
+- [ ] CI/reviews and Railway Bot/API/Dashboard/PostgreSQL verification pending.

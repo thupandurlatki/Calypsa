@@ -141,10 +141,13 @@ async def _cleanup_created_channel(bot, guild: discord.Guild, actor: discord.Mem
         return False
 
 
-def format_ticket_panel_inventory(panels) -> str:
+def format_ticket_panel_inventory(panels, *, page: int = 1) -> str:
     if not panels:
-        return "No ticket panels are registered in this server."
-    lines = ["**Ticket panels**"]
+        return (
+            "No ticket panels are registered in this server."
+            if page == 1 else f"No ticket panels are registered on page {page} in this server."
+        )
+    lines = ["**Ticket panels**" if page == 1 else f"**Ticket panels · Page {page}**"]
     for panel in panels:
         created_at = panel.created_at
         if created_at.tzinfo is None:

@@ -1254,33 +1254,47 @@ async def ticket_panel_disable(interaction: discord.Interaction, panel_id: app_c
 
 
 @ticket_group.command(name="panels", description="List published ticket panels in this server.")
-@app_commands.describe(limit="Maximum number of ticket panels to show (1–25)")
-async def ticket_panels_list(interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10):
+@app_commands.describe(limit="Maximum number of ticket panels to show (1–25)", page="Page number (1–1000); keep limit unchanged while paging")
+async def ticket_panels_list(
+    interaction: discord.Interaction,
+    limit: app_commands.Range[int, 1, 25] = 10,
+    page: app_commands.Range[int, 1, 1000] = 1,
+):
     await interaction.response.defer(ephemeral=True)
     ctx = await _context(interaction, "community.manage", already_deferred=True)
     if ctx is None:
         return
     _, db, guild, _ = ctx
     async with db.session() as session:
-        panels = await CommunityWorkflowService(session).list_ticket_panels(guild.id, limit)
-    await interaction.followup.send(format_ticket_panel_inventory(panels), ephemeral=True)
+        panels = await CommunityWorkflowService(session).list_ticket_panels(guild.id, limit, page)
+    await interaction.followup.send(format_ticket_panel_inventory(panels, page=page), ephemeral=True)
 
 
 @ticket_group.command(name="list", description="List open tickets for staff.")
-@app_commands.describe(limit="Maximum number of open tickets to show (1–25)")
-async def ticket_list(interaction: discord.Interaction, limit: app_commands.Range[int, 1, 25] = 10):
+@app_commands.describe(limit="Maximum number of open tickets to show (1–25)", page="Page number (1–1000); keep limit unchanged while paging")
+async def ticket_list(
+    interaction: discord.Interaction,
+    limit: app_commands.Range[int, 1, 25] = 10,
+    page: app_commands.Range[int, 1, 1000] = 1,
+):
     await interaction.response.defer(ephemeral=True)
     ctx = await _context(interaction, "community.manage", already_deferred=True)
     if ctx is None:
         return
     _, db, guild, _ = ctx
     async with db.session() as session:
-        tickets = await CommunityWorkflowService(session).list_open_tickets(guild.id, limit)
+        tickets = await CommunityWorkflowService(session).list_open_tickets(guild.id, limit, page)
     embed = discord.Embed(title="Open tickets", color=discord.Color.blurple())
     if not tickets:
-        embed.description = "There are no open tickets in this server."
+        embed.description = (
+            "There are no open tickets in this server."
+            if page == 1 else f"No open tickets were found on page {page}."
+        )
     else:
-        embed.description = f"Showing {len(tickets)} open ticket(s)."
+        embed.description = (
+            f"Showing {len(tickets)} open ticket(s)."
+            if page == 1 else f"Showing {len(tickets)} open ticket(s) · Page {page}."
+        )
         for item in tickets:
             opened = item.created_at
             if opened.tzinfo is None:

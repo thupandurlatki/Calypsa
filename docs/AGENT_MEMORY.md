@@ -459,3 +459,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 ## Legacy branch audit — reaction-role panel work
 - The preserved branch `feat/carlbot-reaction-role-panels` is highly diverged from current main (32 commits ahead and hundreds behind at audit time; no associated open PR). Its functional scope is already represented on main: Dashboard reaction/button/dropdown panel builder, Discord role and channel pickers, privileged/managed role exclusions, hierarchy validation, persistent bot component handling, audit attribution, partial-publish cleanup and regression tests.
 - Do not merge this stale branch wholesale; it would reintroduce old-base code and duplicate already-shipped behavior. Keep the branch intact as requested; no branch deletion or force update was performed.
+
+
+## Part 748 implementation handoff (2026-12-31)
+- Issue #298 / branch `feat/part-748-ticket-inventory-pagination`.
+- Added strict bounded page support to guild-scoped open-ticket and ticket-panel list services; prefix/slash commands now accept `limit` and `page` while retaining community.manage, slash early defer and ephemeral output.
+- Added regression coverage for page 2 ordering/isolation, invalid page validation, panel page rendering and command parameter parity. Documentation/roadmap/release checklist/Dashboard feature map updated. Help documents that the page-size `limit` must stay constant while navigating.
+- PR, CI, independent review and Railway production verification are pending. No schema migration, API contract change, data deletion or resource deletion.

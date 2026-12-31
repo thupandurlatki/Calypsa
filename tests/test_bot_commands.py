@@ -3262,8 +3262,8 @@ async def test_ticket_list_prefix_renders_bounded_staff_queue(monkeypatch):
 
     class Service:
         def __init__(self, session): pass
-        async def list_open_tickets(self, guild_id, limit):
-            assert (guild_id, limit) == (1, 2)
+        async def list_open_tickets(self, guild_id, limit, page):
+            assert (guild_id, limit, page) == (1, 2, 2)
             return tickets
 
     monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
@@ -3271,11 +3271,12 @@ async def test_ticket_list_prefix_renders_bounded_staff_queue(monkeypatch):
     monkeypatch.setattr(PrefixCommands, "_allowed", AsyncMock(return_value=True))
     ctx = SimpleNamespace(reply=AsyncMock())
     cog = PrefixCommands(SimpleNamespace())
-    await cog.ticket_list_prefix.callback(cog, ctx, limit=2)
+    await cog.ticket_list_prefix.callback(cog, ctx, limit=2, page=2)
 
     ctx.reply.assert_awaited_once()
     embed = ctx.reply.await_args.kwargs["embed"]
     assert len(embed.fields) == 2
+    assert "Page 2" in embed.description
     assert embed.fields[0].name == "Ticket #7"
     assert "<#70>" in embed.fields[0].value
     assert "<@700>" in embed.fields[0].value

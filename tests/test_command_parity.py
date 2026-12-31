@@ -894,7 +894,7 @@ def test_ticket_queue_slash_command_defers_before_authorization_and_database_acc
     assert source.index("await interaction.response.defer(ephemeral=True)") < source.index(
         '_context(interaction, "community.manage"'
     )
-    assert "list_open_tickets(guild.id, limit)" in source
+    assert "list_open_tickets(guild.id, limit, page)" in source
     assert "interaction.followup.send(embed=embed, ephemeral=True)" in source
 
 
@@ -906,5 +906,18 @@ def test_ticket_queue_prefix_command_is_permission_gated_and_uses_shared_service
     end = source.index('@ticket_prefix.command(name="open")', start)
     block = source[start:end]
     assert '"community.manage"' in block
-    assert "list_open_tickets(guild.id, limit)" in block
+    assert "list_open_tickets(guild.id, limit, page)" in block
     assert "ticket list [limit]" in source
+
+
+
+def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
+    from calypsa.prefix_commands import PrefixCommands
+
+    slash = {command.name: command for command in ticket_group.commands}
+    prefix = {command.name: command for command in PrefixCommands.ticket_prefix.commands}
+    for name in ("panels", "list"):
+        assert [parameter.name for parameter in slash[name].parameters] == ["limit", "page"]
+        assert [parameter.name for parameter in prefix[name].clean_params.values()] == ["limit", "page"]
+        assert "Page number (1–1000)" in str(slash[name]._params["page"].description)
+        assert "keep limit unchanged while paging" in str(slash[name]._params["page"].description)
