@@ -582,7 +582,9 @@ export default function DashboardOperations({
               <div className="operations-subheading">
                 <div>
                   <h3>Massban approvals</h3>
-                  <p>Submit a batch of up to five members for independent staff review. The requester cannot approve their own request.</p>
+                  <p>{canBypassMassban
+                    ? "Submit for independent review, or explicitly bypass approval when authorized. The bot rechecks permissions before execution."
+                    : "Submit a batch of up to five members for independent staff review. The requester cannot approve their own request."}</p>
                 </div>
                 <span className="guild-count">{massbanRequests.length} RECENT REQUESTS</span>
               </div>
@@ -604,10 +606,11 @@ export default function DashboardOperations({
                         })
                       }
                     );
-                    setNotice(`Massban request #${result.request_id} submitted. No bans have been executed yet.`);
+                    setNotice(result.message);
                     setMassbanTargets("");
                     setMassbanReason("");
                     setMassbanConfirmation("");
+                    setMassbanBypassEnabled(false);
                     setLoaded(false);
                   } catch (reason) {
                     setError(reason instanceof Error ? reason.message : "Massban request could not be submitted.");
