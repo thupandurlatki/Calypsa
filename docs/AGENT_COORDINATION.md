@@ -603,3 +603,11 @@ No data, backups, branches, services or database records deleted.
 - Implementation: five guild-scoped scalar count subqueries in one SELECT; no ticket/transcript rows loaded; NULL and unknown ticket statuses remain included in “other tickets”.
 - Regression: asserts one awaited database statement and the five returned counters. Existing SQLite integration test continues to cover guild scoping and aggregate semantics.
 - No command/API/Dashboard contract, permission, audit, schema, migration, or resource deletion changes. CI, review, merge and Railway production verification are pending.
+
+
+## Part 756 production closeout (2026-12-31)
+- PR #327 merged to `main` as `47fed624d0db3e691b5c112521306356070ae9e4`; implementation: one-statement, guild-scoped aggregate ticket/panel summary; NULL/unknown statuses remain in “other”; no ticket/transcript rows loaded.
+- PR CI #52984360665 and post-merge CI #52984730495 passed all 7/7 required jobs. Gemini and Nemotron advisory reviews succeeded with no actionable findings.
+- Railway production: Bot `dd36ce50-1c91-4f7c-8471-f84b896a01e4`, API `442202c8-3fd0-4d9c-9d1d-18c99413aa50`, Dashboard `99b3a980-71e2-4ddd-9f75-fcc3a3268928` SUCCESS; PostgreSQL unchanged; 4/4 services online, zero warnings/criticals/recent failures. Bot verifier `940f1ae1-5aa5-45ea-9aaa-978de7f2d131` VERIFIED with zero unhandled exception log matches over 60 seconds.
+- Initial CI caught two documentation synchronization issues (missing Part 756 release checklist entry, then premature README release marker); both were corrected before merge. Final PR and post-merge CI are green.
+- No Dashboard/API contract or UI behavior changed; no migration, data mutation or destructive operation.
