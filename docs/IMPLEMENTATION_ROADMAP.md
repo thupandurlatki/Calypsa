@@ -6968,7 +6968,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Extend the guild-scoped oldest-first open-ticket query and newest-first panel inventory query with bounded one-based pagination; preserve the 1–25 page size and default page 1.
 - [x] Validate page values as strict integers from 1 to 1,000 before database access; reject booleans and malformed values.
 - [x] Add matching `;ticket list [limit] [page]`, `/ticket list [limit] [page]`, `;ticket panels [limit] [page]` and `/ticket panels [limit] [page]`; preserve `community.manage`, early slash defer and ephemeral slash responses.
-- [x] Show page context in staff output without exposing transcript or private ticket content.
+- [x] Show page context in staff output without exposing transcript or private ticket content; document that the per-page `limit` must remain stable while navigating.
 - [x] Add regression coverage for page 2 ordering/isolation, invalid page bounds, output rendering and prefix/slash parameter parity.
 - [ ] PR/CI/review and Railway production verification pending.
 - [x] No schema migration, Dashboard/API contract change or destructive data/resource operation.
