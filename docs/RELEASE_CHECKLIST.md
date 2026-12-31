@@ -1854,4 +1854,5 @@ Use this checklist for every production release. CI success and production appro
 - [x] Preserve the old list-only API, no-filter default, page continuation semantics and navigation filters.
 - [x] Keep prefix/slash member argument parity, RBAC, early defer, ephemeral slash replies and transcript privacy.
 - [x] Add filtered pagination, cross-guild isolation, invalid ID and command parity regression tests.
-- [ ] CI, AI reviews and Railway production verification pending.
+- [x] PR #309 merged; CI #52899538792 passed all 7 jobs; Gemini and Nemotron review workflows completed with no unresolved actionable findings.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness/database, Dashboard browser UI, Bot 60-second log verifier and command synchronization/runtime logs passed (IDs recorded in the implementation roadmap).
