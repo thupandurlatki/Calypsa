@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from calypsa.ticket_stats import format_ticket_operations_summary
+from calypsa.ticket_stats import format_ticket_configuration, format_ticket_operations_summary
 
 
 def test_ticket_operations_summary_formats_aggregate_counts_without_private_content():
@@ -42,3 +42,32 @@ def test_ticket_operations_summary_formats_aggregate_counts_without_private_cont
 def test_ticket_operations_summary_rejects_invalid_counts(summary):
     with pytest.raises(ValueError):
         format_ticket_operations_summary(summary)
+
+
+def test_ticket_configuration_formatter_reports_unconfigured_state():
+    embed = format_ticket_configuration(None)
+    assert embed.title == "Ticket configuration"
+    assert embed.fields[0].name == "Status"
+    assert embed.fields[0].value == "Not configured"
+    assert "ticket records" not in (embed.description or "").lower()
+
+
+def test_ticket_configuration_formatter_renders_safe_metadata():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    settings = SimpleNamespace(
+        category_id=100,
+        staff_role_id=200,
+        transcript_channel_id=300,
+        updated_by=400,
+        updated_at=datetime(2026, 12, 31, tzinfo=UTC),
+    )
+    embed = format_ticket_configuration(settings)
+    fields = {field.name: field.value for field in embed.fields}
+    assert fields["Status"] == "Configured"
+    assert fields["Ticket category"] == "<#100>"
+    assert fields["Staff role"] == "<@&200>"
+    assert fields["Transcript channel"] == "<#300>"
+    assert fields["Last updated by"] == "<@400>"
+    assert "Last updated" in fields
+    assert "transcript content" not in (embed.description or "").lower()

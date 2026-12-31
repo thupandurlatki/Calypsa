@@ -1899,3 +1899,11 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #323 merged; PR CI #52964431650 and post-merge CI #52964727115 passed 7/7 jobs; Gemini/Nemotron reviews completed with no actionable findings.
 - [x] Railway Bot/API/Dashboard SUCCESS; PostgreSQL unchanged; 4/4 services online with zero warnings/criticals/recent failures. API readiness/database, Dashboard browser and Bot 60-second runtime verifiers passed (IDs/deployments recorded in IMPLEMENTATION_ROADMAP.md).
 - [x] No migration, Dashboard API/UI change, record mutation or destructive action.
+
+
+## Part 755 — staff ticket configuration inspection
+
+- [x] Read-only, guild-scoped configuration inspection; no ticket rows or transcripts are loaded by the formatter.
+- [x] Prefix/slash hybrid command requires community.manage.
+- [x] Configured and unconfigured formatter regression tests added.
+- [ ] CI, AI reviews and Railway production verification pending.

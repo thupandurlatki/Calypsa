@@ -31,3 +31,37 @@ def format_ticket_operations_summary(summary: dict[str, int]) -> discord.Embed:
     embed.add_field(name="Total panels", value=str(active_panels + inactive_panels), inline=True)
     embed.set_footer(text="Requires community.manage · Read-only")
     return embed
+
+
+def format_ticket_configuration(settings) -> discord.Embed:
+    """Render ticket configuration metadata without exposing ticket content."""
+    embed = discord.Embed(
+        title="Ticket configuration",
+        description="Current server ticket routing settings. No ticket records or transcripts are included.",
+        color=discord.Color.blurple(),
+    )
+    if settings is None:
+        embed.description = "Tickets are not configured for this server."
+        embed.add_field(name="Status", value="Not configured", inline=False)
+        embed.set_footer(text="Requires community.manage · Read-only")
+        return embed
+
+    def mention_channel(value: object) -> str:
+        return f"<#{value}>" if type(value) is int and value > 0 else "Not configured"
+
+    def mention_role(value: object) -> str:
+        return f"<@&{value}>" if type(value) is int and value > 0 else "Not configured"
+
+    embed.add_field(name="Status", value="Configured", inline=False)
+    embed.add_field(name="Ticket category", value=mention_channel(settings.category_id), inline=True)
+    embed.add_field(name="Staff role", value=mention_role(settings.staff_role_id), inline=True)
+    embed.add_field(name="Transcript channel", value=mention_channel(settings.transcript_channel_id), inline=True)
+    if type(settings.updated_by) is int and settings.updated_by > 0:
+        embed.add_field(name="Last updated by", value=f"<@{settings.updated_by}>", inline=True)
+    updated_at = getattr(settings, "updated_at", None)
+    if updated_at is not None:
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=discord.utils.utcnow().tzinfo)
+        embed.add_field(name="Last updated", value=discord.utils.format_dt(updated_at, style="R"), inline=True)
+    embed.set_footer(text="Requires community.manage · Read-only")
+    return embed
