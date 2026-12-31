@@ -1832,6 +1832,6 @@ Use this checklist for every production release. CI success and production appro
 
 - [x] Add bounded one-based page support to the staff open-ticket queue and ticket-panel inventory, preserving 1–25 per-page limits and page 1 defaults.
 - [x] Validate page 1–1,000 before database access and keep guild isolation/deterministic ordering.
-- [x] Keep prefix/slash parity, `community.manage` RBAC, slash early defer, ephemeral replies, dynamic help and private transcript boundaries.
+- [x] Keep prefix/slash parity, `community.manage` RBAC, slash early defer, ephemeral replies, dynamic help and private transcript boundaries; tell staff to keep the same page size while navigating.
 - [x] Add page-two, invalid-input, rendering and command-parameter parity regression tests.
 - [ ] CI/reviews and Railway Bot/API/Dashboard/PostgreSQL verification pending.
