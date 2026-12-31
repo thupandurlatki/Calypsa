@@ -134,6 +134,7 @@ async def test_confirmed_finalization_audits_discord_deletion_failure_without_mu
     await confirm_button.callback(interaction)
 
     channel.delete.assert_awaited_once()
+    assert all(item.disabled for item in view.children)
     actions = [call.args[1] for call in bot._audit_event.await_args_list]
     assert actions == [
         "ticket_channel_delete_retry_requested",

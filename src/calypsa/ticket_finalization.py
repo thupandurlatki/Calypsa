@@ -46,6 +46,12 @@ class TicketChannelFinalizationView(discord.ui.View):
         self._resolved = False
         self._lock = asyncio.Lock()
 
+    def _disable_all_items(self) -> None:
+        """Disable every component using the stable discord.py Item API."""
+        for item in self.children:
+            if hasattr(item, "disabled"):
+                item.disabled = True
+
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.actor_id:
             await interaction.response.send_message(
@@ -101,7 +107,7 @@ class TicketChannelFinalizationView(discord.ui.View):
             log.exception("Ticket channel finalization audit event failed for ticket %s.", self.ticket_id)
 
     async def on_timeout(self) -> None:
-        self.disable_all_items()
+        self._disable_all_items()
         if self.message is not None:
             try:
                 await self.message.edit(
@@ -132,7 +138,7 @@ class TicketChannelFinalizationView(discord.ui.View):
                     log.warning("Could not acknowledge duplicate finalization click for ticket %s.", self.ticket_id)
                 return
             self._resolved = True
-            self.disable_all_items()
+            self._disable_all_items()
             self.stop()
         try:
             await interaction.response.edit_message(
@@ -221,7 +227,7 @@ class TicketChannelFinalizationView(discord.ui.View):
                     log.warning("Could not acknowledge duplicate cancellation click for ticket %s.", self.ticket_id)
                 return
             self._resolved = True
-            self.disable_all_items()
+            self._disable_all_items()
             self.stop()
         try:
             await interaction.response.edit_message(
