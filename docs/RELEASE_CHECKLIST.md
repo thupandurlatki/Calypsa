@@ -1906,4 +1906,5 @@ Use this checklist for every production release. CI success and production appro
 - [x] Read-only, guild-scoped configuration inspection; no ticket rows or transcripts are loaded by the formatter.
 - [x] Prefix/slash hybrid command requires community.manage.
 - [x] Configured and unconfigured formatter regression tests added.
-- [ ] CI, AI reviews and Railway production verification pending.
+- [x] PR #325 merged; CI #52976878588 passed all 7 jobs; Gemini/Nemotron reviews completed with no actionable findings.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness, Dashboard browser and Bot runtime verifier passed.

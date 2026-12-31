@@ -7062,5 +7062,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add ;ticket config and /ticket config, both gated by community.manage, preserving hybrid prefix/slash parity.
 - [x] Render a safe unconfigured state and cover configured/unconfigured formatting with regression tests.
 - [x] Update README, Dashboard feature map, roadmap, release checklist and agent handoff. No Dashboard/API mutation or schema migration is required.
-- [ ] PR/CI/AI review and Railway production verification pending.
+- [x] PR #325 merged as `edc607778faaf132559e7018a15e81fe283b9d95`; CI #52976878588 passed all 7/7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini/Nemotron reviews completed with no actionable findings.
+- [x] Railway Bot `fa06006a-5523-48da-8469-b703752df36c`, API `30dd7262-eecd-4ccf-ae01-766c91b66449`, Dashboard `7c26682c-6ff9-4f0a-837a-979bb64d35a0`, PostgreSQL unchanged all SUCCESS; all four services online with zero warnings/criticals/recent failures.
+- [x] Verifiers: Bot 60-second log window had zero Traceback/Unhandled exception matches (`1d56209c-4018-42d5-8bb0-e5ca2276589d`); API readiness HTTP 200/database connected in 744ms (`cbdfd127-d551-4f7f-a7ee-3d14db59452f`); Dashboard browser saw SERVER MANAGEMENT (`e8ee8fda-2cd5-44c6-ae96-95b8617ae243`). Bot logs confirmed 60 global commands synced, 2 guilds connected, scheduled worker started and encrypted PostgreSQL backup uploaded.
+- [x] No schema migration, Dashboard/API mutation or destructive data/resource operation.
 
