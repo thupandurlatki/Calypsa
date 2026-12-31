@@ -213,4 +213,4 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 
-- **Part 757 (pending verification):** The open-ticket staff inventory command remains bot-only and now selects only ticket ID, guild ID, channel ID, opener ID, status and creation time. Private transcript and other omitted fields are protected with raiseload; no Dashboard/API action or transcript view is added.
+- **Part 757:** The open-ticket staff inventory command remains bot-only and now selects only ticket ID, guild ID, channel ID, opener ID, status and creation time. Private transcript and other omitted fields are protected with raiseload; no Dashboard/API action or transcript view is added. PR #329 is merged and production verification passed.
