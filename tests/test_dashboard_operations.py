@@ -263,10 +263,17 @@ def test_dashboard_massban_bypass_queues_bot_execution_only_with_all_permissions
     assert captured["create"]["bypass_approval_by"] is None
     assert "job" not in captured
 
-    captured.clear()
-    with make_client(normal_permissions) as client:
-        response = client.post("/api/v1/guilds/100/massban-requests", json=payload)
-    assert response.status_code == 403
-    assert "moderation.massban.bypass_approval" in response.json()["detail"]
-    assert "create" not in captured
-    assert "job" not in captured
+    for missing_permission in (
+        "moderation.massban",
+        "moderation.massban.bypass_approval",
+        "moderation.ban",
+    ):
+        captured.clear()
+        permissions = dict(all_permissions)
+        permissions[missing_permission] = False
+        with make_client(permissions) as client:
+            response = client.post("/api/v1/guilds/100/massban-requests", json=payload)
+        assert response.status_code == 403
+        assert missing_permission in response.json()["detail"]
+        assert "create" not in captured
+        assert "job" not in captured
