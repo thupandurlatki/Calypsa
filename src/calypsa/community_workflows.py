@@ -415,7 +415,6 @@ class CommunityWorkflowService:
         conditions = [
             CommunityTicket.guild_id == guild_id,
             CommunityTicket.status == "closed",
-            CommunityTicket.closed_at.is_not(None),
         ]
         if opener_id is not None:
             opener_id = self._validate_id(opener_id, "Ticket opener ID")
@@ -427,7 +426,11 @@ class CommunityWorkflowService:
                 CommunityTicket.id, CommunityTicket.channel_id, CommunityTicket.opener_id,
                 CommunityTicket.closed_by, CommunityTicket.closed_at, raiseload=True,
             ))
-            .order_by(CommunityTicket.closed_at.desc(), CommunityTicket.id.desc())
+            .order_by(
+                CommunityTicket.closed_at.is_(None).asc(),
+                CommunityTicket.closed_at.desc(),
+                CommunityTicket.id.desc(),
+            )
             .limit(limit + 1)
             .offset((page - 1) * limit)
         )

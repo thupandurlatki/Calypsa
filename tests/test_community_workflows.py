@@ -542,15 +542,23 @@ async def test_closed_ticket_history_is_guild_scoped_ordered_paginated_and_opene
             second = await service.create_ticket(10, 101, 21)
             third = await service.create_ticket(10, 102, 20)
             foreign = await service.create_ticket(11, 103, 20)
+            legacy = await service.create_ticket(10, 104, 20)
+            still_open = await service.create_ticket(10, 105, 22)
             for ticket, actor, transcript in (
                 (first, 20, "PRIVATE FIRST TRANSCRIPT"),
                 (second, 21, "PRIVATE SECOND TRANSCRIPT"),
                 (third, 22, "PRIVATE THIRD TRANSCRIPT"),
                 (foreign, 20, "FOREIGN GUILD TRANSCRIPT"),
+                (legacy, 23, "LEGACY TRANSCRIPT"),
             ):
                 current = await service.ticket(ticket.channel_id)
                 assert current is not None
                 assert await service.close_ticket(current, actor, transcript)
+        async with sessions() as session:
+            legacy_row = await session.get(CommunityTicket, legacy.id)
+            assert legacy_row is not None
+            legacy_row.closed_at = None
+            await session.commit()
         async with sessions() as session:
             service = CommunityWorkflowService(session)
             page_one, has_more = await service.list_closed_tickets_page(10, 2, 1)
@@ -559,12 +567,13 @@ async def test_closed_ticket_history_is_guild_scoped_ordered_paginated_and_opene
             assert "transcript" in sa_inspect(page_one[0]).unloaded
             assert has_more is True
             page_two, has_more = await service.list_closed_tickets_page(10, 2, 2)
-            assert [item.id for item in page_two] == [first.id]
+            assert [item.id for item in page_two] == [first.id, legacy.id]
             assert has_more is False
             filtered, has_more = await service.list_closed_tickets_page(10, 10, 1, 20)
-            assert {item.id for item in filtered} == {first.id, third.id}
+            assert [item.id for item in filtered] == [third.id, first.id, legacy.id]
             assert has_more is False
             assert foreign.id not in {item.id for item in filtered}
+            assert still_open.id not in {item.id for item in filtered}
     finally:
         await engine.dispose()
 
