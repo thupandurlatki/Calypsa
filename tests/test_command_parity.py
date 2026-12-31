@@ -919,4 +919,4 @@ def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
     for name in ("panels", "list"):
         assert [parameter.name for parameter in slash[name].parameters] == ["limit", "page"]
         assert [parameter.name for parameter in prefix[name].clean_params.values()] == ["limit", "page"]
-        assert slash[name]._params["page"].description == "Page number (1–1000)"
+        assert str(slash[name]._params["page"].description) == "Page number (1–1000)"
