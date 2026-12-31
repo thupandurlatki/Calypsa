@@ -73,7 +73,7 @@ class TicketChannelFinalizationView(discord.ui.View):
                 subject = Subject(
                     guild_id=self.guild_id,
                     user_id=self.actor_id,
-                    is_guild_owner=self.actor_id == self.guild.owner_id,
+                    is_guild_owner=self.actor_id == getattr(self.guild, "owner_id", None),
                 )
                 return (await RBACService(session).check(subject, "community.manage")).allowed
         except Exception:
@@ -86,7 +86,7 @@ class TicketChannelFinalizationView(discord.ui.View):
         audit_event = getattr(self.bot, "_audit_event", None)
         if not callable(audit_event):
             return
-        details = {"ticket_id": self.ticket_id, "confirmed": True}
+        details = {"ticket_id": self.ticket_id, "confirmation_received": True}
         if error_type is not None:
             details["error_type"] = error_type
         try:
@@ -128,22 +128,32 @@ class TicketChannelFinalizationView(discord.ui.View):
                 view=self,
             )
             try:
-                async with self.database.session() as session:
-                    item = await CommunityWorkflowService(session).ticket_for_finalization(
-                        self.guild_id, self.ticket_id,
-                    )
+                async with asyncio.timeout(10):
+                    async with self.database.session() as session:
+                        item = await CommunityWorkflowService(session).ticket_for_finalization(
+                            self.guild_id, self.ticket_id,
+                        )
+                    actor_authorized = await self._current_actor_is_authorized()
             except ValueError:
                 item = None
+                actor_authorized = False
+            except TimeoutError:
+                await interaction.edit_original_response(
+                    content="Verification timed out. No channel was deleted; run the command again to retry.",
+                    view=None,
+                )
+                return
             except Exception:
                 log.exception("Could not revalidate closed ticket %s for cleanup.", self.ticket_id)
                 item = None
+                actor_authorized = False
             if item is None or item.channel_id != self.channel_id:
                 await interaction.edit_original_response(
                     content="This ticket is no longer eligible for cleanup. No channel was deleted.",
                     view=None,
                 )
                 return
-            if not await self._current_actor_is_authorized():
+            if not actor_authorized:
                 await interaction.edit_original_response(
                     content="Your community.manage access is no longer valid. No channel was deleted.",
                     view=None,
