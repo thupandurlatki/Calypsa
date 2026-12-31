@@ -453,8 +453,11 @@ class CommunityWorkflowService:
         if type(status) is not str or status not in {"all", "active", "inactive"}:
             raise ValueError("Ticket panel status must be one of: all, active, inactive.")
         conditions = [CommunityTicketPanel.guild_id == guild_id]
-        if status != "all":
-            conditions.append(CommunityTicketPanel.is_active.is_(status == "active"))
+        if status == "active":
+            conditions.append(CommunityTicketPanel.is_active.is_(True))
+        elif status == "inactive":
+            conditions.append(CommunityTicketPanel.is_active.is_(False))
+        # "all" intentionally leaves the guild-only filter unchanged.
         result = await self.session.scalars(
             select(CommunityTicketPanel).where(*conditions).order_by(
                 CommunityTicketPanel.created_at.desc(),

@@ -2830,7 +2830,7 @@ class PrefixCommands(commands.Cog):
                 mention_author=False,
             )
 
-    @ticket_prefix.command(name="panels", help="List published ticket panels in this server (requires community.manage); optionally filter by active state; use page to browse beyond the first 25.")
+    @ticket_prefix.command(name="panels", help="List published ticket panels in this server (requires community.manage); status is all, active or inactive; use page to browse beyond the first 25.")
     async def ticket_panels_prefix(
         self, ctx: commands.Context, limit: int = 10, page: int = 1, status: str = "all",
     ) -> None:
