@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from collections import deque
 
 import discord
-from sqlalchemy import case, delete, exists, func, select
+from sqlalchemy import case, delete, exists, func, literal, select, true, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from calypsa.models import (
@@ -880,35 +880,73 @@ class AuditLogService:
         await self.session.commit()
 
     async def notification_statistics(self, guild_id: int) -> dict[str, object]:
-        status_rows = await self.session.execute(
-            select(AuditNotificationOutbox.status, func.count())
-            .where(AuditNotificationOutbox.guild_id == guild_id).group_by(AuditNotificationOutbox.status))
-        failure_rows = await self.session.execute(
-            select(AuditNotificationOutbox.last_failure_category, func.count())
-            .where(AuditNotificationOutbox.guild_id == guild_id,
-                   AuditNotificationOutbox.status == "failed",
-                   AuditNotificationOutbox.last_failure_category.is_not(None))
-            .group_by(AuditNotificationOutbox.last_failure_category)
-            .order_by(func.count().desc(), AuditNotificationOutbox.last_failure_category.asc()).limit(10))
-        statuses = {str(k): int(v) for k, v in status_rows.all()}
-        failures = {str(k): int(v) for k, v in failure_rows.all()}
-        queue_ages = (await self.session.execute(
+        status_rows = select(
+            literal("status").label("kind"),
+            AuditNotificationOutbox.status.label("key"),
+            func.count().label("value"),
+        ).where(
+            AuditNotificationOutbox.guild_id == guild_id,
+        ).group_by(AuditNotificationOutbox.status)
+        failure_aggregates = select(
+            AuditNotificationOutbox.last_failure_category.label("key"),
+            func.count().label("value"),
+            func.row_number().over(
+                order_by=(
+                    func.count().desc(),
+                    AuditNotificationOutbox.last_failure_category.asc(),
+                )
+            ).label("rank"),
+        ).where(
+            AuditNotificationOutbox.guild_id == guild_id,
+            AuditNotificationOutbox.status == "failed",
+            AuditNotificationOutbox.last_failure_category.is_not(None),
+        ).group_by(AuditNotificationOutbox.last_failure_category).subquery()
+        failure_rows = select(
+            literal("failure").label("kind"),
+            failure_aggregates.c.key,
+            failure_aggregates.c.value,
+        ).where(failure_aggregates.c.rank <= 10)
+        attempt_rows = select(
+            literal("attempt").label("kind"),
+            AuditNotificationAttempt.outcome.label("key"),
+            func.count().label("value"),
+        ).join(
+            AuditNotificationOutbox,
+            AuditNotificationOutbox.id == AuditNotificationAttempt.outbox_id,
+        ).where(
+            AuditNotificationOutbox.guild_id == guild_id,
+        ).group_by(AuditNotificationAttempt.outcome)
+        # The summary sentinel keeps the statement row-producing for an empty guild.
+        aggregate_rows = union_all(
+            status_rows, failure_rows, attempt_rows,
+            select(literal("summary"), literal(""), literal(0)),
+        ).subquery()
+        queue_ages = select(
+            func.min(case(
+                (AuditNotificationOutbox.status == "pending", AuditNotificationOutbox.created_at),
+            )).label("pending_age"),
+            func.min(case(
+                (AuditNotificationOutbox.status == "processing", AuditNotificationOutbox.claimed_at),
+            )).label("processing_age"),
+        ).where(AuditNotificationOutbox.guild_id == guild_id).subquery()
+        rows = (await self.session.execute(
             select(
-                func.min(case(
-                    (AuditNotificationOutbox.status == "pending", AuditNotificationOutbox.created_at),
-                )),
-                func.min(case(
-                    (AuditNotificationOutbox.status == "processing", AuditNotificationOutbox.claimed_at),
-                )),
-            ).where(AuditNotificationOutbox.guild_id == guild_id)
-        )).one()
-        pending_age, processing_age = queue_ages
-        attempt_rows = await self.session.execute(
-            select(AuditNotificationAttempt.outcome, func.count())
-            .join(AuditNotificationOutbox, AuditNotificationOutbox.id == AuditNotificationAttempt.outbox_id)
-            .where(AuditNotificationOutbox.guild_id == guild_id)
-            .group_by(AuditNotificationAttempt.outcome))
-        attempts = {str(k): int(v) for k, v in attempt_rows.all()}
+                aggregate_rows.c.kind, aggregate_rows.c.key, aggregate_rows.c.value,
+                queue_ages.c.pending_age, queue_ages.c.processing_age,
+            ).select_from(aggregate_rows.join(queue_ages, true()))
+        )).all()
+        statuses: dict[str, int] = {}
+        failures: dict[str, int] = {}
+        attempts: dict[str, int] = {}
+        pending_age = processing_age = None
+        for kind, key, value, pending_timestamp, processing_timestamp in rows:
+            pending_age, processing_age = pending_timestamp, processing_timestamp
+            if kind == "status":
+                statuses[str(key)] = int(value)
+            elif kind == "failure":
+                failures[str(key)] = int(value)
+            elif kind == "attempt":
+                attempts[str(key)] = int(value)
         total, failed = sum(statuses.values()), statuses.get("failed", 0)
         now = datetime.now(timezone.utc)
         def age_seconds(value):

@@ -862,13 +862,51 @@ async def test_notification_statistics_include_reliability_signals_and_attempt_o
                 assert "elevated_failure_rate" not in stats["alerts"]
         finally:
             event.remove(engine.sync_engine, "before_cursor_execute", record_statement)
-        # Status counts, failure categories, queue ages and attempt outcomes:
-        # the two queue-age aggregates share one guild-scoped SQL snapshot.
-        assert len(statements) == 4
-        assert sum("min(" in statement.lower() for statement in statements) == 1
+        # Status counts, failure categories, queue ages and attempt outcomes
+        # are all read from one guild-scoped SQL snapshot.
+        assert len(statements) == 1
+        assert "union all" in statements[0].lower()
+        assert statements[0].lower().count("min(case") == 2
     finally:
         await engine.dispose()
 
+
+
+@pytest.mark.asyncio
+async def test_notification_statistics_empty_guild_uses_one_statement_and_zero_defaults():
+    from sqlalchemy import event
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import Base
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    statements = []
+
+    def record_statement(_conn, _cursor, statement, _parameters, _context, _executemany):
+        statements.append(statement)
+
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        event.listen(engine.sync_engine, "before_cursor_execute", record_statement)
+        try:
+            async with sessions() as session:
+                stats = await AuditLogService(session).notification_statistics(999999)
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", record_statement)
+
+        assert len(statements) == 1
+        assert stats["statuses"] == {}
+        assert stats["failures"] == {}
+        assert stats["attempts"] == {}
+        assert stats["total"] == 0
+        assert stats["failure_rate_percent"] == 0.0
+        assert stats["pending_age_seconds"] is None
+        assert stats["processing_age_seconds"] is None
+        assert stats["alerts"] == []
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.asyncio
