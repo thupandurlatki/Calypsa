@@ -432,7 +432,7 @@ describe("Dashboard audit reliability alert settings", () => {
   };
 
   it("hydrates and saves reliability-alert controls independently from audit destination and retention", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
       if (url.endsWith("/audit/operations")) return jsonResponse(auditData);
