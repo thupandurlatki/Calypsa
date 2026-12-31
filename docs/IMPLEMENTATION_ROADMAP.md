@@ -7122,5 +7122,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Keep alert configuration saves separate from destination/retention saves so ordinary audit settings edits do not reset reliability reservations.
 - [x] Enforce strict cooldown bounds at the API payload boundary; use 900 seconds only when the field is omitted.
 - [x] Add backend payload validation and Dashboard component tests for hydration, save isolation and permission gating.
-- [ ] Run CI, free AI review, merge and Railway production verification.
-- [x] No schema migration or destructive operation.
+- [x] Issue #332 / PR #333 merged as `db501341e8e49c028e75b94cb30cf67ebdfa5ec2`.
+- [x] PR CI #52994966933 and post-merge CI #52995287397 passed all 7 jobs. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed.
+- [x] Gemini review found no actionable findings; free Nemotron workflow completed without paid fallback.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED (IDs and evidence in AGENT_MEMORY/README).
+- [x] No schema migration, data deletion or infrastructure mutation.

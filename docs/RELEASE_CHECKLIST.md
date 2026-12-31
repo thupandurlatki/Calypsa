@@ -1957,3 +1957,9 @@ Use this checklist for every production release. CI success and production appro
 - The PUT /api/v1/guilds/{guild_id}/audit/settings endpoint accepts both fields and requires logs.manage.
 - The cooldown is strictly validated as an integer from 60 through 86,400 seconds. If omitted, the service default is 900 seconds. Zero, booleans, strings and values outside the range are rejected.
 - Extended Management hydrates the current values and provides a separate save form. Destination/retention updates do not submit alert fields and therefore do not reset the alert reservation fingerprint/cooldown state.
+
+- [x] Issue #332 / PR #333 merged as `db501341e8e49c028e75b94cb30cf67ebdfa5ec2`.
+- [x] PR CI #52994966933 and post-merge CI #52995287397 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container jobs passed.
+- [x] Gemini review found no actionable findings; free Nemotron review workflow completed without paid fallback.
+- [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED.
+- [x] No schema migration, data deletion or infrastructure mutation.

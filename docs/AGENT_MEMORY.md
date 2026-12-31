@@ -574,11 +574,13 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Verified Bot runtime `fe7be899-23ac-4560-a210-75bf511149b5` (zero exception matches/60s), API readiness `754f5288-9389-48cc-b7c2-2973d81b6b78` (HTTP 200, database connected, 758 ms), Dashboard browser `fd3e5b05-7d00-446b-bbec-20214f58981b` (SERVER MANAGEMENT visible). The browser smoke check verified page load; the permission-specific toggle is covered by the Dashboard component test.
 - No schema migration, data deletion or infrastructure change.
 
-## Part 759 implementation handoff (2026-12-31)
+## Part 759 completed (2026-12-31) — Dashboard audit reliability-alert tuning
 
-- Issue #332 / branch feat/part-759-audit-reliability-alert-controls.
-- The Dashboard previously displayed reliability alert status but did not expose the existing API-supported enabled/cooldown controls.
-- Added selected-guild hydration and reset for audit channel, retention, alert enabled state and cooldown. Added a separate logs.manage-gated alert settings form; destination/retention saves remain independent.
-- API payload cooldown is strictly bounded to 60–86,400 seconds; omission alone selects the 900-second default.
-- Added backend payload and Dashboard component regression coverage. CI/review/merge/production verification pending.
+- Issue #332 / PR #333 merged to main as `db501341e8e49c028e75b94cb30cf67ebdfa5ec2`.
+- Extended Management now hydrates selected-guild audit destination, retention, reliability-alert enabled state and cooldown; all values reset and reload when the selected guild changes.
+- Added a separate `logs.manage`-gated reliability-alert form with 60–86,400 second cooldown. Destination/retention saves do not submit alert fields, preventing unrelated edits from resetting alert reservation state.
+- API uses strict cooldown validation; only an omitted field defaults to 900 seconds.
+- Backend payload validation and Dashboard component regressions cover boundaries, hydration, isolated save payload and permission gating.
+- PR CI #52994966933 and post-merge CI #52995287397 passed 7/7. Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped); Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini had no actionable findings; free Nemotron workflow completed without paid fallback.
+- Railway Bot `c84337a5-2152-4647-9033-50d79c99ab4f`, API `61677ac3-327e-4311-8681-5b1687a37963`, Dashboard `5ac59373-4f95-4367-ab23-e91a3a58cbbd`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `6b91129b-36c6-437c-bf89-6e217c0846d6` zero exception matches/60s; API verifier `3c6af855-d0fb-4fb0-8d30-c34a2784fe6f` HTTP 200/database connected (771 ms); Dashboard verifier `e28e8006-efee-4188-8d2d-1cf987155810` displayed SERVER MANAGEMENT.
 - No schema migration, worker behavior change, data deletion or infrastructure mutation.

@@ -633,9 +633,11 @@ No data, backups, branches, services or database records deleted.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals. Bot/API/Dashboard verifiers all VERIFIED; IDs and evidence are recorded in AGENT_MEMORY and README.
 - No schema migration, data deletion or infrastructure change.
 
-## Part 759 handoff (2026-12-31)
+## Part 759 — completed
 
-- Issue #332: expose the already-supported audit reliability alert toggle and cooldown in Extended Management.
-- Dashboard state now hydrates from the selected guild and resets on guild change. Alert settings have their own save form, independent from destination/retention.
-- API enforces strict integer cooldown bounds (60–86,400 seconds), defaulting to 900 only when omitted.
-- Added UI coverage for hydration/save isolation and logs.manage gating, plus strict payload validation. Awaiting CI/review/production verification.
+- Issue #332 / PR #333 merged to main as `db501341e8e49c028e75b94cb30cf67ebdfa5ec2`.
+- Dashboard exposes selected-guild audit reliability alert toggle and cooldown (60–86,400 seconds), with a dedicated `logs.manage`-gated save independent from audit destination/retention.
+- API enforces strict cooldown bounds and uses 900 seconds only when omitted. Tests cover API payload validation, UI hydration, isolated save payload and permission gating.
+- PR and post-merge CI passed 7/7; all three Python versions passed 1,634 tests (44 skipped); Dashboard, PostgreSQL, security-quality and container jobs passed. Gemini found no actionable findings; free Nemotron workflow completed.
+- Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals. Bot/API/Dashboard verifiers all VERIFIED; evidence and deployment IDs are in AGENT_MEMORY/README.
+- No schema migration, data deletion or infrastructure mutation.

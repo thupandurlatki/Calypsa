@@ -2659,7 +2659,9 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 ### Part 759 — Dashboard audit reliability-alert tuning
 
-- Extended Management now hydrates the selected guild's existing audit destination, retention, reliability-alert enabled state and cooldown; guild switches reset and reload these values.
-- Added a separate permission-gated reliability-alert form for the existing API setting, with a bounded 60–86,400 second cooldown. Saving alert tuning is isolated from destination/retention saves, so routine audit settings edits do not reset the alert reservation state.
-- The API strictly validates cooldown bounds and uses the default only when the field is omitted; invalid zero values are no longer silently converted to the default.
-- No schema migration, worker behavior change, or data/infrastructure deletion.
+- Extended Management hydrates the selected guild's audit destination, retention, reliability-alert enabled state and cooldown, resetting and reloading these values when the selected guild changes.
+- A separate logs.manage-gated form configures reliability alerts with a 60–86,400 second cooldown. Alert tuning is saved independently from destination/retention, so routine audit edits do not reset alert reservation state.
+- The API strictly validates cooldown bounds and uses the 900-second default only when omitted; invalid zero values are rejected.
+- Issue #332 / PR #333 merged as `db501341e8e49c028e75b94cb30cf67ebdfa5ec2`. PR CI #52994966933 and post-merge CI #52995287397 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,634 tests (44 skipped), Dashboard tests/build, PostgreSQL integration, security-quality and container builds passed. Gemini review found no actionable findings; free Nemotron review workflow succeeded without paid fallback.
+- Railway Bot `c84337a5-2152-4647-9033-50d79c99ab4f`, API `61677ac3-327e-4311-8681-5b1687a37963`, Dashboard `5ac59373-4f95-4367-ab23-e91a3a58cbbd`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: all 4/4 online, one replica each, zero warnings/criticals. Bot runtime verifier `6b91129b-36c6-437c-bf89-6e217c0846d6` found zero exception matches/60s; API verifier `3c6af855-d0fb-4fb0-8d30-c34a2784fe6f` returned HTTP 200/database connected (771 ms); Dashboard verifier `e28e8006-efee-4188-8d2d-1cf987155810` loaded SERVER MANAGEMENT.
+- No schema migration, worker behavior change, data deletion or infrastructure mutation.
