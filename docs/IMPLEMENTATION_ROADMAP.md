@@ -7098,3 +7098,16 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Dashboard browser verifier `ecab71ae-faf8-4471-8507-8ce228392840` VERIFIED: page loaded and displayed `SERVER MANAGEMENT`.
 - [x] No schema migration, Dashboard/API contract change, data mutation or destructive operation.
 - [x] No schema migration, command signature, prefix/slash, help, RBAC, audit, Dashboard/API contract or lifecycle change.
+
+
+
+## Phase 10 — Community moderation (Part 758): Dashboard massban approval bypass
+
+- [x] Expose `can_bypass_massban` only when massban, bypass-approval and ban permissions are all granted; owner access follows the existing RBAC owner policy.
+- [x] Add an explicit Dashboard toggle and distinct `EXECUTE MASSBAN` typed confirmation; preserve the existing independent `REQUEST MASSBAN` path.
+- [x] Persist a pre-approved request with a private internal bypass marker and a `massban_execute` job atomically; no direct Discord action from the API service.
+- [x] Bot worker claim revalidates the exact marker, bypass/ban RBAC, actor membership, actor Discord permissions and bot Ban Members permission.
+- [x] Keep normal self-approval denied; only the exact bypass marker permits same-actor execution. Preserve one-shot claim, per-target result persistence and no-auto-replay behavior.
+- [x] Add service, worker-claim, API permission/queue and Dashboard UI regression coverage.
+- [ ] Complete CI, free AI review, merge and Railway production verification.
+- [x] No schema migration or destructive data/infrastructure operation.
