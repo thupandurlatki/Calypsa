@@ -47,6 +47,7 @@ def test_closed_ticket_inventory_handles_empty_and_maximum_page_without_false_ne
     )
     assert "maximum page (1,000)" in (final.description or "")
     assert "closure time unavailable" in final.fields[0].value
+    assert "Closed by Unknown" in final.fields[0].value
     assert "PRIVATE" not in final.fields[0].value
 
 
