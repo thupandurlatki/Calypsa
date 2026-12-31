@@ -887,19 +887,25 @@ class AuditLogService:
         ).where(
             AuditNotificationOutbox.guild_id == guild_id,
         ).group_by(AuditNotificationOutbox.status)
-        failure_rows = select(
-            literal("failure").label("kind"),
+        failure_aggregates = select(
             AuditNotificationOutbox.last_failure_category.label("key"),
             func.count().label("value"),
+            func.row_number().over(
+                order_by=(
+                    func.count().desc(),
+                    AuditNotificationOutbox.last_failure_category.asc(),
+                )
+            ).label("rank"),
         ).where(
             AuditNotificationOutbox.guild_id == guild_id,
             AuditNotificationOutbox.status == "failed",
             AuditNotificationOutbox.last_failure_category.is_not(None),
-        ).group_by(
-            AuditNotificationOutbox.last_failure_category,
-        ).order_by(
-            func.count().desc(), AuditNotificationOutbox.last_failure_category.asc(),
-        ).limit(10)
+        ).group_by(AuditNotificationOutbox.last_failure_category).subquery()
+        failure_rows = select(
+            literal("failure").label("kind"),
+            failure_aggregates.c.key,
+            failure_aggregates.c.value,
+        ).where(failure_aggregates.c.rank <= 10)
         attempt_rows = select(
             literal("attempt").label("kind"),
             AuditNotificationAttempt.outcome.label("key"),
