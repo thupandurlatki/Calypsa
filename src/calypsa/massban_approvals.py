@@ -447,7 +447,7 @@ class MassbanApprovalService:
         if candidate.requester_id == reviewer_id and not bypassed:
             return None
         required_permissions = (
-            ("moderation.massban.bypass_approval", "moderation.ban")
+            ("moderation.massban", "moderation.massban.bypass_approval", "moderation.ban")
             if bypassed else ("moderation.massban.approve", "moderation.ban")
         )
         rbac_available = await _massban_rbac_permissions_available(
