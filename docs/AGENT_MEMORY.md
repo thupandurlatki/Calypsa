@@ -533,3 +533,9 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Part 755 adds read-only ticket configuration inspection; preserve guild scoping, community.manage, hybrid prefix/slash parity and the bot-only Dashboard/API boundary.
 
 - Part 755 production closeout: PR #325 merged; CI 7/7; Gemini/Nemotron no actionable findings; Railway Bot/API/Dashboard/PostgreSQL SUCCESS and online; API readiness, Dashboard browser and Bot 60-second runtime verifiers passed. No schema migration or destructive operation.
+
+
+## Part 756 implementation handoff (2026-12-31)
+- Branch `feat/part-756-ticket-summary-single-snapshot`: ticket operations summary now reads all five guild-scoped counters in one SQL statement using scalar count subqueries. This provides one statement snapshot and avoids loading ticket rows/transcripts.
+- Preserved the previous classification of NULL/unknown ticket statuses as “other”; existing command, RBAC, prefix/slash and Dashboard boundary remain unchanged.
+- Added a regression asserting one database execution and exact aggregate mapping. Full CI and production verification remain pending until PR review/merge.
