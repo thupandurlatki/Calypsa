@@ -2643,3 +2643,12 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Guild/status/opener filters, oldest-first ordering, bounded pagination and continuation detection are unchanged.
 - PR #329 merged as `6156146b83f69f9f6a65f881c7d8e154d3dcf0c1`. PR CI #52986232954 and post-merge CI #52986487210 passed all 7 jobs. Gemini review found no actionable findings; Nemotron's free daily quota returned HTTP 429 and no paid fallback was used.
 - Railway Bot/API/Dashboard/PostgreSQL are all online; Bot runtime, API readiness and Dashboard browser verifiers passed. The ticket inventory remains bot-only; no Dashboard/API behavior was added.
+
+
+
+### Part 758 — Dashboard massban approval bypass (verification pending)
+
+- Dashboard now projects `can_bypass_massban` only when the operator has `moderation.massban`, `moderation.massban.bypass_approval` and `moderation.ban`.
+- Authorized users (including guild owners under the existing owner RBAC rule) can explicitly choose a typed `EXECUTE MASSBAN` flow. Normal `REQUEST MASSBAN` continues to require independent review.
+- The API creates a pre-approved, marked request and the existing `massban_execute` worker job in one database transaction. The bot worker revalidates the exact bypass marker, current RBAC and Discord Ban Members permissions before claiming; per-target results and ambiguity protections are retained.
+- No schema migration or direct Discord action in the API process.
