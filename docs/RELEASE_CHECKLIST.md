@@ -1864,4 +1864,5 @@ Use this checklist for every production release. CI success and production appro
 - [x] Keep list-only API compatibility, all-panels default, continuation detection and filter-preserving navigation.
 - [x] Maintain prefix/slash parity, community.manage RBAC, early defer, ephemeral slash replies and transcript privacy.
 - [x] Add active/inactive, guild-isolation, invalid-status, output and command-parity regression tests.
-- [ ] CI, AI reviews and Railway production verification pending.
+- [x] PR #314 merged; CI #52902018070 passed all 7 jobs; Gemini/Nemotron review workflows completed and low-severity suggestions were triaged.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness/database, Dashboard browser UI, Bot 60-second log verifier and command synchronization/runtime logs passed (IDs recorded in the implementation roadmap).
