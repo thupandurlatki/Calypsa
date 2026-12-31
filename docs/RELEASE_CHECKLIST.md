@@ -1916,4 +1916,6 @@ Use this checklist for every production release. CI success and production appro
 - [x] Preserve NULL/unknown statuses in the other-ticket count; no ticket rows or transcript content are loaded.
 - [x] Add a regression asserting one database execution and correct five-counter mapping; retain existing aggregate/guild-isolation integration coverage.
 - [x] No command, prefix/slash, help, RBAC, audit, Dashboard/API, schema, migration or lifecycle change.
-- [ ] PR CI, advisory review and Railway production verification pending.
+- [x] PR #327 merged; PR CI #52984360665 and post-merge CI #52984730495 passed all 7 jobs; Gemini and Nemotron reviews succeeded with no actionable findings.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online (4/4); Bot runtime verifier passed with zero unhandled exception matches over 60 seconds.
+- [x] No migration, Dashboard/API contract change, data mutation or destructive operation.
