@@ -523,6 +523,6 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 
 ## Part 754 implementation handoff (2026-12-31)
 - Issue #322 / branch `feat/part-754-ticket-operations-summary`.
-- Read-only guild-scoped ticket/panel aggregate: open tickets, closed tickets, active panels, inactive panels.
+- Read-only guild-scoped ticket/panel aggregate: open tickets, closed tickets, other/legacy ticket statuses, active panels, inactive panels.
 - Prefix/slash `ticket stats` require `community.manage`; slash response deferred/ephemeral.
 - SQL groups counts only; no ticket records, transcripts, member IDs or channel content are returned. No migration or destructive action. CI/review/production pending.

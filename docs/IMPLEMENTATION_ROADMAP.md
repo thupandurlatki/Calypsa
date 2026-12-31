@@ -7046,7 +7046,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 ### Part 754 — staff ticket operations summary
 
-- [x] Add guild-scoped aggregate counts for open/closed tickets and active/inactive ticket panels using grouped SQL queries; do not load individual tickets or transcripts.
+- [x] Add guild-scoped aggregate counts for open/closed/other-status tickets and active/inactive ticket panels using grouped SQL queries; preserve unknown/legacy ticket statuses in totals without loading individual tickets or transcripts.
 - [x] Add matching `;ticket stats` and `/ticket stats` commands gated by `community.manage`; slash responses are deferred and ephemeral.
 - [x] Add formatter validation, guild isolation, zero-count, invalid-input and prefix/slash parity tests.
 - [x] Update README, Dashboard feature map, roadmap, release checklist and agent handoff. The command remains bot-only; no Dashboard UI/API contract change.

@@ -2613,7 +2613,7 @@ PR #320 merged as `18940066f1ea709b73ad987e9b3f144d631446aa` (implementation com
 
 ### Part 754 — staff ticket operations summary
 
-- Add a read-only, guild-scoped aggregate summary for open/closed tickets and active/inactive ticket panels.
+- Add a read-only, guild-scoped aggregate summary for open/closed/other-status tickets and active/inactive ticket panels.
 - Add matching `;ticket stats` and `/ticket stats` commands, both gated by `community.manage`.
 - Return only grouped counts; never load individual ticket records, transcript content, member identifiers or channel content.
 - Keep the summary bot-only; Dashboard feature map documents the existing command/API boundary. No schema migration or destructive action.

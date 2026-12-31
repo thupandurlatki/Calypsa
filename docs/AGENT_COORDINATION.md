@@ -586,5 +586,5 @@ No data, backups, branches, services or database records deleted.
 
 ### Part 754 implementation handoff — 2026-12-31
 - Issue #322 / branch `feat/part-754-ticket-operations-summary`.
-- Bot-only, read-only `;ticket stats` and `/ticket stats`: guild-scoped counts for open/closed tickets and active/inactive panels.
+- Bot-only, read-only `;ticket stats` and `/ticket stats`: guild-scoped counts for open/closed/other-status tickets and active/inactive panels.
 - RBAC `community.manage`, slash ephemeral output, aggregate-only SQL, no transcript access, no schema migration. CI/review/production pending.
