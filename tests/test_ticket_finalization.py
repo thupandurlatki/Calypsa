@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+
+import discord
 
 import pytest
 from sqlalchemy import inspect as sa_inspect
@@ -9,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.models import Base
+import calypsa.ticket_finalization as finalization_module
 from calypsa.ticket_finalization import TicketChannelFinalizationView, resolve_closed_ticket_channel
 
 
@@ -77,3 +81,63 @@ async def test_finalization_confirmation_is_bound_to_requesting_actor_and_server
 async def test_closed_ticket_channel_resolver_rejects_non_text_channels():
     guild = SimpleNamespace(id=10, get_channel=lambda channel_id: SimpleNamespace(guild=SimpleNamespace(id=10)))
     assert await resolve_closed_ticket_channel(guild, 100) is None
+
+
+@pytest.mark.asyncio
+async def test_confirmed_finalization_audits_discord_deletion_failure_without_mutating_ticket(monkeypatch):
+    guild = SimpleNamespace(id=10, owner_id=99, me=object())
+    ticket = SimpleNamespace(id=1, channel_id=100, opener_id=20)
+
+    @asynccontextmanager
+    async def fake_session():
+        yield object()
+
+    database = SimpleNamespace(session=fake_session)
+    bot = SimpleNamespace(_audit_event=AsyncMock())
+    view = TicketChannelFinalizationView(
+        bot=bot, database=database, guild=guild,
+        ticket_id=1, channel_id=100, actor_id=30, opener_id=20,
+    )
+    view._current_actor_is_authorized = AsyncMock(return_value=True)
+
+    async def fetch_closed_ticket(self, guild_id, ticket_id):
+        assert guild_id == 10 and ticket_id == 1
+        return ticket
+
+    monkeypatch.setattr(
+        CommunityWorkflowService, "ticket_for_finalization", fetch_closed_ticket,
+    )
+    failure = discord.HTTPException(
+        response=SimpleNamespace(status=500, reason="Server Error", headers={}),
+        message="Discord rejected deletion",
+    )
+    channel = SimpleNamespace(
+        guild=guild,
+        permissions_for=lambda member: SimpleNamespace(manage_channels=True),
+        delete=AsyncMock(side_effect=failure),
+    )
+    monkeypatch.setattr(
+        finalization_module, "resolve_closed_ticket_channel",
+        AsyncMock(return_value=channel),
+    )
+    interaction = SimpleNamespace(
+        response=SimpleNamespace(
+            edit_message=AsyncMock(),
+            send_message=AsyncMock(),
+        ),
+        edit_original_response=AsyncMock(),
+    )
+    confirm_button = next(
+        button for button in view.children if button.label == "Confirm channel deletion"
+    )
+
+    await confirm_button.callback(interaction)
+
+    channel.delete.assert_awaited_once()
+    actions = [call.args[1] for call in bot._audit_event.await_args_list]
+    assert actions == [
+        "ticket_channel_delete_retry_requested",
+        "ticket_channel_delete_retry_failed",
+    ]
+    assert "Discord rejected channel deletion" in interaction.edit_original_response.await_args.kwargs["content"]
+    assert ticket.channel_id == 100
