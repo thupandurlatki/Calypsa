@@ -538,22 +538,20 @@ async def test_closed_ticket_history_is_guild_scoped_ordered_paginated_and_opene
     try:
         async with sessions() as session:
             service = CommunityWorkflowService(session)
-            first = await service.create_ticket(10, 100, 20)
-            second = await service.create_ticket(10, 101, 21)
-            third = await service.create_ticket(10, 102, 20)
-            foreign = await service.create_ticket(11, 103, 20)
-            legacy = await service.create_ticket(10, 104, 20)
-            still_open = await service.create_ticket(10, 105, 22)
-            for ticket, actor, transcript in (
-                (first, 20, "PRIVATE FIRST TRANSCRIPT"),
-                (second, 21, "PRIVATE SECOND TRANSCRIPT"),
-                (third, 22, "PRIVATE THIRD TRANSCRIPT"),
-                (foreign, 20, "FOREIGN GUILD TRANSCRIPT"),
-                (legacy, 23, "LEGACY TRANSCRIPT"),
-            ):
+
+            async def close_new_ticket(guild_id, channel_id, opener_id, actor_id, transcript):
+                ticket = await service.create_ticket(guild_id, channel_id, opener_id)
                 current = await service.ticket(ticket.channel_id)
                 assert current is not None
-                assert await service.close_ticket(current, actor, transcript)
+                assert await service.close_ticket(current, actor_id, transcript)
+                return ticket
+
+            first = await close_new_ticket(10, 100, 20, 20, "PRIVATE FIRST TRANSCRIPT")
+            second = await close_new_ticket(10, 101, 21, 21, "PRIVATE SECOND TRANSCRIPT")
+            third = await close_new_ticket(10, 102, 20, 22, "PRIVATE THIRD TRANSCRIPT")
+            foreign = await close_new_ticket(11, 103, 20, 20, "FOREIGN GUILD TRANSCRIPT")
+            legacy = await close_new_ticket(10, 104, 20, 23, "LEGACY TRANSCRIPT")
+            still_open = await service.create_ticket(10, 105, 22)
         async with sessions() as session:
             legacy_row = await session.get(CommunityTicket, legacy.id)
             assert legacy_row is not None
@@ -576,7 +574,6 @@ async def test_closed_ticket_history_is_guild_scoped_ordered_paginated_and_opene
             assert still_open.id not in {item.id for item in filtered}
     finally:
         await engine.dispose()
-
 
 @pytest.mark.asyncio
 async def test_closed_ticket_history_rejects_invalid_inputs_before_database_access():
