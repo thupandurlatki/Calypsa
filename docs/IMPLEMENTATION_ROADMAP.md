@@ -7054,3 +7054,13 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Railway Bot `18296f89-4dec-4a66-ab4c-2a29e5aceab0`, API `1843ba1b-b9f8-4acd-9c1c-f151c1eacaca`, Dashboard `97d22068-7273-4cd3-a838-6f153dd60084` SUCCESS; PostgreSQL unchanged; all four services online, one replica each, zero warnings/criticals/recent failures.
 - [x] Verifiers: Bot 60-second logs had zero Traceback/Unhandled exception matches (`e92bc9bb-2fa7-4636-99b2-1b48c4ed5b8c`); API readiness HTTP 200/database connected in 772ms (`7abdeb96-f231-499e-a8e7-92d1bb464c97`); Dashboard browser saw SERVER MANAGEMENT (`7f7060fb-7330-43cd-87cb-53e86ffae454`). Bot logs confirmed 60 global commands synced, 2 guilds connected, scheduled worker and encrypted PostgreSQL backup.
 - [x] No schema migration, transcript access, record mutation or destructive operation.
+
+
+### Part 755 — staff ticket configuration inspection
+
+- [x] Add a guild-scoped read-only formatter for ticket category, staff role, transcript destination and update metadata; never expose ticket records or transcript content.
+- [x] Add ;ticket config and /ticket config, both gated by community.manage, preserving hybrid prefix/slash parity.
+- [x] Render a safe unconfigured state and cover configured/unconfigured formatting with regression tests.
+- [x] Update README, Dashboard feature map, roadmap, release checklist and agent handoff. No Dashboard/API mutation or schema migration is required.
+- [ ] PR/CI/AI review and Railway production verification pending.
+
