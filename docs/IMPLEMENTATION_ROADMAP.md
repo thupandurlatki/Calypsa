@@ -7075,4 +7075,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Preserve NULL/unknown ticket statuses in the existing “other tickets” aggregate; load no individual ticket rows or transcript content.
 - [x] Add a regression asserting exactly one database statement and correct aggregate mapping; retain the existing SQLite integration coverage for guild isolation and counts.
 - [x] No command signature, prefix/slash behavior, help text, RBAC permission, audit semantics, Dashboard/API contract, schema, migration or lifecycle changes.
-- [ ] PR CI, advisory reviews and Railway production verification pending.
+- [x] PR #327 merged as `47fed624d0db3e691b5c112521306356070ae9e4`; PR CI #52984360665 and post-merge push CI #52984730495 passed all 7/7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore/concurrency integration, Dashboard build, security-quality and container builds. Gemini and Nemotron advisory reviews succeeded with no actionable findings.
+
+- [x] Railway production: Bot deployment `dd36ce50-1c91-4f7c-8471-f84b896a01e4`, API `442202c8-3fd0-4d9c-9d1d-18c99413aa50`, Dashboard `99b3a980-71e2-4ddd-9f75-fcc3a3268928` all SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged and SUCCESS. Environment reports 4/4 services online, zero warnings/criticals/recent failures and no pending work.
+- [x] Bot runtime verifier `940f1ae1-5aa5-45ea-9aaa-978de7f2d131` VERIFIED: zero `Traceback|Unhandled exception` log matches over 60 seconds (18 total log lines).
+- [x] No schema migration, Dashboard/API contract change, data mutation or destructive operation.
