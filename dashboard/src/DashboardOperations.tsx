@@ -77,6 +77,7 @@ type Props = {
   canRequestMassban: boolean;
   canReviewMassban: boolean;
   canExecuteMassban: boolean;
+  canBypassMassban: boolean;
   canViewCaseNotes: boolean;
   canAddCaseNotes: boolean;
 };
@@ -106,7 +107,7 @@ function formatDate(value: string | null): string {
 export default function DashboardOperations({
   guildId, canManageBackups, canManageAutomation, canSchedule,
   canRequestSchedule, canApproveSchedules, canRequestMassban,
-  canReviewMassban, canExecuteMassban, canViewCaseNotes, canAddCaseNotes
+  canReviewMassban, canExecuteMassban, canBypassMassban, canViewCaseNotes, canAddCaseNotes
 }: Props) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -121,6 +122,7 @@ export default function DashboardOperations({
   const [massbanTargets, setMassbanTargets] = useState("");
   const [massbanReason, setMassbanReason] = useState("");
   const [massbanConfirmation, setMassbanConfirmation] = useState("");
+  const [massbanBypassEnabled, setMassbanBypassEnabled] = useState(false);
   const [caseNumberInput, setCaseNumberInput] = useState("");
   const [caseNotes, setCaseNotes] = useState<{ id: number; author_user_id: string; note: string; created_at: string | null }[]>([]);
   const [caseNotesLoadedFor, setCaseNotesLoadedFor] = useState<number | null>(null);
@@ -421,9 +423,10 @@ export default function DashboardOperations({
 
   const canCreateSchedule = canSchedule || canRequestSchedule;
   const parsedMassbanTargets = massbanTargets.split(",").map(value => value.trim()).filter(Boolean);
+  const massbanConfirmationPhrase = massbanBypassEnabled ? "EXECUTE MASSBAN" : "REQUEST MASSBAN";
   const canSubmitMassban = parsedMassbanTargets.length >= 1 && parsedMassbanTargets.length <= 5
     && new Set(parsedMassbanTargets).size === parsedMassbanTargets.length
-    && massbanReason.trim().length > 0 && massbanConfirmation === "REQUEST MASSBAN";
+    && massbanReason.trim().length > 0 && massbanConfirmation === massbanConfirmationPhrase;
   if (
     !canManageBackups && !canViewAutomation && !canViewMassban
     && !canViewCaseNoteTools
@@ -620,12 +623,20 @@ export default function DashboardOperations({
                     <textarea maxLength={1000} rows={2} value={massbanReason}
                       onChange={event => setMassbanReason(event.target.value)} required />
                   </label>
-                  <label className="operations-wide"><span>Type REQUEST MASSBAN to submit</span>
+                  {canBypassMassban && (
+                    <label className="operations-wide">
+                      <input type="checkbox" checked={massbanBypassEnabled}
+                        onChange={event => { setMassbanBypassEnabled(event.target.checked); setMassbanConfirmation(""); }} />
+                      <span>Bypass independent approval and queue immediate execution (requires moderation.massban.bypass_approval).</span>
+                    </label>
+                  )}
+                  <label className="operations-wide">
+                    <span>Type {massbanConfirmationPhrase} to {massbanBypassEnabled ? "queue execution" : "submit"}</span>
                     <input value={massbanConfirmation} onChange={event => setMassbanConfirmation(event.target.value)}
                       autoComplete="off" required />
                   </label>
                   <button type="submit" className="danger-button" disabled={busy || !canSubmitMassban}>
-                    {busy ? "Submitting…" : "Submit for independent approval"}
+                    {busy ? "Submitting…" : massbanBypassEnabled ? "Queue immediate execution" : "Submit for independent approval"}
                   </button>
                 </form>
               )}
