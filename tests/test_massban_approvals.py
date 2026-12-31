@@ -2077,7 +2077,9 @@ async def test_dashboard_bypass_execution_stays_unclaimed_without_bypass_permiss
     from calypsa import massban_approvals
 
     async def deny_permissions(session, guild, actor, permissions):
-        assert permissions == ("moderation.massban.bypass_approval", "moderation.ban")
+        assert permissions == (
+            "moderation.massban", "moderation.massban.bypass_approval", "moderation.ban",
+        )
         return False
 
     monkeypatch.setattr(massban_approvals, "_massban_rbac_permissions_available", deny_permissions)
