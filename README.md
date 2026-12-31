@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 751 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 752 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2592,4 +2592,8 @@ Staff can narrow the published ticket-panel inventory to all panels, active pane
 - Add a guild-scoped, newest-closed-first staff history query with bounded 1–25 page size, pages 1–1,000, deterministic closure-time/ID ordering and `limit + 1` continuation detection.
 - Add matching `;ticket history [limit] [page] [member]` and `/ticket history` commands gated by `community.manage`; preserve the optional opener filter in navigation.
 - Render only ticket ID, channel, opener, closer and closure time; stored transcript text is never included in the inventory response.
-- Add tests for guild isolation, closure ordering, pagination, opener filtering, invalid inputs, output privacy and prefix/slash parity. No migration or destructive operation.
+- Add tests for guild isolation, closure ordering (including legacy rows without a closure timestamp), pagination, opener filtering, invalid inputs, output privacy and prefix/slash parity. No migration or destructive operation.
+- PR #317 merged as `9cb7cee928995983db796266a9d1871c5c00dc88`; PR CI #52906851775 and post-merge CI #52907150985 passed all 7/7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds). Gemini and Nemotron advisory reviews completed; no blocking or actionable security findings remained after triage.
+- Railway Bot `0fe5c490-b0da-4cd7-80fa-2508f1a9a0f4`, API `cce4d701-dbca-4150-97dc-08bd588c88ac`, Dashboard `1aa40e28-71ab-49dd-8306-c818117cb4dc`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 services online, zero warnings/criticals/recent failures and no pending work. API readiness HTTP 200/database connected in 683ms; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier found zero Traceback/Unhandled exception matches. Bot logs confirmed database connection, 60 global commands synced, 2 guilds connected, scheduled worker started and encrypted PostgreSQL backup uploaded.
+- Railway verifiers: Bot `806c9ff9-e92b-47ce-bf0e-28e725d1421b`, API `c1d219e8-8266-4f66-b437-00ea2357a8fa`, Dashboard `7679ebda-3881-4fab-9d7a-f0c5c3efb18c`.
+- No Dashboard UI/API contract or schema migration; Dashboard feature map records this as bot-only. No ticket, transcript, backup, branch, service, resource or existing database row was deleted or modified.
