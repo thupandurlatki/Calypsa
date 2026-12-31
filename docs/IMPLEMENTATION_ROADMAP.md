@@ -6963,7 +6963,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 
 
-## Part 748 — paginate staff ticket and ticket-panel inventories
+### Part 748 — paginate staff ticket and ticket-panel inventories
 
 - [x] Extend the guild-scoped oldest-first open-ticket query and newest-first panel inventory query with bounded one-based pagination; preserve the 1–25 page size and default page 1.
 - [x] Validate page values as strict integers from 1 to 1,000 before database access; reject booleans and malformed values.
