@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 758 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 759 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2656,3 +2656,10 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Railway production Bot `a7178e55-1a5c-4ce1-9f55-533bc689319f`, API `a9c9957f-8aa8-4cee-aa4b-4a3003d64712`, Dashboard `f3846ad8-fd68-4bd9-9957-92899c3e5b22` and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` are all online (4/4, one replica each, zero warnings/criticals).
 - Railway verifiers: Bot `fe7be899-23ac-4560-a210-75bf511149b5` (zero unhandled-exception matches/60s), API `754f5288-9389-48cc-b7c2-2973d81b6b78` (GET `/health/ready` → HTTP 200, database connected, 758 ms), Dashboard `fd3e5b05-7d00-446b-bbec-20214f58981b` (page loaded and displayed `SERVER MANAGEMENT`). Dashboard's bypass control is covered by the component test; the production browser smoke check verified the page load, not a permissioned user's toggle interaction.
 - No schema migration, destructive data operation or infrastructure change.
+
+### Part 759 — Dashboard audit reliability-alert tuning
+
+- Extended Management now hydrates the selected guild's existing audit destination, retention, reliability-alert enabled state and cooldown; guild switches reset and reload these values.
+- Added a separate permission-gated reliability-alert form for the existing API setting, with a bounded 60–86,400 second cooldown. Saving alert tuning is isolated from destination/retention saves, so routine audit settings edits do not reset the alert reservation state.
+- The API strictly validates cooldown bounds and uses the default only when the field is omitted; invalid zero values are no longer silently converted to the default.
+- No schema migration, worker behavior change, or data/infrastructure deletion.

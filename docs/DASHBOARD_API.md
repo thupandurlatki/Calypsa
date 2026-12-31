@@ -386,3 +386,7 @@ that DELETE itself is cancelled, the cancellation is propagated rather than
 being converted into the Part 639 manual-cleanup HTTP 502. A normal HTTP/runtime
 DELETE failure still returns the actionable 502 with the inert placeholder's
 channel and message IDs.
+
+## Audit notification reliability settings
+
+The authenticated GET /api/v1/guilds/{guild_id}/audit/operations response includes the current per-guild reliability-alert enabled flag and cooldown. Operators with logs.manage can update these through PUT /api/v1/guilds/{guild_id}/audit/settings using reliability_alerts_enabled (strict boolean) and reliability_cooldown_seconds (strict integer, 60–86,400 seconds). If the cooldown is omitted, the service default is 900 seconds. Zero, booleans, strings and values outside the range are rejected. Extended Management saves alert tuning separately from audit destination and retention so unrelated edits do not reset the alert reservation fingerprint/cooldown state.

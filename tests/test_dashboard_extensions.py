@@ -3,6 +3,7 @@ from pydantic import ValidationError
 
 from calypsa.dashboard_extensions import (
     AuditRetryPayload,
+    AuditSettingsPayload,
     CommunitySettingsPayload,
     TicketClosePayload,
     ModStatsQueryPayload,
@@ -444,3 +445,25 @@ def test_invite_account_age_signal_uses_join_time_and_exact_seven_day_boundary()
     assert invites[2]["new_account_at_join"] is False
     assert invites[3]["account_age_days_at_join"] is None
     assert invites[3]["new_account_at_join"] is False
+
+def test_audit_reliability_settings_payload_bounds_cooldown():
+    enabled = AuditSettingsPayload.model_validate({
+        "reliability_alerts_enabled": True,
+        "reliability_cooldown_seconds": 60,
+    })
+    assert enabled.reliability_alerts_enabled is True
+    assert enabled.reliability_cooldown_seconds == 60
+
+    disabled = AuditSettingsPayload.model_validate({
+        "reliability_alerts_enabled": False,
+        "reliability_cooldown_seconds": 86400,
+    })
+    assert disabled.reliability_alerts_enabled is False
+    assert disabled.reliability_cooldown_seconds == 86400
+
+    for invalid in (0, 59, 86401, True, "900"):
+        with pytest.raises(ValidationError):
+            AuditSettingsPayload.model_validate({
+                "reliability_alerts_enabled": True,
+                "reliability_cooldown_seconds": invalid,
+            })

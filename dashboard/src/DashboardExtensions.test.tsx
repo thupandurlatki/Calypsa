@@ -410,3 +410,85 @@ describe("Dashboard massban approval bypass", () => {
     ));
   });
 });
+
+
+describe("Dashboard audit reliability alert settings", () => {
+  const auditCapabilities = {
+    ...capabilities,
+    audit_view: true,
+    audit_manage: true,
+  };
+  const auditData = {
+    settings: {
+      log_channel_id: "555",
+      enabled: true,
+      retention_days: 730,
+      reliability_alerts_enabled: true,
+      reliability_cooldown_seconds: 1800,
+      reliability_reservation: { state: "idle", age_seconds: null, lease_seconds: 180 },
+    },
+    stats: { pending: 2, processing: 1, failed: 0, alerts: [] },
+    failed: [],
+  };
+
+  it("hydrates and saves reliability-alert controls independently from audit destination and retention", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/audit/operations")) return jsonResponse(auditData);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+
+    expect(await screen.findByLabelText("Audit log channel ID")).toHaveValue("555");
+    expect(screen.getByLabelText("Retention days (0 disables)")).toHaveValue(730);
+    expect(screen.getByLabelText("Enable reliability alerts")).toBeChecked();
+    expect(screen.getByLabelText("Alert cooldown (seconds)")).toHaveValue(1800);
+
+    fireEvent.click(screen.getByLabelText("Enable reliability alerts"));
+    fireEvent.change(screen.getByLabelText("Alert cooldown (seconds)"), { target: { value: "3600" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save reliability alert settings" }));
+
+    await waitFor(() => {
+      const saveCall = fetchMock.mock.calls.find(([input, init]) =>
+        String(input).endsWith("/audit/settings") && init?.method === "PUT"
+      );
+      expect(saveCall).toBeDefined();
+      const body = JSON.parse(String(saveCall?.[1]?.body));
+      expect(body).toEqual({
+        enabled: true,
+        reliability_alerts_enabled: false,
+        reliability_cooldown_seconds: 3600,
+      });
+      expect(body).not.toHaveProperty("log_channel_id");
+      expect(body).not.toHaveProperty("retention_days");
+    });
+  });
+
+  it("does not expose reliability-alert mutation controls without logs.manage", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...auditCapabilities, audit_manage: false });
+      if (url.endsWith("/audit/operations")) return jsonResponse(auditData);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByLabelText("Audit notification operations")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save reliability alert settings" })).not.toBeInTheDocument();
+  });
+});

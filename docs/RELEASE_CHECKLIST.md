@@ -1950,3 +1950,10 @@ Use this checklist for every production release. CI success and production appro
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online (4/4, one replica each, zero warnings/criticals).
 - [x] Bot verifier `fe7be899-23ac-4560-a210-75bf511149b5`, API verifier `754f5288-9389-48cc-b7c2-2973d81b6b78` and Dashboard browser verifier `fd3e5b05-7d00-446b-bbec-20214f58981b` all VERIFIED.
 - [x] No schema migration, data deletion or infrastructure change.
+
+## Part 759 — Audit reliability-alert controls
+
+- The authenticated GET /api/v1/guilds/{guild_id}/audit/operations response includes the current per-guild reliability-alert enabled flag and cooldown.
+- The PUT /api/v1/guilds/{guild_id}/audit/settings endpoint accepts both fields and requires logs.manage.
+- The cooldown is strictly validated as an integer from 60 through 86,400 seconds. If omitted, the service default is 900 seconds. Zero, booleans, strings and values outside the range are rejected.
+- Extended Management hydrates the current values and provides a separate save form. Destination/retention updates do not submit alert fields and therefore do not reset the alert reservation fingerprint/cooldown state.

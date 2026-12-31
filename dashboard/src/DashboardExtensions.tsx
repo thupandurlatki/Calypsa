@@ -229,6 +229,8 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [allowlistReason, setAllowlistReason] = useState("");
   const [retentionDays, setRetentionDays] = useState("365");
   const [auditChannel, setAuditChannel] = useState("");
+  const [reliabilityAlertsEnabled, setReliabilityAlertsEnabled] = useState(false);
+  const [reliabilityCooldownSeconds, setReliabilityCooldownSeconds] = useState("900");
   const [ticketCategory, setTicketCategory] = useState("");
   const [ticketStaffRole, setTicketStaffRole] = useState("");
   const [ticketTranscriptChannel, setTicketTranscriptChannel] = useState("");
@@ -316,6 +318,11 @@ export default function DashboardExtensions({ guildId }: Props) {
       setPersistentRolesEnabled((rolesData as RoleData | null)?.persistent_roles?.enabled ?? false);
       setRecovery(recoveryData as RecoveryData | null);
       setAudit(auditData as AuditData | null);
+      const auditSettings = (auditData as AuditData | null)?.settings;
+      setAuditChannel(auditSettings?.log_channel_id ?? "");
+      setRetentionDays(String(auditSettings?.retention_days ?? 365));
+      setReliabilityAlertsEnabled(auditSettings?.reliability_alerts_enabled ?? false);
+      setReliabilityCooldownSeconds(String(auditSettings?.reliability_cooldown_seconds ?? 900));
       setQuarantine(quarantineData as QuarantineData | null);
       setModerationPolicies(moderationData as ModerationPolicies | null);
       setAllowlist(allowlistData as AllowlistData | null);
@@ -436,6 +443,8 @@ export default function DashboardExtensions({ guildId }: Props) {
     setAllowlistReason("");
     setRetentionDays("365");
     setAuditChannel("");
+    setReliabilityAlertsEnabled(false);
+    setReliabilityCooldownSeconds("900");
     setTicketCategory("");
     setTicketStaffRole("");
     setTicketTranscriptChannel("");
@@ -1071,16 +1080,33 @@ export default function DashboardExtensions({ guildId }: Props) {
             <section className="operations-subpanel" aria-label="Audit notification operations">
               <div className="operations-subheading"><div><h3>Audit notification operations</h3><p>Manage delivery destination, retention and failed notification recovery without exposing serialized audit payloads.</p></div></div>
               <div className="operations-health"><span>Pending: {String(audit.stats.pending ?? 0)}</span><span>Processing: {String(audit.stats.processing ?? 0)}</span><span>Failed: {String(audit.stats.failed ?? 0)}</span><span>Retention: {audit.settings.retention_days}d</span><span>Alerting: {audit.settings.reliability_alerts_enabled ? "on" : "off"}</span></div>
-              {capabilities.audit_manage && <form className="operations-form" onSubmit={event => {
-                event.preventDefault();
-                void mutate(async()=>{
-                  await request(base+"/audit/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({log_channel_id:auditChannel.trim()||null,enabled:audit.settings.enabled,retention_days:Number(retentionDays)})});
-                },"Audit settings saved.");
-              }}>
-                <label><span>Audit log channel ID</span><input value={auditChannel} onChange={event=>setAuditChannel(event.target.value)} /></label>
-                <label><span>Retention days (0 disables)</span><input type="number" min="0" max="3650" value={retentionDays} onChange={event=>setRetentionDays(event.target.value)}/></label>
-                <button type="submit" className="secondary-button" disabled={busy}>Save audit settings</button>
-              </form>}
+              {capabilities.audit_manage && <>
+                <form className="operations-form" onSubmit={event => {
+                  event.preventDefault();
+                  void mutate(async()=>{
+                    await request(base+"/audit/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({log_channel_id:auditChannel.trim()||null,enabled:audit.settings.enabled,retention_days:Number(retentionDays)})});
+                  },"Audit settings saved.");
+                }}>
+                  <label><span>Audit log channel ID</span><input aria-label="Audit log channel ID" value={auditChannel} onChange={event=>setAuditChannel(event.target.value)} /></label>
+                  <label><span>Retention days (0 disables)</span><input type="number" min="0" max="3650" value={retentionDays} onChange={event=>setRetentionDays(event.target.value)}/></label>
+                  <button type="submit" className="secondary-button" disabled={busy}>Save audit settings</button>
+                </form>
+                <form className="operations-form" aria-label="Reliability alert settings" onSubmit={event => {
+                  event.preventDefault();
+                  void mutate(async()=>{
+                    await request(base+"/audit/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+                      enabled:audit.settings.enabled,
+                      reliability_alerts_enabled:reliabilityAlertsEnabled,
+                      reliability_cooldown_seconds:Number(reliabilityCooldownSeconds)
+                    })});
+                  },"Reliability alert settings saved.");
+                }}>
+                  <label className="operations-wide"><span>Enable reliability alerts</span><input type="checkbox" checked={reliabilityAlertsEnabled} onChange={event=>setReliabilityAlertsEnabled(event.target.checked)} /></label>
+                  <label><span>Alert cooldown (seconds)</span><input type="number" min="60" max="86400" step="60" required value={reliabilityCooldownSeconds} onChange={event=>setReliabilityCooldownSeconds(event.target.value)} /></label>
+                  <p className="muted">Cooldown must be between 60 seconds and 24 hours. A changed alert fingerprint can still trigger an earlier update.</p>
+                  <button type="submit" className="secondary-button" disabled={busy}>Save reliability alert settings</button>
+                </form>
+              </>}
               {audit.failed.length ? <ul className="operations-list">{audit.failed.map(item=><li key={item.id}><div><strong>Notification #{item.id} · {item.failure ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>{capabilities.audit_manage && <button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}</li>)}</ul> : <p className="empty-state">No failed audit notifications require recovery.</p>}
             </section>
           )}
