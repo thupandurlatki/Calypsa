@@ -975,6 +975,7 @@ def test_ticket_finalize_prefix_and_slash_commands_require_staff_and_explicit_co
     view_source = inspect.getsource(TicketChannelFinalizationView)
     assert "interaction.user.id != self.actor_id" in view_source
     assert "self._resolved" in view_source
+    assert "self.stop()" in view_source
     assert "channel.delete(" in view_source
     assert "ticket_channel_delete_retry_requested" in view_source
     assert "ticket_channel_delete_retry_failed" in view_source
