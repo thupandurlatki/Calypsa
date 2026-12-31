@@ -49,6 +49,7 @@ const defaultProps = {
   canRequestMassban: false,
   canReviewMassban: false,
   canExecuteMassban: false,
+  canBypassMassban: false,
   canViewCaseNotes: false,
   canAddCaseNotes: false
 };
