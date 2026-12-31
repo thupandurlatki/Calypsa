@@ -2865,7 +2865,10 @@ class PrefixCommands(commands.Cog):
                 await ctx.reply(str(exc), mention_author=False)
                 return
         embed = discord.Embed(title="Open tickets", color=discord.Color.blurple())
-        member_label = f" for {member.mention}" if member is not None else ""
+        member_label = (
+            f" for **{discord.utils.escape_markdown(member.display_name)}** (`{member.id}`)"
+            if member is not None else ""
+        )
         if not tickets:
             embed.description = (
                 f"There are no open tickets{member_label} in this server."
