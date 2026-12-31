@@ -611,3 +611,13 @@ No data, backups, branches, services or database records deleted.
 - Railway production: Bot `dd36ce50-1c91-4f7c-8471-f84b896a01e4`, API `442202c8-3fd0-4d9c-9d1d-18c99413aa50`, Dashboard `99b3a980-71e2-4ddd-9f75-fcc3a3268928` SUCCESS; PostgreSQL unchanged; 4/4 services online, zero warnings/criticals/recent failures. Bot verifier `940f1ae1-5aa5-45ea-9aaa-978de7f2d131` VERIFIED with zero unhandled exception log matches over 60 seconds.
 - Initial CI caught two documentation synchronization issues (missing Part 756 release checklist entry, then premature README release marker); both were corrected before merge. Final PR and post-merge CI are green.
 - No Dashboard/API contract or UI behavior changed; no migration, data mutation or destructive operation.
+
+
+
+## Part 757 — completed
+
+- Issue #328 / PR #329 implemented metadata-only loading for the open-ticket staff queue; merged main commit `6156146b83f69f9f6a65f881c7d8e154d3dcf0c1`.
+- Only ID, guild ID, channel ID, opener ID, status and created_at are selected; omitted transcript/private fields use raiseload. Regression coverage proves transcript access cannot trigger a deferred query.
+- PR and post-merge CI passed 7/7. The post-merge security-quality job had a transient PyPI metadata lookup failure for FastAPI 0.170.9 and passed on job retry; Gemini found no actionable findings; Nemotron was unavailable due free quota HTTP 429.
+- Railway production 4/4 services online, zero warnings/criticals/recent failures, no pending work. Bot/API/Dashboard deployment IDs and all three VERIFIED runtime/readiness/browser checks are recorded in AGENT_MEMORY and the roadmap.
+- No schema, Dashboard/API behavior, data mutation or destructive change.
