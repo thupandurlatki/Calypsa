@@ -7050,5 +7050,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add matching `;ticket stats` and `/ticket stats` commands gated by `community.manage`; slash responses are deferred and ephemeral.
 - [x] Add formatter validation, guild isolation, zero-count, invalid-input and prefix/slash parity tests.
 - [x] Update README, Dashboard feature map, roadmap, release checklist and agent handoff. The command remains bot-only; no Dashboard UI/API contract change.
-- [ ] Implementation PR/CI, AI review and Railway production verification pending.
+- [x] PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation commit `4e2d3540baba05b5a4d05e248650aa6017a88f5e`); PR CI #52964431650 and post-merge CI #52964727115 passed 7/7. Gemini and Nemotron reviews completed with no actionable findings after the aggregate included unexpected/legacy ticket statuses in totals.
+- [x] Railway Bot `18296f89-4dec-4a66-ab4c-2a29e5aceab0`, API `1843ba1b-b9f8-4acd-9c1c-f151c1eacaca`, Dashboard `97d22068-7273-4cd3-a838-6f153dd60084` SUCCESS; PostgreSQL unchanged; all four services online, one replica each, zero warnings/criticals/recent failures.
+- [x] Verifiers: Bot 60-second logs had zero Traceback/Unhandled exception matches (`e92bc9bb-2fa7-4636-99b2-1b48c4ed5b8c`); API readiness HTTP 200/database connected in 772ms (`7abdeb96-f231-499e-a8e7-92d1bb464c97`); Dashboard browser saw SERVER MANAGEMENT (`7f7060fb-7330-43cd-87cb-53e86ffae454`). Bot logs confirmed 60 global commands synced, 2 guilds connected, scheduled worker and encrypted PostgreSQL backup.
 - [x] No schema migration, transcript access, record mutation or destructive operation.

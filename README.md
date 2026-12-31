@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 753 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 754 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2617,3 +2617,5 @@ PR #320 merged as `18940066f1ea709b73ad987e9b3f144d631446aa` (implementation com
 - Add matching `;ticket stats` and `/ticket stats` commands, both gated by `community.manage`.
 - Return only grouped counts; never load individual ticket records, transcript content, member identifiers or channel content.
 - Keep the summary bot-only; Dashboard feature map documents the existing command/API boundary. No schema migration or destructive action.
+
+PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation commit `4e2d3540baba05b5a4d05e248650aa6017a88f5e`). PR CI #52964431650 passed all 7/7 jobs and post-merge CI #52964727115 passed. Gemini and Nemotron reviews completed with no actionable findings after preserving unknown/legacy ticket statuses in the aggregate total. Railway Bot deployment `18296f89-4dec-4a66-ab4c-2a29e5aceab0`, API `1843ba1b-b9f8-4acd-9c1c-f151c1eacaca`, Dashboard `97d22068-7273-4cd3-a838-6f153dd60084` all reached SUCCESS; PostgreSQL was unchanged. All four services are online with one running replica each and zero warnings, criticals or recent failures. API readiness returned HTTP 200 with `database=connected` in 772ms; Dashboard browser verifier saw `SERVER MANAGEMENT`; Bot 60-second log verifier found zero `Traceback|Unhandled exception` matches. Bot logs confirmed database connection, 60 global commands synchronized, 2 guilds connected, scheduled worker started and encrypted PostgreSQL backup uploaded. Verifier IDs: Bot `e92bc9bb-2fa7-4636-99b2-1b48c4ed5b8c`, API `7abdeb96-f231-499e-a8e7-92d1bb464c97`, Dashboard `7f7060fb-7330-43cd-87cb-53e86ffae454`. No schema migration, Dashboard UI/API contract change, ticket/transcript mutation or destructive operation.
