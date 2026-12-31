@@ -906,7 +906,7 @@ def test_ticket_queue_prefix_command_is_permission_gated_and_uses_shared_service
     end = source.index('@ticket_prefix.command(name="open")', start)
     block = source[start:end]
     assert '"community.manage"' in block
-    assert "list_open_tickets(guild.id, limit)" in block
+    assert "list_open_tickets(guild.id, limit, page)" in block
     assert "ticket list [limit]" in source
 
 
