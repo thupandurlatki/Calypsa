@@ -978,6 +978,8 @@ def test_ticket_finalize_prefix_and_slash_commands_require_staff_and_explicit_co
     assert "channel.delete(" in view_source
     assert "ticket_channel_delete_retry_requested" in view_source
     assert "ticket_channel_delete_retry_failed" in view_source
+    assert "RBACService(session).check(subject, \"community.manage\")" in view_source
+    assert "guild.fetch_member(self.actor_id)" in view_source
 
 
 def test_ticket_history_prefix_and_slash_commands_match_and_remain_private():
