@@ -862,10 +862,11 @@ async def test_notification_statistics_include_reliability_signals_and_attempt_o
                 assert "elevated_failure_rate" not in stats["alerts"]
         finally:
             event.remove(engine.sync_engine, "before_cursor_execute", record_statement)
-        # Status counts, failure categories, queue ages and attempt outcomes:
-        # the two queue-age aggregates share one guild-scoped SQL snapshot.
-        assert len(statements) == 4
-        assert sum("min(" in statement.lower() for statement in statements) == 1
+        # Status counts, failure categories, queue ages and attempt outcomes
+        # are all read from one guild-scoped SQL snapshot.
+        assert len(statements) == 1
+        assert "union all" in statements[0].lower()
+        assert statements[0].lower().count("min(case") == 2
     finally:
         await engine.dispose()
 
