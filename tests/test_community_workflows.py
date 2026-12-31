@@ -554,7 +554,9 @@ async def test_closed_ticket_history_is_guild_scoped_ordered_paginated_and_opene
         async with sessions() as session:
             service = CommunityWorkflowService(session)
             page_one, has_more = await service.list_closed_tickets_page(10, 2, 1)
+            from sqlalchemy import inspect as sa_inspect
             assert [item.id for item in page_one] == [third.id, second.id]
+            assert "transcript" in sa_inspect(page_one[0]).unloaded
             assert has_more is True
             page_two, has_more = await service.list_closed_tickets_page(10, 2, 2)
             assert [item.id for item in page_two] == [first.id]

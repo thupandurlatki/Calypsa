@@ -5,6 +5,7 @@ import random
 from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 from calypsa.models import CommunityGiveaway, CommunityTicket, CommunityTicketPanel, GuildTicketSettings
 
 
@@ -422,6 +423,10 @@ class CommunityWorkflowService:
         result = await self.session.scalars(
             select(CommunityTicket)
             .where(*conditions)
+            .options(load_only(
+                CommunityTicket.id, CommunityTicket.channel_id, CommunityTicket.opener_id,
+                CommunityTicket.closed_by, CommunityTicket.closed_at, raiseload=True,
+            ))
             .order_by(CommunityTicket.closed_at.desc(), CommunityTicket.id.desc())
             .limit(limit + 1)
             .offset((page - 1) * limit)

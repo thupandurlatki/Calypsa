@@ -952,7 +952,6 @@ def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
 def test_ticket_history_prefix_and_slash_commands_match_and_remain_private():
     import inspect
     from calypsa.prefix_commands import PrefixCommands
-    from calypsa.command_parity import ticket_history_list
 
     prefix = {command.name: command for command in PrefixCommands.ticket_prefix.commands}
     slash = {command.name: command for command in ticket_group.commands}
