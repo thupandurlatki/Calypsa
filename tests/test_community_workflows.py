@@ -679,3 +679,35 @@ async def test_ticket_operations_summary_uses_one_aggregate_snapshot_without_loa
     }
     session.execute.assert_awaited_once()
     result.one.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_open_ticket_staff_queue_does_not_load_private_transcripts():
+    from sqlalchemy import inspect
+    from sqlalchemy.exc import InvalidRequestError
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(CommunityTicket(
+                guild_id=10, channel_id=101, opener_id=202, status="open",
+                transcript="PRIVATE TRANSCRIPT CONTENT",
+            ))
+            await session.commit()
+
+        async with sessions() as session:
+            tickets, has_more = await CommunityWorkflowService(session).list_open_tickets_page(10)
+            assert has_more is False
+            assert len(tickets) == 1
+            ticket = tickets[0]
+            assert (ticket.guild_id, ticket.channel_id, ticket.opener_id, ticket.status) == (
+                10, 101, 202, "open",
+            )
+            assert "transcript" in inspect(ticket).unloaded
+            with pytest.raises(InvalidRequestError):
+                _ = ticket.transcript
+    finally:
+        await engine.dispose()
