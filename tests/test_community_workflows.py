@@ -650,3 +650,32 @@ async def test_ticket_operations_summary_rejects_invalid_guild_before_database_a
         with pytest.raises(ValueError):
             await service.ticket_operations_summary(guild_id)
     session.execute.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_ticket_operations_summary_uses_one_aggregate_snapshot_without_loading_rows():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    result = Mock()
+    result.one.return_value = SimpleNamespace(
+        open_tickets=2,
+        closed_tickets=3,
+        other_tickets=1,
+        active_panels=4,
+        inactive_panels=5,
+    )
+    session.execute = AsyncMock(return_value=result)
+
+    summary = await CommunityWorkflowService(session).ticket_operations_summary(10)
+
+    assert summary == {
+        "open_tickets": 2,
+        "closed_tickets": 3,
+        "other_tickets": 1,
+        "active_panels": 4,
+        "inactive_panels": 5,
+    }
+    session.execute.assert_awaited_once()
+    result.one.assert_called_once_with()
