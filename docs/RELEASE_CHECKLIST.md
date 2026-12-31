@@ -1928,4 +1928,9 @@ Use this checklist for every production release. CI success and production appro
 - [x] Apply SQLAlchemy raiseload to omitted fields so private transcript access cannot silently issue another query.
 - [x] Preserve guild/opener filters, oldest-first ordering, bounded pagination and continuation detection.
 - [x] Add regression coverage for available metadata and blocked transcript loading.
-- [ ] CI, AI review, merge and Railway verification pending.
+- [x] PR #329 merged as `6156146b83f69f9f6a65f881c7d8e154d3dcf0c1`; issue #328 closed as completed.
+- [x] PR CI #52986232954 and post-merge CI #52986487210 passed all 7 jobs. Post-merge security-quality initially hit a transient FastAPI 0.170.9 PyPI metadata lookup failure; the job rerun passed with no known vulnerabilities and Ruff clean.
+- [x] Gemini review: no actionable findings. Nemotron free quota returned HTTP 429; no paid fallback.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online (4/4), one replica each, zero warnings/criticals/recent failures and no pending work.
+- [x] Bot runtime verifier `e4954abf-7c05-443a-8409-0b2c64df6351`, API readiness verifier `b784ca7a-e229-440a-aaaa-0b5887402300` and Dashboard browser verifier `ecab71ae-faf8-4471-8507-8ce228392840` VERIFIED.
+- [x] No schema migration, data mutation, transcript deletion or infrastructure resource deletion.
