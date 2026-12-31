@@ -3158,7 +3158,7 @@ class PrefixCommands(commands.Cog):
                 f"Confirm deletion of channel {item.channel_id}. The transcript and ticket record will be preserved.",
                 view=view,
             )
-        except discord.Forbidden:
+        except (discord.Forbidden, discord.HTTPException):
             await ctx.reply(
                 "I could not send a private confirmation. Use /ticket finalize for an ephemeral confirmation instead.",
                 mention_author=False,
