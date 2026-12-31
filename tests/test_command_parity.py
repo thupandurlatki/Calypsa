@@ -968,7 +968,10 @@ def test_ticket_finalize_prefix_and_slash_commands_require_staff_and_explicit_co
         assert "ticket_for_finalization" in source
         assert "TicketChannelFinalizationView" in source
         assert "Manage Channels" in source
+        assert "community.manage" in source
+    assert "actor.send(" in prefix_source
     assert "interaction.response.defer(ephemeral=True)" in slash_source
+    assert "ephemeral=True" in slash_source
     view_source = inspect.getsource(TicketChannelFinalizationView)
     assert "interaction.user.id != self.actor_id" in view_source
     assert "self._resolved" in view_source
