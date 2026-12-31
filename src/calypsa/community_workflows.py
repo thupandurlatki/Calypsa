@@ -20,6 +20,12 @@ class CommunityWorkflowService:
             raise ValueError(f"{label} must be a positive integer no greater than {maximum}.")
         return value
 
+    @staticmethod
+    def _validate_page(page: object, label: str) -> int:
+        if type(page) is not int or not 1 <= page <= 1000:
+            raise ValueError(f"{label} page must be an integer between 1 and 1000.")
+        return page
+
     async def _serialize_giveaway_message(self, message_id: int) -> None:
         """Serialize creation for the globally unique Discord giveaway message ID."""
         get_bind = getattr(self.session, "get_bind", None)
@@ -362,11 +368,14 @@ class CommunityWorkflowService:
         guild_id = self._validate_id(guild_id, "Guild ID")
         return await self.session.get(GuildTicketSettings, guild_id)
 
-    async def list_open_tickets(self, guild_id: int, limit: int = 10) -> list[CommunityTicket]:
-        """Return a bounded oldest-first queue of open tickets for one guild."""
+    async def list_open_tickets(
+        self, guild_id: int, limit: int = 10, page: int = 1,
+    ) -> list[CommunityTicket]:
+        """Return one bounded oldest-first page of open tickets for one guild."""
         guild_id = self._validate_id(guild_id, "Guild ID")
         if type(limit) is not int or not 1 <= limit <= 25:
             raise ValueError("Ticket list limit must be an integer between 1 and 25.")
+        page = self._validate_page(page, "Ticket list")
         result = await self.session.scalars(
             select(CommunityTicket)
             .where(
@@ -375,6 +384,7 @@ class CommunityWorkflowService:
             )
             .order_by(CommunityTicket.created_at.asc(), CommunityTicket.id.asc())
             .limit(limit)
+            .offset((page - 1) * limit)
         )
         return list(result.all())
 
@@ -410,18 +420,19 @@ class CommunityWorkflowService:
         return True
 
     async def list_ticket_panels(
-        self, guild_id: int, limit: int = 10,
+        self, guild_id: int, limit: int = 10, page: int = 1,
     ) -> list[CommunityTicketPanel]:
         guild_id = self._validate_id(guild_id, "Guild ID")
         if type(limit) is not int or not 1 <= limit <= 25:
             raise ValueError("Ticket panel limit must be an integer between 1 and 25.")
+        page = self._validate_page(page, "Ticket panel")
         result = await self.session.scalars(
             select(CommunityTicketPanel).where(
                 CommunityTicketPanel.guild_id == guild_id,
             ).order_by(
                 CommunityTicketPanel.created_at.desc(),
                 CommunityTicketPanel.id.desc(),
-            ).limit(limit)
+            ).limit(limit).offset((page - 1) * limit)
         )
         return list(result.all())
 
