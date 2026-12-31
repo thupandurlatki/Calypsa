@@ -1079,7 +1079,7 @@ export default function DashboardExtensions({ guildId }: Props) {
           {isLoadedForCurrentGuild && audit && capabilities?.audit_view && (
             <section className="operations-subpanel" aria-label="Audit notification operations">
               <div className="operations-subheading"><div><h3>Audit notification operations</h3><p>Manage delivery destination, retention and failed notification recovery without exposing serialized audit payloads.</p></div></div>
-              <div className="operations-health"><span>Pending: {String(audit.stats.pending ?? 0)}</span><span>Processing: {String(audit.stats.processing ?? 0)}</span><span>Failed: {String(audit.stats.failed ?? 0)}</span><span>Retention: {audit.settings.retention_days}d</span><span>Alerting: {audit.settings.reliability_alerts_enabled ? "on" : "off"}</span></div>
+              <div className="operations-health"><span>Pending: {String(audit.stats.pending ?? 0)}</span><span>Processing: {String(audit.stats.processing ?? 0)}</span><span>Failed: {String(audit.stats.failed ?? 0)}</span><span>Retention: {audit.settings.retention_days}d</span><span>Alerting: {audit.settings.reliability_alerts_enabled ? "on" : "off"}</span><span>Alert reservation: {audit.settings.reliability_reservation.state}{typeof audit.settings.reliability_reservation.age_seconds === "number" ? ` · ${audit.settings.reliability_reservation.age_seconds}s / ${audit.settings.reliability_reservation.lease_seconds}s lease` : ""}</span></div>
               {capabilities.audit_manage && <>
                 <form className="operations-form" onSubmit={event => {
                   event.preventDefault();
@@ -1103,7 +1103,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 }}>
                   <label className="operations-wide"><span>Enable reliability alerts</span><input type="checkbox" checked={reliabilityAlertsEnabled} onChange={event=>setReliabilityAlertsEnabled(event.target.checked)} /></label>
                   <label><span>Alert cooldown (seconds)</span><input type="number" min="60" max="86400" step="60" required value={reliabilityCooldownSeconds} onChange={event=>setReliabilityCooldownSeconds(event.target.value)} /></label>
-                  <p className="muted">Cooldown must be between 60 seconds and 24 hours. A changed alert fingerprint can still trigger an earlier update.</p>
+                  <p className="muted">Cooldown must be between 60 seconds and 24 hours. Alerts require audit notifications enabled and an audit log channel. A changed alert fingerprint can still trigger before the cooldown.</p>
                   <button type="submit" className="secondary-button" disabled={busy}>Save reliability alert settings</button>
                 </form>
               </>}

@@ -425,7 +425,7 @@ describe("Dashboard audit reliability alert settings", () => {
       retention_days: 730,
       reliability_alerts_enabled: true,
       reliability_cooldown_seconds: 1800,
-      reliability_reservation: { state: "idle", age_seconds: null, lease_seconds: 180 },
+      reliability_reservation: { state: "not reserved", age_seconds: null, lease_seconds: 180 },
     },
     stats: { pending: 2, processing: 1, failed: 0, alerts: [] },
     failed: [],
@@ -452,6 +452,7 @@ describe("Dashboard audit reliability alert settings", () => {
     expect(screen.getByLabelText("Retention days (0 disables)")).toHaveValue(730);
     expect(screen.getByLabelText("Enable reliability alerts")).toBeChecked();
     expect(screen.getByLabelText("Alert cooldown (seconds)")).toHaveValue(1800);
+    expect(screen.getByText("Alert reservation: not reserved")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Enable reliability alerts"));
     fireEvent.change(screen.getByLabelText("Alert cooldown (seconds)"), { target: { value: "3600" } });
@@ -471,6 +472,59 @@ describe("Dashboard audit reliability alert settings", () => {
       expect(body).not.toHaveProperty("log_channel_id");
       expect(body).not.toHaveProperty("retention_days");
     });
+  });
+
+
+
+  it("shows an active reservation age against its reclaim lease", async () => {
+    const activeAuditData = {
+      ...auditData,
+      settings: {
+        ...auditData.settings,
+        reliability_reservation: { state: "active", age_seconds: 42, lease_seconds: 180 },
+      },
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/audit/operations")) return jsonResponse(activeAuditData);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Alert reservation: active · 42s / 180s lease")).toBeInTheDocument();
+  });
+
+  it("surfaces an expired reservation as reclaim eligible without offering a mutation", async () => {
+    const expiredAuditData = {
+      ...auditData,
+      settings: {
+        ...auditData.settings,
+        reliability_reservation: { state: "expired — reclaim eligible", age_seconds: 240, lease_seconds: 180 },
+      },
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/audit/operations")) return jsonResponse(expiredAuditData);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Alert reservation: expired — reclaim eligible · 240s / 180s lease")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reclaim/i })).not.toBeInTheDocument();
   });
 
   it("does not expose reliability-alert mutation controls without logs.manage", async () => {
