@@ -7080,3 +7080,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Railway production: Bot deployment `dd36ce50-1c91-4f7c-8471-f84b896a01e4`, API `442202c8-3fd0-4d9c-9d1d-18c99413aa50`, Dashboard `99b3a980-71e2-4ddd-9f75-fcc3a3268928` all SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged and SUCCESS. Environment reports 4/4 services online, zero warnings/criticals/recent failures and no pending work.
 - [x] Bot runtime verifier `940f1ae1-5aa5-45ea-9aaa-978de7f2d131` VERIFIED: zero `Traceback|Unhandled exception` log matches over 60 seconds (18 total log lines).
 - [x] No schema migration, Dashboard/API contract change, data mutation or destructive operation.
+
+
+
+## Phase 10 — Community tickets (Part 757): Keep private transcripts out of staff queue queries
+
+- [x] Restrict the open-ticket staff inventory query to the metadata required by its formatter: ticket ID, guild ID, channel ID, opener ID, status and creation time.
+- [x] Use SQLAlchemy `load_only(..., raiseload=True)` so transcript and other private/non-display fields are neither selected nor lazily fetched.
+- [x] Preserve guild/status/opener filters, oldest-first deterministic ordering, page bounds and limit+1 continuation.
+- [x] Add a regression proving queue metadata remains available while transcript access raises instead of triggering a second query.
+- [ ] Complete CI, free AI review, merge and Railway production verification.
+- [x] No schema migration, command signature, prefix/slash, help, RBAC, audit, Dashboard/API contract or lifecycle change.
