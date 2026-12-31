@@ -1253,12 +1253,22 @@ async def ticket_panel_disable(interaction: discord.Interaction, panel_id: app_c
         )
 
 
-@ticket_group.command(name="panels", description="List published ticket panels in this server.")
-@app_commands.describe(limit="Maximum number of ticket panels to show (1–25)", page="Page number (1–1000); keep limit unchanged while paging")
+@ticket_group.command(name="panels", description="List published ticket panels, optionally filtered by activation state.")
+@app_commands.describe(
+    limit="Maximum number of ticket panels to show (1–25)",
+    page="Page number (1–1000); keep limit unchanged while paging",
+    status="Show all, active-only or inactive-only panels",
+)
+@app_commands.choices(status=[
+    app_commands.Choice(name="All", value="all"),
+    app_commands.Choice(name="Active", value="active"),
+    app_commands.Choice(name="Inactive", value="inactive"),
+])
 async def ticket_panels_list(
     interaction: discord.Interaction,
     limit: app_commands.Range[int, 1, 25] = 10,
     page: app_commands.Range[int, 1, 1000] = 1,
+    status: str = "all",
 ):
     await interaction.response.defer(ephemeral=True)
     ctx = await _context(interaction, "community.manage", already_deferred=True)
@@ -1266,9 +1276,11 @@ async def ticket_panels_list(
         return
     _, db, guild, _ = ctx
     async with db.session() as session:
-        panels, has_more = await CommunityWorkflowService(session).list_ticket_panels_page(guild.id, limit, page)
+        panels, has_more = await CommunityWorkflowService(session).list_ticket_panels_page(
+            guild.id, limit, page, status,
+        )
     await interaction.followup.send(
-        format_ticket_panel_inventory(panels, page=page, limit=limit, has_more=has_more),
+        format_ticket_panel_inventory(panels, page=page, limit=limit, has_more=has_more, status=status),
         ephemeral=True,
     )
 

@@ -483,6 +483,8 @@ async def test_ticket_panel_inventory_is_guild_scoped_newest_first_and_bounded()
             second = await service.create_ticket_panel(10, 21, 31, 41)
             third = await service.create_ticket_panel(10, 22, 32, 42)
             other_guild = await service.create_ticket_panel(11, 23, 33, 43)
+            await service.activate_ticket_panel(second.id, 10)
+            await service.activate_ticket_panel(third.id, 10)
             first_id, second_id, third_id, other_id = first.id, second.id, third.id, other_guild.id
         async with sessions() as session:
             service = CommunityWorkflowService(session)
@@ -494,6 +496,16 @@ async def test_ticket_panel_inventory_is_guild_scoped_newest_first_and_bounded()
             assert [item.id for item in second_page] == [first_id]
             assert has_more is False
             assert [item.id for item in await service.list_ticket_panels(10, 25)] == [third_id, second_id, first_id]
+            active, has_more = await service.list_ticket_panels_page(10, 1, 1, "active")
+            assert [item.id for item in active] == [third_id]
+            assert has_more is True
+            active_next, has_more = await service.list_ticket_panels_page(10, 1, 2, "active")
+            assert [item.id for item in active_next] == [second_id]
+            assert has_more is False
+            inactive, has_more = await service.list_ticket_panels_page(10, 25, 1, "inactive")
+            assert [item.id for item in inactive] == [first_id]
+            assert has_more is False
+            assert [item.id for item in await service.list_ticket_panels(10, 25, 1, "inactive")] == [first_id]
             assert other_id not in {item.id for item in await service.list_ticket_panels(10, 25)}
     finally:
         await engine.dispose()
@@ -506,10 +518,12 @@ async def test_ticket_panel_inventory_rejects_invalid_guild_and_limit_before_que
     session = Mock()
     session.scalars = AsyncMock()
     service = CommunityWorkflowService(session)
-    for guild_id, limit, page in [
-        (True, 10, 1), (1, True, 1), (1, 0, 1), (1, 26, 1), (1, 1.5, 1),
-        (1, 10, True), (1, 10, 0), (1, 10, 1001), (1, 10, 1.5),
+    for guild_id, limit, page, status in [
+        (True, 10, 1, "all"), (1, True, 1, "all"), (1, 0, 1, "all"),
+        (1, 26, 1, "all"), (1, 1.5, 1, "all"), (1, 10, True, "all"),
+        (1, 10, 0, "all"), (1, 10, 1001, "all"), (1, 10, 1.5, "all"),
+        (1, 10, 1, True), (1, 10, 1, "enabled"), (1, 10, 1, None),
     ]:
         with pytest.raises(ValueError):
-            await service.list_ticket_panels(guild_id, limit, page)
+            await service.list_ticket_panels(guild_id, limit, page, status)
     session.scalars.assert_not_awaited()

@@ -435,23 +435,28 @@ class CommunityWorkflowService:
 
     async def list_ticket_panels(
         self, guild_id: int, limit: int = 10, page: int = 1,
+        status: str = "all",
     ) -> list[CommunityTicketPanel]:
         """Return one bounded newest-first page; retain the original list-only API."""
-        panels, _ = await self.list_ticket_panels_page(guild_id, limit, page)
+        panels, _ = await self.list_ticket_panels_page(guild_id, limit, page, status)
         return panels
 
     async def list_ticket_panels_page(
         self, guild_id: int, limit: int = 10, page: int = 1,
+        status: str = "all",
     ) -> tuple[list[CommunityTicketPanel], bool]:
-        """Return a bounded newest-first page and whether another page exists."""
+        """Return a bounded newest-first page with optional activation-state filtering."""
         guild_id = self._validate_id(guild_id, "Guild ID")
         if type(limit) is not int or not 1 <= limit <= 25:
             raise ValueError("Ticket panel limit must be an integer between 1 and 25.")
         page = self._validate_page(page, "Ticket panel")
+        if type(status) is not str or status not in {"all", "active", "inactive"}:
+            raise ValueError("Ticket panel status must be one of: all, active, inactive.")
+        conditions = [CommunityTicketPanel.guild_id == guild_id]
+        if status != "all":
+            conditions.append(CommunityTicketPanel.is_active.is_(status == "active"))
         result = await self.session.scalars(
-            select(CommunityTicketPanel).where(
-                CommunityTicketPanel.guild_id == guild_id,
-            ).order_by(
+            select(CommunityTicketPanel).where(*conditions).order_by(
                 CommunityTicketPanel.created_at.desc(),
                 CommunityTicketPanel.id.desc(),
             ).limit(limit + 1).offset((page - 1) * limit)

@@ -2735,7 +2735,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.group(name="ticket", invoke_without_command=True)
     async def ticket_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit] [page]` | `ticket list [limit] [page] [member]` | `ticket open [reason]` | `ticket close`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit] [page] [status]` | `ticket list [limit] [page] [member]` | `ticket open [reason]` | `ticket close`")
 
     @ticket_prefix.command(name="setup")
     async def ticket_setup_prefix(self, ctx: commands.Context, category: discord.CategoryChannel,
@@ -2830,20 +2830,24 @@ class PrefixCommands(commands.Cog):
                 mention_author=False,
             )
 
-    @ticket_prefix.command(name="panels", help="List published ticket panels in this server (requires community.manage); use page to browse beyond the first 25.")
-    async def ticket_panels_prefix(self, ctx: commands.Context, limit: int = 10, page: int = 1) -> None:
+    @ticket_prefix.command(name="panels", help="List published ticket panels in this server (requires community.manage); optionally filter by active state; use page to browse beyond the first 25.")
+    async def ticket_panels_prefix(
+        self, ctx: commands.Context, limit: int = 10, page: int = 1, status: str = "all",
+    ) -> None:
         database, guild, actor = self._database(ctx)
         async with database.session() as session:
             if not await self._allowed(session, guild, actor, "community.manage"):
                 await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
                 return
             try:
-                panels, has_more = await CommunityWorkflowService(session).list_ticket_panels_page(guild.id, limit, page)
+                panels, has_more = await CommunityWorkflowService(session).list_ticket_panels_page(
+                    guild.id, limit, page, status,
+                )
             except ValueError as exc:
                 await ctx.reply(str(exc), mention_author=False)
                 return
         await ctx.reply(
-            format_ticket_panel_inventory(panels, page=page, limit=limit, has_more=has_more),
+            format_ticket_panel_inventory(panels, page=page, limit=limit, has_more=has_more, status=status),
             mention_author=False,
         )
 

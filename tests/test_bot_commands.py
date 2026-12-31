@@ -3316,3 +3316,41 @@ async def test_ticket_list_prefix_preserves_member_filter_in_navigation(monkeypa
     assert "No open tickets for **Support Member** (`999`) were found on page 2." in embed.description
     assert "Previous: `;ticket list 10 1 <@999>`" in embed.description
     assert "/ticket list limit:10 page:1 member:<@999>" in embed.description
+
+
+
+@pytest.mark.asyncio
+async def test_ticket_panels_prefix_filters_status_and_preserves_navigation(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from calypsa.prefix_commands import PrefixCommands
+
+    panel = SimpleNamespace(
+        id=7, channel_id=70, is_active=True, created_at=datetime.now(UTC),
+    )
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+
+    class Database:
+        def session(self): return Session()
+
+    class Service:
+        def __init__(self, session): pass
+        async def list_ticket_panels_page(self, guild_id, limit, page, status="all"):
+            assert (guild_id, limit, page, status) == (1, 1, 2, "active")
+            return [panel], True
+
+    monkeypatch.setattr("calypsa.prefix_commands.CommunityWorkflowService", Service)
+    monkeypatch.setattr(PrefixCommands, "_database", lambda self, ctx: (Database(), SimpleNamespace(id=1), SimpleNamespace(id=2)))
+    monkeypatch.setattr(PrefixCommands, "_allowed", AsyncMock(return_value=True))
+    ctx = SimpleNamespace(reply=AsyncMock())
+    cog = PrefixCommands(SimpleNamespace())
+    await cog.ticket_panels_prefix.callback(cog, ctx, limit=1, page=2, status="active")
+
+    rendered = ctx.reply.await_args.args[0]
+    assert "**Active ticket panels · Page 2**" in rendered
+    assert "Next: `;ticket panels 1 3 active`" in rendered
+    assert "/ticket panels limit:1 page:3 status:active" in rendered

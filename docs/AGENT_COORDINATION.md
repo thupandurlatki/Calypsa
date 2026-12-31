@@ -554,3 +554,10 @@ No data, backups, branches, services or database records deleted.
 - Existing list-only service API, unfiltered behavior, RBAC, early slash defer, ephemeral output and transcript privacy remain unchanged.
 - PR #309 merged as `133a65f69c5ba413ea566c91887688ac930bb057`; CI #52899538792 passed 7/7; Gemini/Nemotron reviews completed with no unresolved actionable findings.
 - Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness, Dashboard browser, Bot 60-second log verifier and runtime command-sync checks passed. No migration, data/resource deletion, paid agent, VM or automation.
+
+
+### Part 751 implementation handoff — 2026-12-31
+- Issue #311 / branch `feat/part-751-ticket-panel-status-filter`: add an all/active/inactive filter to the staff ticket-panel inventory.
+- Apply the filter in the guild-scoped query before ordering/page continuation; keep existing list-only API and all-panels default.
+- Prefix/slash navigation preserves the filter. Tests and docs cover activation states, guild isolation, invalid status and parity.
+- PR/CI/review/Railway verification pending. No migration, data/resource deletion, paid agent, VM or automation.

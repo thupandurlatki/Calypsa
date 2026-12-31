@@ -487,3 +487,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR #309 merged as `133a65f69c5ba413ea566c91887688ac930bb057`; CI #52899538792 passed 7/7; Gemini and Nemotron reviews completed with no unresolved actionable findings.
 - Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second verifier found zero Traceback/Unhandled exception matches. Bot logs confirmed 60 global commands synced and 2 guilds connected (verifier IDs in IMPLEMENTATION_ROADMAP).
 - No migration, data deletion or resource deletion.
+
+
+## Part 751 implementation handoff (2026-12-31)
+- Issue #311 / branch `feat/part-751-ticket-panel-status-filter`.
+- Add validated all/active/inactive filtering to the guild-scoped ticket-panel page query before newest-first ordering and continuation detection.
+- Prefix/slash panel inventory commands accept the same status values, render filter context and preserve it in previous/next hints.
+- Preserve list-only service compatibility, all-panels default, community.manage, early slash defer/ephemeral output and transcript privacy. CI/review/production verification pending; no migration or destructive operation.

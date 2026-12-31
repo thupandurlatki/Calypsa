@@ -7000,3 +7000,15 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Railway Bot `aa2f59a8-0f34-4e80-90b6-d15c188c8049`, API `80a1bbfb-4304-4082-8f76-af588cf2e8a6`, Dashboard `61a302d3-14b8-46df-94e3-c658ece9a357`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all four services online, zero warnings/criticals/recent failures.
 - [x] Verifiers: API readiness HTTP 200/database connected in 680ms (`c4d97015-79cf-428b-92d4-fe9a333418fd`); Dashboard browser saw SERVER MANAGEMENT (`5331d6cd-abab-41ae-9718-01e9d971ea4b`); Bot 60-second log window had zero Traceback/Unhandled exception matches (`f3dd1737-137b-404d-affb-e821f66d56fb`). Bot logs confirmed 60 global commands synced and 2 guilds connected.
 - [x] No schema migration, Dashboard/API contract change or destructive operation.
+
+
+### Part 751 — filter ticket-panel inventory by activation state
+
+- [x] Add validated `all|active|inactive` filtering to the guild-scoped panel page query before newest-first ordering and `limit + 1` continuation detection.
+- [x] Preserve existing list-only service signatures and the default all-panels behavior.
+- [x] Add matching optional status arguments/choices to `;ticket panels` and `/ticket panels`; preserve status in previous/next hints.
+- [x] Show the selected filter in headings and empty states; suppress impossible next-page hints on empty pages.
+- [x] Preserve `community.manage`, prefix/slash parity, slash early defer/ephemeral output, bounded pagination and transcript privacy.
+- [x] Add active/inactive filtering, cross-guild isolation, continuation, invalid-status, formatter and command-parity tests.
+- [ ] PR/CI/AI review and Railway production verification pending.
+- [x] No schema migration, Dashboard/API contract change or destructive operation.
