@@ -1873,5 +1873,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Closed-ticket history query is guild-scoped, newest-closed-first, deterministic and bounded; invalid guild/page/limit/opener inputs are rejected before database access.
 - [x] Prefix/slash `ticket history` parity, `community.manage` authorization, early slash defer and ephemeral responses are covered.
 - [x] Inventory displays metadata only and does not include stored transcript content.
-- [ ] CI, AI review and Railway production verification pending.
+- [x] PR #317 merged; PR and post-merge CI passed all 7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini/Nemotron reviews completed; no actionable blockers remain.
+- [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online (4/4); API readiness/database, Dashboard browser and Bot 60-second runtime verifier passed. Verifier IDs and deployment IDs are recorded in IMPLEMENTATION_ROADMAP.md.
+- [x] No schema migration, Dashboard UI/API contract change, transcript exposure or destructive data/resource change.
 - [x] No migration or destructive data/resource change.

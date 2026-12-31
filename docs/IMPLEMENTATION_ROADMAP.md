@@ -7022,5 +7022,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add `;ticket history [limit] [page] [member]` and `/ticket history`, gated by `community.manage`; slash acknowledges before database work and replies ephemerally.
 - [x] Preserve the opener filter in previous/next navigation; show only ticket ID, channel, opener, closer and closure time. Never expose the stored transcript.
 - [x] Add tests for guild isolation, ordering, pagination, opener filtering, invalid values, transcript privacy and prefix/slash parity.
-- [ ] Implementation PR/CI, AI review and Railway production verification pending.
+- [x] PR #317 merged as `9cb7cee928995983db796266a9d1871c5c00dc88`; PR CI #52906851775 and post-merge CI #52907150985 passed all 7/7 jobs across Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds. Gemini and Nemotron reviews completed; suggestions were triaged and no actionable blocker remains.
+- [x] Railway Bot `0fe5c490-b0da-4cd7-80fa-2508f1a9a0f4`, API `cce4d701-dbca-4150-97dc-08bd588c88ac`, Dashboard `1aa40e28-71ab-49dd-8306-c818117cb4dc`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all 4 services online, 0 warnings/criticals/recent failures, no pending work.
+- [x] Verifiers: API readiness HTTP 200/database connected in 683ms (`c1d219e8-8266-4f66-b437-00ea2357a8fa`); Dashboard browser saw SERVER MANAGEMENT (`7679ebda-3881-4fab-9d7a-f0c5c3efb18c`); Bot 60-second log verifier found zero Traceback/Unhandled exception matches (`806c9ff9-e92b-47ce-bf0e-28e725d1421b`). Bot logs confirmed 60 global commands synced, 2 guilds connected and backup upload success.
+- [x] No migration, Dashboard UI/API contract change, ticket/transcript mutation or destructive data/resource operation.
 - [x] No schema migration, API contract change, ticket/transcript mutation or destructive operation.

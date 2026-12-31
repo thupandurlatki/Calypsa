@@ -568,4 +568,6 @@ No data, backups, branches, services or database records deleted.
 - Issue #316 / branch `feat/part-752-closed-ticket-history`: read-only staff closed-ticket inventory.
 - Query is guild-scoped, newest-closed-first, deterministic, bounded and optionally filtered by opener.
 - Prefix/slash commands are parity-checked and gated by `community.manage`; responses expose metadata only, never transcript text.
-- Implementation PR/CI/AI review/Railway verification pending. No migration or destructive operation.
+- PR #317 merged as `9cb7cee928995983db796266a9d1871c5c00dc88`; PR and post-merge CI passed 7/7. Gemini/Nemotron reviews completed; advisory feedback triaged with no actionable blockers.
+- Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals/recent failures and no pending work. API readiness, Dashboard browser and Bot 60-second log verifier passed; Bot logs confirmed 60 global commands synced, 2 guilds connected and backup upload success.
+- No migration, data/resource deletion, paid agent, VM or automation.
