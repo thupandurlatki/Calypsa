@@ -661,3 +661,14 @@ No data, backups, branches, services or database records deleted.
 - Gemini review had no actionable findings. Nemotron free endpoint was rate-limited (HTTP 429); no paid fallback was used.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals; Bot/API/Dashboard verifiers VERIFIED.
 - No API/schema/migration, command/RBAC/help/audit-event/lifecycle change, data deletion or infrastructure mutation.
+
+
+## Part 762 — completed
+
+- Issue #338 / PR #339 merged as `41e649c72905bbfd70292245aa5b57e7c9e55d8c`.
+- Audit notification reliability statistics now return status counts, top failure categories, attempt outcomes and queue ages from one guild-scoped SQL statement. Empty-guild defaults and top-ten ranking are preserved.
+- First CI caught SQLite's compound-query ORDER BY/LIMIT restriction; window-function ranking fixed it before merge.
+- PR/post-merge CI passed 7/7; Python 3.11/3.12/3.13 each passed 1,635 tests (44 skipped); PostgreSQL, Dashboard, security-quality and container checks passed.
+- Gemini review had no actionable findings. Nemotron free endpoint was rate-limited (HTTP 429); no paid fallback was used.
+- Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals, no pending work; Bot/API/Dashboard verifiers VERIFIED.
+- No API/schema/migration, command/RBAC/help/audit-event/lifecycle change, data deletion or infrastructure mutation.

@@ -225,3 +225,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - **Part 761:** Audit notification reliability statistics now calculate the oldest pending and processing queue timestamps in one guild-scoped SQL statement, reducing aggregate round-trips from five to four. Alert thresholds, statistics shape, timezone semantics and guild isolation remain unchanged. No Dashboard/API UI or contract change was required.
+
+
+- **Part 762:** Audit notification reliability statistics now read status counts, top failure categories, attempt outcomes and pending/processing queue ages in one guild-scoped SQL statement. The empty-guild sentinel and window-function ranking preserve existing behavior; no Dashboard/API UI or contract change was required.

@@ -1988,3 +1988,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Gemini found no actionable findings; Nemotron free endpoint was rate-limited and no paid fallback was used.
 - [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals; all three runtime/readiness/browser verifiers VERIFIED.
 - [x] No command/RBAC/help/audit-event/Dashboard/API/schema/migration/lifecycle or destructive data changes.
+
+
+## Part 762 — unified audit notification reliability snapshot
+
+- `AuditLogService.notification_statistics` now calculates status counts, top-ten failure categories, attempt outcomes and pending/processing queue ages in one guild-scoped SQL statement.
+- The summary sentinel preserves empty-guild output; window-function ranking preserves deterministic top-ten failure ordering without non-portable compound-query ORDER BY/LIMIT syntax.
+- Response fields, guild isolation, alert thresholds, timezone normalization and fractional-second flooring are unchanged. The query-count and empty-guild regressions cover the one-statement behavior.
+- [x] Issue #338 / PR #339 merged as `41e649c72905bbfd70292245aa5b57e7c9e55d8c`.
+- [x] PR/post-merge CI passed 7/7; Python 3.11/3.12/3.13 each passed 1,635 tests (44 skipped); PostgreSQL, Dashboard, security-quality and container checks passed.
+- [x] Gemini found no actionable findings; Nemotron free endpoint was rate-limited and no paid fallback was used.
+- [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals and no pending work; all three production verifiers VERIFIED.
+- [x] No command/RBAC/help/audit-event/Dashboard/API/schema/migration/lifecycle or destructive data changes.

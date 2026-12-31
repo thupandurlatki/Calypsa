@@ -7153,3 +7153,17 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Gemini review found no actionable findings. Nemotron free endpoint was rate-limited (HTTP 429); no paid fallback used.
 - [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals. Bot/API/Dashboard verifiers VERIFIED; deployment IDs and evidence are recorded in README/AGENT_MEMORY.
 - [x] No schema migration, data deletion or infrastructure mutation.
+
+
+### Part 762 — unified audit notification reliability snapshot
+
+- [x] Consolidate status counts, top-ten failure categories, attempt outcomes and pending/processing ages into one guild-scoped SQL statement.
+- [x] Preserve the response shape, guild isolation, failure-category ordering, alert thresholds, timezone normalization, fractional-second flooring and empty-guild defaults.
+- [x] Use a summary sentinel for empty guilds and a portable `row_number()` subquery for top-ten failure ranking.
+- [x] Add one-statement and empty-guild regressions; retain existing reliability threshold/category/timezone tests.
+- [x] Initial CI exposed SQLite's restriction on an ordered/limited branch inside a compound UNION. Replaced it with window-function ranking before merge; final matrix passed.
+- [x] Issue #338 / PR #339 merged as `41e649c72905bbfd70292245aa5b57e7c9e55d8c`.
+- [x] PR CI #53001761748 and post-merge CI #53002096857 passed all 7 jobs. Python 3.11/3.12/3.13 each passed 1,635 tests (44 skipped); PostgreSQL integration, Dashboard tests/build, security-quality and container builds passed.
+- [x] Gemini review found no actionable findings. Nemotron free endpoint was rate-limited (HTTP 429); no paid fallback used.
+- [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals and no pending work. Bot/API/Dashboard verifiers VERIFIED; deployment IDs and evidence are recorded in README/AGENT_MEMORY.
+- [x] No command, Dashboard/API contract, schema, migration, data deletion or infrastructure change.
