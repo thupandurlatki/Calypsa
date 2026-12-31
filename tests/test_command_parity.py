@@ -19,6 +19,7 @@ from calypsa.command_parity import (
     ticket_group,
     ticket_list,
     ticket_history_list,
+    ticket_finalize,
     warnings_group,
     mute_role_group,
     schedule_group,
@@ -37,9 +38,9 @@ def test_slash_parity_registers_all_prefix_only_feature_groups():
     assert _names(roles_group) == {"autorole", "persist", "reaction", "snapshots", "temp"}
     assert _names(community_group) == {"config", "review"}
     assert _names(giveaway_group) == {"start", "reroll"}
-    assert _names(ticket_group) == {"setup", "panel", "panel-disable", "panels", "list", "history", "open", "close"}
+    assert _names(ticket_group) == {"setup", "panel", "panel-disable", "panels", "list", "history", "finalize", "open", "close"}
     from calypsa.prefix_commands import PrefixCommands
-    assert {command.name for command in PrefixCommands.ticket_prefix.commands} == {"setup", "panel", "panel-disable", "panels", "list", "history", "open", "close"}
+    assert {command.name for command in PrefixCommands.ticket_prefix.commands} == {"setup", "panel", "panel-disable", "panels", "list", "history", "finalize", "open", "close"}
     assert _names(blacklist_group) == {"add", "remove", "list"}
     assert _names(warnings_group) == {"status", "configure", "disable"}
     assert _names(mute_role_group) == {"setup", "apply", "remove"}
@@ -947,6 +948,41 @@ def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
             assert "member.id if member is not None else None" in prefix_source
             assert "member.mention" in slash_source
             assert "member.mention" in prefix_source
+
+
+
+def test_ticket_finalize_prefix_and_slash_commands_require_staff_and_explicit_confirmation():
+    import inspect
+    from calypsa.prefix_commands import PrefixCommands
+    from calypsa.ticket_finalization import TicketChannelFinalizationView
+
+    prefix = {command.name: command for command in PrefixCommands.ticket_prefix.commands}
+    slash = {command.name: command for command in ticket_group.commands}
+    assert "finalize" in prefix and "finalize" in slash
+    assert list(prefix["finalize"].clean_params) == ["ticket_id"]
+    assert [parameter.name for parameter in slash["finalize"].parameters] == ["ticket_id"]
+    assert "community.manage" in prefix["finalize"].help
+    prefix_source = inspect.getsource(prefix["finalize"].callback)
+    slash_source = inspect.getsource(ticket_finalize.callback)
+    for source in (prefix_source, slash_source):
+        assert "ticket_for_finalization" in source
+        assert "TicketChannelFinalizationView" in source
+        assert "Manage Channels" in source
+        assert "community.manage" in source
+    assert "actor.send(" in prefix_source
+    assert "interaction.response.defer(ephemeral=True)" in slash_source
+    assert "ephemeral=True" in slash_source
+    view_source = inspect.getsource(TicketChannelFinalizationView)
+    assert "interaction.user.id != self.actor_id" in view_source
+    assert "self._resolved" in view_source
+    assert "self.stop()" in view_source
+    assert "channel.delete(" in view_source
+    assert "ticket_channel_delete_retry_requested" in view_source
+    assert "ticket_channel_delete_retry_failed" in view_source
+    assert "confirmation_received" in view_source
+    assert "asyncio.timeout(10)" in view_source
+    assert "RBACService(session).check(subject, \"community.manage\")" in view_source
+    assert "guild.fetch_member(self.actor_id)" in view_source
 
 
 def test_ticket_history_prefix_and_slash_commands_match_and_remain_private():

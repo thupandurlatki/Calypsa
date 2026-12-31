@@ -16,6 +16,7 @@ from calypsa.poll_message_utils import build_closed_poll_embeds, mark_unconfirme
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.ticket_panels import deactivate_ticket_panel, format_ticket_panel_inventory, publish_ticket_panel
 from calypsa.ticket_history import format_closed_ticket_inventory
+from calypsa.ticket_finalization import TicketChannelFinalizationView, resolve_closed_ticket_channel
 from calypsa.ticket_transcripts import build_ticket_transcript
 from calypsa.moderation_blacklist import ModerationBlacklistService
 from calypsa.moderation import ModerationError, ModerationService
@@ -1499,6 +1500,54 @@ async def ticket_open(interaction: discord.Interaction, reason: str = "No detail
         f"Your ticket has been created: {channel.mention}.",
         ephemeral=True,
     )
+
+@ticket_group.command(name="finalize", description="Retry deletion of an already-closed ticket channel after explicit confirmation.")
+@app_commands.describe(ticket_id="Closed ticket ID; open tickets cannot be finalized")
+async def ticket_finalize(
+    interaction: discord.Interaction,
+    ticket_id: app_commands.Range[int, 1, 2_147_483_647],
+):
+    await interaction.response.defer(ephemeral=True)
+    ctx = await _context(interaction, "community.manage", already_deferred=True)
+    if ctx is None:
+        return
+    bot, db, guild, actor = ctx
+    try:
+        async with db.session() as session:
+            item = await CommunityWorkflowService(session).ticket_for_finalization(guild.id, ticket_id)
+    except ValueError as exc:
+        await interaction.followup.send(str(exc), ephemeral=True)
+        return
+    if item is None:
+        await interaction.followup.send(
+            "No closed ticket with that ID exists in this server. Open tickets cannot be finalized.",
+            ephemeral=True,
+        )
+        return
+    channel = await resolve_closed_ticket_channel(guild, item.channel_id)
+    if channel is None:
+        await interaction.followup.send(
+            "The closed ticket channel is missing or is not a text channel. No action was taken.",
+            ephemeral=True,
+        )
+        return
+    if guild.me is None or not channel.permissions_for(guild.me).manage_channels:
+        await interaction.followup.send(
+            "I need Manage Channels in the closed ticket channel before I can offer cleanup.",
+            ephemeral=True,
+        )
+        return
+    view = TicketChannelFinalizationView(
+        bot=bot, database=db, guild=guild, ticket_id=item.id,
+        channel_id=item.channel_id, actor_id=actor.id, opener_id=item.opener_id,
+    )
+    message = await interaction.followup.send(
+        f"Ticket #{item.id} is already closed. Confirm deletion of {channel.mention}. "
+        "The transcript and ticket record will be preserved.",
+        view=view, ephemeral=True, wait=True,
+    )
+    view.message = message
+
 
 @ticket_group.command(name="close", description="Close the current ticket and save its transcript.")
 async def ticket_close(interaction: discord.Interaction):

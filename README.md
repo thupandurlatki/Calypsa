@@ -2597,3 +2597,12 @@ Staff can narrow the published ticket-panel inventory to all panels, active pane
 - Railway Bot `0fe5c490-b0da-4cd7-80fa-2508f1a9a0f4`, API `cce4d701-dbca-4150-97dc-08bd588c88ac`, Dashboard `1aa40e28-71ab-49dd-8306-c818117cb4dc`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; 4/4 services online, zero warnings/criticals/recent failures and no pending work. API readiness HTTP 200/database connected in 683ms; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier found zero Traceback/Unhandled exception matches. Bot logs confirmed database connection, 60 global commands synced, 2 guilds connected, scheduled worker started and encrypted PostgreSQL backup uploaded.
 - Railway verifiers: Bot `806c9ff9-e92b-47ce-bf0e-28e725d1421b`, API `c1d219e8-8266-4f66-b437-00ea2357a8fa`, Dashboard `7679ebda-3881-4fab-9d7a-f0c5c3efb18c`.
 - No Dashboard UI/API contract or schema migration; Dashboard feature map records this as bot-only. No ticket, transcript, backup, branch, service, resource or existing database row was deleted or modified.
+
+
+### Part 753 — confirmed retry for failed ticket-channel cleanup
+
+- Add a staff-only `;ticket finalize <ticket_id>` and `/ticket finalize <ticket_id>` recovery command for already-closed tickets whose Discord channel deletion previously failed.
+- Resolve only closed ticket rows in the current guild and load metadata only; never fetch or expose transcript content.
+- Require an actor-bound, one-shot confirmation button. Prefix confirmation is delivered by DM; slash confirmation is ephemeral. Other users, other guilds, open tickets, stale ticket/channel IDs and unsupported channel types are rejected.
+- Recheck the closed ticket, channel identity, requester guild membership, current `community.manage` RBAC and bot Manage Channels permission at confirmation time. Audit retry intent, success and failure. Ticket rows and transcripts are preserved.
+- Add service, actor-binding, channel-type and command-parity tests. No schema migration. No channel is deleted during implementation or deployment.

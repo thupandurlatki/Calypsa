@@ -565,6 +565,28 @@ class CommunityWorkflowService:
             CommunityTicket.channel_id == channel_id,
         ).with_for_update().execution_options(populate_existing=True))
 
+    async def ticket_for_finalization(
+        self, guild_id: int, ticket_id: int,
+    ) -> CommunityTicket | None:
+        """Lock and return only a closed ticket's non-transcript metadata for cleanup retry."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        ticket_id = self._validate_id(ticket_id, "Ticket ID", maximum=2_147_483_647)
+        return await self.session.scalar(
+            select(CommunityTicket)
+            .where(
+                CommunityTicket.guild_id == guild_id,
+                CommunityTicket.id == ticket_id,
+                CommunityTicket.status == "closed",
+            )
+            .options(load_only(
+                CommunityTicket.id, CommunityTicket.guild_id, CommunityTicket.channel_id,
+                CommunityTicket.opener_id, CommunityTicket.closed_by, CommunityTicket.closed_at,
+                raiseload=True,
+            ))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
     async def close_ticket(self, item: CommunityTicket, actor_id: int, transcript: str) -> bool:
         ticket_id = self._validate_id(getattr(item, "id", None), "Ticket ID", maximum=2_147_483_647)
         actor_id = self._validate_id(actor_id, "Ticket closer ID")
