@@ -535,4 +535,6 @@ No data, backups, branches, services or database records deleted.
 - Issue #298 / branch `feat/part-748-ticket-inventory-pagination`: paginate both staff open-ticket queue and ticket-panel inventory beyond the first 25 records.
 - Shared service page validation is strict (integer 1–1,000); both command surfaces preserve the 1–25 page-size cap, page 1 default, guild-scoped ordering, community.manage authorization, early slash defer and ephemeral slash replies.
 - Regression tests cover page-two ordering/isolation, invalid page inputs, output page context and prefix/slash argument parity. README, roadmap, release checklist, Dashboard feature map and agent handoff are synchronized. Command help tells staff to keep the same page-size `limit` while navigating.
-- PR/CI/reviews/Railway verification remain pending; no migration, data/resource deletion or billing change.
+- PR #300 merged as `c380757b758d0de54a8eeec6d88a389acdc81982`; PR CI #52893862919 and post-merge CI #52894148235 passed 7/7; Gemini and Nemotron found no actionable findings.
+- Railway Bot/API/Dashboard/PostgreSQL all SUCCESS, 4/4 online, zero warnings/criticals/recent failures. API readiness HTTP 200/database connected; Dashboard browser saw SERVER MANAGEMENT; Bot 60-second log verifier found zero Traceback/Unhandled exception matches.
+- PR #299 closed as superseded by #300; branches preserved. No migration, data/resource deletion or billing change.

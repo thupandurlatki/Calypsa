@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 747 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 748 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2569,4 +2569,4 @@ Staff can inspect the published panels in the current server with `;ticket panel
 
 ### Part 748 — paginated staff ticket inventories
 
-Staff can browse beyond the first 25 records in both the open-ticket queue and published-panel inventory. Use `;ticket list [limit] [page]`, `/ticket list [limit] [page]`, `;ticket panels [limit] [page]` or `/ticket panels [limit] [page]`. Both commands retain a 1–25 page size, default to page 1, accept pages 1–1,000, preserve their existing guild-scoped deterministic ordering, and continue to require `community.manage`. Prefix and slash responses show the selected page; private ticket transcripts remain excluded. Keep the same `limit` while moving between pages to avoid overlaps or skipped entries.
+Staff can browse beyond the first 25 records in both the open-ticket queue and published-panel inventory. Use `;ticket list [limit] [page]`, `/ticket list [limit] [page]`, `;ticket panels [limit] [page]` or `/ticket panels [limit] [page]`. Both commands retain a 1–25 page size, default to page 1, accept pages 1–1,000, preserve their existing guild-scoped deterministic ordering, and continue to require `community.manage`. Prefix and slash responses show the selected page; private ticket transcripts remain excluded. Keep the same `limit` while moving between pages to avoid overlaps or skipped entries. PR #300 merged as `c380757b758d0de54a8eeec6d88a389acdc81982`; PR CI #52893862919 and post-merge CI #52894148235 passed all 7 jobs. Gemini and Nemotron reviews found no actionable issues. Railway Bot `47e1ba1d-0887-4612-bb63-29aeff80dd6c`, API `e7a0854c-f61c-4dc1-a6e0-75ca6aec80a6`, Dashboard `3685afab-28a3-4384-add1-a911efd06021` and PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` are SUCCESS; API readiness, Dashboard browser and Bot runtime verifiers all passed.

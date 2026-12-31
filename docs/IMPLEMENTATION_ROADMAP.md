@@ -6963,12 +6963,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 
 
-## Part 748 — paginate staff ticket and ticket-panel inventories
+### Part 748 — paginate staff ticket and ticket-panel inventories
 
 - [x] Extend the guild-scoped oldest-first open-ticket query and newest-first panel inventory query with bounded one-based pagination; preserve the 1–25 page size and default page 1.
 - [x] Validate page values as strict integers from 1 to 1,000 before database access; reject booleans and malformed values.
 - [x] Add matching `;ticket list [limit] [page]`, `/ticket list [limit] [page]`, `;ticket panels [limit] [page]` and `/ticket panels [limit] [page]`; preserve `community.manage`, early slash defer and ephemeral slash responses.
 - [x] Show page context in staff output without exposing transcript or private ticket content; document that the per-page `limit` must remain stable while navigating.
 - [x] Add regression coverage for page 2 ordering/isolation, invalid page bounds, output rendering and prefix/slash parameter parity.
-- [ ] PR/CI/review and Railway production verification pending.
+- [x] PR #300 merged as `c380757b758d0de54a8eeec6d88a389acdc81982`; PR CI #52893862919 and post-merge CI #52894148235 passed all 7/7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds). Gemini and Nemotron reviews reported no actionable findings.
+- [x] Railway Bot `47e1ba1d-0887-4612-bb63-29aeff80dd6c`, API `e7a0854c-f61c-4dc1-a6e0-75ca6aec80a6`, Dashboard `3685afab-28a3-4384-add1-a911efd06021`, PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all SUCCESS; all four services online with zero warnings, criticals or recent failures.
+- [x] Railway verifiers: API readiness HTTP 200 with database connected (`13ce6496-fa16-4769-9187-76e49fc0b984)); Dashboard browser saw SERVER MANAGEMENT (`f5d5b527-f0f6-4149-b7b9-06b303aa8c1c)); Bot 60-second log verifier found zero Traceback/Unhandled exception matches (`813c2047-d637-4a18-8612-4bb4aa322f6d`).
 - [x] No schema migration, Dashboard/API contract change or destructive data/resource operation.
