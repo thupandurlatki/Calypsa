@@ -1846,3 +1846,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add tests for has-more, final page, formatter navigation, maximum page and prefix/slash command wiring.
 - [x] PR #305 merged; CI #52897484450 passed 7/7 jobs; Gemini and Nemotron reviews completed, with low-severity empty-result navigation feedback addressed.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness/database, Dashboard browser UI and Bot 60-second log verifier passed (verifier IDs recorded in the implementation roadmap).
+
+
+## Part 750 — staff ticket queue opener filter
+
+- [x] Apply the optional opener filter in the guild-scoped service query before ordering/pagination and validate opener IDs.
+- [x] Preserve the old list-only API, no-filter default, page continuation semantics and navigation filters.
+- [x] Keep prefix/slash member argument parity, RBAC, early defer, ephemeral slash replies and transcript privacy.
+- [x] Add filtered pagination, cross-guild isolation, invalid ID and command parity regression tests.
+- [ ] CI, AI reviews and Railway production verification pending.

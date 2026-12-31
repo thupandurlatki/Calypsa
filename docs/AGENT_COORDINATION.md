@@ -546,3 +546,10 @@ No data, backups, branches, services or database records deleted.
 - Prefix/slash outputs include navigation examples and page-1,000 cap handling. Tests and documentation updated; preserve community.manage, guild isolation and transcript privacy.
 - PR #305 merged as `ced82f88de8f612977e315efab806f75badaffab`; CI #52897484450 passed 7/7 jobs. Gemini/Nemotron review workflows completed; empty-result next-page guidance was guarded and regression-tested.
 - Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness, Dashboard browser and Bot 60-second log verifiers passed. No migration, data/resource deletion, paid agent, VM or automation.
+
+
+### Part 750 implementation handoff — 2026-12-31
+- Issue #307 / branch `feat/part-750-ticket-opener-filter`: optional opener filter for staff open-ticket queue.
+- Filter is applied in the guild-scoped database query before ordering and page continuation detection; previous/next prefix and slash examples retain the member.
+- Existing list-only service API, unfiltered behavior, RBAC, early slash defer, ephemeral output and transcript privacy remain unchanged.
+- Tests/docs added; PR/CI/review/Railway verification pending. No schema migration, data/resource deletion, paid agent, VM or automation.

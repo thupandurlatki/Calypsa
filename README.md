@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 749 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 750 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2576,3 +2576,8 @@ Staff can browse beyond the first 25 records in both the open-ticket queue and p
 ### Part 749 — ticket inventory continuation guidance
 
 Staff ticket queues and ticket-panel inventories now indicate whether another page exists and show exact previous/next commands for both prefix and slash interfaces. The queries fetch at most one extra row to determine continuation without an additional count query. Existing list-only service APIs remain compatible; guild isolation, ordering, `community.manage`, bounded page sizes and transcript privacy are unchanged. PR #305 merged as `ced82f88de8f612977e315efab806f75badaffab`; PR CI run #52897484450 passed all 7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds). Gemini review found no actionable issues; Nemotron's low-severity edge-case suggestions were triaged and the empty-result next-page guard plus regression assertions were added. Railway Bot `092620a9-1dd4-4e16-b2d0-acc8bba8ca17`, API `6c74bb82-086b-4013-97a2-799ea2829225`, Dashboard `563bfca3-e5d3-4689-9219-33ad2b0b40ba` and unchanged PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` all reached SUCCESS; all four services are online with zero warnings, criticals or recent failures. API readiness returned HTTP 200 with `database=connected`; Dashboard browser saw `SERVER MANAGEMENT`; Bot 60-second log verifier found zero `Traceback|Unhandled exception` matches. Verifier IDs: API `afad46bb-81e4-46b2-9c79-12f31da5b87f`, Dashboard `5d171311-00a1-4b9b-a7fa-7903ac073a7b`, Bot `541e88d7-cf93-4770-b077-1edd503723d7`. No schema migration or destructive data/resource operation.
+
+
+### Part 750 — filter staff ticket queues by opener
+
+Staff can optionally filter the paginated open-ticket queue by the member who opened the ticket: `;ticket list [limit] [page] [member]` or `/ticket list limit:<limit> page:<page> member:<member>`. The filter is applied inside the guild-scoped database query before ordering, pagination and continuation detection; previous/next hints preserve the selected member. Omitting the member keeps the existing unfiltered behavior. The existing list-only service API remains backward-compatible, and the command still requires `community.manage`.

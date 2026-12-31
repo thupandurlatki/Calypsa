@@ -1273,12 +1273,17 @@ async def ticket_panels_list(
     )
 
 
-@ticket_group.command(name="list", description="List open tickets for staff.")
-@app_commands.describe(limit="Maximum number of open tickets to show (1–25)", page="Page number (1–1000); keep limit unchanged while paging")
+@ticket_group.command(name="list", description="List open tickets, optionally filtered by opener.")
+@app_commands.describe(
+    limit="Maximum number of open tickets to show (1–25)",
+    page="Page number (1–1000); keep limit unchanged while paging",
+    member="Only show tickets opened by this member",
+)
 async def ticket_list(
     interaction: discord.Interaction,
     limit: app_commands.Range[int, 1, 25] = 10,
     page: app_commands.Range[int, 1, 1000] = 1,
+    member: discord.Member | None = None,
 ):
     await interaction.response.defer(ephemeral=True)
     ctx = await _context(interaction, "community.manage", already_deferred=True)
@@ -1286,28 +1291,33 @@ async def ticket_list(
         return
     _, db, guild, _ = ctx
     async with db.session() as session:
-        tickets, has_more = await CommunityWorkflowService(session).list_open_tickets_page(guild.id, limit, page)
+        tickets, has_more = await CommunityWorkflowService(session).list_open_tickets_page(
+            guild.id, limit, page, member.id if member is not None else None,
+        )
     embed = discord.Embed(title="Open tickets", color=discord.Color.blurple())
+    member_label = f" for {member.mention}" if member is not None else ""
     if not tickets:
         embed.description = (
-            "There are no open tickets in this server."
-            if page == 1 else f"No open tickets were found on page {page}."
+            f"There are no open tickets{member_label} in this server."
+            if page == 1 else f"No open tickets{member_label} were found on page {page}."
         )
     else:
         embed.description = (
-            f"Showing {len(tickets)} open ticket(s)."
-            if page == 1 else f"Showing {len(tickets)} open ticket(s) · Page {page}."
+            f"Showing {len(tickets)} open ticket(s){member_label}."
+            if page == 1 else f"Showing {len(tickets)} open ticket(s){member_label} · Page {page}."
         )
+    prefix_member_arg = f" {member.mention}" if member is not None else ""
+    slash_member_arg = f" member:{member.mention}" if member is not None else ""
     navigation = []
     if page > 1:
         navigation.append(
-            f"Previous: `;ticket list {limit} {page - 1}` / "
-            f"`/ticket list limit:{limit} page:{page - 1}`"
+            f"Previous: `;ticket list {limit} {page - 1}{prefix_member_arg}` / "
+            f"`/ticket list limit:{limit} page:{page - 1}{slash_member_arg}`"
         )
     if has_more and tickets and page < 1000:
         navigation.append(
-            f"Next: `;ticket list {limit} {page + 1}` / "
-            f"`/ticket list limit:{limit} page:{page + 1}`"
+            f"Next: `;ticket list {limit} {page + 1}{prefix_member_arg}` / "
+            f"`/ticket list limit:{limit} page:{page + 1}{slash_member_arg}`"
         )
     elif has_more and tickets:
         navigation.append("More tickets exist, but the maximum page (1,000) has been reached.")

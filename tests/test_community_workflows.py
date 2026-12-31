@@ -356,7 +356,9 @@ async def test_ticket_queue_is_guild_scoped_oldest_first_and_bounded():
                 CommunityTicket(guild_id=10, channel_id=102, opener_id=202, status="open", created_at=now - timedelta(minutes=2)),
                 CommunityTicket(guild_id=10, channel_id=103, opener_id=203, status="closed", created_at=now - timedelta(minutes=4)),
                 CommunityTicket(guild_id=11, channel_id=104, opener_id=204, status="open", created_at=now - timedelta(minutes=5)),
-                CommunityTicket(guild_id=10, channel_id=105, opener_id=205, status="open", created_at=now - timedelta(minutes=1)),
+                CommunityTicket(guild_id=10, channel_id=105, opener_id=205, status="open", created_at=now - timedelta(minutes=2)),
+                CommunityTicket(guild_id=10, channel_id=106, opener_id=205, status="open", created_at=now - timedelta(minutes=1)),
+                CommunityTicket(guild_id=11, channel_id=107, opener_id=205, status="open", created_at=now),
             ])
             await session.commit()
         async with sessions() as session:
@@ -365,9 +367,15 @@ async def test_ticket_queue_is_guild_scoped_oldest_first_and_bounded():
             assert [item.channel_id for item in result] == [101, 102]
             assert has_more is True
             second_page, has_more = await service.list_open_tickets_page(10, 2, 2)
-            assert [item.channel_id for item in second_page] == [105]
+            assert [item.channel_id for item in second_page] == [105, 106]
             assert has_more is False
             assert all(item.guild_id == 10 and item.status == "open" for item in result + second_page)
+            filtered, has_more = await service.list_open_tickets_page(10, 1, 1, 205)
+            assert [item.channel_id for item in filtered] == [105]
+            assert has_more is True
+            filtered_second, has_more = await service.list_open_tickets_page(10, 1, 2, 205)
+            assert [item.channel_id for item in filtered_second] == [106]
+            assert has_more is False
             assert [item.channel_id for item in await service.list_open_tickets(10, 2)] == [101, 102]
     finally:
         await engine.dispose()
@@ -380,12 +388,14 @@ async def test_ticket_queue_rejects_invalid_guild_and_limits_before_database_acc
     session = Mock()
     session.scalars = AsyncMock()
     service = CommunityWorkflowService(session)
-    for guild_id, limit, page in [
-        (True, 10, 1), (1, True, 1), (1, 0, 1), (1, 26, 1), (1, 1.5, 1),
-        (1, 10, True), (1, 10, 0), (1, 10, 1001), (1, 10, 1.5),
+    for guild_id, limit, page, opener_id in [
+        (True, 10, 1, None), (1, True, 1, None), (1, 0, 1, None),
+        (1, 26, 1, None), (1, 1.5, 1, None), (1, 10, True, None),
+        (1, 10, 0, None), (1, 10, 1001, None), (1, 10, 1.5, None),
+        (1, 10, 1, True), (1, 10, 1, 0), (1, 10, 1, 1.5),
     ]:
         with pytest.raises(ValueError):
-            await service.list_open_tickets(guild_id, limit, page)
+            await service.list_open_tickets(guild_id, limit, page, opener_id)
     session.scalars.assert_not_awaited()
 
 

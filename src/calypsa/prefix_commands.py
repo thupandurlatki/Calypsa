@@ -2735,7 +2735,7 @@ class PrefixCommands(commands.Cog):
 
     @commands.group(name="ticket", invoke_without_command=True)
     async def ticket_prefix(self, ctx: commands.Context) -> None:
-        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit] [page]` | `ticket list [limit] [page]` | `ticket open [reason]` | `ticket close`")
+        await ctx.send(f"Usage: `{ctx.clean_prefix}ticket setup <category> <staff_role> [transcript_channel]` | `ticket panel` | `ticket panel-disable <panel_id>` | `ticket panels [limit] [page]` | `ticket list [limit] [page] [member]` | `ticket open [reason]` | `ticket close`")
 
     @ticket_prefix.command(name="setup")
     async def ticket_setup_prefix(self, ctx: commands.Context, category: discord.CategoryChannel,
@@ -2847,39 +2847,47 @@ class PrefixCommands(commands.Cog):
             mention_author=False,
         )
 
-    @ticket_prefix.command(name="list", help="List open tickets for staff (requires community.manage); use page to browse beyond the first 25.")
-    async def ticket_list_prefix(self, ctx: commands.Context, limit: int = 10, page: int = 1) -> None:
+    @ticket_prefix.command(name="list", help="List open tickets for staff (requires community.manage); optionally filter by opener; use page to browse beyond the first 25.")
+    async def ticket_list_prefix(
+        self, ctx: commands.Context, limit: int = 10, page: int = 1,
+        member: discord.Member | None = None,
+    ) -> None:
         database, guild, actor = self._database(ctx)
         async with database.session() as session:
             if not await self._allowed(session, guild, actor, "community.manage"):
                 await ctx.reply("Missing Calypsa permission: community.manage.", mention_author=False)
                 return
             try:
-                tickets, has_more = await CommunityWorkflowService(session).list_open_tickets_page(guild.id, limit, page)
+                tickets, has_more = await CommunityWorkflowService(session).list_open_tickets_page(
+                    guild.id, limit, page, member.id if member is not None else None,
+                )
             except ValueError as exc:
                 await ctx.reply(str(exc), mention_author=False)
                 return
         embed = discord.Embed(title="Open tickets", color=discord.Color.blurple())
+        member_label = f" for {member.mention}" if member is not None else ""
         if not tickets:
             embed.description = (
-                "There are no open tickets in this server."
-                if page == 1 else f"No open tickets were found on page {page}."
+                f"There are no open tickets{member_label} in this server."
+                if page == 1 else f"No open tickets{member_label} were found on page {page}."
             )
         else:
             embed.description = (
-                f"Showing {len(tickets)} open ticket(s)."
-                if page == 1 else f"Showing {len(tickets)} open ticket(s) · Page {page}."
+                f"Showing {len(tickets)} open ticket(s){member_label}."
+                if page == 1 else f"Showing {len(tickets)} open ticket(s){member_label} · Page {page}."
             )
+        prefix_member_arg = f" {member.mention}" if member is not None else ""
+        slash_member_arg = f" member:{member.mention}" if member is not None else ""
         navigation = []
         if page > 1:
             navigation.append(
-                f"Previous: `;ticket list {limit} {page - 1}` / "
-                f"`/ticket list limit:{limit} page:{page - 1}`"
+                f"Previous: `;ticket list {limit} {page - 1}{prefix_member_arg}` / "
+                f"`/ticket list limit:{limit} page:{page - 1}{slash_member_arg}`"
             )
         if has_more and tickets and page < 1000:
             navigation.append(
-                f"Next: `;ticket list {limit} {page + 1}` / "
-                f"`/ticket list limit:{limit} page:{page + 1}`"
+                f"Next: `;ticket list {limit} {page + 1}{prefix_member_arg}` / "
+                f"`/ticket list limit:{limit} page:{page + 1}{slash_member_arg}`"
             )
         elif has_more and tickets:
             navigation.append("More tickets exist, but the maximum page (1,000) has been reached.")
