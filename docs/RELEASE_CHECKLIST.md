@@ -1919,3 +1919,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #327 merged; PR CI #52984360665 and post-merge CI #52984730495 passed all 7 jobs; Gemini and Nemotron reviews succeeded with no actionable findings.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online (4/4); Bot runtime verifier passed with zero unhandled exception matches over 60 seconds.
 - [x] No migration, Dashboard/API contract change, data mutation or destructive operation.
+
+
+
+## Part 757 — open ticket staff queue metadata-only query
+
+- [x] Select only ticket ID, guild ID, channel ID, opener ID, status and creation time for the open-ticket staff queue.
+- [x] Apply SQLAlchemy raiseload to omitted fields so private transcript access cannot silently issue another query.
+- [x] Preserve guild/opener filters, oldest-first ordering, bounded pagination and continuation detection.
+- [x] Add regression coverage for available metadata and blocked transcript loading.
+- [ ] CI, AI review, merge and Railway verification pending.
