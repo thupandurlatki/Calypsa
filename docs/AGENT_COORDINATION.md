@@ -562,3 +562,10 @@ No data, backups, branches, services or database records deleted.
 - Prefix/slash navigation preserves the filter. Tests and docs cover activation states, guild isolation, invalid status and parity.
 - PR #314 merged as `db0bb5ac9482e18e7190791adcf1e6ca572db19d`; CI #52902018070 passed 7/7; Gemini/Nemotron reviews completed and low-severity suggestions were triaged with no unresolved blockers.
 - Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness, Dashboard browser, Bot 60-second log verifier and command-sync/runtime checks passed. No migration, data/resource deletion, paid agent, VM or automation.
+
+
+### Part 752 implementation handoff — 2026-12-31
+- Issue #316 / branch `feat/part-752-closed-ticket-history`: read-only staff closed-ticket inventory.
+- Query is guild-scoped, newest-closed-first, deterministic, bounded and optionally filtered by opener.
+- Prefix/slash commands are parity-checked and gated by `community.manage`; responses expose metadata only, never transcript text.
+- Implementation PR/CI/AI review/Railway verification pending. No migration or destructive operation.

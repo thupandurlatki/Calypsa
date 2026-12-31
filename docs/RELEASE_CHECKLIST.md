@@ -1866,3 +1866,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add active/inactive, guild-isolation, invalid-status, output and command-parity regression tests.
 - [x] PR #314 merged; CI #52902018070 passed all 7 jobs; Gemini/Nemotron review workflows completed and low-severity suggestions were triaged.
 - [x] Railway Bot/API/Dashboard/PostgreSQL all SUCCESS and online; API readiness/database, Dashboard browser UI, Bot 60-second log verifier and command synchronization/runtime logs passed (IDs recorded in the implementation roadmap).
+
+
+## Part 752 — staff closed-ticket history
+
+- [x] Closed-ticket history query is guild-scoped, newest-closed-first, deterministic and bounded; invalid guild/page/limit/opener inputs are rejected before database access.
+- [x] Prefix/slash `ticket history` parity, `community.manage` authorization, early slash defer and ephemeral responses are covered.
+- [x] Inventory displays metadata only and does not include stored transcript content.
+- [ ] CI, AI review and Railway production verification pending.
+- [x] No migration or destructive data/resource change.
