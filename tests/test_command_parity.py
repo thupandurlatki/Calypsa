@@ -908,3 +908,15 @@ def test_ticket_queue_prefix_command_is_permission_gated_and_uses_shared_service
     assert '"community.manage"' in block
     assert "list_open_tickets(guild.id, limit)" in block
     assert "ticket list [limit]" in source
+
+
+
+def test_ticket_inventory_commands_expose_matching_bounded_page_arguments():
+    from calypsa.prefix_commands import PrefixCommands
+
+    slash = {command.name: command for command in ticket_group.commands}
+    prefix = {command.name: command for command in PrefixCommands.ticket_prefix.commands}
+    for name in ("panels", "list"):
+        assert [parameter.name for parameter in slash[name].parameters] == ["limit", "page"]
+        assert [parameter.name for parameter in prefix[name].clean_params.values()] == ["limit", "page"]
+        assert slash[name]._params["page"].description == "Page number (1–1000)"
