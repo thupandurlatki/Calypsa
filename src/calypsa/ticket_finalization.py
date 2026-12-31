@@ -52,7 +52,7 @@ class TicketChannelFinalizationView(discord.ui.View):
                 ephemeral=True,
             )
             return False
-        if interaction.guild is None or interaction.guild.id != self.guild_id:
+        if interaction.guild is not None and interaction.guild.id != self.guild_id:
             await interaction.response.send_message(
                 "This confirmation belongs to another server.",
                 ephemeral=True,

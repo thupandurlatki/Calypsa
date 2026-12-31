@@ -3152,11 +3152,19 @@ class PrefixCommands(commands.Cog):
             bot=self.bot, database=database, guild=guild, ticket_id=item.id,
             channel_id=item.channel_id, actor_id=actor.id, opener_id=item.opener_id,
         )
-        view.message = await ctx.reply(
-            f"Ticket #{item.id} is already closed. Confirm deletion of {channel.mention}. "
-            "The transcript and ticket record will be preserved.",
-            view=view, mention_author=False,
-        )
+        try:
+            view.message = await actor.send(
+                f"Ticket #{item.id} is already closed in **{discord.utils.escape_markdown(guild.name)}**. "
+                f"Confirm deletion of channel {item.channel_id}. The transcript and ticket record will be preserved.",
+                view=view,
+            )
+        except discord.Forbidden:
+            await ctx.reply(
+                "I could not send a private confirmation. Use /ticket finalize for an ephemeral confirmation instead.",
+                mention_author=False,
+            )
+            return
+        await ctx.reply("A private ticket-finalization confirmation was sent to your DMs.", mention_author=False, delete_after=30)
 
     @commands.group(name="blacklist", invoke_without_command=True)
     async def blacklist_prefix(self, ctx: commands.Context) -> None:

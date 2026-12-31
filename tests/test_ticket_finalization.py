@@ -64,6 +64,10 @@ async def test_finalization_confirmation_is_bound_to_requesting_actor_and_server
         user=SimpleNamespace(id=20), guild=SimpleNamespace(id=10), response=response,
     )
     assert await view.interaction_check(valid) is True
+    dm_confirmation = SimpleNamespace(
+        user=SimpleNamespace(id=20), guild=None, response=response,
+    )
+    assert await view.interaction_check(dm_confirmation) is True
 
 
 @pytest.mark.asyncio
