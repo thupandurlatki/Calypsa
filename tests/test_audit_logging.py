@@ -809,13 +809,18 @@ async def test_outbox_diagnostics_are_guild_scoped_and_stats_aggregate_statuses(
                         channel_id=456, payload={}, status=status, last_failure_category=category)
                     session.add(row); await session.flush(); ids.append(row.id)
                     if gid == 11 and status == "failed":
-                        session.add(AuditNotificationAttempt(outbox_id=row.id, attempt_number=1,
-                            outcome="failed", failure_category="forbidden"))
+                        for attempt_number in range(1, 26):
+                            session.add(AuditNotificationAttempt(
+                                outbox_id=row.id, attempt_number=attempt_number,
+                                outcome="failed", failure_category="forbidden",
+                            ))
         async with sessions() as session:
             service = AuditLogService(session)
             detail = await service.notification_diagnostics(11, ids[0])
             assert detail is not None and detail["status"] == "failed"
-            assert detail["history"][0].failure_category == "forbidden"
+            assert len(detail["history"]) == 20
+            assert [attempt.attempt_number for attempt in detail["history"]] == list(range(25, 5, -1))
+            assert all(attempt.failure_category == "forbidden" for attempt in detail["history"])
             assert await service.notification_diagnostics(11, ids[2]) is None
             stats = await service.notification_statistics(11)
             assert stats["statuses"] == {"failed": 1, "delivered": 1}

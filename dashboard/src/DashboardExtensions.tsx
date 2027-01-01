@@ -286,6 +286,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === refreshVersion
     );
     setBusy(true); setError("");
+    setAuditDetail(null);
     try {
       const caps = (
         activeGuildIdRef.current === requestedGuildId && loadedGuildId === requestedGuildId
@@ -527,7 +528,7 @@ export default function DashboardExtensions({ guildId }: Props) {
         base + "/audit/notifications/" + outboxId + "/diagnostics"
       );
       if (activeGuildIdRef.current !== requestedGuildId || refreshVersionRef.current !== requestVersion) return;
-      // Rebuild the response from an allowlist so unexpected server fields never reach render state.
+      // Keep this allowlist in sync with the API schema; never add payloads or raw exception details.
       const detail: AuditNotificationDiagnostics = {
         outbox_id: raw.outbox_id,
         channel_id: raw.channel_id,

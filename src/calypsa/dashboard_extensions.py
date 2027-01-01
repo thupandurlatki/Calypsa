@@ -1976,6 +1976,12 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         }
         if not isinstance(detail, dict) or not required.issubset(detail) or not isinstance(detail["history"], list):
             raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
+        history_fields = (
+            "attempt_number", "outcome", "failure_category",
+            "retry_delay_seconds", "started_at", "finished_at",
+        )
+        if any(any(not hasattr(attempt, field) for field in history_fields) for attempt in detail["history"]):
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
         # Explicit allowlist: never serialize ORM rows, outbox payloads or raw exception details.
         return {
             "outbox_id": int(detail["outbox_id"]),

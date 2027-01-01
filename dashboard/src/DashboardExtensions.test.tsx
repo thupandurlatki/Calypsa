@@ -644,7 +644,9 @@ describe("Dashboard audit reliability alert settings", () => {
     expect(await screen.findByText(/Attempt 3 · retry_scheduled · rate_limited · Retry delay 12.5s/)).toBeInTheDocument();
     expect(screen.queryByText("must never render")).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/audit/notifications/17/diagnostics"))).toBe(true);
+    const diagnosticsFetchCount = fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/audit/notifications/17/diagnostics")).length;
     fireEvent.click(screen.getByRole("button", { name: "Hide attempts" }));
     expect(screen.queryByLabelText("Notification #17 attempt history")).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/audit/notifications/17/diagnostics"))).toHaveLength(diagnosticsFetchCount);
   });
 });
