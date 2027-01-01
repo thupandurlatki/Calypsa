@@ -7226,3 +7226,12 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] PR CI #53139998726 and post-merge CI #53140266091 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Gemini and Nemotron advisory reviews found no actionable findings.
 - [ ] Production rollout and API/Dashboard runtime verification. Railway rejected latest-commit deploy requests because deployments on free and trial plans are temporarily paused; no new deployment was created. Current live Bot/API/Dashboard remain on prior commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76` (IDs in README/AGENT_MEMORY).
+
+
+### Part 768 — Dashboard operations guild isolation
+
+- [x] Reset all guild-scoped operations data, drafts and restore authorization when the selected guild changes.
+- [x] Guard asynchronous operations loads with a generation token so responses from an earlier guild or superseded refresh cannot overwrite current state.
+- [x] Preserve lazy loading, per-guild API URLs, permission-scoped requests and existing operation mutation behavior.
+- [x] Add Dashboard regressions for switching guilds and out-of-order responses.
+- [ ] Run Dashboard tests/build and full CI; verify Railway rollout separately because free/trial deployments may be paused.

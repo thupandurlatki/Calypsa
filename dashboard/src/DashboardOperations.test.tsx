@@ -55,6 +55,59 @@ const defaultProps = {
 };
 
 describe("DashboardOperations", () => {
+  it("clears the previous server's operations and reloads after a guild switch", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/backups")) {
+        return jsonResponse({ backups: url.includes("/123456/") ? [backup] : [] });
+      }
+      if (url.endsWith("/scheduled-jobs")) return jsonResponse({ ...jobResponse, jobs: [] });
+      return jsonResponse({ requests: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const view = render(<DashboardOperations {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByText(/Backup f3b30c08/)).toBeTruthy();
+
+    view.rerender(<DashboardOperations {...defaultProps} guildId="654321" />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/654321/backups",
+      expect.objectContaining({ credentials: "same-origin" })
+    ));
+    expect(await screen.findByText("No configuration backups exist for this server yet.")).toBeTruthy();
+    expect(screen.queryByText(/Backup f3b30c08/)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/654321/scheduled-jobs",
+      expect.objectContaining({ credentials: "same-origin" })
+    );
+  });
+
+  it("ignores a late operations response from the previous guild", async () => {
+    let resolveOldBackup!: (response: Response) => void;
+    const oldBackup = new Promise<Response>(resolve => { resolveOldBackup = resolve; });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/v1/guilds/123456/backups") return oldBackup;
+      if (url.endsWith("/backups")) return Promise.resolve(jsonResponse({ backups: [] }));
+      if (url.endsWith("/scheduled-jobs")) return Promise.resolve(jsonResponse({ ...jobResponse, jobs: [] }));
+      return Promise.resolve(jsonResponse({ requests: [] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const view = render(<DashboardOperations {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/backups",
+      expect.objectContaining({ credentials: "same-origin" })
+    ));
+
+    view.rerender(<DashboardOperations {...defaultProps} guildId="654321" />);
+    expect(await screen.findByText("No configuration backups exist for this server yet.")).toBeTruthy();
+    resolveOldBackup(jsonResponse({ backups: [backup] }));
+    await waitFor(() => expect(screen.queryByText(/Backup f3b30c08/)).toBeNull());
+  });
+
   it("loads backups and scheduled jobs only after the operator opens the panel", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ backups: [backup] }))

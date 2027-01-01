@@ -2734,3 +2734,12 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - PR CI #53139998726 and post-merge CI #53140266091 passed all 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
 - **Production deployment is not yet applied:** Railway rejected the three latest-commit deploy requests with `Deploys on free and trial plans are paused temporarily. Please try again later.` No deployment was created. Current live Bot `a14190d4-d300-471b-b678-8cd13f226b19`, API `26903d95-c4a3-4c15-bee7-7d12c5ac841e`, Dashboard `f65580f6-2add-43ee-8869-7f7cc0425479` remain on commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` is unchanged. All 4 services remain online (1/1 each), zero warnings/criticals and no pending work.
 - Part 766 remains the last fully production-verified part; Part 767 is merged and CI-verified but awaits Railway rollout and API/Dashboard runtime verification. PR #352 was closed as superseded by #353; its branch was retained. No migration, data/resource deletion or infrastructure configuration change.
+
+
+### Part 768 — Dashboard operations guild isolation (CI verification pending)
+
+- Fixed Extended Management retaining guild-scoped backups, scheduled jobs, massban requests and sensitive in-progress operation state after switching Discord servers.
+- Reset guild-specific data, drafts, case-note state, previews and one-time restore authorization when the selected guild changes. Monotonic request generations reject late success/error/finalizer paths from earlier guilds or superseded refreshes.
+- Added Dashboard regressions for guild switching and delayed responses from the previous guild. Issue #354 / PR #355.
+- Initial CI caught missing Part 768 entries in the release checklist and README release history; both documentation gates have now been updated. Rerun is pending. Gemini and Nemotron reviews reported no actionable findings.
+- No schema/migration, command/RBAC, data deletion or infrastructure mutation. Railway rollout and API/Dashboard runtime verification remain pending because the free/trial deployment pause is unresolved.

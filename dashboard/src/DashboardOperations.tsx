@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type Backup = {
   backup_id: string;
@@ -134,6 +134,7 @@ export default function DashboardOperations({
   const [messageContent, setMessageContent] = useState("");
   const [runAt, setRunAt] = useState("");
   const [requiresApproval, setRequiresApproval] = useState(!canSchedule && canRequestSchedule);
+  const loadGeneration = useRef(0);
 
   const base = `/api/v1/guilds/${encodeURIComponent(guildId)}`;
   const canViewAutomation = canManageAutomation || canSchedule || canRequestSchedule || canApproveSchedules;
@@ -141,6 +142,7 @@ export default function DashboardOperations({
   const canViewCaseNoteTools = canViewCaseNotes || canAddCaseNotes;
 
   async function refreshOperations() {
+    const generation = ++loadGeneration.current;
     setLoading(true);
     setError("");
     try {
@@ -156,6 +158,7 @@ export default function DashboardOperations({
       const [backupResult, jobsResult, massbanResult] = await Promise.all([
         backupPromise, jobsPromise, massbanPromise
       ]);
+      if (generation !== loadGeneration.current) return;
       setBackups(backupResult.backups);
       if (jobsResult) {
         setJobs(jobsResult.jobs);
@@ -167,11 +170,44 @@ export default function DashboardOperations({
       setMassbanRequests(massbanResult.requests);
       setLoaded(true);
     } catch (reason) {
+      if (generation !== loadGeneration.current) return;
       setError(reason instanceof Error ? reason.message : "Server operations could not be loaded.");
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
   }
+
+  useEffect(() => {
+    loadGeneration.current += 1;
+    setLoaded(false);
+    setLoading(false);
+    setError("");
+    setNotice("");
+    setBackups([]);
+    setJobs([]);
+    setJobsHealth(null);
+    setMassbanRequests([]);
+    setMassbanTargets("");
+    setMassbanReason("");
+    setMassbanConfirmation("");
+    setMassbanBypassEnabled(false);
+    setCaseNumberInput("");
+    setCaseNotes([]);
+    setCaseNotesLoadedFor(null);
+    setCaseNoteDraft("");
+    setPreview(null);
+    setRestoreAuthorization(null);
+    setRestorePhrase("");
+    setChannelId("");
+    setMessageContent("");
+    setRunAt("");
+    setRequiresApproval(!canSchedule && canRequestSchedule);
+    return () => {
+      loadGeneration.current += 1;
+    };
+    // Guild-scoped operation state must never survive a server switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guildId]);
 
   useEffect(() => {
     if (open && !loaded) void refreshOperations();
