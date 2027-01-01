@@ -1958,6 +1958,35 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             } for row in failed],
         }
 
+    @app.get("/api/v1/guilds/{guild_id}/audit/notifications/{outbox_id}/diagnostics", tags=["dashboard"])
+    async def dashboard_audit_notification_diagnostics(guild_id: int, outbox_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.view",))
+        if not permissions.get("logs.view", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.view.")
+        async with db.session() as session:
+            detail = await AuditLogService(session).notification_diagnostics(guild_id, outbox_id)
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Audit notification not found.")
+        # Explicit allowlist: never serialize ORM rows, outbox payloads or raw exception details.
+        return {
+            "outbox_id": int(detail["outbox_id"]),
+            "channel_id": str(detail["channel_id"]),
+            "status": str(detail["status"]),
+            "attempts": int(detail["attempts"]),
+            "failure_category": detail["failure_category"],
+            "created_at": _iso(detail["created_at"]),
+            "available_at": _iso(detail["available_at"]),
+            "delivered_at": _iso(detail["delivered_at"]),
+            "history": [{
+                "attempt_number": int(attempt.attempt_number),
+                "outcome": str(attempt.outcome),
+                "failure_category": attempt.failure_category,
+                "retry_delay_seconds": attempt.retry_delay_seconds,
+                "started_at": _iso(attempt.started_at),
+                "finished_at": _iso(attempt.finished_at),
+            } for attempt in detail["history"]],
+        }
+
     @app.put("/api/v1/guilds/{guild_id}/audit/settings", tags=["dashboard"])
     async def update_dashboard_audit_settings(guild_id: int, payload: AuditSettingsPayload, request: Request) -> dict[str, object]:
         db, actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.manage",))

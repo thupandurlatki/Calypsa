@@ -605,4 +605,45 @@ describe("Dashboard audit reliability alert settings", () => {
     expect(await screen.findByLabelText("Audit notification operations")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save reliability alert settings" })).not.toBeInTheDocument();
   });
+
+  it("loads safe audit notification attempt history only when requested", async () => {
+    const failedAuditData = {
+      ...auditData,
+      failed: [{id:17, channel_id:"555", attempts:3, failure:"forbidden", created_at:"2027-01-01T09:00:00Z"}],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/audit/operations")) return jsonResponse(failedAuditData);
+      if (url.endsWith("/audit/notifications/17/diagnostics")) return jsonResponse({
+        outbox_id:17, channel_id:"555", status:"failed", attempts:3,
+        failure_category:"forbidden", created_at:"2027-01-01T09:00:00Z",
+        available_at:"2027-01-01T09:01:00Z", delivered_at:null,
+        history:[{
+          attempt_number:3, outcome:"retry_scheduled", failure_category:"rate_limited",
+          retry_delay_seconds:12.5, started_at:"2027-01-01T09:01:00Z",
+          finished_at:"2027-01-01T09:01:01Z",
+        }],
+        payload:{private:"must never render"},
+      });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Notification #17 · forbidden")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/audit/notifications/17/diagnostics"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "View attempts" }));
+    expect(await screen.findByText(/Attempt 3 · retry_scheduled · rate_limited · Retry delay 12.5s/)).toBeInTheDocument();
+    expect(screen.queryByText("must never render")).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/audit/notifications/17/diagnostics"))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Hide attempts" }));
+    expect(screen.queryByLabelText("Notification #17 attempt history")).not.toBeInTheDocument();
+  });
 });

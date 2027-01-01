@@ -234,3 +234,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - **Part 763 production:** The Audit notification operations panel now renders actual nested status counters and the API's pre-existing reliability telemetry. It remains read-only under `logs.view`; existing retry/settings actions are still gated by `logs.manage`. PR #341 is merged and production verification passed.
+
+
+- **Part 766 (in progress):** Add on-demand, read-only audit notification attempt inspection using the existing bounded diagnostic service. The endpoint returns allowlisted attempt metadata only, requires `logs.view`, and never exposes serialized outbox payloads or raw exception details. Failed-notification retry remains a separate `logs.manage` action.

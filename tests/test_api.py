@@ -5382,6 +5382,26 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
     monkeypatch.setattr(AuditLogService, "notification_statistics", notification_statistics)
     monkeypatch.setattr(AuditLogService, "failed_notifications", failed_notifications)
 
+    attempt = SimpleNamespace(
+        attempt_number=3, outcome="retry_scheduled", failure_category="rate_limited",
+        retry_delay_seconds=12.5, started_at=created_at, finished_at=created_at,
+        exception_text="private exception must not leak",
+    )
+
+    async def notification_diagnostics(_service, guild_id, outbox_id):
+        calls.append(("diagnostics", guild_id, outbox_id))
+        if guild_id != 777 or outbox_id != 17:
+            return None
+        return {
+            "outbox_id": 17, "channel_id": 123, "status": "failed", "attempts": 3,
+            "failure_category": "forbidden", "created_at": created_at,
+            "available_at": created_at, "delivered_at": None,
+            "history": [attempt],
+            "payload": {"private": "must-not-leak"},
+        }
+
+    monkeypatch.setattr(AuditLogService, "notification_diagnostics", notification_diagnostics)
+
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/oauth2/token":
             return httpx.Response(200, json={
@@ -5429,6 +5449,9 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
             )
             response = await client.get("/api/v1/guilds/777/audit/operations")
             denied = await client.get("/api/v1/guilds/778/audit/operations")
+            detail_response = await client.get("/api/v1/guilds/777/audit/notifications/17/diagnostics")
+            missing_detail = await client.get("/api/v1/guilds/777/audit/notifications/18/diagnostics")
+            denied_detail = await client.get("/api/v1/guilds/778/audit/notifications/17/diagnostics")
 
     assert response.status_code == 200
     payload = response.json()
@@ -5450,4 +5473,22 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
         },
     }
     assert denied.status_code == 403
-    assert calls == [("statistics", 777), ("failed", 777, 25)]
+    assert detail_response.status_code == 200
+    assert detail_response.json() == {
+        "outbox_id": 17, "channel_id": "123", "status": "failed", "attempts": 3,
+        "failure_category": "forbidden", "created_at": created_at.isoformat(),
+        "available_at": created_at.isoformat(), "delivered_at": None,
+        "history": [{
+            "attempt_number": 3, "outcome": "retry_scheduled",
+            "failure_category": "rate_limited", "retry_delay_seconds": 12.5,
+            "started_at": created_at.isoformat(), "finished_at": created_at.isoformat(),
+        }],
+    }
+    assert "must-not-leak" not in detail_response.text
+    assert "private exception must not leak" not in detail_response.text
+    assert missing_detail.status_code == 404
+    assert denied_detail.status_code == 403
+    assert calls == [
+        ("statistics", 777), ("failed", 777, 25),
+        ("diagnostics", 777, 17), ("diagnostics", 777, 18),
+    ]

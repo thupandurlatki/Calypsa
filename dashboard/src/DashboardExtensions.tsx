@@ -81,6 +81,12 @@ type AuditData = {
   failed: { id:number; channel_id:string; attempts:number; failure:string|null; created_at:string|null }[];
 };
 
+type AuditNotificationDiagnostics = {
+  outbox_id:number; channel_id:string; status:string; attempts:number; failure_category:string|null;
+  created_at:string|null; available_at:string|null; delivered_at:string|null;
+  history:{attempt_number:number; outcome:string; failure_category:string|null; retry_delay_seconds:number|null; started_at:string|null; finished_at:string|null}[];
+};
+
 type QuarantineData = {
   settings:{role_id:string|null; min_age_days:number|null; enabled:boolean};
   records:{id:number; user_id:string; role_id:string; status:string; created_at:string|null}[];
@@ -196,6 +202,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [lockdownFullConfirmation, setLockdownFullConfirmation] = useState("");
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
   const [audit, setAudit] = useState<AuditData | null>(null);
+  const [auditDetail, setAuditDetail] = useState<{id:number; loading:boolean; error:string|null; data:AuditNotificationDiagnostics|null} | null>(null);
   const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
   const [moderationPolicies, setModerationPolicies] = useState<ModerationPolicies | null>(null);
   const [allowlist, setAllowlist] = useState<AllowlistData | null>(null);
@@ -414,6 +421,7 @@ export default function DashboardExtensions({ guildId }: Props) {
     setLockdownFullConfirmation("");
     setRecovery(null);
     setAudit(null);
+    setAuditDetail(null);
     setQuarantine(null);
     setModerationPolicies(null);
     setAllowlist(null);
@@ -502,6 +510,29 @@ export default function DashboardExtensions({ guildId }: Props) {
       }
     } finally {
       if (activeGuildIdRef.current === requestedGuildId) setBusy(false);
+    }
+  }
+
+  async function toggleAuditDetails(outboxId: number) {
+    const requestedGuildId = guildId;
+    if (auditDetail?.id === outboxId) {
+      setAuditDetail(null);
+      return;
+    }
+    setAuditDetail({id:outboxId, loading:true, error:null, data:null});
+    try {
+      const detail = await request<AuditNotificationDiagnostics>(
+        base + "/audit/notifications/" + outboxId + "/diagnostics"
+      );
+      if (activeGuildIdRef.current !== requestedGuildId) return;
+      setAuditDetail({id:outboxId, loading:false, error:null, data:detail});
+    } catch (reason) {
+      if (activeGuildIdRef.current !== requestedGuildId) return;
+      setAuditDetail({
+        id:outboxId, loading:false,
+        error:reason instanceof Error ? reason.message : "Notification diagnostics could not be loaded.",
+        data:null,
+      });
     }
   }
 
@@ -1154,7 +1185,32 @@ export default function DashboardExtensions({ guildId }: Props) {
                   <button type="submit" className="secondary-button" disabled={busy}>Save reliability alert settings</button>
                 </form>
               </>}
-              {audit.failed.length ? <ul className="operations-list">{audit.failed.map(item=><li key={item.id}><div><strong>Notification #{item.id} · {item.failure ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>{capabilities.audit_manage && <button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}</li>)}</ul> : <p className="empty-state">No failed audit notifications require recovery.</p>}
+              {audit.failed.length ? <ul className="operations-list">{audit.failed.map(item=>{
+                const detail = auditDetail?.id === item.id ? auditDetail : null;
+                return <li key={item.id}>
+                  <div>
+                    <strong>Notification #{item.id} · {item.failure ?? "failed"}</strong>
+                    <span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span>
+                    {detail && <div className="operations-health" aria-label={`Notification #${item.id} attempt history`}>
+                      {detail.loading && <span role="status">Loading attempt history…</span>}
+                      {detail.error && <span role="alert">{detail.error}</span>}
+                      {detail.data && (detail.data.history.length ? detail.data.history.map(attempt=><span key={attempt.attempt_number}>
+                        Attempt {attempt.attempt_number} · {attempt.outcome}
+                        {attempt.failure_category ? ` · ${attempt.failure_category}` : ""}
+                        {attempt.retry_delay_seconds !== null ? ` · Retry delay ${attempt.retry_delay_seconds}s` : ""}
+                        {attempt.started_at ? ` · Started ${date(attempt.started_at)}` : ""}
+                        {attempt.finished_at ? ` · Finished ${date(attempt.finished_at)}` : ""}
+                      </span>) : <span>No delivery attempts recorded.</span>)}
+                    </div>}
+                  </div>
+                  <div className="operation-actions">
+                    <button type="button" className="secondary-button" disabled={busy || Boolean(detail?.loading)} onClick={()=>void toggleAuditDetails(item.id)}>
+                      {detail ? "Hide attempts" : "View attempts"}
+                    </button>
+                    {capabilities.audit_manage && <button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}
+                  </div>
+                </li>;
+              })}</ul> : <p className="empty-state">No failed audit notifications require recovery.</p>}
             </section>
           )}
 
