@@ -486,6 +486,29 @@ describe("Dashboard audit reliability alert settings", () => {
     expect(screen.queryByText(/secret_exception|secret_status|secret_outcome|password/)).not.toBeInTheDocument();
   });
 
+  it("rejects malformed audit statistic counts instead of silently dropping them", async () => {
+    const malformedAuditData = {
+      ...auditData,
+      stats: { ...auditData.stats, statuses: { failed: 1.5 } },
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/audit/operations")) return jsonResponse(malformedAuditData);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Audit statistics count is invalid.")).toBeInTheDocument();
+  });
+
   it("loads bounded delivery diagnostics on demand without exposing retry controls to logs.view-only users", async () => {
     const failedAuditData = {
       ...auditData,

@@ -115,9 +115,14 @@ function normalizeAuditCounts(
   value: Record<string, number>,
   normalize: (label: unknown) => string,
 ): Record<string, number> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Audit statistics map is invalid.");
+  }
   const result: Record<string, number> = {};
-  for (const [key, count] of Object.entries(value ?? {})) {
-    if (!Number.isSafeInteger(count) || count < 0) continue;
+  for (const [key, count] of Object.entries(value)) {
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error("Audit statistics count is invalid.");
+    }
     const label = normalize(key);
     result[label] = (result[label] ?? 0) + count;
   }
