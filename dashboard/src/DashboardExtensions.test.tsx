@@ -633,6 +633,7 @@ describe("Dashboard audit reliability alert settings", () => {
       if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
       return jsonResponse({});
     });
+    // The component's request helper delegates to window.fetch; this stub exercises that real path.
     vi.stubGlobal("fetch", fetchMock);
     render(<DashboardExtensions guildId="100" />);
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));

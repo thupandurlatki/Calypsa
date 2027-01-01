@@ -1963,10 +1963,19 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.view",))
         if not permissions.get("logs.view", False):
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.view.")
-        async with db.session() as session:
-            detail = await AuditLogService(session).notification_diagnostics(guild_id, outbox_id)
+        try:
+            async with db.session() as session:
+                detail = await AuditLogService(session).notification_diagnostics(guild_id, outbox_id)
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are temporarily unavailable.") from None
         if detail is None:
             raise HTTPException(status_code=404, detail="Audit notification not found.")
+        required = {
+            "outbox_id", "channel_id", "status", "attempts", "failure_category",
+            "created_at", "available_at", "delivered_at", "history",
+        }
+        if not isinstance(detail, dict) or not required.issubset(detail) or not isinstance(detail["history"], list):
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
         # Explicit allowlist: never serialize ORM rows, outbox payloads or raw exception details.
         return {
             "outbox_id": int(detail["outbox_id"]),

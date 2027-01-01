@@ -519,15 +519,36 @@ export default function DashboardExtensions({ guildId }: Props) {
       setAuditDetail(null);
       return;
     }
+    if (activeGuildIdRef.current !== requestedGuildId) return;
+    const requestVersion = refreshVersionRef.current;
     setAuditDetail({id:outboxId, loading:true, error:null, data:null});
     try {
-      const detail = await request<AuditNotificationDiagnostics>(
+      const raw = await request<AuditNotificationDiagnostics>(
         base + "/audit/notifications/" + outboxId + "/diagnostics"
       );
-      if (activeGuildIdRef.current !== requestedGuildId) return;
+      if (activeGuildIdRef.current !== requestedGuildId || refreshVersionRef.current !== requestVersion) return;
+      // Rebuild the response from an allowlist so unexpected server fields never reach render state.
+      const detail: AuditNotificationDiagnostics = {
+        outbox_id: raw.outbox_id,
+        channel_id: raw.channel_id,
+        status: raw.status,
+        attempts: raw.attempts,
+        failure_category: raw.failure_category,
+        created_at: raw.created_at,
+        available_at: raw.available_at,
+        delivered_at: raw.delivered_at,
+        history: Array.isArray(raw.history) ? raw.history.slice(0, 20).map(attempt => ({
+          attempt_number: attempt.attempt_number,
+          outcome: attempt.outcome,
+          failure_category: attempt.failure_category,
+          retry_delay_seconds: attempt.retry_delay_seconds,
+          started_at: attempt.started_at,
+          finished_at: attempt.finished_at,
+        })) : [],
+      };
       setAuditDetail({id:outboxId, loading:false, error:null, data:detail});
     } catch (reason) {
-      if (activeGuildIdRef.current !== requestedGuildId) return;
+      if (activeGuildIdRef.current !== requestedGuildId || refreshVersionRef.current !== requestVersion) return;
       setAuditDetail({
         id:outboxId, loading:false,
         error:reason instanceof Error ? reason.message : "Notification diagnostics could not be loaded.",

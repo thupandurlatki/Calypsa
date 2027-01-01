@@ -5485,6 +5485,7 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
         }],
     }
     assert "must-not-leak" not in detail_response.text
+    assert "payload" not in detail_response.json()
     assert "private exception must not leak" not in detail_response.text
     assert missing_detail.status_code == 404
     assert denied_detail.status_code == 403
