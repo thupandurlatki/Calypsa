@@ -152,7 +152,7 @@ describe("DashboardOperations", () => {
     const previewResponse = new Promise<Response>((_resolve, reject) => { rejectPreview = reject; });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith("/backups") && init?.method === "POST") return previewResponse;
+      if (url.endsWith("/preview") && init?.method === "POST") return previewResponse;
       if (url.endsWith("/backups")) return Promise.resolve(jsonResponse({ backups: [backup] }));
       if (url.endsWith("/scheduled-jobs")) return Promise.resolve(jsonResponse({ ...jobResponse, jobs: [] }));
       return Promise.resolve(jsonResponse({ requests: [] }));
