@@ -63,6 +63,74 @@ def test_temporary_role_payload_requires_bounded_integer():
         })
 
 
+@pytest.mark.asyncio
+async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_only_and_payload_free(monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    started = datetime(2027, 1, 1, 10, 0, tzinfo=UTC)
+    finished = datetime(2027, 1, 1, 10, 0, 2, tzinfo=UTC)
+    captured = {}
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def diagnostics(self, guild_id, outbox_id):
+        captured["scope"] = (guild_id, outbox_id)
+        return {
+            "outbox_id": outbox_id, "channel_id": 555, "status": "failed",
+            "attempts": 2, "failure_category": "forbidden",
+            "created_at": started, "available_at": finished, "delivered_at": None,
+            "history": [SimpleNamespace(
+                id=9, attempt_number=2, outcome="failed", failure_category="forbidden",
+                retry_delay_seconds=30.0, started_at=started, finished_at=finished,
+            )],
+        }
+
+    monkeypatch.setattr(AuditLogService, "notification_diagnostics", diagnostics)
+
+    def client_for(permissions):
+        async def access(_request, _guild_id, requested):
+            captured["permissions_requested"] = requested
+            return Database(), 42, {}, permissions
+        app = FastAPI()
+        register_dashboard_extension_routes(app, access)
+        return TestClient(app)
+
+    with client_for({"logs.view": True, "logs.manage": False}) as client:
+        response = client.get("/api/v1/guilds/100/audit/notifications/77/diagnostics")
+    assert response.status_code == 200
+    body = response.json()
+    assert captured["scope"] == (100, 77)
+    assert captured["permissions_requested"] == ("logs.view",)
+    assert body == {
+        "outbox_id": 77, "channel_id": "555", "status": "failed",
+        "attempts": 2, "failure_category": "forbidden",
+        "created_at": started.isoformat(), "available_at": finished.isoformat(),
+        "delivered_at": None,
+        "history": [{
+            "id": 9, "attempt_number": 2, "outcome": "failed",
+            "failure_category": "forbidden", "retry_delay_seconds": 30.0,
+            "started_at": started.isoformat(), "finished_at": finished.isoformat(),
+        }],
+    }
+    assert "payload" not in body
+    assert "payload" not in body["history"][0]
+
+    with client_for({"logs.view": False, "logs.manage": True}) as client:
+        denied = client.get("/api/v1/guilds/100/audit/notifications/77/diagnostics")
+    assert denied.status_code == 403
+
+
 def test_audit_retry_payload_is_exact():
     assert AuditRetryPayload.model_validate({
         "confirmation": "I_CONFIRM_AUDIT_RETRY",

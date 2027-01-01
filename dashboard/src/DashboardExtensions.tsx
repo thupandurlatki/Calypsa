@@ -71,6 +71,13 @@ type AuditStatistics = {
   alerts: string[];
 };
 
+type AuditNotificationDiagnostics = {
+  outbox_id:number; channel_id:string; status:string; attempts:number;
+  failure_category:string|null; created_at:string|null; available_at:string|null; delivered_at:string|null;
+  history:{id:number; attempt_number:number; outcome:string; failure_category:string|null;
+    retry_delay_seconds:number|null; started_at:string|null; finished_at:string|null}[];
+};
+
 type AuditData = {
   settings: {
     log_channel_id:string|null; enabled:boolean; retention_days:number;
@@ -196,6 +203,10 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [lockdownFullConfirmation, setLockdownFullConfirmation] = useState("");
   const [recovery, setRecovery] = useState<RecoveryData | null>(null);
   const [audit, setAudit] = useState<AuditData | null>(null);
+  const [auditDiagnosticsOpenId, setAuditDiagnosticsOpenId] = useState<number | null>(null);
+  const [auditDiagnosticsById, setAuditDiagnosticsById] = useState<Record<number, AuditNotificationDiagnostics>>({});
+  const [auditDiagnosticsLoadingId, setAuditDiagnosticsLoadingId] = useState<number | null>(null);
+  const [auditDiagnosticsError, setAuditDiagnosticsError] = useState("");
   const [quarantine, setQuarantine] = useState<QuarantineData | null>(null);
   const [moderationPolicies, setModerationPolicies] = useState<ModerationPolicies | null>(null);
   const [allowlist, setAllowlist] = useState<AllowlistData | null>(null);
@@ -414,6 +425,10 @@ export default function DashboardExtensions({ guildId }: Props) {
     setLockdownFullConfirmation("");
     setRecovery(null);
     setAudit(null);
+    setAuditDiagnosticsOpenId(null);
+    setAuditDiagnosticsById({});
+    setAuditDiagnosticsLoadingId(null);
+    setAuditDiagnosticsError("");
     setQuarantine(null);
     setModerationPolicies(null);
     setAllowlist(null);
@@ -502,6 +517,33 @@ export default function DashboardExtensions({ guildId }: Props) {
       }
     } finally {
       if (activeGuildIdRef.current === requestedGuildId) setBusy(false);
+    }
+  }
+
+  async function toggleAuditNotificationDiagnostics(outboxId: number) {
+    if (auditDiagnosticsOpenId === outboxId) {
+      setAuditDiagnosticsOpenId(null);
+      setAuditDiagnosticsError("");
+      return;
+    }
+    setAuditDiagnosticsOpenId(outboxId);
+    setAuditDiagnosticsError("");
+    if (auditDiagnosticsById[outboxId]) return;
+    const requestedGuildId = guildId;
+    setAuditDiagnosticsLoadingId(outboxId);
+    try {
+      const details = await request<AuditNotificationDiagnostics>(
+        base + "/audit/notifications/" + outboxId + "/diagnostics",
+      );
+      if (activeGuildIdRef.current === requestedGuildId) {
+        setAuditDiagnosticsById(current => ({ ...current, [outboxId]: details }));
+      }
+    } catch (reason) {
+      if (activeGuildIdRef.current === requestedGuildId) {
+        setAuditDiagnosticsError(reason instanceof Error ? reason.message : "Delivery diagnostics could not be loaded.");
+      }
+    } finally {
+      if (activeGuildIdRef.current === requestedGuildId) setAuditDiagnosticsLoadingId(null);
     }
   }
 
@@ -1154,7 +1196,31 @@ export default function DashboardExtensions({ guildId }: Props) {
                   <button type="submit" className="secondary-button" disabled={busy}>Save reliability alert settings</button>
                 </form>
               </>}
-              {audit.failed.length ? <ul className="operations-list">{audit.failed.map(item=><li key={item.id}><div><strong>Notification #{item.id} · {item.failure ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>{capabilities.audit_manage && <button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}</li>)}</ul> : <p className="empty-state">No failed audit notifications require recovery.</p>}
+              {audit.failed.length ? <ul className="operations-list">{audit.failed.map(item=><li key={item.id}>
+                <div><strong>Notification #{item.id} · {item.failure ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>
+                <div className="operation-actions">
+                  <button type="button" className="secondary-button" aria-label={`View delivery attempts for notification ${item.id}`}
+                    aria-expanded={auditDiagnosticsOpenId === item.id} disabled={auditDiagnosticsLoadingId === item.id}
+                    onClick={()=>void toggleAuditNotificationDiagnostics(item.id)}>
+                    {auditDiagnosticsOpenId === item.id ? "Hide attempts" : auditDiagnosticsLoadingId === item.id ? "Loading attempts…" : "View attempts"}
+                  </button>
+                  {capabilities.audit_manage && <button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}
+                </div>
+                {auditDiagnosticsOpenId === item.id && <div className="operations-subpanel" aria-label={`Delivery diagnostics for notification ${item.id}`}>
+                  {auditDiagnosticsLoadingId === item.id && <p role="status" className="muted">Loading delivery attempts…</p>}
+                  {auditDiagnosticsError && <p role="alert" className="error">{auditDiagnosticsError}</p>}
+                  {auditDiagnosticsById[item.id] && <>
+                    <p>Current status: {auditDiagnosticsById[item.id].status} · Available: {date(auditDiagnosticsById[item.id].available_at)}</p>
+                    {auditDiagnosticsById[item.id].history.length ? <ul className="operations-list">
+                      {auditDiagnosticsById[item.id].history.map(attempt=><li key={attempt.id}><div>
+                        <strong>Attempt {attempt.attempt_number} · {attempt.outcome}</strong>
+                        <span>{attempt.failure_category ?? "No failure category"} · Started {date(attempt.started_at)} · Finished {date(attempt.finished_at)}</span>
+                        {attempt.retry_delay_seconds !== null && <small>Retry delay: {attempt.retry_delay_seconds}s</small>}
+                      </div></li>)}
+                    </ul> : <p className="empty-state">No delivery attempts recorded.</p>}
+                  </>}
+                </div>}
+              </li>)}</ul> : <p className="empty-state">No failed audit notifications require recovery.</p>}
             </section>
           )}
 
