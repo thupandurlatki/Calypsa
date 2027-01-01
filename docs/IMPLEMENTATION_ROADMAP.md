@@ -7189,3 +7189,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Verify failed-notification metadata retrieval remains bounded to 25 rows, default settings/reservation fields remain stable, and guilds without `logs.view` are denied.
 - [x] Stub only the database-backed statistics and failed-row service calls; exercise the real app routing, OAuth session and RBAC path.
 - [x] No endpoint/schema/migration/command/Dashboard behavior change; no data deletion or infrastructure mutation.
+
+
+- **Part 764 production closeout:** Issue #342 / PR #343 merged as `b74c1d750bb3afe4be9a0855200caaf18c77387e`. PR CI #53121026609 and post-merge CI #53121277461 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,636 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
+- Railway Bot `a334daa2-446b-438e-b306-0a3a21168b92`, API `4c7f46bf-8a7d-400c-b600-549ee484334c`, Dashboard `39e2946b-08d7-40f1-9655-f045434ec6a5`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `1b1bcfad-f42c-4852-937b-9a27dada3063` found zero exception matches/60s; API verifier `6be1849b-204a-443d-b869-4d5b06529972` returned HTTP 200/database connected (676 ms); Dashboard verifier `6caeebf7-3bae-4e37-814b-6506bd35600e` displayed SERVER MANAGEMENT.

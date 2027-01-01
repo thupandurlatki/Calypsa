@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 763 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 764 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2702,4 +2702,4 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 ### Part 764 — Dashboard audit operations API contract regression
 
-- Added a FastAPI route-level regression for `GET /api/v1/guilds/{guild_id}/audit/operations`. It verifies the nested reliability statistics shape passes through unchanged, the failed-notification query remains bounded to 25 metadata rows, settings defaults stay stable, and guilds without `logs.view` are denied. No endpoint, API contract, schema or Dashboard behavior change. Validation is in progress.
+- Added an authenticated FastAPI route-level regression for `GET /api/v1/guilds/{guild_id}/audit/operations`. It verifies the exact nested reliability-statistics contract, bounded failed-notification metadata (limit 25), default settings/reservation diagnostics, `logs.view` denial and absence of serialized payload leakage. PR #343 merged; PR and post-merge CI passed.

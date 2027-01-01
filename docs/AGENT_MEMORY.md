@@ -631,9 +631,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No API contract, schema, migration, command, prefix/slash/help, RBAC, audit-event or lifecycle change. No data/resource deletion or infrastructure mutation.
 
 
-## Part 764 implementation handoff (2027-01-01)
+## Part 764 completed (2027-01-01) — audit operations API contract regression
 
-- Issue #342 / branch `test/part-764-audit-operations-api-contract`.
-- Adds a route-level FastAPI regression for `/api/v1/guilds/{guild_id}/audit/operations` to protect the exact nested reliability-statistics response consumed by the Dashboard.
-- Verifies stats pass-through, failed notification limit=25, default settings/reservation shape, and denial for a guild without `logs.view`. Only database-backed service methods are stubbed; real OAuth session, routing and access checks are exercised.
-- CI and production verification pending. No API contract, endpoint, schema, migration, Dashboard behavior or infrastructure changes. No paid agent/model/VM/automation use.
+- Issue #342 / PR #343 merged to `main` as `b74c1d750bb3afe4be9a0855200caaf18c77387e`.
+- Added an authenticated FastAPI route-level regression for `GET /api/v1/guilds/{guild_id}/audit/operations`. It protects the nested `statuses/failures/attempts` maps, total/failure rate/queue ages/alerts, failed metadata limit of 25, default settings/reservation fields, and `logs.view` denial.
+- The test stubs only database-backed statistics and failed-row service methods while exercising real FastAPI routing, OAuth session and access checks. A representative failed row includes a serialized payload sentinel; the response asserts that sentinel is not leaked.
+- PR CI #53121026609 and post-merge CI #53121277461 passed 7/7. Python 3.11/3.12/3.13 each passed 1,636 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
+- Gemini and Nemotron reviews of the final commit found no actionable findings.
+- Railway Bot `a334daa2-446b-438e-b306-0a3a21168b92`, API `4c7f46bf-8a7d-400c-b600-549ee484334c`, Dashboard `39e2946b-08d7-40f1-9655-f045434ec6a5`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `1b1bcfad-f42c-4852-937b-9a27dada3063` zero exception matches/60s; API verifier `6be1849b-204a-443d-b869-4d5b06529972` HTTP 200/database connected (676 ms); Dashboard verifier `6caeebf7-3bae-4e37-814b-6506bd35600e` displayed SERVER MANAGEMENT.
+- No production endpoint/API contract/schema/migration/command/Dashboard behavior change. No data/resource deletion or infrastructure mutation.
