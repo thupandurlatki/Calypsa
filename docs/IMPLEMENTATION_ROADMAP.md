@@ -7244,3 +7244,12 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - Extend Part 768's guild-switch isolation from background refreshes to every in-flight Dashboard Operations action: backup create/preview/restore, scheduled-job create/cancel/review/retry/resolve, and moderation case-note read/write/refresh.
 - A guild-generation guard now prevents stale success, error and finalizer paths from mutating the newly selected server's UI or an unmounted component. Guild changes and effect cleanup invalidate pending actions and clear the shared busy state. Submitted requests remain scoped to the original guild and are neither cancelled nor automatically replayed.
 - Added regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`. Final PR CI #53151795760 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings. Railway production rollout and runtime verification remain pending. No schema/migration, command, RBAC, audit worker, data deletion or infrastructure change.
+
+
+## Part 770 — Release documentation reconciliation
+
+- [x] Reconcile README milestone metadata with the completed Part 769 implementation.
+- [x] Document Part 768 guild-switch isolation and Part 769 in-flight action isolation in the Dashboard milestone summary.
+- [x] Remove the duplicate unchecked Railway rollout item while preserving the single production-verification requirement.
+- [x] Record the verified production baseline separately from merged/CI-verified application changes; production currently runs the Part 766 application commit, while Parts 767–769 await rollout.
+- [ ] Verify PR and post-merge CI, then deploy the existing Bot/API/Dashboard services to the current Railway production environment without changing PostgreSQL or infrastructure.
