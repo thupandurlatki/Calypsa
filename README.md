@@ -2749,5 +2749,5 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 - Extended the Part 768 guild-switch isolation to all in-flight Operations actions, not only the initial refresh: backup create/preview/restore, scheduled-message create/cancel/review/retry/resolve and moderation case-note read/write.
 - A guild-generation token prevents stale success/error/finalizer updates from an earlier selection; the shared busy indicator resets when the selected server changes. The already-submitted request remains scoped to its original guild; no request is replayed or cancelled.
-- Added component regressions for a delayed backup action success and a delayed preview error after switching servers. Issue #356. CI and release verification pending.
+- Added component regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. Issue #356. CI and release verification pending.
 - No schema/migration, command, RBAC, audit worker, data deletion or infrastructure mutation.
