@@ -2078,6 +2078,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Update the README implementation milestone and dashboard isolation summary through Part 769.
 - [x] Reconcile the implementation roadmap and shared agent handoff with the merged Part 769 implementation and actual Railway production baseline.
 - [x] Remove the duplicate Part 769 Railway-pending checklist line; preserve the single outstanding rollout requirement.
-- [ ] Run PR and post-merge CI; verify the latest `main` commit.
-- [ ] Deploy the existing Bot, API and Dashboard services to the existing production environment; do not alter PostgreSQL, variables, volumes or billing.
-- [ ] Verify deployment SUCCESS and production health before marking rollout complete.
+- [x] PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed all 7/7 jobs; Gemini/Nemotron reviews found no actionable findings.
+- [x] Attempted deployment of the existing Bot, API and Dashboard services to the existing production environment; Railway rejected all three due to the free/trial deployment pause.
+- [x] Rechecked production: all four services remain online, one replica each, zero warnings/criticals/recent failures and no pending work. Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged.
+- [ ] Deploy Parts 767–769 and verify runtime health when Railway resumes deployments; no plan/billing changes or infrastructure additions.

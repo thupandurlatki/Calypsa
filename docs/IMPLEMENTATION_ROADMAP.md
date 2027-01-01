@@ -7252,4 +7252,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Document Part 768 guild-switch isolation and Part 769 in-flight action isolation in the Dashboard milestone summary.
 - [x] Remove the duplicate unchecked Railway rollout item while preserving the single production-verification requirement.
 - [x] Record the verified production baseline separately from merged/CI-verified application changes; production currently runs the Part 766 application commit, while Parts 767–769 await rollout.
-- [ ] Verify PR and post-merge CI, then deploy the existing Bot/API/Dashboard services to the current Railway production environment without changing PostgreSQL or infrastructure.
+- [x] PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed all 7/7 jobs. Gemini/Nemotron reviews reported no actionable findings.
+- [x] Attempted latest-commit deployment for the existing Bot/API/Dashboard services; Railway rejected all three with `Deploys on free and trial plans are paused temporarily. Please try again later.`
+- [x] Rechecked production: Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged; 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- [ ] Deploy Parts 767–769 and verify API/Dashboard/Bot runtime when Railway resumes free/trial deployments; do not change plan, billing or infrastructure.

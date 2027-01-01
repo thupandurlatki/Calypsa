@@ -2760,4 +2760,5 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 - Reconciles the README, implementation roadmap, release checklist and shared agent handoff after Part 769.
 - Removes a duplicated unchecked Railway rollout entry without changing the underlying deployment state or historical records.
-- Railway rollout is tracked separately from GitHub merge/CI status; a green GitHub build does not imply production deployment.
+- PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed all 7/7 jobs. Free GitHub Gemini/Nemotron reviews found no actionable findings.
+- Railway rejected redeploys of the existing Bot/API/Dashboard services with `Deploys on free and trial plans are paused temporarily. Please try again later.` Production remains on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four services are healthy, with zero warnings, recent failures or pending work. Parts 767–769 remain production-pending. Do not upgrade the plan or incur paid usage to bypass this block.
