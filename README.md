@@ -2723,3 +2723,11 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - **Part 766 production closeout:** Issue #348 / PR #349 merged as `78753c0cbb62231f61ba98a63e8dc6bcf88dd19b`. PR CI #53130446762 and post-merge CI #53130699785 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini and Nemotron advisory reviews reported no actionable findings.
 - Railway Bot `5fd49ed8-4f61-43df-9923-02aa98504b6a`, API `3d7bab7d-887e-40cd-a0ef-ae800a9e440f`, Dashboard `4664352a-c321-4f39-a5c3-ddd136c14ff6`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `d6379449-81ab-4983-b8e4-7d35f4c05b5b` found zero exception matches/60s; API verifier `e038b1f6-1230-4148-99e5-00bacd45ae34` returned HTTP 200/database connected (1,013 ms); Dashboard verifier `b33d45d4-c781-4fac-9fbf-6b488e8123fd` displayed SERVER MANAGEMENT.
 - The production `dashboard_operation_access` helper independently verifies the requested guild is present in the user's current Discord guild list before calculating per-guild permissions; `logs.manage`-only access does not bypass `logs.view`. The attempt-history table already has an index on `outbox_id`; no migration is needed.
+
+
+### Part 767 — Audit delivery diagnostics hardening (implementation in progress)
+
+- Project only required metadata columns for outbox and attempt history; avoid hydrating the stored JSON payload.
+- Normalize failure categories and attempt outcomes in API and Dashboard; validate diagnostics response shape and map database failures to generic 503.
+- Preserve guild-scoped, failed-only read access under logs.view and newest-first 20-attempt bound; retry remains logs.manage.
+- CI and production API/Dashboard verification pending.

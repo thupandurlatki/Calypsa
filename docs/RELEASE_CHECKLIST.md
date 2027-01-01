@@ -2038,3 +2038,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR CI #53130446762 and post-merge CI #53130699785 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Gemini and Nemotron advisory reviews found no actionable findings. Review concerns were checked: actual dashboard access validates current Discord guild membership, `logs.manage` without `logs.view` is denied, and the diagnostics cache is cleared on guild switches (regression added).
 - [x] Railway Bot/API/Dashboard/PostgreSQL deployments SUCCESS; 4/4 services online, one replica each, zero warnings/criticals. Bot/API/Dashboard verifiers VERIFIED (IDs/evidence in README and AGENT_MEMORY).
+
+
+## Part 767 — Audit delivery diagnostics hardening
+
+- [x] Project only metadata columns; never hydrate or serialize the outbox JSON payload.
+- [x] Normalize failure categories/outcomes through explicit allowlists in API and Dashboard.
+- [x] Preserve guild scope, failed-only 404 behavior, logs.view inspection and logs.manage retry separation.
+- [x] Verify newest 20 attempts and generic database-error handling with regression tests.
+- [ ] PR CI and production Railway verification.

@@ -713,3 +713,12 @@ No data, backups, branches, services or database records deleted.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED (IDs and proof in README/AGENT_MEMORY).
 - Part 766 complete and deployed. No schema/migration, data deletion or infrastructure mutation.
 - No schema, migration, command/RBAC semantics, audit worker/lifecycle, data deletion or infrastructure mutation. No paid agents/models/VMs/automations used.
+
+
+## Part 767 — Audit delivery diagnostics hardening (2027-01-01)
+
+- Issue #350 / branch fix/part-767-audit-diagnostics-hardening-rebased.
+- Follow-up after PR #349 merged Part 766. Reduce sensitive data handling by projecting only safe metadata columns rather than hydrating the stored outbox payload; keep newest 20 attempts.
+- Normalize unknown failure categories and attempt outcomes in API and UI, preserve logs.view read-only inspection and logs.manage retry separation, handle diagnostics DB failures generically, and guard cache state against stale refresh/guild requests.
+- Added service, API route and Dashboard tests. Full CI and production verification pending.
+- No schema/migration, command, worker retry semantics, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.

@@ -7214,3 +7214,13 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] PR CI #53130446762 and post-merge CI #53130699785 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Gemini and Nemotron advisory reviews found no actionable findings. Review concerns were checked: actual dashboard access validates current Discord guild membership, `logs.manage` without `logs.view` is denied, and the diagnostics cache is cleared on guild switches (regression added).
 - [x] Railway Bot/API/Dashboard/PostgreSQL deployments SUCCESS; 4/4 services online, one replica each, zero warnings/criticals. Bot/API/Dashboard verifiers VERIFIED (IDs/evidence in README and AGENT_MEMORY).
+
+
+### Part 767 — Audit delivery diagnostics hardening (in progress)
+
+- [x] Project only the required outbox and attempt metadata columns; avoid loading the serialized notification payload.
+- [x] Preserve guild-scoped lookup and newest-first 20-attempt bound.
+- [x] Add safe allowlists for failure categories and attempt outcomes in API and Dashboard.
+- [x] Add generic 503 handling and validate the diagnostics response shape.
+- [x] Extend service, API-route and Dashboard tests for payload non-disclosure, unknown category normalization, mapping/ORM attempt representations and bounded history.
+- [ ] Full CI and production API/Dashboard verification.

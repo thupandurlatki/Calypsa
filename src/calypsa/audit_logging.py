@@ -765,17 +765,46 @@ class AuditLogService:
                 "previous_failure": previous_failure, "previous_attempts": previous_attempts}
 
     async def notification_diagnostics(self, guild_id: int, outbox_id: int) -> dict[str, object] | None:
-        row = await self.session.scalar(select(AuditNotificationOutbox).where(
-            AuditNotificationOutbox.id == outbox_id, AuditNotificationOutbox.guild_id == guild_id))
+        # Project only delivery metadata. In particular, do not hydrate the stored JSON payload.
+        row = (await self.session.execute(select(
+            AuditNotificationOutbox.id.label("id"),
+            AuditNotificationOutbox.channel_id.label("channel_id"),
+            AuditNotificationOutbox.status.label("status"),
+            AuditNotificationOutbox.attempts.label("attempts"),
+            AuditNotificationOutbox.last_failure_category.label("failure_category"),
+            AuditNotificationOutbox.created_at.label("created_at"),
+            AuditNotificationOutbox.available_at.label("available_at"),
+            AuditNotificationOutbox.delivered_at.label("delivered_at"),
+        ).where(
+            AuditNotificationOutbox.id == outbox_id,
+            AuditNotificationOutbox.guild_id == guild_id,
+        ))).mappings().one_or_none()
         if row is None:
             return None
-        attempts = list((await self.session.scalars(
-            select(AuditNotificationAttempt).where(AuditNotificationAttempt.outbox_id == outbox_id)
-            .order_by(AuditNotificationAttempt.id.desc()).limit(20))).all())
-        return {"outbox_id": int(row.id), "channel_id": int(row.channel_id), "status": row.status,
-                "attempts": int(row.attempts or 0), "failure_category": row.last_failure_category,
-                "created_at": row.created_at, "available_at": row.available_at,
-                "delivered_at": row.delivered_at, "history": attempts}
+        attempts = (await self.session.execute(select(
+            AuditNotificationAttempt.id.label("id"),
+            AuditNotificationAttempt.attempt_number.label("attempt_number"),
+            AuditNotificationAttempt.outcome.label("outcome"),
+            AuditNotificationAttempt.failure_category.label("failure_category"),
+            AuditNotificationAttempt.retry_delay_seconds.label("retry_delay_seconds"),
+            AuditNotificationAttempt.started_at.label("started_at"),
+            AuditNotificationAttempt.finished_at.label("finished_at"),
+        ).where(
+            AuditNotificationAttempt.outbox_id == outbox_id,
+        ).order_by(
+            AuditNotificationAttempt.id.desc(),
+        ).limit(20))).mappings().all()
+        return {
+            "outbox_id": int(row["id"]),
+            "channel_id": int(row["channel_id"]),
+            "status": row["status"],
+            "attempts": int(row["attempts"] or 0),
+            "failure_category": row["failure_category"],
+            "created_at": row["created_at"],
+            "available_at": row["available_at"],
+            "delivered_at": row["delivered_at"],
+            "history": [dict(attempt) for attempt in attempts],
+        }
 
     async def configure_history_retention(
         self, guild_id: int, actor_id: int, retention_days: int,

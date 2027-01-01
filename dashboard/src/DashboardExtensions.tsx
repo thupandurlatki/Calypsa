@@ -157,6 +157,18 @@ function date(value: string | null): string {
   return Number.isFinite(d.getTime()) ? d.toLocaleString() : "Unknown";
 }
 
+const SAFE_AUDIT_FAILURE_CATEGORIES = new Set([
+  "forbidden", "not_found", "invalid_channel", "invalid_payload", "timeout",
+  "unknown_outcome", "unexpected_error", "stale_lease_recovered", "manual_retry", "rate_limited",
+]);
+const SAFE_AUDIT_ATTEMPT_OUTCOMES = new Set(["processing", "delivered", "retry_scheduled", "failed"]);
+
+function safeAuditFailureCategory(value: string | null): string | null {
+  if (value === null) return null;
+  return SAFE_AUDIT_FAILURE_CATEGORIES.has(value) || /^http_(?:\d{1,3}|unknown)(?:_retry_exhausted)?$/.test(value)
+    ? value : "other";
+}
+
 function duration(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds)) return "none";
   const total = Math.max(0, Math.floor(seconds));
@@ -290,6 +302,10 @@ export default function DashboardExtensions({ guildId }: Props) {
       activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === refreshVersion
     );
     setBusy(true); setError("");
+    setAuditDiagnosticsOpenId(null);
+    setAuditDiagnosticsById({});
+    setAuditDiagnosticsLoadingId(null);
+    setAuditDiagnosticsError("");
     try {
       const caps = (
         activeGuildIdRef.current === requestedGuildId && loadedGuildId === requestedGuildId
@@ -521,6 +537,9 @@ export default function DashboardExtensions({ guildId }: Props) {
   }
 
   async function toggleAuditNotificationDiagnostics(outboxId: number) {
+    const requestedGuildId = guildId;
+    if (activeGuildIdRef.current !== requestedGuildId) return;
+    const requestVersion = refreshVersionRef.current;
     if (auditDiagnosticsOpenId === outboxId) {
       setAuditDiagnosticsOpenId(null);
       setAuditDiagnosticsError("");
@@ -529,21 +548,40 @@ export default function DashboardExtensions({ guildId }: Props) {
     setAuditDiagnosticsOpenId(outboxId);
     setAuditDiagnosticsError("");
     if (auditDiagnosticsById[outboxId]) return;
-    const requestedGuildId = guildId;
     setAuditDiagnosticsLoadingId(outboxId);
     try {
-      const details = await request<AuditNotificationDiagnostics>(
+      const raw = await request<AuditNotificationDiagnostics>(
         base + "/audit/notifications/" + outboxId + "/diagnostics",
       );
-      if (activeGuildIdRef.current === requestedGuildId) {
-        setAuditDiagnosticsById(current => ({ ...current, [outboxId]: details }));
-      }
+      if (activeGuildIdRef.current !== requestedGuildId || refreshVersionRef.current !== requestVersion) return;
+      const details: AuditNotificationDiagnostics = {
+        outbox_id: raw.outbox_id,
+        channel_id: raw.channel_id,
+        status: raw.status === "failed" ? "failed" : "unknown",
+        attempts: raw.attempts,
+        failure_category: safeAuditFailureCategory(raw.failure_category),
+        created_at: raw.created_at,
+        available_at: raw.available_at,
+        delivered_at: raw.delivered_at,
+        history: Array.isArray(raw.history) ? raw.history.slice(0, 20).map(attempt => ({
+          id: attempt.id,
+          attempt_number: attempt.attempt_number,
+          outcome: SAFE_AUDIT_ATTEMPT_OUTCOMES.has(attempt.outcome) ? attempt.outcome : "unknown",
+          failure_category: safeAuditFailureCategory(attempt.failure_category),
+          retry_delay_seconds: attempt.retry_delay_seconds,
+          started_at: attempt.started_at,
+          finished_at: attempt.finished_at,
+        })) : [],
+      };
+      setAuditDiagnosticsById(current => ({ ...current, [outboxId]: details }));
     } catch (reason) {
-      if (activeGuildIdRef.current === requestedGuildId) {
+      if (activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === requestVersion) {
         setAuditDiagnosticsError(reason instanceof Error ? reason.message : "Delivery diagnostics could not be loaded.");
       }
     } finally {
-      if (activeGuildIdRef.current === requestedGuildId) setAuditDiagnosticsLoadingId(null);
+      if (activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === requestVersion) {
+        setAuditDiagnosticsLoadingId(null);
+      }
     }
   }
 
@@ -1197,7 +1235,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 </form>
               </>}
               {audit.failed.length ? <ul className="operations-list">{audit.failed.map(item=><li key={item.id}>
-                <div><strong>Notification #{item.id} · {item.failure ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>
+                <div><strong>Notification #{item.id} · {safeAuditFailureCategory(item.failure) ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>
                 <div className="operation-actions">
                   <button type="button" className="secondary-button" aria-label={`View delivery attempts for notification ${item.id}`}
                     aria-expanded={auditDiagnosticsOpenId === item.id} disabled={auditDiagnosticsLoadingId !== null}

@@ -237,3 +237,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - **Part 766 — Audit notification delivery diagnostics:** Extended Management exposes an on-demand expandable attempt history for each failed audit notification. The API requires `logs.view`, scopes the outbox row to the selected guild, caps attempt history at 20 and returns only delivery metadata (never the stored notification payload). Retry/settings mutations remain gated by `logs.manage`; diagnostic cache is cleared on guild changes. PR #349 is merged and production CI/Railway verification passed.
+
+
+- **Part 767 (in progress):** Harden the Part 766 delivery diagnostics path. Project only metadata columns (never hydrate the outbox JSON payload), normalize unknown failure categories in the failed list and attempt history, validate diagnostics responses, and cover the newest-20 bound plus SQLAlchemy error handling.

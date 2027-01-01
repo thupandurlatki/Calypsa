@@ -665,3 +665,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway Bot `5fd49ed8-4f61-43df-9923-02aa98504b6a`, API `3d7bab7d-887e-40cd-a0ef-ae800a9e440f`, Dashboard `4664352a-c321-4f39-a5c3-ddd136c14ff6`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `d6379449-81ab-4983-b8e4-7d35f4c05b5b` zero exception matches/60s; API verifier `e038b1f6-1230-4148-99e5-00bacd45ae34` HTTP 200/database connected (1,013 ms); Dashboard verifier `b33d45d4-c781-4fac-9fbf-6b488e8123fd` displayed SERVER MANAGEMENT.
 - Part 766 complete and deployed. No schema/migration, data deletion or infrastructure mutation.
 - No schema/migration, command/prefix/slash/help, RBAC catalog, audit worker, or lifecycle changes. No data/resource deletion or infrastructure mutation. No paid agent/model/VM/automation used.
+
+
+## Part 767 implementation handoff (2027-01-01)
+
+- Follow-up to Part 766 / PR #349. Issue #350 tracks hardening of audit delivery diagnostics.
+- Service query projects only metadata columns for the outbox row and attempts, avoiding hydration of the stored JSON payload. History remains newest-first and limited to 20.
+- API normalizes failure categories/outcomes, supports mapping and ORM attempt representations through an explicit allowlist, and maps SQLAlchemy failures to a generic 503. Failed-notification list labels use the same category policy.
+- Dashboard defensively normalizes categories/outcomes and guards diagnostic state against stale guild/refresh requests; refresh clears stale detail cache.
+- Service/API/Dashboard regressions added. CI and production verification pending. No schema/migration, command, RBAC semantics, retry behavior, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.
