@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 762 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 763 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2697,4 +2697,4 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 ### Part 763 — Dashboard audit notification reliability telemetry
 
-- Extended Management's Audit notification operations now reads the actual nested reliability statistics response, so pending/processing/failed/delivered counts no longer silently display zero. It also surfaces total volume, failure rate, oldest queue ages, alert signals, top failure categories and attempt outcomes; no serialized audit payloads or new mutation controls are exposed. Validation is in progress.
+- Fixed the Dashboard's stale audit-statistics mapping: queue counters now read the nested API status counts, and the panel displays delivered/total counts, failure rate, oldest queue ages, active alert signals, top failure categories and attempt outcomes. No serialized audit payloads or new mutation controls are exposed. PR #341 merged; CI and production verification passed.

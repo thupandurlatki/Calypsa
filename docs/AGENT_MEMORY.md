@@ -619,10 +619,13 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No command/prefix/slash/help/RBAC/audit-event/Dashboard/API contract/schema/migration/lifecycle change, data deletion or infrastructure mutation. Dashboard was redeployed and verified; no UI change was required.
 
 
-## Part 763 implementation handoff (2027-01-01)
+## Part 763 completed (2027-01-01) — Dashboard audit notification reliability telemetry
 
-- Issue #340 / branch `feat/part-763-audit-dashboard-telemetry`.
-- Verified Dashboard bug: `/api/v1/guilds/{guild_id}/audit/operations` returns `stats.statuses`, `stats.failures`, `stats.attempts`, `stats.total`, `stats.failure_rate_percent`, queue ages and alert signals. The UI incorrectly read `stats.pending/processing/failed` at the top level, silently showing zero counters.
-- Implementation corrects the type and nested status mapping and surfaces existing read-only reliability metrics: delivered/total/failure rate, oldest pending/processing age, alert signals, top failure categories and attempt outcomes. No new API contract, permission, schema or database operation.
-- Dashboard regression fixtures now use the exact backend response shape and cover populated and empty-guild states. Full CI and Railway deployment verification are pending.
-- Continue to avoid paid Railway Cloud Agent dispatch; do not mutate production data or infrastructure.
+- Issue #340 / PR #341 merged to `main` as `75ecb7e43370dc848f4d6fb6c29464e46501bfd4`.
+- Fixed a verified Dashboard defect: the audit operations API returns nested `stats.statuses`, while the UI read non-existent top-level `stats.pending/processing/failed` properties and silently displayed zero. Dashboard now reads the actual response shape.
+- Extended the existing read-only panel with delivered/total counts, failure rate, oldest pending/processing ages, alert signals, top failure categories and attempt outcomes. Existing `logs.view` visibility and `logs.manage` retry/settings gates remain unchanged; no serialized audit payloads are exposed.
+- Regression tests use the actual API shape and cover populated metrics plus empty-guild zero/null defaults.
+- PR CI #53119741540 and post-merge CI #53120004895 passed 7/7. Python 3.11/3.12/3.13 each passed 1,635 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
+- Gemini and Nemotron reviews of the final commit found no actionable findings.
+- Railway Bot `43f90639-74f4-4124-a1bc-348f524456c0`, API `bb1fc974-5c46-46d7-9452-5172ca43d9a4`, Dashboard `2bf81ead-c06a-43a0-b85b-4eb91b500fec`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `8e608b07-fcba-4c56-aedd-b9d2380661ff` zero exception matches/60s; API verifier `c3c287df-7300-4ef6-93d2-79fd6b92c40a` HTTP 200/database connected (712 ms); Dashboard verifier `c2f35c4f-36ed-45c8-b0e5-780d6c57c19b` displayed SERVER MANAGEMENT.
+- No API contract, schema, migration, command, prefix/slash/help, RBAC, audit-event or lifecycle change. No data/resource deletion or infrastructure mutation.

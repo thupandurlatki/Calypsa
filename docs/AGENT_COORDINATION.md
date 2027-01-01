@@ -674,10 +674,12 @@ No data, backups, branches, services or database records deleted.
 - No API/schema/migration, command/RBAC/help/audit-event/lifecycle change, data deletion or infrastructure mutation.
 
 
-## Part 763 handoff — 2027-01-01
+## Part 763 — completed (2027-01-01)
 
-- Scope: fix Dashboard audit queue counters reading stale top-level fields, then surface the already-returned reliability diagnostics.
-- Issue #340; branch `feat/part-763-audit-dashboard-telemetry`.
-- The API response has nested `stats.statuses`; the Dashboard had been reading non-existent `stats.pending/processing/failed` properties. It now maps actual status counts and renders total, failure rate, queue ages, alert names, top failure categories and attempt outcomes.
-- Regression fixtures use the backend's actual response shape and include non-zero and empty-guild coverage. Read-only data remains under `logs.view`; existing retry/settings actions remain `logs.manage`-gated.
-- CI, PR review, merge, documentation closeout and production verification are pending. No schema/API contract or infrastructure changes; no paid agents/models used.
+- Issue #340 / PR #341 merged to `main` as `75ecb7e43370dc848f4d6fb6c29464e46501bfd4`.
+- Corrected the Dashboard audit operations counter mapping to use the actual nested `stats.statuses` API response; previously the top-level property lookup silently showed zero for pending/processing/failed.
+- Extended read-only diagnostics with delivered/total, failure rate, oldest queue ages, active reliability alerts, top failure categories and attempt outcomes. Existing `logs.view`/ `logs.manage` gates remain unchanged.
+- Regression coverage includes the populated backend response and empty-guild defaults.
+- PR and post-merge CI passed 7/7; Python 3.11/3.12/3.13 each passed 1,635 tests (44 skipped); PostgreSQL integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reported zero actionable findings.
+- Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals and no pending work. Bot runtime, API readiness and Dashboard browser verifiers all VERIFIED.
+- No API contract, schema, migration, command/RBAC/help/audit-event/lifecycle change, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.

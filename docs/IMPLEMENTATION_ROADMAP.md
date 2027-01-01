@@ -7176,3 +7176,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Keep all telemetry read-only, guild-scoped and visible only through the existing `logs.view` gate. Keep retry and configuration actions under `logs.manage`; no serialized payloads are exposed.
 - [x] Add Dashboard tests using the exact API response shape, non-zero metrics and empty-guild defaults.
 - [x] No command/prefix/slash/help/RBAC/audit-event/API contract/schema/migration/lifecycle change. No deletion or infrastructure mutation.
+
+
+- **Part 763 production closeout:** Issue #340 / PR #341 merged as `75ecb7e43370dc848f4d6fb6c29464e46501bfd4`. PR CI #53119741540 and post-merge CI #53120004895 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,635 tests (44 skipped), PostgreSQL restore integration, Dashboard build/tests, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable issues.
+- Railway Bot `43f90639-74f4-4124-a1bc-348f524456c0`, API `bb1fc974-5c46-46d7-9452-5172ca43d9a4`, Dashboard `2bf81ead-c06a-43a0-b85b-4eb91b500fec`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `8e608b07-fcba-4c56-aedd-b9d2380661ff` found zero exception matches/60s; API verifier `c3c287df-7300-4ef6-93d2-79fd6b92c40a` returned HTTP 200/database connected (712 ms); Dashboard verifier `c2f35c4f-36ed-45c8-b0e5-780d6c57c19b` displayed SERVER MANAGEMENT.
