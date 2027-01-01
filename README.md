@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 764 implemented. (Part 765 is awaiting release verification.)**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 765 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2709,3 +2709,6 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 - Corrected the Extended Management reliability-alert cooldown input to accept every integer second in the API's existing 60–86,400 range. The previous HTML `step="60"` silently rejected valid API values such as 61 seconds.
 - Added a component regression for the one-second input step and a 61-second save, while preserving the separate alert-settings payload and existing permission gate. Issue #344 / PR #345.
+
+- **Part 765 production closeout:** Issue #344 / PR #345 merged as `bcb743e7bbed6efcff845742ef4aed0ffb2a5a01`. PR CI #53126670287 and post-merge CI #53126897749 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,636 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini review found no actionable findings.
+- Railway Bot `d420af5a-7229-4795-9232-843128336f60`, API `59ac4bf7-bc83-48c4-b7c9-5d56020fc28d`, Dashboard `6bd29c61-700e-4200-a8ce-4edd1ecbea3d`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `ce4faf89-f62f-42c8-b9f2-33ddc4f6cd1e` found zero exception matches/60s; API verifier `dc2740da-5602-45e9-b6ff-b0fd81250246` returned HTTP 200/database connected (758 ms); Dashboard verifier `e9349b8e-f5ac-4850-8b1a-aee4b51f8fa8` displayed SERVER MANAGEMENT.
