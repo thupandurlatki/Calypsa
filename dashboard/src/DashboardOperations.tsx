@@ -135,6 +135,13 @@ export default function DashboardOperations({
   const [runAt, setRunAt] = useState("");
   const [requiresApproval, setRequiresApproval] = useState(!canSchedule && canRequestSchedule);
   const loadGeneration = useRef(0);
+  const activeGuildId = useRef(guildId);
+  const guildGeneration = useRef(0);
+  activeGuildId.current = guildId;
+
+  function isCurrentGuild(operationGuildId: string, operationGeneration: number): boolean {
+    return activeGuildId.current === operationGuildId && guildGeneration.current === operationGeneration;
+  }
 
   const base = `/api/v1/guilds/${encodeURIComponent(guildId)}`;
   const canViewAutomation = canManageAutomation || canSchedule || canRequestSchedule || canApproveSchedules;
@@ -178,9 +185,11 @@ export default function DashboardOperations({
   }
 
   useEffect(() => {
+    guildGeneration.current += 1;
     loadGeneration.current += 1;
     setLoaded(false);
     setLoading(false);
+    setBusy(false);
     setError("");
     setNotice("");
     setBackups([]);
@@ -203,6 +212,7 @@ export default function DashboardOperations({
     setRunAt("");
     setRequiresApproval(!canSchedule && canRequestSchedule);
     return () => {
+      guildGeneration.current += 1;
       loadGeneration.current += 1;
     };
     // Guild-scoped operation state must never survive a server switch.
@@ -216,34 +226,44 @@ export default function DashboardOperations({
   }, [open, loaded, guildId, canManageBackups, canViewAutomation, canViewMassban]);
 
   async function createBackup() {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     setBusy(true); setError(""); setNotice(""); setPreview(null); setRestoreAuthorization(null);
     try {
       await apiRequest(base + "/backups", { method: "POST" });
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setNotice("A new configuration backup was created and integrity-checked.");
       setLoaded(false);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Backup creation failed.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
   async function previewBackup(backupId: string) {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     setBusy(true); setError(""); setNotice(""); setRestoreAuthorization(null); setRestorePhrase("");
     try {
       const result = await apiRequest<BackupPreview>(
         base + "/backups/" + encodeURIComponent(backupId) + "/preview",
         { method: "POST" }
       );
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setPreview(result);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Backup preview failed.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
   async function prepareRestore() {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     if (!preview || preview.totals.conflict > 0) return;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -251,16 +271,20 @@ export default function DashboardOperations({
         base + "/backups/" + encodeURIComponent(preview.backup_id) + "/restore-authorization",
         { method: "POST" }
       );
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setRestoreAuthorization(result);
       setRestorePhrase("");
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Restore authorization failed.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
   async function applyRestore() {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     if (!restoreAuthorization || restorePhrase !== restoreAuthorization.confirmation_phrase) return;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -276,19 +300,23 @@ export default function DashboardOperations({
           })
         }
       );
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setNotice(`Additive restore completed: ${result.added} rows added, ${result.unchanged} unchanged.`);
       setRestoreAuthorization(null);
       setRestorePhrase("");
       setPreview(null);
       setLoaded(false);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Backup restore failed.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
   async function createScheduledMessage(event: FormEvent<HTMLFormElement>) {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     event.preventDefault();
     if (!channelId.trim() || !messageContent.trim() || !runAt) return;
     setBusy(true); setError(""); setNotice("");
@@ -306,32 +334,40 @@ export default function DashboardOperations({
           })
         }
       );
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setNotice(response.requires_approval
         ? "Scheduled message submitted for independent staff approval."
         : `Scheduled message #${response.job.id} was queued.`);
       setMessageContent("");
       setLoaded(false);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Scheduled message could not be created.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
   async function cancelJob(jobId: number) {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     setBusy(true); setError(""); setNotice("");
     try {
       await apiRequest(base + "/scheduled-jobs/" + jobId, { method: "DELETE" });
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setNotice(`Scheduled job #${jobId} was cancelled.`);
       setLoaded(false);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Scheduled job could not be cancelled.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
   async function reviewJob(jobId: number, approve: boolean) {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     const decision = approve ? "approve" : "reject";
     if (!window.confirm(`Are you sure you want to ${decision} scheduled job #${jobId}?`)) return;
     setBusy(true); setError(""); setNotice("");
@@ -341,16 +377,20 @@ export default function DashboardOperations({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ approve })
       });
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setNotice(`Scheduled job #${jobId} was ${approve ? "approved" : "rejected"}.`);
       setLoaded(false);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Schedule review failed.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
   async function retryJob(jobId: number) {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     if (!window.confirm("Retry this failed message? Only jobs that never crossed the Discord delivery boundary can be retried safely.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -359,12 +399,14 @@ export default function DashboardOperations({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirmation: "I_CONFIRM_SAFE_RETRY" })
       });
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setNotice(`Scheduled job #${jobId} was re-queued.`);
       setLoaded(false);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Scheduled job retry failed.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
@@ -372,6 +414,8 @@ export default function DashboardOperations({
     jobId: number,
     action: "sent" | "retry" | "applied" | "not_applied"
   ) {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     const prompts = {
       sent: "Confirm that you inspected Discord and the scheduled message was delivered.",
       retry: "Retrying may post a duplicate message. Accept that duplicate-delivery risk?",
@@ -392,6 +436,7 @@ export default function DashboardOperations({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, confirmation: confirmations[action] })
       });
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       const outcome = {
         sent: "marked delivered",
         retry: "re-queued with duplicate risk accepted",
@@ -401,14 +446,17 @@ export default function DashboardOperations({
       setNotice(`Job #${jobId} was ${outcome[action]}.`);
       setLoaded(false);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Delivery outcome could not be resolved.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
 
   async function loadCaseNotes() {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     const caseNumber = Number(caseNumberInput);
     if (!Number.isSafeInteger(caseNumber) || caseNumber <= 0) {
       setError("Enter a valid positive moderation case number.");
@@ -420,16 +468,20 @@ export default function DashboardOperations({
         case_number: number;
         notes: { id: number; author_user_id: string; note: string; created_at: string | null }[];
       }>(base + `/moderation/cases/${caseNumber}/notes`);
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setCaseNotes(result.notes);
       setCaseNotesLoadedFor(caseNumber);
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Case notes could not be loaded.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 
   async function addCaseNote(event: FormEvent<HTMLFormElement>) {
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
     event.preventDefault();
     const caseNumber = Number(caseNumberInput);
     if (!Number.isSafeInteger(caseNumber) || caseNumber <= 0 || !caseNoteDraft.trim()) return;
@@ -440,6 +492,7 @@ export default function DashboardOperations({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ note: caseNoteDraft })
       });
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setNotice(`Private staff note added to case #${caseNumber}.`);
       setCaseNoteDraft("");
       if (canViewCaseNotes) {
@@ -447,13 +500,15 @@ export default function DashboardOperations({
           case_number: number;
           notes: { id: number; author_user_id: string; note: string; created_at: string | null }[];
         }>(base + `/moderation/cases/${caseNumber}/notes`);
+        if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
         setCaseNotes(result.notes);
         setCaseNotesLoadedFor(caseNumber);
       }
     } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Case note could not be saved.");
     } finally {
-      setBusy(false);
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
   }
 

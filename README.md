@@ -2743,3 +2743,11 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Added Dashboard regressions for guild switching and delayed responses from the previous guild. Issue #354 / PR #355.
 - Initial CI caught missing Part 768 entries in the release checklist and README release history; both documentation gates were added. Final PR CI #53146571383 and post-merge CI #53147018449 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini and Nemotron reviews reported no actionable findings.
 - No schema/migration, command/RBAC, data deletion or infrastructure mutation. Railway rejected the latest-commit deploy attempt with `Deploys on free and trial plans are paused temporarily. Please try again later.` Current production remains on `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four services remain online, 1/1 replicas, zero warnings/criticals. Part 767 and Part 768 await production rollout and API/Dashboard runtime verification.
+
+
+### Part 769 — Dashboard Operations in-flight action isolation (in review)
+
+- Extended the Part 768 guild-switch isolation to all in-flight Operations actions, not only the initial refresh: backup create/preview/restore, scheduled-message create/cancel/review/retry/resolve and moderation case-note read/write.
+- A guild-generation token prevents stale success/error/finalizer updates from an earlier selection or an unmounted component; guild changes reset the shared busy indicator and cleanup invalidates pending actions. The already-submitted request remains scoped to its original guild; no request is replayed or cancelled.
+- Added component regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. Issue #356. CI and release verification pending.
+- No schema/migration, command, RBAC, audit worker, data deletion or infrastructure mutation.

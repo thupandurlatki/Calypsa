@@ -739,3 +739,11 @@ No data, backups, branches, services or database records deleted.
 - Production rollout remains blocked, not because of an application failure: an explicit latest-commit deploy request for main `e35a914b9f125005b7a4353cb3c8125648de4217` was rejected by Railway with `Deploys on free and trial plans are paused temporarily. Please try again later.`. No new deployment was created.
 - Read-only Railway recheck: Dashboard `f65580f6-2add-43ee-8869-7f7cc0425479`, API `26903d95-c4a3-4c15-bee7-7d12c5ac841e`, Bot `a14190d4-d300-471b-b678-8cd13f226b19`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all 4/4 online, 1/1 replicas, zero warnings/criticals/recent failures, no pending work. App services still run commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`.
 - Keep Part 767 and Part 768 marked production-pending until Railway accepts the rollout and API/Dashboard runtime checks pass. No schema, migration, data or infrastructure changes; no paid agent/model/VM/automation used.
+
+
+## Part 769 — implementation handoff (2027-01-01)
+
+- Issue #356 covers stale in-flight Dashboard Operations actions after a guild switch. Part 768 already protected refresh/load requests; this follow-up covers backup create/preview/restore, scheduled-job create/cancel/review/retry/resolve and moderation case-note read/write.
+- Branch: `fix/part-769-dashboard-operations-action-isolation`. Implementation uses an active guild ID plus monotonic guild-generation token, ignores stale success/error/finalizer paths, invalidates pending actions on cleanup/unmount, and clears the busy indicator when the guild changes. Submitted calls remain bound to the original guild and are not cancelled/replayed.
+- Added regressions for late backup action success, late preview failure and a guild A→B→A round trip. CI/review pending; no completion claim until all gates pass.
+- No schema/migration, command/RBAC, audit-worker, data deletion or infrastructure change. Railway deployment is blocked by the free/trial pause; no paid agent/model/VM/automation used.
