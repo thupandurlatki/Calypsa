@@ -7230,8 +7230,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 ### Part 768 — Dashboard operations guild isolation
 
-- [ ] Reset all guild-scoped operations data, drafts and restore authorization when the selected guild changes.
-- [ ] Guard asynchronous operations loads with a generation token so responses from an earlier guild or superseded refresh cannot overwrite current state.
-- [ ] Preserve lazy loading, per-guild API URLs, permission-scoped requests and existing operation mutation behavior.
-- [ ] Add Dashboard regressions for switching guilds and out-of-order responses.
+- [x] Reset all guild-scoped operations data, drafts and restore authorization when the selected guild changes.
+- [x] Guard asynchronous operations loads with a generation token so responses from an earlier guild or superseded refresh cannot overwrite current state.
+- [x] Preserve lazy loading, per-guild API URLs, permission-scoped requests and existing operation mutation behavior.
+- [x] Add Dashboard regressions for switching guilds and out-of-order responses.
 - [ ] Run Dashboard tests/build and full CI; verify Railway rollout separately because free/trial deployments may be paused.
