@@ -677,3 +677,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Additional integration fixes before merge: preserve the valid `rate_limited` label in both Python and TypeScript allowlists; reject malformed Dashboard statistic counts instead of silently dropping them; invalidate diagnostics cache on refresh and reject late guild/refresh responses; project only safe metadata columns in SQLAlchemy queries and return mapping records (tests updated accordingly).
 - Railway deploy attempt for latest commit was rejected with: `Deploys on free and trial plans are paused temporarily. Please try again later.` No new deployment was created. Current live Bot `a14190d4-d300-471b-b678-8cd13f226b19`, API `26903d95-c4a3-4c15-bee7-7d12c5ac841e`, Dashboard `f65580f6-2add-43ee-8869-7f7cc0425479` remain on `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. All 4 services are online, 1/1 each, zero warnings/criticals and no pending work.
 - PR #352 was closed as superseded by #353; its branch was retained. Part 767 is merged and CI-verified, but not production-verified until Railway deploys resume. No schema/migration, retry behavior, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.
+
+
+## Part 768 implementation handoff (2027-01-01)
+
+- Issue #354 / Part 768 fixes a concrete Extended Management isolation bug: `DashboardOperations` retained its `loaded` flag and guild-scoped arrays when `guildId` changed, so the next server could continue displaying the previous server's backups/jobs/massban requests. In-flight requests could also resolve late and overwrite the current server's data.
+- Implementation on `fix/part-768-dashboard-operations-guild-isolation` resets guild-specific data, drafts, previews and one-time restore authorization on guild changes, and uses a monotonic request generation to ignore stale load results/errors/finalizers.
+- Added component regressions for switching guilds and an earlier guild's delayed backup response. Lazy loading and existing API permission boundaries remain unchanged.
+- Code and tests are committed to the feature branch; CI/PR review and Railway rollout are pending. Do not mark complete until checks pass. No schema/migration, command/RBAC, data deletion, or infrastructure change.
