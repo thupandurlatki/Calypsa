@@ -745,5 +745,5 @@ No data, backups, branches, services or database records deleted.
 
 - Issue #356 covers stale in-flight Dashboard Operations actions after a guild switch. Part 768 already protected refresh/load requests; this follow-up covers backup create/preview/restore, scheduled-job create/cancel/review/retry/resolve and moderation case-note read/write.
 - Branch: `fix/part-769-dashboard-operations-action-isolation`. Implementation uses an active guild ID plus monotonic guild-generation token, ignores stale success/error/finalizer paths, and clears the busy indicator when the guild changes. Submitted calls remain bound to the original guild and are not cancelled/replayed.
-- Added regressions for late backup action success and late preview failure after switching guilds. CI/review pending; no completion claim until all gates pass.
+- Added regressions for late backup action success, late preview failure and a guild A→B→A round trip. CI/review pending; no completion claim until all gates pass.
 - No schema/migration, command/RBAC, audit-worker, data deletion or infrastructure change. Railway deployment is blocked by the free/trial pause; no paid agent/model/VM/automation used.
