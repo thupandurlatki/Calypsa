@@ -708,5 +708,8 @@ No data, backups, branches, services or database records deleted.
 
 - Issue #348 / PR #349 adds a read-only, guild-scoped audit notification diagnostics endpoint and an on-demand Dashboard attempt-history panel.
 - API reuses the existing bounded 20-attempt query, requires `logs.view`, serializes only delivery metadata and does not expose the outbox payload. Dashboard cache resets on guild changes; retry/settings actions remain under `logs.manage`.
-- API route and Dashboard component regression coverage added. CI and production verification are pending; do not mark Part 766 release-complete until all checks and Railway verification pass.
+- API route and Dashboard component regressions added, including guild-switch cache isolation, `logs.manage`-only denial, missing/non-failed 404s, and accessible retry labeling. Verified `dashboard_operation_access` checks current Discord guild membership and the attempt-history table already has an `outbox_id` index.
+- PR CI #53130446762 and post-merge CI #53130699785 passed 7/7; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings.
+- Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED (IDs and proof in README/AGENT_MEMORY).
+- Part 766 complete and deployed. No schema/migration, data deletion or infrastructure mutation.
 - No schema, migration, command/RBAC semantics, audit worker/lifecycle, data deletion or infrastructure mutation. No paid agents/models/VMs/automations used.

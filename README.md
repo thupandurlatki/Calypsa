@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 765 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 766 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2719,3 +2719,7 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Added a guild-scoped read-only endpoint for one failed audit notification, reusing the existing bounded 20-attempt diagnostic query. It requires `logs.view` and serializes only attempt metadata; the stored notification payload is never returned.
 - Extended Management now loads attempt history on demand with loading/error/empty states. Retry and settings mutations remain independently gated by `logs.manage`.
 - Issue #348 / PR #349. API route and Dashboard component regressions added. CI and production verification pending; Part 765 remains the last fully release-verified part.
+
+- **Part 766 production closeout:** Issue #348 / PR #349 merged as `78753c0cbb62231f61ba98a63e8dc6bcf88dd19b`. PR CI #53130446762 and post-merge CI #53130699785 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini and Nemotron advisory reviews reported no actionable findings.
+- Railway Bot `5fd49ed8-4f61-43df-9923-02aa98504b6a`, API `3d7bab7d-887e-40cd-a0ef-ae800a9e440f`, Dashboard `4664352a-c321-4f39-a5c3-ddd136c14ff6`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `d6379449-81ab-4983-b8e4-7d35f4c05b5b` found zero exception matches/60s; API verifier `e038b1f6-1230-4148-99e5-00bacd45ae34` returned HTTP 200/database connected (1,013 ms); Dashboard verifier `b33d45d4-c781-4fac-9fbf-6b488e8123fd` displayed SERVER MANAGEMENT.
+- The production `dashboard_operation_access` helper independently verifies the requested guild is present in the user's current Discord guild list before calculating per-guild permissions; `logs.manage`-only access does not bypass `logs.view`. The attempt-history table already has an index on `outbox_id`; no migration is needed.

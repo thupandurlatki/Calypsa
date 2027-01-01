@@ -7211,4 +7211,6 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Require `logs.view` for inspection; keep retry/settings mutations under `logs.manage`.
 - [x] Add on-demand expandable delivery-attempt history to Extended Management with loading, error and empty states; clear cached details on guild switch.
 - [x] Add API route regression for guild scope, read-only permission, timestamps, attempt metadata and payload non-disclosure; add Dashboard component regression for on-demand loading and logs.view-only access.
-- [ ] Full CI and production verification.
+- [x] PR CI #53130446762 and post-merge CI #53130699785 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
+- [x] Gemini and Nemotron advisory reviews found no actionable findings. Review concerns were checked: actual dashboard access validates current Discord guild membership, `logs.manage` without `logs.view` is denied, and the diagnostics cache is cleared on guild switches (regression added).
+- [x] Railway Bot/API/Dashboard/PostgreSQL deployments SUCCESS; 4/4 services online, one replica each, zero warnings/criticals. Bot/API/Dashboard verifiers VERIFIED (IDs/evidence in README and AGENT_MEMORY).

@@ -2035,4 +2035,6 @@ Use this checklist for every production release. CI success and production appro
 - [x] Read-only guild-scoped diagnostics endpoint requires `logs.view`, returns outbox metadata and at most 20 delivery attempts, and never serializes the stored payload.
 - [x] Dashboard loads diagnostics on demand and handles loading/error/empty states; cache resets when the selected guild changes.
 - [x] Retry/settings controls remain gated by `logs.manage`; no retry semantics or worker behavior changed.
-- [ ] PR CI and production Railway verification.
+- [x] PR CI #53130446762 and post-merge CI #53130699785 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
+- [x] Gemini and Nemotron advisory reviews found no actionable findings. Review concerns were checked: actual dashboard access validates current Discord guild membership, `logs.manage` without `logs.view` is denied, and the diagnostics cache is cleared on guild switches (regression added).
+- [x] Railway Bot/API/Dashboard/PostgreSQL deployments SUCCESS; 4/4 services online, one replica each, zero warnings/criticals. Bot/API/Dashboard verifiers VERIFIED (IDs/evidence in README and AGENT_MEMORY).
