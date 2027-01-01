@@ -177,6 +177,46 @@ describe("DashboardOperations", () => {
     expect(screen.queryByText(/Backup f3b30c08/)).toBeNull();
   });
 
+  it("rejects an old action after switching away and back to the same guild", async () => {
+    let rejectOldPreview!: (reason: Error) => void;
+    const oldPreview = new Promise<Response>((_resolve, reject) => { rejectOldPreview = reject; });
+    let previewCalls = 0;
+    const preview = {
+      backup_id: backup.backup_id,
+      mode: "additive_only",
+      tables: { guild_settings: { would_add: 1, unchanged: 0, conflict: 0 } },
+      totals: { would_add: 1, unchanged: 0, conflict: 0 }
+    };
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/preview")) {
+        previewCalls += 1;
+        return previewCalls === 1 ? oldPreview : Promise.resolve(jsonResponse(preview));
+      }
+      if (url.endsWith("/backups")) {
+        return Promise.resolve(jsonResponse({ backups: url.includes("/123456/") ? [backup] : [] }));
+      }
+      if (url.endsWith("/scheduled-jobs")) return Promise.resolve(jsonResponse({ ...jobResponse, jobs: [] }));
+      return Promise.resolve(jsonResponse({ requests: [] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const view = render(<DashboardOperations {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    await waitFor(() => expect(previewCalls).toBe(1));
+
+    view.rerender(<DashboardOperations {...defaultProps} guildId="654321" />);
+    await screen.findByText("No configuration backups exist for this server yet.");
+    view.rerender(<DashboardOperations {...defaultProps} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Preview" }));
+
+    expect(await screen.findByText("Restore preview · Additive only")).toBeTruthy();
+    rejectOldPreview(new Error("Stale first-visit preview failed."));
+    await waitFor(() => expect(screen.queryByText("Stale first-visit preview failed.")).toBeNull());
+    expect(screen.getByText("Restore preview · Additive only")).toBeTruthy();
+  });
+
   it("loads backups and scheduled jobs only after the operator opens the panel", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ backups: [backup] }))
