@@ -7203,3 +7203,12 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] No backend validation, audit service, API contract, schema, migration, command, RBAC or worker lifecycle change. No data/resource deletion or infrastructure mutation.
 - [x] PR CI #53126670287 and post-merge CI #53126897749 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,636 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Railway Bot/API/Dashboard/PostgreSQL deployments SUCCESS; 4/4 services online, one replica each, zero warnings/criticals, no pending work. Bot/API/Dashboard verifiers VERIFIED (IDs/evidence in README and AGENT_MEMORY).
+
+
+### Part 766 — Audit notification delivery diagnostics
+
+- [x] Add a guild-scoped read-only diagnostics endpoint backed by the existing `notification_diagnostics` query; preserve the 20-attempt bound and serialize only metadata (never outbox payload).
+- [x] Require `logs.view` for inspection; keep retry/settings mutations under `logs.manage`.
+- [x] Add on-demand expandable delivery-attempt history to Extended Management with loading, error and empty states; clear cached details on guild switch.
+- [x] Add API route regression for guild scope, read-only permission, timestamps, attempt metadata and payload non-disclosure; add Dashboard component regression for on-demand loading and logs.view-only access.
+- [ ] Full CI and production verification.

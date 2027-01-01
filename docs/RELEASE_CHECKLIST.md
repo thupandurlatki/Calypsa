@@ -2028,3 +2028,11 @@ Use this checklist for every production release. CI success and production appro
 - [x] Preserve `logs.manage` gating and do not include destination/retention fields in the alert-settings save.
 - [x] PR CI #53126670287 and post-merge CI #53126897749 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,636 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Railway Bot/API/Dashboard/PostgreSQL deployments SUCCESS; 4/4 services online, one replica each, zero warnings/criticals, no pending work. Bot/API/Dashboard verifiers VERIFIED (IDs/evidence in README and AGENT_MEMORY).
+
+
+## Part 766 — Audit notification delivery diagnostics
+
+- [x] Read-only guild-scoped diagnostics endpoint requires `logs.view`, returns outbox metadata and at most 20 delivery attempts, and never serializes the stored payload.
+- [x] Dashboard loads diagnostics on demand and handles loading/error/empty states; cache resets when the selected guild changes.
+- [x] Retry/settings controls remain gated by `logs.manage`; no retry semantics or worker behavior changed.
+- [ ] PR CI and production Railway verification.

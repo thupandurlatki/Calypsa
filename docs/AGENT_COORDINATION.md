@@ -702,3 +702,11 @@ No data, backups, branches, services or database records deleted.
 - Initial PR CI #53126182144 passed all 7 jobs; Gemini review had no actionable findings. PR CI #53126670287 and post-merge CI #53126897749 passed 7/7; Python 3.11/3.12/3.13 each passed 1,636 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini review found no actionable findings.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals and no pending work; Bot/API/Dashboard verifiers all VERIFIED (IDs and proof in AGENT_MEMORY/README).
 - No schema, migration, service/API contract, command, RBAC, data deletion or infrastructure mutation; no paid agents/models/VMs/automations used.
+
+
+## Part 766 — implementation handoff (2027-01-01)
+
+- Issue #348 / PR #349 adds a read-only, guild-scoped audit notification diagnostics endpoint and an on-demand Dashboard attempt-history panel.
+- API reuses the existing bounded 20-attempt query, requires `logs.view`, serializes only delivery metadata and does not expose the outbox payload. Dashboard cache resets on guild changes; retry/settings actions remain under `logs.manage`.
+- API route and Dashboard component regression coverage added. CI and production verification are pending; do not mark Part 766 release-complete until all checks and Railway verification pass.
+- No schema, migration, command/RBAC semantics, audit worker/lifecycle, data deletion or infrastructure mutation. No paid agents/models/VMs/automations used.
